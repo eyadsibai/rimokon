@@ -43,17 +43,17 @@ func watch(t *testing.T, says string) *watched {
 		hold: filepath.Join(dir, "hold"), does: filepath.Join(dir, "does"),
 		waits: make(chan time.Duration, 16), over: make(chan time.Time), volumes: make(chan float64, 16), folder: filepath.Join(dir, "cast")}
 	w.set(says)
-	beam := filepath.Join(dir, "beam")
+	rimokon := filepath.Join(dir, "rimokon")
 	script := "#!/bin/sh\n[ \"$*\" = 'tv status' ] || exec sh '" + w.does + "' \"$@\"\n" +
 		"said=$(cat '" + w.says + "')\necho asked >>'" + w.asks + "'\nwhile [ -e '" + w.hold + "' ]; do sleep 0.02; done\n" +
 		"echo \"$said\"\ncase $said in 'power: off'*) exit 1 ;; esac\n"
-	if err := os.WriteFile(beam, []byte(script), 0o700); err != nil {
+	if err := os.WriteFile(rimokon, []byte(script), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(w.folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	b.o.Beam, b.o.Remote = beam, true
+	b.o.Rimokon, b.o.Remote = rimokon, true
 	caller.Handle(func(m *dbus.Message) {
 		if m.Type != dbus.TypeSignal || m.Member != "PropertiesChanged" {
 			return

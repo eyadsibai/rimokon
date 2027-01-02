@@ -35,7 +35,7 @@ func TestSavingATVWithoutAKindDoesntAddIt(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	if err := os.MkdirAll(ConfigDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +99,7 @@ func TestLearningOfATVWithoutAKind(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	if err := os.MkdirAll(ConfigDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}

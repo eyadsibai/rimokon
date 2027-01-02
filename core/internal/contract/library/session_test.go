@@ -125,7 +125,7 @@ func (l *libraries) saved(name string) (data []byte, credential string) {
 
 func (l *libraries) addPassword(name, address string) *contract.Result {
 	l.t.Helper()
-	return l.beam(l.h.Input(password+"\n"), "add", "jellyfin", address, "--name", name, "--user", user)
+	return l.rimokon(l.h.Input(password+"\n"), "add", "jellyfin", address, "--name", name, "--user", user)
 }
 
 func (l *libraries) signedIn(name string) {
@@ -162,7 +162,7 @@ func TestSecondJellyfinSignInKeepsExistingLibrary(t *testing.T) {
 			}
 			l.signedIn("one")
 			l.signedIn("two")
-			l.beam(l.h, "remove", "two").Want(0, "removed the library two\n", "")
+			l.rimokon(l.h, "remove", "two").Want(0, "removed the library two\n", "")
 			if sessions.has(second) || !sessions.has(first) || !sessions.loggedOut(second) {
 				t.Error("removing the second library didn't end just its own sign-in")
 			}
@@ -175,7 +175,7 @@ func TestFailedJellyfinReplacementKeepsExistingLibrary(t *testing.T) {
 	l, sessions := newSessionLibraries(t)
 	l.requireAdd("one", l.jf.URL)
 	before, first := l.saved("one")
-	conf := l.h.Path("config/beam/config.toml")
+	conf := l.h.Path("config/rimokon/config.toml")
 	oldConfig, err := os.ReadFile(conf)
 	if err != nil {
 		t.Fatal(err)
@@ -222,8 +222,8 @@ func TestJellyfinUpgradeKeepsOldSessionsAndAPIKeys(t *testing.T) {
 		}
 		l.signedIn(name)
 	}
-	l.beam(l.h, "remove", "legacy").Want(0, "removed the library legacy\n", "")
-	l.beam(l.h, "remove", "key").Want(0, "removed the library key\n", "")
+	l.rimokon(l.h, "remove", "legacy").Want(0, "removed the library legacy\n", "")
+	l.rimokon(l.h, "remove", "key").Want(0, "removed the library key\n", "")
 	if sessions.has(legacy) || !sessions.loggedOut(legacy) || sessions.loggedOut(token) {
 		t.Error("removing the old session and API key did not preserve their ownership")
 	}
@@ -251,7 +251,7 @@ func TestJellyfinReplacementKeepsNewLibraryWhenOldLogoutFails(t *testing.T) {
 	sessions.mu.Unlock()
 	r := l.addPassword("one", l.jf.URL)
 	if r.Code != 0 || !strings.HasPrefix(r.Out, "added Home as the library one ") ||
-		r.Err != "beam: couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices\n" {
+		r.Err != "rimokon: couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices\n" {
 		t.Errorf("replacing the library: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	_, second := l.saved("one")
@@ -284,16 +284,16 @@ func TestJellyfinReplacementAndRemovalPreserveSharedSessions(t *testing.T) {
 	for _, name := range []string{"one", "two", "three"} {
 		lines = append(lines, libraryTOML(name, "jellyfin", l.jf.URL, "u1", "jf-1"))
 		if name != "one" {
-			l.h.File("config/beam/keys/library/"+name+".token", string(before), 0o600)
+			l.h.File("config/rimokon/keys/library/"+name+".token", string(before), 0o600)
 		}
 	}
 	l.h.ConfigTOML(strings.Join(lines, "\n"))
-	l.beam(l.h, "remove", "three").Want(0, "removed the library three\n", "")
+	l.rimokon(l.h, "remove", "three").Want(0, "removed the library three\n", "")
 	l.signedIn("one")
 	l.requireAdd("one", l.jf.URL)
 	l.signedIn("two")
 	l.signedIn("one")
-	l.beam(l.h, "remove", "two").Want(0, "removed the library two\n", "")
+	l.rimokon(l.h, "remove", "two").Want(0, "removed the library two\n", "")
 	if sessions.has(first) || !sessions.loggedOut(first) {
 		t.Error("the old shared session remained after removing its last library")
 	}
@@ -308,12 +308,12 @@ func TestConcurrentLibraryMutationsWaitForOneLock(t *testing.T) {
 	l, _ := newSessionLibraries(t)
 	l.requireAdd("one", l.jf.URL)
 	before, _ := l.saved("one")
-	conf := l.h.Path("config/beam/config.toml")
+	conf := l.h.Path("config/rimokon/config.toml")
 	oldConfig, err := os.ReadFile(conf)
 	if err != nil {
 		t.Fatal(err)
 	}
-	lock, err := os.OpenFile(l.h.Path("state/beam/libraries.lock"), os.O_CREATE|os.O_RDWR, 0o600)
+	lock, err := os.OpenFile(l.h.Path("state/rimokon/libraries.lock"), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

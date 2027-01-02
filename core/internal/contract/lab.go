@@ -15,8 +15,8 @@ import (
 	"time"
 )
 
-// A lab is a network of its own for the tests of `beam discover` and `beam setup`, the only
-// ones that turn Beam's searches of the network on (Linux only; lab_linux.go). It holds
+// A lab is a network of its own for the tests of `rimokon discover` and `rimokon setup`, the only
+// ones that turn Rimokon's searches of the network on (Linux only; lab_linux.go). It holds
 // loopback and dummy interfaces on TEST-NET-1 (192.0.2.0/24, on no real network), with the
 // host's name-service sockets covered, and simulated devices on it that can lose the first
 // request, answer late, answer once or flood the searcher.
@@ -38,7 +38,7 @@ type Network struct {
 }
 
 // LabNets are the house's networks: this computer's address on each, and whether it's up.
-// beam searches lan0 and lan1 only: the others are what docker, virtual machines, VPNs and an
+// rimokon searches lan0 and lan1 only: the others are what docker, virtual machines, VPNs and an
 // unplugged port leave on a computer.
 var LabNets = []struct {
 	Name, Addr string
@@ -167,14 +167,14 @@ type labGot struct {
 	Error    string
 }
 
-// Beam runs beam in the lab, with these devices on its network.
-func (n *Network) Beam(h *Home, devices []Device, args ...string) *LabResult {
+// Rimokon runs rimokon in the lab, with these devices on its network.
+func (n *Network) Rimokon(h *Home, devices []Device, args ...string) *LabResult {
 	h.t.Helper()
-	return n.Run(h, devices, append([]string{"beam"}, args...)...)
+	return n.Run(h, devices, append([]string{"rimokon"}, args...)...)
 }
 
 // Run runs argv in the lab, with these devices on its network: argv[0] is a program on the
-// home's PATH (beam is the installed one), or a path in the home.
+// home's PATH (rimokon is the installed one), or a path in the home.
 func (n *Network) Run(h *Home, devices []Device, argv ...string) *LabResult {
 	h.t.Helper()
 	return n.run(h, devices, 0, argv)
@@ -185,8 +185,8 @@ func (n *Network) run(h *Home, devices []Device, more time.Duration, argv []stri
 	h.t.Helper()
 	path := argv[0]
 	switch {
-	case path == "beam":
-		path = h.asBeam()
+	case path == "rimokon":
+		path = h.Path("install/bin/rimokon")
 	case !filepath.IsAbs(path):
 		path = h.program(path)
 	}

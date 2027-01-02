@@ -53,7 +53,7 @@ func plainQt(t *testing.T) string {
 	if err := os.Symlink("rimokon", host); err != nil {
 		t.Fatal(err)
 	}
-	h.File("install/bin/qs", "#!/bin/sh\nexport BEAM_STARTED=1 # the host runs for rimokon alone\nexec '"+host+"' \"$@\"\n", 0o755)
+	h.File("install/bin/qs", "#!/bin/sh\nexport RIMOKON_STARTED=1 # the host runs for rimokon alone\nexec '"+host+"' \"$@\"\n", 0o755)
 	return h.Path("install/bin/qs")
 }
 

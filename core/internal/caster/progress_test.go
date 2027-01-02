@@ -1177,7 +1177,7 @@ func TestAPauseInASeeksGraceStopsWhereStatusSaid(t *testing.T) {
 }
 
 // A pause from the TV's own remote while an LG's clock stands at 0:00 after a load of a video it
-// has played holds where status said, as a pause from beam does: the TV's 0:00 as it's paused
+// has played holds where status said, as a pause from rimokon does: the TV's 0:00 as it's paused
 // isn't where it is (#645).
 func TestARemotePauseInAStandHoldsWhereStatusSaid(t *testing.T) {
 	k := newTable(t)

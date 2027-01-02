@@ -920,7 +920,7 @@ func (s *Sim) abort(w http.ResponseWriter) {
 	end()
 }
 
-// The simulator models the one-button, action-free SSAP form used by Beam.
+// The simulator models the one-button, action-free SSAP form used by Rimokon.
 // Additional actions and fields are refused: a title too, which the real LG takes but doesn't show.
 func alertPayload(p *py.Object) (Alert, bool) {
 	var a Alert

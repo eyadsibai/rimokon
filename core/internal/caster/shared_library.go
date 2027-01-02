@@ -12,7 +12,7 @@ import (
 	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 )
 
-// Libraries is the media libraries that beam library sets up, for the caster.
+// Libraries is the media libraries that rimokon library sets up, for the caster.
 type Libraries struct{}
 
 func (Libraries) Describe(ctx context.Context, srcs []string, folder bool) ([]Titled, error) {

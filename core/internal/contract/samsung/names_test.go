@@ -20,7 +20,7 @@ func names(t *testing.T, local bool) {
 		h.tv(host)
 		var runs []contract.CommandWords
 		for _, args := range [][]string{{"key", "UP"}, {"vol", "7"}, {"vol"}, {"status"}} {
-			r := h.Beam(args...)
+			r := h.Rimokon(args...)
 			runs = append(runs, contract.Words(r))
 		}
 		var s struct{ Volume int }

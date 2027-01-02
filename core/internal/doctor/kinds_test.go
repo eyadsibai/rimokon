@@ -87,7 +87,7 @@ func TestWhatDoctorSaysOfEachKind(t *testing.T) {
 			on(l)
 			l.tools["ufw"] = true
 			l.services("ufw")
-			t.Setenv("DLNA_PORT", "0")
+			t.Setenv("RIMOKON_DLNA_PORT", "0")
 		})
 	}
 	for _, kind := range speakers {

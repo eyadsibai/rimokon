@@ -127,7 +127,7 @@ func (b *bridge) press(input string, argv ...string) {
 			}
 		}
 		b.run(input, argv...)
-		if argv[0] == b.o.Beam {
+		if argv[0] == b.o.Rimokon {
 			b.poke() // now that it has reached the TV
 		}
 		if before != nil {

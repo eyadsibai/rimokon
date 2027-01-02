@@ -527,7 +527,7 @@ func (d *labDevice) endProgram() {
 func (d *labDevice) start() error {
 	cmd := exec.Command("/proc/self/exe", d.spec.Run[1:]...)
 	cmd.Args[0] = d.spec.Run[0]
-	cmd.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=/usr/bin:/bin", "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=/usr/bin:/bin", "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Dir = "/"
 	cmd.Stderr = &d.said
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

@@ -142,7 +142,7 @@ func TestMACFromExternalNeighbourRows(t *testing.T) {
 }
 
 func TestMDNSThroughAvahi(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0") // avahi-resolve is the stub below: nothing goes out
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0") // avahi-resolve is the stub below: nothing goes out
 	stub(t, "avahi-resolve", "echo 'LGwebOSTV.local\t192.168.1.20'\n")
 	if got := MDNS(t.Context(), "LGwebOSTV.local"); got != "192.168.1.20" {
 		t.Errorf("found %q", got)
@@ -160,29 +160,29 @@ func TestSameMAC(t *testing.T) {
 }
 
 func TestOffByDefaultInTests(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "") // so it's put back after the test
-	os.Unsetenv("BEAM_NO_DISCOVERY")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "") // so it's put back after the test
+	os.Unsetenv("RIMOKON_NO_DISCOVERY")
 	if !Off() {
-		t.Error("a go test binary without BEAM_NO_DISCOVERY must have discovery off")
+		t.Error("a go test binary without RIMOKON_NO_DISCOVERY must have discovery off")
 	}
 	// In a test binary only an explicit "0" turns discovery back on: an empty value doesn't
 	for v, want := range map[string]bool{"1": true, "yes": true, "": true, "0": false} {
-		t.Setenv("BEAM_NO_DISCOVERY", v)
+		t.Setenv("RIMOKON_NO_DISCOVERY", v)
 		if Off() != want {
-			t.Errorf("BEAM_NO_DISCOVERY=%q: Off() = %v", v, !want)
+			t.Errorf("RIMOKON_NO_DISCOVERY=%q: Off() = %v", v, !want)
 		}
 	}
 }
 
 func TestAllowedOnlyLoopbackWhenOff(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	for addr, want := range map[string]bool{"127.0.0.1": true, "127.4.5.255": true, "::1": true,
 		"255.255.255.255": false, "192.168.1.255": false, "10.0.0.2": false, "tv.local": false, "": false} {
 		if Allowed(addr) != want {
 			t.Errorf("Allowed(%q) = %v", addr, !want)
 		}
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	if !Allowed("255.255.255.255") {
 		t.Error("with discovery on, a broadcast is allowed")
 	}
@@ -192,22 +192,22 @@ func TestAllowedOnlyLoopbackWhenOff(t *testing.T) {
 func TestNobodyThere(t *testing.T) {
 	const network = "192.0.2.255"
 	for _, own := range []string{"0", "1"} {
-		t.Setenv("BEAM_NO_DISCOVERY", own)
+		t.Setenv("RIMOKON_NO_DISCOVERY", own)
 		back := NobodyThere()
 		again := NobodyThere()
 		again()
 		if !Off() || Allowed(network) || !Unattended() || WakeAllowed(network) != (own == "0") || Disabled() != (own == "1") {
-			t.Errorf("BEAM_NO_DISCOVERY=%s: off %v, a search %v, unattended %v, a wake packet %v", own, Off(), Allowed(network), Unattended(), WakeAllowed(network))
+			t.Errorf("RIMOKON_NO_DISCOVERY=%s: off %v, a search %v, unattended %v, a wake packet %v", own, Off(), Allowed(network), Unattended(), WakeAllowed(network))
 		}
 		back()
 		if Unattended() || Off() != (own == "1") {
-			t.Errorf("BEAM_NO_DISCOVERY=%s, afterwards: unattended %v, off %v", own, Unattended(), Off())
+			t.Errorf("RIMOKON_NO_DISCOVERY=%s, afterwards: unattended %v, off %v", own, Unattended(), Off())
 		}
 	}
 }
 
 func TestMDNSAsksNothingWhenOff(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	marker := filepath.Join(t.TempDir(), "asked")
 	t.Setenv("MARKER", marker) // a builtin writes it: the stub's PATH has nothing else
 	stub(t, "avahi-resolve", ": > \"$MARKER\"; echo 'LGwebOSTV.local\t192.0.2.20'\n")
@@ -218,7 +218,7 @@ func TestMDNSAsksNothingWhenOff(t *testing.T) {
 		t.Error("avahi-resolve ran with discovery off")
 	}
 	// The stub does leave its mark when it runs, so the check above can't pass vacuously
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	if got := MDNS(t.Context(), "LGwebOSTV.local"); got != "192.0.2.20" {
 		t.Errorf("with discovery on: %q", got)
 	}

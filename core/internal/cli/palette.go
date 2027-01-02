@@ -39,7 +39,7 @@ type paletteRow struct {
 	plan         schedule.Plan
 }
 
-func (b *beam) palette(ctx context.Context, args []string) int {
+func (b *rimokon) palette(ctx context.Context, args []string) int {
 	if b.explicitTVSet || b.explicitSpSet {
 		return b.usage(paletteUsage)
 	}
@@ -263,8 +263,8 @@ type paletteApp struct{ name, id string }
 
 func paletteApps(s, tv *config.Dict, listed []apps.Listed, state string) []paletteApp {
 	kind := tv.Value("kind")
-	names := apps.ParseFavourites(s.Value("BEAM_APPS"))
-	if list, ok := s.List("BEAM_APPS"); ok {
+	names := apps.ParseFavourites(s.Value("RIMOKON_APPS"))
+	if list, ok := s.List("RIMOKON_APPS"); ok {
 		names = apps.NormalizeFavourites(list)
 	}
 	check := apps.Check(names, favouritesTV(tv), listed, state == "cached")

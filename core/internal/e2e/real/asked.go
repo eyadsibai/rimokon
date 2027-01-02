@@ -82,7 +82,7 @@ const (
 	// messageMost is longer than any is held: message --clear ends it.
 	messageMost = "30s"
 
-	filmClipName  = "beam-e2e-film.mp4"
+	filmClipName  = "rimokon-e2e-film.mp4"
 	filmSeconds   = 120
 	whoseOneName  = "one.mp4"
 	whoseTwoName  = "two.mp4"

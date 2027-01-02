@@ -1,7 +1,7 @@
-// Package mpris is beam mpris, the media keys: the TV on the session bus as a media player
+// Package mpris is rimokon mpris, the media keys: the TV on the session bus as a media player
 // (MPRIS, org.mpris.MediaPlayer2.rimokon) while there's something on it to control, so
 // desktop media keys, playerctl and bar widgets control it: what the caster plays, through
-// the caster, and otherwise a media app in front on the TV, through beam tv. It runs `beam`
+// the caster, and otherwise a media app in front on the TV, through rimokon tv. It runs `rimokon`
 // and `cast` as programs, as mpris.py did; the D-Bus client is internal/shared/dbus.
 //
 // This file is what the player shows, worked out from the caster's state and the TV's,
@@ -22,7 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// Help is beam mpris --help.
+// Help is rimokon mpris --help.
 const Help = `mpris — show the living-room TV as a media player (MPRIS) on the session bus.
 
   rimokon mpris       run in the foreground until SIGTERM / Ctrl-C
@@ -40,7 +40,7 @@ The player (org.mpris.MediaPlayer2.rimokon) is only on the bus while there's
 something on the TV to control, so the laptop's own players keep the media keys
 the rest of the time. A second copy exits quietly. Settings come from
 ~/.config/rimokon/config.toml: default selects the TV (dlna, chromecast: casting
-only), and the TV's speaker field links its speaker. BEAM_TV and BEAM_SPEAKER
+only), and the TV's speaker field links its speaker. RIMOKON_TV and RIMOKON_SPEAKER
 are environment overrides. When a speaker is linked, volume isn't
 offered here, since ` + "`rimokon vol`" + ` would change the speaker.
 
@@ -134,7 +134,7 @@ func isMediaApp(id string) bool {
 	return !notMedia.MatchString(s)
 }
 
-// tvStatus is what beam tv status said.
+// tvStatus is what rimokon tv status said.
 type tvStatus struct {
 	known     bool // asked at least once
 	reachable bool
@@ -146,7 +146,7 @@ type tvStatus struct {
 	muted     bool
 }
 
-// parseTVStatus reads beam tv status's output ("power: Active", "app: netflix", "volume: 12
+// parseTVStatus reads rimokon tv status's output ("power: Active", "app: netflix", "volume: 12
 // (muted)", "tv: Name") and exit code.
 func parseTVStatus(text string, code int) tvStatus {
 	fields := map[string]string{}
@@ -159,7 +159,7 @@ func parseTVStatus(text string, code int) tvStatus {
 	}
 	power, vol := fields["power"], fields["volume"]
 	st := tvStatus{known: true, reachable: code == 0, app: fields["app"], name: fields["tv"], muted: strings.Contains(vol, "muted")}
-	// as beam status --json has it: Quick Start+ standby still answers, and an LG TV in
+	// as rimokon status --json has it: Quick Start+ standby still answers, and an LG TV in
 	// Screen Off is on (the panel dark, the sound playing)
 	st.on = st.reachable && (strings.ToLower(power) == "screen off" || !asleep.MatchString(power))
 	if m := leadDigit.FindStringSubmatch(vol); m != nil {
@@ -292,7 +292,7 @@ func metadataFields(v *view) []field {
 	return out
 }
 
-// clean is words from outside (a video's title, what beam tv status says) as the bus takes a
+// clean is words from outside (a video's title, what rimokon tv status says) as the bus takes a
 // string: UTF-8, with no NUL. A message with either is refused, and the player would answer
 // nothing (the Python's errors="replace" did the first).
 func clean(s string) string {
@@ -320,7 +320,7 @@ func floorDiv(a, n int64) int64 {
 	return q
 }
 
-// tvCommand is an MPRIS action's beam tv verb, and the playback status to assume after it.
+// tvCommand is an MPRIS action's rimokon tv verb, and the playback status to assume after it.
 func tvCommand(action, assumed string) (verb, after string) {
 	if action == "PlayPause" {
 		action = "Play"

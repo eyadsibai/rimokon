@@ -6,6 +6,6 @@ import "testing"
 func TestDenonAVRPickedByItsAddress(t *testing.T) {
 	h, sim, _ := newDenon(t)
 	picked := "denon-avr:" + sim.Host()
-	h.With("BEAM_SPEAKER="+picked).Beam("vol").Want(0, "-34.5 dB\n", "")
-	h.Beam("-s", picked, "vol").Want(0, "-34.5 dB\n", "")
+	h.With("RIMOKON_SPEAKER="+picked).Rimokon("vol").Want(0, "-34.5 dB\n", "")
+	h.Rimokon("-s", picked, "vol").Want(0, "-34.5 dB\n", "")
 }

@@ -20,7 +20,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 		kind       string
 		via, field string // field: with cast = 'yes'
 		ignored    bool   // the cast field, with a word about it
-		inSettings bool   // its address is only in the settings: `beam tv host` isn't asked
+		inSettings bool   // its address is only in the settings: `rimokon tv host` isn't asked
 		broadcast  string // why it's left out of a broadcast
 		silent     string // over the way in via
 	}{
@@ -37,7 +37,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 		t.Run(c.kind, func(t *testing.T) {
 			h := newHome(t)
 			for name, value := range map[string]string{"HOME": h.dir, "XDG_CONFIG_HOME": h.path("config"), "XDG_STATE_HOME": h.path("state"),
-				"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", config.CastAddressVariable: "", config.AddressVariable("androidtv"): ""} {
+				"RIMOKON_NO_DISCOVERY": "1", "RIMOKON_TV": "", config.CastAddressVariable: "", config.AddressVariable("androidtv"): ""} {
 				t.Setenv(name, value)
 			}
 			for _, field := range []string{"", "yes"} {
@@ -56,7 +56,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 				}
 			}
 			over, cancel := context.WithCancel(t.Context())
-			cancel() // so beam can't be asked
+			cancel() // so rimokon can't be asked
 			if host, err := tvHost(over, "living"); (err == nil && host == "192.0.2.7") != c.inSettings {
 				t.Errorf("address %q, %v; in the settings only: want %v", host, err, c.inSettings)
 			}
@@ -118,7 +118,7 @@ func whenSilent(t *testing.T, kind, via string) string {
 	k.finder.kind = func(string) string { return kind }
 	k.finder.dlna = func(context.Context, string, int) (screen, error) { return open() }
 	k.finder.cast = func(context.Context, string) (screen, string, error) { s, err := open(); return s, "", err }
-	k.finder.beam = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
+	k.finder.rimokon = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
 		woken = woken || args[0] == "tv"
 		return true
 	}

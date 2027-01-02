@@ -32,7 +32,7 @@ func TestWhatSetupLearnsOfEachKind(t *testing.T) {
 		{"androidtv", "", false, true}, {"chromecast", "", false, false}, {"dlna", "", false, false}, {"cec", "", false, false},
 	} {
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+c.kind+"'\nhost = '"+c.host+"'\n")
-		b := &beam{stdout: io.Discard, stderr: io.Discard}
+		b := &rimokon{stdout: io.Discard, stderr: io.Discard}
 		if err := b.oncePaired(t.Context(), discover.Device{IP: c.host, Kind: c.kind, Name: "Den", Cast: "id"}, "box"); err != nil {
 			t.Fatal(err)
 		}

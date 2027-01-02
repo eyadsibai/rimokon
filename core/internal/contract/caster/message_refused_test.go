@@ -39,7 +39,7 @@ func TestMessageOverWhatCantBePaused(t *testing.T) {
 		f.t.Helper()
 		before := on()
 		for _, args := range [][]string{{"message", "--over", "Dinner"}, {"message", "Dinner"}} {
-			f.Beam(args...).Want(1, "", "beam: what's playing is "+what+" and can't be paused for a message. To end it: rimokon cast stop\n")
+			f.Rimokon(args...).Want(1, "", "rimokon: what's playing is "+what+" and can't be paused for a message. To end it: rimokon cast stop\n")
 		}
 		equal(f.t, on(), before)
 		equal(f.t, f.status()["state"], "playing")
@@ -88,7 +88,7 @@ func TestMessageOverAFilmThatsStillStarting(t *testing.T) {
 				f.Until("the film being looked at", func() bool { _, err := os.Stat(f.Path("tools/held-ffprobe")); return err == nil })
 			}
 			f.until(object{"state": tc.state})
-			f.Beam("message", "--over", "Dinner").Want(1, "", "beam: wait for a film that can be resumed before using --over\n")
+			f.Rimokon("message", "--over", "Dinner").Want(1, "", "rimokon: wait for a film that can be resumed before using --over\n")
 			equal(t, f.status()["state"], tc.state)
 			tc.end(f)
 			f.until(object{"state": "playing", "src": film})
@@ -104,7 +104,7 @@ func TestMessageWhileAFilmWaits(t *testing.T) {
 	tv := filmOn(t, "lg")
 	p := tv.showMessage()
 	tv.theirs()
-	tv.Beam("message", "--clear").Want(0, "", "")
+	tv.Rimokon("message", "--clear").Want(0, "", "")
 	p.Wait()
 	waits := object{"state": "paused", "waiting": true, "src": tv.film}
 	at := tv.until(waits)["position"]
@@ -114,7 +114,7 @@ func TestMessageWhileAFilmWaits(t *testing.T) {
 	if p.Ended() {
 		t.Fatalf("%+v", p.Wait())
 	}
-	tv.Beam("message", "--clear").Want(0, "", "")
+	tv.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
 		t.Errorf("%+v", r)
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 // Settings are plain values: each line of the learned file and the config is blank, a comment,
-// or NAME=value with the value written out (quoted or not). Beam reads them and never runs
+// or NAME=value with the value written out (quoted or not). Rimokon reads them and never runs
 // them as shell, so a line that a shell would make something of (a $NAME, a $(command), a
 // backtick, a \ escape, a command, two settings on a line) stops every command that reads them,
 // with the file, the line and how to write it plainly.
@@ -53,7 +53,7 @@ const aMissing = "missing TOML setting "
 
 // RedactSettingValuesEnv is set for commands whose diagnostic may reach a remote or journal.
 // It asks for a correction without the resolved setting value.
-const RedactSettingValuesEnv = "BEAM_CORE_REDACT_SETTING_VALUES"
+const RedactSettingValuesEnv = "RIMOKON_CORE_REDACT_SETTING_VALUES"
 
 const (
 	notRun      = "settings are plain values, which Rimokon doesn't run as shell"

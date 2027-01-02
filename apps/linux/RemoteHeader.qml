@@ -99,7 +99,7 @@ Item {
       tooltipText: strings.t("remote.peek")
       foreground: remote.foreground
       fontFamily: remote.fontFamily
-      onClicked: remote.run(remote.svc.beam(["tv", "peek"]))
+      onClicked: remote.run(remote.svc.rimokon(["tv", "peek"]))
     }
     ToggleSwitch {
       id: powerSwitch

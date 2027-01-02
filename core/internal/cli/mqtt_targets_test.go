@@ -208,13 +208,13 @@ func TestMQTTNoCastButtonsOutsideTheObservedMovie(t *testing.T) {
 func TestMQTTMustBeExplicitAndAddressed(t *testing.T) {
 	sandbox(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n")
 	for _, help := range [][]string{{"mqtt", "--help"}, {"help", "mqtt"}} {
-		code, out, errs, _ := runBeam(t, help...)
+		code, out, errs, _ := runRimokon(t, help...)
 		if code != 0 || !strings.Contains(out, "mqtt review") || !strings.Contains(out, "withdraw") || errs != "" {
 			t.Fatalf("help refused, exit %d", code)
 		}
 	}
 	for _, args := range [][]string{{"mqtt", "pass=do-not-print"}, {"mqtt", "setup", "--token=do-not-print"}, {"mqtt", "review"}} {
-		code, _, errs, _ := runBeam(t, args...)
+		code, _, errs, _ := runRimokon(t, args...)
 		if code == 0 || !strings.Contains(errs, "mqtt") || strings.Contains(errs, "do-not-print") {
 			t.Fatal("unreviewed MQTT session or unsafe diagnostic", code)
 		}
@@ -223,7 +223,7 @@ func TestMQTTMustBeExplicitAndAddressed(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"broker":"mqtts://broker.example:8883","username":"ha","password":"do-not-print","export":[{"kind":"tv","name":"den"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errs, _ := runBeam(t, "mqtt", "review"); code != 0 || !strings.Contains(out, "den") || strings.Contains(out+errs, "do-not-print") {
+	if code, out, errs, _ := runRimokon(t, "mqtt", "review"); code != 0 || !strings.Contains(out, "den") || strings.Contains(out+errs, "do-not-print") {
 		t.Fatalf("offline review: %d %s", code, errs)
 	}
 	if _, err := os.Stat(filepath.Join(config.StateDir(), "mqtt", "discovery.json")); err != nil {
@@ -313,13 +313,13 @@ func TestMQTTUnitIsInTheUserManagersTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "systemd", "user", "rimokon-mqtt.service")
-	if code, _, errs, _ := runBeam(t, "mqtt", "install"); code != 0 {
+	if code, _, errs, _ := runRimokon(t, "mqtt", "install"); code != 0 {
 		t.Fatal(code, errs)
 	}
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal("systemd cannot find the installed unit", err)
 	}
-	if code, _, errs, _ := runBeam(t, "mqtt", "remove"); code != 0 {
+	if code, _, errs, _ := runRimokon(t, "mqtt", "remove"); code != 0 {
 		t.Fatal(code, errs)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
@@ -333,7 +333,7 @@ func TestMQTTReviewWarnsAboutTheHomeNetwork(t *testing.T) {
 	if err := os.WriteFile(path, []byte(`{"broker":"mqtt://broker.local:1883","plaintext":true,"username":"owner","password":"private-text","export":[{"kind":"tv","name":"den"}]}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs, _ := runBeam(t, "mqtt", "review")
+	code, out, errs, _ := runRimokon(t, "mqtt", "review")
 	if code != 0 || !strings.Contains(out+errs, "home network unencrypted") || strings.Contains(out+errs, "private-text") {
 		t.Fatal("missing private broker warning", code)
 	}
@@ -348,7 +348,7 @@ func TestMQTTReviewOfLoopbackStaysOnThisComputer(t *testing.T) {
 			if err := os.WriteFile(file, []byte(body), 0600); err != nil {
 				t.Fatal(err)
 			}
-			code, out, errs, _ := runBeam(t, "mqtt", "review")
+			code, out, errs, _ := runRimokon(t, "mqtt", "review")
 			if code != 0 || errs != "" || !strings.Contains(out, "approved tv den") {
 				t.Errorf("loopback %s %s: %d %q %q", host, choice, code, out, errs)
 			}
@@ -441,7 +441,7 @@ func TestMQTTLoginStaysOutOfDoctorAndTheLog(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"mqtt", "review"}, {"doctor"}, {"doctor", "--json"}} {
-		_, out, errs, _ := runBeam(t, args...)
+		_, out, errs, _ := runRimokon(t, args...)
 		if args[0] == "doctor" && !strings.Contains(out, "config") {
 			t.Fatalf("no report for %v", args)
 		}

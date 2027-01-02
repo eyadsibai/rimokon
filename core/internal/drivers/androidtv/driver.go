@@ -1,5 +1,5 @@
 // Package androidtv is the driver for Android TV and Google TV: the Go port of the
-// Python androidtv, which is gone (beam ran it for them before). It talks to the TV over Google's
+// Python androidtv, which is gone (rimokon ran it for them before). It talks to the TV over Google's
 // TV remote protocol (remotev2): pairing on the TV's port 6467, then the remote on 6466,
 // with one client certificate (keys/androidtv-cert.pem and androidtv-key.pem) that every
 // paired TV knows, the same files the Python tool kept.
@@ -10,7 +10,7 @@
 //
 // Until every driver is in Go, it says what androidtv said, byte for byte (cli's voice
 // table holds the "androidtv: " prefix and its usage lines), but for the commands its hints
-// name, which are beam's now; core/internal/contract/androidtv holds it to that. Its deliberate differences, each a contract
+// name, which are rimokon's now; core/internal/contract/androidtv holds it to that. Its deliberate differences, each a contract
 // case: what the TV reports as an error is said with the request's field names only
 // (androidtvremote2's log line carried the link or text); a link app couldn't open isn't
 // quoted; a certificate without its key is "not paired yet"; and a different device at
@@ -67,7 +67,7 @@ const (
 var (
 	connectWait = 10 * time.Second
 	// status's own: a TV that's off says nothing, and the bar asks every 5 s. One in standby
-	// answers at once, and one still waking is asked again (wait-tv, beam screen, the bar)
+	// answers at once, and one still waking is asked again (wait-tv, rimokon screen, the bar)
 	statusConnectWait = 4 * time.Second
 	startPause        = 250 * time.Millisecond
 	closeAfter        = 600 * time.Millisecond
@@ -76,8 +76,8 @@ var (
 	pollEvery         = 50 * time.Millisecond
 )
 
-// Driver is an Android TV as set up (BEAM_TV_<name>="androidtv <host> mac=..."), or the
-// one ANDROIDTV_HOST names for this command.
+// Driver is an Android TV as set up (RIMOKON_TV_<name>="androidtv <host> mac=..."), or the
+// one RIMOKON_ANDROIDTV_HOST names for this command.
 type Driver struct {
 	info   device.Info
 	host   string            // its address as set up
@@ -101,17 +101,17 @@ func New(c device.Config) device.Driver {
 // Info says which TV this is.
 func (d *Driver) Info() device.Info { return d.info }
 
-// PromptTo is where the TV's own reports (an error it reported) go: beam's stderr, or
+// PromptTo is where the TV's own reports (an error it reported) go: rimokon's stderr, or
 // nowhere for status --json.
 func (d *Driver) PromptTo(w io.Writer) { d.stderr = w }
 
-// override is ANDROIDTV_HOST: an Android TV given by address, for this command.
+// override is RIMOKON_ANDROIDTV_HOST: an Android TV given by address, for this command.
 func override() string { return config.OtherAddress("androidtv") }
 
-// elsewhere says whether ANDROIDTV_HOST points at another TV than the one set up.
+// elsewhere says whether RIMOKON_ANDROIDTV_HOST points at another TV than the one set up.
 func (d *Driver) elsewhere() bool { return override() != "" && override() != d.host }
 
-// address is the TV to talk to: ANDROIDTV_HOST, else the one set up.
+// address is the TV to talk to: RIMOKON_ANDROIDTV_HOST, else the one set up.
 func (d *Driver) address() (string, error) {
 	if h := override(); h != "" {
 		return h, nil
@@ -188,24 +188,24 @@ func ensureIdentity(ctx context.Context) error {
 // writePrivate writes the identity's files (the tests watch it).
 var writePrivate = config.WritePrivate
 
-// beamOn is the beam command that does words ("pair", "tv adb setup") on the TV called name,
+// rimokonOn is the rimokon command that does words ("pair", "tv adb setup") on the TV called name,
 // as a message names it: with -t, since this TV needn't be the current one, which a plain
-// beam pair or beam tv would go to, whatever its kind.
-func beamOn(name, words string) string {
+// rimokon pair or rimokon tv would go to, whatever its kind.
+func rimokonOn(name, words string) string {
 	if name == "" {
 		return "rimokon " + words
 	}
 	return "rimokon -t " + name + " " + words
 }
 
-func (d *Driver) beam(words string) string { return beamOn(d.info.Name, words) }
+func (d *Driver) rimokon(words string) string { return rimokonOn(d.info.Name, words) }
 
 // client is this machine as a remote of the TV, its identity loaded: not paired yet
 // when there's none it can use (a certificate without its key included).
 func (d *Driver) client() (*remotev2.Client, error) {
 	id, err := remotev2.LoadIdentity(certFile(), keyFile())
 	if err != nil {
-		return nil, device.Wrap(device.ErrNotPaired, "not paired yet. Run: "+d.beam("pair"), err)
+		return nil, device.Wrap(device.ErrNotPaired, "not paired yet. Run: "+d.rimokon("pair"), err)
 	}
 	return &remotev2.Client{Identity: id, Name: clientName}, nil
 }
@@ -238,7 +238,7 @@ func (d *Driver) Connect(ctx context.Context, _ device.PairMode) (device.Session
 	return d.open(ctx)
 }
 
-// ConnectForStatus is Connect for beam status (device.StatusConnector), within statusConnectWait. It's
+// ConnectForStatus is Connect for rimokon status (device.StatusConnector), within statusConnectWait. It's
 // asked every few seconds, so it never looks for the TV elsewhere.
 func (d *Driver) ConnectForStatus(ctx context.Context) (device.Session, error) {
 	h, err := d.now()
@@ -294,7 +294,7 @@ func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time
 		return nil, other
 	}
 	if errors.Is(err, remotev2.ErrNotPaired) {
-		return nil, device.Wrap(device.ErrNotPaired, "the TV doesn't know this machine any more; pair again: "+d.beam("pair"), err)
+		return nil, device.Wrap(device.ErrNotPaired, "the TV doesn't know this machine any more; pair again: "+d.rimokon("pair"), err)
 	}
 	if err != nil {
 		if ctx.Err() != nil { // the command's own end (Ctrl-C), not the TV's silence
@@ -327,7 +327,7 @@ func (d *Driver) opened(h string) config.OpenedTV {
 		Ports: &config.TVPorts{API: d.fields["api_port"], Pair: d.fields["pair_port"]}}
 }
 
-// remember saves the TV's address, as status did, unless ANDROIDTV_HOST is in use: that
+// remember saves the TV's address, as status did, unless RIMOKON_ANDROIDTV_HOST is in use: that
 // one command is about another TV, which mustn't replace or add to the one set up. Where the TV was
 // found is saved already (find).
 func (d *Driver) remember(h string) {

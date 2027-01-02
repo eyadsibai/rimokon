@@ -98,9 +98,9 @@ rsvg-convert -w 824 assets/app-icon.svg -o /tmp/icon.png
 magick -size 1024x1024 xc:none /tmp/icon.png -geometry +100+100 -composite -strip macos/AppIcon.png
 
 # the extension: 48 and 128 from the app icon; 16 and 32 have the tab icon’s larger mark
-for s in 48 128; do rsvg-convert -w $s assets/app-icon.svg -o extension/icons/beam-$s.png; done
+for s in 48 128; do rsvg-convert -w $s assets/app-icon.svg -o extension/icons/rimokon-$s.png; done
 sed 's/#BCDCCB/#3A1238/;s/stroke="#3A1238"/stroke="#FF5A36"/' assets/favicon.svg > /tmp/small.svg
-for s in 16 32; do rsvg-convert -w $s /tmp/small.svg -o extension/icons/beam-$s.png; done
+for s in 16 32; do rsvg-convert -w $s /tmp/small.svg -o extension/icons/rimokon-$s.png; done
 ```
 
 ## The site

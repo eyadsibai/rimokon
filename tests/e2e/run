@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the native simulator E2E suites with the staged Beam in verified
+# Run the native simulator E2E suites with the staged Rimokon in verified
 # private Linux networks. No simulator or hardware command is run without
 # that proof. Use the separately built rimokon-e2e-real for authorized hardware.
 set -euo pipefail
@@ -68,7 +68,7 @@ done
 # contract watchdog sees matching process identities. Each native suite
 # independently creates and verifies its own private network. Bash remains
 # PID 1 to reap adopted children while waiting for Go; otherwise stopped
-# Beam process groups can remain as zombies until the whole suite exits.
+# Rimokon process groups can remain as zombies until the whole suite exits.
 # shellcheck disable=SC2016 # the inner Bash must expand its own arguments
 supervisor=(setpriv --pdeathsig KILL unshare --user --map-current-user --pid --fork --kill-child --mount-proc --
   bash -c '"$@" & child=$!; wait "$child"' bash)
@@ -85,17 +85,17 @@ if ! run_supervised true; then
   exit 1
 fi
 
-if [[ -z ${RIMOKON_E2E_BEAM:-} ]]; then
+if [[ -z ${RIMOKON_E2E_BIN:-} ]]; then
   cd core
   run_supervised env CGO_ENABLED=0 go build -trimpath -o "$tmp/rimokon" ./cmd/rimokon
-  RIMOKON_E2E_BEAM="$tmp/rimokon"
+  RIMOKON_E2E_BIN="$tmp/rimokon"
   cd "$ROOT"
 fi
-if [[ ! -f "$RIMOKON_E2E_BEAM" || ! -x "$RIMOKON_E2E_BEAM" ]]; then
+if [[ ! -f "$RIMOKON_E2E_BIN" || ! -x "$RIMOKON_E2E_BIN" ]]; then
   echo "native E2E tests need the staged rimokon executable" >&2
   exit 1
 fi
-artifact="$(readlink -f "$RIMOKON_E2E_BEAM")"
+artifact="$(readlink -f "$RIMOKON_E2E_BIN")"
 mkdir "$tmp/native"
 ln -s "$artifact" "$tmp/native/rimokon"
 optional_soco=${RIMOKON_E2E_SOCO_CLI:-}
@@ -150,7 +150,7 @@ timing_status=0
 asked_status=0
 rest_status=0
 start_suite native ./internal/e2e ./internal/contract/e2e
-finish_suite native TestPowerOnWithWakeOnLAN TestSpeakerJourneySocoPassthrough TestSigtermWithABeamRunInFlight || native_status=$?
+finish_suite native TestPowerOnWithWakeOnLAN TestSpeakerJourneySocoPassthrough TestSigtermWithARimokonRunInFlight || native_status=$?
 # e2e/real's tests mostly wait: the timing checks (#666) on a video's own clock. A
 # cast needs its own port, so they can't share a network with other casts: the
 # four parts run side by side, each in a network of its own. The last has every

@@ -471,9 +471,9 @@ func TestAServiceThatDoesntStart(t *testing.T) {
 		}
 	}
 	// Its settings are wrong
-	h.env = append(h.env, "DLNA_PORT=eight")
+	h.env = append(h.env, "RIMOKON_DLNA_PORT=eight")
 	h.ok("rimokon: the background service didn't start; see "+filepath.Join(h.state, "daemon.log")+"\nexit 1", "resync")
-	if log := h.log(); !strings.Contains(log, "rimokon: DLNA_PORT isn't a number: 'eight'\n") {
+	if log := h.log(); !strings.Contains(log, "rimokon: RIMOKON_DLNA_PORT isn't a number: 'eight'\n") {
 		t.Error(log)
 	}
 }
@@ -482,14 +482,14 @@ func TestAServiceThatDoesntStart(t *testing.T) {
 func TestThePortIsForCastingOnly(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
-	i := slices.IndexFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "DLNA_PORT=") })
+	i := slices.IndexFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "RIMOKON_DLNA_PORT=") })
 	// A port this test holds while the service starts.
 	l, err := net.Listen("tcp", "0.0.0.0:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	h.env[i] = "DLNA_PORT=" + strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	h.env[i] = "RIMOKON_DLNA_PORT=" + strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	h.ok("", "resync")
 	if h.pid() == 0 {
 		t.Error(h.log())
@@ -500,7 +500,7 @@ func TestThePortIsForCastingOnly(t *testing.T) {
 	h.ok("nothing is playing\n", "stop")
 }
 
-// TestTheDefaultPort: with no DLNA_PORT, the port is 8765, the service's as the client's. The
+// TestTheDefaultPort: with no RIMOKON_DLNA_PORT, the port is 8765, the service's as the client's. The
 // service starts while another program has it on every address (it needs the port only to cast),
 // that program isn't taken for a service, and a cast program that has it is told of.
 // Not parallel: no other test here has this fixed port.
@@ -514,7 +514,7 @@ func TestTheDefaultPort(t *testing.T) {
 	}
 	defer held.Close()
 	h := newHome(t)
-	h.env = slices.DeleteFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "DLNA_PORT=") })
+	h.env = slices.DeleteFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "RIMOKON_DLNA_PORT=") })
 	h.ok("", "resync")
 	if h.pid() == 0 || !strings.Contains(h.log(), "cast daemon on :8765, control ") {
 		t.Fatal(h.log())
@@ -528,7 +528,7 @@ func TestTheDefaultPort(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, h.exe)
 	// The client's default, from a program that was told the same port
-	cmd.Args, cmd.Env = []string{"cast", "daemon"}, append(slices.Clone(h.env), "CASTER_TEST_CAST=elsewhere", "DLNA_PORT=8765")
+	cmd.Args, cmd.Env = []string{"cast", "daemon"}, append(slices.Clone(h.env), "CASTER_TEST_CAST=elsewhere", "RIMOKON_DLNA_PORT=8765")
 	out, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -586,7 +586,7 @@ func TestStopSaysWhatItCantReach(t *testing.T) {
 	} else {
 		defer other.Close()
 	}
-	h.env = append(h.env, "DLNA_PORT="+strconv.Itoa(port))
+	h.env = append(h.env, "RIMOKON_DLNA_PORT="+strconv.Itoa(port))
 	h.ok(fmt.Sprintf("rimokon: can't reach the background service that's running (process %d), so it goes on as it is\nexit 1", cmd.Process.Pid), "stop")
 }
 

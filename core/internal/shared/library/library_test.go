@@ -29,7 +29,7 @@ import (
 const secret = "tok-3f9a1c0d5e7b4a2f"
 
 func TestMain(m *testing.M) { // a scratch home: never the user's libraries
-	dir, err := os.MkdirTemp("", "beam-library-")
+	dir, err := os.MkdirTemp("", "rimokon-library-")
 	if err != nil {
 		panic(err)
 	}
@@ -40,7 +40,7 @@ func TestMain(m *testing.M) { // a scratch home: never the user's libraries
 		os.Unsetenv(k)
 		os.Unsetenv(strings.ToUpper(k))
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -51,7 +51,7 @@ func home(t *testing.T, libs ...Library) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
@@ -543,7 +543,7 @@ func TestFetchSubtitles(t *testing.T) {
 
 // ---------- replies that aren't as they should be ----------
 
-// A field missing or of another type is as good as empty: no reply can stop Beam.
+// A field missing or of another type is as good as empty: no reply can stop Rimokon.
 func TestOddReplies(t *testing.T) {
 	odd := []string{"null", "5", `"x"`, "[]", "{}", "[null, 5, [], {}]", `[{"Id": 5, "ratingKey": 5}]`}
 	for _, kind := range Kinds {
@@ -576,7 +576,7 @@ func TestOddReplies(t *testing.T) {
 	}
 }
 
-// JSON of another shape than a media server's is an error, for everything Beam asks.
+// JSON of another shape than a media server's is an error, for everything Rimokon asks.
 func TestRepliesOfAnotherShape(t *testing.T) {
 	ctx := context.Background()
 	for _, k := range []struct{ kind, body string }{
@@ -646,7 +646,7 @@ func TestNamesAreSafeToPrint(t *testing.T) {
 
 // An id a server gives goes into the library's line in the config: it can't add to it.
 func TestAServersIdStaysOneWord(t *testing.T) {
-	for id, want := range map[string]string{"jf-1": "jf-1", "a server=b": "", "a\nBEAM_TV=x": "", "a'b": "", strings.Repeat("a", 129): ""} {
+	for id, want := range map[string]string{"jf-1": "jf-1", "a server=b": "", "a\nRIMOKON_TV=x": "", "a'b": "", strings.Repeat("a", 129): ""} {
 		url, _ := serve(t, func(w http.ResponseWriter, r *http.Request) {
 			o := py.NewObject().Set("Id", id).Set("AccessToken", secret).Set("User", py.NewObject().Set("Id", id))
 			if r.URL.Path == "/Users" {
@@ -870,7 +870,7 @@ func TestAStopIsntAFailure(t *testing.T) {
 	}
 }
 
-// Signing out is the last thing beam library remove does: it waits 5 s at most.
+// Signing out is the last thing rimokon library remove does: it waits 5 s at most.
 func TestSignOutDoesntWaitLong(t *testing.T) {
 	url, _ := serve(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 	err := Library{Name: "jf", Kind: "jellyfin", URL: url}.With(secret).SignOut(context.Background())
@@ -880,7 +880,7 @@ func TestSignOutDoesntWaitLong(t *testing.T) {
 }
 
 func TestTheLogNamesNoLibrary(t *testing.T) {
-	err := fmt.Errorf("x: %w", config.Unsafe{Path: "/c", Why: "line 3 sets BEAM_LIBRARY_kids; edit it there", Setting: "BEAM_LIBRARY_kids"})
+	err := fmt.Errorf("x: %w", config.Unsafe{Path: "/c", Why: "line 3 sets RIMOKON_LIBRARY_kids; edit it there", Setting: "RIMOKON_LIBRARY_kids"})
 	if got := LogText(err); strings.Contains(got, "kids") {
 		t.Error(got)
 	}

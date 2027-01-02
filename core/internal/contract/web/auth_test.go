@@ -95,7 +95,7 @@ func TestTheManifestTheIconAndTheSendPageArePublic(t *testing.T) {
 	equals(t, r.head.Get("Content-Security-Policy"), "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'")
 }
 
-func TestTheRemotesFontsComeFromBeamItself(t *testing.T) {
+func TestTheRemotesFontsComeFromRimokonItself(t *testing.T) {
 	w := running(t)
 	remote, send := string(w.req("GET", "/", nil, w.cookie()).body), string(w.req("GET", "/send", nil, nil).body)
 	for _, name := range []string{"latin-500", "latin-800", "arabic"} {
@@ -151,7 +151,7 @@ func TestAnActionNeedsTheKeyAndJSON(t *testing.T) {
 	commands := w.commands()
 	equals(t, len(commands), 3)
 	for _, c := range commands {
-		equals(t, c, call{Argv: []string{"beam", "tv", "key", "ENTER"}})
+		equals(t, c, call{Argv: []string{"rimokon", "tv", "key", "ENTER"}})
 	}
 }
 
@@ -165,7 +165,7 @@ func TestBadActionRequests(t *testing.T) {
 		{"/api/key", "{\"key\": \"POWER\"}", 400, "unknown key"},
 		{"/api/nope", "{}", 400, "unknown action 'nope'"}, {"/api/do_key", "{}", 400, "unknown action 'do_key'"},
 		{"/api/", "{}", 400, "unknown action ''"}, {"/api/../status", "{}", 400, "unknown action '../status'"},
-		{"/api/beam", "{}", 400, "unknown action 'beam'"},
+		{"/api/rimokon", "{}", 400, "unknown action 'rimokon'"},
 		{"/api/key", "[1]", 400, "bad JSON"}, {"/api/key", "{", 400, "bad JSON"},
 		{"/api/key", "{\"key\": \"up\"} x", 400, "bad JSON"}, {"/api/key", strings.Repeat("[", 8000), 400, "bad JSON"},
 		{"/api/key", strings.Repeat("x", 8193), 413, "too large"},
@@ -225,7 +225,7 @@ func TestANewKeySignsEverybodyOut(t *testing.T) {
 	equals(t, regexp.MustCompile("^[A-Za-z0-9_-]{32}$").MatchString(w.token), true)
 	old := w.cookie()
 	w.restore()
-	p := w.Beam("web", "--host", "127.0.0.1", "--port", w.port(), "--new-token")
+	p := w.Rimokon("web", "--host", "127.0.0.1", "--port", w.port(), "--new-token")
 	equals(t, p.Code, 0)
 	equals(t, p.Err, "")
 	w.rememberToken()
@@ -235,7 +235,7 @@ func TestANewKeySignsEverybodyOut(t *testing.T) {
 	equals(t, strings.HasPrefix(p.Out, prefix), true)
 	lacks(t, p.Out, "Ctrl+C")
 	mode()
-	entries, err := os.ReadDir(w.Path("state/beam"))
+	entries, err := os.ReadDir(w.Path("state/rimokon"))
 	must(t, err)
 	var tokenNames []string
 	for _, f := range entries {
@@ -248,7 +248,7 @@ func TestANewKeySignsEverybodyOut(t *testing.T) {
 	equals(t, w.req("POST", "/api/status", "{}", old).code, 403)
 	equals(t, w.req("POST", "/api/status", "{}", w.cookie()).code, 200)
 	w.restore()
-	p = w.Beam("web", "--host", "127.0.0.1", "--port", w.port())
+	p = w.Rimokon("web", "--host", "127.0.0.1", "--port", w.port())
 	equals(t, strings.HasPrefix(p.Out, "rimokon web is already running.\n"), true)
 	if strings.TrimSpace(read(t, w.Path(tokenFile))) != w.token {
 		t.Fatal("the existing key was replaced")

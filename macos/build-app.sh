@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 version=$(git describe --tags --always 2>/dev/null || echo 0.1)
 swift build -c release --arch arm64
 bin=$(swift build -c release --arch arm64 --show-bin-path)
-for name in Beam RimokonSound; do
+for name in Rimokon RimokonSound; do
   [[ -x $bin/$name ]] || { echo "build-app: no $name binary in $bin" >&2; exit 1; }
 done
 
@@ -16,7 +16,7 @@ app=build/Rimokon.app
 sound="$app/Contents/Helpers/Rimokon Sound.app" # core/internal/shared/macsound starts it
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$sound/Contents/MacOS" "$sound/Contents/Resources"
-cp "$bin/Beam" "$app/Contents/MacOS/Beam"
+cp "$bin/Rimokon" "$app/Contents/MacOS/Rimokon"
 cp "$bin/RimokonSound" "$sound/Contents/MacOS/RimokonSound"
 
 # The icon, from the logo
@@ -37,7 +37,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleName</key><string>Rimokon</string>
   <key>CFBundleDisplayName</key><string>Rimokon</string>
   <key>CFBundleIdentifier</key><string>tv.beam.Beam</string>
-  <key>CFBundleExecutable</key><string>Beam</string>
+  <key>CFBundleExecutable</key><string>Rimokon</string>
   <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version#v}</string>

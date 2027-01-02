@@ -10,7 +10,7 @@ import (
 var saidNotSaved sync.Map // by TV kind
 
 // NotSaved says, once a run, why the address a TV of this kind answered at isn't saved, when
-// that's the config's doing: beam then looks for the TV each time. False for
+// that's the config's doing: rimokon then looks for the TV each time. False for
 // any other error, which its driver logs.
 func NotSaved(kind string, err error) bool {
 	var unsafe config.Unsafe

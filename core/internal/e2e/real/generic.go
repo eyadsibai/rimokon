@@ -63,7 +63,7 @@ func pngFile(path string) error {
 	defer file.Close()
 	image, err := png.DecodeConfig(file)
 	if err != nil || image.Width <= 0 || image.Height <= 0 {
-		return errors.New("beam tv shot didn't save a valid PNG with positive dimensions")
+		return errors.New("rimokon tv shot didn't save a valid PNG with positive dimensions")
 	}
 	return nil
 }
@@ -78,7 +78,7 @@ func screenshotJourney(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	if !strings.Contains(result.Out, path) {
-		return errors.New("beam tv shot didn't report the requested scratch file")
+		return errors.New("rimokon tv shot didn't report the requested scratch file")
 	}
 	if err := pngFile(path); err != nil {
 		return err
@@ -91,7 +91,7 @@ func screenshotJourney(ctx context.Context, r *runner, _ io.Writer) error {
 	saved := lines[len(lines)-1]
 	pictures := filepath.Join(r.root, "Pictures")
 	if !filepath.IsAbs(saved) || saved == pictures || !inside(pictures, saved) {
-		return errors.New("beam tv shot didn't save in the scratch Pictures directory")
+		return errors.New("rimokon tv shot didn't save in the scratch Pictures directory")
 	}
 	return pngFile(saved)
 }
@@ -154,7 +154,7 @@ func playPublicVideo(ctx context.Context, tv publicVideoTV) error {
 		if err := tv.waitApp(ctx, 30*time.Second, youtubeApp); err != nil {
 			return err
 		}
-		// Beam can't read YouTube's playback state on an LG (status has no
+		// Rimokon can't read YouTube's playback state on an LG (status has no
 		// playing for it), so this checks the media keys work and leave
 		// YouTube on screen.
 		for _, key := range []string{"pause", "play"} {
@@ -166,7 +166,7 @@ func playPublicVideo(ctx context.Context, tv publicVideoTV) error {
 				return err
 			}
 			if now.App != youtubeApp {
-				return errors.New("YouTube wasn't on screen after beam tv " + key)
+				return errors.New("YouTube wasn't on screen after rimokon tv " + key)
 			}
 		}
 		if _, err := tv.okWithin(ctx, 90*time.Second, "tv", "close", "youtube"); err != nil {
@@ -190,7 +190,7 @@ func playPublicVideo(ctx context.Context, tv publicVideoTV) error {
 }
 
 // offYouTube runs a journey that opens YouTube from the app it starts on.
-// Closing YouTube goes back to the app Beam opened it over, which the journey
+// Closing YouTube goes back to the app Rimokon opened it over, which the journey
 // checks, so with YouTube already on screen it opens the TV's Web Browser
 // first, and closes it however the journey ends, which goes back to YouTube;
 // the run's restoration checks that. Not the Home screen, which on webOS lies
@@ -236,5 +236,5 @@ func developerModeJourney(ctx context.Context, r *runner, _ io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return expect(devmodeStatus.MatchString(result.Out), "beam devmode status didn't report Developer Mode session time remaining")
+	return expect(devmodeStatus.MatchString(result.Out), "rimokon devmode status didn't report Developer Mode session time remaining")
 }

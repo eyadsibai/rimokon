@@ -27,7 +27,7 @@ func TestInstallerWidgetStatus(t *testing.T) {
 			h := contract.New(t)
 			h.ConfigTOML(`touch "$HOME/ran"`)
 			h.Stub("omarchy", `test "$*" = 'plugin list --json' || exit 99; printf '%s\n' '`+tc.body+`'`)
-			h.Beam("--widget-status").Want(tc.code, "", "")
+			h.Rimokon("--widget-status").Want(tc.code, "", "")
 			if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
 				t.Errorf("widget status ran settings: %v", err)
 			}
@@ -35,6 +35,6 @@ func TestInstallerWidgetStatus(t *testing.T) {
 	}
 	h := contract.New(t)
 	h.Stub("omarchy", "exit 9")
-	h.Beam("--widget-status").Want(2, "", "")
-	h.Beam("--widget-status", "id").Want(2, "", "beam: unknown command or scene '--widget-status' (rimokon --help, rimokon scenes)\n")
+	h.Rimokon("--widget-status").Want(2, "", "")
+	h.Rimokon("--widget-status", "id").Want(2, "", "rimokon: unknown command or scene '--widget-status' (rimokon --help, rimokon scenes)\n")
 }

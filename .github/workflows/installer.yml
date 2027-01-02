@@ -80,7 +80,7 @@ jobs:
         working-directory: core
         env:
           RIMOKON_INSTALLER_HOSTED: "1"
-          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}/.local/bin/rimokon
+          RIMOKON_INSTALLER_TEST_BIN: ${{ github.workspace }}/.local/bin/rimokon
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/installer-go.log"
@@ -174,7 +174,7 @@ jobs:
         working-directory: core
         env:
           RIMOKON_INSTALLER_HOSTED: "1"
-          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}/result/lib/rimokon/bin/rimokon
+          RIMOKON_INSTALLER_TEST_BIN: ${{ github.workspace }}/result/lib/rimokon/bin/rimokon
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/installer-go.log"

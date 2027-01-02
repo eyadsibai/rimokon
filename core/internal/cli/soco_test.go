@@ -30,7 +30,7 @@ func soco(t *testing.T, body string) {
 func TestSoco(t *testing.T) {
 	sandbox(t, "[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	soco(t, `printf '%s|' "$@" "$PYTHONUNBUFFERED"; printf 'a\tb\033[31m\rc\177\n\303\251'; printf 'oh\007 no\n' >&2; exit 3`)
-	code, out, errs, b := runBeam(t, "sonos", "play_uri", "a b", "")
+	code, out, errs, b := runRimokon(t, "sonos", "play_uri", "a b", "")
 	if code != 3 || out != "127.0.0.1|play_uri|a b||1|a\tb[31mc\n\u00e9" || errs != "oh no\n" {
 		t.Errorf("exit %d %q %q", code, out, errs)
 	}
@@ -38,22 +38,22 @@ func TestSoco(t *testing.T) {
 		t.Errorf("logged %q", b.logErr)
 	}
 	soco(t, "exit 0\n")
-	if code, _, _, b := runBeam(t, "sonos", "start"); code != 0 || b.logErr != "" {
+	if code, _, _, b := runRimokon(t, "sonos", "start"); code != 0 || b.logErr != "" {
 		t.Errorf("exit %d, logged %q", code, b.logErr)
 	}
 	soco(t, "kill -TERM $$\n")
-	if code, _, _, _ := runBeam(t, "sonos", "start"); code != 143 {
+	if code, _, _, _ := runRimokon(t, "sonos", "start"); code != 143 {
 		t.Errorf("ended by a signal: exit %d", code)
 	}
 	t.Setenv("PATH", t.TempDir())
-	code, _, errs, _ = runBeam(t, "sonos", "start")
+	code, _, errs, _ = runRimokon(t, "sonos", "start")
 	if want := "rimokon: rimokon sonos knows volume, relative_volume, mute, playback, state, play, pause, stop and track; for 'start', install soco-cli\n"; code != 1 || errs != want {
 		t.Errorf("without soco-cli: exit %d %q", code, errs)
 	}
 }
 
 // A signal goes on to soco-cli (but not a Ctrl-C at the terminal, which has reached it
-// already), and beam is to end by it, whatever soco-cli exits with.
+// already), and rimokon is to end by it, whatever soco-cli exits with.
 func TestSocoIsToldToStop(t *testing.T) {
 	sandbox(t, "[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	ready := filepath.Join(t.TempDir(), "ready")
@@ -87,7 +87,7 @@ i=0; while [ $i -lt 100 ]; do [ -e "$READY.end" ] && echo untold && exit 0; slee
 				time.Sleep(50 * time.Millisecond)
 			}
 		}()
-		code, out, errs, b := runBeam(t, "sonos", "track_follow")
+		code, out, errs, b := runRimokon(t, "sonos", "track_follow")
 		<-sent // its last file is written: it isn't the next signal's
 		if code != 128+int(c.sig) || b.endBy != c.sig || b.logErr != "stopped by a signal" || out != c.out {
 			t.Errorf("%v, foreground %v: exit %d, to end by %v, logged %q; %q %q", c.sig, c.foreground, code, b.endBy, b.logErr, out, errs)
@@ -95,12 +95,12 @@ i=0; while [ $i -lt 100 ]; do [ -e "$READY.end" ] && echo untold && exit 0; slee
 	}
 	// and none is left over for the next command
 	soco(t, "exit 4\n")
-	if code, _, _, b := runBeam(t, "sonos", "start"); code != 4 || b.endBy != 0 {
+	if code, _, _, b := runRimokon(t, "sonos", "start"); code != 4 || b.endBy != 0 {
 		t.Errorf("with no signal: exit %d, to end by %v", code, b.endBy)
 	}
 }
 
-// A signal that's ignored stays ignored, for beam and for soco-cli.
+// A signal that's ignored stays ignored, for rimokon and for soco-cli.
 func TestSocoLeavesIgnoredSignals(t *testing.T) {
 	sandbox(t, "[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	signal.Ignore(syscall.SIGHUP, os.Interrupt)
@@ -110,7 +110,7 @@ func TestSocoLeavesIgnoredSignals(t *testing.T) {
 		signal.Stop(ch)
 	}()
 	soco(t, "kill -HUP $PPID; kill -INT $PPID; kill -HUP $$; kill -INT $$; sleep 0.2; echo on\n")
-	if code, out, errs, b := runBeam(t, "sonos", "track_follow"); code != 0 || out != "on\n" || b.endBy != 0 {
+	if code, out, errs, b := runRimokon(t, "sonos", "track_follow"); code != 0 || out != "on\n" || b.endBy != 0 {
 		t.Errorf("exit %d, to end by %v; %q %q", code, b.endBy, out, errs)
 	}
 }
@@ -125,7 +125,7 @@ func TestSocoWithNoOutputLeft(t *testing.T) {
 	sandbox(t, "")
 	soco(t, "echo PLAYING\n")
 	var errs bytes.Buffer
-	b := &beam{stdout: gone{}, stderr: &errs}
+	b := &rimokon{stdout: gone{}, stderr: &errs}
 	if code := b.soco("127.0.0.1", []string{"state"}); code != 1 || errs.Len() != 0 || b.logErr == "" {
 		t.Errorf("exit %d %q, logged %q", code, errs.String(), b.logErr)
 	}
@@ -136,7 +136,7 @@ func TestSonosWithNoAddress(t *testing.T) {
 	sandbox(t, "[speaker.den]\nkind = 'sonos'\n")
 	soco(t, "echo ran\n")
 	for _, cmd := range []string{"pause", "volume"} {
-		code, out, errs, _ := runBeam(t, "sonos", cmd)
+		code, out, errs, _ := runRimokon(t, "sonos", cmd)
 		if want := "rimokon: the Sonos has no address; set host in its [speaker.<name>] table\n"; code != 1 || out != "" || errs != want {
 			t.Errorf("%s: exit %d %q %q", cmd, code, out, errs)
 		}
@@ -151,7 +151,7 @@ func TestSocoThatCannotRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir)
-	code, _, errs, b := runBeam(t, "sonos", "start")
+	code, _, errs, b := runRimokon(t, "sonos", "start")
 	if want := "rimokon: can't run soco-cli's sonos: [Errno 2] No such file or directory"; code != 1 || !strings.HasPrefix(errs, want) || b.logErr != "" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
 	}
@@ -222,8 +222,8 @@ func TestSpeakerLine(t *testing.T) {
 	}
 }
 
-// beam status has the speaker's line whatever becomes of it; a speaker that fails is
-// reported there, and why goes to the log only, in Beam's own words.
+// rimokon status has the speaker's line whatever becomes of it; a speaker that fails is
+// reported there, and why goes to the log only, in Rimokon's own words.
 func TestStatusWithASpeaker(t *testing.T) {
 	refuseLocalPorts(t, "::1", 3001)
 	home := sandbox(t, "default = \"living\"\nlog.debug = true\ntv.living.speaker = \"arc\"\ntv.living.kind = \"lg\"\ntv.living.host = \"::1\"\nspeaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\n"+
@@ -237,7 +237,7 @@ func TestStatusWithASpeaker(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 	log := func() string {
 		file := filepath.Join(home, "state", "rimokon", "rimokon.log")
 		b, _ := os.ReadFile(file)
@@ -257,7 +257,7 @@ func TestStatusWithASpeaker(t *testing.T) {
 	} {
 		f.refuse = map[string]string{c.refuse: "501"}
 		log()
-		code, out, errs, b := runBeam(t, "-s", c.speaker, "status")
+		code, out, errs, b := runRimokon(t, "-s", c.speaker, "status")
 		if code != 0 || out != c.out || b.logErr != "" || strings.Contains(errs, "speaker:") {
 			t.Errorf("%s: exit %d %q %q, logged %q", c.speaker, code, out, errs, b.logErr)
 		}
@@ -291,7 +291,7 @@ func (s slowTV) Status(context.Context) (device.Status, error) {
 	return device.Status{}, nil
 }
 
-// The TV and its speaker are asked at once, for both forms of beam status, and what plays
+// The TV and its speaker are asked at once, for both forms of rimokon status, and what plays
 // goes into the JSON without white space.
 func TestStatusAsksTheSpeakerWithTheTV(t *testing.T) {
 	sandbox(t, "")
@@ -317,7 +317,7 @@ func TestStatusAsksTheSpeakerWithTheTV(t *testing.T) {
 			})
 		}
 		var out, errs bytes.Buffer
-		c := &command{beam: &beam{stdout: &out, stderr: &errs, settings: config.NewDict()}, drv: fakeDriver{s: tv}, tv: "tv", kind: "lg", spk: spk}
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errs, settings: config.NewDict()}, drv: fakeDriver{s: tv}, tv: "tv", kind: "lg", spk: spk}
 		want := "volume 25"
 		if json {
 			want = `"playback": "PAUSED_PLAYBACK"`

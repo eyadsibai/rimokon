@@ -84,7 +84,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			kind = tv.Value("kind")
 		}
 		t := planning.TVTarget(snapshot, tv, selection, kind)
-		if device.About(kind).NoNetwork { // casting doesn't go by CECTV_ADAPTER
+		if device.About(kind).NoNetwork { // casting doesn't go by RIMOKON_CEC_ADAPTER
 			t = planning.SavedTVTarget(snapshot, tv, selection, kind)
 		}
 		// The caster's global host overrides even a saved non-Cast TV.
@@ -347,7 +347,7 @@ const (
 )
 
 // Probe a regular, open file descriptor without handing the child a source
-// path, URL, headers, or Beam's settings environment. Limit demuxers to media
+// path, URL, headers, or Rimokon's settings environment. Limit demuxers to media
 // containers (never playlist/concat/DASH/HLS) and permit just the file protocol.
 func probeLocal(ctx context.Context, name string) (Info, error) {
 	return probeAs(ctx, name, videoFormats)

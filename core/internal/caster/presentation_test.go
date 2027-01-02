@@ -23,7 +23,7 @@ func presentsShortly(t *testing.T) (*home, *lg.Sim, string) {
 	t.Helper()
 	h := newHome(t)
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Dir(h.run))
-	t.Setenv("DLNA_PORT", "0")
+	t.Setenv("RIMOKON_DLNA_PORT", "0")
 	was := pageLasts
 	pageLasts = 2 * time.Second
 	t.Cleanup(func() { pageLasts = was })

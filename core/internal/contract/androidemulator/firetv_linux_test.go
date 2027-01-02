@@ -47,7 +47,7 @@ func (e *emulator) asFireTV(key []byte) {
 	if key != nil {
 		must(e.t, os.WriteFile(filepath.Join(to, "keys/emulator.firetv-adb-key"), key, 0o600))
 	}
-	e.beamEnv = append(slices.Clone(e.beamEnv), "XDG_CONFIG_HOME="+dir)
+	e.rimokonEnv = append(slices.Clone(e.rimokonEnv), "XDG_CONFIG_HOME="+dir)
 }
 
 // allow ticks "Always allow from this computer" in the question on the screen, and allows it.

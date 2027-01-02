@@ -96,7 +96,7 @@ console.log(JSON.stringify({ english: ` + table("web.html", "whyNot") + `, arabi
 
 func macWords(t *testing.T) map[string][2]string {
 	t.Helper()
-	store := read(t, "macos", "Sources", "Beam", "Store.swift")
+	store := read(t, "macos", "Sources", "Rimokon", "Store.swift")
 	names := map[string]string{} // the reasons that a Swift name can't spell
 	for _, m := range regexp.MustCompile(`(?m)^    case (\w+) = "(\w+)"$`).FindAllStringSubmatch(store, -1) {
 		names[m[1]] = m[2]

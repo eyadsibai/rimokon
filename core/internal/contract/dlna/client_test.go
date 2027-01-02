@@ -28,7 +28,7 @@ type client struct {
 func newClient(t *testing.T) *client {
 	t.Helper()
 	r, port := newRenderer(t), contract.FreePort(t)
-	return &client{newHome(t, r.host).With("DLNA_PORT=" + strconv.Itoa(port)), r, port, t}
+	return &client{newHome(t, r.host).With("RIMOKON_DLNA_PORT=" + strconv.Itoa(port)), r, port, t}
 }
 
 func (h *client) reply(action string, status int, body string, headers http.Header) {
@@ -49,13 +49,13 @@ func (h *client) ssdp(reply string) { h.r.change(func() { h.r.ssdpReply = &reply
 // volume fails the test unless asking for the volume says why.
 func (h *client) volume(why string) {
 	h.t.Helper()
-	h.Beam("vol").Want(1, "", "beam: "+why+"\n")
+	h.Rimokon("vol").Want(1, "", "rimokon: "+why+"\n")
 }
 
 // state fails the test unless the TV's player is in this state.
 func (h *client) state(state string) {
 	h.t.Helper()
-	if r := h.Beam("tv", "status"); r.Code != 0 || !strings.Contains(r.Out, "\napp:     "+state+"\n") {
+	if r := h.Rimokon("tv", "status"); r.Code != 0 || !strings.Contains(r.Out, "\napp:     "+state+"\n") {
 		h.t.Errorf("exit %d, %q, %q, want the state %s", r.Code, r.Out, r.Err, state)
 	}
 }
@@ -85,7 +85,7 @@ func (h *client) asked(action, svc string, args ...string) {
 
 func TestClient_WhatItSends(t *testing.T) {
 	h := newClient(t)
-	h.Beam("vol").Want(0, "21\n", "")
+	h.Rimokon("vol").Want(0, "21\n", "")
 	searches, _, gets, _ := h.r.recorded()
 	want := []discoverySearch{{"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\nMX: 2\r\nST: " + rc + "\r\n\r\n", "127.0.0.1", h.port}}
 	if !slices.Equal(searches, want) || gets != 1 {
@@ -94,10 +94,10 @@ func TestClient_WhatItSends(t *testing.T) {
 	h.asked("GetVolume", rc, "InstanceID", "0", "Channel", "Master")
 	h.state("stopped")
 	h.asked("GetTransportInfo", avt, "InstanceID", "0")
-	h.Beam("vol", "37").Want(0, "", "")
+	h.Rimokon("vol", "37").Want(0, "", "")
 	h.asked("SetVolume", rc, "InstanceID", "0", "Channel", "Master", "DesiredVolume", "37")
 	for word, on := range map[string]string{"mute": "1", "unmute": "0"} {
-		h.Beam(word).Want(0, "", "")
+		h.Rimokon(word).Want(0, "", "")
 		h.asked("SetMute", rc, "InstanceID", "0", "Channel", "Master", "DesiredMute", on)
 	}
 }
@@ -109,9 +109,9 @@ func TestClient_Port(t *testing.T) {
 	for other == h.port {
 		other = contract.FreePort(t)
 	}
-	h.Beam("vol").Want(0, "21\n", "")
+	h.Rimokon("vol").Want(0, "21\n", "")
 	h.ConfigTOML(fmt.Sprintf("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '%s'\n[cast]\ndlna_port = %d # comment\n", h.r.host, other))
-	h.Beam("vol").Want(0, "21\n", "")
+	h.Rimokon("vol").Want(0, "21\n", "")
 	searches, _, _, _ := h.r.recorded()
 	if len(searches) != 2 || searches[0].Port != h.port || searches[1].Port != other {
 		t.Errorf("ports in %+v, want %d then %d", searches, h.port, other)
@@ -140,7 +140,7 @@ func TestClient_WhereItsDescriptionIs(t *testing.T) {
 		t.Errorf("fetched %d invalid descriptions", gets)
 	}
 	h.ssdp("HTTP/1.1 200 OK\r\nExt:\r\nlocation:    " + h.r.base + "/desc.xml\r\n\r\n")
-	h.Beam("vol").Want(0, "21\n", "")
+	h.Rimokon("vol").Want(0, "21\n", "")
 }
 
 func TestClient_DescriptionItCantRead(t *testing.T) {
@@ -164,11 +164,11 @@ func TestClient_ServicesAndControlURLs(t *testing.T) {
 	h.describe(avt, "/ctl/avt")
 	h.volume("the TV doesn't offer RenderingControl")
 	h.describe(rc, "/ctl/rc")
-	h.Beam("tv", "status").Want(1, "", "beam: the TV doesn't offer AVTransport\n")
+	h.Rimokon("tv", "status").Want(1, "", "rimokon: the TV doesn't offer AVTransport\n")
 	h.describe(rc, "http://192.0.2.99/ctl")
 	h.volume("the TV gave a control URL that isn't its own")
 	h.describe(rc, "ctl/rc", avt, "  "+h.r.base+"/ctl/avt  ")
-	h.Beam("vol").Want(0, "21\n", "")
+	h.Rimokon("vol").Want(0, "21\n", "")
 	h.state("stopped")
 }
 
@@ -197,12 +197,12 @@ func TestClient_AnswersThatArentAny(t *testing.T) {
 	h.reply("GetTransportInfo", 200, "<CurrentTransportState>NOT VALID</CurrentTransportState>", nil)
 	h.state("?")
 	h.reply("GetVolume", 200, "<CurrentVolume>loud</CurrentVolume>", nil)
-	h.Beam("vol").Want(0, "?\n", "")
+	h.Rimokon("vol").Want(0, "?\n", "")
 	fault := "<s:Fault>" + strings.Repeat("x", 400) + "</s:Fault>"
 	h.reply("GetVolume", 500, fault, nil)
 	h.volume("TV rejected GetVolume: " + fault[:300])
 	h.reply("SetVolume", 401, "nope", nil)
-	h.Beam("vol", "3").Want(1, "", "beam: TV rejected SetVolume: nope\n")
+	h.Rimokon("vol", "3").Want(1, "", "rimokon: TV rejected SetVolume: nope\n")
 }
 
 func TestClient_FollowsNoRedirect(t *testing.T) {
@@ -226,7 +226,7 @@ func TestClient_ReplyLimit(t *testing.T) {
 	h := newClient(t)
 	tag := "<CurrentVolume>42</CurrentVolume>"
 	h.reply("GetVolume", 200, strings.Repeat(" ", 256*1024-len(tag))+tag, nil)
-	h.Beam("vol").Want(0, "42\n", "")
+	h.Rimokon("vol").Want(0, "42\n", "")
 	h.reply("GetVolume", 200, strings.Repeat(" ", 256*1024-len(tag)+1)+tag, nil)
-	h.Beam("vol").Want(0, "?\n", "")
+	h.Rimokon("vol").Want(0, "?\n", "")
 }

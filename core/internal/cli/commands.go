@@ -30,11 +30,11 @@ import (
 
 // command is one command for one TV.
 type command struct {
-	*beam
+	*rimokon
 	drv   device.Driver
 	tv    string // its name ("" with none set up)
 	kind  string
-	spk   *config.Dict // the speaker picked or linked, nil for none: for beam status
+	spk   *config.Dict // the speaker picked or linked, nil for none: for rimokon status
 	timer bool         // it's a sleep timer turning the TV off (sleep.go)
 	woke  bool         // it has said that it turns the TV on (turningOn)
 }
@@ -53,7 +53,7 @@ func (c *command) calledIn(err error) string {
 	return c.called()
 }
 
-// die says what's wrong with the TV, and is the exit code. (What's wrong with this computer is beam's to say: c.beam.die.)
+// die says what's wrong with the TV, and is the exit code. (What's wrong with this computer is rimokon's to say: c.rimokon.die.)
 func (c *command) die(msg string) int {
 	say(c.stderr, msg, c.called())
 	return exitcode.OfText(msg)
@@ -66,7 +66,7 @@ func (c *command) usage(msg string) int {
 }
 
 // report is the one place an error becomes words and an exit code. A TV that can't do
-// the command at all (device.ErrUnsupported) gets beam's own line, the same for every
+// the command at all (device.ErrUnsupported) gets rimokon's own line, the same for every
 // kind: "rimokon: the <tv> (<kind>) can't <thing>", exit 2. Anything else, a TV that can't do
 // it now (ErrCantDo: no MAC saved yet, say) included, is said in the kind's words, exit 1:
 // "rimokon: <cmd> failed: <why>" when asFailed and the kind words failures so, else
@@ -103,10 +103,10 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 // noTV says that no TV is set up, and that so there's none by the name asked for.
 func (c *command) noTV(w io.Writer) {
 	called := ""
-	if c.beam != nil && c.wantTV != "" {
+	if c.rimokon != nil && c.wantTV != "" {
 		called = "no TV called " + c.wantTV + ": "
 	}
-	fmt.Fprintf(w, "%s: %sno TV is set up yet; run: rimokon setup\n", naming.Command(), called)
+	fmt.Fprintf(w, "%s: %sno TV is set up yet; run: rimokon setup\n", naming.New, called)
 }
 
 // unsupported is what the TV can't do, from the ErrUnsupported *device.Error in err's
@@ -150,7 +150,7 @@ func (c *command) openBy(ctx context.Context, stderr io.Writer, open func(contex
 	return open(ctx)
 }
 
-// tvAnswers is what a TV answered, for both forms of beam status, each of which lays it out by itself:
+// tvAnswers is what a TV answered, for both forms of rimokon status, each of which lays it out by itself:
 // a part that it answered without saying is "?", and one that it didn't answer is "" or nil.
 type tvAnswers struct {
 	name, power, app, input string
@@ -278,7 +278,7 @@ func (c *command) tvStatusResult(ctx context.Context, out, stderr io.Writer) (de
 	return st, err
 }
 
-// status is beam status: the TV, then its sleep timer, then the speaker, asked while the TV
+// status is rimokon status: the TV, then its sleep timer, then the speaker, asked while the TV
 // is. A busy or stalled HDMI-CEC adapter is an error after the rest is said;
 // ordinary TV and speaker failures remain informational.
 func (c *command) status(ctx context.Context) int {
@@ -497,8 +497,8 @@ func (c *command) mute(ctx context.Context, on bool) int {
 	return 0
 }
 
-// pipe is beam pipe, the bar's live connection: commands on stdin, one a line, and what
-// changes on the TV on stdout, as JSON lines: the driver's own (Piper), or beam's. A TV that doesn't answer at once is said
+// pipe is rimokon pipe, the bar's live connection: commands on stdin, one a line, and what
+// changes on the TV on stdout, as JSON lines: the driver's own (Piper), or rimokon's. A TV that doesn't answer at once is said
 // to be off first ({"power": "off"}), before connecting gives up on it. It exits 0 when
 // stdin ends and 1 when the TV goes away, and ends by the signal on Ctrl-C, a SIGTERM (as the bar
 // and the Mac app stop it) or a SIGHUP, with its line in the log.
@@ -552,7 +552,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 		err = p.PipeWithWakeOnOpen(presses.In(ctx), given, out)
 	} else if p, ok := s.(device.Piper); ok {
 		err = p.Pipe(presses.In(ctx), given, out)
-	} else if p, ok := s.(device.PowerPoller); ok { // beam's own pipe (pipe.go)
+	} else if p, ok := s.(device.PowerPoller); ok { // rimokon's own pipe (pipe.go)
 		err = c.sessionPipe(presses.In(ctx), s, p, given, out)
 	} else {
 		return c.cantDo("run a pipe")
@@ -561,8 +561,8 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 	return c.ended(ctx, "pipe", err)
 }
 
-// remote is beam remote, the remote in this terminal. Ctrl-C there is a key (quit);
-// a SIGINT, SIGTERM or SIGHUP from elsewhere puts the terminal back, and beam ends by it.
+// remote is rimokon remote, the remote in this terminal. Ctrl-C there is a key (quit);
+// a SIGINT, SIGTERM or SIGHUP from elsewhere puts the terminal back, and rimokon ends by it.
 func (c *command) remote(ctx context.Context) int {
 	if r, ok := c.drv.(device.Remoter); ok { // it connects itself
 		if w, ok := c.drv.(device.Prompter); ok {
@@ -594,7 +594,7 @@ func (c *command) runRemote(ctx context.Context, r device.Remoter) int {
 	return c.ended(ctx, "remote", err)
 }
 
-// readerGone is beam's stdout or stderr, calling gone when a write finds nobody reading it.
+// readerGone is rimokon's stdout or stderr, calling gone when a write finds nobody reading it.
 type readerGone struct {
 	io.Writer
 	gone func()
@@ -610,7 +610,7 @@ func (w readerGone) Write(p []byte) (int, error) {
 
 // untilSignal is ctx, done at the first of these signals, its cause that signal (stopped).
 // That signal is the last one caught here: the next goes to its default handler (unless
-// something else in beam catches it still), so a second Ctrl-C ends beam outright should the
+// something else in rimokon catches it still), so a second Ctrl-C ends rimokon outright should the
 // first not have. Once the command has ended, and before
 // its exit code is decided by whether ctx is done, the caller calls last: a signal caught as
 // late as that counts too, and one after it isn't caught. It's for a command with nothing to
@@ -621,9 +621,9 @@ func untilSignal(ctx context.Context, sigs ...os.Signal) (context.Context, *catc
 
 // untilSignalWithCleanUp is untilSignal for a command that has something to put back once
 // stopped (a terminal, a window, files): the signals after the first are dropped until last,
-// so they wait for that, and beam then ends by the first. One Ctrl-C can come twice (from the
+// so they wait for that, and rimokon then ends by the first. One Ctrl-C can come twice (from the
 // terminal's process group, and from a parent that passes it on, as the bash beam's
-// supervisor does with no terminal), and the second, at SIGINT's default, used to end beam
+// supervisor does with no terminal), and the second, at SIGINT's default, used to end rimokon
 // before its clean-up (#418). They wait cleanUpGrace at most, though: a clean-up that hangs
 // (on a TV that stopped answering, say) can still be ended by the next, as untilSignal's can.
 func untilSignalWithCleanUp(ctx context.Context, sigs ...os.Signal) (context.Context, *catching) {
@@ -676,7 +676,7 @@ var registering = func() {}
 // catchers are the untilSignals in force: while there's one, the command catches its signals
 // itself, and signalled hands the first it gets to them, and leaves them the next. Taking
 // signals, giving them back and signalled's choice are made under its lock, so a signal that
-// comes meanwhile is either before the catcher (beam ends by it) or the catcher's (it has it,
+// comes meanwhile is either before the catcher (rimokon ends by it) or the catcher's (it has it,
 // sent or handed on), never left to a catcher that didn't get it (#386). A catcher stays in
 // until last, its grace for a clean-up over or not: signalled hands on only its first signal,
 // which every catcher, taking the same ones, got too, so none is past its grace by then.
@@ -723,9 +723,9 @@ func (c *catching) stop() {
 	c.cancel(nil)
 }
 
-// gone ends the context as a SIGPIPE does: nobody reads beam's output now. It isn't one of
-// the signals counted: a Ctrl-C goes to a whole pipeline, so whoever read beam goes by the
-// very one that beam is about to get, and that one mustn't end beam before it has put the
+// gone ends the context as a SIGPIPE does: nobody reads rimokon's output now. It isn't one of
+// the signals counted: a Ctrl-C goes to a whole pipeline, so whoever read rimokon goes by the
+// very one that rimokon is about to get, and that one mustn't end rimokon before it has put the
 // terminal back and stopped cec-client. The one after it does.
 func (c *catching) gone() { c.cancel(gotSignal{syscall.SIGPIPE}) }
 
@@ -735,9 +735,9 @@ type gotSignal struct{ sig syscall.Signal }
 func (g gotSignal) Error() string { return "stopped by a signal" }
 
 // stopped is the exit code of a command that ended as ctx was done. When that was a signal
-// (untilSignal), beam is to end by it (stoppedBy); by any but SIGPIPE, which a Go program
+// (untilSignal), rimokon is to end by it (stoppedBy); by any but SIGPIPE, which a Go program
 // can't send itself to the same end, and which a shell doesn't tell from its exit code.
-func (b *beam) stopped(ctx context.Context) int {
+func (b *rimokon) stopped(ctx context.Context) int {
 	var g gotSignal
 	switch {
 	case !errors.As(context.Cause(ctx), &g):
@@ -772,6 +772,6 @@ func (c *command) cantDoTo(w io.Writer, what string) int {
 
 // cannot is cantDo for the TV called name, of this kind: the one form of what a kind of TV can't do at all.
 func cannot(w io.Writer, name, kind, what string) int {
-	fmt.Fprintf(w, "%s: the %s (%s) can't %s\n", naming.Command(), or(name, "TV"), kind, what)
+	fmt.Fprintf(w, "%s: the %s (%s) can't %s\n", naming.New, or(name, "TV"), kind, what)
 	return exitcode.Mistake
 }

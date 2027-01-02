@@ -11,7 +11,7 @@ if [[ ! $repetitions =~ ^([1-9]|10)$ ]]; then
 fi
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
-swiftc -o "$out/shelltests" Sources/Beam/{Shell,Child,LineProcess,BeamLog,Pin}.swift Sources/Beam/ActionError.swift Sources/Beam/SpeakerOutput.swift Sources/Beam/ComingUp.swift Tests/ShellTests/main.swift
+swiftc -o "$out/shelltests" Sources/Rimokon/{Shell,Child,LineProcess,RimokonLog,Pin}.swift Sources/Rimokon/ActionError.swift Sources/Rimokon/SpeakerOutput.swift Sources/Rimokon/ComingUp.swift Tests/ShellTests/main.swift
 # A deliberately stalled case must fail with its own name before the full
 # suite runs. Native Swift CI exercises the watchdog itself on every run.
 witness_status=0
@@ -29,7 +29,7 @@ for ((attempt = 1; attempt <= repetitions; attempt++)); do
 done
 
 # The caster's own lines, which a Go test keeps as the caster writes them.
-swiftc -o "$out/caststatetests" Sources/Beam/CastState.swift Tests/CastStateTests/main.swift
+swiftc -o "$out/caststatetests" Sources/Rimokon/CastState.swift Tests/CastStateTests/main.swift
 "$out/caststatetests" ../core/internal/caster/testdata/watch-lines.jsonl
 
 # The app inside it that hears what this Mac plays, and its microphone: all of it but the parts that macOS would ask about

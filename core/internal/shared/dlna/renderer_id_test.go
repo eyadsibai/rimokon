@@ -103,7 +103,7 @@ func TestRendererIDOfNone(t *testing.T) {
 		t.Errorf("one that hangs: %q, %v after %v", id, said, time.Since(start))
 	}
 	r.hang.Store(false)
-	t.Setenv("DLNA_PORT", "nonsense") // the command says so
+	t.Setenv("RIMOKON_DLNA_PORT", "nonsense") // the command says so
 	if id, said := r.id(t, ""); id != "" || said {
 		t.Errorf("with no port: %q, %v", id, said)
 	}

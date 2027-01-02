@@ -1,8 +1,8 @@
 //go:build linux || darwin
 
-// Package rimokon is beam's contract on its own commands, the ones no TV or speaker does:
-// what each prints, its exit code, and the files it leaves. beam help is in help_test.go,
-// beam menu (the Omarchy menu's rows) in menu_test.go.
+// Package rimokon is rimokon's contract on its own commands, the ones no TV or speaker does:
+// what each prints, its exit code, and the files it leaves. rimokon help is in help_test.go,
+// rimokon menu (the Omarchy menu's rows) in menu_test.go.
 package rimokon
 
 import (
@@ -16,11 +16,11 @@ import (
 
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
-// logLine fails the test unless beam's log has a line that matches pattern, after the time
+// logLine fails the test unless rimokon's log has a line that matches pattern, after the time
 // and the component's name.
 func logLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
-	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,11 +29,11 @@ func logLine(t *testing.T, h *contract.Home, pattern string) {
 	}
 }
 
-// lastLogLine fails the test unless the last line of beam's log matches pattern, after the
+// lastLogLine fails the test unless the last line of rimokon's log matches pattern, after the
 // time and the component's name.
 func lastLogLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
-	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	if err != nil {
 		t.Fatal(err)
 	}

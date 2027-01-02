@@ -38,7 +38,7 @@ var screenPatterns = []screenPattern{
 	{"Moving gradient (30 seconds)", "gradient.mp4", "gradients=c0=red:c1=blue:speed=0.01", true},
 }
 
-// makeScreenPattern generates only Beam's fixed local patterns.
+// makeScreenPattern generates only Rimokon's fixed local patterns.
 func makeScreenPattern(ctx context.Context, dir string, p screenPattern) (string, error) {
 	path := filepath.Join(dir, p.file)
 	if _, err := os.Stat(path); err == nil {

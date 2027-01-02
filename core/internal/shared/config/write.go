@@ -52,7 +52,7 @@ const space = `[\s\v\x1c-\x1f\x{85}\p{Z}]`
 // assigns matches a line of the learned file that sets key, with before (a
 // comment's #, say) ahead of it.
 func assigns(before, key string) *regexp.Regexp {
-	return regexp.MustCompile(`^` + space + `*` + before + `(?:export` + space + `+)?` + inFile(key) + `=`)
+	return regexp.MustCompile(`^` + space + `*` + before + `(?:export` + space + `+)?` + key + `=`)
 }
 
 // saveSetting saves KEY=value in the config, or the learned file when the config is
@@ -272,7 +272,7 @@ func LearnTV(o OpenedTV, host, mac string) error {
 			if err := c.saveTV(o.Kind, tv); err != nil {
 				return err
 			}
-			return c.save("BEAM_TV", o.Kind)
+			return c.save("RIMOKON_TV", o.Kind)
 		}
 		return c.saveTV(o.Name, tv)
 	})
@@ -528,7 +528,7 @@ func saveCurrentTV(name string, tv *Dict) error {
 		if err := c.saveTV(name, tv); err != nil {
 			return err
 		}
-		return c.save("BEAM_TV", name)
+		return c.save("RIMOKON_TV", name)
 	})
 }
 

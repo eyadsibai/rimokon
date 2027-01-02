@@ -242,7 +242,7 @@ func (k timedKey) In(ctx context.Context) context.Context { return k(ctx) }
 func TestOneOldKeyWithAFreshOne(t *testing.T) {
 	tv := newTV(t, nil, nil).pair()
 	s := tv.connect()
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	presses := keypress.New(func(string) {})
 	defer presses.End()
 	var up, down *keypress.Press
@@ -411,7 +411,7 @@ func TestNobodyThere(t *testing.T) {
 func TestNoWakePacket(t *testing.T) {
 	d := New(device.Config{Kind: kind, Name: "den", Host: "192.0.2.1", Fields: map[string]string{"mac": itsMAC}}).(*Driver)
 	silent := errors.New("silent")
-	t.Setenv("BEAM_TEST_NO_WOL", "") // (discovery is off in these tests, so none goes out)
+	t.Setenv("RIMOKON_TEST_NO_WOL", "") // (discovery is off in these tests, so none goes out)
 	t.Setenv(route.Selected, "192.0.2.1")
 	noMAC := New(device.Config{Kind: kind, Name: "den", Host: "192.0.2.1"}).(*Driver)
 	for name, d := range map[string]*Driver{"a MAC address saved": d, "none": noMAC} { // the way out is the same: none goes from here
@@ -505,7 +505,7 @@ func TestItsOwnMACAddress(t *testing.T) {
 
 // A guest's TV is only ever used at its address (device.Config.Pinned): nothing is searched for.
 func TestAPinnedFireTVIsntLookedFor(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	for _, pinned := range []bool{false, true} {
 		d := New(device.Config{Kind: kind, Name: "den", Host: "192.0.2.1", Fields: map[string]string{"mac": itsMAC}, Pinned: pinned}).(*Driver)
 		searches := 0

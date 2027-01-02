@@ -99,7 +99,7 @@ func messageOverAFilm(ctx context.Context, r *runner, diagnostic io.Writer) (err
 	}
 
 	_, was := tvClock(ctx, player)
-	refused, err := r.beamResult(ctx, 30*time.Second, nil, "message", messageEnglish)
+	refused, err := r.rimokonResult(ctx, 30*time.Second, nil, "message", messageEnglish)
 	if err != nil {
 		return err
 	}

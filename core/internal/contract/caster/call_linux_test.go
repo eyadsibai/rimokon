@@ -32,7 +32,7 @@ func (f *fixture) turnsCallsOn() pactl.Server {
 	server := pactl.Use(t, f.Dir)
 	f.Install("pactl")
 	f.Home = f.With(server.Env())
-	settings, err := os.ReadFile(f.Path("config/beam/config.toml"))
+	settings, err := os.ReadFile(f.Path("config/rimokon/config.toml"))
 	must(t, err)
 	f.ConfigTOML(string(settings) + "[calls]\npause = true\n")
 	p := f.Start("mpris")
@@ -46,7 +46,7 @@ func (f *fixture) turnsCallsOn() pactl.Server {
 // casts casts a film and waits until the TV has it.
 func (f *fixture) casts(film string) {
 	f.t.Helper()
-	f.beamCast(film).Want(0, "", "")
+	f.rimokonCast(film).Want(0, "", "")
 	f.until(object{"state": "playing", "src": film})
 }
 
@@ -58,7 +58,7 @@ func (f *fixture) timesTold(action string) int {
 func (f *fixture) waitLog(words string) {
 	f.t.Helper()
 	f.Until("the log to say: "+words, func() bool {
-		said, _ := os.ReadFile(f.Path("state/beam/beam.log"))
+		said, _ := os.ReadFile(f.Path("state/rimokon/rimokon.log"))
 		return strings.Contains(string(said), words)
 	})
 }
@@ -87,7 +87,7 @@ func TestCall_PausesAFilmAndPlaysItOn(t *testing.T) {
 func TestCall_PausesASongOnSpeakers(t *testing.T) {
 	r := newCastRooms(t, "kitchen")
 	server := r.turnsCallsOn()
-	r.beamCast("--speakers", "kitchen", r.song("song.mp3")).Want(0, "", "")
+	r.rimokonCast("--speakers", "kitchen", r.song("song.mp3")).Want(0, "", "")
 	r.playing(nil)
 	server.Records(onZoom)
 	r.until(object{"state": "paused"})
@@ -104,13 +104,13 @@ func TestCall_WhatSomebodyDidMeanwhileStays(t *testing.T) {
 	for name, does := range map[string]func(*fixture){
 		"another film, at the same place in the queue, and paused": func(f *fixture) {
 			f.casts(f.video("other.mp4", nil, nil))
-			f.beamCast("pause").Want(0, "", "")
+			f.rimokonCast("pause").Want(0, "", "")
 		},
 		"the same film again, and paused": func(f *fixture) {
 			f.casts(f.Path("Videos/film.mp4"))
-			f.beamCast("pause").Want(0, "", "")
+			f.rimokonCast("pause").Want(0, "", "")
 		},
-		"a pause of their own": func(f *fixture) { f.beamCast("pause").Want(0, "", "") },
+		"a pause of their own": func(f *fixture) { f.rimokonCast("pause").Want(0, "", "") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, server := callsOn(t)

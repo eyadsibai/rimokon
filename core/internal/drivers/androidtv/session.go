@@ -66,7 +66,7 @@ func (s *session) event(e remotev2.Event) {
 	case len(e.Refused) > 0:
 		s.ev.errs = append(s.ev.errs, " (it refused "+strings.Join(e.Refused, ", ")+")")
 	default:
-		s.ev.errs = append(s.ev.errs, "") // nothing Beam knows the name of
+		s.ev.errs = append(s.ev.errs, "") // nothing Rimokon knows the name of
 	}
 	if s.ev.live {
 		s.tell()
@@ -440,7 +440,7 @@ var infoHold = 700 * time.Millisecond
 // PacesKeys: Key waits keyGap itself (device.KeyPacer).
 func (s *session) PacesKeys() {}
 
-// Key presses a key by beam's name for it, or Android's (keyCode), then waits keyGap.
+// Key presses a key by rimokon's name for it, or Android's (keyCode), then waits keyGap.
 func (s *session) Key(ctx context.Context, k device.Key) error {
 	if err := s.arrived(ctx, s.press(ctx, string(k))); err != nil {
 		return err
@@ -474,9 +474,9 @@ func (d *Driver) CheckKeys(keys []device.Key) error {
 	return nil
 }
 
-// longPress holds a key down for infoHold. Beam ended meanwhile (Ctrl-C, SIGTERM as the Mac
+// longPress holds a key down for infoHold. Rimokon ended meanwhile (Ctrl-C, SIGTERM as the Mac
 // remote ends its pipe, SIGHUP from a closed terminal) lets go of the key first, so the TV isn't
-// left with it held: the signal is held back until then, and then ends beam as it would have.
+// left with it held: the signal is held back until then, and then ends rimokon as it would have.
 // The hold isn't cut short, which the TV would take for a press of the key.
 func (s *session) longPress(ctx context.Context, code remotev2.KeyCode) error {
 	defer device.HoldSignals()() // (let go of after the signal held back is sent again)

@@ -34,7 +34,7 @@ func castQueue(words []string) bool {
 
 // casterWords runs the caster, or opens its window, with the selected TV's settings already
 // exported. Only casting media needs a target that can receive it.
-func (b *beam) casterWords(ctx context.Context, words []string) int {
+func (b *rimokon) casterWords(ctx context.Context, words []string) int {
 	args := words[1:]
 	switch words[0] {
 	case "gui":
@@ -58,18 +58,18 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		return b.castsOverBluetooth(ctx, args)
 	}
 	onTV := !caster.NamesSpeakers(args) // else no TV has a part in it
-	if onTV && device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
+	if onTV && device.About(os.Getenv("RIMOKON_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
 		!slices.ContainsFunc(args, func(arg string) bool {
 			return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all"
 		}) {
-		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
+		return b.usage(os.Getenv("RIMOKON_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
 	if onTV {
 		if code := b.controlOnlyTargets(args); code != 0 {
 			return code
 		}
 	}
-	if onTV && !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) {
+	if onTV && !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("RIMOKON_TV_HOST")) {
 		if err := caster.Away(args); err != nil {
 			return b.failed(err)
 		}
@@ -97,7 +97,7 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 // runCast runs the caster as a process of its own, with input on its stdin, or none for this one's own. Bash
 // waited for this foreground child before acting on its own signals. Keep the terminal attached to the child,
 // so a terminal Ctrl-C reaches both processes by itself.
-func (b *beam) runCast(ctx context.Context, input string, args ...string) int {
+func (b *rimokon) runCast(ctx context.Context, input string, args ...string) int {
 	ctx, catching := untilSignalThen(ctx, func(func()) {}, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	cmd := ownfile.Command(context.Background(), append([]string{"cast"}, args...)...)
@@ -113,7 +113,7 @@ func (b *beam) runCast(ctx context.Context, input string, args ...string) int {
 		report = file.Name()
 		file.Close()
 		defer os.Remove(report)
-		cmd.Env = append(os.Environ(), "BEAM_ERRFILE="+report)
+		cmd.Env = append(os.Environ(), "RIMOKON_ERRFILE="+report)
 	}
 	err := cmd.Run()
 	catching.last()

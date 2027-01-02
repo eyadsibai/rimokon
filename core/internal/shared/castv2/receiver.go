@@ -10,7 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// App ids Beam knows.
+// App ids Rimokon knows.
 const (
 	MediaReceiver = "CC1AD845" // Google's Default Media Receiver: plays a link
 	YouTubeApp    = "233637DE"

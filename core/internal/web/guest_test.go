@@ -48,7 +48,7 @@ func must(t *testing.T, err error) {
 // guestServer is a server whose settings have the TV living.
 func guestServer(t *testing.T, tv string) *Server {
 	t.Helper()
-	_, beam := newFake(t)
+	_, rimokon := newFake(t)
 	for _, kind := range device.Kinds() {
 		if v := config.AddressVariable(kind); v != "" {
 			t.Setenv(v, "")
@@ -56,7 +56,7 @@ func guestServer(t *testing.T, tv string) *Server {
 	}
 	must(t, os.MkdirAll(config.KeysDir(), 0o700))
 	must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+tv)))
-	s := &Server{Beam: beam, keyNow: func() string { return "the owner's key" }}
+	s := &Server{Rimokon: rimokon, keyNow: func() string { return "the owner's key" }}
 	t.Cleanup(s.guests.close)
 	return s
 }
@@ -223,11 +223,11 @@ func TestTVsWithoutGuests(t *testing.T) {
 	if err != nil || !target.Pinned {
 		t.Fatalf("%+v, %v", target, err)
 	}
-	t.Setenv("LGTV_HOST", "127.0.0.3")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.3")
 	if _, err := targetOf("living"); err == nil {
-		t.Error("LGTV_HOST is another TV's")
+		t.Error("RIMOKON_LG_HOST is another TV's")
 	}
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	// A MAC address learned since is no change; another one is
 	must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\nkind = 'lg'\nhost = '127.0.0.2'\nmac = '02:00:00:00:00:42'\n")))
 	learned, err := targetOf("living")
@@ -348,7 +348,7 @@ func TestAGuestsLatePress(t *testing.T) {
 // A TV that doesn't open a connection in time doesn't get the press either, and the guest isn't left waiting: any
 // driver stops with its context.
 func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	s := fixedServer(t)
 	_, key := pass(t, s, time.Hour, 40)
 	for _, why := range []error{keypress.ErrLate, context.Canceled} {
@@ -366,7 +366,7 @@ func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
 // A driver stops waiting for the TV once the press is too late, and ends with its context. The guest is told that it
 // took too long, and not that the TV refused.
 func TestAGuestsPressThatTheTVKeepsWaiting(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	s := fixedServer(t)
 	_, key := pass(t, s, time.Hour, 40)
 	tv := &slowTV{volume: func(ctx context.Context) (device.Volume, error) { <-ctx.Done(); return device.Volume{}, ctx.Err() }}

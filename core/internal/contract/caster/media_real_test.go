@@ -46,7 +46,7 @@ func (f *fixture) realMediaTools(tools ...string) {
 func (f *fixture) mediaCommand(tool string, args ...string) *exec.Cmd {
 	cmd := exec.Command(f.Path("bin", tool), args...)
 	cmd.Env = []string{"HOME=" + f.Dir, "PATH=" + f.Path("bin"), "TMPDIR=" + f.Path("tmp"),
-		"LANG=C.UTF-8", "BEAM_NO_DISCOVERY=1", "http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9"}
+		"LANG=C.UTF-8", "RIMOKON_NO_DISCOVERY=1", "http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9"}
 	return cmd
 }
 

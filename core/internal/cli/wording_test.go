@@ -115,7 +115,7 @@ func (d powerOffDriver) TurnOff(ctx context.Context) (string, error) { return d.
 
 func TestOffWithPowerOff(t *testing.T) {
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung",
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung",
 		drv: powerOffDriver{fakeDriver: fakeDriver{s: bareTV{}}, msg: "already off"}}
 	if code := c.off(context.Background()); code != 0 || out.String() != "already off\n" || errOut.Len() != 0 {
 		t.Errorf("off: exit %d, out %q, err %q", code, out.String(), errOut.String())
@@ -155,7 +155,7 @@ func (resolverTV) Apps(ctx context.Context) ([]device.App, error) {
 func TestAppWithResolver(t *testing.T) {
 	var out, errOut bytes.Buffer
 	var launched []device.App
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung",
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung",
 		drv: fakeDriver{s: resolverTV{launched: &launched}}}
 	if code := c.app(context.Background(), []string{"netf"}); code != 0 || out.String() != "launched Netflix\n" ||
 		len(launched) != 1 || launched[0].ID != "3201907018807" {
@@ -176,12 +176,12 @@ func (appsTV) Apps(ctx context.Context) ([]device.App, error) {
 	return nil, device.Unsupported("list its apps")
 }
 
-// The one rule: ErrUnsupported is beam's exit-2 line for every kind, wherever it comes
+// The one rule: ErrUnsupported is rimokon's exit-2 line for every kind, wherever it comes
 // from; ErrCantDo (can't now) is said in the kind's words, exit 1.
 func TestUnsupportedAndCantDo(t *testing.T) {
 	for _, kind := range []string{"lg", "samsung"} {
 		var out, errOut bytes.Buffer
-		c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: appsTV{}}}
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: appsTV{}}}
 		for _, asJSON := range []bool{false, true} {
 			errOut.Reset()
 			if code := c.appsAll(context.Background(), asJSON); code != 2 || out.Len() != 0 ||
@@ -202,7 +202,7 @@ func TestUnsupportedAndCantDo(t *testing.T) {
 	}
 	// a Connect that says the kind can't: the same line, exit 2
 	var errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "samsung", drv: refusingDriver{}}
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "samsung", drv: refusingDriver{}}
 	if code := c.key(context.Background(), []string{"UP"}); code != 2 || errOut.String() != "rimokon: the den (fake) can't connect\n" {
 		t.Errorf("connect unsupported: exit %d, %q", code, errOut.String())
 	}
@@ -225,7 +225,7 @@ func (p promptingOff) PromptTo(w io.Writer) { *p.to = w }
 func TestOffPromptsToStderr(t *testing.T) {
 	var out, errOut bytes.Buffer
 	var to io.Writer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung",
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung",
 		drv: promptingOff{powerOffDriver: powerOffDriver{fakeDriver: fakeDriver{s: bareTV{}}, msg: "already off"}, to: &to}}
 	if code := c.off(context.Background()); code != 0 || to != io.Writer(&errOut) {
 		t.Errorf("off: exit %d, prompts to %v", code, to)
@@ -236,7 +236,7 @@ func TestOffPromptsToStderr(t *testing.T) {
 func TestAppBlankWithResolver(t *testing.T) {
 	var errOut bytes.Buffer
 	var launched []device.App
-	c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "samsung",
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "samsung",
 		drv: fakeDriver{s: resolverTV{launched: &launched, err: errors.New("asked")}}}
 	if code := c.app(context.Background(), []string{" ", ""}); code != 2 || errOut.String() != "rimokon: no app named; see: rimokon tv apps\n" {
 		t.Errorf("blank app: exit %d, %q", code, errOut.String())
@@ -246,7 +246,7 @@ func TestAppBlankWithResolver(t *testing.T) {
 // A wrapped Unsupported still says its own thing, not the wrapper's words.
 func TestUnsupportedWrapped(t *testing.T) {
 	var errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "samsung", drv: fakeDriver{s: bareTV{}}}
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "samsung", drv: fakeDriver{s: bareTV{}}}
 	for _, err := range []error{
 		fmt.Errorf("listing: %w", device.Unsupported("list its inputs")),
 		device.Wrap(device.ErrRefused, "the TV said no", device.Unsupported("list its inputs")),
@@ -315,7 +315,7 @@ func TestVolumeOfEveryKind(t *testing.T) {
 			{[]string{"5", "6"}, 2, "", bad, 0, 8},
 		} {
 			var out, errOut bytes.Buffer
-			c2 := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: tv}}
+			c2 := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: tv}}
 			if c.code != 0 {
 				c2.drv = refusingDriver{} // refused before anything is asked of the TV
 			}
@@ -352,7 +352,7 @@ func (l *levelTV) SetLevel(ctx context.Context, to int) (int, error) { return l.
 func TestVolumeSaysTheLevelItGotTo(t *testing.T) {
 	for _, kind := range append(device.Kinds(), "invented") {
 		var out, errOut bytes.Buffer
-		c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: kind,
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind,
 			drv: fakeDriver{s: &levelTV{volTV: volTV{changes: new([]device.VolumeChange)}, got: 19}}}
 		if code := c.vol(context.Background(), []string{"20"}); code != 0 || out.String() != "19\n" || errOut.Len() != 0 {
 			t.Errorf("%s: exit %d, out %q, err %q", kind, code, out.String(), errOut.String())
@@ -374,7 +374,7 @@ func (unreachableDriver) Connect(ctx context.Context, mode device.PairMode) (dev
 // rimokon on with no Waker: the TV answering is on; one that doesn't is an error.
 func TestOnWithoutWaker(t *testing.T) {
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast",
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "chromecast",
 		drv: fakeDriver{s: &volTV{changes: new([]device.VolumeChange)}}}
 	if code := c.on(context.Background()); code != 0 || out.Len() != 0 || errOut.Len() != 0 {
 		t.Errorf("on: exit %d, out %q, err %q", code, out.String(), errOut.String())
@@ -400,7 +400,7 @@ func TestYoutubeArguments(t *testing.T) {
 			"rimokon: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"},
 	} {
 		var out, errOut bytes.Buffer
-		c2 := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: refusingDriver{}}
+		c2 := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: refusingDriver{}}
 		if code := c2.youtube(context.Background(), c.args); code != c.code || errOut.String() != c.err || out.Len() != 0 {
 			t.Errorf("youtube %q: exit %d, out %q, err %q", c.args, code, out.String(), errOut.String())
 		}
@@ -418,14 +418,14 @@ func (offTV) Status(ctx context.Context) (device.Status, error) {
 // A TV that said its power and isn't on: the power line says it all, and it isn't reachable.
 func TestStatusOff(t *testing.T) {
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "cec", drv: fakeDriver{s: offTV{}}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "cec", drv: fakeDriver{s: offTV{}}}
 	if _, ok := c.tvStatus(context.Background(), &out, &errOut); ok || out.String() != "power:   standby\n" || errOut.Len() != 0 {
 		t.Errorf("ok %v, out %q, err %q", ok, out.String(), errOut.String())
 	}
 }
 
-// samsungTV is a Session as the samsung driver's looks to beam: no input list but a
-// source menu, no app list but Beam's known apps, its volume and status through DLNA.
+// samsungTV is a Session as the samsung driver's looks to rimokon: no input list but a
+// source menu, no app list but Rimokon's known apps, its volume and status through DLNA.
 type samsungTV struct {
 	bareTV
 	did    *[]string
@@ -457,10 +457,10 @@ func (s samsungTV) FallbackApps(error) ([]device.App, bool) {
 
 func samsungOn(s device.Session) (*command, *bytes.Buffer, *bytes.Buffer) {
 	var out, errOut bytes.Buffer
-	return &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", drv: fakeDriver{s: s}}, &out, &errOut
+	return &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: fakeDriver{s: s}}, &out, &errOut
 }
 
-// beam input on a TV that can't list its inputs: its menu, HDMI by number, else the usage.
+// rimokon input on a TV that can't list its inputs: its menu, HDMI by number, else the usage.
 func TestInputUnlisted(t *testing.T) {
 	var did []string
 	ctx := context.Background()
@@ -487,7 +487,7 @@ func TestInputUnlisted(t *testing.T) {
 	}
 }
 
-// beam app alone lists Beam's known apps when the TV won't list its own; apps --all doesn't.
+// rimokon app alone lists Rimokon's known apps when the TV won't list its own; apps --all doesn't.
 func TestAppListsTheFallback(t *testing.T) {
 	var did []string
 	c, out, errOut := samsungOn(samsungTV{did: &did})
@@ -630,14 +630,14 @@ func (d pairingDriver) Pair(ctx context.Context, out io.Writer) (string, error) 
 	return "", device.Errorf(device.ErrNoAnswer, "pairing failed: Connection timed out")
 }
 
-// Ctrl-C during beam pair ends the pairing (its clean-up runs) and beam by the signal; one
+// Ctrl-C during rimokon pair ends the pairing (its clean-up runs) and rimokon by the signal; one
 // that comes after the TV paired doesn't undo it (exit 0).
 func TestPairInterrupted(t *testing.T) {
 	takeSignals(t)
 	for _, succeed := range []bool{false, true} {
 		var out, errOut bytes.Buffer
 		d := pairingDriver{fakeDriver{s: bareTV{}}, make(chan struct{}), make(chan struct{}), succeed}
-		c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", drv: d}
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: d}
 		done := make(chan int, 1)
 		go func() { done <- c.pair(context.Background(), nil) }()
 		select {
@@ -669,7 +669,7 @@ func TestPairInterrupted(t *testing.T) {
 	}
 }
 
-// beam tv apps on a TV that may not list its apps: the ones Beam knows IDs for instead,
+// rimokon tv apps on a TV that may not list its apps: the ones Rimokon knows IDs for instead,
 // and as JSON which of the two it was.
 func TestSamsungTVApps(t *testing.T) {
 	var did []string
@@ -703,16 +703,16 @@ func (d pairAtDriver) PairAt(ctx context.Context, addr string, out io.Writer) (s
 	return "paired " + addr, nil
 }
 
-// beam pair <address> pairs the TV there; a driver that can't refuses the address,
+// rimokon pair <address> pairs the TV there; a driver that can't refuses the address,
 // and never pairs with its own TV instead.
 func TestPairWithAnAddress(t *testing.T) {
 	var out, errOut bytes.Buffer
 	d := pairingDriver{fakeDriver: fakeDriver{s: bareTV{}}}
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", drv: pairAtDriver{d}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: pairAtDriver{d}}
 	if code := c.pair(context.Background(), []string{"127.0.0.9"}); code != 0 || out.String() != "paired 127.0.0.9\n" {
 		t.Errorf("exit %d, %q %q", code, out.String(), errOut.String())
 	}
-	c = &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", tv: "living", drv: d}
+	c = &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", tv: "living", drv: d}
 	if code := c.pair(context.Background(), []string{"127.0.0.9"}); code != 2 || errOut.String() != "rimokon: rimokon pair takes no address for the living ("+d.Info().Kind+
 		"); to set up the TV at an address: rimokon setup <ip>\n" || out.Len() != len("paired 127.0.0.9\n") {
 		t.Errorf("not an AddressPairer: exit %d, %q", code, errOut.String())
@@ -726,7 +726,7 @@ func TestPairWithAnAddress(t *testing.T) {
 	for addr, want := range map[string]string{"127.0.0.9": "the TV at 127.0.0.9 is the bedroom: rimokon -t bedroom pair\n",
 		"127.0.0.8": "to set up the TV at an address: rimokon setup <ip>\n"} {
 		errOut.Reset()
-		c = &command{beam: &beam{stdout: &out, stderr: &errOut, settings: s}, kind: "samsung", tv: "living", drv: d}
+		c = &command{rimokon: &rimokon{stdout: &out, stderr: &errOut, settings: s}, kind: "samsung", tv: "living", drv: d}
 		if code := c.pair(context.Background(), []string{addr}); code != 2 || !strings.HasSuffix(errOut.String(), "; "+want) {
 			t.Errorf("%s: exit %d, %q", addr, code, errOut.String())
 		}
@@ -738,7 +738,7 @@ func TestPairWithAnAddress(t *testing.T) {
 func TestWhatAsksNothingOfTheTV(t *testing.T) {
 	sandbox(t, "default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n")
 	var launchOut, launchErr bytes.Buffer
-	b := &beam{stdout: &launchOut, stderr: &launchErr}
+	b := &rimokon{stdout: &launchOut, stderr: &launchErr}
 	if code := b.run(context.Background(), []string{"launch", "x"}); code != 2 || launchOut.String() != "" ||
 		launchErr.String() != "rimokon: unknown command or scene 'launch' (rimokon --help, rimokon scenes)\n" {
 		t.Errorf("rimokon launch x: exit %d, said %q %q", code, launchOut.String(), launchErr.String())
@@ -755,7 +755,7 @@ func TestWhatAsksNothingOfTheTV(t *testing.T) {
 			"  --  Prime Video      HDMI-CEC can't open apps\n  --  Plex             HDMI-CEC can't open apps\n", ""},
 	} {
 		var out, errOut bytes.Buffer
-		b := &beam{stdout: &out, stderr: &errOut}
+		b := &rimokon{stdout: &out, stderr: &errOut}
 		if code := b.run(context.Background(), c.args); code != c.code || out.String() != c.out ||
 			errOut.String() != c.errs {
 			t.Errorf("%q: exit %d, said %q %q", c.args, code, out.String(), errOut.String())
@@ -773,7 +773,7 @@ func (statusDriver) ConnectForStatus(context.Context) (device.Session, error) {
 // Only status connects that way.
 func TestStatusConnectsItsOwnWay(t *testing.T) {
 	var errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", tv: "den", drv: statusDriver{fakeDriver{s: bareTV{}}}}
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", tv: "den", drv: statusDriver{fakeDriver{s: bareTV{}}}}
 	if _, ok := c.tvStatus(context.Background(), io.Discard, &errOut); ok || !strings.Contains(errOut.String(), "asked for status") {
 		t.Errorf("status: %q", errOut.String())
 	}

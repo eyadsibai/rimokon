@@ -60,10 +60,10 @@ func (s *Screen) begin(before soundState) *undoList {
 
 func (s *Screen) start(ctx context.Context, o Options, letGo func()) error {
 	if o.Audio != "tv" && o.Audio != "local" {
-		return failf("TV_SCREEN_AUDIO must be tv or local, not '%s'", o.Audio)
+		return failf("RIMOKON_SCREEN_AUDIO must be tv or local, not '%s'", o.Audio)
 	}
 	if o.Layout != "extend" && o.Layout != "mirror" {
-		return failf("TV_SCREEN_LAYOUT must be extend or mirror, not '%s'", o.Layout)
+		return failf("RIMOKON_SCREEN_LAYOUT must be extend or mirror, not '%s'", o.Layout)
 	}
 	if !s.Sun.Installed() {
 		return failf("sunshine isn't installed. %s", installhint.SunshineHint())
@@ -333,7 +333,7 @@ func (s *Screen) notes() (what []string) {
 
 // writePrivate writes a file that only the user may read: the user's own settings are in it.
 func writePrivate(path string, text []byte) error {
-	// First: an earlier Beam's could be read by anyone
+	// First: an earlier Rimokon's could be read by anyone
 	if err := os.Chmod(path, 0o600); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
@@ -341,7 +341,7 @@ func writePrivate(path string, text []byte) error {
 }
 
 // reopen sees to Moonlight when the stream from before is on again (or still), if it was closed
-// for the new one: one that Beam had opened (it noted what the TV showed before) is opened
+// for the new one: one that Rimokon had opened (it noted what the TV showed before) is opened
 // again, but not after a signal, when the user wants the terminal back.
 func (s *Screen) reopen(ctx context.Context, letGo func()) {
 	if !s.closed {
@@ -369,10 +369,10 @@ func (s *Screen) reopen(ctx context.Context, letGo func()) {
 // stuck is what's said of a Sunshine of ours that doesn't stop.
 const stuck = "tv-sunshine.service didn't stop (see: systemctl --user status tv-sunshine)"
 
-// ownSettings are the lines of the user's sunshine.conf that beam screen has its own of.
+// ownSettings are the lines of the user's sunshine.conf that rimokon screen has its own of.
 var ownSettings = lazy.Pattern(`^\s*(capture|output_name|sunshine_name|stream_audio|file_apps|log_path)\s*=`)
 
-// writeConf writes Sunshine's settings for this stream: the user's own, with beam screen's.
+// writeConf writes Sunshine's settings for this stream: the user's own, with rimokon screen's.
 func (s *Screen) writeConf(out, audio string) error {
 	if err := os.MkdirAll(s.sunDir(), 0o755); err != nil {
 		return err

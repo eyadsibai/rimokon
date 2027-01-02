@@ -57,7 +57,7 @@ func TestHeard(t *testing.T) {
 
 func TestCastingPort(t *testing.T) {
 	for set, want := range map[string]int{"": 8765, "8799": 8799, "x": 8765, "0": 8765, "65536": 8765} {
-		t.Setenv("DLNA_PORT", set)
+		t.Setenv("RIMOKON_DLNA_PORT", set)
 		if got := CastingPort(); got != want {
 			t.Errorf("%q: %d", set, got)
 		}
@@ -301,7 +301,7 @@ func TestNoKnockWhenOff(t *testing.T) {
 	if got := openPorts(context.Background(), []Network{away}, 1, 2); len(got) != 0 || len(tried) != 0 {
 		t.Error(got, tried)
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	if openPorts(context.Background(), []Network{away}, 1, 2); len(tried) != 2*5 || tried["192.0.2.1:1"] {
 		t.Error(tried)
 	}

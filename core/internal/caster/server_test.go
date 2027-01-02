@@ -322,7 +322,7 @@ func TestAnAddressItCantListenOn(t *testing.T) {
 	}
 	// this test has it
 	want := fmt.Sprintf("can't listen on 127.0.0.1 port %d (Address already in use): %s (process %d) has the port. "+
-		"Stop it, or set DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall", s.Port, filepath.Base(os.Args[0]), os.Getpid())
+		"Stop it, or set RIMOKON_DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall", s.Port, filepath.Base(os.Args[0]), os.Getpid())
 	if runtime.GOOS == "linux" {
 		want = strings.Replace(want, "(Address", "([Errno 98] Address", 1)
 	} else {
@@ -332,7 +332,7 @@ func TestAnAddressItCantListenOn(t *testing.T) {
 		t.Errorf("%v\nnot %s", err, want)
 	}
 	cant.holder = holder{}
-	if err := cant.Error(); !strings.Contains(err, "in use); is something else casting? Stop it, or set DLNA_PORT") {
+	if err := cant.Error(); !strings.Contains(err, "in use); is something else casting? Stop it, or set RIMOKON_DLNA_PORT") {
 		t.Error(err)
 	}
 	if len(s.doors) != 0 || len(s.tvs) != 0 {
@@ -930,7 +930,7 @@ func TestATVThatShutsItsSide(t *testing.T) {
 	}
 }
 
-// CAST_DEBUG=1: what the TVs ask for, without what would let a reader fetch it too.
+// RIMOKON_CAST_DEBUG=1: what the TVs ask for, without what would let a reader fetch it too.
 func TestWhatTheTVsAskForInTheLog(t *testing.T) {
 	tools(t, map[string]string{"ffmpeg": "echo hi"})
 	v := &Sent{Convert: conversion(false)}

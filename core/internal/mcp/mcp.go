@@ -76,10 +76,10 @@ type rpcError struct {
 
 func (e *rpcError) Error() string { return e.Message }
 
-// Server answers one app. Its tools run Beam.
+// Server answers one app. Its tools run Rimokon.
 type Server struct {
-	Beam Beam
-	Out  io.Writer
+	Rimokon Rimokon
+	Out     io.Writer
 
 	writing sync.Mutex
 	mu      sync.Mutex
@@ -335,7 +335,7 @@ func (s *Server) run(ctx context.Context, t *tool, args *py.Object) (o outcome) 
 			o = outcome{t.name + ": internal error", true}
 		}
 	}()
-	o, err := s.Beam.call(ctx, t, args)
+	o, err := s.Rimokon.call(ctx, t, args)
 	if err != nil {
 		return outcome{t.name + ": " + err.Error(), true}
 	}

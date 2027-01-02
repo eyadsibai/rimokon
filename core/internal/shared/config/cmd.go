@@ -16,7 +16,7 @@ func pad(s string, n int) string {
 	return s
 }
 
-// ListSpeakers prints the speakers set up (beam speakers [--json]), one empty line for none.
+// ListSpeakers prints the speakers set up (rimokon speakers [--json]), one empty line for none.
 func ListSpeakers(asJSON bool, out io.Writer) error {
 	s, err := Settings()
 	if err != nil {
@@ -48,7 +48,7 @@ func ListSpeakersFrom(s *Dict, asJSON bool, out io.Writer) error {
 	return nil
 }
 
-// ListTVs prints the TVs set up (beam tvs [--json]), the current one marked.
+// ListTVs prints the TVs set up (rimokon tvs [--json]), the current one marked.
 func ListTVs(asJSON bool, out io.Writer) error {
 	s, err := Settings()
 	if err != nil {

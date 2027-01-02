@@ -16,10 +16,10 @@ const (
 	browserApp   = "com.webos.app.browser"
 	youtubeApp   = "youtube.leanback.v4"
 	hdmiApp      = "com.webos.app.hdmi"
-	clipName     = "beam-e2e-clip.mp4"
-	longClipName = "beam-e2e-long.mp4"
+	clipName     = "rimokon-e2e-clip.mp4"
+	longClipName = "rimokon-e2e-long.mp4"
 	// secondClipName follows it in the queue journey.
-	secondClipName = "beam-e2e-long-b.mp4"
+	secondClipName = "rimokon-e2e-long-b.mp4"
 	searchText     = "nature documentary"
 )
 

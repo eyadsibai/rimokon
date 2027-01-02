@@ -37,7 +37,7 @@ func TestInputPrefersExactID(t *testing.T) {
 		t.Run(tc.query, func(t *testing.T) {
 			tv := &listedInputTV{inputs: inputs}
 			var out, errOut bytes.Buffer
-			c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "lg", drv: fakeDriver{s: tv}}
+			c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "lg", drv: fakeDriver{s: tv}}
 			code := c.input(context.Background(), []string{tc.query})
 			if code != 0 || errOut.Len() != 0 || out.String() != "switched to "+tc.id+" ("+tc.label+")\n" ||
 				len(tv.picked) != 1 || tv.picked[0].ID != tc.id {

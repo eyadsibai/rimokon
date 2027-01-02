@@ -144,7 +144,7 @@ func parse(words []string) (op, []string) {
 		return opReceiver, args
 	case "sonos":
 		return opSonos, args
-	case "apps": // only --all: plain beam apps is the favourites (favourites.go), an own command
+	case "apps": // only --all: plain rimokon apps is the favourites (favourites.go), an own command
 		if allApps(args) {
 			return opAppsAll, args
 		}

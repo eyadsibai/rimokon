@@ -35,7 +35,7 @@
 //
 // And for tests, on 1817: GET /_sim/state (State) and POST /_sim/set (Set), and what stands in
 // for developer.lge.com's Developer Mode session calls (/secure/CheckDevModeSession.dev and
-// ResetDevModeSession.dev, with LGTV_DEVMODE_URL=http://<host>:1817).
+// ResetDevModeSession.dev, with RIMOKON_LG_DEVMODE_URL=http://<host>:1817).
 //
 // The message shapes follow the client libraries that speak this protocol to real TVs, and the
 // responses they captured: aiowebostv (github.com/home-assistant-libs/aiowebostv), pywebostv

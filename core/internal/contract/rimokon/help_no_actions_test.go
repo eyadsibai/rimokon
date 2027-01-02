@@ -137,15 +137,15 @@ func checkHelpDoesNothing(t *testing.T, h *contract.Home, snapshot func() any, a
 	config := helpConfigState(t, h)
 	for _, flag := range []string{"--help", "-h"} {
 		words := append(slices.Clone(args), flag)
-		r := h.Beam(words...)
+		r := h.Rimokon(words...)
 		if !reflect.DeepEqual(before, snapshot()) {
-			t.Fatalf("beam %v contacted or changed a simulator (exit %d)", words, r.Code)
+			t.Fatalf("rimokon %v contacted or changed a simulator (exit %d)", words, r.Code)
 		}
 		if !reflect.DeepEqual(config, helpConfigState(t, h)) {
-			t.Fatalf("beam %v changed scratch configuration", words)
+			t.Fatalf("rimokon %v changed scratch configuration", words)
 		}
 		if r.Code != 0 || r.Err != "" || r.Out != want {
-			t.Fatalf("beam %v: exit %d, stdout %q, stderr %q; want the command's help", words, r.Code, r.Out, r.Err)
+			t.Fatalf("rimokon %v: exit %d, stdout %q, stderr %q; want the command's help", words, r.Code, r.Out, r.Err)
 		}
 	}
 }
@@ -162,7 +162,7 @@ func helpFor(t *testing.T, h *contract.Home, cache map[string]string, words []st
 	if text, ok := cache[topic]; ok {
 		return text
 	}
-	r := h.Beam("help", topic)
+	r := h.Rimokon("help", topic)
 	if r.Code != 0 || r.Err != "" || r.Out == "" {
 		t.Fatalf("help %s: exit %d, stdout %q, stderr %q", topic, r.Code, r.Out, r.Err)
 	}
@@ -176,18 +176,18 @@ func TestHelpNeverActs(t *testing.T) {
 		must(t, err)
 		t.Cleanup(func() { must(t, tv.Close()) })
 		h := helpFixture(t, helpTVConfig("lg", tv.Host()))
-		h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+		h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 		// A linked speaker simulator exercises both routes without another fixed-port lease.
 		sp, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 		must(t, err)
 		t.Cleanup(func() { sp.Close() })
-		h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", sp.Port()))
+		h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", sp.Port()))
 		h.ConfigTOML(helpTVConfig("lg", tv.Host()) + "speaker = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 		state := func() any { return []any{tv.State(), sp.State()} }
 		cache := map[string]string{}
 		// The issue's regression must fail before the larger catalog is checked.
 		checkHelpDoesNothing(t, h, state, []string{"tv", "off"}, helpFor(t, h, cache, []string{"tv"}))
-		catalog := h.Beam("--complete", "help")
+		catalog := h.Rimokon("--complete", "help")
 		if catalog.Code != 0 || catalog.Err != "" || len(strings.Fields(catalog.Out)) < 50 {
 			t.Fatalf("couldn't read full command catalog: %+v", catalog)
 		}
@@ -203,8 +203,8 @@ func TestHelpNeverActs(t *testing.T) {
 		for _, words := range [][]string{{"--sleep-timer", "off", "living"}, {"--widget-status"}, {"--complete", "tvs"}, {"--version"}} {
 			checkHelpDoesNothing(t, h, state, words, helpFor(t, h, cache, words))
 		}
-		must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-		h.File("config/beam/scenes/movie", "tv off\n", 0600)
+		must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+		h.File("config/rimokon/scenes/movie", "tv off\n", 0600)
 		const sceneHelp = "rimokon <scene> runs the commands in a saved scene (rimokon scenes lists them).\n"
 		for _, words := range [][]string{{"movie"}, {"-t", "living", "movie"}, {"living", "movie"}, {"liv", "movie"}} {
 			checkHelpDoesNothing(t, h, state, words, sceneHelp)
@@ -212,12 +212,12 @@ func TestHelpNeverActs(t *testing.T) {
 		before := state()
 		configBefore := helpConfigState(t, h)
 		for _, flag := range []string{"--help", "-h"} {
-			h.Beam("living", "unknownscene", flag).Want(2, "", "beam: no such command: unknownscene; rimokon help all lists them\n")
+			h.Rimokon("living", "unknownscene", flag).Want(2, "", "rimokon: no such command: unknownscene; rimokon help all lists them\n")
 		}
 		if !reflect.DeepEqual(before, state()) || !reflect.DeepEqual(configBefore, helpConfigState(t, h)) {
 			t.Fatal("unknown scene help contacted a simulator or changed settings")
 		}
-		h.Beam("tv", "type", "--help", "--", "-h").Want(0, helpFor(t, h, cache, []string{"tv"}), "")
+		h.Rimokon("tv", "type", "--help", "--", "-h").Want(0, helpFor(t, h, cache, []string{"tv"}), "")
 		if !reflect.DeepEqual(before, state()) {
 			t.Fatal("help before -- contacted a simulator")
 		}
@@ -306,38 +306,38 @@ func TestHelpFlagAfterDelimiterIsText(t *testing.T) {
 	tv, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	must(t, err)
 	t.Cleanup(func() { tv.Close() })
-	h := helpFixture(t, helpTVConfig("lg", tv.Host())).With("LGTV_YT_SETTLE=0")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h := helpFixture(t, helpTVConfig("lg", tv.Host())).With("RIMOKON_LG_YT_SETTLE=0")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	must(t, tv.Set(map[string]any{"keyboard": true}))
-	h.Beam("tv", "type", "--", "--help").Want(0, "", "")
+	h.Rimokon("tv", "type", "--", "--help").Want(0, "", "")
 	if got := tv.State().Text; got != "--help" {
 		t.Fatalf("typed %q, want literal --help", got)
 	}
 	must(t, tv.Set(map[string]any{"text": "", "clear": true, "keyboard": true}))
-	h.Beam("tv", "type", "--", "-h", "--stdin", "--enter").Want(0, "", "")
+	h.Rimokon("tv", "type", "--", "-h", "--stdin", "--enter").Want(0, "", "")
 	if got := tv.State(); got.Text != "-h --stdin --enter" || len(got.Keys) != 0 {
 		t.Fatalf("literal typing parsed an option: %q, keys %q", got.Text, got.Keys)
 	}
-	h.Beam("tv", "notify", "--", "--help").Want(0, "", "")
+	h.Rimokon("tv", "notify", "--", "--help").Want(0, "", "")
 	if got := tv.State().Toasts; !slices.Equal(got, []string{"--help"}) {
 		t.Fatalf("toasts = %q", got)
 	}
-	h.Beam("tv", "notify", "hello", "--", "--stdin", "-h").Want(0, "", "")
+	h.Rimokon("tv", "notify", "hello", "--", "--stdin", "-h").Want(0, "", "")
 	if got := tv.State().Toasts; !slices.Equal(got, []string{"--help", "hello --stdin -h"}) {
 		t.Fatalf("notification parsed literal options: %q", got)
 	}
-	h.Beam("youtube", "search", "--on-tv", "--", "-h").Want(0, "the results are on the TV: pick one with the arrows\n", "")
+	h.Rimokon("youtube", "search", "--on-tv", "--", "-h").Want(0, "the results are on the TV: pick one with the arrows\n", "")
 	if got := tv.State().YouTubeSearch; got != "-h" {
 		t.Fatalf("search = %q, want literal -h", got)
 	}
-	h.Beam("tv", "ytsearch", "--on-tv", "--", "--help").Want(0, "the results are on the TV: pick one with the arrows\n", "")
+	h.Rimokon("tv", "ytsearch", "--on-tv", "--", "--help").Want(0, "the results are on the TV: pick one with the arrows\n", "")
 	if got := tv.State().YouTubeSearch; got != "--help" {
 		t.Fatalf("search = %q, want literal --help", got)
 	}
 	// Local search must also preserve the text and only send it on stdin.
 	h.Stub("yt-dlp", `cat > "$HOME/query"; printf '%s\n' '{"entries":[]}'`)
 	before := tv.State()
-	h.Beam("youtube", "search", "--", "--help", "--on-tv", "--stdin").Want(0, "", "")
+	h.Rimokon("youtube", "search", "--", "--help", "--on-tv", "--stdin").Want(0, "", "")
 	query, err := os.ReadFile(h.Path("query"))
 	must(t, err)
 	if string(query) != "'ytsearch15:--help --on-tv --stdin'\n" || !reflect.DeepEqual(before, tv.State()) {

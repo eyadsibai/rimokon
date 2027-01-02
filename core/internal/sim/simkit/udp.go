@@ -183,7 +183,7 @@ func (s *SSDP) search(data []byte, from net.Addr) {
 			if s.BareUSN {
 				usn = a.USN
 			}
-			// From the device's own address, multicast search or not: Beam checks it
+			// From the device's own address, multicast search or not: Rimokon checks it
 			answer := fmt.Appendf(nil, "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\n"+
 				"LOCATION: %s\r\nSERVER: %s\r\nST: %s\r\nUSN: %s\r\n\r\n", a.Location, s.server, a.ST, usn)
 			if s.Late > 0 {

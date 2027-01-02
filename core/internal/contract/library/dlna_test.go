@@ -12,7 +12,7 @@ import (
 func TestDLNALibraryExplicitSetupAndBrowse(t *testing.T) {
 	l := newLibraries(t)
 	sim := mediaserver.Start(t)
-	add := l.beam(l.h, "add", "dlna", sim.Description(), "--name", "nas")
+	add := l.rimokon(l.h, "add", "dlna", sim.Description(), "--name", "nas")
 	if add.Code != 0 || add.Err != "" || !strings.Contains(add.Out, "Fixture NAS") {
 		t.Fatalf("add: %#v", add)
 	}
@@ -31,7 +31,7 @@ func TestDLNALibraryExplicitSetupAndBrowse(t *testing.T) {
 	}
 	page := func(args ...string) object {
 		t.Helper()
-		r := l.beam(l.h, append([]string{"browse", "--library", "nas", "--json"}, args...)...)
+		r := l.rimokon(l.h, append([]string{"browse", "--library", "nas", "--json"}, args...)...)
 		var page object
 		if r.Code != 0 || r.Err != "" || json.Unmarshal([]byte(r.Out), &page) != nil {
 			t.Fatalf("browse: %s %s", r.Out, r.Err)
@@ -41,7 +41,7 @@ func TestDLNALibraryExplicitSetupAndBrowse(t *testing.T) {
 		}
 		return page
 	}
-	if res := l.beam(l.h, "browse", "--library", "nas"); res.Code != 0 || !strings.Contains(res.Out, "Films/  (folder)") || strings.Contains(res.Out, "/media.mp4") {
+	if res := l.rimokon(l.h, "browse", "--library", "nas"); res.Code != 0 || !strings.Contains(res.Out, "Films/  (folder)") || strings.Contains(res.Out, "/media.mp4") {
 		t.Fatalf("ambiguous browse: %s %s", res.Out, res.Err)
 	}
 	first := page("--limit", "1")
@@ -64,10 +64,10 @@ func TestDLNALibraryExplicitSetupAndBrowse(t *testing.T) {
 	if len(rows) != 1 || rows[0]["title"] != "Arrival" || rows[0]["stream"] != "" || rows[0]["src"] != second["items"].([]any)[0].(map[string]any)["src"] || rows[0]["src"] == "" {
 		t.Fatalf("search %#v", rows)
 	}
-	if r := l.beam(l.h, "recent", "--library", "nas"); r.Code == 0 || !strings.Contains(r.Err, "browse") {
+	if r := l.rimokon(l.h, "recent", "--library", "nas"); r.Code == 0 || !strings.Contains(r.Err, "browse") {
 		t.Fatalf("recent %#v", r)
 	}
-	l.beam(l.h, "remove", "nas").Want(0, "removed the library nas\n", "")
+	l.rimokon(l.h, "remove", "nas").Want(0, "removed the library nas\n", "")
 }
 
 func TestDLNAReplacementFailureKeepsPreviousLibrary(t *testing.T) {
@@ -76,14 +76,14 @@ func TestDLNAReplacementFailureKeepsPreviousLibrary(t *testing.T) {
 	before, tokenBefore := l.config(), l.read(l.keys("jf.token"))
 	sim := mediaserver.Start(t)
 	sim.Set("control", "http://127.0.0.1:1/trap")
-	if r := l.beam(l.h, "add", "dlna", sim.Description(), "--name", "jf"); r.Code == 0 {
+	if r := l.rimokon(l.h, "add", "dlna", sim.Description(), "--name", "jf"); r.Code == 0 {
 		t.Fatal("invalid replacement accepted")
 	}
 	if l.config() != before || l.read(l.keys("jf.token")) != tokenBefore {
 		t.Fatal("bad replacement removed the previous library")
 	}
 	sim.Set("control", "")
-	if r := l.beam(l.h, "add", "dlna", sim.Description(), "--name", "jf"); r.Code != 0 {
+	if r := l.rimokon(l.h, "add", "dlna", sim.Description(), "--name", "jf"); r.Code != 0 {
 		t.Fatalf("valid replacement: %s", r.Err)
 	}
 	if _, err := os.Stat(l.keys("jf.token")); !os.IsNotExist(err) {
@@ -92,7 +92,7 @@ func TestDLNAReplacementFailureKeepsPreviousLibrary(t *testing.T) {
 	// A managed record may name the device, but a changed identity must not browse it.
 	l.h.ConfigTOML(libraryTOML("nas", "dlna", sim.Description(), "", "uuid:wrong"))
 	beforeControl := sim.Count("/control")
-	if r := l.beam(l.h, "browse", "--library", "nas"); r.Code == 0 || !strings.Contains(r.Err, "identity") {
+	if r := l.rimokon(l.h, "browse", "--library", "nas"); r.Code == 0 || !strings.Contains(r.Err, "identity") {
 		t.Fatalf("identity mismatch %#v", r)
 	}
 	if sim.Count("/control") != beforeControl {
@@ -124,7 +124,7 @@ func TestDLNABareManagedConfigDoesNotUseOldCredentials(t *testing.T) {
 
 func TestDLNADiscoveryIsExplicitAndRespectsOff(t *testing.T) {
 	l := newLibraries(t)
-	l.beam(l.h, "discover", "dlna", "--json").Want(0, "[]\n", "")
+	l.rimokon(l.h, "discover", "dlna", "--json").Want(0, "[]\n", "")
 	if len(l.rows(l.h, "list")) > 0 {
 		t.Fatal("discovery added credentials or a server")
 	}

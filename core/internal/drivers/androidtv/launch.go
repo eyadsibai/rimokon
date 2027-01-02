@@ -86,7 +86,7 @@ func (d *Driver) findApp(words []string) (device.App, error) {
 	}
 	return device.App{}, device.Errorf(device.ErrCantDo, fmt.Sprintf("no app called %s that Rimokon knows; "+
 		"give its package name (e.g. com.example.app; see: %s), or set up network debugging "+
-		"(%s) so any installed app opens by name", textfmt.Repr(name), d.beam("tv apps"), d.beam("tv adb setup")))
+		"(%s) so any installed app opens by name", textfmt.Repr(name), d.rimokon("tv apps"), d.rimokon("tv adb setup")))
 }
 
 // hasScheme says whether a link starts with a URL scheme, as urlparse finds one: a letter,
@@ -208,7 +208,7 @@ func (d *Driver) wakePacket(ctx context.Context, h string) (string, error) {
 	}
 	if d.elsewhere() {
 		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer, and Wake-on-LAN needs "+
-			"its MAC address, which is only saved for the configured TV (ANDROIDTV_HOST points elsewhere)")
+			"its MAC address, which is only saved for the configured TV (RIMOKON_ANDROIDTV_HOST points elsewhere)")
 	}
 	mac := d.fields["mac"]
 	if mac == "" {

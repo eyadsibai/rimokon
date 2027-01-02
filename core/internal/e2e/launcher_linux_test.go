@@ -153,7 +153,7 @@ printf 'native verified\n' >> "$WITNESS"
 if [[ "$MISSING" != native && "$MISSING" != both ]]; then
   printf '%s\n' '--- PASS: TestPowerOnWithWakeOnLAN (1.00s)' '--- PASS: TestSpeakerJourneySocoPassthrough (1.00s)'
   if [[ "$MISSING" != restoration ]]; then
-    printf '%s\n' '--- PASS: TestSigtermWithABeamRunInFlight (1.00s)'
+    printf '%s\n' '--- PASS: TestSigtermWithARimokonRunInFlight (1.00s)'
   fi
 fi
 exit "$NATIVE_EXIT"`)

@@ -580,7 +580,7 @@ final class Store: ObservableObject {
 
     func chooseInput(_ input: TVInput) {
         guard offers("inputs") else { return }
-        beam(pinned(["tv", "input", "--exact", input.id], to: tvID), saying: "Switching to \(input.label)…", changesTV: true)
+        rimokon(pinned(["tv", "input", "--exact", input.id], to: tvID), saying: "Switching to \(input.label)…", changesTV: true)
     }
 
     // MARK: actions
@@ -588,7 +588,7 @@ final class Store: ObservableObject {
     /// Runs `rimokon args...`, saying what it does meanwhile and why it failed after. changesTV: what's
     /// on the TV is another once it's done. then: what comes after, also when it failed.
     /// pressed: it's for a press of a key, and does nothing once that's too late.
-    func beam(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "", pressed: Date? = nil,
+    func rimokon(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "", pressed: Date? = nil,
               then: @escaping () -> Void = {}) {
         busy = saying
         lastError = ""
@@ -635,7 +635,7 @@ final class Store: ObservableObject {
         screenOff = false
         if !on { sleepEnd = nil }   // rimokon tv off cancels the sleep timer
         powerHold = Date().addingTimeInterval(45)
-        beam(tvArgs(["tv", on ? "on" : "off"]), saying: on ? "Turning the TV on…" : "Turning the TV off…", changesTV: true)
+        rimokon(tvArgs(["tv", on ? "on" : "off"]), saying: on ? "Turning the TV on…" : "Turning the TV off…", changesTV: true)
     }
 
     func setVolume(_ value: Double) {
@@ -746,15 +746,15 @@ final class Store: ObservableObject {
     /// Screen Off (LG): the picture back, the sound as it was
     func screenOn() {
         screenOff = false
-        beam(tvArgs(["tv", "screen", "on"]), saying: "Turning the TV screen on…")
+        rimokon(tvArgs(["tv", "screen", "on"]), saying: "Turning the TV screen on…")
     }
 
     func cancelSleep() {
         sleepEnd = nil
-        beam(tvArgs(["tv", "off", "--cancel"]), saying: "Cancelling the sleep timer…")
+        rimokon(tvArgs(["tv", "off", "--cancel"]), saying: "Cancelling the sleep timer…")
     }
 
-    func runScene(_ scene: Scene) { beam(tvArgs([scene.name]), saying: "\(scene.title)…", changesTV: true) }
+    func runScene(_ scene: Scene) { rimokon(tvArgs([scene.name]), saying: "\(scene.title)…", changesTV: true) }
     /// The independent speaker picker can return to the current TV. Changing the
     /// CLI's TV default remains the existing, separate TV selector.
     func selectDevice(_ selection: String) {
@@ -803,7 +803,7 @@ final class Store: ObservableObject {
         newAction()
     }
 
-    func useTV(_ tv: TVEntry) { beam(["use", tv.id], saying: "Switching to \(tv.title)…", changesTV: true) }
+    func useTV(_ tv: TVEntry) { rimokon(["use", tv.id], saying: "Switching to \(tv.title)…", changesTV: true) }
 
     /// Go on watching on another TV (rimokon move). This one plays on until the other one does.
     func moveTo(_ tv: TVEntry) {
@@ -827,7 +827,7 @@ final class Store: ObservableObject {
 
     func playSpeaker(_ action: String) {
         guard let args = speakerOutput?.transportArgs(action), speakerMode else { return }
-        beam(args, saying: action == "play" ? "Playing…" : "Pausing…", pressed: Date())
+        rimokon(args, saying: action == "play" ? "Playing…" : "Pausing…", pressed: Date())
     }
 
     // MARK: who plays along with the speaker
@@ -846,7 +846,7 @@ final class Store: ObservableObject {
         guard let speaker = speakerOutput, group != nil, !groupWaits, busy.isEmpty else { return }
         groupWaits = true
         let title = SpeakerEntry(["id": id]).title
-        beam(["-s", "=" + id, "speaker"] + (along ? ["join", "=" + speaker.entry.id] : ["leave"]),
+        rimokon(["-s", "=" + id, "speaker"] + (along ? ["join", "=" + speaker.entry.id] : ["leave"]),
              saying: along ? "Adding \(title) to the group…" : "Taking \(title) out of the group…",
              then: { [self] in if group != nil { askGroup() } })   // part of it may be done, though it failed
     }
@@ -884,10 +884,10 @@ final class Store: ObservableObject {
             let notice = app.appOnly ? (Locale.current.language.languageCode?.identifier == "ar"
                 ? "يفتح تطبيق \(app.service) فقط. اختر العرض من داخله."
                 : "Opening only \(app.service). Choose the show there.") : ""
-            beam(pinned(["show", name], to: tvID), saying: saying, changesTV: true, notice: notice)
+            rimokon(pinned(["show", name], to: tvID), saying: saying, changesTV: true, notice: notice)
             return
         }
-        beam(pinned(["tv", "app", app.id], to: tvID), saying: "Opening \(app.label)…", changesTV: true)
+        rimokon(pinned(["tv", "app", app.id], to: tvID), saying: "Opening \(app.label)…", changesTV: true)
     }
     func tvKey(_ action: String) {
         newAction()

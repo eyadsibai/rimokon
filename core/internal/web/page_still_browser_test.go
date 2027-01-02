@@ -9,8 +9,8 @@ import (
 // the line under its name gets longer: on neither layout, in either language. A sentence that asks for something on the computer may
 // take more room.
 func TestTheKeysStayWhereTheyAre(t *testing.T) {
-	_, beam := newFake(t)
-	address := serving(t, &Server{Beam: beam, keyNow: func() string { return "key" }})
+	_, rimokon := newFake(t)
+	address := serving(t, &Server{Rimokon: rimokon, keyNow: func() string { return "key" }})
 	b := startBrowser(t)
 	for _, layout := range []struct{ name, at string }{{"the usual page", "/"}, {"the large buttons", "/simple"}} {
 		for _, language := range []string{"en", "ar"} {

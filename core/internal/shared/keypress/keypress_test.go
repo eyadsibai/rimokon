@@ -15,7 +15,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	os.Unsetenv("BEAM_TEST_KEY_WAIT")
+	os.Unsetenv("RIMOKON_TEST_KEY_WAIT")
 	testguard.Main(m)
 }
 
@@ -372,7 +372,7 @@ func TestAPressEndsWithItsContext(t *testing.T) {
 
 // A wait for a press that's too late already is over before it begins: what it would ask the TV isn't asked.
 func TestUntilOfALatePress(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "0")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "0")
 	p := New(func(string) {})
 	defer p.End()
 	late := p.At("key UP", time.Now())

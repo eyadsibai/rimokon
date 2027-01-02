@@ -185,8 +185,8 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 	}
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": home + "/config", "XDG_STATE_HOME": home + "/state",
-		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "BEAM_TV": "", "BEAM_TEST_NO_WOL": "1",
-		"LGTV_HOST": "", "SAMSUNGTV_HOST": "", "BEAM_FIRETV_HOST": "", "ROKUTV_HOST": "", "CAST_HOST": ""} {
+		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "RIMOKON_TV": "", "RIMOKON_TEST_NO_WOL": "1",
+		"RIMOKON_LG_HOST": "", "RIMOKON_SAMSUNG_HOST": "", "RIMOKON_FIRETV_HOST": "", "RIMOKON_ROKU_HOST": "", "RIMOKON_CAST_HOST": ""} {
 		t.Setenv(k, v)
 	}
 	must(t, os.MkdirAll(home+"/run", 0o700))
@@ -297,7 +297,7 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 	must(t, err)
 	must(t, os.Symlink(exe, bin+"/cec-client"))
 	t.Setenv("PATH", bin)
-	t.Setenv("BEAM_TEST_CEC_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_CEC_WAIT", "1")
 	for _, r := range []struct {
 		state, env, value string
 		want              says

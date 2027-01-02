@@ -18,7 +18,7 @@ import (
 var files []string
 
 // OnPathVariable puts programs of these names on the PATH first again: the contract tests' stand-ins.
-const OnPathVariable = "BEAM_TEST_TOOLS_ON_PATH"
+const OnPathVariable = "RIMOKON_TEST_TOOLS_ON_PATH"
 
 // Use notes this program's file. Only its main does: in a unit test the program is the test.
 func Use(file string) {

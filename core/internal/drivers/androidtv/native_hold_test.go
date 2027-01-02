@@ -39,7 +39,7 @@ func TestHoldReleasesAfterUncertainStart(t *testing.T) {
 }
 
 func TestHoldPipeDeadlines(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	p := keypress.New(func(string) {})
 	lines, stop := p.Lines(strings.NewReader("hold HOME\nrelease HOME\n"))
 	defer stop()
@@ -51,7 +51,7 @@ func TestHoldPipeDeadlines(t *testing.T) {
 }
 
 func TestHoldPipeLateStart(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	tv, d := aTV(t, nil)
 	s := open(t, d)
 	defer s.Close()

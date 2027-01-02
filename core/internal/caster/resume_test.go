@@ -165,7 +165,7 @@ func TestAResumeGoesByWhereTheTVWasPaused(t *testing.T) {
 	}
 }
 
-// A TV that didn't answer for a while may be further on than status when beam pauses it. Paused,
+// A TV that didn't answer for a while may be further on than status when rimokon pauses it. Paused,
 // status doesn't leap there in the grace; but resumed then, the TV goes on from where it said it
 // was, and that's kept, not a place that only status came to (#666).
 func TestAResumeKeepsNoPlaceTheTVNeverSaid(t *testing.T) {
@@ -224,7 +224,7 @@ func TestAResumeAfterASeekIsntFromTheOldPlace(t *testing.T) {
 	}
 }
 
-// An LG goes on from the start of its second: a place inside one that beam asked for, or counted
+// An LG goes on from the start of its second: a place inside one that rimokon asked for, or counted
 // to, isn't where it was paused, as only what it says then is (#666).
 func TestGoesOnFrom(t *testing.T) {
 	for _, c := range []struct {

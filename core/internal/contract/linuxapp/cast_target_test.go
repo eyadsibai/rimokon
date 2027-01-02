@@ -14,19 +14,19 @@ import (
 // The real program, in front of a stand-in for what it runs as cast, records the environment that gets.
 // What the app runs for no TV records its own. Nothing here runs the real caster.
 func TestHandoffEveryCastControlUsesAcceptedTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
+	s, rimokon := newHandoff(t, false)
 	if err := os.Mkdir(filepath.Join(s.home, "real"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(beam, filepath.Join(s.home, "real", "rimokon")); err != nil {
+	if err := os.Symlink(rimokon, filepath.Join(s.home, "real", "rimokon")); err != nil {
 		t.Fatal(err)
 	}
 	s.write(fixture("rimokon"), strings.Replace(fakeRimokon, "tv=default", `
 if [ "$1" = -t ] && [ "$3" = cast ]; then
-  BEAM_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real/rimokon" "$@"
+  RIMOKON_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real/rimokon" "$@"
 fi
 tv=default`, 1), 0755)
-	observe := strings.Replace(fakeCast, "case \"$1\" in", `printf '%s|%s\n' "${BEAM_TV-}" "$*" >> "$HOME/cast-targets.log"
+	observe := strings.Replace(fakeCast, "case \"$1\" in", `printf '%s|%s\n' "${RIMOKON_TV-}" "$*" >> "$HOME/cast-targets.log"
 case "$1" in`, 1)
 	observe = strings.Replace(observe, "play|add)\n    cat >/dev/null", "play|add)\n    cat >> \"$HOME/cast-input.log\"", 1)
 	s.write("bin/cast", observe, 0755)
@@ -81,8 +81,8 @@ case "$1" in`, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.onDen(beam)
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.onDen(rimokon)
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	id := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" }).PendingID
 	if out, err := s.ipc("testAccept", id); err != nil || out != "accepted" {
 		t.Fatalf("accept: %q (%v)", out, err)

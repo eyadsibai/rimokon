@@ -22,7 +22,7 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
 	// Pair in this scratch home before the browser sends commands.
-	w.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	w.Rimokon("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	sim.Set(map[string]any{"volume": 25})
 	w.start(startWeb{})
 	w.refused("volume", object{"step": "5dB"})
@@ -55,9 +55,9 @@ timezone="UTC"
 [volume_limits.tv.living]
 app_startup={netflix=20,amazon=20}
 `)
-	w.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	w.Rimokon("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	w.scene("evening")
-	w.File("config/beam/scenes/evening", "app Netflix\napp prime\n", 0o600)
+	w.File("config/rimokon/scenes/evening", "app Netflix\napp prime\n", 0o600)
 	w.Install("cast")
 	w.Stub("tv-screen", "exit 1")
 	w.start(startWeb{})

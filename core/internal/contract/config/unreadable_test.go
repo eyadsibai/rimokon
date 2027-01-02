@@ -2,7 +2,7 @@
 
 package config
 
-// Settings that cannot be read: Beam stops each settings-dependent command.
+// Settings that cannot be read: Rimokon stops each settings-dependent command.
 
 import (
 	"os"
@@ -27,7 +27,7 @@ func guardedHome(t *testing.T) *contract.Home {
 	return h
 }
 
-// A folder where a settings file should be is one Beam can't read: every command stops and
+// A folder where a settings file should be is one Rimokon can't read: every command stops and
 // says so, and none goes to a TV the other file names (#387).
 func TestASettingsFileThatIsAFolder(t *testing.T) {
 	for _, c := range []struct{ folder, other, text string }{
@@ -36,19 +36,19 @@ func TestASettingsFileThatIsAFolder(t *testing.T) {
 	} {
 		t.Run(c.folder, func(t *testing.T) {
 			h := guardedHome(t)
-			for _, dir := range []string{"config/beam", "state/beam"} {
+			for _, dir := range []string{"config/rimokon", "state/rimokon"} {
 				must(t, os.MkdirAll(h.Path(dir), 0o700))
 			}
 			h.File(c.other, c.text, 0o600)
 			must(t, os.MkdirAll(h.Path(c.folder), 0o700))
 			withScene(t, h)
-			h.Beam("help").WantMatch(0, "(?s)rimokon — .*", "")
-			said := "beam: can't read " + h.Path(c.folder) + ": is a directory\n"
+			h.Rimokon("help").WantMatch(0, "(?s)rimokon — .*", "")
+			said := "rimokon: can't read " + h.Path(c.folder) + ": is a directory\n"
 			for _, args := range [][]string{{"vol", "5"}, {"night"}, {"tvs"}, {"z", "mcp"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}} {
-				h.Beam(args...).Want(1, "", said)
+				h.Rimokon(args...).Want(1, "", said)
 			}
 			for _, what := range []string{"tvs", "speakers"} {
-				h.Beam("--complete", what).Want(1, "", "")
+				h.Rimokon("--complete", what).Want(1, "", "")
 			}
 		})
 	}
@@ -60,11 +60,11 @@ func TestTabWithAConfigThatIsntPlain(t *testing.T) {
 	h := guardedHome(t)
 	ran := h.Path("ran")
 	settle(t, h, "default = 'den'\n# touch "+ran+"\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.kit]\nkind = 'samsung'\nhost = '127.0.0.21'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n", nil)
-	h.Beam("--complete", "tvs").Want(0, "* den            lg         127.0.0.20\n  kit            samsung    127.0.0.21\n", "")
-	h.Beam("--complete", "speakers").Want(0, "  arc            sonos      127.0.0.40\n", "")
+	h.Rimokon("--complete", "tvs").Want(0, "* den            lg         127.0.0.20\n  kit            samsung    127.0.0.21\n", "")
+	h.Rimokon("--complete", "speakers").Want(0, "  arc            sonos      127.0.0.40\n", "")
 	settle(t, h, "touch "+ran+"\n", nil)
-	h.Beam("--complete", "tvs").Want(1, "", "")
-	h.Beam("--complete", "speakers").Want(1, "", "")
+	h.Rimokon("--complete", "tvs").Want(1, "", "")
+	h.Rimokon("--complete", "speakers").Want(1, "", "")
 	if _, err := os.Stat(ran); err == nil {
 		t.Error("a press of Tab ran the config")
 	}
@@ -75,12 +75,12 @@ var anyCommand = [][]string{{"-t", "a", "vol", "5"}, {"night"}}
 
 func withScene(t *testing.T, h *contract.Home) {
 	t.Helper()
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/night", "vol 5\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/night", "vol 5\n", 0o600)
 }
 
-// A settings file Beam may not read stops every command, which reads nothing else and runs
-// nothing: beam says which file, as beam tvs does.
+// A settings file Rimokon may not read stops every command, which reads nothing else and runs
+// nothing: rimokon says which file, as rimokon tvs does.
 func TestASettingsFileItCantRead(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("root reads any file")
@@ -93,10 +93,10 @@ func TestASettingsFileItCantRead(t *testing.T) {
 			withScene(t, h)
 			must(t, os.Chmod(h.Path(file), 0))
 			t.Cleanup(func() { os.Chmod(h.Path(file), 0o600) })
-			h.Beam("help").WantMatch(0, "(?s)rimokon — .*", "")
-			said := "beam: can't read " + regexp.QuoteMeta(h.Path(file)) + ": permission denied\n"
+			h.Rimokon("help").WantMatch(0, "(?s)rimokon — .*", "")
+			said := "rimokon: can't read " + regexp.QuoteMeta(h.Path(file)) + ": permission denied\n"
 			for _, args := range anyCommand {
-				h.Beam(args...).WantMatch(1, "", said)
+				h.Rimokon(args...).WantMatch(1, "", said)
 			}
 		})
 	}
@@ -107,9 +107,9 @@ func TestAConfigThatIsntText(t *testing.T) {
 	h := guardedHome(t)
 	settle(t, h, "default = 'a'\nenvironment.NOTE = \"\xff\"\n", nil)
 	withScene(t, h)
-	said := "beam: can't read " + regexp.QuoteMeta(h.Path(configFile)) + `: it isn't UTF-8 text \(byte 0xff on line 2\)` + "\n"
+	said := "rimokon: can't read " + regexp.QuoteMeta(h.Path(configFile)) + `: it isn't UTF-8 text \(byte 0xff on line 2\)` + "\n"
 	for _, args := range anyCommand {
-		h.Beam(args...).WantMatch(2, "", said)
+		h.Rimokon(args...).WantMatch(2, "", said)
 	}
 }
 
@@ -122,10 +122,10 @@ func TestTheOldLayoutWhateverTheCommand(t *testing.T) {
 	h.File("config/lgtv/config.json", `{"host": "127.0.0.20"}`, 0o600)
 	h.File("config/media/config", "MEDIA_TV=lg\nMEDIA_SONOS=127.0.0.40\n", 0o600)
 	h.File("config/media/scenes/night", "-s nosuch vol 5\n", 0o600)
-	h.Beam("tvs", "--json").Want(0, "[]\n", "")
-	h.Beam("speakers", "--json").Want(0, "[]\n", "")
-	h.Beam("help").WantMatch(0, "(?s)rimokon — .*", "")
-	for _, name := range []string{configFile, learnedFile, "config/beam/scenes/night"} {
+	h.Rimokon("tvs", "--json").Want(0, "[]\n", "")
+	h.Rimokon("speakers", "--json").Want(0, "[]\n", "")
+	h.Rimokon("help").WantMatch(0, "(?s)rimokon — .*", "")
+	for _, name := range []string{configFile, learnedFile, "config/rimokon/scenes/night"} {
 		if _, err := os.Lstat(h.Path(name)); !os.IsNotExist(err) {
 			t.Errorf("implicit migration wrote %s: %v", name, err)
 		}

@@ -51,12 +51,12 @@ var kindNames = []struct {
 		"cli/wording.go wordings: lg roku samsung chromecast dlna cec androidtv firetv",
 	}},
 	{"the steps that setup takes the user through to pair each kind; DLNA says it's there by its state", []string{
-		"cli/setup_pair.go beam.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",
-		"cli/setup_pair.go beam.asksTV: dlna dlna",
+		"cli/setup_pair.go rimokon.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",
+		"cli/setup_pair.go rimokon.asksTV: dlna dlna",
 	}},
 	{"looking for HDMI-CEC adapters on this computer", []string{
-		"cli/adapters.go beam.adapters: cec",
-		"cli/setup.go beam.onHDMI: cec cec cec",
+		"cli/adapters.go rimokon.adapters: cec",
+		"cli/setup.go rimokon.onHDMI: cec cec cec",
 	}},
 	{"an HDMI-CEC TV's address has the adapter and the device on it", []string{
 		"planning/plan.go TVTarget: cec",
@@ -73,12 +73,12 @@ var kindNames = []struct {
 		"cli/test_screen.go command.testScreen: lg",
 	}},
 	{"the two ways to drive Moonlight on the TV", []string{
-		"cli/wireless.go beam.screenTV: lg androidtv",
+		"cli/wireless.go rimokon.screenTV: lg androidtv",
 	}},
 	{"rimokon sonos is for a Sonos alone, and soco-cli does the rest of it", []string{
 		"cli/explain.go explainSpeaker: sonos",
-		"cli/speaker.go beam.sonos: sonos",
-		"cli/volume_policy.go beam.sonosDelegationAllowed: sonos",
+		"cli/speaker.go rimokon.sonos: sonos",
+		"cli/volume_policy.go rimokon.sonosDelegationAllowed: sonos",
 	}},
 	{"a word that isn't a kind: v0.13.0's command dlna", []string{
 		"doctor/units.go gone: dlna",
@@ -86,8 +86,8 @@ var kindNames = []struct {
 	{"a word that isn't a kind: the command sonos, or that tool's name", []string{
 		"cli/cli.go commandWords: sonos",
 		"cli/parse.go parse: sonos",
-		"cli/soco.go beam.soco: sonos sonos",
-		"web/actions.go Beam.media: sonos",
+		"cli/soco.go rimokon.soco: sonos sonos",
+		"web/actions.go Rimokon.media: sonos",
 		"demo/commands.go authorize: sonos",
 		"qthost/allowed.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go commands: sonos",
@@ -190,9 +190,9 @@ func TestKindNamesOf(t *testing.T) {
 import "dlna"
 var x, words = map[string]bool{"cec": true, "lgtv": true}, 1
 const none = "LG"
-func (b *beam) run(kind string) bool { return kind != "lg" && kind != "heos" }
+func (b *rimokon) run(kind string) bool { return kind != "lg" && kind != "heos" }
 func plain() { say("an lg") }`)
-	want := []string{"a.go x: cec", "a.go beam.run: lg heos"}
+	want := []string{"a.go x: cec", "a.go rimokon.run: lg heos"}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("%q, %v, want %q", got, err, want)
 	}

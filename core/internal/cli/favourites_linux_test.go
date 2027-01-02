@@ -36,10 +36,10 @@ func lgSim(t *testing.T) *lg.Sim {
 	return sim
 }
 
-// favouritesJSON is beam apps --json with these arguments too.
+// favouritesJSON is rimokon apps --json with these arguments too.
 func favouritesJSON(t *testing.T, args ...string) favouriteList {
 	t.Helper()
-	code, out, errs, _ := runBeam(t, append(args, "apps", "--json")...)
+	code, out, errs, _ := runRimokon(t, append(args, "apps", "--json")...)
 	var got favouriteList
 	if code != 0 || errs != "" || json.Unmarshal([]byte(out), &got) != nil {
 		t.Fatalf("rimokon apps --json: exit %d, %q, %q", code, out, errs)
@@ -50,7 +50,7 @@ func favouritesJSON(t *testing.T, args ...string) favouriteList {
 // pairLiving pairs living, as a person does: apps --json doesn't.
 func pairLiving(t *testing.T) {
 	t.Helper()
-	if code, _, errs, _ := runBeam(t, "tv", "status"); code != 0 {
+	if code, _, errs, _ := runRimokon(t, "tv", "status"); code != 0 {
 		t.Fatalf("rimokon tv status, to pair: exit %d, %q", code, errs)
 	}
 }
@@ -104,30 +104,30 @@ func TestAppsFromALiveLG(t *testing.T) {
 	}
 }
 
-// LGTV_HOST: the TV there is asked, and its list is saved under its address, so it's never
+// RIMOKON_LG_HOST: the TV there is asked, and its list is saved under its address, so it's never
 // given to the TV set up.
 func TestAppsFromLGTVHost(t *testing.T) {
 	sim := lgSim(t)
 	sandbox(t, "default = 'living'\napps = ['Netflix']\n[tv.living]\nkind = 'lg'\nhost = '"+lgNowhere+"'\n")
-	t.Setenv("LGTV_HOST", sim.Host())
+	t.Setenv("RIMOKON_LG_HOST", sim.Host())
 	pairLiving(t)
 	got := favouritesJSON(t)
 	if !got.Checked || len(got.Apps) != 1 || got.Apps[0].ID != "netflix" || !got.Apps[0].Available {
-		t.Errorf("at LGTV_HOST: %+v", got)
+		t.Errorf("at RIMOKON_LG_HOST: %+v", got)
 	}
 	if h := savedHost(t); h != sim.Host() {
-		t.Errorf("saved for %v, not LGTV_HOST's %s", h, sim.Host())
+		t.Errorf("saved for %v, not RIMOKON_LG_HOST's %s", h, sim.Host())
 	}
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	if got := favouritesJSON(t); got.Checked {
-		t.Errorf("the TV set up was given the list of the one at LGTV_HOST: %+v", got)
+		t.Errorf("the TV set up was given the list of the one at RIMOKON_LG_HOST: %+v", got)
 	}
 }
 
 // The variable that gives a kind's TV another address says whose list it is: it's never the list
 // saved for the TV set up.
 func TestAppCacheIsForTheTVAtTheOtherAddress(t *testing.T) {
-	for kind, variable := range map[string]string{"lg": "LGTV_HOST", "samsung": "SAMSUNGTV_HOST"} {
+	for kind, variable := range map[string]string{"lg": "RIMOKON_LG_HOST", "samsung": "RIMOKON_SAMSUNG_HOST"} {
 		sandbox(t, "default = 'den'\napps = ['Netflix']\n[tv.den]\nkind = '"+kind+"'\nhost = '127.250.250.250'\n")
 		cache := appsCache{name: "den", kind: kind, host: "127.250.250.251"}
 		if err := os.MkdirAll(filepath.Dir(cache.file()), 0o700); err != nil {

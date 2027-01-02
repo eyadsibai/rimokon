@@ -2,7 +2,7 @@
 
 package config
 
-// The lists that the bar, Beam Web, the MCP server and the Mac app read,
+// The lists that the bar, Rimokon Web, the MCP server and the Mac app read,
 // and the exact files left by settings changes. testdata/<test>.json ports
 // the original behavioral contract to the native TOML user file.
 

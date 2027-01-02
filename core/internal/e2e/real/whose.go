@@ -288,7 +288,7 @@ func (n *onScreen) queueGoesOn(ctx context.Context, first, second string) error 
 	return n.stop(ctx)
 }
 
-// ourAddress is one that Beam gives a TV. The 16 characters in it are what it knows its own by.
+// ourAddress is one that Rimokon gives a TV. The 16 characters in it are what it knows its own by.
 var (
 	ourAddress  = regexp.MustCompile(`^http://[^/]+:8765/(file|stream)/[A-Za-z0-9_-]{16}/`)
 	ourToken    = regexp.MustCompile(`(?:file|stream)(?:/|%2[Ff]|%252[Ff])([A-Za-z0-9_-]{16})(?:[^A-Za-z0-9_-]|$)`)

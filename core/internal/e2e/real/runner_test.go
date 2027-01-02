@@ -60,7 +60,7 @@ func TestMain(m *testing.M) {
 	if filepath.Base(os.Args[0]) == signalChildName {
 		os.Exit(signalFixtureChild())
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	// The simulator journeys wait less than a real TV needs: CI runs them
 	// all, twice, under -race, in the e2e job's 15 minutes. The fixture
 	// tests keep their own clock. TestRealRunWaits checks the real ones.
@@ -98,8 +98,8 @@ func includes(t *testing.T, text, part string) {
 }
 func lookup(values map[string]string) Lookup { return func(name string) string { return values[name] } }
 
-func fakeIntentEnv(host, beam string) map[string]string {
-	return map[string]string{"RIMOKON_E2E_REAL": "1", "RIMOKON_E2E_WOL": "1", "RIMOKON_E2E_HOST": host, "RIMOKON_E2E_BEAM": beam, "RIMOKON_CONTRACT_STRICT": "1"}
+func fakeIntentEnv(host, rimokon string) map[string]string {
+	return map[string]string{"RIMOKON_E2E_REAL": "1", "RIMOKON_E2E_WOL": "1", "RIMOKON_E2E_HOST": host, "RIMOKON_E2E_BIN": rimokon, "RIMOKON_CONTRACT_STRICT": "1"}
 }
 
 func TestDirectedDefaultRefusesBeforeLookingAtSourcePaths(t *testing.T) {
@@ -117,7 +117,7 @@ func TestDirectedDefaultRefusesBeforeLookingAtSourcePaths(t *testing.T) {
 }
 
 func TestDirectedIntentGates(t *testing.T) {
-	valid := fakeIntentEnv("127.80.1.20", "/staged/beam")
+	valid := fakeIntentEnv("127.80.1.20", "/staged/rimokon")
 	intent, err := ParseIntent(lookup(valid))
 	check(t, err)
 	same(t, intent.valid, true)
@@ -131,7 +131,7 @@ func TestDirectedIntentGates(t *testing.T) {
 		{"RIMOKON_E2E_REAL", "0"}, {"RIMOKON_E2E_WOL", "0"}, {"RIMOKON_E2E_SPEAKER", "den"}, {"RIMOKON_E2E_NETNS", "1"},
 		{"RIMOKON_E2E_SIM", "1"}, {"CI", "true"}, {"GITHUB_ACTIONS", "true"}, {"RIMOKON_E2E_HOST", " "},
 		{"RIMOKON_E2E_HOST", "LGwebOSTV.local"}, {"RIMOKON_E2E_HOST", "::1"}, {"RIMOKON_E2E_HOST", "0.0.0.0"},
-		{"RIMOKON_E2E_HOST", "224.0.0.1"}, {"RIMOKON_E2E_HOST", "255.255.255.255"}, {"RIMOKON_E2E_BEAM", "beam"},
+		{"RIMOKON_E2E_HOST", "224.0.0.1"}, {"RIMOKON_E2E_HOST", "255.255.255.255"}, {"RIMOKON_E2E_BIN", "rimokon"},
 		{"RIMOKON_E2E_LATE_BOOT", "bad"}, {"RIMOKON_E2E_LATE_BOOT", "0"},
 	} {
 		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestDirectedIntentGates(t *testing.T) {
 
 func TestDirectedRejectsWrongArtifactBeforeScratchOrSources(t *testing.T) {
 	parent := t.TempDir()
-	fake := filepath.Join(parent, "beam")
+	fake := filepath.Join(parent, "rimokon")
 	check(t, os.WriteFile(fake, []byte("#!/bin/sh\nexit 0\n"), 0o700))
 	for _, artifact := range []string{fake, mustExecutable(t)} {
 		intent, err := ParseIntent(lookup(fakeIntentEnv("127.80.1.20", artifact)))
@@ -159,7 +159,7 @@ func TestDirectedRejectsWrongArtifactBeforeScratchOrSources(t *testing.T) {
 		if err == nil {
 			t.Fatal("accepted a wrong staged binary")
 		}
-		includes(t, err.Error(), "RIMOKON_E2E_BEAM must")
+		includes(t, err.Error(), "RIMOKON_E2E_BIN must")
 		entries, err := os.ReadDir(parent)
 		check(t, err)
 		same(t, len(entries), 1)
@@ -360,7 +360,7 @@ func setupFakePlaying(t *testing.T, name string, load lg.Load, fault string) *fa
 	t.Cleanup(func() { check(t, speaker.Close()) })
 	h.ConfigTOML(testProfile(name, tv.Host(), lg.DefaultMAC, ""))
 	// Pair inside the verified private network. No other command prepares the fixture.
-	result := h.Beam("tv", "pair")
+	result := h.Rimokon("tv", "pair")
 	if result.Code != 0 {
 		t.Fatalf("pairing the fake selected LG: %d %s", result.Code, result.Err)
 	}
@@ -368,7 +368,7 @@ func setupFakePlaying(t *testing.T, name string, load lg.Load, fault string) *fa
 	// The directed runner must copy only living even if the synthetic
 	// saved profile had a linked speaker and another TV.
 	h.ConfigTOML(testProfile(name, tv.Host(), lg.DefaultMAC, "den") + testTV("bedroom", other.Host(), "", "") + testSonos("den", speaker.Host()))
-	intent, err := ParseIntent(lookup(fakeIntentEnv(tv.Host(), h.Path("install/bin/beam"))))
+	intent, err := ParseIntent(lookup(fakeIntentEnv(tv.Host(), h.Path("install/bin/rimokon"))))
 	check(t, err)
 	configDir := h.Path("config/rimokon")
 	configBytes, err := os.ReadFile(filepath.Join(configDir, "config.toml"))
@@ -418,8 +418,8 @@ func TestDirectedAcceptanceAllJourneysOnFakeDevices(t *testing.T) {
 	if strings.Contains(out.String(), "SKIP ") {
 		t.Fatalf("unexpected fake-device skip: %s", out.String())
 	}
-	includes(t, diagnostic.String(), "e2e: beam mute took ")
-	includes(t, diagnostic.String(), "e2e: beam unmute took ")
+	includes(t, diagnostic.String(), "e2e: rimokon mute took ")
+	includes(t, diagnostic.String(), "e2e: rimokon unmute took ")
 	f.verify(t, before)
 }
 
@@ -467,7 +467,7 @@ func TestDirectedJourneyFailureRestoresAndGoesOn(t *testing.T) {
 	f.verify(t, before)
 }
 
-// A cast that fails has the caster's own log printed, with what the TV answered (#770), and what Beam's log
+// A cast that fails has the caster's own log printed, with what the TV answered (#770), and what Rimokon's log
 // has had: only since the journey began, and without the TV's address.
 func TestDirectedFailedCastPrintsTheLogs(t *testing.T) {
 	f := setupFake(t)
@@ -484,7 +484,7 @@ func TestDirectedFailedCastPrintsTheLogs(t *testing.T) {
 	includes(t, out.String(), "FAIL cast_a_file_and_stop\n")
 	cast, after, _ := strings.Cut(diag.String(), "e2e: cast_a_file_and_stop: ")
 	if !regexp.MustCompile(`(?m)^e2e: cast log: .* Load: HTTP 500, UPnP error 701 after \d`).MatchString(cast) ||
-		!regexp.MustCompile(`(?m)^e2e: beam log: .* cast `).MatchString(cast) {
+		!regexp.MustCompile(`(?m)^e2e: rimokon log: .* cast `).MatchString(cast) {
 		t.Errorf("the failed cast's logs:\n%s", cast)
 	}
 	if strings.Contains(after, "Load: ") {
@@ -613,16 +613,16 @@ func signalFixtureChild() int {
 	root := os.Getenv("TEST_FIXTURE_ROOT")
 	host := os.Getenv("TEST_FAKE_HOST")
 	ip, err := netip.ParseAddr(host)
-	if err != nil || !ip.IsLoopback() || !strings.Contains(filepath.Base(root), "beam-contract-") {
+	if err != nil || !ip.IsLoopback() || !strings.Contains(filepath.Base(root), "rimokon-contract-") {
 		return 10
 	}
-	beam, source, parent, marker := os.Getenv("TEST_FAKE_BEAM"), os.Getenv("TEST_FAKE_SOURCE"), os.Getenv("TEST_FAKE_PARENT"), os.Getenv("TEST_READY")
-	for _, path := range []string{beam, source, parent, marker} {
+	rimokon, source, parent, marker := os.Getenv("TEST_FAKE_RIMOKON"), os.Getenv("TEST_FAKE_SOURCE"), os.Getenv("TEST_FAKE_PARENT"), os.Getenv("TEST_READY")
+	for _, path := range []string{rimokon, source, parent, marker} {
 		if !filepath.IsAbs(path) || !inside(root, path) {
 			return 10
 		}
 	}
-	env := fakeIntentEnv(host, beam)
+	env := fakeIntentEnv(host, rimokon)
 	if speaker := os.Getenv("TEST_FAKE_SPEAKER"); speaker != "" {
 		if speaker != "den" {
 			return 10
@@ -645,7 +645,7 @@ func signalFixtureChild() int {
 				if err := r.Run(ctx, "mute"); err != nil {
 					return err
 				}
-				script := "touch " + py.ShellQuote(marker) + "\nsleep 4\nexec " + py.ShellQuote(r.beam) + " vol 99"
+				script := "touch " + py.ShellQuote(marker) + "\nsleep 4\nexec " + py.ShellQuote(r.rimokon) + " vol 99"
 				p, err := r.procs.start(ctx, []string{"/bin/sh", "-c", script}, environment(r.env), childIO{})
 				if err != nil {
 					return err
@@ -672,7 +672,7 @@ func TestDirectedSignalsStopInFlightAndRestore(t *testing.T) {
 			cmd.Args[0] = signalChildName
 			cmd.Env = []string{"HOME=" + f.h.Dir, "TMPDIR=" + f.h.Dir, "PATH=" + os.Getenv("PATH"),
 				"TEST_PARENT_NETNS=" + netns, "TEST_FIXTURE_ROOT=" + root, "TEST_FAKE_HOST=" + f.tv.Host(),
-				"TEST_FAKE_BEAM=" + f.intent.artifact, "TEST_FAKE_SOURCE=" + f.h.Dir, "TEST_FAKE_PARENT=" + f.parent,
+				"TEST_FAKE_RIMOKON=" + f.intent.artifact, "TEST_FAKE_SOURCE=" + f.h.Dir, "TEST_FAKE_PARENT=" + f.parent,
 				"TEST_READY=" + marker, "GORACE=atexit_sleep_ms=0"}
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out
@@ -748,7 +748,7 @@ func TestDirectedAllowlistRefusesUnrelatedCommands(t *testing.T) {
 			t.Fatalf("accepted unrelated command %q", args)
 		}
 	}
-	for _, args := range [][]string{{"-t", "liv", "vol", "12"}, {"tv", "screen", "off"}, {"web", "--host", "127.0.0.1", "--port", "8765"}, {"cast", "http://127.0.0.1:54321/beam-e2e-clip.mp4"}} {
+	for _, args := range [][]string{{"-t", "liv", "vol", "12"}, {"tv", "screen", "off"}, {"web", "--host", "127.0.0.1", "--port", "8765"}, {"cast", "http://127.0.0.1:54321/rimokon-e2e-clip.mp4"}} {
 		if !allowedArgs(r, args) {
 			t.Fatalf("refused directed command %q", args)
 		}
@@ -1079,7 +1079,7 @@ func TestLinkInterpreterRefusesUnsupportedEnvShebang(t *testing.T) {
 // A real run without RIMOKON_E2E_HOST tests the first saved LG, as the dry
 // run does: the literal address in the saved profile, never a discovery.
 func TestDirectedHostDefaultsToTheFirstSavedLG(t *testing.T) {
-	values := fakeIntentEnv("", "/staged/beam")
+	values := fakeIntentEnv("", "/staged/rimokon")
 	delete(values, "RIMOKON_E2E_HOST")
 	intent, err := ParseIntent(lookup(values))
 	check(t, err)
@@ -1149,7 +1149,7 @@ func TestDirectedRunWithoutHostTestsTheFirstSavedLG(t *testing.T) {
 }
 
 func TestDirectedRunSelectsJourneysByName(t *testing.T) {
-	values := fakeIntentEnv("192.0.2.20", "/staged/beam")
+	values := fakeIntentEnv("192.0.2.20", "/staged/rimokon")
 	values["RIMOKON_E2E_RUN"] = "cast|^mute_"
 	intent, err := ParseIntent(lookup(values))
 	check(t, err)
@@ -1320,7 +1320,7 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 	}
 
 	err = outOfTime(ctx, []string{"vol", "12"}, 45*time.Second, context.DeadlineExceeded)
-	if err == nil || err.Error() != "beam vol hadn't ended after 45s: context deadline exceeded" {
+	if err == nil || err.Error() != "rimokon vol hadn't ended after 45s: context deadline exceeded" {
 		t.Errorf("a command: %v", err)
 	}
 	if err = outOfTime(stopped, []string{"vol", "12"}, 45*time.Second, context.Canceled); err != context.Canceled {

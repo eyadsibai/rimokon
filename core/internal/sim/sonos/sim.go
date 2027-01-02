@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
 // Package sonos is a simulated Sonos speaker: the UPnP/SOAP side of one Sonos player, for
-// testing Beam's Sonos client (and soco-cli's sonos) without one. Test-only: nothing shipped
+// testing Rimokon's Sonos client (and soco-cli's sonos) without one. Test-only: nothing shipped
 // uses it.
 //
 //	sim, err := sonos.Start(sonos.Options{})            // on an address of its own, port 1400
@@ -9,7 +9,7 @@
 //	sim.State().Actions                                 // as GET /_sim/state
 //	sim.Close()
 //
-// A Sonos serves UPnP over plain HTTP on port 1400, with no pairing. It serves what Beam
+// A Sonos serves UPnP over plain HTTP on port 1400, with no pairing. It serves what Rimokon
 // reaches, and what SoCo asks before it acts:
 //   - GET /xml/device_description.xml: a ZonePlayer, its room name, serial and UDN
 //     (RINCON_...), and the MediaRenderer's services;
@@ -33,7 +33,7 @@
 // 0, a Channel other than Master, and a DesiredVolume out of 0-100, rather than clamp it;
 // SetRelativeVolume takes any whole Adjustment and holds the result to 0-100. Any other action
 // answers UPnP error 401 (Invalid Action) and is noted in the state's Unknown. There is no
-// SSDP: Beam finds a speaker by the address in its config.
+// SSDP: Rimokon finds a speaker by the address in its config.
 //
 // And for tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set), which can
 // have an action refused, never answered, or answered with something that isn't SOAP.

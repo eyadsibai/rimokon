@@ -1,4 +1,4 @@
-// Package command runs a program for Beam's servers (beam mcp, beam web): what it prints is
+// Package command runs a program for Rimokon's servers (rimokon mcp, rimokon web): what it prints is
 // kept, what's private goes on its stdin, and it ends when it's no longer wanted, with
 // whatever it started.
 package command

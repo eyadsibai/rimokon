@@ -21,7 +21,7 @@ import (
 )
 
 // Through the user's proxy, the address the relay checked is the one the proxy connects to
-// (#358). A name's answer can change between Beam's look-up and the proxy's own (DNS
+// (#358). A name's answer can change between Rimokon's look-up and the proxy's own (DNS
 // rebinding): first a public address, then one at home. So the proxy isn't given the name to
 // look up again: a plain HTTP request goes to the address, with the name in its Host header,
 // and HTTPS is a CONNECT to the address, with the name in the TLS handshake (SNI) and its
@@ -123,21 +123,21 @@ func rebound(t *testing.T) *rebinding {
 
 // Plain HTTP: a CONNECT to the address checked too, and the request through it says the name in
 // its Host header. (A plain request to a proxy for the address would have it send the address.)
-// CAST_PROXY_DNS=1 changes nothing for a name this computer's DNS answers: it's for names that
+// RIMOKON_CAST_PROXY_DNS=1 changes nothing for a name this computer's DNS answers: it's for names that
 // only the proxy knows.
 func TestARebindingNameThroughAProxy(t *testing.T) {
 	origin := byName(t)
 	for _, says := range []string{"", "1"} {
-		t.Setenv("CAST_PROXY_DNS", says)
+		t.Setenv("RIMOKON_CAST_PROXY_DNS", says)
 		d := rebound(t)
 		connected := aProxy(t, d.lookup, origin)
 		s, get, _ := relayServer(t, &Page{URL: "http://page.example/w"}, Media{URL: "http://rebind.example/v.mp4"})
 		got := follow(get, s.relays[0].address("v", "v.mp4"))
 		if want := []string{"by proxy"}; !slices.Equal(got, want) {
-			t.Errorf("CAST_PROXY_DNS=%q: %q, want %q", says, got, want)
+			t.Errorf("RIMOKON_CAST_PROXY_DNS=%q: %q, want %q", says, got, want)
 		}
 		if to, want := connected(), []string{"93.184.216.34:80"}; !slices.Equal(to, want) {
-			t.Errorf("CAST_PROXY_DNS=%q: the proxy connected to %q, want %q", says, to, want)
+			t.Errorf("RIMOKON_CAST_PROXY_DNS=%q: the proxy connected to %q, want %q", says, to, want)
 		}
 	}
 }
@@ -306,7 +306,7 @@ func aSOCKSProxy(t *testing.T, origin *httptest.Server) (connected func() []stri
 
 // Where there's no address to give the proxy (the DNS has no such name, fails to answer, or a
 // VPN or proxy app made up its address), it isn't fetched, unless the user says that the proxy
-// looks names up itself (CAST_PROXY_DNS=1: a company's proxy, split DNS, a network where only
+// looks names up itself (RIMOKON_CAST_PROXY_DNS=1: a company's proxy, split DNS, a network where only
 // the proxy resolves names, #434). Then the proxy is given the name, as before #358, and an
 // address at home is still refused.
 func TestANameOnlyTheProxyKnows(t *testing.T) {
@@ -326,7 +326,7 @@ func TestANameOnlyTheProxyKnows(t *testing.T) {
 	}
 	t.Cleanup(func() { lookupIP = was })
 	for _, says := range []string{"", "1"} {
-		t.Setenv("CAST_PROXY_DNS", says)
+		t.Setenv("RIMOKON_CAST_PROXY_DNS", says)
 		for _, name := range []string{"unknown.example", "faked.example", "failing.example", "home.example"} {
 			connected := aProxy(t, func(context.Context, string) ([]netip.Addr, error) {
 				return []netip.Addr{netip.MustParseAddr("93.184.216.34")}, nil // the proxy's DNS knows it
@@ -336,27 +336,27 @@ func TestANameOnlyTheProxyKnows(t *testing.T) {
 			got := follow(get, s.relays[0].address("v", "v.mp4"))
 			byName := says == "1" && name != "home.example"
 			if want := map[bool]string{true: "by proxy", false: "403"}[byName]; !slices.Equal(got, []string{want}) {
-				t.Errorf("CAST_PROXY_DNS=%q, %s: %q, want %q", says, name, got, want)
+				t.Errorf("RIMOKON_CAST_PROXY_DNS=%q, %s: %q, want %q", says, name, got, want)
 			}
 			if to := connected(); (len(to) > 0) != byName {
-				t.Errorf("CAST_PROXY_DNS=%q, %s: the proxy connected to %q", says, name, to)
+				t.Errorf("RIMOKON_CAST_PROXY_DNS=%q, %s: the proxy connected to %q", says, name, to)
 			}
 			why := s.Refused()
 			if !byName && (why == nil || name != "home.example" && !strings.Contains(why.Message, "set proxy_dns = true in [cast] in Rimokon's config.toml, then run: rimokon cast quit")) {
-				t.Errorf("CAST_PROXY_DNS=%q, %s: refused with %v", says, name, why)
+				t.Errorf("RIMOKON_CAST_PROXY_DNS=%q, %s: refused with %v", says, name, why)
 			}
 			if !byName && name == "failing.example" && why != nil && !strings.Contains(why.Message, "NO_PROXY") {
-				t.Errorf("CAST_PROXY_DNS=%q, %s: refused with %q: the host around the proxy is a way too", says, name, why.Message)
+				t.Errorf("RIMOKON_CAST_PROXY_DNS=%q, %s: refused with %q: the host around the proxy is a way too", says, name, why.Message)
 			}
 			if madeUp := "made-up addresses"; !byName && why != nil && strings.Contains(why.Message, madeUp) != (name == "faked.example") {
-				t.Errorf("CAST_PROXY_DNS=%q, %s: refused with %q: %q only for a made-up address", says, name, why.Message, madeUp)
+				t.Errorf("RIMOKON_CAST_PROXY_DNS=%q, %s: refused with %q: %q only for a made-up address", says, name, why.Message, madeUp)
 			}
 		}
 	}
 }
 
 // The CONNECT itself: with the proxy's user and password when it has them; a proxy's no is one the
-// user is told how to get past (the host around the proxy: CAST_PROXY_DNS doesn't give the proxy
+// user is told how to get past (the host around the proxy: RIMOKON_CAST_PROXY_DNS doesn't give the proxy
 // a name this computer's DNS answers), or, for a 407, that it wants a user name and password
 // (or other ones); and a proxy that says more than yes isn't used.
 func TestATunnel(t *testing.T) {
@@ -406,7 +406,7 @@ func TestATunnel(t *testing.T) {
 		case c.refused != 0 && (!errors.As(err, &refused) || refused.status != c.refused):
 			t.Errorf("%s: %v", c.name, err)
 		case c.refused != 0:
-			if why := refused.why("x.example").Message; !strings.Contains(why, c.says) || (strings.Contains(why, "CAST_PROXY_DNS") || strings.Contains(why, "proxy_dns = true")) ||
+			if why := refused.why("x.example").Message; !strings.Contains(why, c.says) || (strings.Contains(why, "RIMOKON_CAST_PROXY_DNS") || strings.Contains(why, "proxy_dns = true")) ||
 				strings.Contains(why, "NO_PROXY") == (c.refused == 407) || strings.Contains(why, "secret") {
 				t.Errorf("%s: told %q", c.name, why)
 			}

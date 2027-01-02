@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-// Package completions tests the real shell adapters and the skill against Beam's help,
+// Package completions tests the real shell adapters and the skill against Rimokon's help,
 // using the installed standalone command in a sealed scratch home.
 package completions
 

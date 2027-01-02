@@ -78,7 +78,7 @@ func (p *queuePlayer) releaseExcept(keep []string) {
 }
 
 // start plays a video of the queue for somebody who asked for it, which turns on a TV that's off. to is a
-// command's options, which name the TV it means (its address, its name for beam, and the way videos reach
+// command's options, which name the TV it means (its address, its name for rimokon, and the way videos reach
 // it); nil stays on the queue's.
 func (p *queuePlayer) start(n int, fromStart bool, to *py.Object) { p.goTo(n, fromStart, false, to) }
 

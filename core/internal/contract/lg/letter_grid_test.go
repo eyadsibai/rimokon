@@ -59,16 +59,16 @@ func (p *screenPipe) says(lines ...string) {
 
 func TestLetterGridTyping(t *testing.T) {
 	h := newTV(t).inPlex(nil)
-	h.Beam("gridtype", "hill").Want(0, "", "")
+	h.Rimokon("gridtype", "hill").Want(0, "", "")
 	h.wantTyped("hill")
-	h.Beam("gridtype", "--replace", "Ab", "0").Want(0, "", "")
+	h.Rimokon("gridtype", "--replace", "Ab", "0").Want(0, "", "")
 	h.wantTyped("ab 0")
 }
 
 // A TV may still have the keyboard from before: its keys are elsewhere, and the wide ones in another order.
 func TestLetterGridOlderKeyboard(t *testing.T) {
 	h := newTV(t).inPlex(to{"older": true, "typed": "old"})
-	h.Beam("gridtype", "--replace", "Ab", "0").Want(0, "", "")
+	h.Rimokon("gridtype", "--replace", "Ab", "0").Want(0, "", "")
 	h.wantTyped("ab 0")
 }
 
@@ -76,7 +76,7 @@ func TestLetterGridOlderKeyboard(t *testing.T) {
 func TestLetterGridFromTheFilters(t *testing.T) {
 	h := newTV(t).inPlex(nil)
 	h.sim.Set(to{"remote": []string{"UP"}})
-	h.Beam("gridtype", "hill").Want(0, "", "")
+	h.Rimokon("gridtype", "hill").Want(0, "", "")
 	h.wantTyped("hill")
 }
 
@@ -84,13 +84,13 @@ func TestLetterGridFromTheFilters(t *testing.T) {
 // in the box would be the only sign of it. An accent is left off, without a word.
 func TestLetterGridLettersWithoutAKey(t *testing.T) {
 	h := newTV(t).inPlex(nil)
-	failed(t, h.Beam("gridtype", "سبونج"), "", plexLacks)
+	failed(t, h.Rimokon("gridtype", "سبونج"), "", plexLacks)
 	if h.wantTyped(""); len(h.state().Keys) != 0 {
 		t.Errorf("pressed %q", h.state().Keys)
 	}
-	failed(t, h.Beam("gridtype", "bob سبونج"), "", plexLacks)
+	failed(t, h.Rimokon("gridtype", "bob سبونج"), "", plexLacks)
 	h.wantTyped("bob ")
-	h.Beam("gridtype", "--replace", "A-b, é ٢").Want(0, "", "")
+	h.Rimokon("gridtype", "--replace", "A-b, é ٢").Want(0, "", "")
 	h.wantTyped("ab e 2")
 
 	h.sim.Set(to{"app": "com.webos.app.livetv"})
@@ -109,7 +109,7 @@ func TestLetterGridLettersWithoutAKey(t *testing.T) {
 func TestLetterGridFullBox(t *testing.T) {
 	long := strings.Repeat("mw", 15)
 	h := newTV(t).inPlex(to{"typed": long})
-	h.Beam("gridtype", "abab").Want(0, "", "")
+	h.Rimokon("gridtype", "abab").Want(0, "", "")
 	h.wantTyped(long + "abab")
 }
 
@@ -127,7 +127,7 @@ func TestLetterGridChanged(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := newTV(t).inPlex(grid)
 			from := time.Now()
-			failed(t, h.Beam("gridtype", "star"), "", plexChanged)
+			failed(t, h.Rimokon("gridtype", "star"), "", plexChanged)
 			if took := time.Since(from); took > 10*time.Second {
 				t.Errorf("it took %v to notice", took)
 			}
@@ -144,9 +144,9 @@ func TestLetterGridTheTVsOwnKeyboard(t *testing.T) {
 	const own = "the TV's own keyboard is open: type on it with rimokon type"
 	h := newTV(t)
 	h.sim.Set(to{"app": "cdp-30", "keyboard": true})
-	failed(t, h.Beam("gridtype", "star"), "", own)
+	failed(t, h.Rimokon("gridtype", "star"), "", own)
 	h.inPlex(to{"rows": []string{"1234567890", "qwertyuiop", "asdfghjkl", "zxcvbnm"}, "at": []int{240, 300}, "pitch": 50})
-	failed(t, h.Beam("gridtype", "star"), "", own)
+	failed(t, h.Rimokon("gridtype", "star"), "", own)
 	if h.wantTyped(""); len(h.state().Keys) != 0 || h.state().Text != "" {
 		t.Errorf("pressed %q, and typed %q", h.state().Keys, h.state().Text)
 	}
@@ -157,7 +157,7 @@ func TestLetterGridTheTVsOwnKeyboard(t *testing.T) {
 func TestLetterGridLettersDontShow(t *testing.T) {
 	h := newTV(t).inPlex(to{"blank": true})
 	from := time.Now()
-	failed(t, h.Beam("gridtype", "abcdef"), "", plexUnseen)
+	failed(t, h.Rimokon("gridtype", "abcdef"), "", plexUnseen)
 	h.wantTyped("a")
 	if took := time.Since(from); took > 12*time.Second {
 		t.Errorf("it took %v", took)
@@ -167,7 +167,7 @@ func TestLetterGridLettersDontShow(t *testing.T) {
 // The app takes two letters and hangs: what's in the box is the beginning of the word, and the command says so.
 func TestLetterGridAppHangs(t *testing.T) {
 	h := newTV(t).inPlex(to{"takes": 2})
-	failed(t, h.Beam("gridtype", "abcdef"), "", plexMissing)
+	failed(t, h.Rimokon("gridtype", "abcdef"), "", plexMissing)
 	h.wantTyped("ab")
 	if got := h.presses(); got != 3 {
 		t.Errorf("pressed OK %d times", got)

@@ -11,8 +11,8 @@ import (
 
 // A guest's TV is only ever used at its address (device.Config.Pinned): nothing is searched for.
 func TestAPinnedCastDeviceIsntLookedFor(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
-	t.Setenv("CAST_HOST", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_CAST_HOST", "")
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	if err := config.WritePrivate(filepath.Join(config.StateDir(), "known", "chromecast.den.json"),
 		[]byte(`{"host":"192.0.2.1","mac":"02:00:00:00:00:51","id":"its-id"}`)); err != nil {

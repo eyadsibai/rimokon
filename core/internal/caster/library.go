@@ -7,7 +7,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 )
 
-// Library is Beam's media libraries (Jellyfin and Plex) as the caster uses them. A video's
+// Library is Rimokon's media libraries (Jellyfin and Plex) as the caster uses them. A video's
 // source is library:<name>:<id>. An error says what's wrong; one whose message names a video
 // is an *Error, whose LogMessage doesn't.
 type Library interface {

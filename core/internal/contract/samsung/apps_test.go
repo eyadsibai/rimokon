@@ -28,7 +28,7 @@ var (
 	listError = to{"list_apps": "error"} // it says no
 )
 
-// allJSON is a list of apps as beam apps --all --json prints it.
+// allJSON is a list of apps as rimokon apps --all --json prints it.
 func allJSON(list []app) string {
 	var items []string
 	for _, a := range list {
@@ -45,16 +45,16 @@ func TestApps_AppsListed(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(changes)
-			h.Beam("app").Want(0, table(listed), "")
-			h.Beam("apps", "--all").Want(0, table(listed), "")
-			h.Beam("apps", "--all", "--json").Want(0, allJSON(listed), "")
+			h.Rimokon("app").Want(0, table(listed), "")
+			h.Rimokon("apps", "--all").Want(0, table(listed), "")
+			h.Rimokon("apps", "--all", "--json").Want(0, allJSON(listed), "")
 		})
 	}
 }
 
 func TestApps_AppsNotListed(t *testing.T) {
 	t.Parallel()
-	// The IDs Beam knows, which apps --all refuses
+	// The IDs Rimokon knows, which apps --all refuses
 	for what, changes := range map[string]to{"no answer": unlisted, "an error": listError} {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
@@ -63,16 +63,16 @@ func TestApps_AppsNotListed(t *testing.T) {
 				began := time.Now()
 				return func() {
 					if took := time.Since(began); took > 8*time.Second { // it once waited 10 s for the list
-						t.Errorf("beam %s took %v", name(args), took)
+						t.Errorf("rimokon %s took %v", name(args), took)
 					}
 				}
 			}
 			check := soon("app")
-			h.Beam("app").Want(0, table(known), "")
+			h.Rimokon("app").Want(0, table(known), "")
 			check()
 			for _, args := range [][]string{{"apps", "--all"}, {"apps", "--all", "--json"}} {
 				check := soon(args...)
-				h.Beam(args...).Want(2, "", cant("list its apps"))
+				h.Rimokon(args...).Want(2, "", cant("list its apps"))
 				check()
 			}
 		})
@@ -100,7 +100,7 @@ func TestApps_AKnownAppIsAskedForByItsIDs(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(changes)
-			h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+			h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "")
 			h.wantProbes("3201907018807")
 			h.wantListAsks(0)
 			h.wantLaunches(overREST("3201907018807"))
@@ -108,23 +108,23 @@ func TestApps_AKnownAppIsAskedForByItsIDs(t *testing.T) {
 	}
 }
 
-func TestApps_AnAppBeamDoesntKnowIsFoundInTheTVsList(t *testing.T) {
+func TestApps_AnAppRimokonDoesntKnowIsFoundInTheTVsList(t *testing.T) {
 	// "net" is in Internet's name, which the TV lists first
 	h := newTV(t)
 	for _, word := range []string{"net", "INTER", "tizen.br"} {
 		h.sim.Set(to{"clear": true})
-		h.Beam("app", word).Want(0, "launched Internet\n", "")
+		h.Rimokon("app", word).Want(0, "launched Internet\n", "")
 		h.wantLaunches(overREST("org.tizen.browser"))
 	}
 }
 
 func TestApps_AnAppsWholeNameOrIDWinsOverPartOfAnothers(t *testing.T) {
-	// In any case, and though the other comes first in the list (Beam sorts it by name)
+	// In any case, and though the other comes first in the list (Rimokon sorts it by name)
 	h := newTV(t)
 	h.sim.Set(to{"apps": [][]any{{"com.radioplus", "Car Radio", 2}, {"Com.Radio", "Radio", 2}}})
 	for _, word := range []string{"rADIO", "com.rADIO"} {
 		h.sim.Set(to{"clear": true})
-		h.Beam("app", word).Want(0, "launched Radio\n", "")
+		h.Rimokon("app", word).Want(0, "launched Radio\n", "")
 		h.wantLaunches(overREST("Com.Radio"))
 	}
 }
@@ -135,7 +135,7 @@ func TestApps_AKnownAppTheTVHasnt(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(changes)
-			h.Beam("app", "disney").Want(1, "", doesntHave("Disney+"))
+			h.Rimokon("app", "disney").Want(1, "", doesntHave("Disney+"))
 			h.wantProbes("3202204027038", "3202009021709", "3201901017640")
 			h.wantLaunches()
 			h.wantListAsks(1)
@@ -147,34 +147,34 @@ func TestApps_ATVThatWontListIsAskedOnce(t *testing.T) {
 	// The next app it hasn't isn't kept waiting for a list
 	h := newTV(t)
 	h.sim.Set(unlisted)
-	h.Beam("app", "disney").Want(1, "", doesntHave("Disney+"))
-	h.Beam("app", "hulu").Want(1, "", doesntHave("Hulu"))
+	h.Rimokon("app", "disney").Want(1, "", doesntHave("Disney+"))
+	h.Rimokon("app", "hulu").Want(1, "", doesntHave("Hulu"))
 	h.wantListAsks(1)
-	// A TV that answers is one that lists them again (beam apps --all always asks)
+	// A TV that answers is one that lists them again (rimokon apps --all always asks)
 	h.sim.Set(to{"list_apps": true})
-	h.Beam("apps", "--all").Want(0, table(listed), "")
-	h.Beam("app", "disney").Want(1, "", doesntHave("Disney+"))
+	h.Rimokon("apps", "--all").Want(0, table(listed), "")
+	h.Rimokon("app", "disney").Want(1, "", doesntHave("Disney+"))
 	h.wantListAsks(3)
 }
 
 func TestApps_AnAppWithNoName(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"apps": [][]any{{"com.example.noname", nil, 2}, {"3201907018807", "Netflix", 2}}})
-	h.Beam("apps", "--all").Want(0, table([]app{{"com.example.noname", ""}, {"3201907018807", "Netflix"}}), "")
+	h.Rimokon("apps", "--all").Want(0, table([]app{{"com.example.noname", ""}, {"3201907018807", "Netflix"}}), "")
 }
 
 func TestApps_OneIDOfAKnownApp(t *testing.T) {
 	h := newTV(t)
-	h.Beam("app", "3201512006785").Want(1, "", doesntHave("Prime Video"))
+	h.Rimokon("app", "3201512006785").Want(1, "", doesntHave("Prime Video"))
 	h.wantProbes()
 }
 
 func TestApps_ARawID(t *testing.T) {
 	h := newTV(t)
-	h.Beam("app", "com.example.nope").Want(1, "", doesntHave("com.example.nope"))
+	h.Rimokon("app", "com.example.nope").Want(1, "", doesntHave("com.example.nope"))
 	// what can't be an ID isn't made part of an address to ask the TV at
 	for _, odd := range []string{"../x", "a/b", "x?y=1", "100%", "no such app"} {
-		h.Beam("app", odd).Want(1, "", doesntHave(odd))
+		h.Rimokon("app", odd).Want(1, "", doesntHave(odd))
 	}
 	h.wantProbes()
 	h.wantLaunches()
@@ -184,14 +184,14 @@ func TestApps_TheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.noMAC()
 	h.sim.Set(to{"power": "standby"})
-	h.with(noWOL).Beam("app", "netflix").Want(1, "",
-		"beam: no MAC address saved yet; run rimokon status once while the TV is on\n")
+	h.with(noWOL).Rimokon("app", "netflix").Want(1, "",
+		"rimokon: no MAC address saved yet; run rimokon status once while the TV is on\n")
 	h.wantProbes()
 	h.wantLaunches()
 }
 
 // A TV that answers nothing at all, at an address where there's none, with no MAC to wake it
-// by: the launch says so at once, as it did before beam app woke a TV (#391), not that the
+// by: the launch says so at once, as it did before rimokon app woke a TV (#391), not that the
 // MAC is missing.
 func TestApps_ATVThatIsntThere(t *testing.T) {
 	for name, host := range map[string]func(*testing.T) string{"refused": refused, "dropped": dropped} {
@@ -200,7 +200,7 @@ func TestApps_ATVThatIsntThere(t *testing.T) {
 			at := host(t)
 			h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + (at) + "'\n")
 			began := time.Now()
-			h.with(noWOL).Beam("app", "netflix").Want(1, "", "beam: couldn't launch Netflix: TV unreachable or feature not supported on this model.\n")
+			h.with(noWOL).Rimokon("app", "netflix").Want(1, "", "rimokon: couldn't launch Netflix: TV unreachable or feature not supported on this model.\n")
 			if took := time.Since(began); took > 15*time.Second {
 				t.Errorf("it took %v to say so", took)
 			}
@@ -209,7 +209,7 @@ func TestApps_ATVThatIsntThere(t *testing.T) {
 }
 
 // With a MAC saved, a TV that answers nothing may be in deep standby: it's woken, but if it
-// still answers nothing, beam gives up long before the minute a TV that answered gets to come
+// still answers nothing, rimokon gives up long before the minute a TV that answered gets to come
 // on (#391).
 func TestApps_ATVThatIsntThereWithAMAC(t *testing.T) {
 	for name, host := range map[string]func(*testing.T) string{"refused": refused, "dropped": dropped} {
@@ -218,7 +218,7 @@ func TestApps_ATVThatIsntThereWithAMAC(t *testing.T) {
 			at := host(t)
 			h.tv(at)
 			began := time.Now()
-			h.with(noWOL).Beam("app", "netflix").Want(1, "the TV is off: turning it on\n", "beam: the TV "+
+			h.with(noWOL).Rimokon("app", "netflix").Want(1, "the TV is off: turning it on\n", "rimokon: the TV "+
 				"didn't answer, even after Wake-on-LAN; check its address, and that it's on the network\n")
 			if took := time.Since(began); took > 30*time.Second {
 				t.Errorf("it took %v to give up", took)
@@ -361,7 +361,7 @@ func (h *home) wantSDBRuns(n int) {
 
 func TestApps_SDBListsOnlyTheConfiguredDevice(t *testing.T) {
 	h := inSDB(t, "")
-	h.Beam("apps", "--all").Want(0, table([]app{{"756200000001", "Cinema"},
+	h.Rimokon("apps", "--all").Want(0, table([]app{{"756200000001", "Cinema"},
 		{"ExampleTwo.SideLoad", "ExampleTwo.SideLoad"}}), "")
 	h.wantListAsks(0)
 }
@@ -373,11 +373,11 @@ func TestApps_AnAppThatOnlySDBLists(t *testing.T) {
 	for _, tt := range [][3]string{{"cinema", "Cinema", "756200000001"}, {"CINE", "Cinema", "756200000001"},
 		{"756200000001", "Cinema", "756200000001"}, {"sideload", "ExampleTwo.SideLoad", "ExampleTwo.SideLoad"}} {
 		h.sim.Set(to{"clear": true})
-		h.Beam("app", tt[0]).Want(0, "launched "+tt[1]+"\n", "")
+		h.Rimokon("app", tt[0]).Want(0, "launched "+tt[1]+"\n", "")
 		h.wantLaunches(overREST(tt[2]))
 	}
 	h.wantSDBRuns(4)
-	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "") // the TV has it by an ID that Rimokon knows
+	h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "") // the TV has it by an ID that Rimokon knows
 	h.wantSDBRuns(4)
 	h.wantListAsks(0)
 }
@@ -386,7 +386,7 @@ func TestApps_AnAppThatOnlySDBLists(t *testing.T) {
 // `rimokon apps --all`, so the message says who says what.
 func TestApps_AnAppThatSDBListsButTheTVDoesntOpen(t *testing.T) {
 	h := inSDB(t, "")
-	h.Beam("app", "sideload").Want(1, "", "beam: sdb lists ExampleTwo.SideLoad, but the TV says that it doesn't have it; "+
+	h.Rimokon("app", "sideload").Want(1, "", "rimokon: sdb lists ExampleTwo.SideLoad, but the TV says that it doesn't have it; "+
 		"open it with the TV's own remote\n")
 	h.wantLaunches()
 }
@@ -403,12 +403,12 @@ func TestApps_SDBThatDoesntListForAnApp(t *testing.T) {
 			h := inSDB(t, "")
 			h.Stub("sdb", tt.sdb)
 			h.sim.Set(to{"list_apps": true})
-			h.Beam("app", "tizen.br").Want(0, "launched Internet\n", "")
+			h.Rimokon("app", "tizen.br").Want(0, "launched Internet\n", "")
 			h.wantLaunches(overREST("org.tizen.browser"))
-			h.Beam("app", "cinema").Want(1, "", "beam: can't find cinema on the TV: "+tt.why+"\n")
+			h.Rimokon("app", "cinema").Want(1, "", "rimokon: can't find cinema on the TV: "+tt.why+"\n")
 			h.sim.Set(unlisted)
-			h.Beam("app", "disney").Want(1, "", "beam: can't find Disney+ on the TV: "+tt.why+"\n")
-			h.Beam("app", "disney").Want(1, "", "beam: can't find Disney+ on the TV: "+tt.why+"\n") // not asked again
+			h.Rimokon("app", "disney").Want(1, "", "rimokon: can't find Disney+ on the TV: "+tt.why+"\n")
+			h.Rimokon("app", "disney").Want(1, "", "rimokon: can't find Disney+ on the TV: "+tt.why+"\n") // not asked again
 			h.wantListAsks(3)
 		})
 	}
@@ -417,7 +417,7 @@ func TestApps_SDBThatDoesntListForAnApp(t *testing.T) {
 // sdb is connected to the TV in the config, so it isn't asked about another one.
 func TestApps_AnAppOnAnotherTVThanSDBs(t *testing.T) {
 	h := inSDB(t, nowhere)
-	h.with("SAMSUNGTV_HOST="+h.host).Beam("app", "cinema").Want(1, "", doesntHave("cinema"))
+	h.with("RIMOKON_SAMSUNG_HOST="+h.host).Rimokon("app", "cinema").Want(1, "", doesntHave("cinema"))
 	h.wantSDBRuns(0)
 }
 
@@ -425,18 +425,18 @@ func TestApps_SDBDoesNotTreatAClosedConnectionAsAnEmptyList(t *testing.T) {
 	h := newTV(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + (h.host) + "'\n")
 	h.Stub("sdb", "echo closed")
-	h.Beam("apps", "--all").Want(1, "", "beam: sdb didn't return a complete app list; check that the TV supports vd_applist\n")
+	h.Rimokon("apps", "--all").Want(1, "", "rimokon: sdb didn't return a complete app list; check that the TV supports vd_applist\n")
 	h.Stub("sdb", "echo 'apps count: 0'")
-	h.Beam("apps", "--all").Want(0, "", "")
+	h.Rimokon("apps", "--all").Want(0, "", "")
 	h.wantListAsks(0)
 }
 
-// A list larger than Beam reads is said as such, not as sdb failing (#391).
+// A list larger than Rimokon reads is said as such, not as sdb failing (#391).
 func TestApps_SDBListTooLarge(t *testing.T) {
 	h := newTV(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + (h.host) + "'\n")
 	h.Stub("sdb", `head -c 3000000 /dev/zero | tr '\0' x`)
-	h.Beam("apps", "--all").Want(1, "", "beam: sdb's app list is larger than Rimokon reads (2 MiB)\n")
+	h.Rimokon("apps", "--all").Want(1, "", "rimokon: sdb's app list is larger than Rimokon reads (2 MiB)\n")
 	h.wantListAsks(0)
 }
 
@@ -451,21 +451,21 @@ func TestLinks_YouTube(t *testing.T) {
 	for _, args := range [][]string{{"youtube", "https://youtu.be/" + video}, {"youtube", video}, {"tv", "youtube", video},
 		{"tv", "yt", "https://www.youtube.com/watch?v=" + video}} {
 		h.sim.Set(to{"clear": true})
-		h.Beam(args...).Want(0, "", "")
+		h.Rimokon(args...).Want(0, "", "")
 		h.wantLaunches(playsVideo)
 	}
 }
 
 func TestLinks_YouTubeFromStdin(t *testing.T) {
 	h := newTV(t)
-	h.input("https://youtu.be/"+video+"\n").Beam("youtube", "--stdin").Want(0, "", "")
+	h.input("https://youtu.be/"+video+"\n").Rimokon("youtube", "--stdin").Want(0, "", "")
 	h.wantLaunches(playsVideo)
 }
 
 func TestLinks_YouTubeUsageAndBadLinks(t *testing.T) {
 	h := newTV(t)
-	h.Beam("youtube", "not a link").Want(2, "", "beam: can't find a YouTube video id in the link\n")
-	h.Beam("tv", "youtube").Want(2, "", "beam: usage: rimokon tv youtube <url|id> | --stdin\n")
+	h.Rimokon("youtube", "not a link").Want(2, "", "rimokon: can't find a YouTube video id in the link\n")
+	h.Rimokon("tv", "youtube").Want(2, "", "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n")
 	h.wantLaunches()
 }
 
@@ -473,8 +473,8 @@ func TestLinks_Open(t *testing.T) {
 	h := newTV(t)
 	for _, cmd := range [][]string{{"open"}, {"tv", "open"}} {
 		h.sim.Set(to{"clear": true})
-		h.Beam(append(slices.Clone(cmd), "https://example.com/x")...).Want(0, "", "")
-		h.input("https://example.com/y\n").Beam(append(slices.Clone(cmd), "--stdin")...).Want(0, "", "")
+		h.Rimokon(append(slices.Clone(cmd), "https://example.com/x")...).Want(0, "", "")
+		h.input("https://example.com/y\n").Rimokon(append(slices.Clone(cmd), "--stdin")...).Want(0, "", "")
 		h.wantLaunches(opens("https://example.com/x"), opens("https://example.com/y"))
 	}
 }
@@ -482,7 +482,7 @@ func TestLinks_Open(t *testing.T) {
 func TestLinks_OpenUsage(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"open"}, {"tv", "open"}, {"open", "a", "b"}, {"open", "--stdin", "x"}} {
-		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv open <url> | --stdin\n")
+		h.Rimokon(args...).Want(2, "", "rimokon: usage: rimokon tv open <url> | --stdin\n")
 	}
 	h.wantLaunches()
 }
@@ -491,7 +491,7 @@ func TestLinks_TheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + nowhere + "'\n") // no MAC to wake it by
 	for _, args := range [][]string{{"youtube", video}, {"open", "https://example.com/"}, {"tv", "open", "https://example.com/"}} {
-		h.Beam(args...).WantMatch(1, "", `beam: TV didn't accept it \(.+\)\. Is it on and paired\?\n`)
+		h.Rimokon(args...).WantMatch(1, "", `rimokon: TV didn't accept it \(.+\)\. Is it on and paired\?\n`)
 	}
 }
 
@@ -513,28 +513,28 @@ func TestLinks_YouTubeWakesTheTV(t *testing.T) {
 // apps. The apps that Rimokon knows are still listed for who has to type a name, with the reason under them.
 func TestApps_WhyTheTVGaveNoList(t *testing.T) {
 	t.Parallel()
-	const guesses = "beam: these are the apps that Rimokon knows, not the TV's own list\n"
-	didnt := func(why string) string { return "(?s).*beam: the TV didn't list its apps" + why }
+	const guesses = "rimokon: these are the apps that Rimokon knows, not the TV's own list\n"
+	didnt := func(why string) string { return "(?s).*rimokon: the TV didn't list its apps" + why }
 	listed := func(h *home, why, asJSON string) {
-		h.Beam("app").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(why)+regexp.QuoteMeta(guesses))
-		h.Beam("tv", "apps").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(why)+regexp.QuoteMeta(guesses))
-		h.Beam("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), didnt(asJSON)+regexp.QuoteMeta(guesses))
+		h.Rimokon("app").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(why)+regexp.QuoteMeta(guesses))
+		h.Rimokon("tv", "apps").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(why)+regexp.QuoteMeta(guesses))
+		h.Rimokon("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), didnt(asJSON)+regexp.QuoteMeta(guesses))
 	}
 	t.Run("in standby", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"power": "standby"})
 		const why = ` \([^)]+\)\. Is it on and paired\?\n`
-		h.Beam("apps", "--all").WantMatch(1, "", didnt(why))
-		h.Beam("apps", "--all", "--json").WantMatch(1, "", didnt(why))
+		h.Rimokon("apps", "--all").WantMatch(1, "", didnt(why))
+		h.Rimokon("apps", "--all", "--json").WantMatch(1, "", didnt(why))
 		listed(h, why, why)
 	})
 	t.Run("refusing this computer", func(t *testing.T) {
 		h := newTV(t)
 		must(t, os.Remove(h.Path(token("living"))))
 		h.sim.Set(to{"pairing": "deny"})
-		h.Beam("apps", "--all").WantMatch(1, "", didnt(regexp.QuoteMeta(refuses)))
+		h.Rimokon("apps", "--all").WantMatch(1, "", didnt(regexp.QuoteMeta(refuses)))
 		// what a program asks for never has the TV ask
-		h.Beam("apps", "--all", "--json").Want(1, "", "beam: The TV isn't paired. On the computer, run: rimokon pair\n")
+		h.Rimokon("apps", "--all", "--json").Want(1, "", "rimokon: The TV isn't paired. On the computer, run: rimokon pair\n")
 		listed(h, regexp.QuoteMeta(refuses), ` \(not paired\)\. Is it on and paired\?\n`)
 	})
 }

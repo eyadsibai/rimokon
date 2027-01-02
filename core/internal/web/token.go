@@ -15,7 +15,7 @@ import (
 )
 
 // Token is the key in the link, kept as web-token in the state folder in use (config.StateDir),
-// readable only by you, so that a phone that saved the page goes on working. beam web --new-token
+// readable only by you, so that a phone that saved the page goes on working. rimokon web --new-token
 // replaces the file, and a server that's running reads the new key for its next request: every
 // phone is signed out.
 type Token struct {

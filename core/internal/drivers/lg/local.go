@@ -33,7 +33,7 @@ func sendWOL(ctx context.Context, mac, host string) error { return wol.Send(ctx,
 const wakeSent = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)"
 
 var errWakeOverride = device.Errorf(device.ErrCantDo, "Wake-on-LAN needs the TV's MAC address, which is only "+
-	"saved for the configured TV (LGTV_HOST points elsewhere)")
+	"saved for the configured TV (RIMOKON_LG_HOST points elsewhere)")
 
 // wake sends the TV the Wake-on-LAN packet saved for it, and says so.
 func (c tvConf) wake(ctx context.Context) (string, error) {
@@ -64,7 +64,7 @@ func (c tvConf) wake(ctx context.Context) (string, error) {
 
 // devmodeURL points to LG's session server. Tests redirect these calls to the simulator.
 func devmodeURL() string {
-	if u := os.Getenv("LGTV_DEVMODE_URL"); u != "" {
+	if u := os.Getenv("RIMOKON_LG_DEVMODE_URL"); u != "" {
 		return strings.TrimRight(u, "/")
 	}
 	return "https://developer.lge.com"
@@ -77,10 +77,10 @@ func devmodeReset() string { return devmodeURL() + "/secure/ResetDevModeSession.
 func (c tvConf) devmodeFile() string { return pair.Path("lg", c.name, "devmode-token") }
 
 func (c tvConf) loadDevmodeToken() (string, error) {
-	if tok := py.Strip(os.Getenv("LGTV_DEVMODE_TOKEN")); tok != "" {
+	if tok := py.Strip(os.Getenv("RIMOKON_LG_DEVMODE_TOKEN")); tok != "" {
 		if !tokenRe.MatchString(tok) {
-			return "", errors.New("LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; " +
-				"unset LGTV_DEVMODE_TOKEN or set it to the token")
+			return "", errors.New("RIMOKON_LG_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; " +
+				"unset RIMOKON_LG_DEVMODE_TOKEN or set it to the token")
 		}
 		return tok, nil
 	}
@@ -177,10 +177,10 @@ func (c tvConf) prepareDevmodeSSH(installing bool) (*devmodeSSH, error) {
 	if host := override(); host != "" {
 		if selected != "" && selected != host {
 			if installing {
-				return nil, errors.New("LGTV_HOST points at a different TV than the configured LG TV; unset LGTV_HOST or select the matching TV before installing Moonlight")
+				return nil, errors.New("RIMOKON_LG_HOST points at a different TV than the configured LG TV; unset RIMOKON_LG_HOST or select the matching TV before installing Moonlight")
 			}
-			return nil, errors.New("LGTV_HOST points at a different TV than the configured LG TV; " +
-				"unset LGTV_HOST or select the matching TV with `rimokon -t <tv> tv devmode fetch`")
+			return nil, errors.New("RIMOKON_LG_HOST points at a different TV than the configured LG TV; " +
+				"unset RIMOKON_LG_HOST or select the matching TV with `rimokon -t <tv> tv devmode fetch`")
 		}
 		selected = host
 	}
@@ -310,14 +310,14 @@ func (l devmodeLogin) askpass(tmp string) ([]string, error) {
 	env := os.Environ()
 	if l.passphrase != "" {
 		ask := filepath.Join(tmp, "askpass.sh")
-		if err := os.WriteFile(ask, []byte("#!/bin/sh\nprintf '%s\\n' \"$LGTV_SSH_PASS\"\n"), 0o700); err != nil {
+		if err := os.WriteFile(ask, []byte("#!/bin/sh\nprintf '%s\\n' \"$RIMOKON_LG_SSH_PASS\"\n"), 0o700); err != nil {
 			return nil, err
 		}
 		display := os.Getenv("DISPLAY")
 		if display == "" {
 			display = ":0"
 		}
-		env = append(env, "SSH_ASKPASS="+ask, "SSH_ASKPASS_REQUIRE=force", "LGTV_SSH_PASS="+l.passphrase, "DISPLAY="+display)
+		env = append(env, "SSH_ASKPASS="+ask, "SSH_ASKPASS_REQUIRE=force", "RIMOKON_LG_SSH_PASS="+l.passphrase, "DISPLAY="+display)
 	}
 	return env, nil
 }

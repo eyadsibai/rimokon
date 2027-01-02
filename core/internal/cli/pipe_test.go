@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
-// pollTV is a session for beam's own pipe: its power answers come from a script (the
+// pollTV is a session for rimokon's own pipe: its power answers come from a script (the
 // last repeats), and it notes the keys pressed and the wakes.
 type pollTV struct {
 	bareTV
@@ -62,7 +62,7 @@ func (p *pollTV) Power(ctx context.Context, on bool) error {
 }
 
 func pipeCommand(kind string, out, errOut io.Writer) *command {
-	return &command{beam: &beam{stdout: out, stderr: errOut}, kind: kind}
+	return &command{rimokon: &rimokon{stdout: out, stderr: errOut}, kind: kind}
 }
 
 // Lines in, JSON out: keys, enter and wake reach the TV; the rest is skipped; a command

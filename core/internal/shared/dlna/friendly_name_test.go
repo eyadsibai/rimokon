@@ -16,7 +16,7 @@ import (
 func TestFriendlyName(t *testing.T) {
 	simtest.Alone(t)
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("DLNA_PORT", "0")
+	t.Setenv("RIMOKON_DLNA_PORT", "0")
 	var ssdp *simkit.SSDP
 	var host string
 	if err := simkit.OwnHost(func(h string) (err error) {

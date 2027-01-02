@@ -19,14 +19,14 @@ func TestTheSimulatedLoungeIsForTests(t *testing.T) {
 		{"http://127.0.0.1.example.com/", "1", false}, {"http://127.0.0.1@example.com/", "1", false},
 		{"https://127.0.0.1/", "1", false}, {"127.0.0.1:1817", "1", false}, {"http://%zz", "1", false}, {"", "1", false},
 	} {
-		t.Setenv("BEAM_TEST_LOUNGE_URL", c.at)
-		t.Setenv("BEAM_NO_DISCOVERY", c.noDiscovery)
+		t.Setenv("RIMOKON_TEST_LOUNGE_URL", c.at)
+		t.Setenv("RIMOKON_NO_DISCOVERY", c.noDiscovery)
 		want, wait := own, time.Minute
 		if c.taken {
 			want, wait = c.at, 6*time.Second
 		}
 		for pace, paced := range map[string]time.Duration{"0.1": wait, "": time.Minute, "0": time.Minute, "-1": time.Minute, "2": time.Minute, "nan": time.Minute, "fast": time.Minute} {
-			t.Setenv("BEAM_TEST_YOUTUBE_PACE", pace)
+			t.Setenv("RIMOKON_TEST_YOUTUBE_PACE", pace)
 			if got := Paced(time.Minute); got != paced {
 				t.Errorf("%q, discovery off %q, pace %q: a minute is %v, want %v", c.at, c.noDiscovery, pace, got, paced)
 			}

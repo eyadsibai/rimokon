@@ -1,19 +1,19 @@
 //go:build linux || darwin
 
-// Package speakers is beam's contract with a speaker: vol, mute, unmute and status (text and
+// Package speakers is rimokon's contract with a speaker: vol, mute, unmute and status (text and
 // --json) through a Sonos, a HEOS (Denon/Marantz) or a MusicCast (Yamaha) speaker linked to
-// the TV or picked with -s; beam sonos and its passthrough to soco-cli; and which speaker a
+// the TV or picked with -s; rimokon sonos and its passthrough to soco-cli; and which speaker a
 // command goes to. Each test has simulators of its own: the LG TV (internal/sim/lg) and the
 // three speakers (internal/sim/sonos, heos and musiccast).
 //
-// It was tests/contract/test_beam_speakers.py, and keeps every case of it. Today's
+// It was tests/contract/test_rimokon_speakers.py, and keeps every case of it. Today's
 // differences between the kinds are pinned as they are: a Sonos's errors say "sonos:" and a
 // bad volume exits 1, the others' say "speaker:" and a bad volume exits 2 before anything is
 // asked; a Sonos holds vol 150 to 100, the others refuse it; and the three status lines have
 // shapes of their own. Messages that carry the system's words (a refused connection) are
 // pinned by their shape.
 //
-// This file is what the tests share. The Sonos's commands are in sonos_test.go; beam sonos
+// This file is what the tests share. The Sonos's commands are in sonos_test.go; rimokon sonos
 // and its passthrough in sonoscmd_test.go; which speaker, and a TV of another kind or none, in
 // picked_test.go; HEOS in heos_test.go; MusicCast in musiccast_test.go; driver calls in tools_test.go.
 package speakers
@@ -44,9 +44,9 @@ const (
 	liveTV     = "com.webos.app.livetv"
 	tvStatus   = "power:   Active\napp:     " + liveTV + "\nvolume:  12\n"
 	prompt     = "Accept the pairing prompt on the TV...\n"
-	notSonos   = "beam: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"
-	badVolume  = "beam: the volume is a number from 0 to 100, up or down\n"
-	sonosUsage = "beam: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"
+	notSonos   = "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"
+	badVolume  = "rimokon: the volume is a number from 0 to 100, up or down\n"
+	sonosUsage = "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"
 	deadProxy  = "http://127.0.0.1:9" // nothing answers there
 	pid        = "-1234"              // the HEOS simulator's player at its address
 )
@@ -56,7 +56,7 @@ type to = map[string]any
 
 // named is what a speaker says, with its name in front as others are set up too.
 func named(speaker, said string) string {
-	return strings.Replace(said, "beam: ", "beam: "+speaker+": ", 1)
+	return strings.Replace(said, "rimokon: ", "rimokon: "+speaker+": ", 1)
 }
 
 // home is a home whose TV, living, is the LG simulator, paired, with the speakers set up:
@@ -87,7 +87,7 @@ func newLinked(t *testing.T, link string) *home {
 	h.tvHost = h.tv.Host()
 	h.Stub("avahi-resolve", "exit 1") // mDNS finds no TV
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (h.tvHost) + "'\n")
-	h.Home.Beam("vol").Want(0, "12\n", prompt) // pairs
+	h.Home.Rimokon("vol").Want(0, "12\n", prompt) // pairs
 	h.tv.Set(to{"clear": true})
 	h.config()
 	return h
@@ -106,7 +106,7 @@ func newSpeakers(t *testing.T) *home {
 	h.mc, err = musiccast.Start(musiccast.Options{Host: loopback})
 	must(t, err)
 	t.Cleanup(func() { h.mc.Close() })
-	h.Home = h.With("BEAM_SONOS_PORT=" + strconv.Itoa(h.sonos.Port()))
+	h.Home = h.With("RIMOKON_SONOS_PORT=" + strconv.Itoa(h.sonos.Port()))
 	return h
 }
 
@@ -162,16 +162,16 @@ func (h *home) input(text string) *home {
 	return &with
 }
 
-// ok is beam <args> exiting 0, printing out and nothing on stderr.
+// ok is rimokon <args> exiting 0, printing out and nothing on stderr.
 func (h *home) ok(out string, args ...string) {
 	h.t.Helper()
-	h.Beam(args...).Want(0, out, "")
+	h.Rimokon(args...).Want(0, out, "")
 }
 
-// fails is beam <args> exiting 1, printing nothing and saying err.
+// fails is rimokon <args> exiting 1, printing nothing and saying err.
 func (h *home) fails(err string, args ...string) {
 	h.t.Helper()
-	h.Beam(args...).Want(1, "", err)
+	h.Rimokon(args...).Want(1, "", err)
 }
 
 func name(args []string) string { return strings.Join(args, " ") }
@@ -342,7 +342,7 @@ type speakerEntry struct {
 	Current bool   `json:"current"`
 }
 
-// status is beam status --json with the TV as the simulator leaves it, s as the speaker, and
+// status is rimokon status --json with the TV as the simulator leaves it, s as the speaker, and
 // the TV linked to the home's speaker.
 func (h *home) status(s speakerJSON) *statusJSON {
 	var j statusJSON

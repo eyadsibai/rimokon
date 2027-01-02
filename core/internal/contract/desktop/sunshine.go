@@ -94,7 +94,7 @@ type Request struct {
 // Sunshine is a stand-in for Sunshine's web API on 127.0.0.1, as much of it as pairing uses:
 // basic auth, the way to /welcome without a login, /api/clients/list, /api/password and
 // /api/pin (with the list of pairings that wait, or the older API without it). It listens
-// while the pretend desktop's Sunshine runs, from the time Late says: beam screen on first
+// while the pretend desktop's Sunshine runs, from the time Late says: rimokon screen on first
 // checks that nobody else has its ports.
 type Sunshine struct {
 	// Port is its web pages': sunshine.conf's port is one less
@@ -337,7 +337,7 @@ func lockPorts(base int) (locks []net.Listener, ok bool) {
 		return nil, true
 	}
 	for _, off := range SunshineOffsets {
-		l, err := net.Listen("unix", "@beam-contract-sunshine-"+strconv.Itoa(base+off))
+		l, err := net.Listen("unix", "@rimokon-contract-sunshine-"+strconv.Itoa(base+off))
 		if err != nil {
 			return locks, false
 		}
@@ -352,7 +352,7 @@ func unlock(locks []net.Listener) {
 	}
 }
 
-// SunshineOffsets are the ports beam screen checks, from sunshine.conf's port.
+// SunshineOffsets are the ports rimokon screen checks, from sunshine.conf's port.
 var SunshineOffsets = []int{-5, 0, 1, 21}
 
 // Pairing tests check for the synthetic PIN anywhere in output, logs and

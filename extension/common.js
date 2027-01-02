@@ -9,8 +9,8 @@ export const YOUTUBE = /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i;
 // How long to wait for rimokon web: cast can take a while to look a link up before it answers
 const TIMEOUT_MS = 75000;
 
-export class BeamError extends Error {
-  // kind: "unpaired", "down", "pairing", "beam" (rimokon or its caster said no), "timeout"
+export class RimokonError extends Error {
+  // kind: "unpaired", "down", "pairing", "rimokon" (rimokon or its caster said no), "timeout"
   constructor(message, kind) {
     super(message);
     this.kind = kind;
@@ -69,7 +69,7 @@ export async function getSettings() {
 // One request to rimokon web, with the key in a header (never a cookie, never the address).
 async function request(pairing, path, body) {
   if (!pairing) {
-    throw new BeamError("Not paired with rimokon web yet: open this extension's options and paste the link rimokon web prints.", "unpaired");
+    throw new RimokonError("Not paired with rimokon web yet: open this extension's options and paste the link rimokon web prints.", "unpaired");
   }
   const headers = { "X-Rimokon-Token": pairing.token };
   if (body) headers["Content-Type"] = "application/json";
@@ -86,19 +86,19 @@ async function request(pairing, path, body) {
     });
   } catch (e) {
     if (e && e.name === "TimeoutError") {
-      throw new BeamError(`rimokon web at ${pairing.base} didn't answer in time.`, "timeout");
+      throw new RimokonError(`rimokon web at ${pairing.base} didn't answer in time.`, "timeout");
     }
-    throw new BeamError(`rimokon web isn't running at ${pairing.base}: start it with \`rimokon web\` on that computer.`, "down");
+    throw new RimokonError(`rimokon web isn't running at ${pairing.base}: start it with \`rimokon web\` on that computer.`, "down");
   }
   const j = await r.json().catch(() => null);
   if (r.status === 403) {
-    throw new BeamError("Pairing rejected: the key is out of date. Run `rimokon web` and pair again with the link it prints.", "pairing");
+    throw new RimokonError("Pairing rejected: the key is out of date. Run `rimokon web` and pair again with the link it prints.", "pairing");
   }
   if (!j || typeof j !== "object") {
-    throw new BeamError(`Something answered at ${pairing.base}, but it isn't rimokon web (HTTP ${r.status}).`, "down");
+    throw new RimokonError(`Something answered at ${pairing.base}, but it isn't rimokon web (HTTP ${r.status}).`, "down");
   }
   if (!r.ok || !j.ok) {
-    throw new BeamError(j.error || `rimokon web said no (HTTP ${r.status}).`, "beam");
+    throw new RimokonError(j.error || `rimokon web said no (HTTP ${r.status}).`, "rimokon");
   }
   return j.data;
 }

@@ -15,7 +15,7 @@ import (
 // TestMain gives every test here a scratch home and runtime folder: nothing here touches
 // the user's own.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "beam-runtime-test-")
+	home, err := os.MkdirTemp("", "rimokon-runtime-test-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -23,7 +23,7 @@ func TestMain(m *testing.M) {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_DATA_HOME": filepath.Join(home, "share"),
 		"XDG_CACHE_HOME": filepath.Join(home, "cache"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
-		"BEAM_TV": "", "BEAM_NO_DISCOVERY": "1"} {
+		"RIMOKON_TV": "", "RIMOKON_NO_DISCOVERY": "1"} {
 		os.Setenv(k, v)
 	}
 	code := m.Run()
@@ -64,7 +64,7 @@ func TestDirUsesPrivateRuntimeFolder(t *testing.T) {
 
 func TestDirWithoutXDGFallsBackPrivately(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	tool := fmt.Sprintf("beam-rt-test-%d-%d", os.Getpid(), time.Now().UnixNano())
+	tool := fmt.Sprintf("rimokon-rt-test-%d-%d", os.Getpid(), time.Now().UnixNano())
 	if goruntime.GOOS == "darwin" {
 		root := t.TempDir()
 		t.Setenv("TMPDIR", root)

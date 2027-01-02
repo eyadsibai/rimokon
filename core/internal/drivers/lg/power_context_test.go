@@ -17,8 +17,8 @@ import (
 )
 
 func TestPowerPreCanceledMakesNoDeviceRequest(t *testing.T) {
-	t.Setenv("LGTV_HOST", "127.0.0.1")
-	t.Setenv("BEAM_TEST_NO_WOL", "1") // prepare the packet without sending it
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1") // prepare the packet without sending it
 	peer := wstest.New(t, func(c *wstest.Conn, raw string) {
 		var req struct{ ID string }
 		json.Unmarshal([]byte(raw), &req)
@@ -50,8 +50,8 @@ func TestPowerPreCanceledMakesNoDeviceRequest(t *testing.T) {
 
 func TestWakePreCanceledDoesNotProbeOrFallback(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LGTV_HOST", "127.0.0.1")
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 	probed := make(chan struct{}, 1)
 	peer, handler := wstest.Handler(t, func(_ *wstest.Conn, _ *http.Request) {
 		probed <- struct{}{}
@@ -79,8 +79,8 @@ func TestWakePreCanceledDoesNotProbeOrFallback(t *testing.T) {
 
 func TestWakeCancellationDuringScreenProbeDoesNotFallback(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LGTV_HOST", "127.0.0.1")
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 	reached := make(chan struct{}, 1)
 	peer := wstest.NewTLS(t, func(c *wstest.Conn, raw string) {
 		var req struct{ ID, Type, URI string }

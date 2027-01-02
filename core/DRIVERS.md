@@ -36,10 +36,10 @@ Build only on what's shared, and add to `shared/` whatever a second driver would
 | `shared/term` | the raw terminal for a remote: `Get`, `Set` (at once: it never waits for output nobody reads), `MakeRaw`, `Readable`, `Interruptible` |
 | `shared/ws`, `ws/wstest` | WebSocket client (TLS with self-signed certificates and the RSA suites old TVs need), and a fake server for tests |
 | `shared/netdial` | every connection and name lookup: `Dialer` for `net.Dialer`, `DialTLS` for `tls.Dialer`, `LookupIPAddr`, `ResolveUDP4`. A release has no cgo, and Go alone doesn't find a `.local` name on Linux; a test fails if `net` or `tls` dials anywhere else |
-| `shared/wol`, `shared/discover` | Wake-on-LAN, and the switch that turns discovery off: `discover.Off()` stops mDNS (`discover.MDNS`) and any search for a device that Rimokon wasn't given the address of, and `discover.Allowed(addr)` a search's broadcasts. It's on with BEAM_NO_DISCOVERY, the person's own choice, and while nobody is there (`discover.NobodyThere`: a timer, Home Assistant's bridge). `wol.Send` goes by the person's choice alone. While nobody is there it sends only for `on` (`wol.Asked`), so hand it the context that the driver was given. None of this gates a unicast connection to an address that's set up: the driver's own WebSocket and REST, `dlna`'s SSDP and SOAP. A driver that adds a search or a broadcast must check them itself |
+| `shared/wol`, `shared/discover` | Wake-on-LAN, and the switch that turns discovery off: `discover.Off()` stops mDNS (`discover.MDNS`) and any search for a device that Rimokon wasn't given the address of, and `discover.Allowed(addr)` a search's broadcasts. It's on with RIMOKON_NO_DISCOVERY, the person's own choice, and while nobody is there (`discover.NobodyThere`: a timer, Home Assistant's bridge). `wol.Send` goes by the person's choice alone. While nobody is there it sends only for `on` (`wol.Asked`), so hand it the context that the driver was given. None of this gates a unicast connection to an address that's set up: the driver's own WebSocket and REST, `dlna`'s SSDP and SOAP. A driver that adds a search or a broadcast must check them itself |
 | `shared/follow` | finds a device whose address changed. `Way.Use` for one that proves who it is while connecting (LG, Samsung, Android TV); `Known` for one that only gives an id: it's followed when the id and the MAC address both match, and `Known.Where` is asked before anything is sent. `Port` is one the device always listens on; without one (DLNA) it has to say its id to count as there. Status passes `look` false: it never searches |
 | `shared/pair`, `config.WritePrivate` | `pair.Path(kind, tv, what)` for keys and tokens, written 0600 |
-| `config.AddressVariable`, `config.OtherAddress` | the variable that gives a kind of TV another address for one command (`LGTV_HOST`, ...), and what it says: a new kind's goes in that table |
+| `config.AddressVariable`, `config.OtherAddress` | the variable that gives a kind of TV another address for one command (`RIMOKON_LG_HOST`, ...), and what it says: a new kind's goes in that table |
 | `shared/connect`, `shared/previous`, `shared/image` | staggered connect, the "what was on before" store, screenshots |
 | `shared/youtube` | pasted YouTube links (`ParseID`, `Start`), the `yt-dlp` search, and YouTube's lounge: `PlayOn(link, ...)` tells the app what to play, until it says it plays, and `Link.Plays` asks it whether it has a video on (LG); `PlayOnce(screen, vid)` tells it once (Google Cast). Finding the screen id is the driver's (LG: DIAL; Google Cast: MDX) |
 | `shared/urlopen` | HTTP with the error words that scripts read (`HTTP Error 404: Not Found`, `<urlopen error ...>`), a timeout for each operation, and never the link in an error (`Scrub`). It follows redirects, but doesn't send a POST again on a 307 or 308, and a request with a query, a body or a header of its own never goes to another scheme, host or port |
@@ -194,7 +194,7 @@ func newTV(t *testing.T) (*contract.Home, *contract.Sim) {
 
 func TestMute_TellsTheTV(t *testing.T) {
 	h, sim := newTV(t)
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	var tv struct{ Muted bool } // only the fields this test looks at
 	if sim.State(&tv); !tv.Muted {
 		t.Error("the TV isn't muted")
@@ -204,7 +204,7 @@ func TestMute_TellsTheTV(t *testing.T) {
 func TestStatus_ATVThatRefuses(t *testing.T) {
 	h, sim := newTV(t)
 	sim.Set(map[string]any{"refuse": true})
-	h.Beam("status").Want(1, "", "rimokon: the TV said no\n")
+	h.Rimokon("status").Want(1, "", "rimokon: the TV said no\n")
 }
 ```
 
@@ -212,7 +212,7 @@ The rest of what a test needs:
 
 | For | Use |
 |---|---|
-| another environment, or something to read on stdin | `h.With("NAME=value").Beam(...)`, `h.Input("text\n").Beam(...)` |
+| another environment, or something to read on stdin | `h.With("NAME=value").Rimokon(...)`, `h.Input("text\n").Rimokon(...)` |
 | text that isn't the same everywhere | `WantMatch(code, outPattern, errPattern)`; a pattern is for the whole text |
 | long output | `Golden(t, "help.txt")`, from the suite's `testdata` |
 | a second simulator in one test, at an address of its own or on a TV's own ports | skip first with `if contract.OneLoopback() { t.Skip(contract.TwoSimulators) }`: macOS has only 127.0.0.1, and the second would wait for the first's turn forever (the harness fails it at once). `RIMOKON_TEST_ONE_LOOPBACK=1 go test ...` checks this on Linux |
@@ -240,12 +240,12 @@ Add a sealed Go contract suite under `core/internal/contract/<kind>` using a sim
 
 A Go test once woke a real TV through the real config, so these rules are not optional:
 
-- **Every Go test package that can read settings has a `TestMain`** that points `HOME` and every `XDG_*` at a temporary folder. It also sets `BEAM_TV=""`, your kind's own variable (`config.AddressVariable`) to `""`, and `BEAM_NO_DISCOVERY=1`. Copy `internal/drivers/lg/main_test.go`.
+- **Every Go test package that can read settings has a `TestMain`** that points `HOME` and every `XDG_*` at a temporary folder. It also sets `RIMOKON_TV=""`, your kind's own variable (`config.AddressVariable`) to `""`, and `RIMOKON_NO_DISCOVERY=1`. Copy `internal/drivers/lg/main_test.go`.
 - **Nothing leaves loopback.**
   - Fakes are `httptest` servers or `ws/wstest` on `127.0.0.1`, or a `127.x.y.z` address of the test's own (Linux only; skip elsewhere).
   - `discover.Off()` is on in test binaries, but it only stops searches and broadcasts (section 1): a unicast connection in a test must go to a fake on loopback.
-  - `wol.Send` only reaches loopback there; set `BEAM_TEST_NO_WOL=1` to build the packet and send nothing.
-  - In a test of something else, a slow computer mustn't make a key too old to send: set `BEAM_TEST_KEY_WAIT=3600` (the contract homes do). With `0`, every key is too old.
+  - `wol.Send` only reaches loopback there; set `RIMOKON_TEST_NO_WOL=1` to build the packet and send nothing.
+  - In a test of something else, a slow computer mustn't make a key too old to send: set `RIMOKON_TEST_KEY_WAIT=3600` (the contract homes do). With `0`, every key is too old.
   - A real broadcast runs only inside `scripts/tv-emulator run` or the sealed network ([native lab checks](internal/contract/labcheck_test.go)).
 - **No secrets in output.** Never put a token, key, MAC, link or a TV's raw reply in an error or a log message, nor the device's address in an error. Build errors from your own words plus the net/TLS error. Give TV replies to `rimokonlog` only as its redacted `message`. Add a Go contract case to the relevant suite under `internal/contract` that fails if any of them shows up.
 - **Never against a real TV.** The simulators are the target. Checks on a real TV are deliberate and done by hand, never by a test.

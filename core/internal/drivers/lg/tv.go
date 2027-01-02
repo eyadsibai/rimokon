@@ -38,7 +38,7 @@ var permissions = []string{
 	"SEARCH", "UPDATE_FROM_REMOTE_APP",
 }
 
-// openWS opens url with a staggered second attempt, and says how it went with LGTV_DEBUG.
+// openWS opens url with a staggered second attempt, and says how it went with RIMOKON_LG_DEBUG.
 func openWS(ctx context.Context, url string, deadline time.Duration, what string) (*ws.Conn, error) {
 	conn, info, err := connect.Staggered(ctx, func(ctx context.Context) (*ws.Conn, error) { return ws.Dial(ctx, url) },
 		1500*time.Millisecond, deadline)

@@ -88,7 +88,7 @@ func TestMacPicturesStandIn(t *testing.T) {
 	for _, scene := range status.Scenes {
 		h.File("config/rimokon/scenes/"+scene.Name, "tv off\n", 0o600)
 	}
-	if r := h.Beam("scenes"); len(status.Scenes) == 0 || r.Code != 0 || r.Err != "" {
+	if r := h.Rimokon("scenes"); len(status.Scenes) == 0 || r.Code != 0 || r.Err != "" {
 		t.Errorf("the scenes %+v: %s", status.Scenes, r.Err)
 	}
 	r := h.Run("stand-in", "-t", "="+status.TV.ID, "tv", "pipe", "--target")
@@ -187,7 +187,7 @@ func TestMacPicturesOfSpeakers(t *testing.T) {
 func TestMacPicturesAreTaken(t *testing.T) {
 	h := macPictures(t, nil).With("CI=true")
 	title := map[string]string{} // of each window, as the app calls it
-	for _, window := range regexp.MustCompile(`Window\("([^"]+)", id: "(\w+)"\)`).FindAllStringSubmatch(read(t, "macos", "Sources", "Beam", "BeamApp.swift"), -1) {
+	for _, window := range regexp.MustCompile(`Window\("([^"]+)", id: "(\w+)"\)`).FindAllStringSubmatch(read(t, "macos", "Sources", "Rimokon", "RimokonApp.swift"), -1) {
 		title[window[2]] = window[1]
 	}
 	h.File("windows", "1\tRimokon\t\t320\t425\t25\n2\tRimokon\t"+title["remote"]+"\t400\t720\t0\n9\tFinder\t"+title["cast"]+"\t900\t500\t0\n", 0o600)

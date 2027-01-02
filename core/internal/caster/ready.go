@@ -78,7 +78,7 @@ type preparer struct {
 	encoders  *Encoders
 	positions *Positions
 	runtime   string     // the folder for its files
-	port      func() int // the relays': the server's, which DLNA_PORT=0 has it take (nil: 0)
+	port      func() int // the relays': the server's, which RIMOKON_DLNA_PORT=0 has it take (nil: 0)
 	kind      func(tv string) string
 	visit     func(ctx context.Context, link string) *Page
 	resolve   func(ctx context.Context, link string, encoder *Encoder) (*Link, error)
@@ -418,7 +418,7 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 		v.remote, v.mime = found.TVURL, found.MIME
 		return v, nil
 	}
-	// The user gave Beam the library's address; it's the page of its own video
+	// The user gave Rimokon the library's address; it's the page of its own video
 	v.convert, v.media = r.Convert, []Media{found.Media}
 	if found.Resource != nil {
 		v.media[0].Resource = found.Resource
@@ -428,7 +428,7 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 	return v, nil
 }
 
-// extOf is the extension of a container's type, "" for one Beam has none for.
+// extOf is the extension of a container's type, "" for one Rimokon has none for.
 func extOf(mime string) string {
 	for _, ext := range []string{".mp4", ".mov", ".mkv", ".webm", ".ts", ".avi"} {
 		if mediaMIME[ext] == mime {

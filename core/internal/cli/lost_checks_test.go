@@ -1,6 +1,6 @@
 package cli
 
-// Checks the Python lgtv's unit tests made (tests/test_beam.py), kept for the Go beam.
+// Checks the Python lgtv's unit tests made (tests/test_rimokon.py), kept for the Go rimokon.
 
 import (
 	"context"

@@ -17,7 +17,7 @@ import (
 // demoEntry is intentionally outside the normal command dispatcher and logger.
 // An unauthenticated child or a demo help request must never touch live config.
 func demoEntry(argv []string) (int, bool) {
-	if len(argv) == 0 || !naming.IsCommand(toolName(argv[0])) {
+	if len(argv) == 0 || toolName(argv[0]) != naming.New {
 		return 0, false
 	}
 	args := argv[1:]

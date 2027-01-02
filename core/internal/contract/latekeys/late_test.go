@@ -279,7 +279,7 @@ func TestEveryKeyCanBeLate(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/limits=%v", kind, limits), func(t *testing.T) {
 				t.Parallel()
 				d := newTV(t, kind, limits, false)
-				d.Home = d.With("BEAM_TEST_KEY_WAIT=0")
+				d.Home = d.With("RIMOKON_TEST_KEY_WAIT=0")
 				tm := d.Terminal("remote")
 				tm.WaitRaw()
 				keys := "\x1b[A\r\x7fhis+-m p"

@@ -106,7 +106,7 @@ func bluetoothAsked(ctx context.Context, name string) (*py.Object, error) {
 	}
 	// With a device's name, the TV is one that was named too (rimokon -t)
 	tv := ""
-	if name == "" || os.Getenv("BEAM_TV") != "" {
+	if name == "" || os.Getenv("RIMOKON_TV") != "" {
 		line := tvLine("")
 		switch {
 		case line != nil && device.About(line.Value("kind")).BluetoothScreen != "":

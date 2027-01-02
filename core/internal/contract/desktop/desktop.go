@@ -7,7 +7,7 @@
 // holds a lock on it. $SCREEN_DESKTOP/acts has a JSON line for each run that changed something,
 // in order, and runs one for every run: a test pins what was done to the desktop, not how often
 // it was asked. It never runs another program or opens a socket. What the real ones say on
-// stderr, these do too: beam screen keeps it, or not, on purpose.
+// stderr, these do too: rimokon screen keeps it, or not, on purpose.
 //
 // Hang: [<the start of a command line>, "before" or "after", seconds] makes the next run that
 // matches wait there, before doing its part or after, so a test can kill what's going on then
@@ -28,7 +28,7 @@ import (
 	"time"
 )
 
-// Unit is the user unit beam screen runs Sunshine in.
+// Unit is the user unit rimokon screen runs Sunshine in.
 const Unit = "tv-sunshine.service"
 
 // What systemd-run says on stderr, when it worked and when it didn't.

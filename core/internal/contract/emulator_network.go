@@ -36,5 +36,5 @@ func NewEmulatorHome(t testing.TB) *Home {
 	// The ordinary home sends web traffic to a dead proxy. Permit direct HTTP
 	// only to the verified synthetic devices (including the screenshot URL).
 	direct := strings.Join([]string{EmulatorComputer, EmulatorDLNA, EmulatorLG, EmulatorSamsung, EmulatorRoku}, ",")
-	return New(t).With("BEAM_NO_DISCOVERY=", "NO_PROXY="+direct, "no_proxy="+direct)
+	return New(t).With("RIMOKON_NO_DISCOVERY=", "NO_PROXY="+direct, "no_proxy="+direct)
 }

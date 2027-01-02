@@ -1,10 +1,10 @@
 //go:build linux || darwin
 
-// Package library is beam library's contract: Jellyfin and Plex set up, listed, searched and
+// Package library is rimokon library's contract: Jellyfin and Plex set up, listed, searched and
 // removed, against a server of each kind on 127.0.0.1 (standins_test.go).
 //
-// After each test credential checks cover Beam's output and files, plus titles and queries
-// in Beam's log.
+// After each test credential checks cover Rimokon's output and files, plus titles and queries
+// in Rimokon's log.
 package library
 
 import (
@@ -56,7 +56,7 @@ func (l *libraries) keys(elem ...string) string {
 	return l.h.Path(append([]string{"config", "rimokon", "keys", "library"}, elem...)...)
 }
 
-// put sets up jf and px as beam library add leaves them, written rather than asked for, after
+// put sets up jf and px as rimokon library add leaves them, written rather than asked for, after
 // the config's lines set.
 func (l *libraries) put(set ...string) { l.putLibraries([]string{"jf", "px"}, set...) }
 
@@ -97,20 +97,20 @@ func (l *libraries) token(name string, o object) {
 	l.h.File(filepath.Join("config", "rimokon", "keys", "library", name+".token"), string(b)+"\n", 0o600)
 }
 
-// beam runs beam library with these arguments, on home h (l's, or one With more).
-func (l *libraries) beam(h *contract.Home, args ...string) *contract.Result {
+// rimokon runs rimokon library with these arguments, on home h (l's, or one With more).
+func (l *libraries) rimokon(h *contract.Home, args ...string) *contract.Result {
 	l.t.Helper()
 	return l.call(h, append([]string{"library"}, args...)...)
 }
 
 func (l *libraries) call(h *contract.Home, args ...string) *contract.Result {
 	l.t.Helper()
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	l.shown = append(l.shown, r.Out, r.Err)
 	return r
 }
 
-// rows is what beam library <args> --json lists.
+// rows is what rimokon library <args> --json lists.
 func (l *libraries) rows(h *contract.Home, args ...string) []object {
 	l.t.Helper()
 	return l.rowsWithError(h, "", args...)
@@ -118,11 +118,11 @@ func (l *libraries) rows(h *contract.Home, args ...string) []object {
 
 func (l *libraries) rowsWithError(h *contract.Home, stderr string, args ...string) []object {
 	l.t.Helper()
-	r := l.beam(h, append(args, "--json")...)
+	r := l.rimokon(h, append(args, "--json")...)
 	r.WantMatch(0, `\[.*\]\n`, regexp.QuoteMeta(stderr))
 	var rows []object
 	if err := json.Unmarshal([]byte(r.Out), &rows); r.Code != 0 || err != nil {
-		l.t.Fatalf("beam library %s --json: exit %d, %v\nstdout %q\nstderr %q", strings.Join(args, " "), r.Code, err, r.Out, r.Err)
+		l.t.Fatalf("rimokon library %s --json: exit %d, %v\nstdout %q\nstderr %q", strings.Join(args, " "), r.Code, err, r.Out, r.Err)
 	}
 	return rows
 }
@@ -218,7 +218,7 @@ func absent(t *testing.T, path string) {
 	}
 }
 
-// eachCommand: every command of beam library works, with both libraries.
+// eachCommand: every command of rimokon library works, with both libraries.
 func (l *libraries) eachCommand() {
 	t := l.t
 	t.Helper()
@@ -235,9 +235,9 @@ func (l *libraries) eachCommand() {
 	if n := len(l.rows(l.h.Input("zanzibar\n"), "search", "--stdin")); n != 7 {
 		t.Errorf("search: %d rows, want 7", n)
 	}
-	// Beam's own session ends at the address the line comes to
+	// Rimokon's own session ends at the address the line comes to
 	l.token("jf", object{"url": l.jf.URL, "token": token, "session": true})
-	if r := l.beam(l.h, "remove", "jf"); r.Code != 0 || !strings.Contains(r.Out, "removed the library jf\n") {
+	if r := l.rimokon(l.h, "remove", "jf"); r.Code != 0 || !strings.Contains(r.Out, "removed the library jf\n") {
 		t.Errorf("remove jf: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	if paths := l.jf.paths(); len(paths) == 0 || paths[len(paths)-1] != "/Sessions/Logout" {
@@ -254,7 +254,7 @@ func equal(a, b [][3]any) bool {
 	return string(x) == string(y)
 }
 
-// nothingLeaked: the token isn't in anything beam printed, nor in a file but its own; the
+// nothingLeaked: the token isn't in anything rimokon printed, nor in a file but its own; the
 // titles and the searches aren't in the log.
 func (l *libraries) nothingLeaked() {
 	t := l.t
@@ -318,7 +318,7 @@ func TestAConfigOnlyAShellReads(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"list"}, {"recent"}, {"search", "x"}, {"remove", "jf"}, {"forget", "px"}, {"add", "jellyfin", l.jf.URL, "--name", "extra", "--user", user}} {
-		l.beam(l.h, args...).Want(2, "", "beam: "+conf+":1: "+notPlain+"\n")
+		l.rimokon(l.h, args...).Want(2, "", "rimokon: "+conf+":1: "+notPlain+"\n")
 	}
 	for path, want := range map[string][]byte{conf: before, l.keys("jf.token"): beforeJF, l.keys("px.token"): beforePX} {
 		if got, err := os.ReadFile(path); err != nil || !slices.Equal(got, want) {
@@ -348,7 +348,7 @@ func TestReadOnlyLibraryRejectsShellCommands(t *testing.T) {
 	l := newLibraries(t)
 	l.put(`printf x >> "$HOME/library-config-runs"`)
 	for _, args := range [][]string{{"list"}, {"search", "zanzibar"}, {"recent"}} {
-		l.beam(l.h, args...).Want(2, "", "beam: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
+		l.rimokon(l.h, args...).Want(2, "", "rimokon: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
 	}
 	got, err := os.ReadFile(l.h.Path("library-config-runs"))
 	if !os.IsNotExist(err) {
@@ -362,7 +362,7 @@ func TestReadOnlyLibraryRejectsShellCommands(t *testing.T) {
 func TestReadOnlyLibraryStopsAtShellConfigExit(t *testing.T) {
 	l := newLibraries(t)
 	l.put(`printf x >> "$HOME/library-config-runs"`, `printf 'Settings stopped\n' >&2`, "exit 7")
-	l.beam(l.h, "list", "--json").Want(2, "", "beam: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
+	l.rimokon(l.h, "list", "--json").Want(2, "", "rimokon: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
 	if _, err := os.Stat(l.h.Path("library-config-runs")); !os.IsNotExist(err) {
 		t.Errorf("Go ran shell settings: %v", err)
 	}
@@ -373,8 +373,8 @@ func TestLibraryShellPromptIsRejected(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			l := newLibraries(t)
 			l.put(`printf x >> "$HOME/library-config-runs"`, `read -r -p 'Library config answer: ' reply`)
-			want := "beam: " + l.h.Path("config/rimokon/config.toml") + ":1: " + notPlain
-			l.beam(l.h, args...).Want(2, "", want+"\n")
+			want := "rimokon: " + l.h.Path("config/rimokon/config.toml") + ":1: " + notPlain
+			l.rimokon(l.h, args...).Want(2, "", want+"\n")
 			if _, err := os.Stat(l.h.Path("library-config-runs")); !os.IsNotExist(err) {
 				t.Errorf("Go ran shell settings: %v", err)
 			}
@@ -386,7 +386,7 @@ func TestLibraryShellPromptIsRejected(t *testing.T) {
 }
 
 // failSave makes the settings lock unavailable only after the server has
-// authenticated the caller and Beam is about to commit the new token and config.
+// authenticated the caller and Rimokon is about to commit the new token and config.
 // A directory at the lock file's location fails deterministically, including as
 // root. The existing config stays readable for the sign-out safety check.
 func (l *libraries) failSave() {
@@ -412,7 +412,7 @@ func TestLibraryAddSignsOutWhenTheSaveFails(t *testing.T) {
 	l := newLibraries(t)
 	l.h.ConfigTOML("")
 	l.failSave()
-	r := l.beam(l.h.Input(password+"\n"), "add", "jellyfin", l.jf.URL, "--name", "extra", "--user", user)
+	r := l.rimokon(l.h.Input(password+"\n"), "add", "jellyfin", l.jf.URL, "--name", "extra", "--user", user)
 	const reason = "couldn't save the library"
 	if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, reason) {
 		t.Fatalf("add: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
@@ -430,7 +430,7 @@ func TestLibraryAddKeepsAReissuedTokenWhenTheSaveFails(t *testing.T) {
 	l := newLibraries(t)
 	l.put()
 	l.failSave()
-	r := l.beam(l.h.Input(password+"\n"), "add", "jellyfin", l.jf.URL, "--name", "extra", "--user", user)
+	r := l.rimokon(l.h.Input(password+"\n"), "add", "jellyfin", l.jf.URL, "--name", "extra", "--user", user)
 	if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "couldn't save the library") {
 		t.Fatalf("add: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
@@ -443,7 +443,7 @@ func TestLibraryAddKeepsAnAPIKeyWhenTheSaveFails(t *testing.T) {
 	l := newLibraries(t)
 	l.put()
 	l.failSave()
-	r := l.beam(l.h.Input(token+"\n"), "add", "jellyfin", l.jf.URL, "--name", "extra", "--api-key")
+	r := l.rimokon(l.h.Input(token+"\n"), "add", "jellyfin", l.jf.URL, "--name", "extra", "--api-key")
 	if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "couldn't save the library") {
 		t.Fatalf("add: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
@@ -457,8 +457,8 @@ func TestOneNotEvenAShellReads(t *testing.T) {
 	l := newLibraries(t)
 	l.put("if then")
 	for _, args := range [][]string{{"list"}, {"recent"}, {"search", "x"}, {"remove", "jf"}} {
-		r := l.beam(l.h, args...)
-		r.Want(2, "", "beam: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
+		r := l.rimokon(l.h, args...)
+		r.Want(2, "", "rimokon: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
 	}
 	if _, err := os.Stat(l.keys("jf.token")); err != nil {
 		t.Errorf("jf's token: %v", err)
@@ -472,8 +472,8 @@ func TestSceneUsingPlainSettingsCanRunLibrary(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.h.File("config/rimokon/scenes/library-example", "library list --json\n", 0o600)
-	r := l.h.Beam("library-example")
-	const command = "> beam library list --json\n"
+	r := l.h.Rimokon("library-example")
+	const command = "> rimokon library list --json\n"
 	var rows []object
 	if data, ok := strings.CutPrefix(r.Out, command); r.Code != 0 || r.Err != "" || !ok ||
 		json.Unmarshal([]byte(data), &rows) != nil || len(rows) != 2 || rows[0]["name"] != "jf" {

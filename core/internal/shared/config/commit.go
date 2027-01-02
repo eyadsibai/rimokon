@@ -42,7 +42,7 @@ func (c *change) commit() error {
 		}
 		todo, temps = append(todo, f), append(temps, tmp)
 	}
-	// An editor does not take Beam's lock. Both sources matter to the result, including
+	// An editor does not take Rimokon's lock. Both sources matter to the result, including
 	// the source that is left alone and a symbolic link that has been retargeted.
 	for _, path := range settingsFiles() {
 		f := c.sources[path]

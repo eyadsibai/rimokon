@@ -18,7 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam pipe: one connection driven from stdin, for the bar's remote. Commands in, one a
+// rimokon pipe: one connection driven from stdin, for the bar's remote. Commands in, one a
 // line:
 //
 //	key NAME · hold NAME · release NAME · text STR · enter · del [N] · wake · move DX DY · click · scroll N · seek SECS
@@ -35,7 +35,7 @@ import (
 // only a while later, so a second wake before that would put it back to sleep.
 const wakeGuard = 10 * time.Second
 
-// pipe is one run of beam pipe.
+// pipe is one run of rimokon pipe.
 type pipe struct {
 	s    *session
 	mu   sync.Mutex // out, and what follows
@@ -143,7 +143,7 @@ func (p *pipe) followPlaying(ctx context.Context, started chan<- *androidshell.W
 		return
 	}
 	if err != nil {
-		p.say("network debugging is set up but adb can't reach the TV; no playbar (see: %s)", p.s.d.beam("tv adb status"))
+		p.say("network debugging is set up but adb can't reach the TV; no playbar (see: %s)", p.s.d.rimokon("tv adb status"))
 		return
 	}
 	w := p.watch(t)

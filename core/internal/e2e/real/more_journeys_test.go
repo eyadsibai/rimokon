@@ -180,11 +180,11 @@ func TestNewJourneysAllowlist(t *testing.T) {
 	for _, args := range [][]string{
 		{"seek", "30"}, {"seek", "+10"}, {"seek", "-5"}, {"tv", "notify", arabicNotice},
 		{"tv", "key", "RIGHT", "RIGHT"}, {"tv", "key", "LEFT", "LEFT"}, {"youtube", "search", "--on-tv", "--stdin"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "/private/scratch/Videos/beam-e2e-long-b.mp4"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "/private/scratch/Videos/rimokon-e2e-long-b.mp4"},
 		{"cast", "next"}, {"cast", "prev"}, {"cast", "jump", "1"},
 		{"cast", "pause"}, {"cast", "resume"}, {"cast", "resync"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "living"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "--to", "living"},
 		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"}, {"tv", "close", "--home", browserApp},
 	} {
 		if !allowedArgs(r, args) {
@@ -197,16 +197,16 @@ func TestNewJourneysAllowlist(t *testing.T) {
 		{"cast", publicShortLink}, {"cast", public4KLink}, {"youtube", publicYouTubeID},
 		{"tv", "shot", "/private/scratch/shots/notify-arabic.png"}, {"tv", "notify", "another notice"},
 		{"youtube", "search", "--stdin"}, {"type", "--stdin"}, {"cast", "jump", "2"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long-b.mp4", "/private/scratch/Videos/beam-e2e-long.mp4"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "/elsewhere/beam-e2e-long-b.mp4"},
-		{"cast", "/elsewhere/beam-e2e-long.mp4", "--to", "living"}, {"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "bedroom"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--all"}, {"tv", "close", "--home", "netflix"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long-b.mp4", "/private/scratch/Videos/rimokon-e2e-long.mp4"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "/elsewhere/rimokon-e2e-long-b.mp4"},
+		{"cast", "/elsewhere/rimokon-e2e-long.mp4", "--to", "living"}, {"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "--to", "bedroom"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "--all"}, {"tv", "close", "--home", "netflix"},
 	} {
 		if allowedArgs(r, args) {
 			t.Fatalf("accepted %q without its opt-in", args)
 		}
 	}
-	values := genericIntentEnv("127.80.1.20", "/staged/beam")
+	values := genericIntentEnv("127.80.1.20", "/staged/rimokon")
 	values["RIMOKON_E2E_SCREENSHOT"], values["RIMOKON_E2E_PUBLIC_YOUTUBE"] = "1", "1"
 	intent, err := ParseIntent(lookup(values))
 	check(t, err)
@@ -324,7 +324,7 @@ func TestSoundRightAfterWakeRefused(t *testing.T) {
 				if err != nil {
 					t.Fatalf("one refusal failed the journey: %v\n%s", err, diag.String())
 				}
-				includes(t, diag.String(), "e2e: one command failed right after the wake: beam vol ")
+				includes(t, diag.String(), "e2e: one command failed right after the wake: rimokon vol ")
 			} else if err == nil || !strings.Contains(err.Error(), "#479") {
 				t.Fatalf("two refusals: %v\n%s", err, out.String())
 			}
@@ -333,7 +333,7 @@ func TestSoundRightAfterWakeRefused(t *testing.T) {
 	}
 }
 
-// On a real LG that's off, beam tv vol fails after the driver's 14 s
+// On a real LG that's off, rimokon tv vol fails after the driver's 14 s
 // connect wait (#611's real run: 15 s), once, saying what to do.
 func TestOffVolFailure(t *testing.T) {
 	said := "TV not reachable (no answer in 14 s). Is it on? Try: rimokon on\n"

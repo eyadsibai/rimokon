@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// The suites run the real beam, so they run only in a network of their own, where nothing of
+// The suites run the real rimokon, so they run only in a network of their own, where nothing of
 // yours is (namespace_linux.go). Where there can't be one, on macOS or a Linux that refuses it:
 //
 //   - on GitHub's runners they run all the same, held by seal.go alone: no TV is near them;
@@ -21,7 +21,7 @@ import (
 //   - otherwise they fail, and say why. With RIMOKON_TEST_OWN_NETWORK=1 they always do, on CI too.
 const needVar = "RIMOKON_TEST_OWN_NETWORK"
 
-const howToRun = `contract: these tests run the real beam, so they only run in a network of their own, where no TV of yours is.
+const howToRun = `contract: these tests run the real rimokon, so they only run in a network of their own, where no TV of yours is.
 contract: run them on a Linux that allows user namespaces (a container or a virtual machine will do), or push a draft PR: GitHub runs them.`
 
 // withoutNamespace is runInNamespace's answer where there can be none: whether this run ends

@@ -1,4 +1,4 @@
-// Package castv2 is a Google Cast (CASTV2) sender: what Beam needs to drive a Chromecast,
+// Package castv2 is a Google Cast (CASTV2) sender: what Rimokon needs to drive a Chromecast,
 // a Google TV or an Android TV with Chromecast built-in, a Nest display. It speaks the
 // protocol pychromecast speaks: one TLS connection to the device's port 8009, carrying
 // CastMessages (frame.go) on a virtual connection per destination (the device itself,
@@ -26,7 +26,7 @@ const MaxFrame = 64 * 1024
 type PayloadType int
 
 const (
-	// String is a payload of text: JSON, in every namespace Beam uses.
+	// String is a payload of text: JSON, in every namespace Rimokon uses.
 	String PayloadType = 0
 	// Binary is a payload of bytes (device authentication's).
 	Binary PayloadType = 1

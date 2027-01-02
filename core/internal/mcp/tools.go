@@ -132,7 +132,7 @@ func check(value any, schema *py.Object, where string) error {
 	return nil
 }
 
-// plain is free text for beam: without control characters, and not what beam could take for an option.
+// plain is free text for rimokon: without control characters, and not what rimokon could take for an option.
 func plain(s, what string) (string, error) {
 	switch {
 	case textfmt.HasControls(s):
@@ -204,19 +204,19 @@ func youtubeVideo(v string) (string, error) {
 	return "", errors.New("video must be an 11-character YouTube id or a https://youtube.com / youtu.be link")
 }
 
-// ---------- running beam ----------
+// ---------- running rimokon ----------
 
-// Beam is the beam that the tools run.
-type Beam struct {
+// Rimokon is the rimokon that the tools run.
+type Rimokon struct {
 	Path        func() string     // the program, as it is now: an update may move it
-	TV, Speaker string            // what it's pinned to: beam -t, -s
+	TV, Speaker string            // what it's pinned to: rimokon -t, -s
 	Env         []string          // its environment
-	IsCommand   func(string) bool // whether beam has a command of this name, which it runs over a scene called so
+	IsCommand   func(string) bool // whether rimokon has a command of this name, which it runs over a scene called so
 }
 
-// answer runs beam for one of a call's questions: its exit code, what it printed and what went
+// answer runs rimokon for one of a call's questions: its exit code, what it printed and what went
 // wrong; done is false when it was stopped or ran out of time. said, if given, gets each line as it's printed.
-func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, input string, said func(string)) (r command.Result, done bool) {
+func (b Rimokon) answer(ctx context.Context, limit time.Duration, args []string, input string, said func(string)) (r command.Result, done bool) {
 	timed, stop := context.WithTimeout(ctx, limit)
 	defer stop()
 	path := b.Path()
@@ -232,14 +232,14 @@ func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, in
 	return command.Result{Code: 127, Err: fmt.Sprintf("can't run %s: %s", path, command.Why(err))}, true
 }
 
-// do runs one of a tool's commands, on the TV tv or else the one beam mcp is pinned to. input (a
+// do runs one of a tool's commands, on the TV tv or else the one rimokon mcp is pinned to. input (a
 // link, a path, a search, text) goes on its stdin: any program here can read a command line.
-func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, args ...string) outcome {
+func (b Rimokon) do(ctx context.Context, limit time.Duration, tv, input string, args ...string) outcome {
 	return b.follow(ctx, limit, tv, input, nil, args...)
 }
 
 // follow is do for a command that says something before it ends: said gets each line.
-func (b Beam) follow(ctx context.Context, limit time.Duration, tv, input string, said func(string), args ...string) outcome {
+func (b Rimokon) follow(ctx context.Context, limit time.Duration, tv, input string, said func(string), args ...string) outcome {
 	what := "rimokon " + strings.Join(args[:min(2, len(args))], " ")
 	var pin []string
 	if tv == "" {
@@ -296,7 +296,7 @@ const (
 // with waiting while the video waits for an account (#152). Only the people at the TV can choose that one, and a
 // call has one answer: at the end it would be too late to ask them. The command goes on then, for as long as it
 // would have.
-func (b Beam) playVideo(ctx context.Context, limit time.Duration, tv, input, waiting string, args ...string) outcome {
+func (b Rimokon) playVideo(ctx context.Context, limit time.Duration, tv, input, waiting string, args ...string) outcome {
 	on, stop := context.WithCancel(context.WithoutCancel(ctx))
 	waits, ended := make(chan struct{}), make(chan outcome, 1)
 	tell := sync.OnceFunc(func() { close(waits) })
@@ -335,10 +335,10 @@ func tail(s string, n int) string {
 	return string(r[max(0, len(r)-n):])
 }
 
-// The lists that a call's TV and scene are checked against. They're asked for without the TV beam
+// The lists that a call's TV and scene are checked against. They're asked for without the TV rimokon
 // mcp is pinned to: should that one be gone, a call that names one that's there still works.
 
-func (b Beam) tvs(ctx context.Context) (names []string, ok bool) {
+func (b Rimokon) tvs(ctx context.Context) (names []string, ok bool) {
 	r, done := b.answer(ctx, 15*time.Second, []string{"tvs", "--json"}, "", nil)
 	if !done || r.Code != 0 {
 		return nil, false
@@ -358,7 +358,7 @@ func (b Beam) tvs(ctx context.Context) (names []string, ok bool) {
 	return names, true
 }
 
-func (b Beam) scenes(ctx context.Context) []string {
+func (b Rimokon) scenes(ctx context.Context) []string {
 	if r, done := b.answer(ctx, 15*time.Second, []string{"scenes"}, "", nil); done && r.Code == 0 {
 		return py.Fields(r.Out)
 	}
@@ -378,7 +378,7 @@ func list(names []string, none string) string {
 }
 
 // call runs a tool. An error is what's wrong with its arguments.
-func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, error) {
+func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, error) {
 	if err := check(args, t.schema, "arguments"); err != nil {
 		return outcome{}, err
 	}
@@ -465,7 +465,7 @@ func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, erro
 		tv = "=" + tv
 		return give(msg, nil, words...)
 	case "run_scene":
-		// beam runs its own command over a scene of the same name: a scene called off mustn't
+		// rimokon runs its own command over a scene of the same name: a scene called off mustn't
 		// turn the TV off by a way that the app wouldn't ask about
 		scene, scenes := str("name"), b.scenes(ctx)
 		if b.IsCommand(scene) || !slices.Contains(scenes, scene) {

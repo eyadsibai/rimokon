@@ -18,7 +18,7 @@ import (
 
 // It says how talking goes in the Linux remote's words.
 func TestMacTalksInTheLinuxRemotesWords(t *testing.T) {
-	source := read(t, "macos", "Sources", "Beam", "RemoteSession.swift")
+	source := read(t, "macos", "Sources", "Rimokon", "RemoteSession.swift")
 	words := fromFiles(t, "remote.talk.", "apps", "linux", "i18n")
 	if len(words) != 5 {
 		t.Errorf("the Linux remote has %d states of talking, and the Mac's knows 5", len(words))

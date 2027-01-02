@@ -1,5 +1,5 @@
 // Package sonos is the Sonos speaker driver: a speaker's volume, mute and what it plays,
-// over its own UPnP (SOAP on port 1400). It's a port of sonos.py, the Python Beam had for
+// over its own UPnP (SOAP on port 1400). It's a port of sonos.py, the Python Rimokon had for
 // it, and says what that said, but for the speaker's address. The extended native transport commands
 // act through the Sonos group's coordinator, like soco-cli.
 package sonos
@@ -33,24 +33,24 @@ type Speaker struct {
 	same bool // it was followed to its address, so it's the one of its name (SpeakerConfig.Found)
 }
 
-// Port is the UPnP port: 1400, Sonos's own, or BEAM_SONOS_PORT (for tests; one port for
+// Port is the UPnP port: 1400, Sonos's own, or RIMOKON_SONOS_PORT (for tests; one port for
 // every Sonos, as sonos.py had it).
 func Port() (int, error) {
 	if demo := demomode.Active(); demo != nil {
 		return int(demo.Endpoints().Speaker.Port()), nil
 	}
-	v := os.Getenv("BEAM_SONOS_PORT")
+	v := os.Getenv("RIMOKON_SONOS_PORT")
 	if v == "" {
 		return defaultPort, nil
 	}
 	n, err := strconv.Atoi(py.Strip(v))
 	if err != nil || n < 0 || n > 65535 {
-		return 0, fmt.Errorf("BEAM_SONOS_PORT isn't a port: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_SONOS_PORT isn't a port: %s", py.Repr(v))
 	}
 	return n, nil
 }
 
-// New is the Sonos at c.Host. Its error is a BEAM_SONOS_PORT that isn't a port.
+// New is the Sonos at c.Host. Its error is a RIMOKON_SONOS_PORT that isn't a port.
 func New(c device.SpeakerConfig) (device.Speaker, error) {
 	if demo := demomode.Active(); demo != nil && c.Host != demo.Endpoints().Speaker.Addr().String() {
 		return nil, demomode.ErrOutside

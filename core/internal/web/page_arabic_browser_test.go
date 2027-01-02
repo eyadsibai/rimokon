@@ -75,8 +75,8 @@ const readIt = (when) => {
 // the right, each key stands where it stands in English, nothing is cut off, and the button for the other language changes all of it, there
 // and back. Who has nothing to do with Arabic sees no such button.
 func TestTheUsualPageInArabic(t *testing.T) {
-	_, beam := newFake(t)
-	owner := serving(t, &Server{Beam: beam, keyNow: func() string { return "key" }}) + "/?t=key"
+	_, rimokon := newFake(t)
+	owner := serving(t, &Server{Rimokon: rimokon, keyNow: func() string { return "key" }}) + "/?t=key"
 	s := fixedServer(t)
 	_, key := pass(t, s, 3*time.Hour, 40)
 	guest := serving(t, s) + "/guest?t=" + key

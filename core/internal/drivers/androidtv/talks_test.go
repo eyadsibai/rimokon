@@ -14,7 +14,7 @@ import (
 
 // A press that comes late records nothing: by then the person may say something that isn't for the TV.
 func TestALateKeyRecordsNothing(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "arecord"), nil, 0o700); err != nil { // (for a Mac. It's never run)
 		t.Fatal(err)

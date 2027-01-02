@@ -151,14 +151,14 @@ Item {
   property bool fastPolling: false
 
   // ---- which TV: the app controls one TV, named in every command it runs ----
-  // rimokon starts the app with BEAM_TV set to the TV the command named, or the default. It
+  // rimokon starts the app with RIMOKON_TV set to the TV the command named, or the default. It
   // stays on that TV whatever `rimokon use` does later, until a request for another TV is
   // accepted (switchTo). With no TV set up yet it takes the first one status names.
-  // BEAM_WINDOW_SPEAKER is a speaker it named: the remote starts on that, and the TV waits.
-  property string target: String(Quickshell.env("BEAM_TV") || "").replace(/^=/, "")
+  // RIMOKON_WINDOW_SPEAKER is a speaker it named: the remote starts on that, and the TV waits.
+  property string target: String(Quickshell.env("RIMOKON_TV") || "").replace(/^=/, "")
   function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }
   function targeted(args) { return targetedFor(target, args) }
-  function beam(args) { return ["rimokon"].concat(targeted(args)) }
+  function rimokon(args) { return ["rimokon"].concat(targeted(args)) }
   // What to call a TV on screen: its name, with spaces for _. Names are [a-z0-9_], so no two
   // TVs read the same. The bar plugin's copy is the same.
   function tvLabel(id) { return String(id || "").replace(/_/g, " ") }
@@ -168,8 +168,8 @@ Item {
   // "" while this controls a TV. With no TV set up it's the first speaker that status names. It stays
   // on that speaker even once it's out of the settings: no other one gets what was meant for it.
   property var speakers: []
-  property string pickedSpeaker: String(Quickshell.env("BEAM_WINDOW_SPEAKER") || "")
-  property bool speakerChosen: String(Quickshell.env("BEAM_WINDOW_SPEAKER") || "") !== ""   // by a person: a TV set up later doesn't take its place
+  property string pickedSpeaker: String(Quickshell.env("RIMOKON_WINDOW_SPEAKER") || "")
+  property bool speakerChosen: String(Quickshell.env("RIMOKON_WINDOW_SPEAKER") || "") !== ""   // by a person: a TV set up later doesn't take its place
   property bool speakerGone: false     // out of the settings
   readonly property bool speakerSaid: speakerGone || sonos.reachable !== undefined   // rimokon has answered for it
   readonly property bool speakerMode: pickedSpeaker !== ""
@@ -320,7 +320,7 @@ Item {
     statusProcess.forTarget = target
     statusProcess.forSpeaker = pickedSpeaker
     statusProcess.asked = changes
-    statusProcess.command = beam(askedSpeaker().concat(["status", "--json", "--remote-controls"]))
+    statusProcess.command = rimokon(askedSpeaker().concat(["status", "--json", "--remote-controls"]))
     statusProcess.running = true
   }
   property bool _refreshAgain: false
@@ -382,7 +382,7 @@ Item {
     inputsProcess.wanted = true
     if (inputsProcess.running) return   // the answer to an earlier press, let go since
     inputsProcess.forSource = source
-    inputsProcess.command = beam(["tv", "input", "--json"])
+    inputsProcess.command = rimokon(["tv", "input", "--json"])
     inputsProcess.running = true
   }
   function chooseInput(input) {
@@ -467,7 +467,7 @@ Item {
     actionAccepted = true
     actionProcess.environment = pressedAt(["key", "speaker"].indexOf(kind) >= 0 ? Date.now() : undefined)
     actionProcess.began = false
-    actionProcess.command = untargeted ? ["rimokon"].concat(args) : beam(args)
+    actionProcess.command = untargeted ? ["rimokon"].concat(args) : rimokon(args)
     actionProcess.running = true
     return true
   }
@@ -654,7 +654,7 @@ Item {
     if (castSpeakers.length > 0 && ["resume", "toggle", "next", "prev", "jump", "restart"].indexOf(args[0]) >= 0) { castOnSpeakers(args, ""); return }
     if (!canControlTV && !casting && castSpeakers.length === 0) return
     let there = on && tvs.some(function(t) { return t.id === on })
-    let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
+    let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? rimokon(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
     // The TV may refuse a jump, a speaker another volume, and the queue may have nothing there: then the window says so
     if (["seek", "prev", "next", "vol"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
@@ -679,7 +679,7 @@ Item {
     var job = stdinJob.createObject(root, {
       // Pin both play and add when this job is accepted. The daemon
       // can start a stopped queue on the selected TV.
-      command: beam(["cast"].concat(args, ["--stdin"])),
+      command: rimokon(["cast"].concat(args, ["--stdin"])),
       input: targets.join("\n") + "\n"
     })
     if (job) { stdinJobs++; job.running = true }
@@ -693,7 +693,7 @@ Item {
     lastError = ""
     errorHold.stop()
     var job = speakersJob.createObject(root, { args: args, input: input, turn: ++speakersTurn,
-      command: beam(["cast"].concat(args, ["--json"], yes ? ["--yes=" + yes] : [])) })
+      command: rimokon(["cast"].concat(args, ["--json"], yes ? ["--yes=" + yes] : [])) })
     if (job) { stdinJobs++; job.running = true }
   }
   function answerSpeakers(yes) {
@@ -849,7 +849,7 @@ Item {
     youtubeAccepted = true
     youtubeProcess.began = false
     youtubeProcess.input = link
-    youtubeProcess.command = beam(["tv", "youtube", "--stdin"])
+    youtubeProcess.command = rimokon(["tv", "youtube", "--stdin"])
     youtubeProcess.stdinEnabled = true
     youtubeProcess.running = true
     return true

@@ -15,7 +15,7 @@ import (
 // show. What's kept to resume from, whether a video is over and where other TVs are taken go by
 // where the TV last said it was, or was taken to (#645).
 
-// pausedInGrace has the table play two videos, and the first paused from beam 3 s after a seek to
+// pausedInGrace has the table play two videos, and the first paused from rimokon 3 s after a seek to
 // there, or a resume there, no look having said where it is since: status is past it.
 func pausedInGrace(t *testing.T, k *table, kind, after string, at float64) *stage {
 	t.Helper()

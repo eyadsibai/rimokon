@@ -1,6 +1,6 @@
-// Package screensetup is the wireless screen's one-time setup, from the terminal: beam screen
+// Package screensetup is the wireless screen's one-time setup, from the terminal: rimokon screen
 // setup checks each piece in order, says what to do next, and does the steps that are safe and
-// can be undone, after a yes; beam screen pair pairs Moonlight on the TV with Sunshine.
+// can be undone, after a yes; rimokon screen pair pairs Moonlight on the TV with Sunshine.
 //
 // Pairing talks to Sunshine's web API on this computer alone, and checks that it's Sunshine
 // answering before it sends anything. The PIN and Sunshine's password are never stored, logged
@@ -31,7 +31,7 @@ import (
 var (
 	apiLimit  = 10 * time.Second
 	pinLimit  = 40 * time.Second // Sunshine answers a PIN once Moonlight has finished (its ping_timeout)
-	startWait = 20 * time.Second // for Sunshine's web API to answer after beam screen on
+	startWait = 20 * time.Second // for Sunshine's web API to answer after rimokon screen on
 )
 
 const (
@@ -48,7 +48,7 @@ type Setup struct {
 	Units    string       // where the renewal timer's files are, in a checkout
 	In       *os.File
 	Out      io.Writer
-	// Screen is beam screen on or off, or on ToPair, which says how it went: whether it went
+	// Screen is rimokon screen on or off, or on ToPair, which says how it went: whether it went
 	// well. It turns the screen off even once ctx is done
 	Screen func(ctx context.Context, word string) bool
 	// Apps are the ids of the TV's apps, or what it said when it can't be asked
@@ -102,7 +102,7 @@ func (s *Setup) fails() int {
 	return len(failing)
 }
 
-// Guide is beam screen setup: whether everything's in place. An error is a question that got
+// Guide is rimokon screen setup: whether everything's in place. An error is a question that got
 // no answer, or ctx's.
 func (s *Setup) Guide(ctx context.Context) (bool, error) {
 	if err := s.steps(ctx); err != nil {
@@ -121,7 +121,7 @@ func (s *Setup) Guide(ctx context.Context) (bool, error) {
 
 func (s *Setup) steps(ctx context.Context) error {
 	s.say("rimokon screen setup: the TV as a wireless screen")
-	s.add(doctor.OK, "linux", "", "") // (elsewhere, beam screen says it needs it)
+	s.add(doctor.OK, "linux", "", "") // (elsewhere, rimokon screen says it needs it)
 	if doctor.Installed("hyprctl") {
 		s.add(doctor.OK, "hyprland", "", "")
 	} else {

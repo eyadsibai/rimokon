@@ -35,10 +35,10 @@ func TestDocsExactWebAndToken(t *testing.T) {
 	}
 	w := exactDocWeb(t, "web")
 	w.accepted("media", object{"cmd": "play"})
-	w.lastCommand([]string{"beam", "tv", "play"}, "")
+	w.lastCommand([]string{"rimokon", "tv", "play"}, "")
 	old := w.cookie()
 	w.restore()
-	p := w.Beam("web", "--new-token")
+	p := w.Rimokon("web", "--new-token")
 	equals(t, p.Code, 0)
 	equals(t, p.Err, "")
 	if !strings.Contains(p.Out, "every phone is signed out") {
@@ -56,7 +56,7 @@ func TestDocsExactBedroomWeb(t *testing.T) {
 	}
 	w := exactDocWeb(t, "-t", "bedroom", "web")
 	w.accepted("media", object{"cmd": "play"})
-	w.lastCommand([]string{"beam", "-t", "bedroom", "tv", "play"}, "")
+	w.lastCommand([]string{"rimokon", "-t", "bedroom", "tv", "play"}, "")
 	equals(t, w.refused("use", object{"tv": "living"}), "this page is pinned to bedroom (rimokon -t)")
 	equals(t, w.stop(syscall.SIGINT), 0)
 }

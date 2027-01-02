@@ -13,7 +13,7 @@ func TestVolumePolicyCastPipe(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}

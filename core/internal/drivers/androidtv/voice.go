@@ -27,7 +27,7 @@ func (d *Driver) Talk(ctx context.Context, sound <-chan []byte, listening func()
 	defer s.Close()
 	switch st := s.r.State(); {
 	case !st.On:
-		return device.Errorf(device.ErrOff, "the TV is in standby. Turn it on first: "+d.beam("on"))
+		return device.Errorf(device.ErrOff, "the TV is in standby. Turn it on first: "+d.rimokon("on"))
 	case !listens(st):
 		return device.Unsupported("listen to what you say")
 	}

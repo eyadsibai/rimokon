@@ -10,7 +10,7 @@ import (
 func TestWebDoesNotReturnPrivateSettingValues(t *testing.T) {
 	w := newRemote(t)
 	w.Stub("cast", `printf '%s\n' '{"state":"idle"}'`)
-	w.start(startWeb{env: []string{"BEAM_CORE_REDACT_SETTING_VALUES=0"}})
+	w.start(startWeb{env: []string{"RIMOKON_CORE_REDACT_SETTING_VALUES=0"}})
 	const secret = "fixturePrivateValue"
 	w.ConfigTOML("[environment]\nFIXTURE_TOKEN = [" + secret + "\n")
 	s := w.status()
@@ -18,5 +18,5 @@ func TestWebDoesNotReturnPrivateSettingValues(t *testing.T) {
 	if !ok || strings.Contains(got, secret) {
 		t.Error("web status returned a private setting value or omitted the error")
 	}
-	equals(t, got, w.Path("config/beam/config.toml")+":2: invalid TOML settings")
+	equals(t, got, w.Path("config/rimokon/config.toml")+":2: invalid TOML settings")
 }

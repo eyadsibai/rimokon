@@ -16,9 +16,9 @@ import (
 )
 
 func TestDemoDirectDescription(t *testing.T) {
-	if os.Getenv("BEAM_DLNA_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_DLNA_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoDirectDescription$")
-		cmd.Env = append(os.Environ(), "BEAM_DLNA_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_DLNA_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)

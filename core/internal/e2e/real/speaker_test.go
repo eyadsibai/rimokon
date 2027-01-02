@@ -24,7 +24,7 @@ import (
 )
 
 func TestExplicitSonosIntentDoesNotAuthorizeWake(t *testing.T) {
-	values := fakeIntentEnv("127.80.1.20", "/scratch/beam")
+	values := fakeIntentEnv("127.80.1.20", "/scratch/rimokon")
 	delete(values, "RIMOKON_E2E_WOL")
 	values["RIMOKON_E2E_SPEAKER"] = "den"
 	intent, err := ParseIntent(lookup(values))
@@ -136,7 +136,7 @@ func setupFakeSpeaker(t *testing.T) *fakeSpeakerSetup {
 	f.h.ConfigTOML(testProfile(f.name, f.tv.Host(), lg.DefaultMAC, "den") + testTV("bedroom", f.other.Host(), "", "") + testSonos("den", f.speaker.Host()) + testSonos("kitchen", other.Host()))
 	f.configBytes, err = os.ReadFile(filepath.Join(f.sources.ConfigDir, "config.toml"))
 	check(t, err)
-	values := fakeIntentEnv(f.tv.Host(), f.h.Path("install/bin/beam"))
+	values := fakeIntentEnv(f.tv.Host(), f.h.Path("install/bin/rimokon"))
 	values["RIMOKON_E2E_SPEAKER"] = "den"
 	delete(values, "RIMOKON_E2E_WOL")
 	f.intent, err = ParseIntent(lookup(values))
@@ -280,7 +280,7 @@ func TestDirectedSpeakerFailureRestoresAndRefusesChangedTarget(t *testing.T) {
 		}
 		// A selector override must not turn an authorized TV restoration
 		// volume into an unauthorized speaker volume.
-		if _, err := r.beamResult(ctx, 30*time.Second, map[string]string{"RIMOKON_SPEAKER": "den"},
+		if _, err := r.rimokonResult(ctx, 30*time.Second, map[string]string{"RIMOKON_SPEAKER": "den"},
 			"vol", strconv.Itoa(*r.savedTV.Volume)); err == nil {
 			return errors.New("unlinked speaker override bypassed the speaker volume bound")
 		}
@@ -344,7 +344,7 @@ func TestDirectedSpeakerSignalsRestoreSavedSound(t *testing.T) {
 			cmd.Args[0] = signalChildName
 			cmd.Env = []string{"HOME=" + f.h.Dir, "TMPDIR=" + f.h.Dir, "PATH=" + os.Getenv("PATH"),
 				"TEST_PARENT_NETNS=" + netns, "TEST_FIXTURE_ROOT=" + root, "TEST_FAKE_HOST=" + f.tv.Host(),
-				"TEST_FAKE_BEAM=" + f.intent.artifact, "TEST_FAKE_SOURCE=" + f.h.Dir, "TEST_FAKE_PARENT=" + f.parent,
+				"TEST_FAKE_RIMOKON=" + f.intent.artifact, "TEST_FAKE_SOURCE=" + f.h.Dir, "TEST_FAKE_PARENT=" + f.parent,
 				"TEST_FAKE_SPEAKER=den", "TEST_READY=" + marker, "GORACE=atexit_sleep_ms=0"}
 			var out bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &out, &out

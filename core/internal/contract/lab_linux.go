@@ -32,7 +32,7 @@ import (
 // network, runs the program, takes them off, and says how it ended and what each heard.
 
 // labName is this test binary as the lab's process.
-const labName = "beam-contract-lab"
+const labName = "rimokon-contract-lab"
 
 const noNewPrivs = 38 // PR_SET_NO_NEW_PRIVS
 
@@ -91,7 +91,7 @@ func startLab(t testing.TB, layout, ip string, ready time.Duration) *Network {
 	n.cmd = exec.Command(run.self, layout, ip, "set up")
 	n.cmd.Args[0] = labName
 	n.cmd.Dir = "/"
-	n.cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}
+	n.cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "RIMOKON_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}
 	if lowPorts(layout) {
 		parent, err := os.Open("/proc/self/ns/net")
 		if err != nil {
@@ -207,7 +207,7 @@ var labLayouts = map[string]func() string{
 			fmt.Fprintf(&b, "link add tv%s type dummy\naddr add %s/32 dev tv%[1]s\nlink set tv%[1]s up\n", last, ip)
 		}
 		// The way to docker0's device starts at this computer's address on lan0, as it would to
-		// a TV behind a router: beam searches no network that device is on
+		// a TV behind a router: rimokon searches no network that device is on
 		b.WriteString("route change local 192.0.2.50 dev tv50 table local scope host src 192.0.2.1\n")
 		// And to these two at its address on the tunnel
 		b.WriteString("route change local " + LabTailnet + " dev tv66 table local scope host src 192.0.2.65\n")
@@ -251,7 +251,7 @@ func labSetUp(layout, ip string) error {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("ip: %v: %s", err, out)
 	}
-	if err := cover(append(covered(), "/etc/ufw")); err != nil { // and the firewall's rules, for beam firewall
+	if err := cover(append(covered(), "/etc/ufw")); err != nil { // and the firewall's rules, for rimokon firewall
 		return err
 	}
 	if lowPorts(layout) {
@@ -268,7 +268,7 @@ func labSetUp(layout, ip string) error {
 			return fmt.Errorf("allowing low ports in the loopback lab: %w", err)
 		}
 	}
-	// What runs here is an ordinary user's, as beam is, and can't become more
+	// What runs here is an ordinary user's, as rimokon is, and can't become more
 	if err := dropPowers(true); err != nil {
 		return err
 	}

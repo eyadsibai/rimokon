@@ -40,8 +40,8 @@ func TestAnAgentHearsThatAStartupVolumeWasntSet(t *testing.T) {
 	f := newFixture(t)
 	sim := realLG(t, f, "living")
 	f.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost='" + sim.Host() + "'\n[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.living]\napp_startup={netflix=20}\n")
-	must(t, os.MkdirAll(f.Path("config/beam/scenes"), 0o700))
-	f.File("config/beam/scenes/evening", "app Netflix\n", 0o600)
+	must(t, os.MkdirAll(f.Path("config/rimokon/scenes"), 0o700))
+	f.File("config/rimokon/scenes/evening", "app Netflix\n", 0o600)
 	c := f.launch(f.Home)
 	sim.Set(object{"errors": object{"ssap://audio/setVolume": "401 denied"}})
 	const line = "warning: opened Netflix, but couldn't set its startup volume (20): "

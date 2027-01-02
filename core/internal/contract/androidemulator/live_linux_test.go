@@ -161,8 +161,8 @@ func TestAndroidSDKEmulator(t *testing.T) {
 		e := *e
 		e.t = t
 		e.openSearchField()
-		e.typeWithIMETrace(t, "beam test").ok(t)
-		e.wait("typed text in the field", 20*time.Second, func() bool { return e.fieldHas("beam test") })
+		e.typeWithIMETrace(t, "rimokon test").ok(t)
+		e.wait("typed text in the field", 20*time.Second, func() bool { return e.fieldHas("rimokon test") })
 		e.goHome()
 	})
 	t.Run("type text over adb", func(t *testing.T) {

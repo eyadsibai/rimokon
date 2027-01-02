@@ -37,7 +37,7 @@ func newClient(dir, stateDir string, stderr io.Writer) *client {
 	self := thisInstall()
 	return &client{dir: dir, stateDir: stateDir, self: self, stderr: stderr,
 		start: func(*os.File) *exec.Cmd {
-			return &exec.Cmd{Path: self.Script, Args: []string{"cast", "daemon"}} // beam goes by the name it's run as
+			return &exec.Cmd{Path: self.Script, Args: []string{"cast", "daemon"}} // rimokon goes by the name it's run as
 		},
 		helloWait: 8 * time.Second, // one from before hello answers from its player, which can be busy
 		stopWait:  5 * time.Second, startWait: 12 * time.Second, heldWait: 8 * time.Second, takeoverWait: 2 * time.Minute}
@@ -300,17 +300,17 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 			return false, o, err
 		}
 		if active(o.state) {
-			fmt.Fprintf(c.stderr, "%s: restarting the background service (%s)\n", naming.Command(), why)
+			fmt.Fprintf(c.stderr, "%s: restarting the background service (%s)\n", naming.New, why)
 		}
 		return false, o, nil
 	}
 	if active(o.state) {
 		if cmd != "play" {
 			fmt.Fprintf(c.stderr, "%s: the background service is out of date (%s); "+
-				"it restarts at the next `rimokon cast play` or `rimokon cast add`\n", naming.Command(), why)
+				"it restarts at the next `rimokon cast play` or `rimokon cast add`\n", naming.New, why)
 			return true, o, nil
 		}
-		fmt.Fprintf(c.stderr, "%s: restarting the background service (%s)\n", naming.Command(), why)
+		fmt.Fprintf(c.stderr, "%s: restarting the background service (%s)\n", naming.New, why)
 	}
 	c.stop(o)
 	return false, o, nil
@@ -337,7 +337,7 @@ func (c *client) startService() (*net.UnixConn, error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the terminal's Ctrl-C isn't for it
 	failed := fmt.Errorf("the background service didn't start; see %s", c.logFile())
 	if err := cmd.Start(); err != nil {
-		fmt.Fprintf(log, "%s: %v\n", naming.Command(), err)
+		fmt.Fprintf(log, "%s: %v\n", naming.New, err)
 		return nil, failed
 	}
 	ended := make(chan struct{})

@@ -14,7 +14,7 @@ func TestSpeakerOnlyStatus(t *testing.T) {
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
 	status := func(args ...string) statusJSON {
 		t.Helper()
-		r := h.Beam(append(args, "status", "--json")...)
+		r := h.Rimokon(append(args, "status", "--json")...)
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("status: %d, %s", r.Code, r.Err)
 		}
@@ -64,7 +64,7 @@ func TestOneSpeakerIsACompleteSetup(t *testing.T) {
 	h := newSpeakers(t)
 	for _, table := range h.speakerLines() {
 		h.ConfigTOML(table)
-		r := h.Beam("status", "--json")
+		r := h.Rimokon("status", "--json")
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("status: %d, %s", r.Code, r.Err)
 		}
@@ -81,10 +81,10 @@ func TestOneSpeakerIsACompleteSetup(t *testing.T) {
 func TestSpeakerOnlyStatusRespectsLGHostOverride(t *testing.T) {
 	h := newHome(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
-	if r := h.with("LGTV_HOST="+h.tvHost).Beam("tv", "status"); r.Code != 0 { // pairs: the JSON doesn't
+	if r := h.with("RIMOKON_LG_HOST="+h.tvHost).Rimokon("tv", "status"); r.Code != 0 { // pairs: the JSON doesn't
 		t.Fatalf("tv status: %d, %s", r.Code, r.Err)
 	}
-	r := h.with("LGTV_HOST="+h.tvHost).Beam("status", "--json")
+	r := h.with("RIMOKON_LG_HOST="+h.tvHost).Rimokon("status", "--json")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("status: %d, %s", r.Code, r.Err)
 	}
@@ -93,7 +93,7 @@ func TestSpeakerOnlyStatusRespectsLGHostOverride(t *testing.T) {
 	if !got.TV.Reachable || !got.TV.On || !got.Setup.Configured || got.Speaker.ID != "" {
 		t.Errorf("explicit TV override: %+v, setup %+v, speaker %s", got.TV, got.Setup, got.Speaker.ID)
 	}
-	h.with("LGTV_HOST="+h.tvHost).ok("12\n", "vol")
+	h.with("RIMOKON_LG_HOST="+h.tvHost).ok("12\n", "vol")
 	// A user-file override takes the same precedence as it does for TV commands.
 	h.ConfigTOML(strings.Join(append(h.speakerLines(), "[environment]\nRIMOKON_LG_HOST = '"+h.tvHost+"'\n"), "\n"))
 	h.ok("12\n", "vol")
@@ -120,8 +120,8 @@ func TestExactSpeakerSelectionDoesNotRetarget(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(speakerTable("arc2", "sonos", loopback))
 	h.ok("25\n", "-s", "=arc2", "vol")
-	h.failsWith(2, "beam: no speaker called 'arc' (known: arc2)\n", "-s", "=arc", "mute")
-	h.failsWith(2, "beam: no speaker called 'arc' (known: arc2)\n", "-s", "=arc", "status", "--json")
+	h.failsWith(2, "rimokon: no speaker called 'arc' (known: arc2)\n", "-s", "=arc", "mute")
+	h.failsWith(2, "rimokon: no speaker called 'arc' (known: arc2)\n", "-s", "=arc", "status", "--json")
 	want(t, "remaining speaker was not muted", h.sonos.State().Muted, false)
 	h.ok("", "-s", "arc", "mute") // ordinary CLI prefixes still work
 	want(t, "ordinary prefix", h.sonos.State().Muted, true)
@@ -130,17 +130,17 @@ func TestExactSpeakerSelectionDoesNotRetarget(t *testing.T) {
 func TestExactTVSelectionDoesNotRetarget(t *testing.T) {
 	h := newHome(t)
 	h.ConfigTOML("default = 'living2'\n[tv.living2]\nkind = 'lg'\nhost = '" + h.tvHost + "'\n")
-	h.failsWith(2, "beam: no TV called 'living' (known: living2)\n", "-t", "=living", "tv", "mute")
+	h.failsWith(2, "rimokon: no TV called 'living' (known: living2)\n", "-t", "=living", "tv", "mute")
 	h.tvUntouched()
 }
 
 func TestExactSpeakerWithoutHostDoesNotFallBackToTV(t *testing.T) {
 	h := newHome(t)
 	h.configured("", []string{"[speaker.arc]\nkind = 'sonos'\n"})
-	h.fails("beam: speaker 'arc' has no address; set host in its [speaker.arc] table\n", "-s", "=arc", "mute")
+	h.fails("rimokon: speaker 'arc' has no address; set host in its [speaker.arc] table\n", "-s", "=arc", "mute")
 	h.tvUntouched()
 	h.ConfigTOML("[speaker.arc]\nkind = 'sonos'\n")
-	h.fails("beam: speaker 'arc' has no address; set host in its [speaker.arc] table\n", "mute")
+	h.fails("rimokon: speaker 'arc' has no address; set host in its [speaker.arc] table\n", "mute")
 }
 
 // The exact commands the Mac independent speaker controls use. Native transport
@@ -148,7 +148,7 @@ func TestExactSpeakerWithoutHostDoesNotFallBackToTV(t *testing.T) {
 func TestSpeakerOnlyNativeSonosPlayPause(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(h.speakerLines()[0])
-	r := h.Beam("-s", "=arc", "status", "--json")
+	r := h.Rimokon("-s", "=arc", "status", "--json")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("status: %d, %s", r.Code, r.Err)
 	}

@@ -111,7 +111,7 @@ app_startup={netflix=20}
 	}
 	before, opened := s.State().Volume, 0
 	var stderr strings.Builder
-	c := &command{beam: &beam{stdout: io.Discard, stderr: &stderr, settings: settings}, drv: fakeDriver{s: &startupTV{t: t}}}
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &stderr, settings: settings}, drv: fakeDriver{s: &startupTV{t: t}}}
 	err = c.appWithStartupVolume(t.Context(), &startupTV{t: t}, device.App{ID: "netflix"}, func(context.Context) error {
 		opened++
 		return nil

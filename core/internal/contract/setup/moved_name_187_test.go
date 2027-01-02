@@ -29,9 +29,9 @@ func TestRelocation187SavesTheNamedTVsAddress(t *testing.T) {
 		"notify":       {nil, []string{"-t", "bedroom", "notify", "hi"}},
 		"status":       {nil, []string{"-t", "bedroom", "status"}},
 		"apps":         {nil, []string{"-t", "bedroom", "apps", "--refresh"}},
-		"environment":  {[]string{"BEAM_TV=bedroom"}, []string{"vol", "30"}},
-		"both named":   {[]string{"BEAM_TV=den"}, []string{"-t", "bedroom", "vol", "30"}},
-		"both, screen": {[]string{"BEAM_TV=den"}, []string{"-t", "bedroom", "key", "HOME"}},
+		"environment":  {[]string{"RIMOKON_TV=bedroom"}, []string{"vol", "30"}},
+		"both named":   {[]string{"RIMOKON_TV=den"}, []string{"-t", "bedroom", "vol", "30"}},
+		"both, screen": {[]string{"RIMOKON_TV=den"}, []string{"-t", "bedroom", "key", "HOME"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := newHome(t)
@@ -39,9 +39,9 @@ func TestRelocation187SavesTheNamedTVsAddress(t *testing.T) {
 			h.Stub("ip", `case "$3" in `+lgIP+`) echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE";; esac`)
 			h.Stub("avahi-resolve", `printf '%s\t`+lgIP+`\n' "$3"`)
 			// notify never pairs, so it's paired first, with the settings put back after it
-			h.Stub("moved", `beam=$1 conf=$2; shift 2
-cp "$conf" "$conf.was" && "$beam" -t bedroom vol 20 2>/dev/null && mv "$conf.was" "$conf" && exec "$beam" "$@"`)
-			r := h.lab.Run(h.With(append(tc.env, "BEAM_NO_DISCOVERY=")...), []contract.Device{tv("lg", lgIP)},
+			h.Stub("moved", `rimokon=$1 conf=$2; shift 2
+cp "$conf" "$conf.was" && "$rimokon" -t bedroom vol 20 2>/dev/null && mv "$conf.was" "$conf" && exec "$rimokon" "$@"`)
+			r := h.lab.Run(h.With(append(tc.env, "RIMOKON_NO_DISCOVERY=")...), []contract.Device{tv("lg", lgIP)},
 				append([]string{"moved", h.Path("install/bin/rimokon"), h.Path(config)}, tc.words...)...)
 			if r.Code != 0 {
 				t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)

@@ -34,7 +34,7 @@ func (h *home) wakes(args ...string) *contract.Process {
 		p.Write("hello\n")
 	}
 	p.CloseInput()
-	h.Until("beam to say it wakes the TV", func() bool { return p.Out() != "" || p.Ended() })
+	h.Until("rimokon to say it wakes the TV", func() bool { return p.Out() != "" || p.Ended() })
 	if p.Out() != waking || len(h.shown()) != 0 || h.state().Power != power {
 		h.t.Fatalf("before the TV woke: stdout %q, stderr %q, shown %q", p.Out(), p.Err(), h.shown())
 	}
@@ -66,7 +66,7 @@ func TestAMessageWithWakeTurnsThePictureOn(t *testing.T) {
 	h := newTV(t) // no MAC address saved: it needs none
 	for _, cmd := range []string{"notify", "alert"} {
 		h.sim.Set(to{"clear": true, "power": "Screen Off"})
-		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(0, lit, "")
+		h.with(noWOL).Rimokon(cmd, "--wake", "hello").Want(0, lit, "")
 		h.wantPower("Active")
 		if s := h.shown(); !slices.Equal(s, []string{"hello"}) {
 			t.Errorf("%s: shown %q", cmd, s)
@@ -78,22 +78,22 @@ func TestAMessageWithWakeTurnsThePictureOn(t *testing.T) {
 func TestAMessageWithWakeToATVThatsOn(t *testing.T) {
 	h := newTV(t)
 	h.withMAC()
-	h.with(noWOL).Beam("notify", "hello", "--wake").Want(0, "", "")
-	h.with(noWOL).Beam("tv", "notify", "--", "--wake").Want(0, "", "")
-	h.with(noWOL).Beam("alert", "--wake", "--", "--wake").Want(0, "", "")
+	h.with(noWOL).Rimokon("notify", "hello", "--wake").Want(0, "", "")
+	h.with(noWOL).Rimokon("tv", "notify", "--", "--wake").Want(0, "", "")
+	h.with(noWOL).Rimokon("alert", "--wake", "--", "--wake").Want(0, "", "")
 	if s := h.shown(); !slices.Equal(s, []string{"hello", "--wake", "--wake"}) {
 		t.Errorf("shown: %q", s)
 	}
-	h.Beam("notify", "--wake").Want(2, "", notifyUsage)
-	h.Beam("alert", "--wake").WantMatch(2, "", "beam: alert text must be one non-blank line .*\n")
-	h.Beam("alert", "hello", "--wake").WantMatch(2, "", "beam: usage: rimokon alert .*\n") // as --stdin there
+	h.Rimokon("notify", "--wake").Want(2, "", notifyUsage)
+	h.Rimokon("alert", "--wake").WantMatch(2, "", "rimokon: alert text must be one non-blank line .*\n")
+	h.Rimokon("alert", "hello", "--wake").WantMatch(2, "", "rimokon: usage: rimokon alert .*\n") // as --stdin there
 	h.wantNoWake()
 }
 
 // wantNoWake: each wake packet leaves a marker, also with noWOL.
 func (h *home) wantNoWake() {
 	h.t.Helper()
-	if markers, err := filepath.Glob(h.Path("state/beam/lg-wake-*")); err != nil || len(markers) != 0 {
+	if markers, err := filepath.Glob(h.Path("state/rimokon/lg-wake-*")); err != nil || len(markers) != 0 {
 		h.t.Errorf("it woke the TV: %v %v", markers, err)
 	}
 }
@@ -102,16 +102,16 @@ func (h *home) wantNoWake() {
 func TestAMessageWithWakeThatCantBeShown(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	const noMAC = "beam: the living TV is off or can't be reached, so the message wasn't shown. It can't be turned on: " +
+	const noMAC = "rimokon: the living TV is off or can't be reached, so the message wasn't shown. It can't be turned on: " +
 		"no MAC address saved yet; run any rimokon command once while the TV is on\n"
 	for _, cmd := range []string{"notify", "alert"} {
-		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(3, "", noMAC)
+		h.with(noWOL).Rimokon(cmd, "--wake", "hello").Want(3, "", noMAC)
 	}
 	h.withMAC()
-	h.Beam("alert", "--wake", "bad\ntext").WantMatch(2, "", "beam: alert text must be one non-blank line .*\n")
+	h.Rimokon("alert", "--wake", "bad\ntext").WantMatch(2, "", "rimokon: alert text must be one non-blank line .*\n")
 	must(t, os.Remove(h.Path(key)))
 	for _, cmd := range []string{"notify", "alert"} {
-		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(1, "", notifyPair)
+		h.with(noWOL).Rimokon(cmd, "--wake", "hello").Want(1, "", notifyPair)
 	}
 	h.wantNoWake()
 	h.wantPower("off")
@@ -136,10 +136,10 @@ func TestAMessageWithWakeAfterARefusedKey(t *testing.T) {
 	h := newTV(t)
 	h.withMAC()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("tv", "key", "UP")
+	h.Rimokon("tv", "key", "UP")
 	h.sim.Set(to{"power": "off"})
 	for _, cmd := range []string{"notify", "alert"} {
-		h.with(noWOL, "BEAM_NO_PAIRING=1").Beam(cmd, "--wake", "hello").Want(1, "", "beam: The TV isn't paired. On the computer, run: rimokon pair\n")
+		h.with(noWOL, "RIMOKON_NO_PAIRING=1").Rimokon(cmd, "--wake", "hello").Want(1, "", "rimokon: The TV isn't paired. On the computer, run: rimokon pair\n")
 	}
 	h.wantNoWake()
 }
@@ -161,10 +161,10 @@ func TestAMessageWithWakeToATVThatForgot(t *testing.T) {
 				t.Errorf("the first message: the TV asked %d times", n)
 			}
 			h.sim.Set(to{"power": "off"})
-			h.with(noWOL).Beam(cmd, "--wake", "hello").Want(1, "", notifyPair)
+			h.with(noWOL).Rimokon(cmd, "--wake", "hello").Want(1, "", notifyPair)
 			h.sim.Set(to{"power": "on"})
-			h.Beam(cmd, "--wake", "hello").Want(1, "", notifyPair)
-			h.Beam(cmd, "hello").Want(1, "", notifyPair)
+			h.Rimokon(cmd, "--wake", "hello").Want(1, "", notifyPair)
+			h.Rimokon(cmd, "hello").Want(1, "", notifyPair)
 			if n := h.state().Prompts - before; n != 1 {
 				t.Errorf("after three more: the TV asked %d times", n)
 			}
@@ -172,10 +172,10 @@ func TestAMessageWithWakeToATVThatForgot(t *testing.T) {
 				t.Errorf("shown: %q", s)
 			}
 			h.sim.Set(to{"pairing": "accept"})
-			if r := h.Beam("pair"); r.Code != 0 {
+			if r := h.Rimokon("pair"); r.Code != 0 {
 				t.Fatalf("pair: %q", r.Err)
 			}
-			h.Beam(cmd, "--wake", "hello").Want(0, "", "")
+			h.Rimokon(cmd, "--wake", "hello").Want(0, "", "")
 			if s := h.shown(); !slices.Equal(s, []string{"hello"}) {
 				t.Errorf("shown once it's paired: %q", s)
 			}

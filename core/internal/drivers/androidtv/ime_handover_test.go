@@ -38,7 +38,7 @@ func TestTypingWaitsForReplacementEditorOnSavedKeyReuse(t *testing.T) {
 	ctx, cancel := context.WithTimeout(bg, 5*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- d.TypeText(ctx, "beam test", false, false) }()
+	go func() { done <- d.TypeText(ctx, "rimokon test", false, false) }()
 	defer func() {
 		cancel()
 		if done != nil {
@@ -71,7 +71,7 @@ func TestTypingWaitsForReplacementEditorOnSavedKeyReuse(t *testing.T) {
 	}
 	done = nil
 	after := sim.State()
-	if len(after.Edits) != 1 || after.Edits[0].FieldCounter != 2 || after.Edits[0].Text != "beam test" || after.Edits[0].ImeCounter != after.IMECounter || after.AppliedEdits != 1 {
+	if len(after.Edits) != 1 || after.Edits[0].FieldCounter != 2 || after.Edits[0].Text != "rimokon test" || after.Edits[0].ImeCounter != after.IMECounter || after.AppliedEdits != 1 {
 		t.Fatalf("wanted one applied edit with the replacement counters: %+v, applied=%d", after.Edits, after.AppliedEdits)
 	}
 	if after.PairRequests != before.PairRequests || after.Paired != before.Paired || after.Connections != before.Connections+1 {
@@ -99,7 +99,7 @@ func TestTypingDoesNotSendWhenAnAnnouncedEditorDisappears(t *testing.T) {
 	ctx, cancel := context.WithTimeout(bg, 6*time.Second)
 	defer cancel()
 	done := make(chan error, 1)
-	go func() { done <- d.TypeText(ctx, "beam test", true, false) }()
+	go func() { done <- d.TypeText(ctx, "rimokon test", true, false) }()
 	defer func() {
 		cancel()
 		if done != nil {
@@ -129,13 +129,13 @@ func TestTypingKeepsLegacyNoEditorFallback(t *testing.T) {
 	sim, d := aTV(t, nil)
 	settleWait = 200 * time.Millisecond
 	started := time.Now()
-	if err := d.TypeText(bg, "beam test", false, false); err != nil {
+	if err := d.TypeText(bg, "rimokon test", false, false); err != nil {
 		t.Fatal(err)
 	}
 	if time.Since(started) < settleWait {
 		t.Fatal("sent before waiting for the receiver's editor")
 	}
-	if st := sim.State(); len(st.Edits) != 1 || st.Edits[0].Text != "beam test" {
+	if st := sim.State(); len(st.Edits) != 1 || st.Edits[0].Text != "rimokon test" {
 		t.Fatalf("want one legacy edit, got %+v", st.Edits)
 	}
 }

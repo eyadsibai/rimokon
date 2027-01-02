@@ -31,7 +31,7 @@ func TestDemoEntryBeforeSettingsAndLogging(t *testing.T) {
 	if err := os.MkdirAll(h.Path("state/rimokon"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("state/rimokon/beam.log", "sentinel log\n", 0600)
+	h.File("state/rimokon/rimokon.log", "sentinel log\n", 0600)
 	for _, args := range [][]string{{"demo", "--help"}, {"help", "demo"}} {
 		r := h.Run("rimokon", args...)
 		if r.Code != 0 || !strings.Contains(r.Out, "Usage: rimokon demo") || !strings.Contains(r.Out, "simulated") || !strings.Contains(r.Out, "sample.mp4") || r.Err != "" {
@@ -42,7 +42,7 @@ func TestDemoEntryBeforeSettingsAndLogging(t *testing.T) {
 	if r := h.Run("rimokon", "--rimokon-demo-child"); r.Code != 1 || !strings.HasPrefix(r.Err, "rimokon: ") || !strings.Contains(r.Err, "demo channel") {
 		t.Fatalf("unauthenticated child entry returned %d and %q", r.Code, r.Err)
 	}
-	if got, err := os.ReadFile(h.Path("state/rimokon/beam.log")); err != nil || string(got) != "sentinel log\n" {
+	if got, err := os.ReadFile(h.Path("state/rimokon/rimokon.log")); err != nil || string(got) != "sentinel log\n" {
 		t.Fatal("demo entry touched live log")
 	}
 
@@ -141,7 +141,7 @@ func TestDemoInstalledCommandTourAndBrowser(t *testing.T) {
 	if err := os.MkdirAll(h.Path("state/rimokon"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("state/rimokon/beam.log", "sentinel log\n", 0600)
+	h.File("state/rimokon/rimokon.log", "sentinel log\n", 0600)
 	h.ForbidTools("ffprobe", "ffmpeg", "yt-dlp", "sonos", "omarchy-shell", "qs", "open", "xdg-open")
 	p := h.Script(`cd "$HOME" && exec rimokon demo`)
 	h.Within(12*time.Second, "demo prompt", func() bool { return strings.Contains(p.Out(), "demo> ") || p.Ended() })
@@ -179,7 +179,7 @@ func TestDemoInstalledCommandTourAndBrowser(t *testing.T) {
 	if got, err := os.ReadFile(h.Path("config/rimokon/keys/den")); err != nil || string(got) != "user-owned\n" {
 		t.Fatal("tour touched a live key")
 	}
-	if got, err := os.ReadFile(h.Path("state/rimokon/beam.log")); err != nil || string(got) != "sentinel log\n" {
+	if got, err := os.ReadFile(h.Path("state/rimokon/rimokon.log")); err != nil || string(got) != "sentinel log\n" {
 		t.Fatal("live log changed")
 	}
 }

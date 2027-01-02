@@ -93,7 +93,7 @@ func TestPresentOnAnLGThatHoldsPlay(t *testing.T) {
 // page is drawn or sent, and no other TV gets one.
 func TestPresentOnAnLGThatsOff(t *testing.T) {
 	f, sim := presentingLG(t, lg.Load{})
-	if r := f.Beam("vol"); r.Code != 0 {
+	if r := f.Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("pair LG simulator: %+v", r)
 	}
 	dir, names, bedroom := filepath.Dir(photoPages(t)[0].path), "living", (*dlnasim.Sim)(nil)
@@ -109,7 +109,7 @@ func TestPresentOnAnLGThatsOff(t *testing.T) {
 		"Screen Off":     "has its picture off, so nothing was shown. To turn it on: rimokon -t living tv screen on",
 	} {
 		must(t, sim.Set(object{"quick_start": true, "power": power}))
-		f.Beam("present", names, dir).Want(1, "", "beam: the living TV "+why+"\n")
+		f.Rimokon("present", names, dir).Want(1, "", "rimokon: the living TV "+why+"\n")
 		if n := loads(sim); n != 0 || bedroom != nil && slices.Contains(bedroom.State().Actions, "SetAVTransportURI") {
 			t.Errorf("%s: a page was sent", power)
 		}
@@ -137,7 +137,7 @@ func TestPresentLeavesAnLGOff(t *testing.T) {
 			t.Run(power+" before "+before, func(t *testing.T) {
 				atOnce(t)
 				f, sim := presentingLG(t, lg.Load{})
-				if r := f.Beam("vol"); r.Code != 0 {
+				if r := f.Rimokon("vol"); r.Code != 0 {
 					t.Fatalf("pair LG simulator: %+v", r)
 				}
 				if before != "the next page" {
@@ -154,7 +154,7 @@ func TestPresentLeavesAnLGOff(t *testing.T) {
 					p.Write("next\n")
 				}
 				r := p.Wait()
-				r.Want(1, r.Out, "beam: the living TV "+why+"\n")
+				r.Want(1, r.Out, "rimokon: the living TV "+why+"\n")
 				if st := sim.State(); loads(sim) != 1 || st.Power != power || len(st.Launches) != 0 || st.DLNA.State != "STOPPED" {
 					t.Errorf("the TV is %q and %s, was given %d pages and asked to open %v", st.Power, st.DLNA.State, loads(sim), st.Launches)
 				}
@@ -167,7 +167,7 @@ func TestPresentLeavesAnLGOff(t *testing.T) {
 // It may not name the page any more. That has gone with the picture then: nobody else has the TV, and the end is no error.
 func TestPresentEndsOnAnLGThatsOffAndNamesNothing(t *testing.T) {
 	f, sim := presentingLG(t, lg.Load{})
-	if r := f.Beam("vol"); r.Code != 0 {
+	if r := f.Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("pair LG simulator: %+v", r)
 	}
 	p := f.Start("present", "living", filepath.Dir(photoPages(t)[0].path))
@@ -188,7 +188,7 @@ func TestPresentGoesOnWithoutTheLGThatsOff(t *testing.T) {
 		t.Skip(contract.TwoSimulators)
 	}
 	f, sim := presentingLG(t, lg.Load{})
-	if r := f.Beam("vol"); r.Code != 0 {
+	if r := f.Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("pair LG simulator: %+v", r)
 	}
 	bedroom, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "bedroom TV"})
@@ -198,15 +198,15 @@ func TestPresentGoesOnWithoutTheLGThatsOff(t *testing.T) {
 	p := f.Start("present", "living,bedroom", filepath.Dir(photoPages(t)[0].path))
 	presentPage(t, f, p, "Page 1/2")
 	must(t, sim.Set(object{"power": "Active Standby"}))
-	f.Beam("present", "next").Want(0, "Page 2/2\n", "")
+	f.Rimokon("present", "next").Want(0, "Page 2/2\n", "")
 	if !strings.Contains(p.Out(), "the living TV is off, so nothing was shown. To turn it on: rimokon -t living on\n") {
 		t.Errorf("said %q", p.Out())
 	}
-	f.Beam("present", "status", "--json").Want(0, `{"page":2,"pages":2,"tvs":["bedroom"]}`+"\n", "")
+	f.Rimokon("present", "status", "--json").Want(0, `{"page":2,"pages":2,"tvs":["bedroom"]}`+"\n", "")
 	if st := sim.State(); loads(sim) != 1 || st.Power != "Active Standby" || st.DLNA.State != "STOPPED" {
 		t.Errorf("the TV that was turned off is %q and %s, and was given %d pages", st.Power, st.DLNA.State, loads(sim))
 	}
-	f.Beam("present", "stop").Want(0, "", "")
+	f.Rimokon("present", "stop").Want(0, "", "")
 	r := p.Wait()
 	r.Want(0, r.Out, "")
 }

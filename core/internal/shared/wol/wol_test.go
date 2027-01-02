@@ -62,12 +62,12 @@ func record(t *testing.T) *recorder {
 	return r
 }
 
-// With BEAM_NO_DISCOVERY (on in every go test), a TV on the network gets no packet: every
+// With RIMOKON_NO_DISCOVERY (on in every go test), a TV on the network gets no packet: every
 // target is past loopback, so nothing is written and Send says why. A TV on loopback still
 // gets its /24 broadcast, which stays on this machine.
 func TestSendSkipsTheNetworkWhenDiscoveryIsOff(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
-	t.Setenv("BEAM_TEST_NO_WOL", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "")
 	r := record(t)
 	if err := Send(t.Context(), "aa:bb:cc:dd:ee:0f", "192.0.2.20"); !errors.Is(err, ErrSuppressed) {
 		t.Fatalf("a TV on the network: %v, want ErrSuppressed", err)
@@ -88,8 +88,8 @@ func TestSendSkipsTheNetworkWhenDiscoveryIsOff(t *testing.T) {
 
 // The last gate before the socket: a TV away from home (#191) gets no packet, whichever way one is asked for.
 func TestSendRefusesARemoteRoute(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
-	t.Setenv("BEAM_TEST_NO_WOL", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "")
 	r := record(t)
 	for _, host := range []string{"192.0.2.20", "den.example"} {
 		t.Setenv(route.Selected, host)
@@ -104,11 +104,11 @@ func TestSendRefusesARemoteRoute(t *testing.T) {
 
 // While nobody is there, only an `on` turns a TV on. Whether it may send a packet is the person's own choice.
 func TestSendWhileNobodyIsThere(t *testing.T) {
-	t.Setenv("BEAM_TEST_NO_WOL", "")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "")
 	t.Cleanup(discover.NobodyThere())
 	const mac, host = "aa:bb:cc:dd:ee:0f", "192.0.2.20"
 	for _, c := range []struct {
-		own   string // BEAM_NO_DISCOVERY
+		own   string // RIMOKON_NO_DISCOVERY
 		ctx   context.Context
 		want  error
 		count int
@@ -117,7 +117,7 @@ func TestSendWhileNobodyIsThere(t *testing.T) {
 		{"0", Asked(t.Context()), nil, 4},
 		{"1", Asked(t.Context()), ErrSuppressed, 0},
 	} {
-		t.Setenv("BEAM_NO_DISCOVERY", c.own)
+		t.Setenv("RIMOKON_NO_DISCOVERY", c.own)
 		r := record(t)
 		if err := Send(c.ctx, mac, host); !errors.Is(err, c.want) || len(r.sent) != c.count {
 			t.Errorf("discovery off %s: %v with %d packets, want %v with %d", c.own, err, len(r.sent), c.want, c.count)
@@ -126,8 +126,8 @@ func TestSendWhileNobodyIsThere(t *testing.T) {
 }
 
 func TestSendWithDiscoveryOn(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
-	t.Setenv("BEAM_TEST_NO_WOL", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "")
 	r := record(t) // the recorder, never a real socket: nothing goes out
 	if err := Send(t.Context(), "aa:bb:cc:dd:ee:0f", "192.0.2.20"); err != nil {
 		t.Fatal(err)

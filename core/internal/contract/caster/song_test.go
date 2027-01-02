@@ -117,7 +117,7 @@ func TestSongOnADLNATV(t *testing.T) {
 				[]string{"Rock & <Roll>", "An artist", "An artist", "The album", "object.item.audioItem.musicTrack", "JPEG_SM"})
 			mediaEqual(t, f.coverRuns(), [][]string{{file, "0:2"}})
 			f.fetchesCover(it.Cover.Address, f.tv.Host())
-			if log := f.daemonLog() + f.beamText(); strings.Contains(log, "An artist") || strings.Contains(log, "Rock") {
+			if log := f.daemonLog() + f.rimokonText(); strings.Contains(log, "An artist") || strings.Contains(log, "Rock") {
 				t.Errorf("the log says what was played: %s", log)
 			}
 		})
@@ -221,7 +221,7 @@ func TestNamesWithControlCharacters(t *testing.T) {
 	}
 
 	// A message may name the file
-	f.beamCast("--audio", f.video("silent\x1b[2J.mp4", nil, mediaInfo(mediaMP4, "h264", ""))).Want(0, "", "")
+	f.rimokonCast("--audio", f.video("silent\x1b[2J.mp4", nil, mediaInfo(mediaMP4, "h264", ""))).Want(0, "", "")
 	f.until(object{"state": "error"})
 	if out := f.cast("status").Out; !strings.HasPrefix(out, "error  (there's no sound in silent[2J.mp4)\n") {
 		t.Errorf("status says %q", out)

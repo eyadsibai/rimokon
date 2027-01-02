@@ -25,26 +25,26 @@ var otherwiseBegun = []struct {
 }{
 	{"it talks with the person, as setup and pairing do: a question, what to do at the TV, what was done with the answer", []string{
 		"internal/caster/speakers_command.go command.asks",
-		"internal/cli/ask.go beam.ask",
-		"internal/cli/library.go beam.libraryAdd",
+		"internal/cli/ask.go rimokon.ask",
+		"internal/cli/library.go rimokon.libraryAdd",
 		"internal/cli/media.go command.somebodyThere",
-		"internal/cli/remote.go beam.remoteSetup",
-		"internal/cli/setup.go beam.cantSave",
-		"internal/cli/setup_names.go beam.askName",
-		"internal/cli/setup_pair.go beam.pairAt",
-		"internal/cli/setup_pair.go beam.pairNew",
-		"internal/cli/setup_tvs.go beam.makeCurrent",
-		"internal/cli/setup_tvs.go beam.offerADB",
-		"internal/cli/setup_tvs.go beam.setUpTV",
-		"internal/cli/setup_tvs.go beam.setUpTVs",
-		"internal/cli/setup_tvs.go beam.withoutShut",
-		"internal/cli/setup_undo.go beam.announceSetupRollback",
-		"internal/cli/setup_undo.go beam.putBack",
+		"internal/cli/remote.go rimokon.remoteSetup",
+		"internal/cli/setup.go rimokon.cantSave",
+		"internal/cli/setup_names.go rimokon.askName",
+		"internal/cli/setup_pair.go rimokon.pairAt",
+		"internal/cli/setup_pair.go rimokon.pairNew",
+		"internal/cli/setup_tvs.go rimokon.makeCurrent",
+		"internal/cli/setup_tvs.go rimokon.offerADB",
+		"internal/cli/setup_tvs.go rimokon.setUpTV",
+		"internal/cli/setup_tvs.go rimokon.setUpTVs",
+		"internal/cli/setup_tvs.go rimokon.withoutShut",
+		"internal/cli/setup_undo.go rimokon.announceSetupRollback",
+		"internal/cli/setup_undo.go rimokon.putBack",
 		"internal/drivers/lg/tv.go TV.awaitRegistration",
 	}},
 	{"what it does now, as that takes a while or asks for a password", []string{
-		"internal/cli/discover.go beam.discoverUntil",
-		"internal/cli/firewall.go beam.sudo",
+		"internal/cli/discover.go rimokon.discoverUntil",
+		"internal/cli/firewall.go rimokon.sudo",
 	}},
 	{"whole lines, which begin with the program's name already", []string{
 		"internal/cli/discover.go search",
@@ -114,9 +114,9 @@ func wellBegun(function string, written []ast.Expr) bool {
 	}
 	first := addedUp(written[0])
 	if format := literal(first[0]); function == "Fprintf" && len(written) > 1 && strings.HasPrefix(format, "%s") {
-		return ofNaming(written[1], "Front") || ofNaming(written[1], "Command") && strings.HasPrefix(format, "%s: ")
+		return ofNaming(written[1], "Front") || ofNaming(written[1], "New") && strings.HasPrefix(format, "%s: ")
 	}
-	return ofNaming(first[0], "Front") || ofNaming(first[0], "Command") && len(first) > 1 && strings.HasPrefix(literal(first[1]), ":")
+	return ofNaming(first[0], "Front") || ofNaming(first[0], "New") && len(first) > 1 && strings.HasPrefix(literal(first[1]), ":")
 }
 
 // partFirst is a part's name before the colon that belongs after the program's name: "rimokon web: ...".
@@ -164,7 +164,7 @@ func messagesOf(path string, src any) (otherwise []place, parts []int, err error
 			case *ast.BinaryExpr:
 				all := addedUp(n)
 				for i, e := range all[1:] {
-					if (ofNaming(all[i], "Command") || ofNaming(all[i], "New")) && partFirst.MatchString(literal(e)) {
+					if ofNaming(all[i], "New") && partFirst.MatchString(literal(e)) {
 						parts = append(parts, lineOf(e))
 					}
 				}
@@ -181,28 +181,28 @@ func messagesOf(path string, src any) (otherwise []place, parts []int, err error
 
 func TestMessagesOf(t *testing.T) {
 	otherwise, parts, err := messagesOf("a.go", `package a
-func (b *beam) well(err error) {
+func (b *rimokon) well(err error) {
 	say(b.stderr, err)
 	fmt.Fprintln(b.stderr, naming.Front("living", "pipe")+err.Error())
 	fmt.Fprintf(os.Stderr, "%serror: %v\n", naming.Front("web"), err)
-	fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), err)
-	fmt.Fprintln(b.stderr, naming.Command()+": see "+naming.Command()+" help")
+	fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
+	fmt.Fprintln(b.stderr, naming.New+": see "+naming.New+" help")
 	fmt.Fprintln(b.stderr)
 	fmt.Fprintln(b.stdout, "12")
 }
-func (b *beam) otherwise(err error) {
+func (b *rimokon) otherwise(err error) {
 	fmt.Fprintln(b.stderr, err)
 	fmt.Fprintf(b.stderr, "%v: %v\n", "web", err)
-	fmt.Fprintf(tv.stderr(), "%s %v\n", naming.Command(), err)
+	fmt.Fprintf(tv.stderr(), "%s %v\n", naming.New, err)
 	io.WriteString(os.Stderr, "warning: late\n")
 	c.stderr.Write([]byte("late\n"))
 }
 func parts() {
-	fmt.Fprintln(b.stderr, naming.Command()+" web: late")
-	s.WarnOnInvalidConfig(w, naming.Command()+" pipe: ")
+	fmt.Fprintln(b.stderr, naming.New+" web: late")
+	s.WarnOnInvalidConfig(w, naming.New+" pipe: ")
 	say(w, "rimokon mcp: late")
 }`)
-	wantOtherwise := []place{{12, "beam.otherwise"}, {13, "beam.otherwise"}, {14, "beam.otherwise"}, {15, "beam.otherwise"}, {16, "beam.otherwise"}, {19, "parts"}}
+	wantOtherwise := []place{{12, "rimokon.otherwise"}, {13, "rimokon.otherwise"}, {14, "rimokon.otherwise"}, {15, "rimokon.otherwise"}, {16, "rimokon.otherwise"}, {19, "parts"}}
 	wantParts := []int{19, 20, 21}
 	if err != nil || !slices.Equal(otherwise, wantOtherwise) || !slices.Equal(parts, wantParts) {
 		t.Errorf("%v and %v, %v, want %v and %v", otherwise, parts, err, wantOtherwise, wantParts)

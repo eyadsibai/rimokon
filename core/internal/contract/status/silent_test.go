@@ -21,8 +21,8 @@ func TestASamsungThatSaysNothing(t *testing.T) {
 	})
 	f.host = f.sim.Host()
 	f.at(f.host)
-	must(t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
-	f.File("config/beam/keys/living.samsung-token", "11112222", 0o600)
+	must(t, os.MkdirAll(f.Path("config/rimokon/keys"), 0o700))
+	f.File("config/rimokon/keys/living.samsung-token", "11112222", 0o600)
 	if n, _ := f.run(0, "apps", "--json"); n != 1 {
 		t.Errorf("the first look: the TV asked %d times", n)
 	}
@@ -44,7 +44,7 @@ func TestASamsungThatSaysNothing(t *testing.T) {
 		t.Errorf("once it has been off: the TV asked %d times", n)
 	}
 	f.run(0, "forget", "living")
-	if left, _ := os.ReadDir(f.Path("config/beam/keys")); len(left) != 0 {
+	if left, _ := os.ReadDir(f.Path("config/rimokon/keys")); len(left) != 0 {
 		t.Errorf("left once it's forgotten: %v", left)
 	}
 }

@@ -16,8 +16,8 @@ func TestSearchMigrationEmbeddedNewlineStaysOneEntry(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("PATH", home)
-	t.Setenv("BEAM_DEBUG", "")
-	t.Setenv("BEAM_LOG_DEBUG", "")
+	t.Setenv("RIMOKON_DEBUG", "")
+	t.Setenv("RIMOKON_LOG_DEBUG", "")
 	script := "#!/bin/sh\n" +
 		"while IFS= read -r line; do printf '%s\\n' \"$line\"; done > \"$HOME/seen\"\n" +
 		"printf '%s\\n' '{\"entries\": []}'\n"

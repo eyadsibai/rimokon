@@ -57,7 +57,7 @@ func TestChromecastYouTubeFromStdin(t *testing.T) {
 	stdinFrom(t, "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42\nhttps://youtu.be/aaaaaaaaaaa\n")
 	var out, errOut bytes.Buffer
 	var did []string
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: ytDriver{did: &did}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: ytDriver{did: &did}}
 	if code := c.youtube(context.Background(), []string{"--stdin"}); code != 0 || strings.Join(did, ",") != "play https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42" {
 		t.Errorf("exit %d, %q, did %v", code, errOut.String(), did)
 	}
@@ -82,7 +82,7 @@ func stdinFrom(t *testing.T, data string) {
 func runYT(t *testing.T, d ytDriver, f func(c *command) int) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, drv: d}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, drv: d}
 	code = f(c)
 	return code, out.String(), errOut.String()
 }
@@ -275,7 +275,7 @@ func (u unreachable) Connect(context.Context, device.PairMode) (device.Session, 
 	return nil, device.Errorf(device.ErrNoAnswer, "no answer")
 }
 
-// Ctrl-C wins when it comes together with the search's end, or the connection's failure: beam
+// Ctrl-C wins when it comes together with the search's end, or the connection's failure: rimokon
 // ends by it. (Run many times: which of two that are ready select takes is chance.)
 func TestYoutubeSearchInterruptedAtTheSameTime(t *testing.T) {
 	for name, drv := range map[string]device.Driver{
@@ -283,7 +283,7 @@ func TestYoutubeSearchInterruptedAtTheSameTime(t *testing.T) {
 	} {
 		for range 40 {
 			var out, errOut bytes.Buffer
-			c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "lg", drv: drv}
+			c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "lg", drv: drv}
 			if code := c.searchOnTV(context.Background(), "rain"); code != 130 || c.endBy != syscall.SIGINT || out.Len() != 0 {
 				t.Fatalf("%s: exit %d, to end by %v; %q %q", name, code, c.endBy, out.String(), errOut.String())
 			}
@@ -295,7 +295,7 @@ func TestYoutubeSearchInterruptedAtTheSameTime(t *testing.T) {
 func TestYoutubeSearchInterruptedBeforeIt(t *testing.T) {
 	var did []string
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "lg"}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "lg"}
 	ctx, catching := untilSignal(context.Background())
 	t.Cleanup(catching.stop)
 	catching.ch <- os.Interrupt

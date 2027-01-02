@@ -43,7 +43,7 @@ func TestVideos_LinksAndFolders(t *testing.T) {
 	must(t, os.Symlink(h.Path("Elsewhere", "subs"), h.Path("Videos", "linked.en.srt"))) // a link to a file is
 	video(t, h, "Videos/in..srt", 1, 0)                                                 // in.<anything>.srt, nothing between the dots too
 	home := h.Dir
-	h.Beam("videos").Want(0, `[
+	h.Rimokon("videos").Want(0, `[
   {
     "mtime": 5000,
     "size": 1,
@@ -87,7 +87,7 @@ func TestVideos_LinksAndFolders(t *testing.T) {
 ]
 `, "")
 	// A folder given with a slash at its end, or two, is written without
-	h.With("BEAM_VIDEO_DIRS="+home+"/Videos//").Beam("videos").WantMatch(0,
+	h.With("RIMOKON_VIDEO_DIRS="+home+"/Videos//").Rimokon("videos").WantMatch(0,
 		`\[\n  \{\n    "mtime": 5000,\n    "size": 1,\n    "subtitles": true,\n    "path": "`+home+`/Videos//in.mkv",\n`+
 			`    "name": "in.mkv",\n    "folder": "~/Videos"\n  \},\n(?s:.*)`, "")
 }
@@ -98,7 +98,7 @@ func TestVideos_ThreeFoldersDownAtMost(t *testing.T) {
 	h := contract.New(t)
 	video(t, h, "Downloads/a/b/c/in.mkv", 2000, 1)
 	video(t, h, "Downloads/a/b/c/d/deep.mkv", 3000, 1)
-	h.Beam("videos").Want(0, `[
+	h.Rimokon("videos").Want(0, `[
   {
     "mtime": 2000,
     "size": 1,
@@ -122,7 +122,7 @@ func TestVideos_AFolderItCantRead(t *testing.T) {
 	video(t, h, "Videos/y.mkv", 1000, 1)
 	must(t, os.Chmod(h.Path("Videos", "shut"), 0))
 	t.Cleanup(func() { os.Chmod(h.Path("Videos", "shut"), 0o700) })
-	h.Beam("videos").Want(0, `[
+	h.Rimokon("videos").Want(0, `[
   {
     "mtime": 1000,
     "size": 1,
@@ -141,7 +141,7 @@ func TestVideos_NamesThatNeedEscaping(t *testing.T) {
 	h := contract.New(t)
 	name := "a \"b\" \\ c\td\x7fé ☔.mkv"
 	video(t, h, "Videos/"+name, 1000, 1)
-	h.Beam("videos").Want(0, `[
+	h.Rimokon("videos").Want(0, `[
   {
     "mtime": 1000,
     "size": 1,

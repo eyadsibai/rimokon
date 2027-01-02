@@ -23,7 +23,7 @@ func TestMacApp(t *testing.T) {
 	h := macFake(t)
 	h.File("waiting", youtube.Waiting+"\n", 0o600)
 	h.File("kinds", read(t, "core", "internal", "cli", "testdata", "kinds", "abilities.jsonl"), 0o600) // what each kind of TV can do
-	macAppTests(t, h, contract.Repo("macos", "Sources", "Beam"))
+	macAppTests(t, h, contract.Repo("macos", "Sources", "Rimokon"))
 	p := h.Program("app-tests")
 	h.Within(6*time.Minute, "the Mac app's tests", p.Ended) // one that fails waits ten seconds, and the others still have to run
 	if r := p.Wait(); r.Code != 0 {
@@ -31,7 +31,7 @@ func TestMacApp(t *testing.T) {
 	}
 }
 
-// macAppTests builds the tests with the app's sources, all but BeamApp.swift, which has its @main.
+// macAppTests builds the tests with the app's sources, all but RimokonApp.swift, which has its @main.
 func macAppTests(t *testing.T, h *contract.Home, sources string) {
 	t.Helper()
 	files, err := filepath.Glob(filepath.Join(sources, "*.swift"))
@@ -44,7 +44,7 @@ func macAppTests(t *testing.T, h *contract.Home, sources string) {
 	}
 	args := append([]string{"-parse-as-library", "-o", h.Path("bin", "app-tests")}, tests...)
 	for _, file := range files {
-		if filepath.Base(file) != "BeamApp.swift" {
+		if filepath.Base(file) != "RimokonApp.swift" {
 			args = append(args, file)
 		}
 	}

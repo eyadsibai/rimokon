@@ -1,5 +1,5 @@
 // How the app reads the caster's own lines (core/internal/caster/testdata/watch-lines.jsonl, which a
-// Go test keeps as the caster writes them). Built with Sources/Beam/CastState.swift alone, by
+// Go test keeps as the caster writes them). Built with Sources/Rimokon/CastState.swift alone, by
 // macos/test-shell.sh; it needs nothing of macOS.
 import Foundation
 

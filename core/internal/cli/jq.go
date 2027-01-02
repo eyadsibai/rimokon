@@ -10,7 +10,7 @@ import (
 )
 
 // jqDump is v as `jq` prints it: two-space indents, one value or key a line, non-ASCII
-// as it is, control characters escaped. beam status --json was made with jq, and its
+// as it is, control characters escaped. rimokon status --json was made with jq, and its
 // readers (the bar, the Mac app, the web remote) get the same bytes from Go. v is made of
 // *py.Object, []any, string, py.Number, int, bool and nil.
 func jqDump(v any) string {

@@ -49,7 +49,7 @@ func newCallDesk(t *testing.T, calls string, o lg.Options) *callDesk {
 	})
 	d.tvs = "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + d.lg.Host() + "'\n"
 	d.calls(calls)
-	d.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	d.Rimokon("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	d.lg.Set(map[string]any{"clear": true, "app": "netflix"})
 	d.film("playing", "_1")
 	d.listen()
@@ -203,8 +203,8 @@ func TestCall_SomebodysPlayWins(t *testing.T) {
 func TestCall_SomebodysPauseWins(t *testing.T) {
 	for name, pauses := range map[string]func(*callDesk){
 		"the media keys": func(d *callDesk) { d.press("Pause", "") },
-		"a terminal":     func(d *callDesk) { d.Beam("pause").Want(0, "", "") },
-		"a terminal, with media keys for a TV of their own": func(d *callDesk) { d.Beam("pause").Want(0, "", "") },
+		"a terminal":     func(d *callDesk) { d.Rimokon("pause").Want(0, "", "") },
+		"a terminal, with media keys for a TV of their own": func(d *callDesk) { d.Rimokon("pause").Want(0, "", "") },
 		"another remote": func(d *callDesk) {
 			p := d.Start("pipe")
 			p.Write("key PAUSE\n")
@@ -319,7 +319,7 @@ func TestCall_ATVWithDLNA(t *testing.T) {
 	d.tvs = "default = 'living'\n[tv.living]\nkind = 'dlna'\nhost = '" + tv.Host() + "'\n"
 	d.calls(callsOn)
 	d.listen()
-	d.Home = d.With("DLNA_PORT=0")
+	d.Home = d.With("RIMOKON_DLNA_PORT=0")
 	sends := func(video string) {
 		tv.Do("SetAVTransportURI", "<CurrentURI>http://192.0.2.60:8080/"+video+"</CurrentURI>")
 		tv.Do("Play", "")
@@ -359,7 +359,7 @@ func TestCall_ATVWithDLNA(t *testing.T) {
 // An Android TV says it with network debugging: of the app that plays, in the same way.
 func TestCall_AnAndroidTV(t *testing.T) {
 	d := &callDesk{desk: newDesk(t, showing(netflix))}
-	settings, err := os.ReadFile(d.Path("config/beam/config.toml"))
+	settings, err := os.ReadFile(d.Path("config/rimokon/config.toml"))
 	must(t, err)
 	d.tvs = string(settings) + "adb = true\n"
 	d.calls(callsOn)

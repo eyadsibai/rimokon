@@ -109,12 +109,12 @@ func TestExplainRoutesLikeExecution(t *testing.T) {
 		{"TV volume bypasses link", setup("speaker = 'arc'\n"), "tv", "bedroom", "default", "configured", []string{"tv", "vol", "27"}, nil, 0},
 		{"unlinked default", setup(""), "tv", "bedroom", "default", "configured", []string{"vol", "27"}, nil, 0},
 		{"first configured TV", strings.TrimPrefix(setup(""), "default = 'bedroom'\n"), "tv", "bedroom", "first", "configured", []string{"vol", "27"}, nil, 0},
-		{"config host override", setup("") + "[environment]\nRIMOKON_LG_HOST = " + contract.TOMLString(host) + "\n", "tv", "bedroom", "exact", "LGTV_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"LGTV_HOST=127.250.250.252"}, 0},
+		{"config host override", setup("") + "[environment]\nRIMOKON_LG_HOST = " + contract.TOMLString(host) + "\n", "tv", "bedroom", "exact", "RIMOKON_LG_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"RIMOKON_LG_HOST=127.250.250.252"}, 0},
 		{"explicit speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "arc", "vol", "27"}, nil, 0},
-		{"environment speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"vol", "27"}, []string{"BEAM_SPEAKER=arc"}, 0},
-		{"empty flag falls back to speaker environment", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "", "vol", "27"}, []string{"BEAM_SPEAKER=arc"}, 0},
-		{"empty flag falls back to TV environment", setup(""), "tv", "bedroom", "exact", "configured", []string{"-t", "", "vol", "27"}, []string{"BEAM_TV=bedroom"}, 0},
-		{"host override", setup(""), "tv", "bedroom", "exact", "LGTV_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"LGTV_HOST=" + host}, 0},
+		{"environment speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"vol", "27"}, []string{"RIMOKON_SPEAKER=arc"}, 0},
+		{"empty flag falls back to speaker environment", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "", "vol", "27"}, []string{"RIMOKON_SPEAKER=arc"}, 0},
+		{"empty flag falls back to TV environment", setup(""), "tv", "bedroom", "exact", "configured", []string{"-t", "", "vol", "27"}, []string{"RIMOKON_TV=bedroom"}, 0},
+		{"host override", setup(""), "tv", "bedroom", "exact", "RIMOKON_LG_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"RIMOKON_LG_HOST=" + host}, 0},
 		{"ambiguous TV", setup(""), "", "", "", "", []string{"-t", "bed", "vol", "27"}, nil, 2},
 		{"removed TV", setup(""), "", "", "", "", []string{"-t", "removed", "vol", "27"}, nil, 2},
 		{"standalone default", fmt.Sprintf("[speaker.arc]\nkind='sonos'\nhost=%q\n", host), "speaker", "arc", "first_speaker", "configured", []string{"vol", "27"}, nil, 0},
@@ -134,7 +134,7 @@ func TestExplainRoutesLikeExecution(t *testing.T) {
 			h.ForbidTools("cast", "ffmpeg", "ffprobe", "cec-client", "adb", "ssh", "curl", "wget", "omarchy-shell")
 			beforeTV, beforeSp := tvState(), spState()
 			files := explainFiles(t, h)
-			plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, tc.args...)...), tc.code)
+			plan := readExplain(t, h.Rimokon(append([]string{"explain", "--json"}, tc.args...)...), tc.code)
 			if !reflect.DeepEqual(beforeTV, tvState()) || !reflect.DeepEqual(beforeSp, spState()) {
 				t.Fatal("explain contacted or changed a simulator")
 			}
@@ -143,7 +143,7 @@ func TestExplainRoutesLikeExecution(t *testing.T) {
 			}
 			if tc.code == 0 {
 				want := explainTarget{Role: tc.role, Name: tc.target, Selection: tc.selection, AddressSource: tc.address, Capability: "supported"}
-				if tc.address == "LGTV_HOST" {
+				if tc.address == "RIMOKON_LG_HOST" {
 					want.SelectedName = "bedguest"
 				}
 				if tc.role == "tv" {
@@ -165,7 +165,7 @@ func TestExplainRoutesLikeExecution(t *testing.T) {
 				t.Fatalf("missing refusal: %+v", plan)
 			}
 			// Run the same ordinary command and inspect the actual effects.
-			r := h.Beam(tc.args...)
+			r := h.Rimokon(tc.args...)
 			if r.Code != tc.code {
 				t.Fatalf("actual command exit %d: %s %s", r.Code, r.Out, r.Err)
 			}
@@ -198,7 +198,7 @@ func TestExplainRedactsArgumentsAndNeverWrites(t *testing.T) {
 		{"-t", secret, "vol", "20"},
 		{secret},
 	} {
-		r := h.Beam(append([]string{"explain", "--json"}, args...)...)
+		r := h.Rimokon(append([]string{"explain", "--json"}, args...)...)
 		if strings.Contains(r.Out+r.Err, secret) {
 			t.Fatal("explain leaked command argument")
 		}
@@ -215,43 +215,43 @@ func TestExplainIncompleteAndRefusal(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ForbidTools("cast", "ffmpeg", "ffprobe", "cec-client", "adb", "ssh", "curl", "wget", "omarchy-shell", "avahi-resolve")
-	noTV := readExplain(t, h.Beam("explain", "--json", "vol", "20"), 0)
+	noTV := readExplain(t, h.Rimokon("explain", "--json", "vol", "20"), 0)
 	if noTV.Complete || len(noTV.Targets) != 1 || noTV.Targets[0].AddressSource != "unconfigured" {
 		t.Fatalf("unknown TV: %+v", noTV)
 	}
 	h.ConfigTOML("[tv.living]\nhost = '127.0.0.9'\n")
 	saveLGKeys(t, h, "living")
-	noKind := readExplain(t, h.Beam("explain", "--json", "vol", "20"), 0)
+	noKind := readExplain(t, h.Rimokon("explain", "--json", "vol", "20"), 0)
 	if !noKind.Complete || len(noKind.Targets) != 1 || noKind.Targets[0].Name != "living" || noKind.Targets[0].AddressSource != "configured" {
 		t.Errorf("a TV with an address and no kind isn't the LG at it: %+v", noKind)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n")
-	refusal := readExplain(t, h.Beam("explain", "--json", "app", "netflix"), 2)
+	refusal := readExplain(t, h.Rimokon("explain", "--json", "app", "netflix"), 2)
 	if refusal.Complete || len(refusal.Targets) != 1 || refusal.Targets[0].Capability != "unsupported" {
 		t.Fatalf("unsupported app: %+v", refusal)
 	}
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\nspeaker = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n")
-	status := readExplain(t, h.Beam("explain", "--json", "status", "--json"), 0)
+	status := readExplain(t, h.Rimokon("explain", "--json", "status", "--json"), 0)
 	if len(status.Targets) != 2 || status.Targets[0].Role != "tv" || status.Targets[1].Role != "speaker" {
 		t.Errorf("status routes: %+v", status)
 	}
 	h.ConfigTOML("[speaker.arc]\nkind = 'sonos'\nhost = '::1'\n")
-	normalized := readExplain(t, h.Beam("explain", "--json", "-s", "sonos:0:0:0:0:0:0:0:1", "vol", "20"), 0)
+	normalized := readExplain(t, h.Rimokon("explain", "--json", "-s", "sonos:0:0:0:0:0:0:0:1", "vol", "20"), 0)
 	if len(normalized.Targets) != 1 || normalized.Targets[0].Selection != "address" || normalized.Targets[0].Name != "arc" {
 		t.Errorf("normalized address: %+v", normalized)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n")
-	devmode := readExplain(t, h.Beam("explain", "--json", "devmode", "status"), 2)
+	devmode := readExplain(t, h.Rimokon("explain", "--json", "devmode", "status"), 2)
 	if devmode.Complete || len(devmode.Targets) != 1 || devmode.Targets[0].Capability != "unsupported" {
 		t.Errorf("non-LG Developer Mode: %+v", devmode)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.10'\n")
-	renew := readExplain(t, h.Beam("explain", "--json", "devmode", "renew"), 0)
+	renew := readExplain(t, h.Rimokon("explain", "--json", "devmode", "renew"), 0)
 	if renew.Complete {
 		t.Errorf("global renewal is incomplete until saved sessions are checked: %+v", renew)
 	}
 	h.ConfigTOML("[environment]\nFIXTURE_PASSWORD_NOT_FOR_OUTPUT = [")
-	bad := h.Beam("explain", "--json", "vol", "20")
+	bad := h.Rimokon("explain", "--json", "vol", "20")
 	readExplain(t, bad, 2)
 	if strings.Contains(bad.Out+bad.Err, "FIXTURE_PASSWORD_NOT_FOR_OUTPUT") {
 		t.Fatal("malformed settings leaked a key")
@@ -273,13 +273,13 @@ func TestExplainSelectorGrammar(t *testing.T) {
 		{[]string{"bed", "explain", "--json", "vol", "20"}, "bedroom", "prefix"},
 		{[]string{"bed", "explain", "--json", "-t", "office", "vol", "20"}, "office", "exact"},
 	} {
-		plan := readExplain(t, h.Beam(tc.args...), 0)
+		plan := readExplain(t, h.Rimokon(tc.args...), 0)
 		if len(plan.Targets) != 1 || plan.Targets[0].Name != tc.name || plan.Targets[0].Selection != tc.why {
 			t.Errorf("%q selected %+v, want %s/%s", tc.args, plan.Targets, tc.name, tc.why)
 		}
 	}
 	for _, args := range [][]string{{"explain", "--json", "-t", "removed", "menu"}, {"explain", "--json", "tv", "fixture-unknown-secret"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		plan := readExplain(t, r, 2)
 		if plan.Complete || plan.Error == "" || strings.Contains(r.Out+r.Err, "fixture-unknown-secret") {
 			t.Errorf("invalid route output: %+v", plan)
@@ -292,7 +292,7 @@ func TestExplainSelectorGrammar(t *testing.T) {
 	// point without writing a log or disclosing their contents.
 	h.ConfigTOML("[tv.bedroom\n")
 	files = explainFiles(t, h)
-	readExplain(t, h.Beam("bed", "explain", "--json", "vol", "20"), 2)
+	readExplain(t, h.Rimokon("bed", "explain", "--json", "vol", "20"), 2)
 	if !reflect.DeepEqual(files, explainFiles(t, h)) {
 		t.Fatal("failed positional explain wrote files")
 	}
@@ -302,11 +302,11 @@ func TestExplainDoesNotExposeLearnedRecordFields(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n")
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
 	const secret = "fixturesecretvalue"
-	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
+	h.File("state/rimokon/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
 	for _, args := range [][]string{{"vol", "20"}, {"-s", "arc", "vol", "20"}} {
-		r := h.Beam(append([]string{"explain", "--json"}, args...)...)
+		r := h.Rimokon(append([]string{"explain", "--json"}, args...)...)
 		plan := readExplain(t, r, 0)
 		if plan.Complete || len(plan.Targets) != 1 || plan.Targets[0].Name != "" {
 			t.Errorf("unexpected complete learned-record plan: %+v", plan)
@@ -317,8 +317,8 @@ func TestExplainDoesNotExposeLearnedRecordFields(t *testing.T) {
 	}
 
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\nspeaker = 'arc'\n")
-	h.File("state/beam/learned", "RIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
-	status := readExplain(t, h.Beam("explain", "--json", "status", "--json"), 0)
+	h.File("state/rimokon/learned", "RIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
+	status := readExplain(t, h.Rimokon("explain", "--json", "status", "--json"), 0)
 	if status.Complete || len(status.Targets) != 2 || status.Targets[1].Name != "" {
 		t.Errorf("status should have an incomplete speaker name: %+v", status)
 	}
@@ -328,10 +328,10 @@ func TestExplainLearnedFieldCannotMisnameAnotherRoom(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.office]\nkind = 'lg'\nhost = '127.0.0.10'\n[speaker.desk]\nkind = 'sonos'\nhost = '127.0.0.10'\n")
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name=office'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name=desk'\n", 0o600)
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", "RIMOKON_TV_living='lg 127.0.0.9 name=office'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name=desk'\n", 0o600)
 	for _, args := range [][]string{{"vol", "20"}, {"-s", "arc", "vol", "20"}} {
-		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, args...)...), 0)
+		plan := readExplain(t, h.Rimokon(append([]string{"explain", "--json"}, args...)...), 0)
 		if plan.Complete || len(plan.Targets) != 1 || plan.Targets[0].Name != "" {
 			t.Errorf("learned field misnamed a room: %+v", plan)
 		}
@@ -341,11 +341,11 @@ func TestExplainLearnedFieldCannotMisnameAnotherRoom(t *testing.T) {
 func TestExplainStandaloneStatusWithoutHost(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[speaker.arc]\nkind='sonos'\n")
-	p := readExplain(t, h.Beam("explain", "--json", "status", "--json"), 0)
+	p := readExplain(t, h.Rimokon("explain", "--json", "status", "--json"), 0)
 	if p.Complete || len(p.Targets) != 1 || p.Targets[0].Role != "speaker" || p.Targets[0].Name != "arc" || p.Targets[0].AddressSource != "unconfigured" {
 		t.Errorf("speaker-only status plan: %+v", p)
 	}
-	if r := h.Beam("status", "--json"); r.Code != 0 {
+	if r := h.Rimokon("status", "--json"); r.Code != 0 {
 		t.Fatalf("actual status exit %d", r.Code)
 	}
 }
@@ -357,7 +357,7 @@ func TestExplainAlertIsExactIncompleteAndPrivate(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n[tv.box]\nkind = 'androidtv'\nhost = '127.0.0.10'\n")
 	before := explainFiles(t, h)
 	const private = "SYNTHETIC_PRIVATE_ALERT"
-	r := h.Beam("explain", "--json", "-t", "living", "alert", "--for", "30s", private)
+	r := h.Rimokon("explain", "--json", "-t", "living", "alert", "--for", "30s", private)
 	plan := readExplain(t, r, 0)
 	if plan.Command != "alert" || plan.Complete || len(plan.Targets) != 1 || plan.Targets[0].Name != "living" ||
 		plan.Targets[0].Capability != "supported" || plan.Targets[0].Selection != "exact" {
@@ -370,34 +370,34 @@ func TestExplainAlertIsExactIncompleteAndPrivate(t *testing.T) {
 		{"-t", "liv", "alert", private}, {"-t", "=", "alert", private},
 		{"alert", "--stdin"}, {"liv", "alert", private},
 	} {
-		refusal := readExplain(t, h.Beam(append([]string{"explain", "--json"}, args...)...), 2)
+		refusal := readExplain(t, h.Rimokon(append([]string{"explain", "--json"}, args...)...), 2)
 		if refusal.Complete || len(refusal.Targets) != 0 || refusal.Error == "" {
 			t.Errorf("inexact alert: %+v", refusal)
 		}
 	}
 	for _, cmd := range []string{"alert", "notify"} {
 		const note = "--wake may turn the TV on"
-		if p := readExplain(t, h.Beam("explain", "--json", "-t", "living", cmd, "--wake", private), 0); !slices.Contains(p.Notes, note) {
+		if p := readExplain(t, h.Rimokon("explain", "--json", "-t", "living", cmd, "--wake", private), 0); !slices.Contains(p.Notes, note) {
 			t.Errorf("%s --wake isn't in the plan: %q", cmd, p.Notes)
 		}
-		if p := readExplain(t, h.Beam("explain", "--json", "-t", "living", cmd, "--", "--wake"), 0); slices.Contains(p.Notes, note) {
+		if p := readExplain(t, h.Rimokon("explain", "--json", "-t", "living", cmd, "--", "--wake"), 0); slices.Contains(p.Notes, note) {
 			t.Errorf("%s: a message is in the plan as the option: %q", cmd, p.Notes)
 		}
 	}
-	conflict := readExplain(t, h.Beam("-t", "living", "box", "explain", "--json", "alert", private), 2)
+	conflict := readExplain(t, h.Rimokon("-t", "living", "box", "explain", "--json", "alert", private), 2)
 	if conflict.Complete || len(conflict.Targets) != 0 || conflict.Error == "" {
 		t.Errorf("conflicting alert selectors: %+v", conflict)
 	}
-	implicit := readExplain(t, h.With("BEAM_TV=living").Beam("explain", "--json", "alert", "--stdin"), 2)
+	implicit := readExplain(t, h.With("RIMOKON_TV=living").Rimokon("explain", "--json", "alert", "--stdin"), 2)
 	if implicit.Complete || len(implicit.Targets) != 0 || implicit.Error == "" {
 		t.Errorf("implicit stdin alert: %+v", implicit)
 	}
 	// A saved speaker or a host override cannot route an alert to another device.
-	refusal := readExplain(t, h.With("LGTV_HOST=127.0.0.10").Beam("explain", "--json", "alert", private), 1)
+	refusal := readExplain(t, h.With("RIMOKON_LG_HOST=127.0.0.10").Rimokon("explain", "--json", "alert", private), 1)
 	if refusal.Complete || refusal.Error == "" {
 		t.Error("a conflicting host was not refused")
 	}
-	unsupported := readExplain(t, h.Beam("explain", "--json", "-t", "box", "alert", private), 2)
+	unsupported := readExplain(t, h.Rimokon("explain", "--json", "-t", "box", "alert", private), 2)
 	if unsupported.Complete || len(unsupported.Targets) != 1 || unsupported.Targets[0].Capability != "unsupported" {
 		t.Errorf("unsupported alert: %+v", unsupported)
 	}
@@ -434,12 +434,12 @@ func TestExplainRefusesWithTheCommandsExitCode(t *testing.T) {
 			{"close", "netflix"}, {"devmode", "status"}, {"remote"}, {"pair"}, {"play"}, {"ff"}, {"off"},
 			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}, {"voice"}, {"tv", "voice"}} {
 			args := append([]string{"-t", kind}, words...)
-			plan := h.Beam(append([]string{"explain"}, args...)...)
+			plan := h.Rimokon(append([]string{"explain"}, args...)...)
 			if plan.Code == 0 { // the command would ask the TV
 				continue
 			}
 			refused++
-			if r := h.Beam(args...); r.Code != plan.Code {
+			if r := h.Rimokon(args...); r.Code != plan.Code {
 				t.Errorf("%q: exit %d (%q), and explain's is %d (%q)", args, r.Code, r.Err, plan.Code, plan.Out)
 			}
 		}
@@ -455,17 +455,17 @@ func TestExplainAPrivateMessagesTV(t *testing.T) {
 	h := orderHome(t, orderTVs, nil)
 	refused := func(h *contract.Home, explain, command []string) {
 		t.Helper()
-		plan := readExplain(t, h.Beam(explain...), 2)
+		plan := readExplain(t, h.Rimokon(explain...), 2)
 		if plan.Error != "notify --stdin needs an explicit, exact TV name (-t NAME)" {
 			t.Errorf("%q: %+v", explain, plan)
 		}
-		h.Beam(command...).Want(2, "", "beam: notify --stdin needs an explicit, exact TV name (-t NAME)\n")
+		h.Rimokon(command...).Want(2, "", "rimokon: notify --stdin needs an explicit, exact TV name (-t NAME)\n")
 	}
 	private := []string{"notify", "--stdin"}
 	with := func(before []string, after ...string) []string { return append(append(before, after...), private...) }
 	refused(h, with(nil, "explain", "--json"), private)
 	refused(h, with(nil, "explain", "--json", "tv"), with(nil, "tv"))
-	refused(h.With("BEAM_TV=bedroom"), with(nil, "explain", "--json"), private)
+	refused(h.With("RIMOKON_TV=bedroom"), with(nil, "explain", "--json"), private)
 	refused(h, with(nil, "explain", "--json", "-t", "bed"), with(nil, "-t", "bed"))
 	refused(h, with(nil, "-t", "bed", "explain", "--json"), with(nil, "-t", "bed"))
 	refused(h, with(nil, "explain", "--json", "bed"), with(nil, "bed"))
@@ -474,7 +474,7 @@ func TestExplainAPrivateMessagesTV(t *testing.T) {
 	for _, explain := range [][]string{with(nil, "explain", "--json", "-t", "bedroom"), with(nil, "-t", "bedroom", "explain", "--json"),
 		with(nil, "-t", "=bedroom", "explain", "--json"), with(nil, "explain", "--json", "bedroom"), with(nil, "bedroom", "explain", "--json"),
 		{"explain", "--json", "notify", "--", "--stdin"}} {
-		plan := readExplain(t, h.Beam(explain...), 0)
+		plan := readExplain(t, h.Rimokon(explain...), 0)
 		if len(plan.Targets) != 1 || plan.Targets[0].Name != "bedroom" {
 			t.Errorf("%q: %+v", explain, plan)
 		}

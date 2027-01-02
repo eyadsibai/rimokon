@@ -29,7 +29,7 @@ func TestMenuRequiresReadableTOMLWhenPresent(t *testing.T) {
 				}
 			}
 			for _, action := range []string{"print", "install", "remove"} {
-				code, out, errs, _ := runBeam(t, "menu", action)
+				code, out, errs, _ := runRimokon(t, "menu", action)
 				if code != tc.code || out != "" || !strings.Contains(errs, tc.want) {
 					t.Errorf("menu %s: exit %d, stdout %q, stderr %q; want exit %d and %q", action, code, out, errs, tc.code, tc.want)
 				}
@@ -44,9 +44,9 @@ func TestMenuRequiresReadableTOMLWhenPresent(t *testing.T) {
 func TestCantSaveOmitsEmptyInstructions(t *testing.T) {
 	sandbox(t, "")
 	var stderr strings.Builder
-	b := &beam{stderr: &stderr}
+	b := &rimokon{stderr: &stderr}
 	err := config.Unsafe{Path: config.ConfigFile(), Why: "cannot safely edit"}
-	if returned := b.cantSave(err, "BEAM_TV_box='androidtv 192.0.2.1 api_port=bogus'"); returned == nil {
+	if returned := b.cantSave(err, "RIMOKON_TV_box='androidtv 192.0.2.1 api_port=bogus'"); returned == nil {
 		t.Fatal("expected an error")
 	}
 	if got := stderr.String(); !strings.Contains(got, err.Error()) || strings.Contains(got, "Add this") {

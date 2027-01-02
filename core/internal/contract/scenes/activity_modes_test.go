@@ -24,12 +24,12 @@ func modeRoom(t *testing.T) (*contract.Home, *sonos.Sim, func(code int, args ...
 	must(t, err)
 	t.Cleanup(func() { spk.Close() })
 	must(t, spk.Set(map[string]any{"eq": map[string]any{"NightMode": 0, "DialogLevel": 1}}))
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol")
+	h.Rimokon("tv", "vol")
 	return h, spk, func(code int, args ...string) string {
 		t.Helper()
-		r := h.Beam(append([]string{"-t", "=den", "activity"}, args...)...)
+		r := h.Rimokon(append([]string{"-t", "=den", "activity"}, args...)...)
 		if r.Code != code {
 			t.Fatalf("%v got %d: %s %s", args, r.Code, r.Out, r.Err)
 		}

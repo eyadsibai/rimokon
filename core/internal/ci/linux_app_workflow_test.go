@@ -114,7 +114,7 @@ func TestLinuxAppWorkflowBuildsTrustedCheckout(t *testing.T) {
 	root := t.TempDir()
 	home := t.TempDir()
 	module := filepath.Join(root, "core")
-	ciWorkflowWrite(t, root, "core/go.mod", "module example.invalid/beam-fixture\n\ngo 1.24.0\n")
+	ciWorkflowWrite(t, root, "core/go.mod", "module example.invalid/rimokon-fixture\n\ngo 1.24.0\n")
 	ciWorkflowWrite(t, root, "core/cmd/rimokon/main.go", "package main\nfunc main() {}\n")
 	packagingMkdir(t, filepath.Join(root, ".local", "bin"))
 	ciWorkflowGit(t, home, root, "init", "-q")

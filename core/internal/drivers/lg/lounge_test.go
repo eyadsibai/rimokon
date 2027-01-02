@@ -157,9 +157,9 @@ func pacedLounge(t *testing.T, f *fakeLounge) {
 	t.Helper()
 	srv := httptest.NewServer(f)
 	t.Cleanup(srv.Close)
-	t.Setenv("BEAM_TEST_LOUNGE_URL", srv.URL)
-	t.Setenv("BEAM_TEST_YOUTUBE_PACE", "0.01")
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_TEST_LOUNGE_URL", srv.URL)
+	t.Setenv("RIMOKON_TEST_YOUTUBE_PACE", "0.01")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 }
 
 // onScreen has the TV show these apps, one at each look, and the last from then on.
@@ -273,7 +273,7 @@ func TestPlayVideoListensWhileItLooks(t *testing.T) {
 		},
 	}}
 	pacedLounge(t, f)
-	t.Setenv("BEAM_TEST_YOUTUBE_PACE", "0.1") // it listens for 0.3 s at a time: longer than until the first look
+	t.Setenv("RIMOKON_TEST_YOUTUBE_PACE", "0.1") // it listens for 0.3 s at a time: longer than until the first look
 	lookWait /= 10
 	defer func() { lookWait *= 10 }()
 	if err := playAsked(t.Context(), 0, func(string) {}); err != nil {
@@ -477,7 +477,7 @@ func TestLinkParamsAreClearedUnderTheLock(t *testing.T) {
 	}
 }
 
-// beam youtube notes what was on screen for beam close before it waits for the video:
+// rimokon youtube notes what was on screen for rimokon close before it waits for the video:
 // a caller that gives up on the wait can't lose it.
 func TestPlayYouTubeNotesTheAppBeforeTheWait(t *testing.T) {
 	fastYoutube(t)

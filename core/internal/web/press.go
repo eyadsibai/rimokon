@@ -98,7 +98,7 @@ func (t turn) waitedForUs() bool {
 
 // inTurn does one press, or types, in the TV's queue: b.keys, or b.levels for the volume, which may be a
 // speaker's.
-func (b *Beam) inTurn(in **queue, body object, typed bool, do func(turn) answer) (answer, error) {
+func (b *Rimokon) inTurn(in **queue, body object, typed bool, do func(turn) answer) (answer, error) {
 	made, err := madeAt(body)
 	if err != nil {
 		return answer{}, err
@@ -142,7 +142,7 @@ func madeAt(body object) (time.Time, error) {
 
 // endQueues sends away what waits in the queues: another TV was picked, or the server stops. The caller
 // has b.mu.
-func (b *Beam) endQueues() {
+func (b *Rimokon) endQueues() {
 	for _, q := range []**queue{&b.keys, &b.levels} {
 		if *q != nil {
 			close((*q).over)
@@ -151,8 +151,8 @@ func (b *Beam) endQueues() {
 	}
 }
 
-// pressCommand runs a beam command for a press, made times times, which does nothing once it's too late.
-func (b *Beam) pressCommand(t turn, times int, args ...string) answer {
+// pressCommand runs a rimokon command for a press, made times times, which does nothing once it's too late.
+func (b *Rimokon) pressCommand(t turn, times int, args ...string) answer {
 	ok, msg := b.runWith([]string{keypress.Command(t.made, times)}, b.argv(b.TV, args...), usual, "")
 	t.queue.mu.Lock()
 	t.queue.ran = time.Now()
@@ -180,7 +180,7 @@ const (
 )
 
 // openedPipe is the TV's pipe, opened if need be. Without one, how and why are what to say.
-func (b *Beam) openedPipe(t turn) (p *pipe, how outcome, why string) {
+func (b *Rimokon) openedPipe(t turn) (p *pipe, how outcome, why string) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if t.queue.isOver() {
@@ -201,7 +201,7 @@ func (b *Beam) openedPipe(t turn) (p *pipe, how outcome, why string) {
 
 // sendPipe gives the TV's pipe a line, and waits for what becomes of it; why is what to say when it isn't
 // sent.
-func (b *Beam) sendPipe(text string, t turn) (how outcome, why string) {
+func (b *Rimokon) sendPipe(text string, t turn) (how outcome, why string) {
 	p, how, why := b.openedPipe(t)
 	if p == nil {
 		return how, why
@@ -211,7 +211,7 @@ func (b *Beam) sendPipe(text string, t turn) (how outcome, why string) {
 
 // give is sendPipe for this pipe. It doesn't hold b.mu meanwhile, so a pipe that has stopped reading holds up
 // nothing else.
-func (b *Beam) give(p *pipe, text string, t turn) (how outcome, why string) {
+func (b *Rimokon) give(p *pipe, text string, t turn) (how outcome, why string) {
 	b.mu.Lock()
 	b.holdEnds() // the pipe lets go of it before it does anything else
 	p.asked++

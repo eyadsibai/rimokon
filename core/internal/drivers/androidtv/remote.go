@@ -16,7 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
-// beam remote: the remote in a terminal.
+// rimokon remote: the remote in a terminal.
 
 const remoteHelp = `remote: arrows move · Enter OK · Backspace back · h home · u menu · i info · s source
         + / - volume · m mute · space play/pause · t type text · q quit`
@@ -27,7 +27,7 @@ var remoteKeys = map[string]string{"\x1b[A": "UP", "\x1b[B": "DOWN", "\x1b[C": "
 	"i": "INFO", "s": "SOURCE", "+": "VOLUMEUP", "=": "VOLUMEUP", "-": "VOLUMEDOWN",
 	"m": "MUTE", " ": "PLAYPAUSE"}
 
-// Remote is beam remote (device.Remoter, on the Driver): its help, the connection, then the
+// Remote is rimokon remote (device.Remoter, on the Driver): its help, the connection, then the
 // terminal in raw mode until q, Ctrl-C or Ctrl-D, or the TV goes away. The terminal is put
 // back as it was, and a line ended, however it ends.
 func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) (err error) {
@@ -69,7 +69,7 @@ func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) (err e
 // end of input (nil: EIO, a terminal that went away, is one too), ctx's end, the TV going away,
 // or a key it didn't take. A key that can't go out in time is dropped, and that's said.
 func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypress.Presses, voice *voiceKey, out io.Writer) (err error) {
-	enhanced := os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1"
+	enhanced := os.Getenv("RIMOKON_REMOTE_KEY_EVENTS") == "1"
 	if s.canTalk() {
 		voice.help(enhanced)
 	}

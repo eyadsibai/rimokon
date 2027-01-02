@@ -22,7 +22,7 @@ import (
 const (
 	baseYTVideo        = "jNQXAC9IVRw"
 	baseWakeNotice     = "the TV is off: turning it on\n"
-	baseDialCloseError = "beam: close failed: 403 access denied\n"
+	baseDialCloseError = "rimokon: close failed: 403 access denied\n"
 )
 
 func baseSearchLaunch(query string) lgsim.Launch {
@@ -34,7 +34,7 @@ func baseSearchLaunch(query string) lgsim.Launch {
 
 func TestLGYouTubeSearch_StartsAndRepeats(t *testing.T) {
 	h := newTV(t)
-	h.yt().Beam("tv", "ytsearch", "--on-tv", "nature", "documentary").Want(0, searched, "")
+	h.yt().Rimokon("tv", "ytsearch", "--on-tv", "nature", "documentary").Want(0, searched, "")
 	h.baseWantApp(baseYouTube)
 	h.wantSearch("nature documentary")
 	launch := baseSearchLaunch("nature%20documentary")
@@ -77,8 +77,8 @@ func (h *home) baseDIAL(method string) (int, string) {
 
 func (h *home) baseDIALPreviouslyOpenedOverSSAP() {
 	h.t.Helper()
-	h.Beam("tv", "app", "youtube").Want(0, "launched YouTube\n", "")
-	h.Beam("tv", "app", "netflix").Want(0, "launched Netflix\n", "")
+	h.Rimokon("tv", "app", "youtube").Want(0, "launched YouTube\n", "")
+	h.Rimokon("tv", "app", "netflix").Want(0, "launched Netflix\n", "")
 	_, xml := h.baseDIAL(http.MethodGet)
 	for _, fragment := range []string{"<state>running</state>", "<additionalData></additionalData>"} {
 		if !strings.Contains(xml, fragment) {
@@ -99,7 +99,7 @@ func (h *home) baseStopAfterDIALScreen(p *contract.Process) *contract.Result {
 	}
 	r := p.Wait()
 	if ended {
-		h.t.Fatalf("beam tv youtube ended before the test stopped it: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+		h.t.Fatalf("rimokon tv youtube ended before the test stopped it: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	return r
 }
@@ -121,8 +121,8 @@ func (h *home) baseWantYouTubeRunning(want bool) {
 func TestLGDIAL_CloseInTheBackground(t *testing.T) {
 	h := newTV(t)
 	h.baseDIAL(http.MethodPost)
-	h.Beam("tv", "app", "netflix").Want(0, "launched Netflix\n", "")
-	h.Beam("tv", "close", "youtube").Want(0, "closed YouTube\n", "")
+	h.Rimokon("tv", "app", "netflix").Want(0, "launched Netflix\n", "")
+	h.Rimokon("tv", "close", "youtube").Want(0, "closed YouTube\n", "")
 	h.baseWantApp("netflix")
 	h.baseWantDIALLog("POST", "DELETE")
 }

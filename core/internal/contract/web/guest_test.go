@@ -114,7 +114,7 @@ func living(t *testing.T, more string) (*remote, *contract.Sim) {
 	})
 	w.ConfigTOML(fmt.Sprintf("default = 'other'\n[tv.living]\nkind = 'lg'\nhost = %q\nspeaker = 'sound'\n"+
 		"[tv.other]\nkind = 'lg'\nhost = '127.0.0.9'\n[speaker.sound]\nkind = 'sonos'\nhost = '127.0.0.8'\n", sim.Host()) + more)
-	equals(t, w.Beam("-t", "living", "tv", "vol").Code, 0)
+	equals(t, w.Rimokon("-t", "living", "tv", "vol").Code, 0)
 	w.start(startWeb{})
 	return w, sim
 }
@@ -233,8 +233,8 @@ func TestAGuestsVolumeLimit(t *testing.T) {
 	w, sim := living(t, "[volume_limits]\ntimezone = 'UTC'\n[volume_limits.tv.living]\napp_startup = {netflix = 60}\n")
 	w.scene("loud")
 	// An app's startup volume goes to the linked speaker, when there is one
-	w.ConfigTOML(strings.Replace(read(t, w.Path("config/beam/config.toml")), "speaker = 'sound'\n", "", 1))
-	w.File("config/beam/scenes/loud", "tv vol 60\n", 0o600)
+	w.ConfigTOML(strings.Replace(read(t, w.Path("config/rimokon/config.toml")), "speaker = 'sound'\n", "", 1))
+	w.File("config/rimokon/scenes/loud", "tv vol 60\n", 0o600)
 	g := w.guest("3h", most)
 	level := func(why string, want int) {
 		t.Helper()
@@ -272,10 +272,10 @@ func TestAGuestsVolumeLimit(t *testing.T) {
 	}
 	level("an app's startup volume", most)
 	equals(t, now(sim).Launches, 0)
-	equals(t, w.Beam("-t", "living", "loud").Code, 0)
+	equals(t, w.Rimokon("-t", "living", "loud").Code, 0)
 	level("the owner's scene", 60)
-	equals(t, w.Beam("-t", "living", "tv", "vol", "20").Code, 0)
-	equals(t, w.Beam("-t", "living", "tv", "app", "netflix").Code, 0)
+	equals(t, w.Rimokon("-t", "living", "tv", "vol", "20").Code, 0)
+	equals(t, w.Rimokon("-t", "living", "tv", "app", "netflix").Code, 0)
 	level("the owner's app", 60)
 
 	// The owner has turned it up, and muted it: a guest can't bring that back, only turn it down
@@ -308,7 +308,7 @@ func TestAGuestInQuietHours(t *testing.T) {
 func TestWhenAGuestLinkEnds(t *testing.T) {
 	w, sim := living(t, "")
 	before := now(sim)
-	conf := read(t, w.Path("config/beam/config.toml"))
+	conf := read(t, w.Path("config/rimokon/config.toml"))
 
 	short, long := w.guest("1s", 40), w.guest("3h", 40)
 	equals(t, w.req("GET", "/guest", nil, short.head).code, 200)
@@ -334,11 +334,11 @@ func TestWhenAGuestLinkEnds(t *testing.T) {
 	renamed.over("another name, and back")
 
 	repaired := w.guest("3h", 40)
-	key := w.Path("config/beam/keys/living.lg-client-key")
+	key := w.Path("config/rimokon/keys/living.lg-client-key")
 	was := read(t, key)
-	w.File("config/beam/keys/living.lg-client-key", "another", 0o600)
+	w.File("config/rimokon/keys/living.lg-client-key", "another", 0o600)
 	repaired.over("paired anew")
-	w.File("config/beam/keys/living.lg-client-key", was, 0o600)
+	w.File("config/rimokon/keys/living.lg-client-key", was, 0o600)
 
 	saving := w.guest("3h", 40)
 	w.ConfigTOML("")
@@ -347,7 +347,7 @@ func TestWhenAGuestLinkEnds(t *testing.T) {
 	equals(t, w.req("GET", "/guest", nil, saving.head).code, 200)
 
 	forgotten := w.guest("3h", 40)
-	equals(t, w.Beam("web", "--host", "127.0.0.1", "--port", w.port(), "--new-token").Code, 0)
+	equals(t, w.Rimokon("web", "--host", "127.0.0.1", "--port", w.port(), "--new-token").Code, 0)
 	w.rememberToken()
 	forgotten.over("a new link for the owner")
 
@@ -368,7 +368,7 @@ func TestWhenAGuestLinkEnds(t *testing.T) {
 func TestAGuestLinkEndsMidway(t *testing.T) {
 	for name, end := range map[string]func(*remote, guest){
 		"ended":    func(w *remote, g guest) { w.owner(object{"action": "revoke", "id": g.id}) },
-		"new link": func(w *remote, _ guest) { w.Beam("web", "--host", "127.0.0.1", "--port", w.port(), "--new-token") },
+		"new link": func(w *remote, _ guest) { w.Rimokon("web", "--host", "127.0.0.1", "--port", w.port(), "--new-token") },
 	} {
 		t.Run(name, func(t *testing.T) {
 			w, sim := living(t, "")
@@ -428,7 +428,7 @@ func TestOnlyTheOwnerMakesLinks(t *testing.T) {
 func TestGuestCommands(t *testing.T) {
 	w, _ := living(t, "")
 	at := []string{"web", "--host", "127.0.0.1", "--port", w.port()}
-	web := func(args ...string) *contract.Result { return w.Beam(append(slices.Clone(at), args...)...) }
+	web := func(args ...string) *contract.Result { return w.Rimokon(append(slices.Clone(at), args...)...) }
 	web("--guest-list").Want(0, "no guest links\n", "")
 	made := web("--guest", "--tv", "living", "--expires", "3h", "--max-vol", "40")
 	equals(t, made.Code, 0)
@@ -450,10 +450,10 @@ func TestGuestCommands(t *testing.T) {
 	contains(t, made.Out, "--guest-revoke "+row[1]+"\n")
 	web("--guest-revoke", row[1]).Want(0, "the guest link has ended\n", "")
 	equals(t, w.req("GET", link[1], nil, nil).code, 403)
-	web("--guest-revoke", row[1]).Want(1, "", "beam: no guest link has that ID; rimokon web --guest-list shows them\n")
-	web("--guest", "--tv", "nope", "--expires", "3h", "--max-vol", "40").Want(1, "", "beam: no TV has that name; rimokon tvs lists them\n")
+	web("--guest-revoke", row[1]).Want(1, "", "rimokon: no guest link has that ID; rimokon web --guest-list shows them\n")
+	web("--guest", "--tv", "nope", "--expires", "3h", "--max-vol", "40").Want(1, "", "rimokon: no TV has that name; rimokon tvs lists them\n")
 
-	const front = "beam: "
+	const front = "rimokon: "
 	for args, why := range map[string]string{
 		"--guest":              "--guest needs --tv, --expires and --max-vol",
 		"--guest --tv living":  "--guest needs --tv, --expires and --max-vol",
@@ -469,7 +469,7 @@ func TestGuestCommands(t *testing.T) {
 		web(strings.Fields(args)...).Want(2, "", front+why+"; see: rimokon web --help\n")
 	}
 	w.stop(syscall.SIGINT)
-	web("--guest-list").Want(1, "", "beam: rimokon web isn't running here; start it first (and give the same --host and --port, if any)\n")
+	web("--guest-list").Want(1, "", "rimokon: rimokon web isn't running here; start it first (and give the same --host and --port, if any)\n")
 }
 
 // Another TV that has taken the address gets nothing, nor one that has forgotten its pairing, which
@@ -494,7 +494,7 @@ func TestAGuestStaysWithTheTV(t *testing.T) {
 			w.ConfigTOML(fmt.Sprintf("[tv.living]\nkind = 'samsung'\nhost = %q\nmac = %q\n", sim.Host(), mac))
 		}
 		conf(s.MAC)
-		equals(t, w.Beam("-t", "living", "tv", "pair").Code, 0)
+		equals(t, w.Rimokon("-t", "living", "tv", "pair").Code, 0)
 		w.start(startWeb{})
 		g := w.guest("3h", 40)
 		equals(t, g.does("key", object{"key": "up"})["ok"], true)
@@ -517,7 +517,7 @@ func TestAGuestLinkGoesWithItsTV(t *testing.T) {
 		w.ConfigTOML(fmt.Sprintf("[tv.living]\nkind = 'samsung'\nhost = %q\nmac = %q\n", host, s.MAC))
 	}
 	conf(sim.Host())
-	equals(t, w.Beam("-t", "living", "tv", "pair").Code, 0)
+	equals(t, w.Rimokon("-t", "living", "tv", "pair").Code, 0)
 	conf("127.0.0.9")
 	w.start(startWeb{})
 	g := w.guest("3h", 40)
@@ -546,13 +546,13 @@ func TestAGuestsTVKeepsItsOwnAddress(t *testing.T) {
 			sim := contract.NewSim(t, start)
 			const other = "[tv.other]\nkind = '%s'\nhost = '127.0.0.9'\n"
 			w.ConfigTOML(fmt.Sprintf("default = 'other'\n[tv.living]\nkind = '%s'\nhost = '%s'\n"+other, kind, sim.Host(), kind))
-			equals(t, w.Beam("-t", "living", "tv", "pair").Code, 0)
+			equals(t, w.Rimokon("-t", "living", "tv", "pair").Code, 0)
 			w.ConfigTOML(fmt.Sprintf("default = 'other'\n[tv.living]\nkind = '%s'\nhost = '%s'\n"+other, kind, sim.Host(), kind))
 			w.start(startWeb{})
 			g := w.guest("3h", 40)
 			equals(t, g.does("key", object{"key": "up"})["ok"], true)
 			g.does("status", object{})
-			contains(t, read(t, w.Path("config/beam/config.toml")), fmt.Sprintf(other, kind))
+			contains(t, read(t, w.Path("config/rimokon/config.toml")), fmt.Sprintf(other, kind))
 		})
 	}
 }

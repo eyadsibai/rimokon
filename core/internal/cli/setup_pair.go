@@ -18,7 +18,7 @@ import (
 )
 
 // pairNew pairs a TV that's just been saved, when it isn't yet.
-func (b *beam) pairNew(ctx context.Context, d discover.Device, name string) error {
+func (b *rimokon) pairNew(ctx context.Context, d discover.Device, name string) error {
 	pairTV := func() error {
 		if b.pairAt(ctx, name, d.IP) {
 			return nil
@@ -37,7 +37,7 @@ func (b *beam) pairNew(ctx context.Context, d discover.Device, name string) erro
 		}
 	case "samsung":
 		if host := config.OtherAddress("samsung"); host != "" && host != d.IP {
-			return b.quit("SAMSUNGTV_HOST points at a different TV; unset it, then run rimokon setup again")
+			return b.quit("RIMOKON_SAMSUNG_HOST points at a different TV; unset it, then run rimokon setup again")
 		}
 		c := b.openTV(name)
 		if c == nil {
@@ -112,7 +112,7 @@ func (b *beam) pairNew(ctx context.Context, d discover.Device, name string) erro
 }
 
 // openTV opens the TV set up under name ("": the LG TV that's there without one), nil when it can't.
-func (b *beam) openTV(name string) *command {
+func (b *rimokon) openTV(name string) *command {
 	s, err := config.Settings()
 	if err != nil {
 		return nil
@@ -126,18 +126,18 @@ func (b *beam) openTV(name string) *command {
 	if err != nil {
 		return nil
 	}
-	return &command{beam: b, drv: drv, tv: name, kind: cfg.Kind}
+	return &command{rimokon: b, drv: drv, tv: name, kind: cfg.Kind}
 }
 
-// answers says whether the TV name does (beam tv status); why it doesn't goes to stderr.
-func (b *beam) answers(ctx context.Context, name string, stderr io.Writer) bool {
+// answers says whether the TV name does (rimokon tv status); why it doesn't goes to stderr.
+func (b *rimokon) answers(ctx context.Context, name string, stderr io.Writer) bool {
 	return b.asksTV(ctx, name, stderr) == nil
 }
 
 var errNotAsked = errors.New("the TV wasn't asked")
 
 // asksTV is answers, with what went wrong.
-func (b *beam) asksTV(ctx context.Context, name string, stderr io.Writer) error {
+func (b *rimokon) asksTV(ctx context.Context, name string, stderr io.Writer) error {
 	failed := make(chan error, 1)
 	ok := soon(ctx, func() bool {
 		if s, err := config.Settings(); err == nil {
@@ -170,7 +170,7 @@ func (b *beam) asksTV(ctx context.Context, name string, stderr io.Writer) error 
 // paired says whether the Android TV name lets this computer in. It has the time any command
 // gives a TV to answer, where answers has status's, which is short: one that takes longer is
 // paired all the same, and would show a code for nothing.
-func (b *beam) paired(ctx context.Context, name string) bool {
+func (b *rimokon) paired(ctx context.Context, name string) bool {
 	return soon(ctx, func() bool {
 		c := b.openTV(name)
 		if c == nil {
@@ -186,7 +186,7 @@ func (b *beam) paired(ctx context.Context, name string) bool {
 }
 
 // pairAt pairs the TV name at address: whether it did. What it says goes to stderr.
-func (b *beam) pairAt(ctx context.Context, name, address string) bool {
+func (b *rimokon) pairAt(ctx context.Context, name, address string) bool {
 	return soon(ctx, func() bool {
 		c := b.openTV(name)
 		if c == nil {

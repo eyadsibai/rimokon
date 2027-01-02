@@ -28,7 +28,7 @@ func choose(t *testing.T, kind, name string) (int, string) {
 	for _, row := range paletteRows(s) {
 		if row.Kind == kind && row.Name == name {
 			var out bytes.Buffer
-			b := &beam{stdout: &out, stderr: &out, logAs: "-"}
+			b := &rimokon{stdout: &out, stderr: &out, logAs: "-"}
 			code := b.palette(t.Context(), []string{"--run", row.ID})
 			return code, out.String()
 		}
@@ -95,8 +95,8 @@ func TestPaletteMayWakeTheTVItNames(t *testing.T) {
 			settings += "[discovery]\ndisabled=" + c.saved + "\n"
 		}
 		sandbox(t, settings)
-		t.Setenv("SAMSUNGTV_HOST", "192.0.2.99")
-		t.Setenv("BEAM_NO_DISCOVERY", c.own)
+		t.Setenv("RIMOKON_SAMSUNG_HOST", "192.0.2.99")
+		t.Setenv("RIMOKON_NO_DISCOVERY", c.own)
 		s, err := config.Settings()
 		if err != nil {
 			t.Fatal(err)
@@ -106,12 +106,12 @@ func TestPaletteMayWakeTheTVItNames(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := discover.WakeAllowed("192.0.2.255"); got != c.may || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.20" {
-			t.Errorf("%+v: a wake packet may go out: %v; the TV is at %s", c, got, os.Getenv("SAMSUNGTV_HOST"))
+		if got := discover.WakeAllowed("192.0.2.255"); got != c.may || os.Getenv("RIMOKON_SAMSUNG_HOST") != "192.0.2.20" {
+			t.Errorf("%+v: a wake packet may go out: %v; the TV is at %s", c, got, os.Getenv("RIMOKON_SAMSUNG_HOST"))
 		}
 		restore()
-		if os.Getenv("BEAM_NO_DISCOVERY") != c.own || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.99" {
-			t.Errorf("left %q and %q behind", os.Getenv("BEAM_NO_DISCOVERY"), os.Getenv("SAMSUNGTV_HOST"))
+		if os.Getenv("RIMOKON_NO_DISCOVERY") != c.own || os.Getenv("RIMOKON_SAMSUNG_HOST") != "192.0.2.99" {
+			t.Errorf("left %q and %q behind", os.Getenv("RIMOKON_NO_DISCOVERY"), os.Getenv("RIMOKON_SAMSUNG_HOST"))
 		}
 	}
 }
@@ -121,7 +121,7 @@ func TestPaletteMayWakeTheTVItNames(t *testing.T) {
 func TestPaletteGoesByAnOldListToo(t *testing.T) {
 	sandbox(t, "apps=['Netflix','Shahid']\n[tv.den]\nkind='samsung'\nhost='192.0.2.20'\n"+
 		"[show.film]\nservice='Netflix'\nid='814111000001'\n[show.arabic]\nservice='Shahid'\nid='series-49924394247189'\n")
-	t.Setenv("SAMSUNGTV_HOST", "192.0.2.99") // a choice goes to the TV in the settings, so it is that one's list
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "192.0.2.99") // a choice goes to the TV in the settings, so it is that one's list
 	s, err := config.Settings()
 	if err != nil {
 		t.Fatal(err)

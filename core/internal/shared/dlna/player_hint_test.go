@@ -317,7 +317,7 @@ func TestRendererTimeoutKeepsFirewallAdvice(t *testing.T) {
 // asked for its player, whether or not it has been cast to before: that request goes to its address alone.
 func TestRendererWithDiscoveryOff(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	// A name, as only a numeric loopback address is let through while discovery is off. It leads to this computer.
 	const host = "localhost"
 	ctx, cancel := context.WithTimeout(t.Context(), 500*time.Millisecond)

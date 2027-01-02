@@ -63,7 +63,7 @@ func TestSetupAsksOnlyATVItControlsOverTheNetwork(t *testing.T) {
 	}{{false, false, false}, {true, true, false}, {true, false, true}} {
 		kind, asked := countedKind(device.Kind{Remote: c.remote, NoNetwork: c.noNetwork}, "")
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+kind+"'\nhost = '127.0.0.9'\n")
-		b := &beam{stdout: io.Discard, stderr: io.Discard}
+		b := &rimokon{stdout: io.Discard, stderr: io.Discard}
 		if err := b.oncePaired(t.Context(), discover.Device{IP: "127.0.0.9", Kind: kind, Name: "Den"}, "box"); err != nil {
 			t.Fatal(err)
 		}
@@ -101,7 +101,7 @@ func TestTheAppInFrontIsAskedOfAKindThatSaysIt(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got := (&command{beam: &beam{stdout: io.Discard, stderr: io.Discard}, drv: drv, kind: kind}).rememberScreen(t.Context())
+		got := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}, drv: drv, kind: kind}).rememberScreen(t.Context())
 		if (asked.Load() > 0) != says || (got.App == "netflix") != says || !slices.Equal(got.Players, about.Players) {
 			t.Errorf("SaysApp %v: asked %d times, got %q, players %q", says, asked.Load(), got.App, got.Players)
 		}
@@ -122,14 +122,14 @@ func TestHowEachKindTakesAMessage(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}, drv: drv, tv: "box", kind: kind}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}, drv: drv, tv: "box", kind: kind}
 		if to, err := c.messageTo(t.Context(), conf, false); err != nil || to.LG != (kind == "lg") {
 			t.Errorf("%s: as an LG: %v, %v", kind, to.LG, err)
 		}
 	}
 	for kind, says := range map[string]string{"cec": "an HDMI-CEC TV can't receive a message video", "firetv": "Fire TV can't receive a message video", "roku": "Roku can't receive a message video"} {
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+kind+"'\nhost = '127.0.0.9'\n")
-		if code, _, errs, _ := runBeam(t, "message", "hello"); code != 2 || !strings.Contains(errs, says) {
+		if code, _, errs, _ := runRimokon(t, "message", "hello"); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("%s: exit %d, %q", kind, code, errs)
 		}
 	}
@@ -141,7 +141,7 @@ func TestExplainNamesTheKindToPair(t *testing.T) {
 	about := device.About("androidtv")
 	says := func(want string) {
 		t.Helper()
-		if _, out, _, _ := runBeam(t, "explain", "--json", "vol", "20"); !strings.Contains(out, want) {
+		if _, out, _, _ := runRimokon(t, "explain", "--json", "vol", "20"); !strings.Contains(out, want) {
 			t.Errorf("no %q in %s", want, out)
 		}
 	}
@@ -192,7 +192,7 @@ func TestASignalDoesntWaitForATVOnTheNetwork(t *testing.T) {
 	takeSignals(t)
 	for kind, waits := range map[string]bool{"lg": false, "cec": true} {
 		drv := stuck{invented{device.Config{Name: "box", Kind: kind, Host: "127.0.0.9"}}, make(chan struct{}), make(chan struct{})}
-		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}, drv: drv, tv: "box", kind: kind}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}, drv: drv, tv: "box", kind: kind}
 		ended := make(chan int, 1)
 		go func() { ended <- c.dispatch(context.Background(), opTVStatus, nil, nil) }()
 		<-drv.reached

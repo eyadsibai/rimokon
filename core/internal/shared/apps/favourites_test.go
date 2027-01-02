@@ -40,7 +40,7 @@ func TestMatch(t *testing.T) {
 		{id("com.webos.app.livetv", lgApps), "com.webos.app.livetv"},
 		{id("COM.WEBOS.APP.LIVETV", lgApps), "com.webos.app.livetv"},
 		{id("Prime Video", lgApps, "amazon"), "-"},
-		// a known app isn't swapped for another one, but a name Beam doesn't know finds it
+		// a known app isn't swapped for another one, but a name Rimokon doesn't know finds it
 		{id("YouTube", []Listed{{"com.google.ytm", "YouTube Music"}}, "youtube.leanback.v4"), "-"},
 		{id("music", []Listed{{"com.google.ytm", "YouTube Music"}}), "com.google.ytm"},
 		// names in other scripts stay apart
@@ -116,7 +116,7 @@ func TestCheck(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", c.what, c.got, c.want)
 		}
 	}
-	// The JSON, to the key: the icon after available, the TV's title for an app Beam doesn't
+	// The JSON, to the key: the icon after available, the TV's title for an app Rimokon doesn't
 	// know, and a second button for the same app taken back
 	got := py.Dumps(Check([]string{"Netflix", "example", "com.example.tv"}, lg, []Listed{{"netflix", "Netflix"},
 		{"com.example.tv", "Example Player"}}, false), false)
@@ -193,7 +193,7 @@ func TestTheRemotes(t *testing.T) {
 			}
 		}
 	}
-	swift := read(filepath.Join(root, "macos", "Sources", "Beam", "Store.swift"))
+	swift := read(filepath.Join(root, "macos", "Sources", "Rimokon", "Store.swift"))
 	for _, text := range []string{read(filepath.Join(app, "Service.qml")), read(filepath.Join(plugin, "Service.qml")), swift} {
 		if strings.Contains(text, "youtube.leanback.v4") || strings.Contains(text, "com.netflix.ninja") {
 			t.Error("a remote has names of apps of its own")

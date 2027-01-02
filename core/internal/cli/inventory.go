@@ -238,9 +238,9 @@ func inventoryForm(words []string) bool {
 	return len(words) > 1 && words[0] == "status" && slices.Contains(words[1:], "--all")
 }
 
-func (b *beam) inventory(ctx context.Context, words []string, environment *config.Dict) int {
+func (b *rimokon) inventory(ctx context.Context, words []string, environment *config.Dict) int {
 	if b.explicitTVSet || b.explicitSpSet {
-		fmt.Fprintln(b.stderr, naming.Command()+": --all is for every device")
+		fmt.Fprintln(b.stderr, naming.New+": --all is for every device")
 		return 2
 	}
 	jsonMode, all := false, false
@@ -262,7 +262,7 @@ func (b *beam) inventory(ctx context.Context, words []string, environment *confi
 	// Export the validated environment once, without selecting any device. The
 	// inventory probes use explicit configured addresses, never the selection.
 	environment = environment.Copy()
-	for _, key := range append([]string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_TV_KIND", "BEAM_TV_HOST"}, config.AddressVariables()...) {
+	for _, key := range append([]string{"RIMOKON_TV", "RIMOKON_SPEAKER", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST"}, config.AddressVariables()...) {
 		environment.Delete(key)
 	}
 	exportEnvironment(environment)

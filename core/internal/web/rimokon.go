@@ -34,15 +34,15 @@ const (
 	pipeIdle    = time.Minute      // an unused pipe is closed
 )
 
-// Beam runs beam and cast for the page. With a TV or a speaker it's pinned to them (beam -t, -s);
+// Rimokon runs rimokon and cast for the page. With a TV or a speaker it's pinned to them (rimokon -t, -s);
 // otherwise its commands follow the current TV, so switching TVs from the page works.
-type Beam struct {
+type Rimokon struct {
 	About       func(kind string) Kind // what the page needs of the TV's kind
 	Path        func() string          // the program, as it is now: an update may move it
 	TV, Speaker string                 // what it's pinned to
 	Env         []string               // its environment
 	Scenes      string                 // the folder of the scenes
-	IsCommand   func(string) bool      // whether beam has a command of this name, which it runs over a scene called so
+	IsCommand   func(string) bool      // whether rimokon has a command of this name, which it runs over a scene called so
 	// Inside is what `rimokon present status --json` or `cast status --json` prints, found without
 	// starting it; ok is false when only the command can say. The page asks both every few seconds.
 	Inside func(ctx context.Context, words ...string) (out string, ok bool)
@@ -71,7 +71,7 @@ type Beam struct {
 	appsAt        time.Time // zero: never
 	appsLoading   bool
 	appsGen       int  // one up when the TV changes: only that lookup's answer is kept
-	appsChecked   bool // the list is from the TV's own (beam apps' "checked")
+	appsChecked   bool // the list is from the TV's own (rimokon apps' "checked")
 	appsReachable bool // the TV answered the status that the list was asked for
 
 	pipe     *pipe
@@ -89,15 +89,15 @@ type button struct {
 	Label string `json:"label"`
 }
 
-func (b *Beam) clock() time.Time {
+func (b *Rimokon) clock() time.Time {
 	if b.now != nil {
 		return b.now()
 	}
 	return time.Now()
 }
 
-// argv is beam's command line, for a TV (none: the current one, or the one it's pinned to).
-func (b *Beam) argv(tv string, args ...string) []string {
+// argv is rimokon's command line, for a TV (none: the current one, or the one it's pinned to).
+func (b *Rimokon) argv(tv string, args ...string) []string {
 	argv := []string{b.Path()}
 	if tv != "" {
 		argv = append(argv, "-t", tv)
@@ -108,20 +108,20 @@ func (b *Beam) argv(tv string, args ...string) []string {
 	return append(argv, args...)
 }
 
-// beam runs a beam command, with input (a link, a search) as the line on its stdin.
-func (b *Beam) beam(timeout time.Duration, input string, args ...string) (ok bool, out string) {
+// rimokon runs a rimokon command, with input (a link, a search) as the line on its stdin.
+func (b *Rimokon) rimokon(timeout time.Duration, input string, args ...string) (ok bool, out string) {
 	return b.run(b.argv(b.TV, args...), timeout, input)
 }
 
 // run is what argv printed, or the last line of why it failed: of one that has to ask first, its question. A command
 // that takes too long is ended, with the tool it runs.
-func (b *Beam) run(argv []string, timeout time.Duration, input string) (ok bool, out string) {
+func (b *Rimokon) run(argv []string, timeout time.Duration, input string) (ok bool, out string) {
 	return b.runWith(nil, argv, timeout, input)
 }
 
 // look is run for a command that only says how things are, without starting it when that can be. The
 // time is for both.
-func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) {
+func (b *Rimokon) look(argv []string, timeout time.Duration) (ok bool, out string) {
 	if b.Inside != nil && b.demoRun == nil && b.run1 == nil {
 		ctx := b.ctx
 		if ctx == nil {
@@ -146,20 +146,20 @@ func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) 
 const tookTooLong = "the TV took too long to answer"
 
 // runWith is run with these in the command's environment too.
-func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) (ok bool, out string) {
+func (b *Rimokon) runWith(env, argv []string, timeout time.Duration, input string) (ok bool, out string) {
 	return b.follow(env, argv, timeout, input, nil)
 }
 
 // follow is runWith for a command that says something before it ends: said gets each line. Why it failed is the sentence alone,
 // without the program's name: whoever reads it has typed no command.
-func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
+func (b *Rimokon) follow(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
 	if ok, out = b.ended(env, argv, timeout, input, said); !ok {
 		out = strings.TrimPrefix(out, naming.New+": ")
 	}
 	return ok, out
 }
 
-func (b *Beam) ended(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
+func (b *Rimokon) ended(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
 	b.running.Add(1)
 	defer b.running.Add(-1)
 	if b.demoRun != nil {
@@ -202,10 +202,10 @@ func (b *Beam) ended(env, argv []string, timeout time.Duration, input string, sa
 	return false, "exit " + strconv.Itoa(r.Code)
 }
 
-// status is beam status and cast's, with what the page shows besides.
-func (b *Beam) status() object { return b.withStarting(b.statusNow()) }
+// status is rimokon status and cast's, with what the page shows besides.
+func (b *Rimokon) status() object { return b.withStarting(b.statusNow()) }
 
-func (b *Beam) statusNow() object {
+func (b *Rimokon) statusNow() object {
 	b.mu.Lock()
 	if b.last != nil && b.clock().Sub(b.lastAt) < statusFresh {
 		defer b.mu.Unlock()
@@ -215,7 +215,7 @@ func (b *Beam) statusNow() object {
 	seq, changing := b.request, b.changing != 0
 	b.mu.Unlock()
 
-	ok, out := b.beam(20*time.Second, "", "status", "--json", "--remote-controls")
+	ok, out := b.rimokon(20*time.Second, "", "status", "--json", "--remote-controls")
 	state := object{"error": out}
 	if ok {
 		v, _ := parse([]byte(out))
@@ -235,7 +235,7 @@ func (b *Beam) statusNow() object {
 	state["pinned"] = b.TV != ""
 	tv, _ := state["tv"].(object)
 	kind, id := word(tv, "backend"), word(tv, "id")
-	// A scene called like one of beam's commands can't run (the command wins): no button for it
+	// A scene called like one of rimokon's commands can't run (the command wins): no button for it
 	if scenes, ok := state["scenes"].([]any); ok {
 		state["scenes"] = slices.DeleteFunc(scenes, func(s any) bool {
 			scene, _ := s.(object)
@@ -275,7 +275,7 @@ func (b *Beam) statusNow() object {
 	} else {
 		state["apps"] = b.appButtons([2]string{kind, id}, tv["reachable"] != false)
 	}
-	// Another TV (picked here, on the bar or with beam use): the pipe still talks to the old one,
+	// Another TV (picked here, on the bar or with rimokon use): the pipe still talks to the old one,
 	// even when both are LGs, so the next key opens a new one
 	if kind != b.kind || id != b.id {
 		if b.kind != "" {
@@ -291,7 +291,7 @@ func (b *Beam) statusNow() object {
 
 // Kind is what the page needs to know of a kind of TV.
 type Kind struct {
-	Pipe      bool // beam tv pipe: one connection that stays open, so keys are quick
+	Pipe      bool // rimokon tv pipe: one connection that stays open, so keys are quick
 	PipePlays bool // it says what YouTube plays there, and not in the TV's status
 	Apps      bool // it opens apps
 	YouTube   bool // it plays YouTube links itself, and isn't cast them
@@ -299,7 +299,7 @@ type Kind struct {
 }
 
 // kindNow is the kind of the TV that commands go to.
-func (b *Beam) kindNow() string {
+func (b *Rimokon) kindNow() string {
 	b.mu.Lock()
 	kind, changing := b.kind, b.changing != 0
 	b.mu.Unlock()
@@ -312,11 +312,11 @@ func (b *Beam) kindNow() string {
 	return kind
 }
 
-// appButtons are your favourites that the TV (kind, id) can open, as on the bar and the Mac. beam
+// appButtons are your favourites that the TV (kind, id) can open, as on the bar and the Mac. rimokon
 // apps is asked in the background (a TV can take a while to list its apps) while the last answer
 // is shown: at once for another TV, once a minute after that, and when a TV that wasn't answering
 // when its list was made answers again. One that can't open apps has none.
-func (b *Beam) appButtons(tv [2]string, reachable bool) []button { // caller holds b.mu
+func (b *Rimokon) appButtons(tv [2]string, reachable bool) []button { // caller holds b.mu
 	if b.appsFor != tv || b.apps == nil {
 		// A lookup that's still running for the TV before mustn't land here
 		b.appsGen++
@@ -331,9 +331,9 @@ func (b *Beam) appButtons(tv [2]string, reachable bool) []button { // caller hol
 	return b.apps
 }
 
-// loadApps asks beam apps about the TV that the status named, so that a switch in the meantime
+// loadApps asks rimokon apps about the TV that the status named, so that a switch in the meantime
 // can't give another TV's apps, and keeps the answer if it's still wanted.
-func (b *Beam) loadApps(tv string, gen int, reachable bool) {
+func (b *Rimokon) loadApps(tv string, gen int, reachable bool) {
 	ok, out := b.run(b.argv(tv, "apps", "--json"), 40*time.Second, "")
 	var list []any
 	var checked bool
@@ -381,7 +381,7 @@ func text(v any) string {
 	return ""
 }
 
-func (b *Beam) forgetStatus() {
+func (b *Rimokon) forgetStatus() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	// A level or a sleep timer can change without invalidating the
@@ -392,7 +392,7 @@ func (b *Beam) forgetStatus() {
 
 // forgetTV is for when another TV was picked: the pipe to the old one closes, and plain commands
 // are used until the next status says which TV it is now.
-func (b *Beam) forgetTV() {
+func (b *Rimokon) forgetTV() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.invalidate()
@@ -402,9 +402,9 @@ func (b *Beam) forgetTV() {
 	b.shows = nil
 }
 
-// tvs is beam tvs --json: a row for each TV set up; nil when it's something else.
-func (b *Beam) tvs() (ok bool, msg string, rows []object) {
-	ok, out := b.beam(10*time.Second, "", "tvs", "--json")
+// tvs is rimokon tvs --json: a row for each TV set up; nil when it's something else.
+func (b *Rimokon) tvs() (ok bool, msg string, rows []object) {
+	ok, out := b.rimokon(10*time.Second, "", "tvs", "--json")
 	if !ok {
 		return false, out, nil
 	}
@@ -423,7 +423,7 @@ func (b *Beam) tvs() (ok bool, msg string, rows []object) {
 	return true, "", rows
 }
 
-func (b *Beam) isTV(name string) bool {
+func (b *Rimokon) isTV(name string) bool {
 	if !nameRe.MatchString(name) {
 		return false
 	}
@@ -432,7 +432,7 @@ func (b *Beam) isTV(name string) bool {
 }
 
 // tvList is GET /tvs, for the extension's list of TVs: a name, a kind, and which is current.
-func (b *Beam) tvList() answer {
+func (b *Rimokon) tvList() answer {
 	ok, msg, rows := b.tvs()
 	if !ok {
 		return answer{msg: msg}
@@ -450,7 +450,7 @@ func (b *Beam) tvList() answer {
 	return answer{ok: true, data: object{"tvs": tvs, "pinned": b.TV}}
 }
 
-// pipe is a beam tv pipe that runs.
+// pipe is a rimokon tv pipe that runs.
 type pipe struct {
 	cmd   *exec.Cmd
 	in    *os.File
@@ -459,7 +459,7 @@ type pipe struct {
 	ready chan struct{} // closed once its first line has come, which says
 	holds []string      // the keys that it can hold down
 
-	// Under Beam.mu:
+	// Under Rimokon.mu:
 	asked   int                     // the number of the last line it was given
 	waiting map[int]chan pipeAnswer // the lines it hasn't answered yet
 	app     string                  // the app that it said is in front
@@ -489,7 +489,7 @@ const pipeWait = 2 * time.Second
 
 // openPipe starts one. Of what it says, only its first line, the answers to the lines it's given and what
 // plays are read: the page asks for the status.
-func (b *Beam) openPipe() bool {
+func (b *Rimokon) openPipe() bool {
 	if b.demoRun != nil {
 		return false
 	}
@@ -540,7 +540,7 @@ func (b *Beam) openPipe() bool {
 
 // answers hands out what the pipe says of the lines it was given, and keeps what it says plays, until it
 // ends.
-func (b *Beam) answers(p *pipe, said io.Reader) {
+func (b *Rimokon) answers(p *pipe, said io.Reader) {
 	ready := false
 	for r := bufio.NewReader(said); ; {
 		text, err := r.ReadBytes('\n')
@@ -588,7 +588,7 @@ const videoAgain = time.Minute
 // followVideo keeps the pipe open while YouTube is in front and a page asks how the TV is, when only the
 // pipe says what plays there (Kind.PipePlays), and puts that in the TV's status. So the TV is asked no more
 // often for it. The caller has b.mu.
-func (b *Beam) followVideo(tv object) {
+func (b *Rimokon) followVideo(tv object) {
 	if b.strip.Mode != remotecontrol.YouTube || !b.About(b.kind).PipePlays {
 		return
 	}
@@ -606,7 +606,7 @@ func (b *Beam) followVideo(tv object) {
 
 // video puts what the pipe says plays in the TV's status, while both say that the same app is in front.
 // The caller has b.mu.
-func (b *Beam) video(tv object) {
+func (b *Rimokon) video(tv object) {
 	if p := b.pipe; p != nil && p.playing != nil && p.app != "" && p.app == word(tv, "app") {
 		tv["playing"] = p.playing
 		if canJump(p.playing) {
@@ -616,7 +616,7 @@ func (b *Beam) video(tv object) {
 }
 
 // endPipe is closePipe for p, unless there's another by now.
-func (b *Beam) endPipe(p *pipe) {
+func (b *Rimokon) endPipe(p *pipe) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.pipe == p {
@@ -626,7 +626,7 @@ func (b *Beam) endPipe(p *pipe) {
 
 // closePipe ends the pipe, if there's one; the caller has b.mu. A line that's being written to it
 // fails at once.
-func (b *Beam) closePipe() {
+func (b *Rimokon) closePipe() {
 	if b.pipe == nil {
 		return
 	}
@@ -638,7 +638,7 @@ func (b *Beam) closePipe() {
 	b.pipe = nil
 }
 
-func (b *Beam) closeIdlePipe() {
+func (b *Rimokon) closeIdlePipe() {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.pipe != nil && len(b.pipe.waiting) == 0 && b.clock().Sub(b.pipeUsed) > pipeIdle {
@@ -648,7 +648,7 @@ func (b *Beam) closeIdlePipe() {
 
 // Close ends what it keeps open, and waits for the commands that run, once b.ctx is done, to end
 // (command.Stopping).
-func (b *Beam) Close() {
+func (b *Rimokon) Close() {
 	b.mu.Lock()
 	b.closed = true
 	b.endQueues()
@@ -661,7 +661,7 @@ func (b *Beam) Close() {
 
 // presentation is what's presented from this computer (rimokon present), if anything is. A page that's
 // pinned to a TV shows only one that's on that TV.
-func (b *Beam) presentation(state object) object {
+func (b *Rimokon) presentation(state object) object {
 	ok, out := b.look([]string{"present", "status", "--json"}, 5*time.Second)
 	if !ok {
 		return nil

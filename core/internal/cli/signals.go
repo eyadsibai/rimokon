@@ -17,12 +17,12 @@ var receivedSignal = func() {}
 
 // signalled runs do, a TV command, so that a Ctrl-C, a SIGTERM or a SIGHUP that it doesn't catch
 // itself still leaves its line in the log, as the bash beam's last act (tvcommon.py's supervise)
-// wrote it: exit 130, 143 or 129, "stopped by a signal". beam then ends by the signal at once,
+// wrote it: exit 130, 143 or 129, "stopped by a signal". rimokon then ends by the signal at once,
 // as the tool supervise ran did, so what the command was waiting to do (its turn to mute, say)
 // isn't done. A command that catches the signal itself (untilSignal: pipe, remote, pair, ...)
 // does as it says, and a moment a driver holds signals back for (device.HoldSignals: Android
-// TV's Info key, held down) is waited for. One ignored since beam started (nohup, a script's
-// `beam ... &`) stays ignored.
+// TV's Info key, held down) is waited for. One ignored since rimokon started (nohup, a script's
+// `rimokon ... &`) stays ignored.
 func (c *command) signalled(ctx context.Context, do func(context.Context) int) int {
 	ch := make(chan os.Signal, 1)
 	notify(ch, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
@@ -58,18 +58,18 @@ func (c *command) signalled(ctx context.Context, do func(context.Context) int) i
 	}
 }
 
-// stoppably runs do until it ends, or a signal ends it and then beam. Whoever read beam's
+// stoppably runs do until it ends, or a signal ends it and then rimokon. Whoever read rimokon's
 // stdout or stderr having gone counts as a SIGPIPE.
 //
 // A SIGPIPE itself says nothing: caught, it comes for a write to any pipe, a cec-client that
-// has ended included. So it's only kept from killing beam, and the failed write to stdout or
+// has ended included. So it's only kept from killing rimokon, and the failed write to stdout or
 // stderr (readerGone) is what counts.
-func (b *beam) stoppably(ctx context.Context, do func(context.Context) int) int {
+func (b *rimokon) stoppably(ctx context.Context, do func(context.Context) int) int {
 	return b.stoppablyThen(ctx, func(reset func()) { reset() }, do)
 }
 
 // stoppablyThen is stoppably, with what untilSignalThen does at the first signal.
-func (b *beam) stoppablyThen(ctx context.Context, first func(reset func()), do func(context.Context) int) int {
+func (b *rimokon) stoppablyThen(ctx context.Context, first func(reset func()), do func(context.Context) int) int {
 	ctx, catching := untilSignalThen(ctx, first, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	pipes := make(chan os.Signal, 1) // never read
@@ -86,10 +86,10 @@ func (b *beam) stoppablyThen(ctx context.Context, first func(reset func()), do f
 	return code
 }
 
-// untilAnySignal is ctx, done at the first signal that asks beam to end. Unlike untilSignal,
+// untilAnySignal is ctx, done at the first signal that asks rimokon to end. Unlike untilSignal,
 // those after it do nothing: what's being put back must be put back, and each step of that has
-// a limit on how long it takes. Nor does a write whose reader went away end beam then (SIGPIPE).
-// again is called for each of those, to say what beam is still at. caught is the first signal,
+// a limit on how long it takes. Nor does a write whose reader went away end rimokon then (SIGPIPE).
+// again is called for each of those, to say what rimokon is still at. caught is the first signal,
 // 0 while there's been none.
 func untilAnySignal(ctx context.Context, again func()) (_ context.Context, caught func() syscall.Signal) {
 	ctx, cancel := context.WithCancel(ctx)

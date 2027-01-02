@@ -81,7 +81,7 @@ func TestNetworksOf(t *testing.T) {
 // TestNetworksHere reads this computer's own interfaces, and asks nobody anything: macOS's are
 // another system's than Linux's.
 func TestNetworksHere(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	nets, err := Networks()
 	if err != nil {
 		t.Fatal(err)
@@ -730,7 +730,7 @@ func TestASweepEnds(t *testing.T) {
 	}
 }
 
-// With BEAM_NO_DISCOVERY nothing leaves this machine, whatever networks it's given.
+// With RIMOKON_NO_DISCOVERY nothing leaves this machine, whatever networks it's given.
 func TestOffSendsNothingPastLoopback(t *testing.T) {
 	c, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
 	if err != nil {
@@ -786,7 +786,7 @@ func TestNoRoom(t *testing.T) {
 
 // When not even one socket can be had, or nothing can be sent anywhere, that's an error, not a network without devices.
 func TestNoRequestSent(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0") // the address is nobody's here, so no socket can have it
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0") // the address is nobody's here, so no socket can have it
 	gone := Network{Own: netip.MustParseAddr("192.0.2.1"), Link: netip.MustParsePrefix("192.0.2.0/30"), Search: netip.MustParsePrefix("192.0.2.0/30")}
 	if err := quick(9, "a").run(context.Background(), []Network{gone}, nil); err == nil {
 		t.Error("no error")
@@ -798,7 +798,7 @@ func TestNoRequestSent(t *testing.T) {
 
 // Networks only reads what this computer has: nothing is sent.
 func TestEachSearchStartsElsewhere(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	starts := map[int]bool{}
 	for range 20 {
 		nets, err := Networks()

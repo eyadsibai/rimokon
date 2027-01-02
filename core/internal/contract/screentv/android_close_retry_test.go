@@ -61,7 +61,7 @@ func TestAndroidTV_FailedBackgroundCloseRetriesWithoutChangingUserApp(t *testing
 
 func TestAndroidTV_PendingBackgroundCloseDoesNotCloseManuallyOpenedMoonlight(t *testing.T) {
 	h, tv := failedAndroidClose(t)
-	tv.show(atvMoonlight) // the user has since chosen Moonlight, outside Beam's stream
+	tv.show(atvMoonlight) // the user has since chosen Moonlight, outside Rimokon's stream
 	tv.adb(map[string]string{"devstate": "device", "after_connect": "device", "log": ""})
 	keys := slices.Clone(tv.keys())
 	h.ok(off, "", "off")
@@ -121,7 +121,7 @@ func TestAndroidTV_InterruptedBackgroundCloseIntentSurvives(t *testing.T) {
 	h, tv, over := atvOn(t, true)
 	over()
 	tv.adb(map[string]string{"hang": "1", "log": ""})
-	p := h.Program("beam", "screen", "off")
+	p := h.Program("rimokon", "screen", "off")
 	h.Within(15*time.Second, "durable intent before ADB answers", func() bool {
 		pending, _ := filepath.Glob(filepath.Join(h.Runtime, "tv-close-pending-*"))
 		_, err := os.Stat(h.Path("adb", "log"))
@@ -164,7 +164,7 @@ func TestAndroidTV_ForegroundRetryPreservesUserAppAfterSuccessfulClose(t *testin
 			}
 			tv.show(c.chosen)
 			if c.disableADB {
-				path := h.Path("config", "beam", "config.toml")
+				path := h.Path("config", "rimokon", "config.toml")
 				text, err := os.ReadFile(path)
 				must(t, err)
 				before, after, ok := strings.Cut(string(text), "tv.living.adb = true\n")

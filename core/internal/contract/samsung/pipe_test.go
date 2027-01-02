@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
-// beam pipe, which the remote window and rimokon web keep open for quick keys (#185).
+// rimokon pipe, which the remote window and rimokon web keep open for quick keys (#185).
 
 const (
 	active     = `{"power": "Active"}` + "\n"
@@ -165,12 +165,12 @@ func TestPipe_OpenedInStandby(t *testing.T) {
 // Opening the remote has a TV that isn't paired ask, once; a page's or a retry's pipe doesn't.
 func TestPipe_NotPaired(t *testing.T) {
 	h := newUnpaired(t)
-	h.with(pair.NoAsking).Beam("pipe").Want(1, "", "beam: "+pair.ErrDidntAsk.Error()+"\n")
+	h.with(pair.NoAsking).Rimokon("pipe").Want(1, "", "rimokon: "+pair.ErrDidntAsk.Error()+"\n")
 	if n := h.state().Prompts; n != 0 {
 		t.Fatalf("the TV asked %d times", n)
 	}
 	h.sim.Set(to{"pairing": "deny"})
-	h.Beam("pipe").Want(1, "", "beam: can't open the TV's remote control"+refuses)
+	h.Rimokon("pipe").Want(1, "", "rimokon: can't open the TV's remote control"+refuses)
 	h.sim.Set(to{"pairing": "accept"})
 	p := h.piping(active + ready)
 	p.Write("key UP\n")
@@ -185,7 +185,7 @@ func TestPipe_NotPaired(t *testing.T) {
 func TestPipe_TheTVGoesAway(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("pipe").Want(1, "", notReachable)
+	h.Rimokon("pipe").Want(1, "", notReachable)
 	h.tv(h.host)
 	p := h.piping(active + ready)
 	h.sim.Set(to{"silent": []string{"rest"}})
@@ -206,7 +206,7 @@ quiet_hours=[{from="00:00",to="12:00",max=16},{from="12:00",to="00:00",max=16}]
 	h.pressed("KEY_UP") // the volume went up over DLNA, to no more than the limit
 	p.CloseInput()
 	r := p.Wait()
-	if r.Code != 0 || r.Out != active+ready || strings.Count(r.Err, "\n") != 1 || !strings.HasPrefix(r.Err, "beam: pipe: key: volume limit is 16 right now") {
+	if r.Code != 0 || r.Out != active+ready || strings.Count(r.Err, "\n") != 1 || !strings.HasPrefix(r.Err, "rimokon: pipe: key: volume limit is 16 right now") {
 		t.Errorf("exit %d, said %q and %q", r.Code, r.Out, r.Err)
 	}
 	if v := h.state().Volume; v != 16 {
@@ -219,7 +219,7 @@ func TestPipe_WithASpeaker(t *testing.T) {
 	h := newTV(t)
 	h.speaker()
 	for _, args := range [][]string{{"pipe"}, {"tv", "pipe"}} {
-		h.input("key VOLUMEUP\n").Beam(args...).Want(0, active+ready, "")
+		h.input("key VOLUMEUP\n").Rimokon(args...).Want(0, active+ready, "")
 	}
 	if got := h.state().Keys; !slices.Equal(got, []string{"KEY_VOLUP", "KEY_VOLUP"}) {
 		t.Errorf("the TV got %q", got)
@@ -260,7 +260,7 @@ func TestPipe_TurnedOnButSilent(t *testing.T) {
 // Each numbered press is one somebody made, however quickly they tap: the page doesn't repeat a key.
 func TestPipe_QuickTaps(t *testing.T) {
 	h := newTV(t)
-	p := h.with("BEAM_TEST_KEY_WAIT=60").piping(active + ready)
+	p := h.with("RIMOKON_TEST_KEY_WAIT=60").piping(active + ready)
 	want, keys := active+ready, []string{}
 	for i := range 12 {
 		p.Write(fmt.Sprintf("@%d:0 key RIGHT\n", i+1))
@@ -277,7 +277,7 @@ func TestPipe_QuickTaps(t *testing.T) {
 // Stopped while a TV that hangs is waited for, it ends at once.
 func TestPipe_StoppedWhileTheTVHangs(t *testing.T) {
 	h := newTV(t)
-	p := h.with("BEAM_TEST_KEY_WAIT=60").piping(active + ready)
+	p := h.with("RIMOKON_TEST_KEY_WAIT=60").piping(active + ready)
 	p.Write("key UP\n")
 	h.pressed("KEY_UP")
 	h.sim.Set(to{"no_pong": true, "hang_up": true})

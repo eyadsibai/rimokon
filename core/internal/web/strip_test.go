@@ -43,7 +43,7 @@ func TestPhoneStripSelectsTheExactSpeakerAndRejectsOldButtons(t *testing.T) {
 	if res, err := b.media(req); err == nil && res.ok {
 		t.Fatal("a previous speaker's control was accepted")
 	}
-	if strings.Join(commands, ";") != "beam -s =study sonos pause" {
+	if strings.Join(commands, ";") != "rimokon -s =study sonos pause" {
 		t.Fatalf("commands %v", commands)
 	}
 }
@@ -66,15 +66,15 @@ func TestPhoneStripGroupsSpeakers(t *testing.T) {
 		return true, said
 	}
 	source := b.status()["contextual"].(remotecontrol.Strip).Source
-	list := "beam -s =den speaker group --json"
+	list := "rimokon -s =den speaker group --json"
 	for _, c := range []struct {
 		body object
 		ran  string
 	}{
 		{object{}, list},
-		{object{"id": "kitchen", "with": true}, "beam -s =kitchen speaker join =den;" + list},
-		{object{"id": "kitchen", "with": false}, "beam -s =kitchen speaker leave;" + list},
-		{object{"leave": true}, "beam -s =den speaker leave;" + list},
+		{object{"id": "kitchen", "with": true}, "rimokon -s =kitchen speaker join =den;" + list},
+		{object{"id": "kitchen", "with": false}, "rimokon -s =kitchen speaker leave;" + list},
+		{object{"leave": true}, "rimokon -s =den speaker leave;" + list},
 	} {
 		ran = nil
 		c.body["source"] = source
@@ -245,7 +245,7 @@ func TestPhoneStripRejectsAnInputMenuFromAnotherSource(t *testing.T) {
 		}
 	}
 	f.mu.Unlock()
-	if last != "beam -t =room tv input --exact HDMI_2" {
+	if last != "rimokon -t =room tv input --exact HDMI_2" {
 		t.Errorf("input selected with %q", last)
 	}
 	b.forgetTV()
@@ -406,7 +406,7 @@ func TestPhoneStripStaleSpeakerLevelsNeverFollowTheDefault(t *testing.T) {
 	if a, err := b.volume(object{"step": "up", "source": stamp}); err != nil || !a.ok {
 		t.Fatalf("pinned level %+v %v", a, err)
 	}
-	if strings.Join(ran, ";") != "beam -s =loft vol up" {
+	if strings.Join(ran, ";") != "rimokon -s =loft vol up" {
 		t.Fatalf("ran %v", ran)
 	}
 }
@@ -449,7 +449,7 @@ func TestPhoneStripKeepsTheNextLevelStepWhileRefreshing(t *testing.T) {
 			t.Fatalf("lost valid volume repeat %+v, %v", a, err)
 		}
 	}
-	if n := strings.Count(strings.Join(f.ran, ";"), "beam -s =study vol up"); n != 2 {
+	if n := strings.Count(strings.Join(f.ran, ";"), "rimokon -s =study vol up"); n != 2 {
 		t.Errorf("each step must send its own volume request. Commands: %v", f.ran)
 	}
 }

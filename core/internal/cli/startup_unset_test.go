@@ -120,7 +120,7 @@ func TestAnAppOpensWithoutItsStartupVolume(t *testing.T) {
 			}
 			s := &oddTV{startupTV: startupTV{t: t, level: c.from}, says: c.says, takes: c.takes, launched: c.launched}
 			var out, stderr strings.Builder
-			cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+			cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 			code := cmd.app(t.Context(), []string{"netflix"})
 			if s.level != c.level || !slices.Equal(s.asked, c.asked) {
 				t.Errorf("the volume is %d after %v, want %d after %v", s.level, s.asked, c.level, c.asked)

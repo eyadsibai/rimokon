@@ -16,17 +16,17 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// Nothing here reaches the real systemd, nor a real beam: PATH has only stand-ins.
+// Nothing here reaches the real systemd, nor a real rimokon: PATH has only stand-ins.
 
 func TestMain(m *testing.M) {
-	// Started as beam, this program is a timer that waits, or nothing: never the tests again
+	// Started as rimokon, this program is a timer that waits, or nothing: never the tests again
 	if len(os.Args) > 1 && !strings.HasPrefix(os.Args[1], "-test.") {
-		if len(os.Args) == 6 && os.Args[1] == "beam" && os.Args[2] == Hidden && os.Args[3] == "wait" {
+		if len(os.Args) == 6 && os.Args[1] == "rimokon" && os.Args[2] == Hidden && os.Args[3] == "wait" {
 			os.Exit(Wait(context.Background(), os.Args[4], os.Args[5], os.Stderr))
 		}
 		os.Exit(97)
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(m.Run())
 }
 
@@ -37,15 +37,15 @@ func named(string) *TV { is := lgTV; return &is }
 
 // home is a runtime folder and a PATH of the test's own.
 type home struct {
-	t    *testing.T
-	root string
-	beam string // a stand-in, which notes what it's run with
+	t       *testing.T
+	root    string
+	rimokon string // a stand-in, which notes what it's run with
 }
 
 func setUp(t *testing.T, systemd bool) *home {
 	t.Helper()
 	root := t.TempDir()
-	h := &home{t: t, root: root, beam: filepath.Join(root, "bin", "beam")}
+	h := &home{t: t, root: root, rimokon: filepath.Join(root, "bin", "rimokon")}
 	for _, d := range []string{"bin", "run", "state", "config"} {
 		if err := os.Mkdir(filepath.Join(root, d), 0o700); err != nil {
 			t.Fatal(err)
@@ -57,7 +57,7 @@ func setUp(t *testing.T, systemd bool) *home {
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent")
-	h.stub("beam", `echo "$*" >> "$HOME/beam-runs"`)
+	h.stub("rimokon", `echo "$*" >> "$HOME/rimokon-runs"`)
 	h.stub("systemctl", `echo "$*" >> "$HOME/systemctl-runs"`)
 	if systemd {
 		h.stub("systemd-run", `for a; do echo "$a"; done >> "$HOME/systemd-runs"; echo >> "$HOME/systemd-runs"`)
@@ -68,7 +68,7 @@ func setUp(t *testing.T, systemd bool) *home {
 	if err != nil {
 		t.Fatal(err)
 	}
-	Self = []string{exe, "beam"}
+	Self = []string{exe, "rimokon"}
 	old := between
 	between = 10 * time.Millisecond
 	t.Cleanup(func() {
@@ -99,7 +99,7 @@ func (h *home) record(tv string) *record { return read(h.dir(), tv) }
 
 func (h *home) set(tv string, secs int) *record {
 	h.t.Helper()
-	if _, err := Set(context.Background(), tv, lgTV, secs, h.beam); err != nil {
+	if _, err := Set(context.Background(), tv, lgTV, secs, h.rimokon); err != nil {
 		h.t.Fatal(err)
 	}
 	return h.record(tv)
@@ -170,17 +170,17 @@ func TestWithSystemd(t *testing.T) {
 	if strings.Contains(all, "XDG_DATA_HOME=") {
 		t.Error("passed on, though it isn't set")
 	}
-	if end := fmt.Sprintf("\n--\n%s\n--sleep-timer\nfire\nliving\n%s\n", h.beam, r.Token); !strings.HasSuffix(all, end) {
+	if end := fmt.Sprintf("\n--\n%s\n--sleep-timer\nfire\nliving\n%s\n", h.rimokon, r.Token); !strings.HasSuffix(all, end) {
 		t.Errorf("%q", got)
 	}
 	if st, err := os.Stat(recordFile(h.dir(), "living")); err != nil || st.Mode().Perm() != 0o600 {
 		t.Error(st, err)
 	}
 	// The TV it was set for, and once
-	if code := h.fire("living", r.Token); code != 0 || fmt.Sprint(h.runs("beam")) != "[--sleep-timer off living "+r.Token+"]" || h.record("living") != nil {
-		t.Error(code, h.runs("beam"), h.record("living"))
+	if code := h.fire("living", r.Token); code != 0 || fmt.Sprint(h.runs("rimokon")) != "[--sleep-timer off living "+r.Token+"]" || h.record("living") != nil {
+		t.Error(code, h.runs("rimokon"), h.record("living"))
 	}
-	if h.fire("living", r.Token); len(h.runs("beam")) != 1 {
+	if h.fire("living", r.Token); len(h.runs("rimokon")) != 1 {
 		t.Error("it went off twice")
 	}
 }
@@ -201,14 +201,14 @@ func TestOnlyTheCurrentTimersToken(t *testing.T) {
 	for _, tv := range []string{"", "nosuch", "../rimokon-sleep/living", "Living"} {
 		h.fire(tv, second.Token)
 	}
-	if got := h.runs("beam"); len(got) != 0 || h.record("living") == nil || !same(held{h.dir()}, second) {
+	if got := h.runs("rimokon"); len(got) != 0 || h.record("living") == nil || !same(held{h.dir()}, second) {
 		t.Error(got, h.record("living"))
 	}
 	if was, err := Cancel(context.Background(), "living"); !was || err != nil {
 		t.Error(was, err)
 	}
-	if h.fire("living", second.Token); len(h.runs("beam")) != 0 || h.record("bedroom") == nil {
-		t.Error("a cancelled timer went off", h.runs("beam"))
+	if h.fire("living", second.Token); len(h.runs("rimokon")) != 0 || h.record("bedroom") == nil {
+		t.Error("a cancelled timer went off", h.runs("rimokon"))
 	}
 	if was, err := Cancel(context.Background(), "living"); was || err != nil {
 		t.Error(was, err)
@@ -216,16 +216,16 @@ func TestOnlyTheCurrentTimersToken(t *testing.T) {
 }
 
 func TestTriesAgain(t *testing.T) {
-	count := `echo x >> "$HOME/beam-runs"; n=0; while read -r _; do n=$((n+1)); done < "$HOME/beam-runs"; `
+	count := `echo x >> "$HOME/rimokon-runs"; n=0; while read -r _; do n=$((n+1)); done < "$HOME/rimokon-runs"; `
 	for _, c := range []struct {
 		script    string
 		code, ran int
 	}{{`[ $n -ge 2 ]`, 0, 2}, {"exit 1", 1, 3}, {"exit 5", 5, 3}, {"exit 2", 2, 1}} {
 		h := setUp(t, true)
-		h.stub("beam", count+c.script)
+		h.stub("rimokon", count+c.script)
 		r := h.set("living", 60)
-		if code := h.fire("living", r.Token); code != c.code || len(h.runs("beam")) != c.ran || h.record("living") != nil {
-			t.Error(c.script, code, h.runs("beam"), h.record("living"))
+		if code := h.fire("living", r.Token); code != c.code || len(h.runs("rimokon")) != c.ran || h.record("living") != nil {
+			t.Error(c.script, code, h.runs("rimokon"), h.record("living"))
 		}
 	}
 }
@@ -247,18 +247,18 @@ func TestWhileItTries(t *testing.T) {
 		{"another, and this one worked", 0, func(h *home) { h.set("living", 600) }, true},
 	} {
 		h := setUp(t, true)
-		h.stub("beam", fmt.Sprintf(`echo x >> "$HOME/beam-runs"; while [ ! -e "$HOME/go" ]; do read -r _ < /dev/null; done; exit %d`, c.code))
+		h.stub("rimokon", fmt.Sprintf(`echo x >> "$HOME/rimokon-runs"; while [ ! -e "$HOME/go" ]; do read -r _ < /dev/null; done; exit %d`, c.code))
 		r := h.set("living", 60)
 		done := make(chan int)
 		go func() { done <- h.fire("living", r.Token) }()
-		until(t, "a first try", func() bool { return len(h.runs("beam")) == 1 })
+		until(t, "a first try", func() bool { return len(h.runs("rimokon")) == 1 })
 		if got := List(context.Background()); len(got) != 0 {
 			t.Error(c.name, "shown as if it still waited:", got)
 		}
 		c.do(h)
 		os.WriteFile(filepath.Join(h.root, "go"), nil, 0o600)
-		if code := <-done; code != c.code || len(h.runs("beam")) != 1 || (h.record("living") != nil) != c.remain {
-			t.Error(c.name, code, h.runs("beam"), h.record("living"))
+		if code := <-done; code != c.code || len(h.runs("rimokon")) != 1 || (h.record("living") != nil) != c.remain {
+			t.Error(c.name, code, h.runs("rimokon"), h.record("living"))
 		}
 		if got := h.runs("systemctl"); len(got) != 0 {
 			t.Error(c.name, "stopped one that had gone off:", got)
@@ -271,7 +271,7 @@ func TestWhileItTries(t *testing.T) {
 func TestCancelAsItGoesOff(t *testing.T) {
 	h := setUp(t, true)
 	for i := range 30 {
-		os.Remove(filepath.Join(h.root, "beam-runs"))
+		os.Remove(filepath.Join(h.root, "rimokon-runs"))
 		r := h.set("living", 60)
 		var there bool
 		var wg sync.WaitGroup
@@ -279,7 +279,7 @@ func TestCancelAsItGoesOff(t *testing.T) {
 		go func() { defer wg.Done(); h.fire("living", r.Token) }()
 		go func() { defer wg.Done(); there, _ = Cancel(context.Background(), "living") }()
 		wg.Wait()
-		if ran := len(h.runs("beam")); ran > 1 || !there && ran == 0 || h.record("living") != nil {
+		if ran := len(h.runs("rimokon")); ran > 1 || !there && ran == 0 || h.record("living") != nil {
 			t.Fatal(i, "there was one to cancel:", there, "and it went off", ran, "times")
 		}
 	}
@@ -288,9 +288,9 @@ func TestCancelAsItGoesOff(t *testing.T) {
 func TestTheLauncherIsGone(t *testing.T) {
 	h := setUp(t, true)
 	r := h.set("living", 60)
-	os.Remove(h.beam)
+	os.Remove(h.rimokon)
 	var says bytes.Buffer
-	if code := Fire(context.Background(), "living", r.Token, &says); code != 1 || strings.Count(says.String(), h.beam) != 3 {
+	if code := Fire(context.Background(), "living", r.Token, &says); code != 1 || strings.Count(says.String(), h.rimokon) != 3 {
 		t.Error(code, says.String())
 	}
 	log, _ := os.ReadFile(filepath.Join(h.root, "state", "rimokon", "rimokon.log"))
@@ -362,8 +362,8 @@ func TestARecordWithoutItsTV(t *testing.T) {
 	if got := List(context.Background()); len(got) != 0 {
 		t.Error(got)
 	}
-	if code := h.fire("living", r.Token); code != 0 || len(h.runs("beam")) != 0 {
-		t.Error("it went off:", code, h.runs("beam"))
+	if code := h.fire("living", r.Token); code != 0 || len(h.runs("rimokon")) != 0 {
+		t.Error("it went off:", code, h.runs("rimokon"))
 	}
 	if r = h.set("living", 1800); r == nil || len(List(context.Background())) != 1 {
 		t.Error("another can't be set in its place:", r)
@@ -378,7 +378,7 @@ func running(pid int) bool {
 	return err != nil || !strings.Contains(string(stat), ") Z ")
 }
 
-// reap waits for the processes this test started, as init does for beam's.
+// reap waits for the processes this test started, as init does for rimokon's.
 func reap() {
 	for {
 		if pid, err := syscall.Wait4(-1, nil, syscall.WNOHANG, nil); pid <= 0 || err != nil {
@@ -411,9 +411,9 @@ func TestWithoutSystemd(t *testing.T) {
 
 	// It goes off by itself
 	r = h.set("living", 1)
-	until(t, "the TV to be turned off", func() bool { return len(h.runs("beam")) == 1 })
+	until(t, "the TV to be turned off", func() bool { return len(h.runs("rimokon")) == 1 })
 	until(t, "the process to end", func() bool { reap(); return !running(r.PID) })
-	if got := h.runs("beam"); got[0] != "--sleep-timer off living "+r.Token || h.record("living") != nil {
+	if got := h.runs("rimokon"); got[0] != "--sleep-timer off living "+r.Token || h.record("living") != nil {
 		t.Error(got, h.record("living"))
 	}
 
@@ -435,8 +435,8 @@ func TestTheClock(t *testing.T) {
 	r := h.set("living", 3600)
 	clockAt(t, 2*time.Hour)
 	start := time.Now()
-	if code := Wait(context.Background(), "living", r.Token, &bytes.Buffer{}); code != 0 || len(h.runs("beam")) != 1 || time.Since(start) > 20*time.Second {
-		t.Error(code, h.runs("beam"), time.Since(start))
+	if code := Wait(context.Background(), "living", r.Token, &bytes.Buffer{}); code != 0 || len(h.runs("rimokon")) != 1 || time.Since(start) > 20*time.Second {
+		t.Error(code, h.runs("rimokon"), time.Since(start))
 	}
 	// Set forward while it waits: at its next look, 30 s later at most; here it's set at once
 	now = time.Now
@@ -452,14 +452,14 @@ func TestTheClock(t *testing.T) {
 func TestWaitOnlyForItsOwn(t *testing.T) {
 	h := setUp(t, true)
 	r := h.set("living", 600) // it doesn't wait for another's time either
-	if code := Wait(context.Background(), "living", "abc", &bytes.Buffer{}); code != 0 || len(h.runs("beam")) != 0 || h.record("living") == nil {
-		t.Error(code, h.runs("beam"), r)
+	if code := Wait(context.Background(), "living", "abc", &bytes.Buffer{}); code != 0 || len(h.runs("rimokon")) != 0 || h.record("living") == nil {
+		t.Error(code, h.runs("rimokon"), r)
 	}
 }
 
 func TestWhatSetRefuses(t *testing.T) {
 	h := setUp(t, true)
-	for _, c := range [][2]string{{"../x", h.beam}, {"", h.beam}, {"living", "beam"}, {"living", ""}} {
+	for _, c := range [][2]string{{"../x", h.rimokon}, {"", h.rimokon}, {"living", "rimokon"}, {"living", ""}} {
 		if _, err := Set(context.Background(), c[0], lgTV, 60, c[1]); err == nil {
 			t.Error(c)
 		}
@@ -475,7 +475,7 @@ func TestNoRecordNoTimer(t *testing.T) {
 	if err := os.MkdirAll(recordFile(h.dir(), "living"), 0o700); err != nil { // in the record's place
 		t.Fatal(err)
 	}
-	if _, err := Set(context.Background(), "living", lgTV, 60, h.beam); err == nil {
+	if _, err := Set(context.Background(), "living", lgTV, 60, h.rimokon); err == nil {
 		t.Error("no error")
 	}
 	if got := h.runs("systemctl"); len(got) != 1 || !strings.HasPrefix(got[0], "--user stop rimokon-sleep-living-") {
@@ -542,17 +542,17 @@ func TestCurrent(t *testing.T) {
 	}
 }
 
-// What the timer's beam gets of this one's environment isn't what the TVs were then.
+// What the timer's rimokon gets of this one's environment isn't what the TVs were then.
 func TestTheWaitingProcesssEnvironment(t *testing.T) {
 	h := setUp(t, false)
-	h.stub("beam", `echo "$BEAM_TV$BEAM_TV_HOST$BEAM_TV_living|$KEPT" >> "$HOME/beam-runs"`)
-	for _, k := range []string{"BEAM_TV", "BEAM_TV_HOST", "BEAM_TV_living"} {
+	h.stub("rimokon", `echo "$RIMOKON_TV$RIMOKON_TV_HOST$RIMOKON_TV_living|$KEPT" >> "$HOME/rimokon-runs"`)
+	for _, k := range []string{"RIMOKON_TV", "RIMOKON_TV_HOST", "RIMOKON_TV_living"} {
 		t.Setenv(k, "old")
 	}
 	t.Setenv("KEPT", "kept")
 	h.set("living", 1)
-	until(t, "the timer to go off", func() bool { return len(h.runs("beam")) == 1 })
-	if got := h.runs("beam")[0]; got != "|kept" {
+	until(t, "the timer to go off", func() bool { return len(h.runs("rimokon")) == 1 })
+	if got := h.runs("rimokon")[0]; got != "|kept" {
 		t.Error(got)
 	}
 	until(t, "the process to end", func() bool { reap(); return h.record("living") == nil })
@@ -587,7 +587,7 @@ func TestTheWaitingProcessHoldsNoFileOfItsCaller(t *testing.T) {
 	until(t, "the process to end", func() bool { reap(); return !running(r.PID) })
 }
 
-// No test can start a timer by chance (Self is beam's main's to set), and nothing a timer
+// No test can start a timer by chance (Self is rimokon's main's to set), and nothing a timer
 // runs can start another.
 func TestWhoMayStartOne(t *testing.T) {
 	for _, systemd := range []bool{true, false} {
@@ -597,7 +597,7 @@ func TestWhoMayStartOne(t *testing.T) {
 		refused := func(why string) {
 			t.Helper()
 			before := len(h.runs("systemd"))
-			if _, err := Set(context.Background(), "living", lgTV, 60, h.beam); err == nil {
+			if _, err := Set(context.Background(), "living", lgTV, 60, h.rimokon); err == nil {
 				t.Error("set:", why)
 			}
 			if !same(held{h.dir()}, r) {
@@ -617,11 +617,11 @@ func TestWhoMayStartOne(t *testing.T) {
 	}
 	// and what each of them runs is told so
 	h := setUp(t, false)
-	h.stub("beam", `echo "in=$BEAM_IN_SLEEP_TIMER" >> "$HOME/beam-runs"`)
+	h.stub("rimokon", `echo "in=$RIMOKON_IN_SLEEP_TIMER" >> "$HOME/rimokon-runs"`)
 	h.fire("living", h.set("living", 3600).Token)
 	h.set("living", 1)
-	until(t, "the timer to go off", func() bool { return len(h.runs("beam")) == 2 })
-	if got := fmt.Sprint(h.runs("beam")); got != "[in=1 in=1]" {
+	until(t, "the timer to go off", func() bool { return len(h.runs("rimokon")) == 2 })
+	if got := fmt.Sprint(h.runs("rimokon")); got != "[in=1 in=1]" {
 		t.Error(got)
 	}
 	until(t, "the process to end", func() bool { reap(); return h.record("living") == nil })
@@ -703,7 +703,7 @@ func TestCapturedCancellationRevokesAuthorityEvenWhenStopFails(t *testing.T) {
 	if _, ok := Current("living", r.Token); ok {
 		t.Fatal("failed systemctl left the timer's authority intact")
 	}
-	if code := h.fire("living", r.Token); code != 0 || len(h.runs("beam")) != 0 {
+	if code := h.fire("living", r.Token); code != 0 || len(h.runs("rimokon")) != 0 {
 		t.Fatal("revoked timer could still turn off the TV")
 	}
 }

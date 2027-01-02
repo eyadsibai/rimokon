@@ -16,7 +16,7 @@ import (
 // and most of what a short command cost (#185).
 func TestStart_PreparesLittle(t *testing.T) {
 	t.Parallel()
-	r := contract.New(t).With("GODEBUG=inittrace=1").Beam("version")
+	r := contract.New(t).With("GODEBUG=inittrace=1").Rimokon("version")
 	line := regexp.MustCompile(`(?m)^init github\.com/eyadsibai/rimokon/core/internal/(\S+) @.* ([0-9]+) allocs$`)
 	const most = 200 // of one package: a table or two; one pattern is about 60
 	total := 0

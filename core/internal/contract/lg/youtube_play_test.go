@@ -74,12 +74,12 @@ func (h *home) waits(p *contract.Process) {
 
 func TestYouTubePlay(t *testing.T) {
 	h := newTV(t)
-	h.lounged().Beam("youtube", "https://youtu.be/"+baseYTVideo+"?t=42").Want(0, "", "")
+	h.lounged().Rimokon("youtube", "https://youtu.be/"+baseYTVideo+"?t=42").Want(0, "", "")
 	h.wantPlaying(baseYTVideo, 42)
 	h.baseWantApp(baseYouTube)
 	h.wantNoKeys()
 	// Another one, in the app that runs
-	h.input("https://www.youtube.com/watch?v="+otherVideo+"\n").lounged().Beam("youtube", "--stdin").Want(0, "", "")
+	h.input("https://www.youtube.com/watch?v="+otherVideo+"\n").lounged().Rimokon("youtube", "--stdin").Want(0, "", "")
 	h.wantPlaying(otherVideo, 0)
 	h.baseWantDIALLog("POST")
 }
@@ -89,7 +89,7 @@ func TestYouTubePlay(t *testing.T) {
 func TestYouTubePlay_AsksWhosWatching(t *testing.T) {
 	for name, choose := range map[string]func(*home){
 		"with the TV's remote": func(h *home) { h.sim.Set(to{"remote": []string{"RIGHT", "ENTER"}}) },
-		"with rimokon key":     func(h *home) { h.Beam("key", "right", "enter").Want(0, "", "") },
+		"with rimokon key":     func(h *home) { h.Rimokon("key", "right", "enter").Want(0, "", "") },
 		"another way":          func(h *home) { h.sim.Set(to{"youtube_picker": []string{}}) },
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -114,7 +114,7 @@ func TestYouTubePlay_AsksWhosWatching(t *testing.T) {
 func TestYouTubePlay_NoAccountChosen(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"youtube_picker": []string{"RIGHT", "ENTER"}})
-	failed(t, h.lounged().Beam("youtube", baseYTVideo), pickAccount, notStarted)
+	failed(t, h.lounged().Rimokon("youtube", baseYTVideo), pickAccount, notStarted)
 	h.wantNoKeys()
 }
 
@@ -129,9 +129,9 @@ func TestYouTubePlay_TheTVGoes(t *testing.T) {
 	}{
 		"off": {func(h *home) { h.sim.Set(to{"power": "off"}) },
 			"the TV stopped answering before the video started; is it on?", "", []string{"POST"}},
-		"YouTube closed": {func(h *home) { h.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "") },
+		"YouTube closed": {func(h *home) { h.Rimokon("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "") },
 			"YouTube was closed on the TV before the video started", liveTV, []string{"POST", "DELETE"}},
-		"another app": {func(h *home) { h.Beam("app", "netflix").Want(0, "launched Netflix\n", "") },
+		"another app": {func(h *home) { h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "") },
 			"you left YouTube on the TV, so the video wasn't sent again", "netflix", []string{"POST"}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -157,14 +157,14 @@ func TestYouTubePlay_TheTVGoes(t *testing.T) {
 func TestYouTubePlay_NoYouTube(t *testing.T) {
 	t.Run("from this computer", func(t *testing.T) {
 		h := newTV(t)
-		r := h.lounged("RIMOKON_TEST_LOUNGE_URL=http://"+h.host+":9/lounge").Beam("youtube", baseYTVideo)
+		r := h.lounged("RIMOKON_TEST_LOUNGE_URL=http://"+h.host+":9/lounge").Rimokon("youtube", baseYTVideo)
 		failed(t, r, "", fmt.Sprintf(
 			"can't reach YouTube to tell the TV what to play (<urlopen error [Errno %d] Connection refused>); is this computer online?", int(syscall.ECONNREFUSED)))
 	})
 	t.Run("from the TV", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"youtube_online": false})
-		failed(t, h.lounged().Beam("youtube", baseYTVideo), "", "YouTube doesn't find the TV's app; is the TV online?")
+		failed(t, h.lounged().Rimokon("youtube", baseYTVideo), "", "YouTube doesn't find the TV's app; is the TV online?")
 	})
 	t.Run("for a while", func(t *testing.T) {
 		h := newTV(t)
@@ -215,7 +215,7 @@ func TestYouTubePlay_ASearchMeanwhile(t *testing.T) {
 	h.sim.Set(to{"youtube_picker": []string{"RIGHT", "ENTER"}})
 	video := h.lounged().start("youtube", baseYTVideo)
 	h.waits(video)
-	h.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	h.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
 	told := len(h.inLounge().Sent)
 	failed(t, video.Wait(), pickAccount, elseMeanwhile)
 	h.wantSearch("rain")
@@ -232,7 +232,7 @@ func TestYouTubePlay_ASearchWhileItLinksAgain(t *testing.T) {
 	h.waits(video)
 	h.sim.Set(to{"youtube_online": false})
 	told := len(h.inLounge().Sent)
-	h.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	h.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
 	h.sim.Set(to{"youtube_online": true})
 	failed(t, video.Wait(), pickAccount, elseMeanwhile)
 	if sent := h.inLounge().Sent; len(sent) != told {

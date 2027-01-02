@@ -38,7 +38,7 @@ func TestAScreenCheckThatEndsAsAPatternLoads(t *testing.T) {
 				simtest.Alone(t)
 				h := newHome(t)
 				t.Setenv("XDG_RUNTIME_DIR", filepath.Dir(h.run))
-				t.Setenv("DLNA_PORT", "0")
+				t.Setenv("RIMOKON_DLNA_PORT", "0")
 				t.Setenv("PATH", filepath.Join(h.dir, "bin"))
 				script(t, filepath.Join(h.dir, "bin"), "ffmpeg", "for path do :; done; printf 'a pattern' >\"$path\"")
 				was := patternWait

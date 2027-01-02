@@ -42,7 +42,7 @@ func TestSunshine_PortsNoOtherTestIsGiven(t *testing.T) {
 }
 
 // Stand-ins at the same time, in this test run or another, never share a port: each one's
-// four are free when beam screen on checks them.
+// four are free when rimokon screen on checks them.
 func TestSunshine_StandInsNeverShareAPort(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the locks are Linux's (and the wireless screen)")

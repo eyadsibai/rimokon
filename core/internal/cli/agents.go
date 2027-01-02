@@ -11,7 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/agents"
 )
 
-func (b *beam) agents(args []string) int {
+func (b *rimokon) agents(args []string) int {
 	b.logAs = "-"
 	action := "status"
 	if len(args) > 0 {
@@ -47,7 +47,7 @@ func (b *beam) agents(args []string) int {
 	for _, a := range targets {
 		if a.MCP != "" {
 			if action == "install" {
-				config, err := a.MCPConfig(cmp.Or(b.startedAs, b.beamPath()))
+				config, err := a.MCPConfig(cmp.Or(b.startedAs, b.rimokonPath()))
 				if err != nil {
 					say(b.stderr, err)
 					code = 1

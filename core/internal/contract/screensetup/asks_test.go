@@ -110,7 +110,7 @@ func TestAsks_ASignalInTheTestTurnsItOff(t *testing.T) {
 func TestAsks_CtrlCWhileItStarts(t *testing.T) {
 	h := newHome(t)
 	h.Hold("systemd-run", "after", 20)
-	p := h.Program("beam", "screen", "pair")
+	p := h.Program("rimokon", "screen", "pair")
 	h.Within(60*time.Second, "Sunshine's start", func() bool {
 		_, err := os.Stat(filepath.Join(h.Desk, "hanging"))
 		return err == nil
@@ -132,7 +132,7 @@ func TestAsks_CtrlCWhileItChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer held.Close()
-	p := h.With("LGTV_DEVMODE_URL=http://"+held.Addr().String()).Program("beam", "screen", "setup")
+	p := h.With("RIMOKON_LG_DEVMODE_URL=http://"+held.Addr().String()).Program("rimokon", "screen", "setup")
 	asked := make(chan net.Conn, 1)
 	go func() {
 		if c, err := held.Accept(); err == nil {

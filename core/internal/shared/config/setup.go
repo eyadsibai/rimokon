@@ -66,7 +66,7 @@ func (p TVSetup) NewTV(s *Dict, name, kind, host string, replaceIdentity ...bool
 }
 
 // OtherTV says whether a TV of this kind can't be the one saved as old, whatever its address:
-// Beam controls both, each in its own way. One saved for casting only (dlna, chromecast) may
+// Rimokon controls both, each in its own way. One saved for casting only (dlna, chromecast) may
 // well be the same TV, better recognised now. One saved without a kind is an LG, as everywhere.
 func (p TVSetup) OtherTV(old *Dict, kind string) bool {
 	was := cmp.Or(old.Value("kind"), DefaultKind)
@@ -116,15 +116,15 @@ func (p TVSetup) addTV(name, kind, host string, remote bool, replaceIdentity ...
 		if err := c.saveTV(name, tv); err != nil {
 			return err
 		}
-		if s.Value("BEAM_TV") != "" {
+		if s.Value("RIMOKON_TV") != "" {
 			return nil
 		}
-		return c.save("BEAM_TV", name)
+		return c.save("RIMOKON_TV", name)
 	})
 }
 
-// SpeakerSetting is how a speaker is saved: a Sonos as BEAM_SONOS_<name>=<address>, as always,
-// unless that name is a BEAM_SPEAKER_ one's; the others as BEAM_SPEAKER_<name>="<kind> <address>".
+// SpeakerSetting is how a speaker is saved: a Sonos as RIMOKON_SONOS_<name>=<address>, as always,
+// unless that name is a RIMOKON_SPEAKER_ one's; the others as RIMOKON_SPEAKER_<name>="<kind> <address>".
 func SpeakerSetting(s *Dict, name, kind, host string) (key, value string) {
 	if kind == "sonos" && !s.Has(SpeakerPrefix+name) {
 		return SonosPrefix + name, host
@@ -258,7 +258,7 @@ func SetCast(tvName, id string) error {
 	return err
 }
 
-// Before is the settings files and a TV's keys as they were before beam setup changed them.
+// Before is the settings files and a TV's keys as they were before rimokon setup changed them.
 type Before struct {
 	name  string
 	use   bool // which TV is the current one goes back too, when it's name now
@@ -301,7 +301,7 @@ func Remember(name string) (*Before, error) {
 	if err != nil {
 		return nil, err
 	}
-	b.use = s.Value("BEAM_TV") == "" || !s.Has(TVPrefix+name)
+	b.use = s.Value("RIMOKON_TV") == "" || !s.Has(TVPrefix+name)
 	b.keys, err = keysOf(name)
 	return b, err
 }
@@ -375,12 +375,12 @@ func (f fileBefore) restore(tv string, use bool) error {
 		return f.restoreTOML(tv, use, text, mode)
 	}
 	if _, why := firstNotPlain(text, map[string]string{}); why != "" {
-		label := inFile(TVPrefix + tv)
+		label := TVPrefix + tv
 		return Unsafe{Path: f.path, Why: "something else changed it meanwhile; take " + label + " out yourself", Setting: label}
 	}
 	keys := []string{TVPrefix + tv, movedKey(TVPrefix + tv)}
-	if use && ParseSettings(text).Value("BEAM_TV") == tv { // else another command has picked one since
-		keys = append(keys, "BEAM_TV")
+	if use && ParseSettings(text).Value("RIMOKON_TV") == tv { // else another command has picked one since
+		keys = append(keys, "RIMOKON_TV")
 	}
 	if slices.Equal(othersThan(keys, f.text), othersThan(keys, text)) { // nothing else changed it
 		if !f.there {
@@ -437,13 +437,13 @@ func (f fileBefore) restoreTOML(tv string, use bool, text string, mode fs.FileMo
 	}
 	key := TVPrefix + tv
 	parent := []string{"tv", tv}
-	restoreDefault := use && current.Value("BEAM_TV") == tv
+	restoreDefault := use && current.Value("RIMOKON_TV") == tv
 	// When no unrelated bytes changed, restore the whole original snapshot.
 	// That also restores an owned field's exact spelling, order and comments.
 	strip := func(source string, d *Dict) (string, error) {
 		next, err := checkedTOMLRecord(source, parent, d.Record(key), NewDict(), true)
 		if err == nil && restoreDefault {
-			next, err = editTOMLSetting(next, "BEAM_TV", "", true)
+			next, err = editTOMLSetting(next, "RIMOKON_TV", "", true)
 		}
 		return next, err
 	}
@@ -474,7 +474,7 @@ func (f fileBefore) restoreTOML(tv string, use bool, text string, mode fs.FileMo
 		}
 	}
 	if restoreDefault {
-		restored, err = editTOMLSetting(restored, "BEAM_TV", previous.Value("BEAM_TV"), !previous.Has("BEAM_TV"))
+		restored, err = editTOMLSetting(restored, "RIMOKON_TV", previous.Value("RIMOKON_TV"), !previous.Has("RIMOKON_TV"))
 		if err != nil {
 			return err
 		}

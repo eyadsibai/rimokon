@@ -21,13 +21,13 @@ func TestAway_ALongWay(t *testing.T) {
 		if away {
 			h.Away()
 		}
-		h.Beam("status").Want(0, textStatus(deviceName, "idle", "30"), "")
+		h.Rimokon("status").Want(0, textStatus(deviceName, "idle", "30"), "")
 		far.Late(late, cast.HTTPSPort, cast.HTTPPort)
 		if away {
-			h.Beam("status").Want(0, textStatus(deviceName, "idle", "30"), "")
+			h.Rimokon("status").Want(0, textStatus(deviceName, "idle", "30"), "")
 			return
 		}
-		h.Beam("status").Want(0, textStatus(far.Host, "idle", "30"), "")
+		h.Rimokon("status").Want(0, textStatus(far.Host, "idle", "30"), "")
 	})
 }
 
@@ -41,10 +41,10 @@ func TestAway_WhatPlaysIsSaidLate(t *testing.T) {
 		h.playing("PLAYING")
 		h.sim.Set(map[string]any{"slow_status": 4.5})
 		if !away {
-			h.Beam("pause").WantMatch(1, "", `\w+: the Cast device didn't pause .*\n`)
+			h.Rimokon("pause").WantMatch(1, "", `\w+: the Cast device didn't pause .*\n`)
 			return
 		}
-		h.Beam("pause").Want(0, "", "")
+		h.Rimokon("pause").Want(0, "", "")
 		if media := h.state().Media; media == nil || media.State != "PAUSED" {
 			t.Errorf("media = %+v; want it paused", media)
 		}
@@ -55,11 +55,11 @@ func TestAway_WhatPlaysIsSaidLate(t *testing.T) {
 func TestAway_Control(t *testing.T) {
 	h := newCast(t)
 	h.Away()
-	h.Beam("vol", "20").Want(0, "", "")
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("vol", "20").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	h.wantVolume(20, true)
 	h.playing("PLAYING")
-	h.Beam("pause").Want(0, "", "")
-	h.Beam("youtube", video).WantMatch(1, "", loungeDown) // (the app is asked; YouTube itself isn't there in a test)
+	h.Rimokon("pause").Want(0, "", "")
+	h.Rimokon("youtube", video).WantMatch(1, "", loungeDown) // (the app is asked; YouTube itself isn't there in a test)
 	h.wantYouTube(1)
 }

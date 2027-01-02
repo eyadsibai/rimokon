@@ -217,7 +217,7 @@ func enterNamespace() error {
 		}
 	}
 	// Sunshine's ports (screen's port() and the ones beside it that Busy tries), an LG TV's and a Fire TV's are
-	// given to no connection out: beam screen won't start Sunshine while one is taken, nor can the
+	// given to no connection out: rimokon screen won't start Sunshine while one is taken, nor can the
 	// simulated TV start. A reservation is a network's own, so the runner's (ci.yml) or
 	// own-network.sh's doesn't reach this one
 	if err := os.WriteFile("/proc/sys/net/ipv4/ip_local_reserved_ports", []byte(reservedPorts), 0); err != nil {

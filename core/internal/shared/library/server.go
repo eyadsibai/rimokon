@@ -66,9 +66,9 @@ func (l Library) Open() (*Server, error) {
 	return s, nil
 }
 
-// PasswordSession returns a session Beam can sign out, if any. A password session's
+// PasswordSession returns a session Rimokon can sign out, if any. A password session's
 // ownership, token and device ID come from one record, so replacing its file meanwhile
-// cannot turn a user-provided API key into a token Beam thinks it owns.
+// cannot turn a user-provided API key into a token Rimokon thinks it owns.
 func (l Library) PasswordSession() (*Server, error) {
 	record := readToken(l.Name)
 	if l.Kind != "jellyfin" || record.Get("session") != true {
@@ -259,7 +259,7 @@ func (r Row) Seconds() int { return r.duration }
 func (r Row) Place() int         { return r.position }
 func (r Row) Watched() time.Time { return r.watched }
 
-// Object is the row for --json, which the bar's window and beam web read.
+// Object is the row for --json, which the bar's window and rimokon web read.
 func (r Row) Object() *py.Object {
 	o := py.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
 		Set("type", r.kind).Set("title", r.title).Set("year", r.year).Set("show", r.show).Set("season", r.season).

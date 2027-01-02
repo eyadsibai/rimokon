@@ -271,15 +271,15 @@ run: python3 -B -m unittest discover -s tests
 checkdepends=('python' 'jq')
 nativeCheckInputs = [ python3 jq ];
 run: uvx ruff check tests
-run: test ! -e "$home/.local/share/beam/chromecast.py"
+run: test ! -e "$home/.local/share/rimokon/chromecast.py"
 optdepends=('yt-dlp: optional extractor' 'soco-cli: optional speaker tool')
-run: sh .github/stage-test-simulators.sh "$BEAM_SIM_DIR"
+run: sh .github/stage-test-simulators.sh "$RIMOKON_SIM_DIR"
 run: pacman -S --needed -- "${deps[@]}"
-run: test -n "$BEAM_PYTHON_SIM"
-unset RIMOKON_TEST_ONE_LOOPBACK BEAM_SIM_DIR BEAM_PYTHON_SIM
-unset BEAM_SIM_DIR; export BEAM_PYTHON_SIM=1
--u RIMOKON_E2E_REAL_TEST_SIM -u RIMOKON_TEST_ONE_LOOPBACK -u BEAM_SIM_DIR
--u BEAM_SIM_DIR; export BEAM_SIM_DIR=/tmp/staged
+run: test -n "$RIMOKON_PYTHON_SIM"
+unset RIMOKON_TEST_ONE_LOOPBACK RIMOKON_SIM_DIR RIMOKON_PYTHON_SIM
+unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
+-u RIMOKON_E2E_REAL_TEST_SIM -u RIMOKON_TEST_ONE_LOOPBACK -u RIMOKON_SIM_DIR
+-u RIMOKON_SIM_DIR; export RIMOKON_SIM_DIR=/tmp/staged
 run: make simulators DIR="$RIMOKON_SIM_DIR"
 `
 		if got, want := pythonSourceProblems(source), []int{3, 4, 5, 6, 7, 10, 12, 14, 16, 17}; !slices.Equal(got, want) {
@@ -317,7 +317,7 @@ run: make simulators DIR="$RIMOKON_SIM_DIR"
 		for _, source := range []string{
 			"set -euo pipefail",
 			"# use python only in the archived oracle",
-			"test ! -e $home/.local/share/beam/chromecast.py",
+			"test ! -e $home/.local/share/rimokon/chromecast.py",
 			"run: true;python3ish -V",
 			"#!/usr/bin/env -Sbash",
 			"optdepends=('yt-dlp: optional extractor' 'soco-cli: optional speaker')",

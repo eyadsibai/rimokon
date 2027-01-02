@@ -18,7 +18,7 @@ struct VolumePipeTests {
         // The Go contract supplies an isolated home, a local rimokon binary, a
         // paired LG simulator and no discovery. Refuse to run a different CLI.
         let env = ProcessInfo.processInfo.environment
-        guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
+        guard env["RIMOKON_NO_DISCOVERY"] == "1", let home = env["HOME"],
               Shell.which("rimokon") == home + "/bin/rimokon" else {
             throw failure("isolated rimokon executable required")
         }

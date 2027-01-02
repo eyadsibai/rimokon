@@ -101,7 +101,7 @@ jobs:
           tests+='|TestInstallCommandsHaveTheNewNames|TestInstallCommandCheckFindsTheOldOnes|TestPackageInstallsCheckTheirOwnFile'
           tests+='|TestGuidesNameTheReleasesFiles|TestAURPackageHasItsFilesAndNoOthers'
           tests+='|TestGuidesNameNoVariableThatRimokonRefuses|TestSettingsPageNamesTheAppsForCalls|TestMacsHaveAnM1OrNewer'
-          tests+='|TestRetiredBeamCoreStubIsGone|TestDocumentsNameScriptsThatAreThere|TestDocumentsShowFoldersThatExist'
+          tests+='|TestRetiredRimokonCoreStubIsGone|TestDocumentsNameScriptsThatAreThere|TestDocumentsShowFoldersThatExist'
           go -C core test -count=1 ./internal/ci -run "^($tests)\$"
           go -C core test -count=1 ./internal/tvpages
           tests='TestExamplesWork|TestEveryDocumentsExamplesAreRead|TestExamplesThatWouldNotWork|TestTheGuideHasEveryCommand'
@@ -930,7 +930,7 @@ jobs:
           printf 'Darwin wrapper uses %s\n' "$packaged"
           set -o pipefail
           installer_log="$RUNNER_TEMP/installer-darwin-nix.log"
-          RIMOKON_INSTALLER_HOSTED=1 RIMOKON_INSTALLER_TEST_BEAM="$PWD/result/lib/rimokon/bin/rimokon" \
+          RIMOKON_INSTALLER_HOSTED=1 RIMOKON_INSTALLER_TEST_BIN="$PWD/result/lib/rimokon/bin/rimokon" \
             go -C core test -count=1 -v ./internal/installer -run '^TestHostedCheckoutInstaller$' 2>&1 | tee "$installer_log"
           if grep -Eq '^[[:space:]]*--- SKIP: TestHostedCheckoutInstaller([ /]|$)' "$installer_log"; then
             echo "::error::Native installer acceptance unexpectedly skipped"

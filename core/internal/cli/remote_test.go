@@ -25,7 +25,7 @@ func TestRemoteRefusesBeforeServing(t *testing.T) {
 		for _, args := range [][]string{{"cast", "play", "movie.mp4"}, {"screen", "mirror"}, {"on"}} {
 			t.Run(room+", "+args[0], func(t *testing.T) {
 				setupBox(t, conf)
-				code, out, errout, _ := runBeam(t, args...)
+				code, out, errout, _ := runRimokon(t, args...)
 				if code == 0 || !strings.Contains(errout, "remote route") {
 					t.Fatalf("exit %d %s %s", code, out, errout)
 				}
@@ -49,7 +49,7 @@ func TestTheStatusSaysThatATailscaleNameIsAway(t *testing.T) {
 		}
 		var out strings.Builder
 		there := answeringDriver{answering{info: device.Info{Kind: "lg", Name: "den"}, status: device.Status{Power: "Active", Answered: device.Answered{Power: true}}}}
-		c := &command{beam: &beam{stdout: &out, stderr: io.Discard, settings: settings}, drv: there, tv: "den", kind: "lg"}
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: io.Discard, settings: settings}, drv: there, tv: "den", kind: "lg"}
 		code := c.statusJSON(t.Context(), tv, false, false)
 		v, err := py.Load([]byte(out.String()))
 		said := py.AsObject(py.AsObject(v).Get("tv"))
@@ -65,7 +65,7 @@ func TestRemoteSetupStaysAtOneHost(t *testing.T) {
 		t.Fatal("unexpected search")
 		return nil, false, nil
 	}
-	code, _, errout, _ := runBeam(t, "setup", "--remote", "127.0.0.1", "--kind", "lg")
+	code, _, errout, _ := runRimokon(t, "setup", "--remote", "127.0.0.1", "--kind", "lg")
 	if code == 0 || !strings.Contains(errout, "couldn't connect to 127.0.0.1") || configNow(t) != "" {
 		t.Fatalf("exit %d %s %s", code, errout, configNow(t))
 	}
@@ -75,7 +75,7 @@ func TestRemoteSetupStaysAtOneHost(t *testing.T) {
 func TestRemoteSetupOffersTheKindsItTakes(t *testing.T) {
 	for _, kind := range []string{"dlna", "cec", "toaster"} {
 		setupBox(t, "")
-		code, _, errout, _ := runBeam(t, "setup", "127.0.0.1", "--kind", kind)
+		code, _, errout, _ := runRimokon(t, "setup", "127.0.0.1", "--kind", kind)
 		if code == 0 || !strings.Contains(errout, "choose a network TV kind from: ") || !strings.Contains(errout, "roku, samsung. ") ||
 			strings.Contains(errout, "dlna") || strings.Contains(errout, "cec") {
 			t.Errorf("%s: exit %d %s", kind, code, errout)
@@ -85,7 +85,7 @@ func TestRemoteSetupOffersTheKindsItTakes(t *testing.T) {
 
 func TestRemoteSetupNameNeverReusesAnotherDevice(t *testing.T) {
 	setupBox(t, remoteRoom)
-	code, _, stderr, _ := runBeam(t, "setup", "--remote", "den.tail.example", "--kind", "lg", "--name", "den")
+	code, _, stderr, _ := runRimokon(t, "setup", "--remote", "den.tail.example", "--kind", "lg", "--name", "den")
 	if code == 0 || !strings.Contains(stderr, "another device") || configNow(t) != remoteRoom {
 		t.Fatalf("exit %d %s", code, stderr)
 	}
@@ -93,7 +93,7 @@ func TestRemoteSetupNameNeverReusesAnotherDevice(t *testing.T) {
 
 func TestRemoteControlUsesOnlyItsHost(t *testing.T) {
 	setupBox(t, remoteRoom)
-	code, out, stderr, _ := runBeam(t, "tv", "host")
+	code, out, stderr, _ := runRimokon(t, "tv", "host")
 	if code != 0 || strings.TrimSpace(out) != "127.0.0.1" {
 		t.Fatalf("host = %d %q %s", code, out, stderr)
 	}
@@ -112,7 +112,7 @@ func TestRemoteNames(t *testing.T) {
 
 func TestRemoteOffStillWorks(t *testing.T) {
 	setupBox(t, remoteRoom)
-	code, _, errout, _ := runBeam(t, "screen", "off")
+	code, _, errout, _ := runRimokon(t, "screen", "off")
 	if strings.Contains(errout, "remote route") {
 		t.Fatalf("exit %d %s", code, errout)
 	}
@@ -120,8 +120,8 @@ func TestRemoteOffStillWorks(t *testing.T) {
 
 func TestRemoteSetupNeverPairsAnotherHost(t *testing.T) {
 	setupBox(t, "")
-	t.Setenv("LGTV_HOST", "127.0.0.1")
-	code, _, stderr, _ := runBeam(t, "setup", "--remote", "den.ts.example", "--kind", "lg")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.1")
+	code, _, stderr, _ := runRimokon(t, "setup", "--remote", "den.ts.example", "--kind", "lg")
 	if code == 0 || !strings.Contains(stderr, "override") || configNow(t) != "" {
 		t.Fatalf("exit %d %s", code, stderr)
 	}
@@ -142,7 +142,7 @@ func TestRemoteOwnerChoiceRoundTrip(t *testing.T) {
 		}
 		t.Setenv(route.Selected, "")
 		t.Setenv(route.Local, "")
-		(&beam{}).exportSelection(tv)
+		(&rimokon{}).exportSelection(tv)
 		if (os.Getenv(route.Local) != "") != (tc.choice == "0") || route.Marked("127.0.0.1") != (tc.choice == "1") {
 			t.Errorf("lost route selection for %q", tc.line)
 		}
@@ -153,7 +153,7 @@ func TestRemoteOwnAppIsAnExceptionAtCLIToo(t *testing.T) {
 	setupBox(t, "default='den'\n[tv.den]\nkind='chromecast'\nhost='127.0.0.1'\nremote=true\n")
 	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{{"cast", "https://youtu.be/dQw4w9WgXcQ"}, {"cast", "add", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, {"cast", "play", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, {"tv", "cast", "https://youtu.be/dQw4w9WgXcQ"}} {
-		_, _, stderr, _ := runBeam(t, args...)
+		_, _, stderr, _ := runRimokon(t, args...)
 		if strings.Contains(stderr, "remote route") {
 			t.Fatal("rejected the TV's own app", args)
 		}

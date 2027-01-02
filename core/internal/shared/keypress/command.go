@@ -10,7 +10,7 @@ import (
 
 // ofCommand is the environment variable that tells a rimokon command that it's run for a press of a
 // key: how many ms ago that was, and with "x3" that a volume key was pressed 3 times.
-const ofCommand = "BEAM_PRESS"
+const ofCommand = "RIMOKON_PRESS"
 
 // Command is the environment for a rimokon command run for a press made then, times times.
 func Command(made time.Time, times int) string {

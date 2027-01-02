@@ -28,12 +28,12 @@ func asleepLG(k *table, wakes *int) {
 		}
 		return device.On
 	}
-	beam := k.finder.beam
-	k.finder.beam = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
+	rimokon := k.finder.rimokon
+	k.finder.rimokon = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
 		if strings.Join(args, " ") == "tv on" {
 			*wakes++
 		}
-		return beam(ctx, name, in, wait, args...)
+		return rimokon(ctx, name, in, wait, args...)
 	}
 }
 
@@ -86,7 +86,7 @@ func TestAnLGThatSaysNothingOfItsPower(t *testing.T) {
 		t.Errorf("%+v, %v after %v", got, err, took)
 	}
 	if k.drain(); len(k.runs) != 0 {
-		t.Errorf("beam was run: %q", k.runs)
+		t.Errorf("rimokon was run: %q", k.runs)
 	}
 }
 
@@ -97,7 +97,7 @@ func TestAnLGsAnswerIsntLostInTheSearch(t *testing.T) {
 	var all sync.WaitGroup
 	for range 8 {
 		searches := 0
-		f := &finder{facing: k.finder.facing, stands: k.finder.stands, beam: k.finder.beam,
+		f := &finder{facing: k.finder.facing, stands: k.finder.stands, rimokon: k.finder.rimokon,
 			kind: func(string) string { return "lg" },
 			on:   func(context.Context, string, string) device.Power { return device.On },
 			dlna: func(ctx context.Context, host string, _ int) (screen, error) {
@@ -118,7 +118,7 @@ func TestAnLGsAnswerIsntLostInTheSearch(t *testing.T) {
 	}
 	all.Wait()
 	if k.drain(); len(k.runs) != 0 {
-		t.Errorf("beam was run: %q", k.runs)
+		t.Errorf("rimokon was run: %q", k.runs)
 	}
 }
 
@@ -180,7 +180,7 @@ func TestTheQueueDoesntTurnTheTVOnAgain(t *testing.T) {
 				t.Errorf("the TV was told %q", tv.told)
 			}
 			if k.drain(); len(k.runs) != 0 {
-				t.Fatalf("beam was run: %q", k.runs)
+				t.Fatalf("rimokon was run: %q", k.runs)
 			}
 
 			tv.off = false
@@ -195,7 +195,7 @@ func TestTheQueueDoesntTurnTheTVOnAgain(t *testing.T) {
 			k.settle()
 			k.is("starting", "Starting on the TV…")
 			if woken := slices.Contains(k.runs, "tv2|tv on"); woken != (tc.says == "The TV was turned off") {
-				t.Errorf("beam was run: %q", k.runs)
+				t.Errorf("rimokon was run: %q", k.runs)
 			}
 		})
 	}
@@ -311,6 +311,6 @@ func TestAReplacedCommandDoesntWakeAnLG(t *testing.T) {
 	k.finder.on = func(context.Context, string, string) device.Power { cancel(); return device.Asleep }
 	k.finder.find(ctx, tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
 	if k.drain(); len(k.runs) != 0 {
-		t.Errorf("beam was run: %q", k.runs)
+		t.Errorf("rimokon was run: %q", k.runs)
 	}
 }

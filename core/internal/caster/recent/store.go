@@ -351,7 +351,7 @@ const (
 	forgets
 )
 
-// withState serializes every read, change and expiry pass across Beam
+// withState serializes every read, change and expiry pass across Rimokon
 // processes. A never-enabled store stays absent. The lock is independent of
 // positions, queue and configuration writes.
 func (s *Store) withState(ctx context.Context, may need, use func(*state, time.Time) (bool, error)) error {

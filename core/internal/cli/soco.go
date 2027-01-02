@@ -20,13 +20,13 @@ import (
 // inForeground is foreground (a var for tests).
 var inForeground = foreground
 
-// soco is beam sonos <command> for a command that isn't Beam's own: soco-cli's sonos, when
-// it's installed, for the Sonos at host. Its stdin is beam's, and its exit code becomes
-// beam's, unless a signal stopped beam: then beam waits for soco-cli to end and ends by that
+// soco is rimokon sonos <command> for a command that isn't Rimokon's own: soco-cli's sonos, when
+// it's installed, for the Sonos at host. Its stdin is rimokon's, and its exit code becomes
+// rimokon's, unless a signal stopped rimokon: then rimokon waits for soco-cli to end and ends by that
 // signal (Main), whatever soco-cli made of it (its own Ctrl-C exits 0), so that a script or
-// a loop running beam stops too. Its output and errors come through as it writes them, without control characters:
+// a loop running rimokon stops too. Its output and errors come through as it writes them, without control characters:
 // they carry what the speaker says, which mustn't reach the terminal as escapes.
-func (b *beam) soco(host string, args []string) int {
+func (b *rimokon) soco(host string, args []string) int {
 	path, err := exec.LookPath("sonos")
 	if err != nil {
 		return b.die(fmt.Sprintf("rimokon sonos knows volume, relative_volume, mute, playback, state, play, pause, stop and track; for '%s', install soco-cli", args[0]))
@@ -59,14 +59,14 @@ func (b *beam) soco(host string, args []string) int {
 	return codeOf(err)
 }
 
-// runStoppable starts cmd and waits for its end. A TERM or a HUP for beam goes on to it, and a
+// runStoppable starts cmd and waits for its end. A TERM or a HUP for rimokon goes on to it, and a
 // SIGINT too, but for a Ctrl-C at the terminal, which reached it already: twice would cut its
-// own clean-up short. (A SIGINT for beam alone looks the same, so it waits for its end.) sig is
-// the first signal beam got, 0 for none; started is false when cmd couldn't start (err why).
+// own clean-up short. (A SIGINT for rimokon alone looks the same, so it waits for its end.) sig is
+// the first signal rimokon got, 0 for none; started is false when cmd couldn't start (err why).
 func runStoppable(cmd *exec.Cmd) (sig syscall.Signal, started bool, err error) {
 	sigs := make(chan os.Signal, 4)
 	notify(sigs, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
-	// caught is every signal beam got that hasn't been read yet, once there will be no more
+	// caught is every signal rimokon got that hasn't been read yet, once there will be no more
 	caught := func() {
 		signal.Stop(sigs)
 		close(sigs)
@@ -76,7 +76,7 @@ func runStoppable(cmd *exec.Cmd) (sig syscall.Signal, started bool, err error) {
 		sig, _ := (<-sigs).(syscall.Signal)
 		return sig, false, err
 	}
-	first := make(chan os.Signal, 1) // the signal that stopped beam; nil when none did
+	first := make(chan os.Signal, 1) // the signal that stopped rimokon; nil when none did
 	go func() {
 		var sig os.Signal
 		for s := range sigs {
@@ -95,9 +95,9 @@ func runStoppable(cmd *exec.Cmd) (sig syscall.Signal, started bool, err error) {
 	return sig, true, err
 }
 
-// notify is signal.Notify for those of sigs that aren't ignored: one ignored since beam
+// notify is signal.Notify for those of sigs that aren't ignored: one ignored since rimokon
 // started (nohup's SIGHUP, the SIGINT of a script's background command) stays ignored, for
-// beam and what it runs, where Notify would have turned it on again.
+// rimokon and what it runs, where Notify would have turned it on again.
 func notify(ch chan<- os.Signal, sigs ...os.Signal) {
 	for _, sig := range sigs {
 		if !signal.Ignored(sig) {
@@ -106,9 +106,9 @@ func notify(ch chan<- os.Signal, sigs ...os.Signal) {
 	}
 }
 
-// stoppedBy says beam is to end by sig, once its log line is written (Main): the exit code
+// stoppedBy says rimokon is to end by sig, once its log line is written (Main): the exit code
 // that line has.
-func (b *beam) stoppedBy(sig syscall.Signal) int {
+func (b *rimokon) stoppedBy(sig syscall.Signal) int {
 	b.endBy, b.logErr = sig, "stopped by a signal"
 	return 128 + int(sig)
 }

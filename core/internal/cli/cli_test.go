@@ -36,8 +36,8 @@ func sandbox(t *testing.T, config string) string {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
 		"XDG_DATA_HOME": filepath.Join(home, "share"), "XDG_CACHE_HOME": filepath.Join(home, "cache"),
-		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "BEAM_FIRETV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "",
-		"BEAM_NO_DISCOVERY": "1"} {
+		"RIMOKON_TV": "", "RIMOKON_LG_HOST": "", "RIMOKON_SAMSUNG_HOST": "", "RIMOKON_ANDROIDTV_HOST": "", "RIMOKON_FIRETV_HOST": "", "RIMOKON_CAST_HOST": "", "RIMOKON_SPEAKER": "",
+		"RIMOKON_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
 	dir := filepath.Join(home, "config", "rimokon")
@@ -53,8 +53,8 @@ func sandbox(t *testing.T, config string) string {
 
 func TestOptions(t *testing.T) {
 	sandbox(t, "")
-	t.Setenv("BEAM_TV", "env")
-	t.Setenv("BEAM_SPEAKER", "son")
+	t.Setenv("RIMOKON_TV", "env")
+	t.Setenv("RIMOKON_SPEAKER", "son")
 	for _, c := range []struct {
 		args        []string
 		rest        []string
@@ -69,7 +69,7 @@ func TestOptions(t *testing.T) {
 		{[]string{"-t"}, nil, "env", "son", false},
 		{[]string{"on", "-s"}, []string{"on", "-s"}, "env", "son", true},
 	} {
-		b := &beam{}
+		b := &rimokon{}
 		rest, ok := b.options(c.args)
 		if ok != c.ok || ok && !slices.Equal(rest, c.rest) || ok && (b.wantTV != c.tv || b.wantSp != c.speaker) {
 			t.Errorf("options(%q) = %q %v, tv %q speaker %q", c.args, rest, ok, b.wantTV, b.wantSp)
@@ -185,7 +185,7 @@ func TestVolumeLevel(t *testing.T) {
 func TestStandaloneDispatch(t *testing.T) {
 	setupBox(t, "[tv.sam]\nkind = 'samsung'\nhost = '127.0.0.5'\n[tv.kit]\nkind = 'chromecast'\nhost = '127.0.0.4'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.3'\n")
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/bin/sh\nprintf '%s|%s|%s\\n' \"$BEAM_TV\" \"$1\" \"${2:-}\"\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/bin/sh\nprintf '%s|%s|%s\\n' \"$RIMOKON_TV\" \"$1\" \"${2:-}\"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
@@ -202,7 +202,7 @@ func TestStandaloneDispatch(t *testing.T) {
 		{[]string{"-t", "box", "tv", "cast", "movie.mp4"}, 0, "box|play|movie.mp4\n", ""},
 		{[]string{"-t", "kit", "tv", "cast"}, 2, "", "rimokon: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)\n"},
 	} {
-		code, out, errs, _ := runBeam(t, tc.args...)
+		code, out, errs, _ := runRimokon(t, tc.args...)
 		if code != tc.code || out != tc.out || errs != tc.errs {
 			t.Errorf("%q: exit %d, %q %q", tc.args, code, out, errs)
 		}
@@ -214,33 +214,33 @@ func TestDiscoverSettingsGuard(t *testing.T) {
 	setupBox(t, "default = 'sam'\n[tv.sam]\nkind = 'samsung'\nhost = '127.0.0.5'\n[discovery]\ndisabled = true\n")
 	// No network is used: setupBox replaces the search, and this stand-in only
 	// observes its environment. Model a caller relying on the saved guard.
-	t.Setenv("BEAM_NO_DISCOVERY", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "")
 	called := false
 	findDevices = func(context.Context, string, io.Writer) ([]discover.Device, bool, error) {
 		called = true
-		if got := os.Getenv("BEAM_NO_DISCOVERY"); got != "1" {
-			t.Errorf("search saw BEAM_NO_DISCOVERY=%q, want saved value 1", got)
+		if got := os.Getenv("RIMOKON_NO_DISCOVERY"); got != "1" {
+			t.Errorf("search saw RIMOKON_NO_DISCOVERY=%q, want saved value 1", got)
 		}
 		return nil, false, nil
 	}
-	code, out, errs, _ := runBeam(t, "discover")
+	code, out, errs, _ := runRimokon(t, "discover")
 	if !called || code != 0 || out != "nothing found (see: rimokon setup --help)\n" ||
 		errs != "searching the network...\n" {
 		t.Errorf("search called %v; exit %d, stdout %q, stderr %q", called, code, out, errs)
 	}
 }
 
-func TestBeamPathSurvivesAnUpgrade(t *testing.T) {
+func TestRimokonPathSurvivesAnUpgrade(t *testing.T) {
 	dir := t.TempDir()
-	old := filepath.Join(dir, "old-beam")
-	stable := filepath.Join(dir, "beam")
+	old := filepath.Join(dir, "old-rimokon")
+	stable := filepath.Join(dir, "rimokon")
 	for _, path := range []string{old, stable} {
 		if err := os.WriteFile(path, nil, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	b := &beam{executable: old, startedAs: stable}
-	if got := b.beamNow(); got != old {
+	b := &rimokon{executable: old, startedAs: stable}
+	if got := b.rimokonNow(); got != old {
 		t.Fatalf("executable before upgrade = %q", got)
 	}
 	if got := b.launcher(); got != stable {
@@ -249,7 +249,7 @@ func TestBeamPathSurvivesAnUpgrade(t *testing.T) {
 	if err := os.Remove(old); err != nil {
 		t.Fatal(err)
 	}
-	if got := b.beamNow(); got != stable {
+	if got := b.rimokonNow(); got != stable {
 		t.Errorf("executable after upgrade = %q", got)
 	}
 	if got := b.launcher(); got != stable {
@@ -260,7 +260,7 @@ func TestBeamPathSurvivesAnUpgrade(t *testing.T) {
 // rimokon tv is for the TV picked.
 func TestTVCommandByKind(t *testing.T) {
 	sandbox(t, "default = 'sam'\n[tv.sam]\nkind = 'samsung'\nhost = '127.0.0.5'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.4'\n[tv.lounge]\nkind = 'androidtv'\nhost = '127.0.0.9'\n[tv.kit]\nkind = 'chromecast'\nhost = '127.0.0.3'\n[tv.nowhere]\nkind = 'chromecast'\n")
-	t.Setenv("CAST_HOST", "")
+	t.Setenv("RIMOKON_CAST_HOST", "")
 	for _, c := range []struct {
 		tv   string
 		args []string
@@ -291,8 +291,8 @@ func TestTVCommandByKind(t *testing.T) {
 		{"kit", []string{"youtube"}, 2, "", "rimokon: kit: usage: rimokon tv youtube <url|id> | --stdin\n"},
 		{"nowhere", []string{"host"}, 1, "", "rimokon: nowhere: set the TV's host in " + config.ConfigFile() + " (or run: rimokon setup)\n"},
 	} {
-		t.Setenv("BEAM_TV", c.tv)
-		code, out, errs, _ := runBeam(t, append([]string{"tv"}, c.args...)...)
+		t.Setenv("RIMOKON_TV", c.tv)
+		code, out, errs, _ := runRimokon(t, append([]string{"tv"}, c.args...)...)
 		if code != c.code || out != c.out || errs != c.err {
 			t.Errorf("%s %q: exit %d, %q %q", c.tv, c.args, code, out, errs)
 		}
@@ -302,26 +302,26 @@ func TestTVCommandByKind(t *testing.T) {
 // With no TV set up, the help is LG's.
 func TestTVCommandWithNoTV(t *testing.T) {
 	sandbox(t, "")
-	code, out, errs, _ := runBeam(t, "tv", "frob")
+	code, out, errs, _ := runRimokon(t, "tv", "frob")
 	if code != 2 || out != "" || errs != "rimokon: unknown command 'frob'; see: rimokon tv --help\n" {
 		t.Errorf("exit %d, %q %q", code, out, errs)
 	}
-	if code, out, errs, _ = runBeam(t, "tv", "--help"); code != 0 || out != commandlist.Text(tvHelpText) || errs != "" {
+	if code, out, errs, _ = runRimokon(t, "tv", "--help"); code != 0 || out != commandlist.Text(tvHelpText) || errs != "" {
 		t.Errorf("help: exit %d, %q %q", code, out, errs)
 	}
 }
 
-// What no LG TV can do isn't said of one that isn't there, unless LGTV_HOST names it.
+// What no LG TV can do isn't said of one that isn't there, unless RIMOKON_LG_HOST names it.
 func TestNoTVThatCouldDoIt(t *testing.T) {
 	sandbox(t, "")
 	for _, words := range []string{"voice", "tv voice", "tv seek 5", "tv playing", "tv next"} {
-		if code, out, errs, _ := runBeam(t, strings.Fields(words)...); code != 1 || out != "" || errs != "rimokon: no TV is set up yet; run: rimokon setup\n" {
+		if code, out, errs, _ := runRimokon(t, strings.Fields(words)...); code != 1 || out != "" || errs != "rimokon: no TV is set up yet; run: rimokon setup\n" {
 			t.Errorf("%s: exit %d, %q %q", words, code, out, errs)
 		}
 	}
-	t.Setenv("LGTV_HOST", "127.0.0.9")
-	if code, out, errs, _ := runBeam(t, "voice"); code != 2 || out != "" || errs != "rimokon: the TV (lg) can't listen to what you say\n" {
-		t.Errorf("LGTV_HOST: exit %d, %q %q", code, out, errs)
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.9")
+	if code, out, errs, _ := runRimokon(t, "voice"); code != 2 || out != "" || errs != "rimokon: the TV (lg) can't listen to what you say\n" {
+		t.Errorf("RIMOKON_LG_HOST: exit %d, %q %q", code, out, errs)
 	}
 }
 
@@ -380,7 +380,7 @@ func TestBrokenInstallLogsTheVerbOnly(t *testing.T) {
 }
 
 // takeSignals makes SIGINT and SIGHUP count in this test, though the tests' run may have them
-// ignored (a script's background has the first, nohup the second), which beam would respect.
+// ignored (a script's background has the first, nohup the second), which rimokon would respect.
 // They come on the channel it returns too.
 func takeSignals(t *testing.T) <-chan os.Signal {
 	ch := make(chan os.Signal, 1)
@@ -442,8 +442,8 @@ func (l lateTV) SearchYouTube(context.Context, string, func(string)) (string, er
 	return "found", nil
 }
 
-// A Ctrl-C as a command ends is never caught and dropped: beam ends by it, so that a loop
-// running beam stops.
+// A Ctrl-C as a command ends is never caught and dropped: rimokon ends by it, so that a loop
+// running rimokon stops.
 func TestCtrlCAsACommandEnds(t *testing.T) {
 	takeSignals(t)
 	for name, run := range map[string]func(c *command) int{
@@ -457,7 +457,7 @@ func TestCtrlCAsACommandEnds(t *testing.T) {
 	} {
 		for i := range 50 {
 			var out, errOut bytes.Buffer
-			c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "lg", drv: fakeDriver{s: lateTV{t: t}}}
+			c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "lg", drv: fakeDriver{s: lateTV{t: t}}}
 			if code := run(c); code != 130 || c.endBy != syscall.SIGINT || out.Len()+errOut.Len() != 0 {
 				t.Fatalf("%s, run %d: exit %d, to end by %v; %q %q", name, i, code, c.endBy, out.String(), errOut.String())
 			}
@@ -483,14 +483,14 @@ func TestStopped(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatalf("%v didn't end it", sig)
 			}
-			b := &beam{}
+			b := &rimokon{}
 			if code := b.stopped(inner); code != 128+int(sig) || b.endBy != sig {
 				t.Errorf("%v: exit %d, to end by %v", sig, code, b.endBy)
 			}
 		})
 	}
 	// An actual closed output pipe counts even when the runner has inherited an
-	// ignored or blocked SIGPIPE. A raw SIGPIPE is not beam's way to detect this.
+	// ignored or blocked SIGPIPE. A raw SIGPIPE is not rimokon's way to detect this.
 	for _, name := range []string{"stdout", "stderr"} {
 		t.Run(name, func(t *testing.T) {
 			r, w, err := os.Pipe()
@@ -501,7 +501,7 @@ func TestStopped(t *testing.T) {
 			if err := r.Close(); err != nil {
 				t.Fatal(err)
 			}
-			b := &beam{stdout: io.Discard, stderr: io.Discard}
+			b := &rimokon{stdout: io.Discard, stderr: io.Discard}
 			if name == "stdout" {
 				b.stdout = w
 			} else {
@@ -527,16 +527,16 @@ func TestStopped(t *testing.T) {
 	}
 	ctx, catching := untilSignal(context.Background(), syscall.SIGINT)
 	catching.stop()
-	b := &beam{}
+	b := &rimokon{}
 	if code := b.stopped(ctx); code != 130 || b.endBy != 0 {
 		t.Errorf("with no signal: exit %d, to end by %v", code, b.endBy)
 	}
 }
 
 // The first SIGINT cancels the context and is the last one caught: a second goes to its
-// default handler, and ends beam even when what runs didn't stop for the first. A child
+// default handler, and ends rimokon even when what runs didn't stop for the first. A child
 // process (this test, run again) waits on regardless after the first.
-func TestASecondCtrlCEndsBeamOutright(t *testing.T) {
+func TestASecondCtrlCEndsRimokonOutright(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
 		ctx, catching := untilSignal(context.Background(), os.Interrupt)
 		defer catching.stop()
@@ -559,8 +559,8 @@ func TestASecondCtrlCEndsBeamOutright(t *testing.T) {
 	endedBy(t, exited(), syscall.SIGINT)
 }
 
-// One Ctrl-C goes to a whole pipeline: whoever read beam is gone, and beam gets it too, before
-// or after it has noticed. It mustn't end beam in its clean-up; the next one does.
+// One Ctrl-C goes to a whole pipeline: whoever read rimokon is gone, and rimokon gets it too, before
+// or after it has noticed. It mustn't end rimokon in its clean-up; the next one does.
 func TestTheSignalThatTookTheReader(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
 		r, w, err := os.Pipe()
@@ -568,7 +568,7 @@ func TestTheSignalThatTookTheReader(t *testing.T) {
 			os.Exit(3)
 		}
 		r.Close()
-		b := &beam{stdout: w, stderr: io.Discard}
+		b := &rimokon{stdout: w, stderr: io.Discard}
 		b.stoppably(context.Background(), func(ctx context.Context) int {
 			fmt.Fprintln(b.stdout, "nobody reads this")
 			<-ctx.Done()
@@ -594,7 +594,7 @@ func TestTheSignalThatTookTheReader(t *testing.T) {
 
 // A remote or a pipe on an HDMI-CEC TV catches the signals twice over (stoppably, and its
 // own). One signal reaches both, so the inner one may see it once the outer has already ended
-// the context: it's still the first, and beam has its clean-up to do.
+// the context: it's still the first, and rimokon has its clean-up to do.
 func TestOneSignalCaughtTwice(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
 		outer, end := context.WithCancelCause(context.Background())
@@ -661,7 +661,7 @@ func endedBy(t *testing.T, exited <-chan error, sig syscall.Signal) {
 }
 
 // A signal that comes while a command is taking its signals (untilSignal) is never lost:
-// beam ends by it, or the command has it; it isn't left to a command that never got it (#386).
+// rimokon ends by it, or the command has it; it isn't left to a command that never got it (#386).
 func TestASignalWhileACommandTakesItsSignals(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
 		arrived := make(chan struct{})
@@ -686,7 +686,7 @@ func TestASignalWhileACommandTakesItsSignals(t *testing.T) {
 				os.Exit(1)
 			}
 		}
-		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}}
 		code := c.signalled(context.Background(), func(ctx context.Context) int {
 			ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 			defer catching.stop()

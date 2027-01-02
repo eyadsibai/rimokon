@@ -21,7 +21,7 @@ import (
 )
 
 // Android TV over ADB on the network: the optional extras for a TV whose network debugging
-// is set up (beam tv adb setup, which saves adb=1 on its line). A port of atvadb.py.
+// is set up (rimokon tv adb setup, which saves adb=1 on its line). A port of atvadb.py.
 //
 // The remote protocol has keys, text and app launches, but no screenshots, no list of the
 // installed apps and no playback position. ADB, the TV's developer interface, has all
@@ -238,9 +238,9 @@ func (t *adbTV) errorFor(stderr string) *adbErr {
 	switch {
 	case has("unauthorized"):
 		return errUnauthorized("the TV hasn't allowed this computer yet: accept \"Allow USB debugging?\" on the TV " +
-			"(tick \"Always allow\"), then try again. If no prompt shows: " + t.beam("setup"))
+			"(tick \"Always allow\"), then try again. If no prompt shows: " + t.rimokon("setup"))
 	case has("offline"):
-		return errOffline("the TV is offline to adb; turn network debugging off and on again on the TV, then: " + t.beam("connect"))
+		return errOffline("the TV is offline to adb; turn network debugging off and on again on the TV, then: " + t.rimokon("connect"))
 	case has("not found", "no devices", "closed", "failed to connect"):
 		return errAdbGone("adb isn't connected to the TV (is it on, with network debugging on?)")
 	}
@@ -269,8 +269,8 @@ func (d *Driver) newAdbTV(port int, timeout time.Duration) (*adbTV, error) {
 	return &adbTV{h, port, timeout, d.info.Name}, nil
 }
 
-// beam is beam tv adb <sub> on this TV, as a message names it.
-func (t *adbTV) beam(sub string) string { return beamOn(t.name, "tv adb "+sub) }
+// rimokon is rimokon tv adb <sub> on this TV, as a message names it.
+func (t *adbTV) rimokon(sub string) string { return rimokonOn(t.name, "tv adb "+sub) }
 
 func (t *adbTV) serial() string { return t.host + ":" + strconv.Itoa(t.port) }
 
@@ -301,12 +301,12 @@ func (t *adbTV) connect(ctx context.Context) error {
 		}
 		if ok, msg := parseConnect(o.both()); !ok {
 			if strings.Contains(textfmt.Lower(msg), "authenticate") {
-				e := errUnauthorized("the TV needs pairing first (Android 11+ wireless debugging): " + t.beam("setup"))
+				e := errUnauthorized("the TV needs pairing first (Android 11+ wireless debugging): " + t.rimokon("setup"))
 				e.pairing = true
 				return e
 			}
 			return errAdbGone(fmt.Sprintf("couldn't connect to adb: %s. Is network debugging on? (%s)",
-				or(t.unaddressed(msg), "no answer"), t.beam("setup")))
+				or(t.unaddressed(msg), "no answer"), t.rimokon("setup")))
 		}
 		if state, err = t.state(ctx); err != nil {
 			return err
@@ -325,7 +325,7 @@ func (t *adbTV) connect(ctx context.Context) error {
 	case "device":
 		return nil
 	case "":
-		return errAdbGone("adb connected to the TV but doesn't list it; try: " + t.beam("connect"))
+		return errAdbGone("adb connected to the TV but doesn't list it; try: " + t.rimokon("connect"))
 	}
 	return t.errorFor(state)
 }
@@ -396,7 +396,7 @@ func adbPair(ctx context.Context, host string, port int, code string) (ok bool, 
 }
 
 // adbMDNSPort is the TV's wireless-debugging port, as the adb server found it over mDNS: 0
-// when it didn't, and without asking under BEAM_NO_DISCOVERY.
+// when it didn't, and without asking under RIMOKON_NO_DISCOVERY.
 func adbMDNSPort(ctx context.Context, host string, timeout time.Duration) int {
 	if discover.Off() {
 		return 0
@@ -436,7 +436,7 @@ func (t *adbTV) openMoonlight(ctx context.Context, hostUUID, appID string) error
 func (t *adbTV) launch(ctx context.Context, pkg string) error {
 	opened, err := androidshell.Open(ctx, t, pkg, androidshell.Leanback)
 	if err == nil && !opened {
-		err = errAdb(fmt.Sprintf("the TV couldn't open %s: it has no TV launcher entry (see: %s)", pkg, beamOn(t.name, "tv apps")))
+		err = errAdb(fmt.Sprintf("the TV couldn't open %s: it has no TV launcher entry (see: %s)", pkg, rimokonOn(t.name, "tv apps")))
 	}
 	return err
 }

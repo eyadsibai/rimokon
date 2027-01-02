@@ -21,7 +21,7 @@ func TestSystemdRecurringTimer(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(home, "run"))
-	t.Setenv("BEAM_SECRET", "never-persist-me")
+	t.Setenv("RIMOKON_SECRET", "never-persist-me")
 	bin := filepath.Join(home, "bin")
 	if err := os.Mkdir(bin, 0700); err != nil {
 		t.Fatal(err)
@@ -32,7 +32,7 @@ func TestSystemdRecurringTimer(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	dir := filepath.Join(home, "state", "rimokon", "schedule")
-	launcher := filepath.Join(home, "beam % dollar $ path")
+	launcher := filepath.Join(home, "rimokon % dollar $ path")
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +48,7 @@ func TestSystemdRecurringTimer(t *testing.T) {
 			t.Errorf("missing %q in timer", want)
 		}
 	}
-	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME="} {
+	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "rimokon %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME="} {
 		if !strings.Contains(string(service), want) {
 			t.Errorf("missing %q in service", want)
 		}
@@ -80,7 +80,7 @@ func TestSystemdRefusesAnotherUnit(t *testing.T) {
 	if err := os.WriteFile(p, []byte("my unit"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	launcher := filepath.Join(dir, "beam")
+	launcher := filepath.Join(dir, "rimokon")
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -128,7 +128,7 @@ func TestSystemdDoesNotReplaceBoundProfile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "systemctl"), []byte("#!/bin/sh\nprintf '%s\n' \"$*\" >> \"$HOME/calls\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	launcher := filepath.Join(home, "beam")
+	launcher := filepath.Join(home, "rimokon")
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -279,7 +279,7 @@ fi
 			if err := os.WriteFile(filepath.Join(home, "systemctl"), []byte(manager), 0700); err != nil {
 				t.Fatal(err)
 			}
-			launcher := filepath.Join(home, "beam")
+			launcher := filepath.Join(home, "rimokon")
 			if err := os.WriteFile(launcher, nil, 0700); err != nil {
 				t.Fatal(err)
 			}
@@ -299,7 +299,7 @@ fi
 			case "path changed":
 				t.Setenv("PATH", filepath.Join(home, "venv")+string(os.PathListSeparator)+home)
 			case "launcher moved":
-				timer.Launcher = filepath.Join(home, "moved beam")
+				timer.Launcher = filepath.Join(home, "moved rimokon")
 				if err := os.Rename(launcher, timer.Launcher); err != nil {
 					t.Fatal(err)
 				}
@@ -344,7 +344,7 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", state)
 	t.Setenv("XDG_RUNTIME_DIR", filepath.Join(home, "run"))
 	t.Setenv("PATH", home)
-	launcher := filepath.Join(home, `beam %"moved"\binary`)
+	launcher := filepath.Join(home, `rimokon %"moved"\binary`)
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +393,7 @@ func TestSystemdRefusesUnverifiedWorkerBinding(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "systemctl"), []byte("#!/bin/sh\nprintf 'call\\n' >> \"$HOME/calls\"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	launcher := filepath.Join(home, "beam")
+	launcher := filepath.Join(home, "rimokon")
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -507,7 +507,7 @@ func TestSchedule726SpecialLauncherPassesSystemdParser(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	launcher := filepath.Join(dir, `beam "quoted" \path % $ ;`)
+	launcher := filepath.Join(dir, `rimokon "quoted" \path % $ ;`)
 	if err := os.WriteFile(launcher, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}

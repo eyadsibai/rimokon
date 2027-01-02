@@ -216,7 +216,7 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 				{on: "−", says: "remote.help.volume", deed: deed{sends: "key VOLUMEDOWN"}, unnamed: true},
 				{on: "m", says: "remote.help.mute", deed: deed{sends: "key MUTE"}},
 			}, []key{power}), nothing: "i / t c [ ] Tab"},
-		{name: "a speaker", status: speakerStatus("kitchen", "PLAYING", false, "kitchen"), env: "BEAM_TV=", title: "remote.help.title", keys: []key{
+		{name: "a speaker", status: speakerStatus("kitchen", "PLAYING", false, "kitchen"), env: "RIMOKON_TV=", title: "remote.help.title", keys: []key{
 			{on: "Space", says: "remote.help.playPause", deed: deed{runs: `\w+ pause`}, unnamed: true},
 			{on: "+", says: "remote.help.volume", deed: deed{runs: "vol 30"}, click: onLevel},
 			{on: "−", says: "remote.help.volume", deed: deed{runs: "vol 20"}, click: onLevel},
@@ -349,7 +349,7 @@ func TestTheRemotesKeysGoByHowTheTVIs(t *testing.T) {
 	}{
 		{"off", fakeStatus, `{"power":"Suspend"}`, "", "p", "remote.powerOn", deed{runs: "tv on", sends: "wake"}},
 		{"muted", strings.Replace(fakeStatus, `"volume":12`, `"volume":12,"muted":true`, 1), "", "", "m", "remote.tvUnmute", deed{runs: "unmute"}},
-		{"a muted speaker", strings.Replace(speakerStatus("kitchen", "", false, "kitchen"), `"muted":false`, `"muted":true`, 1), "", "BEAM_TV=", "m", "remote.speakerUnmute", deed{runs: "unmute"}},
+		{"a muted speaker", strings.Replace(speakerStatus("kitchen", "", false, "kitchen"), `"muted":false`, `"muted":true`, 1), "", "RIMOKON_TV=", "m", "remote.speakerUnmute", deed{runs: "unmute"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

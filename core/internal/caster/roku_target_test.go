@@ -17,7 +17,7 @@ func aRokuAndAnother(t *testing.T) {
 	t.Setenv("HOME", h.dir)
 	t.Setenv("XDG_CONFIG_HOME", h.path("config"))
 	t.Setenv("XDG_STATE_HOME", h.path("state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	h.write("config/rimokon/config.toml", "[tv.roku]\nkind='roku'\nhost='127.0.0.1'\n[tv.dlna]\nkind='dlna'\nhost='127.0.0.2'\n", 0o600)
 }
 

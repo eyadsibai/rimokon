@@ -29,7 +29,7 @@ func lan(t *testing.T, found string, macs map[string]string) *int {
 	t.Helper()
 	wasMAC, wasAgain := macWithin, again
 	t.Cleanup(func() { macWithin, again = wasMAC, wasAgain })
-	t.Setenv("BEAM_NO_DISCOVERY", "0") // nothing is asked: again is the test's
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0") // nothing is asked: again is the test's
 	macWithin = func(host string, _ time.Duration) string { return macs[host] }
 	searches := 0
 	again = func(ctx context.Context, is func(context.Context, string) bool) string {
@@ -106,7 +106,7 @@ func TestAnotherTVGetsNothing(t *testing.T) {
 			t.Run(name+how, func(t *testing.T) {
 				before := savedAt("127.0.0.1", otherMAC)
 				fresh(t, before)
-				t.Setenv("SAMSUNGTV_HOST", override)
+				t.Setenv("RIMOKON_SAMSUNG_HOST", override)
 				searches := lan(t, "", map[string]string{"127.0.0.1": tvMAC})
 				tv := newFakeTV(t)
 				token(t, "12345678")
@@ -375,7 +375,7 @@ func TestATVThatCantBeTold(t *testing.T) {
 func TestAnAddressGivenIsntChecked(t *testing.T) {
 	before := savedAt(emptied, otherMAC)
 	fresh(t, before)
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	searches := lan(t, "", map[string]string{"127.0.0.1": tvMAC})
 	tv := newFakeTV(t)
 	if err := connect(t, tv.at(emptied, otherMAC)).Key(context.Background(), "home"); err != nil {
@@ -390,7 +390,7 @@ func TestAnAddressGivenIsntChecked(t *testing.T) {
 func TestNoSearchWhenOff(t *testing.T) {
 	fresh(t, living)
 	lan(t, "", map[string]string{"127.0.0.1": tvMAC})
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	tv := newFakeTV(t)
 	if err := connect(t, tv.at("127.0.0.1", otherMAC)).Key(context.Background(), "home"); !errors.Is(err, follow.ErrAnother) || tv.opens != 0 {
 		t.Errorf("%v, %d connections", err, tv.opens)
@@ -495,7 +495,7 @@ func TestStoppedWhileAskingWhoItIs(t *testing.T) {
 	}
 }
 
-// SAMSUNGTV_HOST is the address, also when it's the one saved and the TV has been found elsewhere.
+// RIMOKON_SAMSUNG_HOST is the address, also when it's the one saved and the TV has been found elsewhere.
 func TestTheSavedAddressGiven(t *testing.T) {
 	fresh(t, savedAt(emptied, tvMAC))
 	lan(t, "127.0.0.1", map[string]string{"127.0.0.1": tvMAC})
@@ -503,7 +503,7 @@ func TestTheSavedAddressGiven(t *testing.T) {
 	if h, err := d.Host(context.Background()); h != "127.0.0.1" || err != nil {
 		t.Fatalf("%q, %v", h, err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", emptied)
+	t.Setenv("RIMOKON_SAMSUNG_HOST", emptied)
 	if h, err := d.Host(context.Background()); h != emptied || err != nil {
 		t.Errorf("%q, %v", h, err)
 	}

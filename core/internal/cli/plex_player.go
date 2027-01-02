@@ -59,7 +59,7 @@ func plexWay(p plex.Player, host string, libs []library.Library) (plex.Way, erro
 
 // plexRemote is the remote control of the Plex app that was tied to a TV, once it has said that it's still that one: nil
 // when none was. look has it looked for at the TV's other ports too, where it may listen since it was opened again.
-func (b *beam) plexRemote(ctx context.Context, a *plex.Account, tv *config.Dict, look bool) (*plex.Remote, error) {
+func (b *rimokon) plexRemote(ctx context.Context, a *plex.Account, tv *config.Dict, look bool) (*plex.Remote, error) {
 	name, host := tv.Value("name"), tv.Value("host")
 	p, err := plex.Bound(name)
 	if p == nil || err != nil {
@@ -97,7 +97,7 @@ func plexListens(ctx context.Context, tv string, p plex.Player) {
 }
 
 // plexAsk is a player's remote control, once the player has answered.
-func (b *beam) plexAsk(ctx context.Context, a *plex.Account, p plex.Player, host string) (*plex.Remote, error) {
+func (b *rimokon) plexAsk(ctx context.Context, a *plex.Account, p plex.Player, host string) (*plex.Remote, error) {
 	way, err := plexWay(p, host, library.AllFrom(b.settings))
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func (b *beam) plexAsk(ctx context.Context, a *plex.Account, p plex.Player, host
 }
 
 // plexPlayers are the Plex apps that may be the one on a TV, each of which has answered. why is what was wrong with another.
-func (b *beam) plexPlayers(ctx context.Context, a *plex.Account, tv *config.Dict) (found []*plex.Remote, why error) {
+func (b *rimokon) plexPlayers(ctx context.Context, a *plex.Account, tv *config.Dict) (found []*plex.Remote, why error) {
 	host := tv.Value("host")
 	at, err := netdial.LookupIPAddr(ctx, host)
 	if err != nil {
@@ -160,7 +160,7 @@ func (b *beam) plexPlayers(ctx context.Context, a *plex.Account, tv *config.Dict
 }
 
 // plexTV is the TV that a command of the Plex app means, and the words after it: no more than most.
-func (b *beam) plexTV(args []string, most int, usage string) (*config.Dict, []string, error) {
+func (b *rimokon) plexTV(args []string, most int, usage string) (*config.Dict, []string, error) {
 	option := slices.ContainsFunc(args, func(a string) bool { return strings.HasPrefix(a, "-") })
 	want := b.wantTV
 	if !b.explicitTVSet && len(args) > 0 {
@@ -176,7 +176,7 @@ func (b *beam) plexTV(args []string, most int, usage string) (*config.Dict, []st
 	return tv, args, err
 }
 
-func (b *beam) plexBind(ctx context.Context, args []string) error {
+func (b *rimokon) plexBind(ctx context.Context, args []string) error {
 	tv, args, err := b.plexTV(args, 1, "usage: rimokon plex bind [TV] [NAME|ID]")
 	if err != nil {
 		return err
@@ -224,7 +224,7 @@ func otherTVs(s *config.Dict, name string) []string {
 }
 
 // plexDoes is a player and what it's doing, for somebody to compare with the TV.
-func (b *beam) plexDoes(ctx context.Context, r *plex.Remote) string {
+func (b *rimokon) plexDoes(ctx context.Context, r *plex.Remote) string {
 	what := "it doesn't say what it does"
 	if now, err := r.Now(ctx); err == nil {
 		switch what = "it plays "; {
@@ -247,7 +247,7 @@ func (b *beam) plexDoes(ctx context.Context, r *plex.Remote) string {
 }
 
 // plexPick is the one that the person means: named on the command line, or confirmed.
-func (b *beam) plexPick(ctx context.Context, found []*plex.Remote, tv, named string) (*plex.Remote, error) {
+func (b *rimokon) plexPick(ctx context.Context, found []*plex.Remote, tv, named string) (*plex.Remote, error) {
 	if named != "" {
 		is := slices.DeleteFunc(slices.Clone(found), func(r *plex.Remote) bool {
 			return r.Player.ID != named && !strings.EqualFold(r.Player.Name, named)
@@ -285,7 +285,7 @@ func (b *beam) plexPick(ctx context.Context, found []*plex.Remote, tv, named str
 }
 
 // plexTie saves which one is on a TV, unless the sign-in ended meanwhile.
-func (b *beam) plexTie(ctx context.Context, a *plex.Account, p plex.Player, tv string) error {
+func (b *rimokon) plexTie(ctx context.Context, a *plex.Account, p plex.Player, tv string) error {
 	unlock, err := plex.Lock(ctx)
 	if err != nil {
 		return err
@@ -311,7 +311,7 @@ func (b *beam) plexTie(ctx context.Context, a *plex.Account, p plex.Player, tv s
 	return nil
 }
 
-func (b *beam) plexUnbind(ctx context.Context, args []string) error {
+func (b *rimokon) plexUnbind(ctx context.Context, args []string) error {
 	tv, _, err := b.plexTV(args, 0, "usage: rimokon plex unbind [TV]")
 	if err != nil {
 		return err
@@ -334,7 +334,7 @@ func (b *beam) plexUnbind(ctx context.Context, args []string) error {
 }
 
 // plexTitles says whether status may ask the Plex app on a TV what it plays, or changes that.
-func (b *beam) plexTitles(ctx context.Context, args []string) error {
+func (b *rimokon) plexTitles(ctx context.Context, args []string) error {
 	to := ""
 	if n := len(args); n > 0 && (args[n-1] == "on" || args[n-1] == "off") {
 		to, args = args[n-1], args[:n-1]
@@ -414,7 +414,7 @@ func (c *command) plexShows(ctx context.Context, app string) *device.Playing {
 }
 
 // plexServer is the library whose server has an id.
-func (b *beam) plexServer(id string) (*library.Server, error) {
+func (b *rimokon) plexServer(id string) (*library.Server, error) {
 	for _, l := range library.AllFrom(b.settings) {
 		if l.Kind == "plex" && l.Server != "" && l.Server == id {
 			return l.Open()
@@ -425,7 +425,7 @@ func (b *beam) plexServer(id string) (*library.Server, error) {
 
 // plexFilm is what a player says that it plays, as its server has it. one is whether it's in one file, so that a place in it is
 // the same everywhere.
-func (b *beam) plexFilm(ctx context.Context, now plex.Now) (row library.Row, one bool, err error) {
+func (b *rimokon) plexFilm(ctx context.Context, now plex.Now) (row library.Row, one bool, err error) {
 	s, err := b.plexServer(now.Server)
 	if err != nil {
 		return row, false, err

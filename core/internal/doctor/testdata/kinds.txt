@@ -505,7 +505,7 @@ a TV, a firewall and any port to cast from: casting: cast service
     ✓ cast service: not running; it starts with the next cast
 a TV, a firewall and any port to cast from: casting: firewall
   lg samsung androidtv chromecast dlna toaster:
-    ! firewall: ufw is running. A firewall rule can't follow a randomly selected casting port. Firewall reachability was not assessed  → set cast.dlna_port in config.toml (or DLNA_PORT if it is unset there) to a fixed port such as 8765
+    ! firewall: ufw is running. A firewall rule can't follow a randomly selected casting port. Firewall reachability was not assessed  → set cast.dlna_port in config.toml (or RIMOKON_DLNA_PORT if it is unset there) to a fixed port such as 8765
 a TV, a firewall and any port to cast from: screen: sunshine
   lg androidtv:
     ✓ sunshine

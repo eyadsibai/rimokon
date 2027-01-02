@@ -29,7 +29,7 @@ const (
 )
 
 // plexBegun is what was being watched on the Plex servers that are set up, the last watched first.
-func (b *beam) plexBegun(ctx context.Context) ([]library.Row, error) {
+func (b *rimokon) plexBegun(ctx context.Context) ([]library.Row, error) {
 	libs := slices.DeleteFunc(library.AllFrom(b.settings), func(l library.Library) bool { return l.Kind != "plex" })
 	if len(libs) == 0 {
 		if _, err := plex.Load(); err == nil {
@@ -44,7 +44,7 @@ func (b *beam) plexBegun(ctx context.Context) ([]library.Row, error) {
 	return rows, ctx.Err()
 }
 
-func (b *beam) plexContinue(ctx context.Context, args []string) error {
+func (b *rimokon) plexContinue(ctx context.Context, args []string) error {
 	asJSON := len(args) == 1 && args[0] == "--json"
 	if len(args) > 0 && !asJSON {
 		return exitcode.Wrong("usage: rimokon plex continue [--json]")
@@ -65,7 +65,7 @@ func (b *beam) plexContinue(ctx context.Context, args []string) error {
 }
 
 // plexResume goes on with one of them on a TV, at the second where it was stopped.
-func (b *beam) plexResume(args []string) int {
+func (b *rimokon) plexResume(args []string) int {
 	var tv *config.Dict
 	var row library.Row
 	if err := b.untilStopped(context.Background(), func(ctx context.Context) (err error) {
@@ -99,14 +99,14 @@ func takesVideo(tv *config.Dict) bool {
 }
 
 // plexOnlyOpens opens the Plex app on a TV that takes no video from cast, and says that it does no more.
-func (b *beam) plexOnlyOpens(tv *config.Dict, row library.Row, at string) int {
+func (b *rimokon) plexOnlyOpens(tv *config.Dict, row library.Row, at string) int {
 	name := tv.Value("name")
 	drv, err := device.Open(tvConfig(name, tv))
 	if err != nil {
 		return b.failed(err)
 	}
 	a := apps.Find("Plex")
-	c := &command{beam: b, drv: drv, tv: name, kind: tv.Value("kind")}
+	c := &command{rimokon: b, drv: drv, tv: name, kind: tv.Value("kind")}
 	if kind := device.About(c.kind); !kind.OpensApps || len(a.IDs(c.kind)) == 0 && !kind.ListsApps {
 		return b.die(fmt.Sprintf("%s can't play a video that Rimokon sends, and Rimokon can't open its Plex app; try another TV", name))
 	}
@@ -116,7 +116,7 @@ func (b *beam) plexOnlyOpens(tv *config.Dict, row library.Row, at string) int {
 }
 
 // plexPicked is the TV and the video that the command means: it asks which video where there's somebody to ask.
-func (b *beam) plexPicked(ctx context.Context, args []string) (tv *config.Dict, row library.Row, err error) {
+func (b *rimokon) plexPicked(ctx context.Context, args []string) (tv *config.Dict, row library.Row, err error) {
 	want, pick := "", ""
 	for _, a := range args {
 		_, err := strconv.Atoi(a)

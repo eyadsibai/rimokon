@@ -13,7 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-// What beam's own pipe needs (cli/pipe.go), which holds a session open for as long as a remote is shown.
+// What rimokon's own pipe needs (cli/pipe.go), which holds a session open for as long as a remote is shown.
 
 const (
 	pollEvery = 2 * time.Second

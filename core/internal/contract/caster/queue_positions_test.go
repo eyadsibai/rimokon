@@ -336,7 +336,7 @@ func TestSeveralTVsPlayOnAnother(t *testing.T) {
 	living, bedroom := f.tvs["living"], f.tvs["bedroom"]
 	a, b := f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)
 	f.play(a)
-	f.With("BEAM_TV=bedroom").Run("cast", "play", a, b).Did("", "")
+	f.With("RIMOKON_TV=bedroom").Run("cast", "play", a, b).Did("", "")
 	f.until(object{"state": "playing"})
 	equal(t, bedroom.State().State, "PLAYING")
 	acts := f.actions(living)
@@ -344,7 +344,7 @@ func TestSeveralTVsPlayOnAnother(t *testing.T) {
 		t.Fatal("first TV received no commands")
 	}
 	equal(t, []string{living.State().State, acts[len(acts)-1]}, []string{"STOPPED", "Stop"})
-	f.With("BEAM_TV=living").Run("cast", "next").Did("", "")
+	f.With("RIMOKON_TV=living").Run("cast", "next").Did("", "")
 	f.until(object{"state": "playing", "title": "b.mp4"})
 	equal(t, []string{bedroom.State().State, living.State().State}, []string{"PLAYING", "STOPPED"})
 	f.ok("stop")
@@ -355,7 +355,7 @@ func TestSeveralTVsPlayOnAnother(t *testing.T) {
 
 func TestSeveralTVsCastHost(t *testing.T) {
 	f := newFixture(t, "living", "bedroom")
-	f.With("CAST_HOST="+f.tvs["bedroom"].Host()).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
+	f.With("RIMOKON_CAST_HOST="+f.tvs["bedroom"].Host()).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
 	f.until(object{"state": "playing"})
 	equal(t, f.tvs["bedroom"].State().State, "PLAYING")
 	equal(t, f.tv.State().Actions, []string{})

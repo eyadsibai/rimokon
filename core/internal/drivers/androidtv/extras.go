@@ -23,13 +23,13 @@ import (
 // straight into a stream.
 
 // adb says whether network debugging is set up for the TV this command is about: adb=1 (or
-// any value but 0, no, false or off) on the line of the TV set up, which ANDROIDTV_HOST
+// any value but 0, no, false or off) on the line of the TV set up, which RIMOKON_ANDROIDTV_HOST
 // doesn't point away from.
 func (d *Driver) adb() bool { return d.host != "" && config.FlagOn(d.fields["adb"]) && !d.elsewhere() }
 
 func (d *Driver) needsAdb(what string) error {
 	return device.Errorf(device.ErrCantDo, what+" needs network debugging (ADB) on the TV. Set it up once with: "+
-		d.beam("tv adb setup"))
+		d.rimokon("tv adb setup"))
 }
 
 // adbPort is the port adb connects to: adbport= on the TV's line, else 5555.
@@ -86,7 +86,7 @@ func (d *Driver) adbHere(ctx context.Context, what string, timeout time.Duration
 			t.disconnect(ctx) // adb's list shouldn't keep the old one
 			t = &adbTV{t.host, found, timeout, d.info.Name}
 			if err = t.connect(ctx); err == nil {
-				// found again next time; only while it's still set up (beam tv adb off may
+				// found again next time; only while it's still set up (rimokon tv adb off may
 				// have run meanwhile). A read-only config that says another can't be helped
 				config.SetOpenedTVFields(d.opened(t.host), "adb", config.Field{Key: "adbport", Value: portField(found)})
 			}
@@ -109,7 +109,7 @@ func portField(port int) string {
 
 // ---------- apps ----------
 
-// knownLabels is the apps Beam knows: their name by package.
+// knownLabels is the apps Rimokon knows: their name by package.
 func knownLabels() map[string]string {
 	out := map[string]string{}
 	for _, a := range apps.Known("androidtv") {
@@ -125,11 +125,11 @@ func (t *adbTV) installedApps(ctx context.Context) ([]device.App, error) {
 
 // findInstalled is the package among the installed apps that name means.
 func (d *Driver) findInstalled(name string, installed []device.App) (string, error) {
-	return androidshell.Find(name, installed, d.beam("tv apps"))
+	return androidshell.Find(name, installed, d.rimokon("tv apps"))
 }
 
 // ListApps is the apps installed (device.AppLister); without network debugging, the ones
-// Beam knows by name, saying so.
+// Rimokon knows by name, saying so.
 func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, string, error) {
 	const what = "listing the installed apps"
 	if !d.adb() {
@@ -141,7 +141,7 @@ func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, st
 			out = append(out, device.App{ID: a.AndroidTV, Name: a.Label})
 		}
 		return out, "these are the apps that Rimokon knows by name; with network debugging it lists what's installed: " +
-			d.beam("tv adb setup"), nil
+			d.rimokon("tv adb setup"), nil
 	}
 	t, err := d.adbDevice(ctx, what, adbTimeout)
 	if err != nil {
@@ -151,7 +151,7 @@ func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, st
 	return out, "", err
 }
 
-// OpenApp opens the app the words name (device.AppOpener): one Beam knows, a package or a
+// OpenApp opens the app the words name (device.AppOpener): one Rimokon knows, a package or a
 // link, through the remote (findApp); with network debugging, a package the remote can't
 // open is tried over adb too (the remote opens apps through the Play Store, which doesn't
 // know a system or sideloaded one), and any other name is looked for among the installed
@@ -256,7 +256,7 @@ func (d *Driver) Shot(ctx context.Context) (*image.Shot, error) {
 	return &image.Shot{Data: png}, nil
 }
 
-// CheckPeek reaches the TV over adb, before beam peek opens its window (device.PeekChecker).
+// CheckPeek reaches the TV over adb, before rimokon peek opens its window (device.PeekChecker).
 func (d *Driver) CheckPeek(ctx context.Context) error {
 	_, err := d.adbDevice(ctx, "peek", adbTimeout)
 	return err
@@ -282,7 +282,7 @@ func (d *Driver) Seek(ctx context.Context, to time.Duration, relative bool) (tim
 	return t.player(t.timeout).Seek(ctx, to, relative)
 }
 
-// status's adb calls have less time: the bar and beam screen wait on status, and it never
+// status's adb calls have less time: the bar and rimokon screen wait on status, and it never
 // fails over them. The bar asks every 5 s while its remote is open, and an adb that hangs (the
 // TV asleep, network debugging switched off) is commoner than a TV this slow to say what plays.
 // So statusPlayingWait is for all of them together: a changed wireless port that isn't found in
@@ -311,7 +311,7 @@ func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
 	return nil
 }
 
-// adbWhy is why adb couldn't, in words of Beam's own (adb's may name the TV's address, or
+// adbWhy is why adb couldn't, in words of Rimokon's own (adb's may name the TV's address, or
 // what's on it).
 func adbWhy(err error) string {
 	switch {
@@ -380,8 +380,8 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 
 // ---------- commands of its own ----------
 
-// OwnCommand runs what beam has no word of its own for (device.OwnCommander): adb, which
-// sets network debugging up, and moonlight, which beam screen uses.
+// OwnCommand runs what rimokon has no word of its own for (device.OwnCommander): adb, which
+// sets network debugging up, and moonlight, which rimokon screen uses.
 func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	switch verb {
 	case "adb":
@@ -392,7 +392,7 @@ func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out
 	return device.Unsupported(verb)
 }
 
-// moonlight is beam tv moonlight [<host-uuid> <app-id>] (OpenMoonlight).
+// moonlight is rimokon tv moonlight [<host-uuid> <app-id>] (OpenMoonlight).
 func (d *Driver) moonlight(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) != 0 && len(args) != 2 {
 		return device.Errorf(device.ErrCantDo, "usage: rimokon tv moonlight [<host-uuid> <app-id>]")

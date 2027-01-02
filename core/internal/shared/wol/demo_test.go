@@ -11,9 +11,9 @@ import (
 )
 
 func TestDemoNeverWakesEvenLoopback(t *testing.T) {
-	if os.Getenv("BEAM_WOL_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_WOL_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoNeverWakesEvenLoopback$")
-		cmd.Env = append(os.Environ(), "BEAM_WOL_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_WOL_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)
@@ -31,9 +31,9 @@ func TestDemoNeverWakesEvenLoopback(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := record(t)
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	for _, skip := range []string{"", "1"} {
-		t.Setenv("BEAM_TEST_NO_WOL", skip)
+		t.Setenv("RIMOKON_TEST_NO_WOL", skip)
 		if err := Send(t.Context(), "aa:bb:cc:dd:ee:ff", "127.0.0.1"); !errors.Is(err, demomode.ErrOutside) {
 			t.Errorf("wake not refused by demo policy: %v", err)
 		}

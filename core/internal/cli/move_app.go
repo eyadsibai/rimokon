@@ -36,7 +36,7 @@ type movePair struct {
 	sawAd    bool
 }
 
-func (b *beam) movePair(from, to string) (*movePair, error) {
+func (b *rimokon) movePair(from, to string) (*movePair, error) {
 	cfg, err := config.Settings()
 	if err != nil {
 		return nil, err
@@ -55,9 +55,9 @@ func (b *beam) movePair(from, to string) (*movePair, error) {
 	return m, nil
 }
 
-func (m *movePair) command(b *beam, cfg *config.Dict, name string, line *config.Dict) (*command, error) {
+func (m *movePair) command(b *rimokon, cfg *config.Dict, name string, line *config.Dict) (*command, error) {
 	if line == nil {
-		return nil, fmt.Errorf("no TV is called %s; see: %s tvs", name, naming.Command())
+		return nil, fmt.Errorf("no TV is called %s; see: %s tvs", name, naming.New)
 	}
 	kind := line.Value("kind")
 	if other := config.OtherAddress(kind); other != "" && other != line.Value("host") { // it would be both TVs' address
@@ -74,7 +74,7 @@ func (m *movePair) command(b *beam, cfg *config.Dict, name string, line *config.
 	}
 	quiet := *b
 	quiet.settings, quiet.stdout, quiet.stderr = cfg, io.Discard, &m.words
-	return &command{beam: &quiet, drv: drv, tv: name, kind: kind}, nil
+	return &command{rimokon: &quiet, drv: drv, tv: name, kind: kind}, nil
 }
 
 // why is what a command of one of the TVs said last, without how it begins: the sentence around it has the TV's name.
@@ -202,7 +202,7 @@ func (c *command) movable(ctx context.Context, s device.Session) (movedApp, erro
 
 // moveApp moves what Rimokon didn't cast: the video in a TV's YouTube app, or another app. The first
 // TV is left alone until the second shows it.
-func (b *beam) moveApp(ctx context.Context, from, to string, off bool) (string, error) {
+func (b *rimokon) moveApp(ctx context.Context, from, to string, off bool) (string, error) {
 	said, err := b.movingApp(ctx, from, to, off)
 	if err != nil {
 		err = printable{err}
@@ -216,7 +216,7 @@ type printable struct{ error }
 func (p printable) Error() string { return textfmt.Printable(p.error.Error()) }
 func (p printable) Unwrap() error { return p.error }
 
-func (b *beam) movingApp(ctx context.Context, from, to string, off bool) (string, error) {
+func (b *rimokon) movingApp(ctx context.Context, from, to string, off bool) (string, error) {
 	m, err := b.movePair(from, to)
 	if err != nil {
 		return "", err
@@ -290,7 +290,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	}
 	if !plays {
 		return "", fmt.Errorf("the video was opened on %s, but Rimokon couldn't confirm that it plays there from %s, so %s was left as it is. If it does: %s -t '=%s' pause",
-			to, clock, from, naming.Command(), from)
+			to, clock, from, naming.New, from)
 	}
 	if video, err = sameVideo(ctx, app, video.ID); err != nil {
 		return "", fmt.Errorf("the video plays on %s; %s was left alone, as it %w", to, from, err)
@@ -451,7 +451,7 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	}
 	if !opened {
 		return "", fmt.Errorf("%s was asked to open %s but didn't say that it's on its screen, so %s was left as it is. If it is: %s -t '=%s' pause",
-			to, app.name, from, naming.Command(), from)
+			to, app.name, from, naming.New, from)
 	}
 	if fg, err := s.Foreground(ctx); err != nil || fg.ID != app.id {
 		return "", fmt.Errorf("%s is open on %s; %s was left alone, as something else is on its screen now", app.name, to, from)
@@ -567,7 +567,7 @@ func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
 	if tv == nil || tv.Value("kind") != m.from.kind || !config.SameTV(before[from], tv) {
 		return "", fmt.Errorf("%s The settings for %s changed during the move, so it was left on", said, from)
 	}
-	source, err := m.command(m.from.beam, cfg, from, tv)
+	source, err := m.command(m.from.rimokon, cfg, from, tv)
 	if err != nil {
 		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
 	}
@@ -578,7 +578,7 @@ func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
 }
 
 // offSource checks before moving whether Rimokon can turn the first TV off.
-func (b *beam) offSource(tv string) (*movePair, error) {
+func (b *rimokon) offSource(tv string) (*movePair, error) {
 	m, err := b.movePair(tv, tv)
 	if err == nil && !device.About(m.from.kind).Remote {
 		err = fmt.Errorf("Rimokon can't turn %s off; move without --off", tv)

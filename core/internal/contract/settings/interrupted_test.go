@@ -17,7 +17,7 @@ func TestUse_ACopyInAFolderItMayNotWriteStays(t *testing.T) {
 		t.Skip("root can write a read-only folder")
 	}
 	h.write(usual, nil)
-	h.mkdir("state/beam", 0o700)
+	h.mkdir("state/rimokon", 0o700)
 	h.mkdir("store", 0o755)
 	h.File("store/learned", "", 0o444)
 	copied := h.Path("store", ".learned.123456") // as CreateTemp names one, and this user's
@@ -29,7 +29,7 @@ func TestUse_ACopyInAFolderItMayNotWriteStays(t *testing.T) {
 	if err := os.Symlink(h.Path("store", "learned"), h.Path(learnedFile)); err != nil {
 		t.Fatal(err)
 	}
-	h.Beam("use", "bedroom").Want(0, "commands now go to bedroom\n", "")
+	h.Rimokon("use", "bedroom").Want(0, "commands now go to bedroom\n", "")
 	h.wantConf(strings.Replace(usual, "default = 'living'\n", "default = 'bedroom'\n", 1))
 	if b, err := os.ReadFile(copied); err != nil || string(b) != "half" {
 		t.Errorf("the copy in the folder it may not write: %q, %v", b, err)

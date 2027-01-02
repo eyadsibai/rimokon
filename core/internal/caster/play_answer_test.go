@@ -164,7 +164,7 @@ func TestATVThatFallsSilentAsItStarts(t *testing.T) {
 	})
 }
 
-// With CAST_DEBUG=1 the log has what a Cast device answered to the load, which starts a video there,
+// With RIMOKON_CAST_DEBUG=1 the log has what a Cast device answered to the load, which starts a video there,
 // and to Play, and how long that took: no address, and nothing without it (#770).
 func TestWhatACastDeviceAnswersIsLogged(t *testing.T) {
 	for _, debug := range []bool{true, false} {

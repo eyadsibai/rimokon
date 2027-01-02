@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// The rest of beam web's way in is in core/internal/contract/web.
+// The rest of rimokon web's way in is in core/internal/contract/web.
 
 func TestParseWeb(t *testing.T) {
 	for _, c := range []struct {
@@ -59,9 +59,9 @@ func TestWebLink(t *testing.T) {
 
 func TestWebInvalidPortDiagnostic(t *testing.T) {
 	sandbox(t, "")
-	t.Setenv("BEAM_WEB_PORT", "0")
-	code, out, errs, _ := runBeam(t, "web")
-	if code != 1 || out != "" || !strings.Contains(errs, "web.port (or BEAM_WEB_PORT)") {
+	t.Setenv("RIMOKON_WEB_PORT", "0")
+	code, out, errs, _ := runRimokon(t, "web")
+	if code != 1 || out != "" || !strings.Contains(errs, "web.port (or RIMOKON_WEB_PORT)") {
 		t.Fatalf("web: exit %d, stdout %q, stderr %q", code, out, errs)
 	}
 }

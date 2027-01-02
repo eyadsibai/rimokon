@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// TV is the TV's end of it, for one Beam can wake and open Moonlight on (an LG or Android TV).
+// TV is the TV's end of it, for one Rimokon can wake and open Moonlight on (an LG or Android TV).
 // Nothing here stops the screen: what the TV didn't do is told, or let be.
 type TV interface {
 	App() string                           // Moonlight's id there
@@ -80,7 +80,7 @@ func (s *Screen) onScreen(ctx context.Context, patience time.Duration) (app stri
 
 var offWords = lazy.Pattern(`[Ss]tandby|[Ss]uspend|[Oo]ff$`)
 
-// SaysOn says whether a TV's status, as beam prints it, says it's on. Only its power line
+// SaysOn says whether a TV's status, as rimokon prints it, says it's on. Only its power line
 // counts when it has one: an Android TV also says what plays, and a title like "Standby Me"
 // isn't about the TV.
 func SaysOn(status string) bool {

@@ -10,7 +10,7 @@ import (
 	samsungsim "github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
-// A Samsung that has forgotten Beam's token asks again during setup's check; nobody answers,
+// A Samsung that has forgotten Rimokon's token asks again during setup's check; nobody answers,
 // so setup says to run it again and how to bring the prompt back: the TV's Device List (#495).
 // The token and the settings stay as they were.
 func TestSetupOfASamsungWhosePromptTimesOut(t *testing.T) {
@@ -25,7 +25,7 @@ func TestSetupOfASamsungWhosePromptTimesOut(t *testing.T) {
 	if err := config.WritePrivate(token, []byte("10203040")); err != nil {
 		t.Fatal(err)
 	}
-	code, _, errs, _ := runBeam(t, "setup", tv.Host())
+	code, _, errs, _ := runRimokon(t, "setup", tv.Host())
 	want := "Nobody answered the prompt on the TV.\nTry: accept the prompt on the TV. If none appears, remove Beam from the TV's Settings > General or Connection > External Device Manager > Device Connect Manager > Device List, then pair again. Deleting Rimokon's token doesn't clear that list.\n" +
 		"rimokon: pairing prompt on Hall timed out; run rimokon setup again\n"
 	if code != 1 || !strings.HasSuffix(errs, want) {

@@ -19,10 +19,10 @@ import (
 	"time"
 )
 
-// TestMain gives every test here a scratch home: DLNA_PORT is read from the settings, and
+// TestMain gives every test here a scratch home: RIMOKON_DLNA_PORT is read from the settings, and
 // no test may read the real ones.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "beam-dlna-test-")
+	home, err := os.MkdirTemp("", "rimokon-dlna-test-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_DATA_HOME": filepath.Join(home, "share"),
 		"XDG_CACHE_HOME": filepath.Join(home, "cache"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
-		"BEAM_TV": "", "BEAM_NO_DISCOVERY": "1", "DLNA_PORT": "0"} {
+		"RIMOKON_TV": "", "RIMOKON_NO_DISCOVERY": "1", "RIMOKON_DLNA_PORT": "0"} {
 		os.Setenv(k, v)
 	}
 	code := m.Run()
@@ -196,10 +196,10 @@ func TestLibraryNoAnswer(t *testing.T) {
 	if _, _, err := Volume(ctx, host); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Errorf("ctx's end: %v after %v", err, time.Since(start))
 	}
-	os.Setenv("DLNA_PORT", "x")
-	defer os.Setenv("DLNA_PORT", "0")
-	if err := SetMute(context.Background(), host, true); err == nil || err.Error() != "DLNA_PORT isn't a number: 'x'" {
-		t.Errorf("a bad DLNA_PORT: %v", err)
+	os.Setenv("RIMOKON_DLNA_PORT", "x")
+	defer os.Setenv("RIMOKON_DLNA_PORT", "0")
+	if err := SetMute(context.Background(), host, true); err == nil || err.Error() != "RIMOKON_DLNA_PORT isn't a number: 'x'" {
+		t.Errorf("a bad RIMOKON_DLNA_PORT: %v", err)
 	}
 }
 

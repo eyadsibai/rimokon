@@ -58,7 +58,7 @@ func TestSetTVFieldsMatchesPython(t *testing.T) {
 			t.Setenv("HOME", root)
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			if err := SetTVFields("androidtv", "den", c.requires, c.fields...); err != nil {
 				said = strings.ReplaceAll(err.Error(), root, "ROOT")
 			}
@@ -90,7 +90,7 @@ func TestSetTVFieldsNotText(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	os.MkdirAll(conf, 0o755)
 	os.MkdirAll(state, 0o755)
 	os.WriteFile(filepath.Join(state, "migrated"), nil, 0o644)

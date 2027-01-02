@@ -13,10 +13,10 @@ import (
 
 // These helpers check which favourites the TV can open and name the app on screen.
 
-// DefaultFavourites are the favourites when BEAM_APPS is unset or empty.
+// DefaultFavourites are the favourites when RIMOKON_APPS is unset or empty.
 var DefaultFavourites = []string{"Netflix", "YouTube", "Prime Video", "Plex"}
 
-// ParseFavourites is BEAM_APPS ("Netflix, YouTube, Shahid") as a list: split at commas, its
+// ParseFavourites is RIMOKON_APPS ("Netflix, YouTube, Shahid") as a list: split at commas, its
 // spacing tidied, the same app (any case) once; with none, DefaultFavourites.
 func ParseFavourites(text string) []string {
 	out := NormalizeFavourites(strings.Split(text, ","))

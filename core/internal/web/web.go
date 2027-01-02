@@ -1,5 +1,5 @@
-// Package web is beam web: a remote page for the phones and tablets on the home network. It
-// serves one page (web.html) and a small JSON API; each API call runs a beam (or cast) command
+// Package web is rimokon web: a remote page for the phones and tablets on the home network. It
+// serves one page (web.html) and a small JSON API; each API call runs a rimokon (or cast) command
 // from a fixed list (actions.go), never through a shell.
 //
 // Only someone with the link can use it: the link carries a key (token.go), the page swaps it for
@@ -75,9 +75,9 @@ var extensionOrigin = lazy.Pattern(`^(chrome-extension|moz-extension)://[A-Za-z0
 
 // Server answers the phones, the extension and anyone else who finds it.
 type Server struct {
-	Beam  *Beam
-	Token *Token
-	demo  *demoSession
+	Rimokon *Rimokon
+	Token   *Token
+	demo    *demoSession
 
 	patience time.Duration                                                // for a connection that sends nothing, or less than it said (10 s)
 	keyNow   func() string                                                // the key as it is now, instead of Token's (a test's)
@@ -98,14 +98,14 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		s.patience = 10 * time.Second
 	}
 	commands, end := context.WithCancel(ctx) // for the commands, which end with it in any case
-	s.Beam.ctx = commands
+	s.Rimokon.ctx = commands
 	s.broken = map[int]time.Time{}
 	srv := &http.Server{
 		Handler:                      http.HandlerFunc(s.handle),
 		ReadTimeout:                  s.patience,
 		MaxHeaderBytes:               maxHead,
 		DisableGeneralOptionsHandler: true,                       // OPTIONS * is refused like any other
-		ErrorLog:                     log.New(io.Discard, "", 0), // what matters is in Beam's log (handle)
+		ErrorLog:                     log.New(io.Discard, "", 0), // what matters is in Rimokon's log (handle)
 		ConnContext: func(ctx context.Context, c net.Conn) context.Context {
 			return context.WithValue(ctx, connKey{}, c)
 		},
@@ -119,7 +119,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 		for {
 			select {
 			case <-idle.C:
-				s.Beam.closeIdlePipe()
+				s.Rimokon.closeIdlePipe()
 			case <-ctx.Done():
 				srv.Close()
 				return
@@ -131,7 +131,7 @@ func (s *Server) Serve(ctx context.Context, l net.Listener) error {
 	err := srv.Serve(listener{l, s})
 	end()
 	s.guests.close()
-	s.Beam.Close()
+	s.Rimokon.Close()
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -193,7 +193,7 @@ func (s *Server) logBroken(code int, began time.Time, from string) {
 	}
 }
 
-// logRequest is a line in Beam's log for each request: its method, its path without the query (a
+// logRequest is a line in Rimokon's log for each request: its method, its path without the query (a
 // sign-in link carries the key there), the status and the time. The page asks for the status
 // every few seconds, and says each second that a key is still held: those, and the page's files, are there
 // only with DEBUG on.
@@ -273,7 +273,7 @@ func (q *request) send(code int, body []byte, ctype string, headers ...string) {
 	if !methodRe.MatchString(method) {
 		method = "-"
 	}
-	if !routes[path] { // only Beam's own are named: another may be a file's, or anything
+	if !routes[path] { // only Rimokon's own are named: another may be a file's, or anything
 		path = "(a path)"
 	}
 	logRequest(method, path, code, q.began, q.RemoteAddr)
@@ -329,7 +329,7 @@ func (q *request) answer(a answer) {
 
 func same(a, b string) bool { return subtle.ConstantTimeCompare([]byte(a), []byte(b)) == 1 }
 
-// key is the link's key for this request, read once: beam web --new-token may replace it at any
+// key is the link's key for this request, read once: rimokon web --new-token may replace it at any
 // moment, and the key a request was let in with is the only one it may give out (the manifest's
 // start_url, the cookie). Read twice, one checked with the old key could hand out the new one.
 func (q *request) key() string {
@@ -430,7 +430,7 @@ func (q *request) get() {
 	switch q.path {
 	case "/tvs":
 		if q.cors = true; q.maySend() {
-			q.answer(q.s.Beam.tvList())
+			q.answer(q.s.Rimokon.tvList())
 		}
 	case "/send":
 		// The bookmarklet's page, public like the icon: it sends nothing until you click, and
@@ -525,7 +525,7 @@ func (q *request) post() {
 	var err error
 	switch {
 	case q.s.demo != nil && action == "status":
-		state := maps.Clone(q.s.Beam.status())
+		state := maps.Clone(q.s.Rimokon.status())
 		state["demo_state"] = q.s.demo.state()
 		a = answer{ok: true, data: state}
 	case q.s.demo != nil && action == "demo-sample":
@@ -533,12 +533,12 @@ func (q *request) post() {
 			err = badRequest("the demo sample takes no arguments")
 			break
 		}
-		q.s.Beam.forgetStatus()
-		a, err = ran(q.s.Beam.run([]string{"cast", "play", "sample.mp4"}, usual, ""))
+		q.s.Rimokon.forgetStatus()
+		a, err = ran(q.s.Rimokon.run([]string{"cast", "play", "sample.mp4"}, usual, ""))
 	case q.s.demo != nil && action == "cast" && word(body, "cmd") == "resync":
 		err = badRequest("broadcast controls aren't available in the demo")
 	case q.path == "/cast":
-		a, err = q.s.Beam.send(body)
+		a, err = q.s.Rimokon.send(body)
 	case action == "log":
 		// An error in the page (signed in only): made private, then cut short
 		if msg, _ := body["message"].(string); py.Strip(msg) != "" {
@@ -548,7 +548,7 @@ func (q *request) post() {
 	case actions[action] == nil:
 		err = badRequest("unknown action " + py.Repr(action))
 	default:
-		a, err = actions[action](q.s.Beam, body)
+		a, err = actions[action](q.s.Rimokon, body)
 	}
 	if err != nil {
 		q.refuse(400, err.Error())

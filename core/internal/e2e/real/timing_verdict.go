@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// timingSample is what Beam or the TV said at one moment, in seconds since the sampling began.
+// timingSample is what Rimokon or the TV said at one moment, in seconds since the sampling began.
 type timingSample struct {
 	at     float64
 	state  string
@@ -28,13 +28,13 @@ const (
 	landsIn = 2.5
 )
 
-// timingCommand is a beam cast command, and when it began.
+// timingCommand is a rimokon cast command, and when it began.
 type timingCommand struct {
 	at   float64
 	word string
 }
 
-// unaskedPauses are the TV's first samples of each pause nobody asked Beam for.
+// unaskedPauses are the TV's first samples of each pause nobody asked Rimokon for.
 func unaskedPauses(tv []timingSample, commands []timingCommand) []timingSample {
 	var out []timingSample
 	was := false
@@ -95,11 +95,11 @@ func longest(samples []timingSample, end float64) float64 {
 // judgePause is whether status stood through a pause asked for at from and watched until to: it
 // moves on once at most, by a second, within stepBy of when it first says paused (an LG can take
 // over a second to pause); and ends on the TV's own second or one ahead.
-func judgePause(beam, tv []timingSample, from, to, stepBy float64) (string, bool) {
-	shown := saying(between(beam, from, to), "paused")
+func judgePause(rimokon, tv []timingSample, from, to, stepBy float64) (string, bool) {
+	shown := saying(between(rimokon, from, to), "paused")
 	paused := saying(between(tv, from, to), "PAUSED_PLAYBACK")
 	if len(shown) == 0 || len(paused) == 0 {
-		return fmt.Sprintf("not seen paused: %d samples of Beam's, %d of the TV's", len(shown), len(paused)), false
+		return fmt.Sprintf("not seen paused: %d samples of Rimokon's, %d of the TV's", len(shown), len(paused)), false
 	}
 	steps := changes(shown)
 	var said []string
@@ -113,7 +113,7 @@ func judgePause(beam, tv []timingSample, from, to, stepBy float64) (string, bool
 	last := steps[len(steps)-1]
 	moved, ahead := last.second-steps[0].second, last.second-paused[len(paused)-1].second
 	ok := len(steps) <= 2 && (moved == 0 || moved == 1 && last.at-steps[0].at <= stepBy) && (ahead == 0 || ahead == 1)
-	return fmt.Sprintf("Beam %s; the TV paused after %.1f s, at %s", strings.Join(said, ", "), paused[0].at-from, strings.Join(tvSaid, ", ")), ok
+	return fmt.Sprintf("Rimokon %s; the TV paused after %.1f s, at %s", strings.Join(said, ", "), paused[0].at-from, strings.Join(tvSaid, ", ")), ok
 }
 
 // near is whether a sample is where a seek to target took it, or up to 20 s on.
@@ -124,14 +124,14 @@ func near(s timingSample, target int) bool { return s.second >= target && s.seco
 // long (or than the TV's own clock does). Once the TV's clock has moved on from the target, it's
 // within a second of it. A TV may land on the keyframe before the target instead, perhaps saying the
 // target first: then status goes there, once and soon, and is judged from there.
-func judgeSeek(beam, tv []timingSample, from, done, to float64, target int) (string, bool) {
+func judgeSeek(rimokon, tv []timingSample, from, done, to float64, target int) (string, bool) {
 	arrived := func(samples []timingSample) []timingSample {
 		if i := slices.IndexFunc(samples, func(s timingSample) bool { return near(s, target) }); i >= 0 {
 			return samples[i:]
 		}
 		return nil
 	}
-	shown := arrived(saying(between(beam, from, to), "playing"))
+	shown := arrived(saying(between(rimokon, from, to), "playing"))
 	said := arrived(saying(between(tv, from, to), "PLAYING"))
 	landing := ""
 	if all := saying(between(tv, from, to), "PLAYING"); len(all) > 0 {
@@ -146,10 +146,10 @@ func judgeSeek(beam, tv []timingSample, from, done, to float64, target int) (str
 			}
 			landing = fmt.Sprintf("the TV landed at %d, ", at.second)
 			if back < 0 {
-				return landing + "Beam never went there", false
+				return landing + "Rimokon never went there", false
 			}
 			took := shown[back].at - at.at
-			landing += fmt.Sprintf("Beam went there after %.1f s: ", took)
+			landing += fmt.Sprintf("Rimokon went there after %.1f s: ", took)
 			if took > landsIn {
 				return landing + "too late", false
 			}
@@ -161,7 +161,7 @@ func judgeSeek(beam, tv []timingSample, from, done, to float64, target int) (str
 		running = running[1:]
 	}
 	if len(shown) == 0 || len(running) == 0 {
-		return landing + fmt.Sprintf("not seen to play on from there: %d samples of Beam's, %d of the TV's", len(shown), len(running)), false
+		return landing + fmt.Sprintf("not seen to play on from there: %d samples of Rimokon's, %d of the TV's", len(shown), len(running)), false
 	}
 	back := wentBack(shown)
 	held, tvHeld := longest(shown, to), longest(said, to)
@@ -184,14 +184,14 @@ func judgeSeek(beam, tv []timingSample, from, done, to float64, target int) (str
 		}
 	}
 	if compared == 0 {
-		return landing + "no sample of Beam's is near one of the TV's", false
+		return landing + "no sample of Rimokon's is near one of the TV's", false
 	}
 	early, late := math.Inf(1), math.Inf(-1)
 	for _, s := range changes(running) {
 		lag := s.at - done - float64(s.second-target)
 		early, late = min(early, lag), max(late, lag)
 	}
-	text := landing + fmt.Sprintf("longest second %.1f s (the TV's %.1f), Beam %+d to %+d of the TV (over one off in %d of %d samples), the TV's clock %.1f to %.1f s late",
+	text := landing + fmt.Sprintf("longest second %.1f s (the TV's %.1f), Rimokon %+d to %+d of the TV (over one off in %d of %d samples), the TV's clock %.1f to %.1f s late",
 		held, tvHeld, least, most, far, compared, early, late)
 	if len(back) > 0 {
 		text += ", back from " + strings.Join(back, ", ")
@@ -214,17 +214,17 @@ func wentBack(samples []timingSample) []string {
 // judgeSeekThenPause is whether status followed a seek to target, asked for at from, a pause soon
 // after it and a resume, asked for at resumed and done at done, watched until to: it never goes back
 // from when it shows the new place, and follows the resumed TV as it would a seek to where that paused.
-func judgeSeekThenPause(beam, tv []timingSample, from, resumed, done, to float64, target int) (string, bool) {
+func judgeSeekThenPause(rimokon, tv []timingSample, from, resumed, done, to float64, target int) (string, bool) {
 	paused := saying(between(tv, from, resumed), "PAUSED_PLAYBACK")
 	if len(paused) == 0 {
 		return "the TV wasn't seen paused", false
 	}
-	shown := slices.DeleteFunc(between(beam, from, to), func(s timingSample) bool { return s.second < 0 })
+	shown := slices.DeleteFunc(between(rimokon, from, to), func(s timingSample) bool { return s.second < 0 })
 	if i := slices.IndexFunc(shown, func(s timingSample) bool { return near(s, target) }); i >= 0 {
 		shown = shown[i:]
 	}
 	at := paused[len(paused)-1].second
-	text, ok := judgeSeek(beam, tv, resumed, done, to, at)
+	text, ok := judgeSeek(rimokon, tv, resumed, done, to, at)
 	text = fmt.Sprintf("the TV paused at %d; resumed: %s", at, text)
 	if back := wentBack(shown); len(back) > 0 {
 		return text + "; in all, back from " + strings.Join(back, ", "), false

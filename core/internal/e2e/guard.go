@@ -21,10 +21,10 @@ import (
 	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	beamruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	rimokonruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
-// Profile is the relevant part of a row returned by beam tvs/speakers --json.
+// Profile is the relevant part of a row returned by rimokon tvs/speakers --json.
 type Profile struct {
 	Name    string `json:"name"`
 	Kind    string `json:"kind"`
@@ -36,17 +36,17 @@ type Profile struct {
 type Profiles struct {
 	TVs      map[string]Profile
 	Speakers map[string]Profile
-	TVOrder  []string // order reported by beam tvs --json (dry-run's first LG)
+	TVOrder  []string // order reported by rimokon tvs --json (dry-run's first LG)
 }
 
-type ReadProfiles func(beam string, env map[string]string) (Profiles, error)
+type ReadProfiles func(rimokon string, env map[string]string) (Profiles, error)
 
 var profileName = regexp.MustCompile(`^[a-z0-9_]+$`)
 var colonMAC = regexp.MustCompile(`(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$`)
 
 // WakeCommand is the one exception to the hardware runner's discovery guard.
 // It is a direct, explicit wake of the selected saved LG's MAC alone. The
-// reader must run the staged beam's config-only commands from scratch.
+// reader must run the staged rimokon's config-only commands from scratch.
 func WakeCommand(argv []string, env map[string]string, info Profile, read ReadProfiles) ([]string, map[string]string, error) {
 	if len(argv) < 2 || !(slices.Equal(argv[1:], []string{"on"}) || slices.Equal(argv[1:], []string{"tv", "on"})) || env["RIMOKON_NO_DISCOVERY"] != "1" {
 		return nil, nil, errors.New("only an explicit LG wake can enable the WOL broadcast")
@@ -137,7 +137,7 @@ func (s Selection) ConfigText(link string) (string, error) {
 		return "", errors.New("on a real TV the only speaker is the selected one")
 	}
 	settings := config.NewDict()
-	settings.Set("BEAM_TV", tv.Name)
+	settings.Set("RIMOKON_TV", tv.Name)
 	record := config.NewDict()
 	record.Set("kind", "lg")
 	record.Set("host", tv.Host)
@@ -184,10 +184,10 @@ func CopyRealConfig(dest, confDir, host, speaker string, includeDevmode bool, pr
 	if existing, statErr := os.Stat(dest); statErr == nil && os.SameFile(from, existing) {
 		return Selection{}, errors.New("the acceptance scratch directory is the source configuration")
 	}
-	if _, err = beamruntime.PrivateDir(dest); err != nil {
+	if _, err = rimokonruntime.PrivateDir(dest); err != nil {
 		return Selection{}, err
 	}
-	if _, err = beamruntime.PrivateDir(filepath.Join(dest, "keys")); err != nil {
+	if _, err = rimokonruntime.PrivateDir(filepath.Join(dest, "keys")); err != nil {
 		return Selection{}, err
 	}
 	configPath := filepath.Join(dest, "config.toml")
@@ -246,7 +246,7 @@ func readRegular(path string) ([]byte, fs.FileInfo, error) {
 
 func writePrivate(path string, data []byte) error {
 	// A scratch profile is built once. Do not replace a file that was
-	// already there; use Beam's private atomic write for the new file.
+	// already there; use Rimokon's private atomic write for the new file.
 	if _, err := os.Lstat(path); err == nil {
 		return fmt.Errorf("scratch profile already contains %s", path)
 	} else if !errors.Is(err, fs.ErrNotExist) {
@@ -270,7 +270,7 @@ func copyKey(path string, data []byte, stat fs.FileInfo) error {
 // it reads either source settings file. The callback reads profile copies
 // only, never running the program in the actual home. It is removed on return.
 func ReadProfileFiles(parent, userConfig, learned string, register func(string) error, read func(string) (Profiles, error)) (result Profiles, err error) {
-	root, err := os.MkdirTemp(parent, "beam-e2e-profile-")
+	root, err := os.MkdirTemp(parent, "rimokon-e2e-profile-")
 	if err != nil {
 		return Profiles{}, err
 	}

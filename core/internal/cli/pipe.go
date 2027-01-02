@@ -16,7 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam's own pipe, for a TV whose driver has no Piper of its own (HDMI-CEC, Roku and Samsung):
+// rimokon's own pipe, for a TV whose driver has no Piper of its own (HDMI-CEC, Roku and Samsung):
 // the bar's live connection, one JSON-lines protocol whatever the TV. cectv pipe's, so far:
 //
 //	in, a command a line:  key NAME · hold NAME · release NAME · enter · wake
@@ -52,7 +52,7 @@ func (l *lines) Write(b []byte) (int, error) {
 // wakePoll is how soon after a wake the power is asked again.
 const wakePoll = 5 * time.Second
 
-// sessionPipe runs beam's own pipe on s, which says its power through p.
+// sessionPipe runs rimokon's own pipe on s, which says its power through p.
 func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.PowerPoller, lines <-chan keypress.Line, out io.Writer) (err error) {
 	if w, ok := s.(device.SettingsWarner); ok {
 		w.WarnOnInvalidConfig(c.stderr, naming.Front("pipe"))

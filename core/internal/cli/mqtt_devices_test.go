@@ -77,9 +77,9 @@ func exported(t *testing.T, exports ...mqtt.Export) []mqtt.Target {
 
 func pairLG(t *testing.T, name, host string) {
 	t.Helper()
-	was := os.Getenv("BEAM_TV")
-	os.Setenv("BEAM_TV", name)
-	defer os.Setenv("BEAM_TV", was)
+	was := os.Getenv("RIMOKON_TV")
+	os.Setenv("RIMOKON_TV", name)
+	defer os.Setenv("RIMOKON_TV", was)
 	driver, err := device.Open(device.Config{Kind: "lg", Name: name, Host: host})
 	if err != nil {
 		t.Fatal(err)

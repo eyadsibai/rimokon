@@ -23,7 +23,7 @@ func init() {
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, QuickPipe: true, Commands: []string{"find", "host"}})
 }
 
-// Driver is a TV over HDMI-CEC, as set up: BEAM_TV_<name>="cec <adapter> [addr=<0-14>]".
+// Driver is a TV over HDMI-CEC, as set up: RIMOKON_TV_<name>="cec <adapter> [addr=<0-14>]".
 type Driver struct {
 	info              device.Info
 	addr              string // addr= as set up
@@ -51,7 +51,7 @@ func (d *Driver) Supported() error {
 	return nil
 }
 
-// adapter is the port to open: CECTV_ADAPTER, else the TV's, else auto (the first one
+// adapter is the port to open: RIMOKON_CEC_ADAPTER, else the TV's, else auto (the first one
 // cec-client finds). One that isn't a port's name (or starts with "-") is refused.
 func (d *Driver) adapter() (string, error) {
 	a := ""

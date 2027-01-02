@@ -1,4 +1,4 @@
-// Package planning describes Beam's intended effects without performing them.
+// Package planning describes Rimokon's intended effects without performing them.
 // Plans are a versioned, redacted description of settings-derived decisions;
 // callers may add a bounded local probe for media planning.
 package planning
@@ -106,10 +106,10 @@ func (p Plan) Write(out io.Writer, asJSON bool) error {
 // fallback. Both dispatch and offline planning use this precedence.
 func SpeakerWant(want string, settings *config.Dict) string {
 	if want == "" {
-		want = settings.Value("BEAM_SPEAKER")
+		want = settings.Value("RIMOKON_SPEAKER")
 	}
 	if want == "" {
-		want = os.Getenv("BEAM_SPEAKER")
+		want = os.Getenv("RIMOKON_SPEAKER")
 	}
 	return want
 }
@@ -139,7 +139,7 @@ func SpeakerChoice(want string, tv, settings *config.Dict) (*config.Dict, string
 // StandaloneSpeaker chooses the first speaker in a speaker-only home, for
 // the same unqualified status and audio operations as ordinary dispatch.
 func StandaloneSpeaker(snapshot config.DispatchSettings, wantTV, wantSp string, tv, sp *config.Dict) *config.Dict {
-	if tv != nil || wantTV != "" || snapshot.Values.Value("BEAM_TV") != "" || sp != nil || wantSp != "" || ValueAfterExport(snapshot, config.AddressVariable(config.DefaultKind)) != "" {
+	if tv != nil || wantTV != "" || snapshot.Values.Value("RIMOKON_TV") != "" || sp != nil || wantSp != "" || ValueAfterExport(snapshot, config.AddressVariable(config.DefaultKind)) != "" {
 		return nil
 	}
 	names, all := config.Speakers(snapshot.Values)
@@ -149,7 +149,7 @@ func StandaloneSpeaker(snapshot config.DispatchSettings, wantTV, wantSp string, 
 	return all[names[0]]
 }
 
-// SonosChoice is Beam's historical fallback when no linked/explicit speaker
+// SonosChoice is Rimokon's historical fallback when no linked/explicit speaker
 // has an address: only one saved speaker may be selected implicitly.
 func SonosChoice(resolved, settings *config.Dict) (choice *config.Dict, only bool) {
 	if resolved != nil && resolved.Value("host") != "" {
@@ -167,10 +167,10 @@ func TVSelection(want string, tv, settings *config.Dict) string {
 		return "discovery"
 	}
 	if want == "" {
-		want = os.Getenv("BEAM_TV")
+		want = os.Getenv("RIMOKON_TV")
 	}
 	if want == "" {
-		if settings.Value("BEAM_TV") == "" {
+		if settings.Value("RIMOKON_TV") == "" {
 			return "first"
 		}
 		return "default"

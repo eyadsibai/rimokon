@@ -139,7 +139,7 @@ func (d *Doctor) checkConfig(r *Report) house {
 		} else {
 			fix := "rimokon use <tv>   (see: rimokon tvs)"
 			if d.TV != "" {
-				fix += "; BEAM_TV is set in the environment or by -t"
+				fix += "; RIMOKON_TV is set in the environment or by -t"
 			}
 			r.add("config", Fail, "commands go to", err.Error(), fix)
 		}
@@ -261,7 +261,7 @@ func files(dir string) (names []string) {
 	return names
 }
 
-// checkScenes is about scenes called like one of beam's commands, which can't be run by name.
+// checkScenes is about scenes called like one of rimokon's commands, which can't be run by name.
 func (d *Doctor) checkScenes(r *Report) {
 	dir := filepath.Join(config.ConfigDir(), "scenes")
 	for _, name := range files(dir) {
@@ -272,7 +272,7 @@ func (d *Doctor) checkScenes(r *Report) {
 		fix := fmt.Sprintf("mv %s %s   (then: rimokon %s-scene)", py.ShellQuote(path), py.ShellQuote(path+"-scene"), name)
 		detail := "`rimokon " + name + "` is a rimokon command, so it runs instead " +
 			"(the bar's and the Mac app's scene buttons too), and rimokon web and the MCP server hide the scene"
-		if name == "youtube" { // beam youtube alone still runs it
+		if name == "youtube" { // rimokon youtube alone still runs it
 			detail = "`rimokon youtube` is a rimokon command; with nothing after it, it " +
 				"still runs the scene, but rimokon web and the MCP server hide it"
 		}

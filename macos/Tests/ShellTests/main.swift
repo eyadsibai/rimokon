@@ -5,10 +5,10 @@ import Darwin
 import Dispatch
 
 // A bounded child handles log FIFO regressions without risking a hung test runner.
-if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--beamlog-fifo-child" {
+if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--rimokonlog-fifo-child" {
     var info = stat()
-    guard let path = BeamLog.path, lstat(path, &info) == 0, (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFIFO) else { exit(2) }
-    BeamLog.write("mac", "INFO", "fifo record")
+    guard let path = RimokonLog.path, lstat(path, &info) == 0, (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFIFO) else { exit(2) }
+    RimokonLog.write("mac", "INFO", "fifo record")
     exit(0)
 }
 
@@ -102,7 +102,7 @@ func eventually(_ seconds: Double, _ cond: () async -> Bool) async -> Bool {
 
 // Even the first failing Shell.run must write only to a scratch log.
 progress.begin("scratch log setup")
-let logHome = NSTemporaryDirectory() + "beamlog-\(UUID().uuidString)"
+let logHome = NSTemporaryDirectory() + "rimokonlog-\(UUID().uuidString)"
 let logPath = logHome + "/rimokon/rimokon.log"
 try FileManager.default.createDirectory(atPath: logHome, withIntermediateDirectories: true,
                                       attributes: [.posixPermissions: 0o700])
@@ -114,17 +114,17 @@ guard setenv("XDG_STATE_HOME", logHome, 1) == 0, unsetenv("RIMOKON_LOG_MAX") == 
 // With only the state folder of before v0.14.0, nothing is written: `rimokon settings move` gives it its name.
 let folders = logHome + "/folders"
 try FileManager.default.createDirectory(atPath: folders, withIntermediateDirectories: true)
-check(BeamLog.stateDirectory(base: folders) == folders + "/rimokon", "a new state folder is called rimokon")
+check(RimokonLog.stateDirectory(base: folders) == folders + "/rimokon", "a new state folder is called rimokon")
 try FileManager.default.createDirectory(atPath: folders + "/beam", withIntermediateDirectories: false)
-check(BeamLog.stateDirectory(base: folders) == nil, "a state folder by the old name isn't used")
+check(RimokonLog.stateDirectory(base: folders) == nil, "a state folder by the old name isn't used")
 setenv("XDG_STATE_HOME", folders, 1)
-BeamLog.write("mac", "INFO", "not written")
+RimokonLog.write("mac", "INFO", "not written")
 setenv("XDG_STATE_HOME", logHome, 1)
 let stillThere = try FileManager.default.contentsOfDirectory(atPath: folders)
 let inTheOld = try FileManager.default.contentsOfDirectory(atPath: folders + "/beam")
 check(stillThere == ["beam"] && inTheOld.isEmpty, "nothing is written beside or in the old one")
 try FileManager.default.createDirectory(atPath: folders + "/rimokon", withIntermediateDirectories: false)
-check(BeamLog.stateDirectory(base: folders) == folders + "/rimokon", "the new one is used once it's there")
+check(RimokonLog.stateDirectory(base: folders) == folders + "/rimokon", "the new one is used once it's there")
 let tools = logHome + "/tools"
 try FileManager.default.createDirectory(atPath: tools, withIntermediateDirectories: false)
 let executable = tools + "/rimokon"
@@ -145,7 +145,7 @@ let earlyLog = (try? String(contentsOfFile: logPath, encoding: .utf8)) ?? ""
 check(earlyLog.contains("] false: exit 1: exited with 1\n"), "the first failed command is logged in the scratch state folder")
 
 progress.begin("Shell.run missing executable")
-r = await Shell.run("beam-no-such-tool", [])
+r = await Shell.run("rimokon-no-such-tool", [])
 check(r.status == 127, "missing tool: status 127 (got \(r.status))")
 
 progress.begin("Shell.run stderr")
@@ -226,36 +226,36 @@ progress.begin("LineProcess missing executable")
 do {
     let seen = Seen()
     let p = LineProcess(onLine: { seen.lines.append($0) }, onExit: { seen.exit = ($0, $1) })
-    p.start("beam-no-such-tool", [])
+    p.start("rimokon-no-such-tool", [])
     check(await eventually(5) { seen.exit != nil } && seen.exit?.0 == 127, "LineProcess: missing tool, 127 (got \(String(describing: seen.exit)))")
     withExtendedLifetime(p) {}
 }
 
-// BeamLog: beam's log, in a scratch state folder
-progress.begin("BeamLog write and redact")
-BeamLog.write("mac", "WARN", "rimokon tv youtube: exit 1: no TV at https://x.test/?token=s3cret (aa:bb:cc:dd:ee:ff)")
-progress.begin("BeamLog failed command")
+// RimokonLog: rimokon's log, in a scratch state folder
+progress.begin("RimokonLog write and redact")
+RimokonLog.write("mac", "WARN", "rimokon tv youtube: exit 1: no TV at https://x.test/?token=s3cret (aa:bb:cc:dd:ee:ff)")
+progress.begin("RimokonLog failed command")
 r = await Shell.run("sh", ["-c", "echo why >&2; exit 4"])
 let logText = (try? String(contentsOfFile: logPath, encoding: .utf8)) ?? ""
 check(logText.range(of: #"(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d{4} mac WARN \[\d+\] rimokon tv youtube: exit 1: no TV at the link \(the MAC\)\n"#,
                           options: .regularExpression) != nil && !logText.contains("s3cret"), "a log line, redacted (got \(logText.debugDescription))")
 check(logText.contains("mac WARN") && logText.contains("] sh -c: exit 4: why\n"), "a failed command is logged (got \(logText.debugDescription))")
-check(BeamLog.words("/opt/rimokon", ["-t", "living", "tv", "youtube", "--stdin"]) == "rimokon tv youtube"
-      && BeamLog.words("rimokon", ["cast", "play", "/Users/me/secret.mkv"]) == "rimokon cast play", "a command's words, nothing past them")
-progress.begin("BeamLog safe command words")
-BeamLog.write("mac", "WARN", safe: "cast play: exit 1", "no such file: /Users/me/My Film.mkv")
+check(RimokonLog.words("/opt/rimokon", ["-t", "living", "tv", "youtube", "--stdin"]) == "rimokon tv youtube"
+      && RimokonLog.words("rimokon", ["cast", "play", "/Users/me/secret.mkv"]) == "rimokon cast play", "a command's words, nothing past them")
+progress.begin("RimokonLog safe command words")
+RimokonLog.write("mac", "WARN", safe: "cast play: exit 1", "no such file: /Users/me/My Film.mkv")
 let logText2 = (try? String(contentsOfFile: logPath, encoding: .utf8)) ?? ""
 check(logText2.contains("] cast play: exit 1: no such file: …\n") && !logText2.contains("My Film"),
       "a message is redacted, its safe words kept (got \(logText2.debugDescription))")
 // The redactor's table, which the Go one runs too (test-shell.sh runs this in macos/)
-progress.begin("BeamLog redaction corpus")
+progress.begin("RimokonLog redaction corpus")
 let corpusPath = FileManager.default.currentDirectoryPath + "/../tests/redact_corpus.json"
 if let data = FileManager.default.contents(atPath: corpusPath),
    let corpus = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
    let cases = corpus["cases"] as? [[String: String]], cases.count >= 40 {
     var wrong = 0
     for c in cases {
-        let got = BeamLog.redact(c["in"] ?? "")
+        let got = RimokonLog.redact(c["in"] ?? "")
         if got != c["out"] {
             wrong += 1
             report("     redact(\((c["in"] ?? "").debugDescription)) = \(got.debugDescription), want \((c["out"] ?? "").debugDescription)")
@@ -272,11 +272,11 @@ check(logMode(logPath) == 0o600, "the new log is 0600")
 
 // Zero, negative or invalid overrides leave the normal limit in force.
 for limit in ["0", "-1", "invalid"] {
-    progress.begin("BeamLog limit \(limit)")
+    progress.begin("RimokonLog limit \(limit)")
     setenv("RIMOKON_LOG_MAX", limit, 1)
-    check(BeamLog.maxBytes == BeamLog.maxSize, "log limit \(limit) uses the default")
+    check(RimokonLog.maxBytes == RimokonLog.maxSize, "log limit \(limit) uses the default")
     let before = try String(contentsOfFile: logPath, encoding: .utf8)
-    BeamLog.write("mac", "INFO", "limit \(limit)")
+    RimokonLog.write("mac", "INFO", "limit \(limit)")
     let after = try String(contentsOfFile: logPath, encoding: .utf8)
     check(after.hasPrefix(before) && after.hasSuffix("] limit \(limit)\n"), "log limit \(limit) keeps the existing records")
 }
@@ -284,44 +284,44 @@ check(!FileManager.default.fileExists(atPath: logPath + ".1"), "nonpositive limi
 unsetenv("RIMOKON_LOG_MAX")
 
 // Existing logs may have been created with looser permissions.
-progress.begin("BeamLog permission repair")
+progress.begin("RimokonLog permission repair")
 let beforeAppend = try String(contentsOfFile: logPath, encoding: .utf8)
 try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: logPath)
-progress.begin("BeamLog repair existing log")
-BeamLog.write("mac", "INFO", "permission repair")
-progress.begin("BeamLog inspect repaired log")
+progress.begin("RimokonLog repair existing log")
+RimokonLog.write("mac", "INFO", "permission repair")
+progress.begin("RimokonLog inspect repaired log")
 let afterAppend = try String(contentsOfFile: logPath, encoding: .utf8)
 check(logMode(logPath) == 0o600 && afterAppend.hasPrefix(beforeAppend) && afterAppend.hasSuffix("] permission repair\n"),
       "appending repairs the existing log's mode and keeps its records")
 try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: logPath)
-progress.begin("BeamLog repair repeated record")
-BeamLog.write("mac", "INFO", "permission repair")
-progress.begin("BeamLog inspect repeated record")
+progress.begin("RimokonLog repair repeated record")
+RimokonLog.write("mac", "INFO", "permission repair")
+progress.begin("RimokonLog inspect repeated record")
 let afterRepeat = try String(contentsOfFile: logPath, encoding: .utf8)
 check(logMode(logPath) == 0o600 && afterRepeat == afterAppend,
       "a repeated record repairs the log's mode without appending")
 try FileManager.default.setAttributes([.posixPermissions: 0o200], ofItemAtPath: logPath)
-progress.begin("BeamLog write-only append")
-BeamLog.write("mac", "INFO", "write-only append")
-progress.begin("BeamLog inspect write-only append")
+progress.begin("RimokonLog write-only append")
+RimokonLog.write("mac", "INFO", "write-only append")
+progress.begin("RimokonLog inspect write-only append")
 let afterWriteOnlyAppend = try String(contentsOfFile: logPath, encoding: .utf8)
 check(logMode(logPath) == 0o600 && afterWriteOnlyAppend.hasPrefix(afterAppend) && afterWriteOnlyAppend.hasSuffix("] write-only append\n"),
       "appending also repairs a write-only log")
 try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: logPath)
 setenv("RIMOKON_LOG_MAX", "1", 1)
-check(BeamLog.maxBytes == 1, "positive log limits still take effect")
-progress.begin("BeamLog rotation")
-BeamLog.write("mac", "INFO", "new log")
-progress.begin("BeamLog inspect rotation")
+check(RimokonLog.maxBytes == 1, "positive log limits still take effect")
+progress.begin("RimokonLog rotation")
+RimokonLog.write("mac", "INFO", "new log")
+progress.begin("RimokonLog inspect rotation")
 let rotatedLog = try String(contentsOfFile: logPath + ".1", encoding: .utf8)
 check(logMode(logPath) == 0o600 && logMode(logPath + ".1") == 0o600 && rotatedLog == afterWriteOnlyAppend,
       "rotation makes the existing log and the new one private")
 let newLog = try String(contentsOfFile: logPath, encoding: .utf8)
 check(newLog.hasSuffix("] new log\n"), "rotation keeps the new record")
 try FileManager.default.setAttributes([.posixPermissions: 0o200], ofItemAtPath: logPath)
-progress.begin("BeamLog write-only rotation")
-BeamLog.write("mac", "INFO", "after write-only log")
-progress.begin("BeamLog inspect write-only rotation")
+progress.begin("RimokonLog write-only rotation")
+RimokonLog.write("mac", "INFO", "after write-only log")
+progress.begin("RimokonLog inspect write-only rotation")
 let writeOnlyRotated = try String(contentsOfFile: logPath + ".1", encoding: .utf8)
 check(logMode(logPath + ".1") == 0o600 && writeOnlyRotated == newLog,
       "rotation repairs a write-only log and keeps its records")
@@ -330,7 +330,7 @@ unsetenv("RIMOKON_LOG_MAX")
 // A FIFO can have no other endpoint, a reader that isn't draining it, or a ready reader.
 // All three log calls must return, and the last one should still deliver the record.
 func testLogFIFO(_ name: String) async throws {
-    progress.begin("BeamLog FIFO \(name) setup")
+    progress.begin("RimokonLog FIFO \(name) setup")
     let home = logHome + "/fifo-\(name)"
     let fifo = home + "/rimokon/rimokon.log"
     try FileManager.default.createDirectory(atPath: home + "/rimokon", withIntermediateDirectories: true,
@@ -350,7 +350,7 @@ func testLogFIFO(_ name: String) async throws {
         writer = open(fifo, O_WRONLY | O_NONBLOCK | O_CLOEXEC)
         guard writer >= 0 else { check(false, "could not open FIFO writer"); return }
         if name == "full" {
-            progress.begin("BeamLog FIFO \(name) fill")
+            progress.begin("RimokonLog FIFO \(name) fill")
             for size in [4096, 1] {
                 let bytes = [UInt8](repeating: 0, count: size)
                 while true {
@@ -366,20 +366,20 @@ func testLogFIFO(_ name: String) async throws {
     }
     let child = Process()
     child.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
-    child.arguments = ["--beamlog-fifo-child"]
+    child.arguments = ["--rimokonlog-fifo-child"]
     var env = ProcessInfo.processInfo.environment
     env["XDG_STATE_HOME"] = home
     child.environment = env
-    progress.begin("BeamLog FIFO \(name) launch child")
+    progress.begin("RimokonLog FIFO \(name) launch child")
     try child.run()
-    progress.begin("BeamLog FIFO \(name) wait for child")
+    progress.begin("RimokonLog FIFO \(name) wait for child")
     let finished = await ended(child, 4)
     check(finished && child.terminationStatus == 0, "log FIFO \(name) returns without blocking")
     var info = stat()
     check(lstat(fifo, &info) == 0 && (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFIFO) && (info.st_mode & 0o7777) == 0o644,
           "log FIFO \(name) keeps its type and permissions")
     if name == "ready" && finished && child.terminationStatus == 0 {
-        progress.begin("BeamLog FIFO \(name) read record")
+        progress.begin("RimokonLog FIFO \(name) read record")
         var bytes = [UInt8](repeating: 0, count: 1024)
         let n = bytes.withUnsafeMutableBufferPointer { b in Darwin.read(reader, b.baseAddress, b.count) }
         check(n > 0 && String(decoding: bytes.prefix(max(0, n)), as: UTF8.self).hasSuffix("] fifo record\n"),
@@ -436,7 +436,7 @@ do {
 progress.begin("Pinned TV arguments")
 check(pinned(["tv", "app", "com.netflix.ninja"], to: "living") == ["-t", "=living", "tv", "app", "com.netflix.ninja"],
       "pinned: -t and the TV first (got \(pinned(["tv", "app", "com.netflix.ninja"], to: "living")))")
-check(pinned(["apps", "--json"], to: "") == ["apps", "--json"], "pinned: no TV named, beam's own (got \(pinned(["apps", "--json"], to: "")))")
+check(pinned(["apps", "--json"], to: "") == ["apps", "--json"], "pinned: no TV named, rimokon's own (got \(pinned(["apps", "--json"], to: "")))")
 
 // A speaker is an independent output. Status, volume and transport stay pinned to it.
 progress.begin("Speaker output")

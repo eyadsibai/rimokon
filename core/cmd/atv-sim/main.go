@@ -1,4 +1,4 @@
-// atv-sim runs a simulated Android TV (core/internal/sim/atvremote) for Beam's tests: the
+// atv-sim runs a simulated Android TV (core/internal/sim/atvremote) for Rimokon's tests: the
 // TV's side of Google's TV remote protocol, pairing and the remote, on random ports of the
 // address it's given (a loopback one or one of the discovery lab's: anything else is refused),
 // and /_sim/state and /_sim/set on a third. Test-only: it isn't packaged.

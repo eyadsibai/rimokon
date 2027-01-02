@@ -16,15 +16,15 @@ func TestWhetherTheTVIsAsked(t *testing.T) {
 	for _, want := range []bool{true, false} {
 		t.Run(strconv.FormatBool(want), func(t *testing.T) {
 			dir := t.TempDir()
-			asked, beam := filepath.Join(dir, "asked"), filepath.Join(dir, "beam")
-			if err := os.WriteFile(beam, []byte("#!/bin/sh\n: >'"+asked+"'\nexit 1\n"), 0o755); err != nil {
+			asked, rimokon := filepath.Join(dir, "asked"), filepath.Join(dir, "rimokon")
+			if err := os.WriteFile(rimokon, []byte("#!/bin/sh\n: >'"+asked+"'\nexit 1\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			bus := dbustest.Start(t, filepath.Join(dir, "bus"), os.Getenv("RIMOKON_CONTRACT_STRICT") != "")
 			t.Setenv("DBUS_SESSION_BUS_ADDRESS", bus.Address)
 			ended := make(chan int, 1)
 			go func() {
-				ended <- Run(nil, Options{Stdout: io.Discard, Stderr: io.Discard, Beam: beam, Cast: beam, Remote: true, Asked: want})
+				ended <- Run(nil, Options{Stdout: io.Discard, Stderr: io.Discard, Rimokon: rimokon, Cast: rimokon, Remote: true, Asked: want})
 			}()
 			within := 10 * time.Second
 			if !want {

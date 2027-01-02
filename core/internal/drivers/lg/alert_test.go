@@ -27,7 +27,7 @@ func TestAlertChecksReplyIDAndSendsOnlyOwnClose(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				var req struct{ Type, ID, URI string }
 				if json.Unmarshal([]byte(text), &req) != nil {
@@ -100,7 +100,7 @@ func TestAlertChecksReplyIDAndSendsOnlyOwnClose(t *testing.T) {
 
 func TestAlertValidatesTextBeforeOpeningPairing(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	d := &Driver{conf: tvConf{name: "living", host: "127.0.0.1"}, port: "1"}
 	for _, tc := range []struct{ message, label string }{
 		{"bad\u202e text", "OK"},
@@ -134,7 +134,7 @@ func TestAlertOnlyAcceptsAnAcknowledgedClose(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				var req struct{ Type, ID, URI string }
 				if json.Unmarshal([]byte(text), &req) != nil {

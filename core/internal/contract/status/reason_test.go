@@ -36,7 +36,7 @@ type whyNot struct {
 
 func asked(t *testing.T, h *contract.Home) (tv whyNot) {
 	t.Helper()
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("status --json: exit %d %q", r.Code, r.Err)
 	}
@@ -87,9 +87,9 @@ func android(t *testing.T, knows bool, settings ...string) (*contract.Home, *con
 		return s, err
 	})
 	h := only(t, "androidtv", append([]string{at(sim.Host()), fmt.Sprintf("api_port = %d", port)}, settings...)...)
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
-	h.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
+	h.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 	return h, sim
 }
 
@@ -101,7 +101,7 @@ func fireTV(t *testing.T) (*contract.Home, *firetv.Sim) {
 	must(t, err)
 	t.Cleanup(func() { sim.Close() })
 	h := only(t, "firetv", at(sim.Host()), fmt.Sprintf("api_port = %d", sim.Port()))
-	if r := h.Beam("pair"); r.Code != 0 {
+	if r := h.Rimokon("pair"); r.Code != 0 {
 		t.Fatalf("pair: exit %d %q", r.Code, r.Err)
 	}
 	return h, sim
@@ -165,13 +165,13 @@ func TestStatusSaysWhyATVCantBeControlled(t *testing.T) {
 			other := contract.NewSim(t, func() (contract.Simulator, error) {
 				return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Pairing: "deny"})
 			})
-			return f.With("LGTV_HOST=" + other.Host())
+			return f.With("RIMOKON_LG_HOST=" + other.Host())
 		}, whyNot{"not_paired", false, false, ""}},
 
 		{"samsung, in standby", func(t *testing.T) *contract.Home {
 			sim := samsungAt(t, samsung.Options{})
 			h := only(t, "samsung", at(sim.Host()))
-			if r := h.Beam("pair"); r.Code != 0 {
+			if r := h.Rimokon("pair"); r.Code != 0 {
 				t.Fatalf("pair: exit %d %q", r.Code, r.Err)
 			}
 			sim.Set(to{"power": "standby"})
@@ -240,7 +240,7 @@ func TestStatusSaysWhyATVCantBeControlled(t *testing.T) {
 		}, whyNot{"unreachable", nil, false, ""}},
 		{"firetv, never allowed this computer", func(t *testing.T) *contract.Home {
 			h, _ := fireTV(t)
-			must(t, os.Remove(h.Path("config/beam/keys/living.firetv-adb-key")))
+			must(t, os.Remove(h.Path("config/rimokon/keys/living.firetv-adb-key")))
 			return h
 		}, whyNot{"not_paired", false, false, ""}},
 		{"firetv, has forgotten this computer", func(t *testing.T) *contract.Home {

@@ -115,7 +115,7 @@ verified() {
 
 if [[ -n $cache ]]; then
   mkdir -p -- "$cache"
-  archive_dir=$(as_root mktemp -d "${APT_ARCHIVES_ROOT:-/var/cache/apt}/beam-apt.XXXXXX")
+  archive_dir=$(as_root mktemp -d "${APT_ARCHIVES_ROOT:-/var/cache/apt}/rimokon-apt.XXXXXX")
   trap cleanup EXIT
   as_root chmod 0755 -- "$archive_dir"
   apt+=(-o "Dir::Cache::archives=$archive_dir")

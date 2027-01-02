@@ -43,7 +43,7 @@ func ends(h *contract.Home, p *contract.Process, how string) (code int) {
 		p.Signal(syscall.SIGINT)
 		return -int(syscall.SIGINT)
 	}
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	return 0
 }
 
@@ -122,7 +122,7 @@ func TestMessageIsOverOnceTheTVHasSomethingElse(t *testing.T) {
 			comes()
 			h.Within(30*time.Second, "the message to be over", p.Ended)
 			p.Wait().Want(0, said+c.says, "")
-			h.Beam("message", "--for", "5s", "Supper").Want(0, "Showing message for 5s. Press Ctrl-C to clear it.\n", "")
+			h.Rimokon("message", "--for", "5s", "Supper").Want(0, "Showing message for 5s. Press Ctrl-C to clear it.\n", "")
 		})
 	}
 }

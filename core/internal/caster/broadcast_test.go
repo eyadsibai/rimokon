@@ -30,8 +30,8 @@ type wall struct {
 	tvs map[string]*couch // by name
 	mu  sync.Mutex        // for all that follows, and what's in the TVs
 	at  time.Time
-	ran []string // of beam, with its stdin
-	ok  bool     // what beam answers
+	ran []string // of rimokon, with its stdin
+	ok  bool     // what rimokon answers
 	log []string
 }
 
@@ -49,7 +49,7 @@ type couch struct {
 	late      chan bool // being found does
 	stays     bool      // it doesn't start by itself
 	appRefuse bool
-	faulty    string    // where Beam has a fault: load or look
+	faulty    string    // where Rimokon has a fault: load or look
 	slow      chan bool // a seek waits for this
 	blind     chan bool // and a look for this
 	blinded   bool      // as one does
@@ -178,12 +178,12 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 		return s, hosts[host].name, err
 	}
 	w.finder.kind = func(string) string { return "chromecast" }
-	w.finder.beam = func(_ context.Context, name, stdin string, _ time.Duration, args ...string) (ok bool) {
+	w.finder.rimokon = func(_ context.Context, name, stdin string, _ time.Duration, args ...string) (ok bool) {
 		w.put(func() { w.ran = append(w.ran, name+"|"+strings.Join(args, " ")+"|"+stdin); ok = w.ok })
 		return ok
 	}
 	w.finder.youtube = func(ctx context.Context, name, link string, _ func(string)) bool {
-		return w.finder.beam(ctx, name, link+"\n", youtubeTime, "tv", "youtube", "--stdin")
+		return w.finder.rimokon(ctx, name, link+"\n", youtubeTime, "tv", "youtube", "--stdin")
 	}
 	w.queuePlayer.now = func() (at time.Time) { w.put(func() { at = w.at }); return at }
 	w.server.now = w.queuePlayer.now
@@ -419,7 +419,7 @@ func TestOneThatFailsLeavesTheOthers(t *testing.T) {
 	}
 }
 
-// A fault in Beam while it deals with one TV leaves the others, and a file that's gone isn't
+// A fault in Rimokon while it deals with one TV leaves the others, and a file that's gone isn't
 // named in the log.
 func TestAFaultInOneTVsPart(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
@@ -447,7 +447,7 @@ func TestAFaultInOneTVsPart(t *testing.T) {
 }
 
 // One that's still being woken isn't stopped when it comes: it never starts.
-// The TV isn't left playing by a fault either, though Beam doesn't know what it's doing.
+// The TV isn't left playing by a fault either, though Rimokon doesn't know what it's doing.
 func TestAFaultStopsTheTV(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
 	w.queuePlayer.crash = func(string, any, []byte) {}
@@ -1593,12 +1593,12 @@ func TestATVInABroadcastThatSaysTransitioning(t *testing.T) {
 			}
 		}
 	})
-	if len(said) != 0 { // CAST_DEBUG isn't on
+	if len(said) != 0 { // RIMOKON_CAST_DEBUG isn't on
 		t.Errorf("%q", said)
 	}
 }
 
-// With CAST_DEBUG=1, what each TV says while it starts is logged as it changes.
+// With RIMOKON_CAST_DEBUG=1, what each TV says while it starts is logged as it changes.
 func TestWhatATVInABroadcastSaysWhileItStarts(t *testing.T) {
 	w, to := newWall(t, "a dlna")
 	w.server.Debug = true
@@ -2000,7 +2000,7 @@ func TestABroadcastLGPausedMidPlayStaysWhereItWas(t *testing.T) {
 			w.pass(graceSeek + time.Second)
 			w.lookedAt("a")
 			w.lgAt("paused, the TV at 0:10", want)
-			w.do("pause", nil) // from beam too, for a resume to go on from
+			w.do("pause", nil) // from rimokon too, for a resume to go on from
 			w.lookedAt("a")
 			w.do("resume", nil)
 			w.states("a playing")
@@ -2153,7 +2153,7 @@ func TestABroadcastPausedInASeeksGrace(t *testing.T) {
 }
 
 // A pause from a broadcast LG's own remote while its clock stands at 0:00 after the load holds
-// where it was said to be, as a pause from beam does: the TV's 0:00 as it's paused isn't where
+// where it was said to be, as a pause from rimokon does: the TV's 0:00 as it's paused isn't where
 // it is (#645).
 func TestABroadcastLGPausedFromItsRemoteInAStand(t *testing.T) {
 	w := wallStand(t)

@@ -20,7 +20,7 @@ import (
 
 // present intentionally takes the full saved TV names in its own arguments.
 // No default, prefix, environment address, or locating driver selects a TV.
-func (b *beam) present(ctx context.Context, args []string, settings *config.Dict) (code int) {
+func (b *rimokon) present(ctx context.Context, args []string, settings *config.Dict) (code int) {
 	defer func() {
 		if code != 0 {
 			b.logErr = "presentation failed"
@@ -31,14 +31,14 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 	}
 	if b.explicitTVSet || len(args) != 2 || args[0] == "" || strings.HasPrefix(args[0], "-") || args[1] == "" {
 		fmt.Fprintf(b.stderr, "%s: usage: rimokon present <exact TV name>[,<another>...] <folder of photos, PDF or slides>\n"+
-			"       rimokon present next|prev|<page number>|stop|status [--json]\n", naming.Command())
+			"       rimokon present next|prev|<page number>|stop|status [--json]\n", naming.New)
 		return 2
 	}
 	var tvs []caster.PresentationTV
 	for _, name := range strings.Split(args[0], ",") {
 		tv, err := config.ResolveTV("="+name, settings)
 		if err != nil {
-			fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), err)
+			fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 			return 2
 		}
 		if tv == nil || tv.Value("name") != name {
@@ -48,7 +48,7 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 			return b.die("name each TV once")
 		}
 		host, kind := tv.Value("host"), cmp.Or(tv.Value("kind"), config.DefaultKind)
-		c := &command{beam: b, tv: name, kind: kind}
+		c := &command{rimokon: b, tv: name, kind: kind}
 		if !device.Has(kind) || !device.About(kind).Casts() {
 			return c.usage("this TV cannot receive a presentation over DLNA or Cast")
 		}
@@ -130,7 +130,7 @@ func presentationNow(ctx context.Context) (caster.PresentationState, error) {
 	return state, err
 }
 
-func (b *beam) presentTurn(ctx context.Context, word string, asJSON bool) int {
+func (b *rimokon) presentTurn(ctx context.Context, word string, asJSON bool) int {
 	ask := func(ctx context.Context) (caster.PresentationState, error) {
 		return caster.ControlPresentation(ctx, word)
 	}

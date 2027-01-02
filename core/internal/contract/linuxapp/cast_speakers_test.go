@@ -140,7 +140,7 @@ func TestTheCastWindowInAHomeWithOnlySpeakers(t *testing.T) {
 			words := appWords(t, lang)
 			s := newSpeakerRemote(t)
 			s.write("status.json", castingHome(t, false), 0600)
-			s.start("remote", "BEAM_TV=", "LANGUAGE="+lang)
+			s.start("remote", "RIMOKON_TV=", "LANGUAGE="+lang)
 			caster := words["remote.cast.caster"].(string)
 			s.sees("remote", "the caster's button", func(l looked) bool { return slices.Contains(l.Buttons, caster) })
 			s.one("testPress", "remote", caster)

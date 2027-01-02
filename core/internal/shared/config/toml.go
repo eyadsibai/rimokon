@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -18,22 +19,22 @@ import (
 type scalarSpec struct{ key, table, field, kind string }
 
 var scalars = []scalarSpec{
-	{"BEAM_TV", "", "default", "string"},
-	{"BEAM_APPS", "", "apps", "apps"},
-	{"BEAM_VIDEO_DIRS", "", "video_dirs", "dirs"},
-	{"CAST_HWENC", "cast", "hwenc", "string"},
-	{"DLNA_PORT", "cast", "dlna_port", "port0"},
-	{"CAST_PROXY_DNS", "cast", "proxy_dns", "bool"},
-	{"CAST_DEBUG", "cast", "debug", "bool"},
-	{"TV_SCREEN_LAYOUT", "screen", "layout", "string"},
-	{"TV_SCREEN_MODE", "screen", "mode", "string"},
-	{"TV_SCREEN_SCALE", "screen", "scale", "positive-number"},
-	{"TV_SCREEN_POS", "screen", "pos", "string"},
-	{"TV_SCREEN_AUDIO", "screen", "audio", "string"},
-	{"BEAM_NO_DISCOVERY", "discovery", "disabled", "bool"},
-	{"BEAM_LOG_DEBUG", "log", "debug", "bool"},
-	{"BEAM_LOG_MAX", "log", "max_bytes", "positive-int"},
-	{"BEAM_WEB_PORT", "web", "port", "port"},
+	{"RIMOKON_TV", "", "default", "string"},
+	{"RIMOKON_APPS", "", "apps", "apps"},
+	{"RIMOKON_VIDEO_DIRS", "", "video_dirs", "dirs"},
+	{"RIMOKON_CAST_HWENC", "cast", "hwenc", "string"},
+	{"RIMOKON_DLNA_PORT", "cast", "dlna_port", "port0"},
+	{"RIMOKON_CAST_PROXY_DNS", "cast", "proxy_dns", "bool"},
+	{"RIMOKON_CAST_DEBUG", "cast", "debug", "bool"},
+	{"RIMOKON_SCREEN_LAYOUT", "screen", "layout", "string"},
+	{"RIMOKON_SCREEN_MODE", "screen", "mode", "string"},
+	{"RIMOKON_SCREEN_SCALE", "screen", "scale", "positive-number"},
+	{"RIMOKON_SCREEN_POS", "screen", "pos", "string"},
+	{"RIMOKON_SCREEN_AUDIO", "screen", "audio", "string"},
+	{"RIMOKON_NO_DISCOVERY", "discovery", "disabled", "bool"},
+	{"RIMOKON_LOG_DEBUG", "log", "debug", "bool"},
+	{"RIMOKON_LOG_MAX", "log", "max_bytes", "positive-int"},
+	{"RIMOKON_WEB_PORT", "web", "port", "port"},
 }
 
 func specFor(key string) (scalarSpec, bool) {
@@ -108,12 +109,12 @@ func environmentKey(key string) bool {
 	if !plainName.MatchString(key) || shellNames.MatchString(key) {
 		return false
 	}
-	for _, prefix := range []string{"BEAM_E2E_", "BEAM_TEST_", "BEAM_CONTRACT_", "BEAM_EMU_", "BEAM_EMULATOR_", "BEAM_ANDROID_EMULATOR_", "BEAM_ATV_", "BEAM_SIMTEST_", "BEAM_NIX_"} {
+	for _, prefix := range []string{"RIMOKON_E2E_", "RIMOKON_TEST_", "RIMOKON_CONTRACT_", "RIMOKON_EMU_", "RIMOKON_EMULATOR_", "RIMOKON_ANDROID_EMULATOR_", "RIMOKON_ATV_", "RIMOKON_SIMTEST_", "RIMOKON_NIX_"} {
 		if strings.HasPrefix(key, prefix) {
 			return false
 		}
 	}
-	return !slices.Contains([]string{"BEAM_BIN", "BEAM_CEC_VIVID", "BEAM_SCENES", "BEAM_SCENE_TV", "BEAM_SCENE_WORDS", "BEAM_IN_SLEEP_TIMER", "BEAM_STARTED"}, key)
+	return !slices.Contains([]string{"RIMOKON_BIN", "RIMOKON_CEC_VIVID", "RIMOKON_SCENES", "RIMOKON_SCENE_TV", "RIMOKON_SCENE_WORDS", "RIMOKON_IN_SLEEP_TIMER", "RIMOKON_STARTED"}, key)
 }
 
 func environmentAlias(key string) bool {
@@ -123,7 +124,7 @@ func environmentAlias(key string) bool {
 	// These upper-case keys are established process and driver overrides,
 	// rather than names of a configured record.
 	switch key {
-	case "BEAM_TV_HOST", "BEAM_TV_KIND", "BEAM_SONOS_HOST", "BEAM_SONOS_NAME", "BEAM_SONOS_PORT", "BEAM_SPEAKER_KIND", "BEAM_SPEAKER_OPTS":
+	case "RIMOKON_TV_HOST", "RIMOKON_TV_KIND", "RIMOKON_SONOS_HOST", "RIMOKON_SONOS_NAME", "RIMOKON_SONOS_PORT", "RIMOKON_SPEAKER_KIND", "RIMOKON_SPEAKER_OPTS":
 		return false
 	}
 	for _, prefix := range []string{TVPrefix, SpeakerPrefix, SonosPrefix, LibraryPrefix, ShowPrefix} {
@@ -383,14 +384,14 @@ func parseTOML(path, text string) (*Dict, error) {
 			}
 			for _, name := range orderedKeys(m, order, key) {
 				v, ok := m[name].(string)
-				as := naming.Variable(name)
-				if !ok || !environmentKey(as) || environmentAlias(as) {
+				now := cmp.Or(naming.NewVariable(name), name)
+				if !ok || !environmentKey(now) || environmentAlias(now) {
 					return bad(key, name)
 				}
-				if now := naming.NewVariable(name); now != "" {
+				if now != name {
 					return nil, NotPlain{Path: path, Line: lines[key+"\x00"+name], Why: fmt.Sprintf(oldName, name, now) + writeThat}
 				}
-				out.Set(as, v)
+				out.Set(name, v)
 			}
 			continue
 		}
@@ -454,7 +455,7 @@ func typedValue(kind, key, value string) (any, error) {
 		switch key {
 		case "adb", "sdb", "speaker_power":
 			return FlagOn(value), nil
-		case "BEAM_NO_DISCOVERY", "BEAM_LOG_DEBUG":
+		case "RIMOKON_NO_DISCOVERY", "RIMOKON_LOG_DEBUG":
 			return value != "" && value != "0", nil
 		default:
 			return value == "1", nil

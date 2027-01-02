@@ -16,9 +16,9 @@ import (
 // Use a subprocess because activation deliberately lasts for the lifetime of
 // the demo child. Other test cases exercise ordinary network handling.
 func TestDemoDialsAreRestricted(t *testing.T) {
-	if os.Getenv("BEAM_NETDIAL_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_NETDIAL_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoDialsAreRestricted$")
-		cmd.Env = append(os.Environ(), "BEAM_NETDIAL_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_NETDIAL_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)

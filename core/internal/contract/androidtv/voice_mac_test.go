@@ -78,15 +78,15 @@ func TestVoice_WhatRimokonSoundSays(t *testing.T) {
 	}
 	const why = "Rimokon Sound may not use the microphone. Allow it in System Settings > Privacy & Security > Microphone, then talk again"
 	h := newListener(t, recorder.RimokonSound).with("MIC_STUB_WHY=" + why)
-	h.Beam("voice").Want(1, "", errf("%s", why))
+	h.Rimokon("voice").Want(1, "", errf("%s", why))
 	p := h.pipeThatTalks()
 	p.send("hold VOICE")
 	p.expect(talkedOut)
-	if e, want := p.finish(), "beam: pipe: voice: "+why+"\n"; e != want {
+	if e, want := p.finish(), "rimokon: pipe: voice: "+why+"\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantQuiet()
-	h.with("MIC_STUB_WHY=", "MIC_STUB_FAILS=open").Beam("voice").Want(1, "", errf("macOS didn't open Rimokon Sound: "+
+	h.with("MIC_STUB_WHY=", "MIC_STUB_FAILS=open").Rimokon("voice").Want(1, "", errf("macOS didn't open Rimokon Sound: "+
 		"_LSOpenURLsWithCompletionHandler() failed for the application the app with error -10810. Open the Rimokon app once, then try again"))
 	h.wantKeys()
 	if got := h.recorded(); got != nil {

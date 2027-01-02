@@ -109,7 +109,7 @@ func Send(ctx context.Context, mac, host string) error {
 	if err != nil {
 		return err
 	}
-	if os.Getenv("BEAM_TEST_NO_WOL") == "1" { // the tests' simulators: make it, send nothing
+	if os.Getenv("RIMOKON_TEST_NO_WOL") == "1" { // the tests' simulators: make it, send nothing
 		return nil
 	}
 	var targets []string

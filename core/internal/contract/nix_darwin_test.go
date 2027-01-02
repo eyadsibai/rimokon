@@ -39,7 +39,7 @@ func TestDarwinNixWitnessRequiresStorePaths(t *testing.T) {
 	for _, c := range []struct{ witness, program, message string }{
 		{"/tmp/witness", program, "invalid Nix sandbox witness path"},
 		{witness, "/tmp/rimokon", "actual Nix-built RIMOKON_BIN"},
-		{witness, "/nix/store/" + hash + "-rimokon/bin/beam", "actual Nix-built RIMOKON_BIN"},
+		{witness, "/nix/store/" + hash + "-rimokon/bin/rimokon", "actual Nix-built RIMOKON_BIN"},
 		{witness, program, "stat the Nix sandbox witness"},
 	} {
 		if err := verifyDarwinNixSandbox(c.witness, c.program); err == nil || !strings.Contains(err.Error(), c.message) {

@@ -72,7 +72,7 @@ jobs:
           RIMOKON_CONTRACT_STRICT: "1"
         run: |
           set -euo pipefail
-          proof="$(mktemp "$RUNNER_TEMP/beam-emulator-helpers.XXXXXX")"
+          proof="$(mktemp "$RUNNER_TEMP/rimokon-emulator-helpers.XXXXXX")"
           trap 'rm -f -- "$proof"' EXIT
           RIMOKON_BIN="$PWD/.local/bin/rimokon" scripts/tv-emulator run bash -c 'cd core && go test -race -count=1 -v ./internal/contract/emulator' | tee "$proof"
           for test in \
@@ -198,7 +198,7 @@ jobs:
           cec-ctl -d "$tv" --tv --osd-name "Vivid TV"
           nohup cec-follower -d "$tv" > cec-follower.log 2>&1 &
           sleep 1
-          cec-ctl -d "$player" --playback --osd-name Beam
+          cec-ctl -d "$player" --playback --osd-name Rimokon
           # A cec-ctl exit code alone does not prove HDMI is connected or
           # that the follower answered. Wait for a real playback address and
           # a report from logical address 0 before enabling either suite.

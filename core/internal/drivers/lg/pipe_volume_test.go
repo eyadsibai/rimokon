@@ -65,7 +65,7 @@ func (p pointerPipe) saysAfter(t *testing.T, steps []volumeStep) {
 // and replies it can't read say nothing (#617).
 func TestPipeSaysTheTVsVolumeChanges(t *testing.T) {
 	volumePipe(t).saysAfter(t, []volumeStep{
-		{volumeAnswer("12", false), ""}, // where it starts: the bar has it from beam status
+		{volumeAnswer("12", false), ""}, // where it starts: the bar has it from rimokon status
 		{volumeAnswer("12", false), ""},
 		{volumeAnswer("13", false), `{"volume": 13, "muted": false}`},
 		{volumeAnswer("13", true), `{"volume": 13, "muted": true}`},

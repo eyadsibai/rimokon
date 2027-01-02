@@ -35,7 +35,7 @@ func (h *Home) AlternateAddress(host string, local bool) (*Home, string) {
 		if err := resolverNetwork(); err != nil {
 			h.t.Fatal(err)
 		}
-		info, err := buildinfo.ReadFile(h.Path("install/bin/beam"))
+		info, err := buildinfo.ReadFile(h.Path("install/bin/rimokon"))
 		h.must(err)
 		cgoOff := false
 		for _, s := range info.Settings {
@@ -43,7 +43,7 @@ func (h *Home) AlternateAddress(host string, local bool) (*Home, string) {
 				cgoOff = true
 			}
 		}
-		Need(h.t, cgoOff, "beam wasn't built with CGO_ENABLED=0")
+		Need(h.t, cgoOff, "rimokon wasn't built with CGO_ENABLED=0")
 		h.File("bin/getent", resolverScript(ip), 0o755)
 		name = localFixtureName
 		h.t.Cleanup(func() {

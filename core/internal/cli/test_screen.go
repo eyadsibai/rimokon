@@ -31,7 +31,7 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		}
 		_, unlock, err := caster.LockScreenCheck()
 		if err != nil {
-			return c.beam.die(err.Error())
+			return c.rimokon.die(err.Error())
 		}
 		defer unlock()
 		s, code := c.connect(ctx, c.stderr)

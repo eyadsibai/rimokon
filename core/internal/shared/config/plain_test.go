@@ -29,7 +29,7 @@ func TestPlainLine(t *testing.T) {
 		"A=$(x)", "A=`x`", "A=\"$(x)\"", "A=\"`x`\"", "A=${B:-1}", "A=${B", "A=${}", "A=$", "A=5$", "A=$1", "A=$?", "A=$'x'", `A=$"x"`,
 		"A=~/x", "A=a:~/x", "A=*", "A={a,b}", "A=[a]", "A=a!", "A=#x", "A=<x", "A=a|b", "A =1", "1A=1", "a=1", "want_tv=x", "é=1",
 		"export=1", "exportA=1 2", "HOME=/x", "PATH=/x", "XDG_STATE_HOME=/x", "LC_ALL=C", "UID=1", "RANDOM=1", "IFS=x",
-		"CONF=x", "SHARE=x", "BEAM_DIR=x", "PYTHON=x", "BASH_ENV=x", "\\A=1", `A=\é`,
+		"CONF=x", "SHARE=x", "RIMOKON_DIR=x", "PYTHON=x", "BASH_ENV=x", "\\A=1", `A=\é`,
 	} {
 		if key, _, ok := plainLine(line); ok {
 			t.Errorf("plainLine(%q) took it as %q", line, key)
@@ -85,7 +85,7 @@ func TestPlainLinesAsBash(t *testing.T) {
 
 // Environment and internal launcher variables must never become settings.
 func TestEnvironmentNamesAreNotSettings(t *testing.T) {
-	for _, name := range []string{"HOME", "PATH", "IFS", "BASH_ENV", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "XDG_CONFIG_HOME", "BEAM_ERRFILE", "BEAM_CORE_API", "BEAM_SCRIPT", "BEAM_STARTED_AS", "BEAM_LOG_START"} {
+	for _, name := range []string{"HOME", "PATH", "IFS", "BASH_ENV", "LD_PRELOAD", "DYLD_INSERT_LIBRARIES", "XDG_CONFIG_HOME", "RIMOKON_ERRFILE", "RIMOKON_CORE_API", "RIMOKON_SCRIPT", "RIMOKON_STARTED_AS", "RIMOKON_LOG_START"} {
 		if _, _, ok := plainLine(name + "=x"); ok {
 			t.Errorf("accepted environment variable %s as a setting", name)
 		}

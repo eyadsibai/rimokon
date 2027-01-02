@@ -1,4 +1,4 @@
-// Package version identifies the Beam executable shared by all its entry points.
+// Package version identifies the Rimokon executable shared by all its entry points.
 package version
 
 import (

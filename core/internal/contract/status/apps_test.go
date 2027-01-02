@@ -2,7 +2,7 @@
 
 package status
 
-// beam apps: the favourites (apps), and which of them the TV can open. (beam apps --all
+// rimokon apps: the favourites (apps), and which of them the TV can open. (rimokon apps --all
 // is each TV's own.)
 
 import (
@@ -33,15 +33,15 @@ type appList struct {
 	Apps    []app  `json:"apps"`
 }
 
-// apps is beam <args> --json, which says it on one line; raw is each app as it came.
+// apps is rimokon <args> --json, which says it on one line; raw is each app as it came.
 func (h *home) apps(args ...string) (got appList, raw []map[string]any) {
 	h.t.Helper()
-	r := h.Beam(append(args, "--json")...)
+	r := h.Rimokon(append(args, "--json")...)
 	if r.Code != 0 || r.Err != "" {
-		h.t.Fatalf("beam %v --json: exit %d, %q", args, r.Code, r.Err)
+		h.t.Fatalf("rimokon %v --json: exit %d, %q", args, r.Code, r.Err)
 	}
 	if want := asPrinted(h.t, r.Out, false) + "\n"; r.Out != want {
-		h.t.Errorf("beam %v --json is %q, want it on one line, %q", args, r.Out, want)
+		h.t.Errorf("rimokon %v --json is %q, want it on one line, %q", args, r.Out, want)
 	}
 	must(h.t, json.Unmarshal([]byte(r.Out), &got))
 	var all struct{ Apps []map[string]any }
@@ -69,7 +69,7 @@ func three(s string) []string { return []string{s, s, s} }
 func TestApps_WhichTheTVCanOpen(t *testing.T) {
 	h := newApps(t)
 	var all []struct{ Title, ID string }
-	must(t, json.Unmarshal([]byte(h.Beam("apps", "--all", "--json").Out), &all))
+	must(t, json.Unmarshal([]byte(h.Rimokon("apps", "--all", "--json").Out), &all))
 	listed := map[string]string{}
 	for _, a := range all {
 		listed[a.Title] = a.ID
@@ -92,7 +92,7 @@ func TestApps_WhichTheTVCanOpen(t *testing.T) {
 	if !reflect.DeepEqual(raw[1], want) {
 		t.Errorf("nosuchapp is %#v, want %#v", raw[1], want)
 	}
-	h.Beam("apps").WantMatch(0, `favourites \(apps\) on living \(lg\)\n  ok  Netflix +netflix\n  --  nosuchapp +not installed on `+
+	h.Rimokon("apps").WantMatch(0, `favourites \(apps\) on living \(lg\)\n  ok  Netflix +netflix\n  --  nosuchapp +not installed on `+
 		`the TV\n  (ok|--)  Prime Video +\S.*\n`, "")
 }
 
@@ -107,7 +107,7 @@ func TestApps_TheListIsKeptForAWhile(t *testing.T) {
 	if stale.Checked || !stale.Apps[0].Available {
 		t.Errorf("refreshed with the TV off: checked %v, Netflix available %v", stale.Checked, stale.Apps[0].Available)
 	}
-	h.Beam("apps", "--refresh").WantMatch(0, `favourites \(apps\) on living \(lg\), not checked with the TV\n(?s:.*)`, "")
+	h.Rimokon("apps", "--refresh").WantMatch(0, `favourites \(apps\) on living \(lg\), not checked with the TV\n(?s:.*)`, "")
 }
 
 func TestApps_OtherKinds(t *testing.T) {
@@ -160,6 +160,6 @@ func TestApps_TheFavouritesByDefault(t *testing.T) {
 
 func TestApps_WhatsRefused(t *testing.T) {
 	h := newApps(t)
-	h.Beam("apps", "--yaml").WantMatch(2, "", `(?s).*\S.*`)
-	h.Beam("apps", "--help").WantMatch(0, `rimokon apps \[--json\] \[--refresh\]\n(?s:.*)`, "")
+	h.Rimokon("apps", "--yaml").WantMatch(2, "", `(?s).*\S.*`)
+	h.Rimokon("apps", "--help").WantMatch(0, `rimokon apps \[--json\] \[--refresh\]\n(?s:.*)`, "")
 }

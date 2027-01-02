@@ -82,9 +82,9 @@ func (d *Driver) say(what string) {
 // run is a command to give for this TV: "rimokon -t den pair".
 func (d *Driver) run(words string) string {
 	if d.cfg.Name == "" || d.elsewhere() {
-		return naming.Command() + " " + words
+		return naming.New + " " + words
 	}
-	return naming.Command() + " -t " + d.cfg.Name + " " + words
+	return naming.New + " -t " + d.cfg.Name + " " + words
 }
 
 // ---------- its address ----------

@@ -44,7 +44,7 @@ var (
 
 // where is the TV's address, asked before anything goes to the TV. Another TV there is
 // follow.ErrAnother, unless this one is found elsewhere. One that can't be told, with no MAC address
-// saved, say, is taken for the TV. An address SAMSUNGTV_HOST gives is never left for another.
+// saved, say, is taken for the TV. An address RIMOKON_SAMSUNG_HOST gives is never left for another.
 func (d *Driver) where(ctx context.Context) (string, error) {
 	h, _, err := d.find(ctx, trusted, false)
 	return h, err

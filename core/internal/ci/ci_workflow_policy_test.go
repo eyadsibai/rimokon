@@ -59,7 +59,7 @@ func ciWorkflowRead(t *testing.T, path string) ciWorkflowSource {
 	return ciWorkflowSource{head, jobs, raw}
 }
 
-func TestRetiredBeamCoreStubIsGone(t *testing.T) {
+func TestRetiredRimokonCoreStubIsGone(t *testing.T) {
 	const stub = "tests/stubs/beam-core"
 	if _, err := os.Lstat(filepath.Join(packagingRoot(t), stub)); !os.IsNotExist(err) {
 		t.Errorf("retired stub %s still exists or cannot be inspected: %v", stub, err)
@@ -203,7 +203,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 	})
 	t.Run("darwin_packaged_installer_acceptance", func(t *testing.T) {
 		macNix := proofStep(t, w.jobs["macos-unit"], "nix build --option sandbox relaxed")
-		const macArtifact = `RIMOKON_INSTALLER_HOSTED=1 RIMOKON_INSTALLER_TEST_BEAM="$PWD/result/lib/rimokon/bin/rimokon" \`
+		const macArtifact = `RIMOKON_INSTALLER_HOSTED=1 RIMOKON_INSTALLER_TEST_BIN="$PWD/result/lib/rimokon/bin/rimokon" \`
 		proofLines(t, macNix, `set -o pipefail`, `installer_log="$RUNNER_TEMP/installer-darwin-nix.log"`, macArtifact,
 			`go -C core test -count=1 -v ./internal/installer -run '^TestHostedCheckoutInstaller$' 2>&1 | tee "$installer_log"`,
 			`if grep -Eq '^[[:space:]]*--- SKIP: TestHostedCheckoutInstaller([ /]|$)' "$installer_log"; then`,

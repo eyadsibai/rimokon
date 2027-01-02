@@ -22,7 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
-	beamruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	rimokonruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
 // appID tells Quickshell what the desktop calls Rimokon's windows: by it they get their icon and
@@ -87,7 +87,7 @@ func (h windowHost) startApp(ctx context.Context, env []string, dir string) (end
 func launchWindow(ctx context.Context, dir, window string, args []string, device windowDevice, env []string, toolBin string, stdout, stderr io.Writer) int {
 	host, ok := windowHostFor(dir)
 	if !ok {
-		fmt.Fprintf(stderr, "%s: the %s window needs Quickshell (the qs command) or Qt 6's qml command: %s\n", naming.Command(), window, installhint.WindowsHint())
+		fmt.Fprintf(stderr, "%s: the %s window needs Quickshell (the qs command) or Qt 6's qml command: %s\n", naming.New, window, installhint.WindowsHint())
 		return 4
 	}
 	// The palette has its own root. Starting the remote's Service here
@@ -97,7 +97,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		cmd.Stdout, cmd.Stderr = stdout, stderr
 		if err := cmd.Run(); err != nil {
 			if !host.self { // which has said why
-				fmt.Fprintln(stderr, naming.Command()+": couldn't open the palette; check the Quickshell installation")
+				fmt.Fprintln(stderr, naming.New+": couldn't open the palette; check the Quickshell installation")
 			}
 			return 1
 		}
@@ -123,14 +123,14 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 				return 0
 			}
 			// An app from before v0.14.0 answers to another name: Quickshell says "Target not found." and exits 0
-			fmt.Fprintln(stderr, naming.Command()+": the Rimokon app that's running is older than this rimokon; close its windows, then run this again")
+			fmt.Fprintln(stderr, naming.New+": the Rimokon app that's running is older than this rimokon; close its windows, then run this again")
 			return 1
 		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {
 			return 255
 		}
-		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: %s\n", naming.Command(), host.log)
+		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: %s\n", naming.New, host.log)
 		return 1
 	}
 	// A named TV goes as a request the app acknowledges: it raises a window already on
@@ -138,7 +138,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	if device.Name != "" {
 		id, err := requestID()
 		if err != nil {
-			fmt.Fprintf(stderr, "%s: %v\n", naming.Command(), err)
+			fmt.Fprintf(stderr, "%s: %v\n", naming.New, err)
 			return 1
 		}
 		toggle := call == "toggle"
@@ -152,15 +152,15 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	// Two callers that found no app must not both start it. The lock is in a private
 	// runtime folder and its file is close-on-exec. A toggle waiting for a new app
 	// opens its requested window rather than closing the one just started.
-	if path, err := beamruntime.Dir("rimokon-app"); err == nil {
-		unlock, err := beamruntime.LockContext(ctx, filepath.Join(path, "open.lock"), 20*time.Second)
+	if path, err := rimokonruntime.Dir("rimokon-app"); err == nil {
+		unlock, err := rimokonruntime.LockContext(ctx, filepath.Join(path, "open.lock"), 20*time.Second)
 		if err == nil {
 			defer unlock()
 			if code := ask("open"); code != 255 {
 				return code
 			}
-		} else if errors.Is(err, beamruntime.ErrBusy) || ctx.Err() != nil {
-			fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.Command(), host.name, window, host.log)
+		} else if errors.Is(err, rimokonruntime.ErrBusy) || ctx.Err() != nil {
+			fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.New, host.name, window, host.log)
 			return 1
 		}
 	}
@@ -170,10 +170,10 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	if path == "" {
 		path = "/bin:/usr/bin"
 	}
-	appEnv := append(slices.Clone(env), appID, "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
+	appEnv := append(slices.Clone(env), appID, "RIMOKON_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
 	ended, err := host.startApp(startup, appEnv, dir)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: the %s window didn't open: %v\n", naming.Command(), window, err)
+		fmt.Fprintf(stderr, "%s: the %s window didn't open: %v\n", naming.New, window, err)
 		return 1
 	}
 	// The requested window must actually appear in the app's state. Another launcher can win --no-duplicate when the
@@ -201,7 +201,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.Command(), host.name, window, host.log)
+	fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.New, host.name, window, host.log)
 	return 1
 }
 
@@ -212,7 +212,7 @@ type windowDevice struct {
 	speaker bool   // else a TV: the request's device.type
 }
 
-// windowRequest is what beam asks a running app: which window, on which TV. The app
+// windowRequest is what rimokon asks a running app: which window, on which TV. The app
 // answers with the same id and what it did, so an app too old to know requests (its
 // Quickshell says "Function not found." and exits 0) can't pass for one that switched.
 type windowRequest struct {
@@ -254,7 +254,7 @@ func askFor(ctx context.Context, host windowHost, env []string, dir, window stri
 	}
 	text, err := json.Marshal(req)
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: %v\n", naming.Command(), err)
+		fmt.Fprintf(stderr, "%s: %v\n", naming.New, err)
 		return 1
 	}
 	attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -265,12 +265,12 @@ func askFor(ctx context.Context, host windowHost, env []string, dir, window stri
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {
 			return 255
 		}
-		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: %s\n", naming.Command(), host.log)
+		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: %s\n", naming.New, host.log)
 		return 1
 	}
 	var reply windowReply
 	if json.Unmarshal(bytes.TrimSpace(out), &reply) != nil || reply.ID != id {
-		fmt.Fprintln(stderr, naming.Command()+": the Rimokon app that's running is older than this rimokon and can't be told which "+
+		fmt.Fprintln(stderr, naming.New+": the Rimokon app that's running is older than this rimokon and can't be told which "+
 			map[bool]string{false: "TV", true: "speaker"}[device.speaker]+" to use; close its windows, then run this again")
 		return 1
 	}
@@ -292,7 +292,7 @@ func askFor(ctx context.Context, host windowHost, env []string, dir, window stri
 		return 0
 	}
 	// Never report success for a TV or speaker other than the one asked for
-	fmt.Fprintf(stderr, "%s: %s didn't switch to %s (the app answered %q for %q)\n", naming.Command(), what, device.Name, reply.Result, on)
+	fmt.Fprintf(stderr, "%s: %s didn't switch to %s (the app answered %q for %q)\n", naming.New, what, device.Name, reply.Result, on)
 	return 1
 }
 

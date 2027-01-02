@@ -88,7 +88,7 @@ func (r *room) seek(_ context.Context, to float64) (landed float64, err error) {
 }
 
 // rooms gives these TVs of the wall an app that can be asked: each is on, and plays our video from its start as soon as
-// it's given the link. What beam is told to do there goes for the video too.
+// it's given the link. What rimokon is told to do there goes for the video too.
 func (w *wall) rooms(names ...string) map[string]*room {
 	all := map[string]*room{}
 	for _, name := range names {
@@ -100,10 +100,10 @@ func (w *wall) rooms(names ...string) map[string]*room {
 		}
 		return nil
 	}
-	beam := w.finder.beam
-	w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+	rimokon := w.finder.rimokon
+	w.finder.rimokon = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
 		r, what := all[name], strings.Join(args, " ")
-		if !beam(ctx, name, stdin, wait, args...) || r == nil {
+		if !rimokon(ctx, name, stdin, wait, args...) || r == nil {
 			return r == nil
 		}
 		if r.comesOn != nil && (what == "tv on" || r.itself && what == "tv youtube --stdin") {
@@ -257,7 +257,7 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 			w.until("its last look", func() (closed bool) { w.put(func() { closed = r.closed }); return closed })
 			w.put(func() {
 				if n := len(w.ran); n != 1 { // the TV is somebody else's by now
-					t.Errorf("beam was told %q", w.ran)
+					t.Errorf("rimokon was told %q", w.ran)
 				}
 			})
 		})
@@ -295,13 +295,13 @@ func TestATVThatFallsSilentAsItsAppOpens(t *testing.T) {
 	for _, power := range []string{"Active", "Suspend"} {
 		t.Run(power, func(t *testing.T) {
 			w, to := newWall(t, "den lg")
-			r, beam := w.rooms("den")["den"], w.finder.beam
+			r, rimokon := w.rooms("den")["den"], w.finder.rimokon
 			r.power, r.comesOn = power, func() { w.put(func() { r.power = "Active" }) }
-			w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+			w.finder.rimokon = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
 				if slices.Contains(args, "youtube") {
 					defer w.put(func() { r.gone, r.quiet = true, true })
 				}
-				return beam(ctx, name, stdin, wait, args...)
+				return rimokon(ctx, name, stdin, wait, args...)
 			}
 			w.do("play", to, aYouTubeLink)
 			w.states("den error")
@@ -413,12 +413,12 @@ func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 // A pause that comes while its app still loads the video is made once that plays there: else it would play on by itself.
 func TestAPauseWaitsForAnAppThatLoads(t *testing.T) {
 	w, to := newWall(t, "den lg", "kitchen lg")
-	r, beam := w.rooms("den", "kitchen")["den"], w.finder.beam
-	w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+	r, rimokon := w.rooms("den", "kitchen")["den"], w.finder.rimokon
+	w.finder.rimokon = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
 		if name == "den" && slices.Contains(args, "youtube") {
 			defer w.put(func() { r.video = nil })
 		}
-		return beam(ctx, name, stdin, wait, args...)
+		return rimokon(ctx, name, stdin, wait, args...)
 	}
 	w.do("play", to, aYouTubeLink)
 	w.says("den", appIdle)
@@ -473,10 +473,10 @@ func TestALaterPauseOrStopCancelsPlayDuringAJump(t *testing.T) {
 func TestAnAppThatNeverPlaysTheVideo(t *testing.T) {
 	w, to := newWall(t, "den androidtv")
 	r := w.rooms("den")["den"]
-	beam := w.finder.beam
-	w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+	rimokon := w.finder.rimokon
+	w.finder.rimokon = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
 		defer w.put(func() { r.video = nil }) // it asks who's watching, say
-		return beam(ctx, name, stdin, wait, args...)
+		return rimokon(ctx, name, stdin, wait, args...)
 	}
 	w.do("play", to, aYouTubeLink)
 	w.says("den", appIdle)
@@ -642,7 +642,7 @@ func TestOwnAppsStartWhereTheCommandSays(t *testing.T) {
 		w.plays(to, aYouTubeLink+"&t=30s")
 		w.put(func() {
 			if want = "a|tv youtube --stdin|https://www.youtube.com/watch?v=" + ourVideo + want + "\n"; !slices.Contains(w.ran, want) {
-				t.Errorf("%q: beam was told %q, not %q", option, w.ran, want)
+				t.Errorf("%q: rimokon was told %q, not %q", option, w.ran, want)
 			}
 		})
 	}
@@ -669,7 +669,7 @@ func TestOnlyTVsInTheirOwnApps(t *testing.T) {
 	w.states("a playing", "b playing")
 	w.put(func() {
 		if want := "a|tv youtube --stdin|https://www.youtube.com/watch?v=" + ourVideo + "&t=180s\n"; !slices.Contains(w.ran, want) {
-			t.Errorf("beam was told %q", w.ran)
+			t.Errorf("rimokon was told %q", w.ran)
 		}
 	})
 }
@@ -736,7 +736,7 @@ func TestATVThatsOffIsWokenForItsOwnApp(t *testing.T) {
 			}
 			w.put(func() {
 				if !slices.Equal(w.ran, want) {
-					t.Errorf("beam was told %q, not %q", w.ran, want)
+					t.Errorf("rimokon was told %q, not %q", w.ran, want)
 				}
 			})
 			w.told("late") // nothing was cast to it
@@ -762,7 +762,7 @@ func TestATVWokenBesideAnotherInItsOwnApp(t *testing.T) {
 			w.states("first playing", "late playing")
 			w.put(func() {
 				if want := "late|tv youtube --stdin|" + link + from + "\n"; w.ran[len(w.ran)-1] != want {
-					t.Errorf("beam was told %q, not %q", w.ran[len(w.ran)-1], want)
+					t.Errorf("rimokon was told %q, not %q", w.ran[len(w.ran)-1], want)
 				}
 			})
 		})
@@ -813,12 +813,12 @@ func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
 		w.pace.apps = time.Hour
 		r, bug := w.rooms("den")["den"], &atomic.Bool{}
 		r.app, r.dumb = on.youtube, !on.tells
-		beam := w.finder.beam
-		w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+		rimokon := w.finder.rimokon
+		w.finder.rimokon = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
 			if bug.Load() && slices.Contains(args, "pause") {
 				panic("a bug")
 			}
-			return beam(ctx, name, stdin, wait, args...)
+			return rimokon(ctx, name, stdin, wait, args...)
 		}
 		w.do("play", to, aYouTubeLink)
 		w.states("den playing")
@@ -834,7 +834,7 @@ func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
 		t.Helper()
 		w.put(func() {
 			if got := slices.DeleteFunc(slices.Clone(w.ran), func(ran string) bool { return ran == "den|tv pause|" }); !slices.Equal(got, want) {
-				t.Errorf("beam was told %q, not %q", got, want)
+				t.Errorf("rimokon was told %q, not %q", got, want)
 			}
 		})
 	}

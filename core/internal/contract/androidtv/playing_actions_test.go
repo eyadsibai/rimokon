@@ -11,7 +11,7 @@ import (
 // plays is what rimokon status --json says plays: its title, and the commands that the app takes (nil: not said).
 func (h *home) plays() (title string, actions []string) {
 	h.t.Helper()
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	var got struct {
 		TV struct {
 			Playing struct {

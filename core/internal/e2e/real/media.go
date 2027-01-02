@@ -68,7 +68,7 @@ func (r *runner) linkInterpreter() (func() error, error) {
 
 func (r *runner) video(ctx context.Context) (string, error) { return r.clip(ctx, clipName, 6) }
 
-// longVideo is long enough to seek in: beam seek stops 3 s before the end.
+// longVideo is long enough to seek in: rimokon seek stops 3 s before the end.
 func (r *runner) longVideo(ctx context.Context) (string, error) { return r.clip(ctx, longClipName, 75) }
 
 func (r *runner) clip(ctx context.Context, name string, seconds int) (string, error) {
@@ -158,7 +158,7 @@ func (r *runner) castStatus(ctx context.Context) (castSnapshot, error) {
 }
 
 func (r *runner) playThenStop(ctx context.Context, title string) error {
-	if err := waitFor(ctx, 60*time.Second, "beam cast status: playing", func(ctx context.Context) (bool, error) {
+	if err := waitFor(ctx, 60*time.Second, "rimokon cast status: playing", func(ctx context.Context) (bool, error) {
 		state, err := r.castStatus(ctx)
 		if err == nil && state.State == "error" {
 			return false, errors.New("the local cast reported an error before playback")
@@ -186,11 +186,11 @@ func (r *runner) playThenStop(ctx context.Context, title string) error {
 }
 
 func (r *runner) cast(ctx context.Context, source string) error {
-	result, err := r.beamResult(ctx, 120*time.Second, nil, "cast", source)
+	result, err := r.rimokonResult(ctx, 120*time.Second, nil, "cast", source)
 	if err != nil {
 		return err
 	}
-	return expect(result.Code == 0, "beam cast did not start")
+	return expect(result.Code == 0, "rimokon cast did not start")
 }
 
 // castQueue casts two local clips and moves through the queue with
@@ -238,7 +238,7 @@ func castRightAfterWake(ctx context.Context, r *runner, _ io.Writer) (err error)
 }
 
 // The public links are YouTube's: the 19-second public video the YouTube
-// journey plays, and #606's 4K60 one, which Beam converts.
+// journey plays, and #606's 4K60 one, which Rimokon converts.
 const (
 	publicShortLink = "https://www.youtube.com/watch?v=" + publicYouTubeID
 	public4KLink    = "https://www.youtube.com/watch?v=LXb3EKWsInQ"
@@ -375,7 +375,7 @@ func (r *runner) startWeb(ctx context.Context) (webSession, error) {
 	tokenPath := filepath.Join(r.root, "state", naming.New, "web-token")
 	err = waitFor(ctx, 30*time.Second, "the web service to answer", func(ctx context.Context) (bool, error) {
 		if p.isEnded() {
-			return false, errors.New("beam web exited before becoming ready")
+			return false, errors.New("rimokon web exited before becoming ready")
 		}
 		stat, err := os.Lstat(tokenPath)
 		if os.IsNotExist(err) {

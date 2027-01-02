@@ -58,16 +58,16 @@ func TestWordsWhatStartsNoService(t *testing.T) {
 func TestEmptyQueueControlsReportNothingPlaying(t *testing.T) {
 	f := newFixture(t)
 	const why = "rimokon: nothing is playing\n"
-	f.Beam("seek", "10").Want(1, "", why)
+	f.Rimokon("seek", "10").Want(1, "", why)
 	f.cast("next").Want(1, "", why)
 	f.cast("pause").Want(1, "", why)
-	f.Beam("-t", "living", "tv", "cast", "pause").Want(1, "", why)
+	f.Rimokon("-t", "living", "tv", "cast", "pause").Want(1, "", why)
 }
 
 func TestSeekAcceptsMinutesAndSeconds(t *testing.T) {
 	f := newFixture(t)
 	f.play(f.video("a.mp4", nil, nil))
-	f.Beam("seek", "0:30").Did("", "")
+	f.Rimokon("seek", "0:30").Did("", "")
 	f.until(object{"state": "playing", "position": func(v any) bool { return num(v) >= 30 }})
 }
 
@@ -103,7 +103,7 @@ func TestWordsMissingFiles(t *testing.T) {
 func TestWordsTVWithNoAddress(t *testing.T) {
 	f := wordsFixture(t)
 	good := f.video("a.mp4", nil, nil)
-	f.With("BEAM_TV=attic").Run("cast", "play", good).Want(1, "", "rimokon: can't find the address of the TV 'attic'; is it on? (`rimokon tvs` lists them)\n")
+	f.With("RIMOKON_TV=attic").Run("cast", "play", good).Want(1, "", "rimokon: can't find the address of the TV 'attic'; is it on? (`rimokon tvs` lists them)\n")
 }
 
 func TestWordsBroadcast(t *testing.T) {
@@ -128,32 +128,32 @@ func TestWordsStatusAndQuitStartNothing(t *testing.T) {
 	f.ok("quit")
 }
 
-func TestThroughBeamFileAndCommands(t *testing.T) {
+func TestThroughRimokonFileAndCommands(t *testing.T) {
 	f := newFixture(t)
 	film := f.video("a film.mp4", nil, nil)
 	f.clockStands()
-	f.beamCast(film).Did("", "")
+	f.rimokonCast(film).Did("", "")
 	f.until(object{"state": "playing", "title": "a film.mp4"})
-	f.beamCast("pause").Did("", "")
+	f.rimokonCast("pause").Did("", "")
 	f.until(object{"state": "paused"})
-	f.beamCast("add", f.video("b.mp4", nil, nil)).Want(0, "", "")
-	f.beamCast("status").Want(0, "paused  0:00 / 10:00\n▶  1. a film.mp4\n   2. b.mp4\n", "")
+	f.rimokonCast("add", f.video("b.mp4", nil, nil)).Want(0, "", "")
+	f.rimokonCast("status").Want(0, "paused  0:00 / 10:00\n▶  1. a film.mp4\n   2. b.mp4\n", "")
 }
 
-func TestThroughBeamCommandWinsOverFile(t *testing.T) {
+func TestThroughRimokonCommandWinsOverFile(t *testing.T) {
 	f := newFixture(t)
 	f.File("next", "not a video", 0o600)
-	f.beamCast("next").Want(1, "", "rimokon: nothing is playing\n")
+	f.rimokonCast("next").Want(1, "", "rimokon: nothing is playing\n")
 	equal(t, f.status()["queue"], []any{})
-	f.beamCast("./next").Did("", "")
+	f.rimokonCast("./next").Did("", "")
 	f.until(object{"state": "playing", "title": "next"})
 }
 
-func TestThroughBeamCECRefusal(t *testing.T) {
+func TestThroughRimokonCECRefusal(t *testing.T) {
 	f := wordsFixture(t)
 	film := f.video("a film.mp4", nil, nil)
 	f.configure(tvConfig{"desk", "cec", ""}, tvConfig{"living", "dlna", f.tv.Host()})
-	f.beamCast(film).Want(2, "", "beam: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
+	f.rimokonCast(film).Want(2, "", "rimokon: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
 }
 
 func TestPlayerFilePlaysAsItIs(t *testing.T) {
@@ -344,8 +344,8 @@ func TestPlayerWakesOffTV(t *testing.T) {
 	f := newFixture(t)
 	f.setTV(f.tv, object{"power": "off"})
 	f.ok("play", f.video("a.mp4", nil, nil))
-	f.Until("TV to be woken", func() bool { return slices.Contains(f.beamRuns(), "living|wait-tv 45") })
-	equal(t, f.beamRuns(), []string{"living|tv on", "living|wait-tv 45"})
+	f.Until("TV to be woken", func() bool { return slices.Contains(f.rimokonRuns(), "living|wait-tv 45") })
+	equal(t, f.rimokonRuns(), []string{"living|tv on", "living|wait-tv 45"})
 	f.setTV(f.tv, object{"power": "on"})
 	f.until(object{"state": "playing"})
 }
@@ -356,7 +356,7 @@ func TestPlayerTVStaysOff(t *testing.T) {
 	f.ok("play", f.video("a.mp4", nil, nil))
 	st := f.until(object{"state": "error"})
 	equal(t, st["message"], "the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is probably dropping the reply. Fix it once with: rimokon firewall")
-	equal(t, f.beamRuns(), []string{"living|tv on", "living|wait-tv 45"})
+	equal(t, f.rimokonRuns(), []string{"living|tv on", "living|wait-tv 45"})
 }
 
 func TestPlayerFileGone(t *testing.T) {
@@ -372,7 +372,7 @@ func TestPlayerUnreadableProbe(t *testing.T) {
 	f := newFixture(t)
 	f.ok("play", f.video("holiday.mp4", nil, object{"fails": "holiday.mp4: Invalid data found"}))
 	f.until(object{"state": "error", "message": "can't read holiday.mp4: holiday.mp4: Invalid data found"})
-	log := f.beamText()
+	log := f.rimokonText()
 	if !strings.Contains(log, "error (file, 1 of 1): can't read the file") || strings.Contains(log, "holiday") {
 		t.Errorf("unsafe probe log: %s", log)
 	}

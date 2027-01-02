@@ -32,15 +32,15 @@ func TestActivityRestoresOnlyTheModeItSet(t *testing.T) {
 			}
 			check := func(want string) {
 				t.Helper()
-				got := h.Beam("sound-mode")
+				got := h.Rimokon("sound-mode")
 				if got.Code != 0 || !strings.Contains(got.Out, "* "+want+"\n") {
 					t.Fatalf("want %q, got %+v", want, got)
 				}
 			}
-			must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0700))
-			h.File("config/beam/scenes/late", "sound-mode "+wanted+"\n", 0600)
+			must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0700))
+			h.File("config/rimokon/scenes/late", "sound-mode "+wanted+"\n", 0600)
 			check(before)
-			if r := h.Beam("-t", "=living", "activity", "late"); r.Code != 0 {
+			if r := h.Rimokon("-t", "=living", "activity", "late"); r.Code != 0 {
 				t.Fatalf("start: %s", r.Err)
 			}
 			if receiver == "avr-movie" {
@@ -49,16 +49,16 @@ func TestActivityRestoresOnlyTheModeItSet(t *testing.T) {
 			} else {
 				check(wanted)
 			}
-			if r := h.Beam("-t", "=living", "activity", "stop"); r.Code != 0 {
+			if r := h.Rimokon("-t", "=living", "activity", "stop"); r.Code != 0 {
 				t.Fatalf("stop: %s", r.Err)
 			}
 			check(before)
 
-			if r := h.Beam("-t", "=living", "activity", "late"); r.Code != 0 {
+			if r := h.Rimokon("-t", "=living", "activity", "late"); r.Code != 0 {
 				t.Fatalf("restart: %s", r.Err)
 			}
-			h.Beam("sound-mode", other).Want(0, "", "")
-			stopped := h.Beam("-t", "=living", "activity", "stop")
+			h.Rimokon("sound-mode", other).Want(0, "", "")
+			stopped := h.Rimokon("-t", "=living", "activity", "stop")
 			if stopped.Code != 0 || !strings.Contains(stopped.Out+stopped.Err, "changed by someone else") {
 				t.Errorf("after someone changed the mode: %+v", stopped)
 			}

@@ -22,13 +22,13 @@ func TestAway_On(t *testing.T) {
 		t.Run(mac, func(t *testing.T) {
 			h := newTV(t)
 			h.Away(mac)
-			h.Beam("on").Want(0, "already on\n", "")
+			h.Rimokon("on").Want(0, "already on\n", "")
 			h.sim.Set(to{"power": "Screen Off"})
-			h.Beam("on").Want(0, lit, "")
+			h.Rimokon("on").Want(0, lit, "")
 			h.wantPower("Active")
 			for _, power := range []string{"Active Standby", "off"} {
 				h.sim.Set(to{"power": power})
-				h.Beam("on").WantMatch(1, "", relay)
+				h.Rimokon("on").WantMatch(1, "", relay)
 				h.wantPower(power)
 			}
 		})
@@ -45,10 +45,10 @@ func TestAway_OnWithAKeyNotUsedForAWeek(t *testing.T) {
 		must(t, os.Chtimes(h.Path(key), ago, ago))
 	}
 	unused()
-	h.Beam("on").Want(0, "already on\n", "")
+	h.Rimokon("on").Want(0, "already on\n", "")
 	h.sim.Set(to{"power": "Screen Off"})
 	unused()
-	h.Beam("on").Want(0, lit, "")
+	h.Rimokon("on").Want(0, lit, "")
 	h.wantPower("Active")
 }
 
@@ -59,7 +59,7 @@ func TestAway_OnWithoutAKeyAsksNothing(t *testing.T) {
 		"no key": func(h *home) { must(h.t, os.Remove(h.Path(key))) },
 		"refused": func(h *home) {
 			h.sim.Set(to{"forget": true})
-			h.Beam("on").WantMatch(1, "", relay) // it asks this once, as it's shown the key
+			h.Rimokon("on").WantMatch(1, "", relay) // it asks this once, as it's shown the key
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -67,7 +67,7 @@ func TestAway_OnWithoutAKeyAsksNothing(t *testing.T) {
 			h.Away()
 			first(h)
 			before := h.state()
-			h.Beam("on").WantMatch(1, "", relay)
+			h.Rimokon("on").WantMatch(1, "", relay)
 			if s := h.state(); s.Registrations != before.Registrations || s.Prompts != before.Prompts {
 				t.Errorf("it was asked: %+v, before %+v", s, before)
 			}
@@ -80,8 +80,8 @@ func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h := newTV(t)
 	h.Away("mac = '"+mac+"'", "wake_relay = 'home-box'")
 	h.sim.Set(to{"power": "off"})
-	h.Beam("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
-	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)
+	h.Rimokon("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
+	h.Rimokon("notify", "--wake", "hello").WantMatch(3, "", relay)
 }
 
 // An activity turns the TV on as its scene does: by the computer at home. Then it goes on with the rest from here.
@@ -109,7 +109,7 @@ func TestAway_AnActivityAsksTheRelay(t *testing.T) {
 func TestAway_Pair(t *testing.T) {
 	h := newTV(t)
 	h.Away()
-	h.Beam("pair").Want(0, "paired.\n", contract.SomebodyThere+prompt)
+	h.Rimokon("pair").Want(0, "paired.\n", contract.SomebodyThere+prompt)
 }
 
 // An answer that comes too late from a TV at home is waited for from one that isn't.
@@ -135,9 +135,9 @@ func TestAway_ALongWay(t *testing.T) {
 				if away {
 					h.Away()
 				}
-				h.Beam("vol").Want(0, "12\n", "") // it takes the key there too
+				h.Rimokon("vol").Want(0, "12\n", "") // it takes the key there too
 				far.Late(tc.late)
-				run := func() *contract.Result { return h.with(noWOL).input("hello").Beam(tc.args...) }
+				run := func() *contract.Result { return h.with(noWOL).input("hello").Rimokon(tc.args...) }
 				if away {
 					tc.away(run())
 					return
@@ -152,12 +152,12 @@ func TestAway_ALongWay(t *testing.T) {
 func TestAway_Control(t *testing.T) {
 	h := newTV(t)
 	h.Away()
-	h.Beam("key", "up").Want(0, "", "")
-	h.Beam("vol", "20").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
+	h.Rimokon("vol", "20").Want(0, "", "")
 	h.wantVolume(20, false)
-	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "")
 	h.baseWantApp("netflix")
-	h.Beam("open", "https://films.example/").Want(0, "", "")
+	h.Rimokon("open", "https://films.example/").Want(0, "", "")
 	h.baseWantApp(baseBrowser)
 	h.baseStopAfterDIALScreen(h.with(noWOL).start("youtube", baseYTVideo))
 	h.baseWantApp(baseYouTube)

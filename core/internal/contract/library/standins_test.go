@@ -17,7 +17,7 @@ import (
 )
 
 // A Jellyfin server and a Plex server on 127.0.0.1: the parts of each one's HTTP API
-// that Beam uses, in the shapes they answer in. Each keeps what it was asked and can be
+// that Rimokon uses, in the shapes they answer in. Each keeps what it was asked and can be
 // told to misbehave. Without its token it answers 401.
 
 const (

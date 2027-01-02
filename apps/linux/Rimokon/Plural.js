@@ -1,4 +1,4 @@
-// CLDR cardinal plural categories for whole counts, for the languages Beam's catalogs have
+// CLDR cardinal plural categories for whole counts, for the languages Rimokon's catalogs have
 // (English and Arabic) and the default rule for any other. A plural catalog entry is an
 // object keyed by these ({ "one": "%1 video", "other": "%1 videos" }).
 .pragma library

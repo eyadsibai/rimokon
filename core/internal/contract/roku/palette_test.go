@@ -54,7 +54,7 @@ func TestPaletteOffersTheChannelsThatTheRokuListed(t *testing.T) {
 		t.Errorf("opened %q", got)
 	}
 
-	saved := h.Path("state", "beam", "apps", "living.json")
+	saved := h.Path("state", "rimokon", "apps", "living.json")
 	data, err := os.ReadFile(saved)
 	if err != nil {
 		t.Fatal(err)

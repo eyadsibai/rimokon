@@ -4,7 +4,7 @@
 // The Android TV tests check its replies and files against saved examples.
 // The stand-in never starts an adb server or contacts a device.
 //
-// It records each run's arguments in $ADB_STUB/log, one JSON list a line (what beam calls adb
+// It records each run's arguments in $ADB_STUB/log, one JSON list a line (what rimokon calls adb
 // with is part of its contract), and in $ADB_STUB/env, one line a run, ADB_MDNS as it was
 // given ("-" when unset). What a run of the TV's shell reads (shell sh) goes in $ADB_STUB/script. What it answers comes from files in $ADB_STUB, each optional:
 //

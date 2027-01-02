@@ -419,7 +419,7 @@ func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 			}
 			fixtureRows(t, filepath.Join(dir, "jobs-12"), results)
 			cmd := exec.Command("bash", filepath.Join(packagingRoot(t), ".github/linux-check.sh"), sha, tag)
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/beam", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=1")
+			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/rimokon", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=1")
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != tc.pass {
 				t.Errorf("gate: %v, want success %v: %s", err, tc.pass, out)
@@ -462,7 +462,7 @@ func TestLinuxReleaseGateWaitsForARerunThatStartsDuringTheCheck(t *testing.T) {
 			// A wait is the time the rerun takes: after it, its jobs have passed.
 			testFile(t, filepath.Join(dir, "sleep"), "#!/bin/sh\necho \"$*\" >>\"$FIXTURE/slept\"\ncp \"$FIXTURE/jobs-after-wait\" \"$FIXTURE/jobs-12\"\n", 0o755)
 			cmd := exec.Command("bash", filepath.Join(packagingRoot(t), ".github/linux-check.sh"), sha, tag)
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/beam", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=2")
+			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/rimokon", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=2")
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != tc.pass {
 				t.Errorf("gate: %v, want success %v: %s", err, tc.pass, out)

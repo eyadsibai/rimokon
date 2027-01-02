@@ -17,19 +17,19 @@ func TestDevMode_RenewsLGWhenCECTVIsCurrent(t *testing.T) {
 	h.tvs("desk", tvSettings("desk", "cec", "auto"), tvSettings("living", "lg", h.host))
 	h.File(screenDevTokenFile("living"), screenDevToken+"\n", 0o600)
 	h.sim.Set(to{"devmode_token": screenDevToken})
-	h.Beam("devmode", "renew").Want(0, screenDevRenewed, "")
+	h.Rimokon("devmode", "renew").Want(0, screenDevRenewed, "")
 	h.wantDevMode(1, 1)
 }
 
 func TestTVYouTubeVideoReadsTheOriginalLinkFromStdin(t *testing.T) {
 	h := newTV(t)
 	// Reaching the simulator's DIAL app proves the first line is a valid video;
-	// with no screen ID, Beam never reaches YouTube's real lounge service.
+	// with no screen ID, Rimokon never reaches YouTube's real lounge service.
 	h.sim.Set(to{"dial_screens": false})
-	h.with(noWOL, "LGTV_YT_DIAL=3").input(standaloneStdinLink+"\nnot a video\n").
-		Beam("tv", "youtube", "--stdin").Want(1, "", "beam: the TV's YouTube app didn't give a screen id\n")
+	h.with(noWOL, "RIMOKON_LG_YT_DIAL=3").input(standaloneStdinLink+"\nnot a video\n").
+		Rimokon("tv", "youtube", "--stdin").Want(1, "", "rimokon: the TV's YouTube app didn't give a screen id\n")
 	h.baseWantDIALLog("POST")
-	if got := h.read("state/beam/beam.log"); strings.Contains(got, "s3cret-t0ken") {
+	if got := h.read("state/rimokon/rimokon.log"); strings.Contains(got, "s3cret-t0ken") {
 		t.Error("the input link's token was logged")
 	}
 }
@@ -43,8 +43,8 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 		"cat > \"$HOME/yt-query\"\n"+
 		"printf '%s\\n' '{\"entries\": [{\"id\": \"dQw4w9WgXcQ\", \"title\": \"found\"}]}'\n")
 	for _, args := range [][]string{{"--stdin"}, {"--on-tv", "--stdin"}} {
-		h.input(standaloneStdinLink+"\n").Beam(append([]string{"tv", "ytsearch"}, args...)...).
-			Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+		h.input(standaloneStdinLink+"\n").Rimokon(append([]string{"tv", "ytsearch"}, args...)...).
+			Want(1, "", "rimokon: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
 	}
 	if _, err := os.Stat(h.Path("yt-argv")); !os.IsNotExist(err) {
 		t.Errorf("a pasted link invoked yt-dlp: %v", err)
@@ -61,7 +61,7 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 		{[]string{"tv", "ytsearch", "--stdin"}, "cats #shorts\n", "'ytsearch15:cats #shorts'\n"},
 		{[]string{"tv", "ytsearch", "--stdin"}, "it's \"quoted\" -- --flag ;x ]y\n", "'ytsearch15:it'\"'\"'s \"quoted\" -- --flag ;x ]y'\n"},
 	} {
-		h.input(tc.stdin).Beam(tc.args...).Want(0, result, "")
+		h.input(tc.stdin).Rimokon(tc.args...).Want(0, result, "")
 		if got := h.read("yt-query"); got != tc.query {
 			t.Errorf("case %d: yt-dlp did not receive exactly the expected quoted search line", n+1)
 		}
@@ -74,10 +74,10 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 	for _, path := range []string{"yt-argv", "yt-query"} {
 		must(t, os.Remove(h.Path(path)))
 	}
-	h.input(strings.Repeat("x", py.StdinLineMax+10)).Beam("youtube", "search", "--stdin").
-		Want(2, "", "beam: the line on stdin is longer than 16 KB\n")
-	h.input(" HTTPS://youtu.be/dQw4w9WgXcQ?si=s3cret-t0ken \n").Beam("tv", "ytsearch", "--stdin").
-		Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+	h.input(strings.Repeat("x", py.StdinLineMax+10)).Rimokon("youtube", "search", "--stdin").
+		Want(2, "", "rimokon: the line on stdin is longer than 16 KB\n")
+	h.input(" HTTPS://youtu.be/dQw4w9WgXcQ?si=s3cret-t0ken \n").Rimokon("tv", "ytsearch", "--stdin").
+		Want(1, "", "rimokon: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
 	if _, err := os.Stat(h.Path("yt-argv")); !os.IsNotExist(err) {
 		t.Errorf("invalid input invoked yt-dlp: %v", err)
 	}
@@ -88,17 +88,17 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 func TestYouTubeSearchStdinErrorsDoNotQuoteInput(t *testing.T) {
 	h := newTV(t)
 	for _, tc := range []struct{ query, failure, want string }{
-		{"cats " + standaloneStdinLink, "ERROR: Unsupported URL: cats " + standaloneStdinLink, "beam: ERROR: Unsupported URL: the search\n"},
+		{"cats " + standaloneStdinLink, "ERROR: Unsupported URL: cats " + standaloneStdinLink, "rimokon: ERROR: Unsupported URL: the search\n"},
 		{"cats s3cret-t0ken", "ERROR: [youtube:search] query \"cats s3cret-t0ken\" page 1: Failed to parse JSON",
-			"beam: ERROR: [youtube:search] query \"the search\" page 1: Failed to parse JSON\n"},
+			"rimokon: ERROR: [youtube:search] query \"the search\" page 1: Failed to parse JSON\n"},
 	} {
 		h.File("synthetic-failure", tc.failure+"\n", 0o600)
 		h.Stub("yt-dlp", "cat >/dev/null\ncat \"$HOME/synthetic-failure\" >&2\nexit 1")
-		h.input(tc.query+"\n").Beam("youtube", "search", "--stdin").Want(1, "", tc.want)
+		h.input(tc.query+"\n").Rimokon("youtube", "search", "--stdin").Want(1, "", tc.want)
 	}
 	// The log gives a reason of its own, as yt-dlp's could quote the search in yet another way. The second
 	// failure's line is the same as the first's, and the log leaves out a line that comes again.
-	if log := h.read("state/beam/beam.log"); !strings.Contains(log, "YouTube search failed") || strings.Contains(log, "Unsupported") || strings.Contains(log, "parse JSON") {
+	if log := h.read("state/rimokon/rimokon.log"); !strings.Contains(log, "YouTube search failed") || strings.Contains(log, "Unsupported") || strings.Contains(log, "parse JSON") {
 		t.Errorf("the log of two failed searches:\n%s", log)
 	}
 }

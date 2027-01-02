@@ -182,7 +182,7 @@ func runJourneys(ctx context.Context, intent Intent, sources Sources, parent str
 		if ctx.Err() != nil {
 			return interrupted("", nil)
 		}
-		// A previous journey may have used beam use. Write only the
+		// A previous journey may have used rimokon use. Write only the
 		// selected profile before every journey.
 		link := ""
 		if r.selection.Speaker != nil {

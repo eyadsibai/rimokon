@@ -31,7 +31,7 @@ func twoRooms(t *testing.T) (*home, *rokusim.Sim) {
 
 func (h *home) move(from, to string, more ...string) *contract.Result {
 	h.t.Helper()
-	return h.Beam(append([]string{"-t", "=" + from, "move", "=" + to}, more...)...)
+	return h.Rimokon(append([]string{"-t", "=" + from, "move", "=" + to}, more...)...)
 }
 
 // An app is opened on the other TV by that TV's own ID for it, and paused here once it's there.
@@ -170,7 +170,7 @@ func TestMoveToAndFromAFireTV(t *testing.T) {
 	if st := den.State(); st.Power != "Asleep" {
 		t.Errorf("den is %s", st.Power)
 	}
-	h.move("living", "den").Want(1, "Moving playback from living to den…\n", "beam: den is off; turn it on first\n")
+	h.move("living", "den").Want(1, "Moving playback from living to den…\n", "rimokon: den is off; turn it on first\n")
 	if err := den.Set(map[string]any{"power": "Awake"}); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestMoveToAndFromAFireTV(t *testing.T) {
 	h.move("den", "living").Want(0, "Moving playback from den to living…\n"+
 		"YouTube is open on living, but den didn't say which video it's at. Find it in YouTube's history. den is paused.\n", "")
 	shows("netflix", launcher)
-	h.move("den", "living").Want(1, "Moving playback from den to living…\n", "beam: den shows no app, so there's nothing to move\n")
+	h.move("den", "living").Want(1, "Moving playback from den to living…\n", "rimokon: den shows no app, so there's nothing to move\n")
 	shows("cdp-30", launcher)
-	h.move("living", "den").Want(1, "Moving playback from living to den…\n", "beam: den hasn't got Plex\n")
+	h.move("living", "den").Want(1, "Moving playback from living to den…\n", "rimokon: den hasn't got Plex\n")
 }

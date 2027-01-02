@@ -232,13 +232,13 @@ jobs:
           }
           result=0
           if ! token_private; then echo "invalid emulator console token metadata"; exit 1; fi
-          if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then
+          if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/rimokon-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then
             mark go-pair
             if ! token_private; then echo "invalid emulator console token metadata"; exit 1; fi
-            if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_ANDROID_EMULATOR_REUSE_ONLY=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then
+            if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_ANDROID_EMULATOR_REUSE_ONLY=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/rimokon-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then
               mark go-reuse
               # The ADB client that controls a Fire TV, against Android's own ADB service (#15)
-              (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestFireTVDriver$') || result=1
+              (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/rimokon-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestFireTVDriver$') || result=1
             else
               result=1
             fi

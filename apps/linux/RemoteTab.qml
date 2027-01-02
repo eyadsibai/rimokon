@@ -233,7 +233,7 @@ ColumnLayout {
         bordered: true
         foreground: remote.foreground
         fontFamily: remote.fontFamily
-        onClicked: remote.run(remote.svc.beam(["tv", "input"]))
+        onClicked: remote.run(remote.svc.rimokon(["tv", "input"]))
       }
       Item { Layout.fillHeight: true }
     }

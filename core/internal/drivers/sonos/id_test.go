@@ -19,7 +19,7 @@ func TestID(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer den.Close()
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(den.Port()))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(den.Port()))
 	if id, said := ID(context.Background(), device.SpeakerConfig{Host: "127.0.0.1"}); !said || id != den.State().UID {
 		t.Errorf("%q, %v", id, said)
 	}
@@ -65,7 +65,7 @@ func TestIDOfOthers(t *testing.T) {
 				w.Write([]byte(tc.body))
 			}))
 			defer srv.Close()
-			t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port))
+			t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port))
 			if id, said := ID(context.Background(), device.SpeakerConfig{Host: "127.0.0.1"}); id != tc.id || said != tc.said {
 				t.Errorf("%q, %v", id, said)
 			}

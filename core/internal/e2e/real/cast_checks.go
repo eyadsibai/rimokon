@@ -33,7 +33,7 @@ func (r *runner) pause(ctx context.Context, d time.Duration) error {
 	}
 }
 
-// pollCast asks for beam cast status --json every half second until
+// pollCast asks for rimokon cast status --json every half second until
 // condition holds, by the castTV's clock.
 func pollCast(ctx context.Context, tv castTV, limit time.Duration, what string, condition func(castSnapshot) (bool, error)) (castSnapshot, error) {
 	deadline := tv.now().Add(limit)
@@ -62,7 +62,7 @@ func pollCast(ctx context.Context, tv castTV, limit time.Duration, what string, 
 }
 
 func waitPlaying(ctx context.Context, tv castTV, limit time.Duration) (castSnapshot, error) {
-	return pollCast(ctx, tv, limit, "beam cast status: playing", func(s castSnapshot) (bool, error) {
+	return pollCast(ctx, tv, limit, "rimokon cast status: playing", func(s castSnapshot) (bool, error) {
 		if s.State == "error" {
 			return false, fmt.Errorf("the cast reported an error before playback: %q", s.Message)
 		}
@@ -125,11 +125,11 @@ func followsTheClock(ctx context.Context, tv castTV, span time.Duration) error {
 	return nil
 }
 
-// seekLandsWithin is how soon after beam seek returns cast status must
+// seekLandsWithin is how soon after rimokon seek returns cast status must
 // play again.
 const seekLandsWithin = 5 * time.Second
 
-// seekLands runs beam seek, and checks the first cast status that plays
+// seekLands runs rimokon seek, and checks the first cast status that plays
 // after it, within seekLandsWithin. The caster shows the landing at once
 // (0.10.0 on a real LG: +10 from 0:05 read 0:15 straight after): it takes
 // the target as its position when the TV's seek returns, and holds it for
@@ -158,12 +158,12 @@ func seekLands(ctx context.Context, tv castTV, where string, target func(positio
 		if s.State == "playing" {
 			low, high := to-1, float64(to)+tv.now().Sub(before).Seconds()+castSlack
 			if s.Position < low || float64(s.Position) > high {
-				return fmt.Errorf("beam seek %s from %ds: cast status read %ds after it, not %d-%.0fs", where, at.Position, s.Position, low, high)
+				return fmt.Errorf("rimokon seek %s from %ds: cast status read %ds after it, not %d-%.0fs", where, at.Position, s.Position, low, high)
 			}
 			return nil
 		}
 		if tv.now().Sub(returned) >= seekLandsWithin {
-			return fmt.Errorf("beam seek %s from %ds: cast status didn't play again within %v of it (%s %q)", where, at.Position, seekLandsWithin, s.State, s.Message)
+			return fmt.Errorf("rimokon seek %s from %ds: cast status didn't play again within %v of it (%s %q)", where, at.Position, seekLandsWithin, s.State, s.Message)
 		}
 		if err = tv.pause(ctx, 500*time.Millisecond); err != nil {
 			return err
@@ -172,7 +172,7 @@ func seekLands(ctx context.Context, tv castTV, where string, target func(positio
 }
 
 // castFileChecks: the file plays, cast status's position follows the
-// clock, beam seek 30, +10 and -5 land where they should, and beam cast
+// clock, rimokon seek 30, +10 and -5 land where they should, and rimokon cast
 // stop brings back the app that was on before.
 func castFileChecks(ctx context.Context, tv castTV, video, title string) error {
 	before, err := tv.status(ctx)
@@ -211,7 +211,7 @@ func castFileChecks(ctx context.Context, tv castTV, video, title string) error {
 		return err
 	}
 	if err = tv.waitApp(ctx, 30*time.Second, before.App); err != nil {
-		return fmt.Errorf("beam cast stop didn't bring back the app that was on before: %w", err)
+		return fmt.Errorf("rimokon cast stop didn't bring back the app that was on before: %w", err)
 	}
 	return nil
 }
@@ -341,7 +341,7 @@ func castQueueMoves(ctx context.Context, tv castTV, first, second string) error 
 	}{
 		{[]string{"next"}, 1, true}, {[]string{"jump", "1"}, 0, true}, {[]string{"next"}, 1, false}, {[]string{"prev"}, 0, true},
 	} {
-		what := "after beam cast " + strings.Join(move.words, " ")
+		what := "after rimokon cast " + strings.Join(move.words, " ")
 		if _, err = tv.okWithin(ctx, 60*time.Second, append([]string{"cast"}, move.words...)...); err != nil {
 			return fmt.Errorf("%s: %w", what, err)
 		}
@@ -363,7 +363,7 @@ func castQueueMoves(ctx context.Context, tv castTV, first, second string) error 
 		return errors.Join(append(lags, err)...)
 	}
 	if err = tv.waitApp(ctx, 30*time.Second, before.App); err != nil {
-		return errors.Join(append(lags, errors.New("beam cast stop didn't bring back the app that was on before"))...)
+		return errors.Join(append(lags, errors.New("rimokon cast stop didn't bring back the app that was on before"))...)
 	}
 	if len(lags) > 0 {
 		return fmt.Errorf("%w\n(#606: cast status stands still for a while after a queue move)", errors.Join(lags...))

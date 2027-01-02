@@ -14,7 +14,7 @@ import (
 type memberPosition struct {
 	at    float64   // seconds
 	ahead float64   // how much of at is only what status counted to, as it was paused: sure is without it (#645)
-	on    float64   // how much further than sure it had played on to when beam paused it, for others to be taken to (#666)
+	on    float64   // how much further than sure it had played on to when rimokon paused it, for others to be taken to (#666)
 	seen  time.Time // when it was at at
 
 	runsFrom time.Time // when it was at at, for clients alone: shown counts on from there, up to runOn (#753)

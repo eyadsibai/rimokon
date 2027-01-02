@@ -25,12 +25,12 @@ import (
 )
 
 const (
-	timingClipName    = "beam-e2e-timing.mp4"
+	timingClipName    = "rimokon-e2e-timing.mp4"
 	timingClipSeconds = 200
 	// timingKeyframes is how far apart its keyframes are, in seconds: an LG may land a seek on the one
 	// before its target (#781).
 	timingKeyframes = 10
-	// timingGap is how often Beam and the TV are each asked where the video is.
+	// timingGap is how often Rimokon and the TV are each asked where the video is.
 	timingGap = 250 * time.Millisecond
 )
 
@@ -38,22 +38,22 @@ const (
 // its load and the seek.
 var timingSettles = 7 * time.Second
 
-// timingStarts is how long a cast may take to play, as cast status has it: past Beam's own error,
+// timingStarts is how long a cast may take to play, as cast status has it: past Rimokon's own error,
 // which comes 60 s after the load, unless the TV doesn't answer.
 var timingStarts = 75 * time.Second
 
 // timingHolds is how long a cast that's timed as it starts plays on: past an LG's clock at 0:00.
 const timingHolds = 5 * time.Second
 
-// timing watches a cast's position: beam cast status beside the TV's own word (#666).
+// timing watches a cast's position: rimokon cast status beside the TV's own word (#666).
 type timing struct {
 	r       *runner
 	player  *dlna.Player // the TV's
 	began   time.Time
-	sent    atomic.Bool // beam cast has answered: there's a service to ask
+	sent    atomic.Bool // rimokon cast has answered: there's a service to ask
 	playing atomic.Bool // cast status has said so once
 	mu      sync.Mutex
-	beam    []timingSample
+	rimokon []timingSample
 	tv      []timingSample
 	lines   []timingLine
 	checks  []timingCheck
@@ -72,7 +72,7 @@ type timingLine struct {
 // timingCheck is what to judge once the sampling is over.
 type timingCheck struct {
 	name  string
-	judge func(beam, tv []timingSample) (string, bool)
+	judge func(rimokon, tv []timingSample) (string, bool)
 }
 
 func (m *timing) now() float64 { return time.Since(m.began).Seconds() }
@@ -156,15 +156,15 @@ func timeSeeksThenPauses(targets ...int) func(context.Context, *timing) error {
 				return err
 			}
 			to := m.now()
-			m.checks = append(m.checks, timingCheck{fmt.Sprintf("seek to %d, then a pause", target), func(beam, tv []timingSample) (string, bool) {
-				return judgeSeekThenPause(beam, tv, from, resumed, done, to, target)
+			m.checks = append(m.checks, timingCheck{fmt.Sprintf("seek to %d, then a pause", target), func(rimokon, tv []timingSample) (string, bool) {
+				return judgeSeekThenPause(rimokon, tv, from, resumed, done, to, target)
 			}})
 		}
 		return nil
 	}
 }
 
-// castTiming casts a silent clip and samples where Beam and the TV say it is, through what actions
+// castTiming casts a silent clip and samples where Rimokon and the TV say it is, through what actions
 // does; then judges each action. It runs only when RIMOKON_E2E_RUN names it.
 func castTiming(actions func(context.Context, *timing) error) func(context.Context, *runner, io.Writer) error {
 	return timed(func(ctx context.Context, r *runner, diagnostic io.Writer) error {
@@ -195,7 +195,7 @@ func timed(run func(context.Context, *runner, io.Writer) error) func(context.Con
 	}
 }
 
-// timeCast casts the clip, does then once it plays, and stops it. It asks Beam and the TV where they
+// timeCast casts the clip, does then once it plays, and stops it. It asks Rimokon and the TV where they
 // are from the load on, four times a second once it plays and once a second before that, then with the
 // app on screen, and prints what they said. It prints the TV's power and app and the logs too, when
 // something fails or explains is true.
@@ -233,10 +233,10 @@ func timeCast(ctx context.Context, r *runner, diagnostic io.Writer, explains boo
 	return m, err
 }
 
-// timingLogs are the caster's own log, and Beam's.
+// timingLogs are the caster's own log, and Rimokon's.
 func (r *runner) timingLogs() []timingLog {
 	state := filepath.Join(r.root, "state")
-	return []timingLog{{"cast log", filepath.Join(state, "cast", "daemon.log")}, {"beam log", filepath.Join(state, naming.New, "rimokon.log")}}
+	return []timingLog{{"cast log", filepath.Join(state, "cast", "daemon.log")}, {"rimokon log", filepath.Join(state, naming.New, "rimokon.log")}}
 }
 
 type timingLog struct{ name, path string }
@@ -322,7 +322,7 @@ func (r *runner) findPlayer(ctx context.Context) (*dlna.Player, error) {
 	return nil, errors.New("finding the TV's player: " + r.diagnostic(Result{Err: err.Error()}))
 }
 
-// sample asks Beam and the TV where the video is, each on its own, while actions runs; and until it
+// sample asks Rimokon and the TV where the video is, each on its own, while actions runs; and until it
 // plays, which app is on screen.
 func (m *timing) sample(ctx context.Context, player *dlna.Player, actions func(context.Context, *timing) error) error {
 	sampling, stop := context.WithCancelCause(ctx)
@@ -356,13 +356,13 @@ func (m *timing) sample(ctx context.Context, player *dlna.Player, actions func(c
 		result, err := p.wait(sampling)
 		var s castSnapshot
 		if err == nil && (result.Code != 0 || json.Unmarshal([]byte(result.Out), &s) != nil) {
-			err = errors.New("beam cast status didn't say where the video is: " + m.r.diagnostic(result))
+			err = errors.New("rimokon cast status didn't say where the video is: " + m.r.diagnostic(result))
 		}
 		if err != nil {
 			return err
 		}
 		to := m.now()
-		m.add(&m.beam, "beam", timingSample{(from + to) / 2, s.State, s.Position}, fmt.Sprintf("%.2f", to-from))
+		m.add(&m.rimokon, "rimokon", timingSample{(from + to) / 2, s.State, s.Position}, fmt.Sprintf("%.2f", to-from))
 		return nil
 	})
 	every(func() error {
@@ -423,7 +423,7 @@ func (m *timing) say(l timingLine) {
 	m.lines = append(m.lines, l)
 }
 
-// do runs one beam cast command, and gives when it began.
+// do runs one rimokon cast command, and gives when it began.
 func (m *timing) do(ctx context.Context, words ...string) (float64, error) {
 	from := m.now()
 	m.asked = append(m.asked, timingCommand{from, words[0]})
@@ -444,7 +444,7 @@ func (m *timing) watchPause(ctx context.Context, name string, from float64, wait
 		return err
 	}
 	to := m.now()
-	m.checks = append(m.checks, timingCheck{name, func(beam, tv []timingSample) (string, bool) { return judgePause(beam, tv, from, to, stepBy) }})
+	m.checks = append(m.checks, timingCheck{name, func(rimokon, tv []timingSample) (string, bool) { return judgePause(rimokon, tv, from, to, stepBy) }})
 	return nil
 }
 
@@ -458,11 +458,11 @@ func (m *timing) watchSeek(ctx context.Context, name string, target int, wait ti
 		return err
 	}
 	to := m.now()
-	m.checks = append(m.checks, timingCheck{name, func(beam, tv []timingSample) (string, bool) { return judgeSeek(beam, tv, from, done, to, target) }})
+	m.checks = append(m.checks, timingCheck{name, func(rimokon, tv []timingSample) (string, bool) { return judgeSeek(rimokon, tv, from, done, to, target) }})
 	return nil
 }
 
-// print writes a line for each sample, in order, then one for each pause Beam wasn't asked for: from
+// print writes a line for each sample, in order, then one for each pause Rimokon wasn't asked for: from
 // the TV's own remote, say.
 func (m *timing) print(out io.Writer) {
 	slices.SortStableFunc(m.lines, func(a, b timingLine) int { return cmp.Compare(a.at, b.at) })
@@ -470,7 +470,7 @@ func (m *timing) print(out io.Writer) {
 		fmt.Fprintf(out, "e2e: sample %.2f %s\n", l.at, l.text)
 	}
 	for _, s := range unaskedPauses(m.tv, m.asked) {
-		fmt.Fprintf(out, "e2e: the TV paused by itself %.2f s in, at %d: Beam wasn't asked to\n", s.at, s.second)
+		fmt.Fprintf(out, "e2e: the TV paused by itself %.2f s in, at %d: Rimokon wasn't asked to\n", s.at, s.second)
 	}
 }
 
@@ -478,7 +478,7 @@ func (m *timing) print(out io.Writer) {
 func (m *timing) judge(out io.Writer) error {
 	var failed []error
 	for _, c := range m.checks {
-		text, ok := c.judge(m.beam, m.tv)
+		text, ok := c.judge(m.rimokon, m.tv)
 		word := "ok"
 		if !ok {
 			word = "WRONG"

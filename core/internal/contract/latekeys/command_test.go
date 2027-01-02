@@ -30,11 +30,11 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 			t.Run(kind+"/"+strings.Join(args, " "), func(t *testing.T) {
 				t.Parallel()
 				d := newTV(t, kind, false, false)
-				if r := d.With("BEAM_PRESS=9000").Beam(args...); r.Code != 1 || !saidOnce(r.Err) {
+				if r := d.With("RIMOKON_PRESS=9000").Rimokon(args...); r.Code != 1 || !saidOnce(r.Err) {
 					t.Errorf("9 s late: exit %d, %q", r.Code, r.Err)
 				}
 				d.hold(simkit.Both)
-				p := d.With("BEAM_PRESS=0").Start(args...)
+				p := d.With("RIMOKON_PRESS=0").Start(args...)
 				p.CloseInput()
 				began := time.Now()
 				if r := p.Wait(); r.Code != 1 || !saidOnce(r.Err) {
@@ -49,7 +49,7 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 					t.Errorf("the TV did %q", did)
 				}
 				for try := 0; ; try++ { // (a slow computer may take 3 s over one)
-					r := d.With("BEAM_PRESS=0").Beam(args...)
+					r := d.With("RIMOKON_PRESS=0").Rimokon(args...)
 					if r.Code == 0 {
 						break
 					}
@@ -75,7 +75,7 @@ func TestOneCommandForSeveralVolumePresses(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)
-			d.With("BEAM_PRESS=0x3", "BEAM_TEST_KEY_WAIT=3600").Beam("vol", "up")
+			d.With("RIMOKON_PRESS=0x3", "RIMOKON_TEST_KEY_WAIT=3600").Rimokon("vol", "up")
 			want := []string{"VOLUMEUP", "VOLUMEUP", "VOLUMEUP"}
 			d.Until("three steps", func() bool { return len(d.got().keys) >= 3 })
 			if got := d.got().keys; !slices.Equal(got, want) {

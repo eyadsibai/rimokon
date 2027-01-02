@@ -447,7 +447,7 @@ func dlnaClip(t *testing.T, h *contract.Home, media, name string, seconds, tone 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=size=320x240:rate=25", "-f", "lavfi", "-i", fmt.Sprintf("sine=frequency=%d", tone), "-t", strconv.Itoa(seconds), "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path)
 	cmd.Dir = h.Dir
-	cmd.Env = []string{"HOME=" + h.Dir, "PATH=" + os.Getenv("PATH"), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + h.Dir, "PATH=" + os.Getenv("PATH"), "RIMOKON_NO_DISCOVERY=1"}
 	cmd.WaitDelay = 2 * time.Second
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("make local test clip: %v\n%s", err, out)
@@ -465,7 +465,7 @@ func TestDLNAGeneratedMediaKeepsScratchHomeSealed(t *testing.T) {
 		t.Fatalf("generated clip missing or empty: %v", err)
 	}
 	// The same scratch-home validation runs before any subsequent media command.
-	dlnaOK(t, h.Beam("--help"))
+	dlnaOK(t, h.Rimokon("--help"))
 }
 
 func TestDLNAEmulatorPIDFilesNameDevicesInNamespace(t *testing.T) {
@@ -575,7 +575,7 @@ func TestDLNARendererAnswersSearchFromOwnAddress(t *testing.T) {
 func TestDLNADiscoverFindsRenderer(t *testing.T) {
 	newDLNARenderer(t)
 	h := dlnaHome(t)
-	out := dlnaOK(t, h.Beam("discover", "--json")).Out
+	out := dlnaOK(t, h.Rimokon("discover", "--json")).Out
 	var found []struct {
 		IP, Kind, Name string
 		CanCast        bool `json:"can_cast"`
@@ -598,27 +598,27 @@ func TestDLNADiscoverFindsRenderer(t *testing.T) {
 func TestDLNASetupSavesRendererForCasting(t *testing.T) {
 	newDLNARenderer(t)
 	h := dlnaHome(t)
-	dlnaContains(t, dlnaOK(t, h.Beam("setup", DLNA)).Out, "casting only")
-	config, err := os.ReadFile(h.Path("config/beam/config.toml"))
+	dlnaContains(t, dlnaOK(t, h.Rimokon("setup", DLNA)).Out, "casting only")
+	config, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	dlnaContains(t, string(config), "[tv.dlna]\nkind = 'dlna'\nhost = '"+DLNA+"'")
 }
 
-func TestDLNABeamStatusVolumeAndMute(t *testing.T) {
+func TestDLNARimokonStatusVolumeAndMute(t *testing.T) {
 	r := newDLNARenderer(t)
 	h := dlnaHome(t)
 	dlnaConfigured(h)
-	dlnaOK(t, h.Beam("vol", "21"))
-	status := dlnaOK(t, h.Beam("status")).Out
+	dlnaOK(t, h.Rimokon("vol", "21"))
+	status := dlnaOK(t, h.Rimokon("status")).Out
 	dlnaContains(t, status, "power:   Active")
 	dlnaContains(t, status, "volume:  21")
-	dlnaOK(t, h.Beam("mute"))
+	dlnaOK(t, h.Rimokon("mute"))
 	if !r.mute() {
 		t.Fatal("renderer didn't mute")
 	}
-	dlnaOK(t, h.Beam("unmute"))
+	dlnaOK(t, h.Rimokon("unmute"))
 	if r.mute() {
 		t.Fatal("renderer didn't unmute")
 	}
@@ -629,13 +629,13 @@ func TestDLNABeamStatusVolumeAndMute(t *testing.T) {
 			Volume    int
 		}
 	}
-	if err := json.Unmarshal([]byte(dlnaOK(t, h.Beam("status", "--json")).Out), &data); err != nil {
+	if err := json.Unmarshal([]byte(dlnaOK(t, h.Rimokon("status", "--json")).Out), &data); err != nil {
 		t.Fatal(err)
 	}
 	if data.TV.Backend != "dlna" || !data.TV.Reachable || data.TV.Volume != 21 {
 		t.Fatalf("status %+v", data.TV)
 	}
-	refused := h.Beam("tv", "apps")
+	refused := h.Rimokon("tv", "apps")
 	if refused.Code == 0 {
 		t.Fatal("casting-only renderer offered apps")
 	}
@@ -655,13 +655,13 @@ func TestDLNACastQueuePauseSeekNextStop(t *testing.T) {
 	}
 	status := func() castStatus {
 		var st castStatus
-		result := dlnaOK(t, h.Beam("cast", "status", "--json"))
+		result := dlnaOK(t, h.Rimokon("cast", "status", "--json"))
 		if err := json.Unmarshal([]byte(result.Out), &st); err != nil {
 			t.Fatal(err)
 		}
 		return st
 	}
-	dlnaOK(t, h.Beam("cast", long, short))
+	dlnaOK(t, h.Rimokon("cast", long, short))
 	WaitFor(t, 45*time.Second, "the cast to play", func() bool { return status().State == "playing" })
 	if r.state() != "PLAYING" {
 		t.Fatal("renderer is not playing")
@@ -673,23 +673,23 @@ func TestDLNACastQueuePauseSeekNextStop(t *testing.T) {
 	if !slices.Equal(titles, []string{"long clip.mp4", "short.mp4"}) {
 		t.Fatalf("queue %q", titles)
 	}
-	dlnaOK(t, h.Beam("cast", "pause"))
+	dlnaOK(t, h.Rimokon("cast", "pause"))
 	Wait(t, "the renderer to pause", func() bool { return r.state() == "PAUSED_PLAYBACK" })
 	Wait(t, "cast to see the pause", func() bool { return status().State == "paused" })
-	dlnaOK(t, h.Beam("cast", "resume"))
+	dlnaOK(t, h.Rimokon("cast", "resume"))
 	Wait(t, "the renderer to play again", func() bool { return r.state() == "PLAYING" })
-	dlnaOK(t, h.Beam("seek", "30"))
+	dlnaOK(t, h.Rimokon("seek", "30"))
 	Wait(t, "the renderer to be past 0:30", func() bool { return r.position() >= 30 })
 	Wait(t, "cast to follow the position", func() bool { return status().Position >= 30 })
-	dlnaOK(t, h.Beam("cast", "next"))
+	dlnaOK(t, h.Rimokon("cast", "next"))
 	WaitFor(t, 45*time.Second, "the second video to play", func() bool { s := status(); return s.Index == 1 && s.State == "playing" })
 	dlnaContains(t, r.uri(), "/file/")
 	WaitFor(t, 45*time.Second, "the queue to finish", func() bool { return status().State == "idle" })
 	if got := status().Message; got != "Finished" {
 		t.Fatalf("finish message %q", got)
 	}
-	dlnaOK(t, h.Beam("cast", "restart"))
+	dlnaOK(t, h.Rimokon("cast", "restart"))
 	WaitFor(t, 45*time.Second, "the restart", func() bool { return r.state() == "PLAYING" })
-	dlnaOK(t, h.Beam("cast", "stop"))
+	dlnaOK(t, h.Rimokon("cast", "stop"))
 	Wait(t, "the stop", func() bool { s := r.state(); return s == "STOPPED" || s == "NO_MEDIA_PRESENT" })
 }

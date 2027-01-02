@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
 // Package e2e runs the terminal's end-to-end simulator journeys against the
-// actual staged or built beam executable, with a new scratch home for each.
+// actual staged or built rimokon executable, with a new scratch home for each.
 package e2e
 
 import (
@@ -76,15 +76,15 @@ func newJourney(t *testing.T, wol bool) *journey {
 	h := &journey{Home: contract.New(t), t: t}
 	h.tv = startTV(t, wol, true)
 	h.Home = h.With(
-		"DLNA_PORT="+strconv.Itoa(contract.FreePort(t)), "XDG_PICTURES_DIR="+h.Path("Pictures"),
-		"LGTV_DEVMODE_URL=http://"+net.JoinHostPort(h.tv.Host(), strconv.Itoa(h.tv.ControlPort())),
+		"RIMOKON_DLNA_PORT="+strconv.Itoa(contract.FreePort(t)), "XDG_PICTURES_DIR="+h.Path("Pictures"),
+		"RIMOKON_LG_DEVMODE_URL=http://"+net.JoinHostPort(h.tv.Host(), strconv.Itoa(h.tv.ControlPort())),
 	)
 	must(t, os.Mkdir(h.Path("Pictures"), 0o700))
 	h.Stub("avahi-resolve", "exit 1")
 	h.writeConfig("")
 	h.ok("tv", "pair")
 	must(t, h.tv.Set(map[string]any{"clear": true}))
-	t.Cleanup(func() { h.Beam("tv", "off", "--cancel") })
+	t.Cleanup(func() { h.Rimokon("tv", "off", "--cancel") })
 	return h
 }
 
@@ -159,9 +159,9 @@ func (h *journey) writeConfig(link string, extra ...string) {
 
 func (h *journey) ok(args ...string) *contract.Result {
 	h.t.Helper()
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	if r.Code != 0 {
-		h.t.Fatalf("beam %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
+		h.t.Fatalf("rimokon %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
 	}
 	return r
 }

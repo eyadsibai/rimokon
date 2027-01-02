@@ -19,7 +19,7 @@ func TestVolumeChangeAnsweredLater(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	gate, tv, s := gatedTV(t)
 	gate.Hold(simkit.Answers)
 	presses := keypress.New(func(string) {})
@@ -67,7 +67,7 @@ func TestVolumeChangeNeverComesLate(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	gate, tv, s := gatedTV(t)
 	presses := keypress.New(func(string) {})
 	if err := gate.Deafen(); err != nil {
@@ -95,7 +95,7 @@ func TestAccountKeyNeverComesLate(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	gate := simkit.NewGate()
 	tv, d := askingBehind(t, gate, "2", object{"accounts": 3})
 	shots, back := 0, make(chan struct{})

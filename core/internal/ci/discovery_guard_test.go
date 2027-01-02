@@ -55,7 +55,7 @@ func discoveryEnvironmentLoop(loop *ast.RangeStmt, imports map[string]string) bo
 	}
 	found := false
 	for _, element := range literal.Elts {
-		if pair, ok := element.(*ast.KeyValueExpr); ok && isString(pair.Key, "BEAM_NO_DISCOVERY") && isString(pair.Value, "1") {
+		if pair, ok := element.(*ast.KeyValueExpr); ok && isString(pair.Key, "RIMOKON_NO_DISCOVERY") && isString(pair.Value, "1") {
 			found = true
 		}
 	}
@@ -150,7 +150,7 @@ func protectedTestMain(file *ast.File, dir string) bool {
 				}
 				switch imports[pkg.Name] {
 				case "os":
-					if selector.Sel.Name == "Setenv" && len(call.Args) == 2 && isString(call.Args[0], "BEAM_NO_DISCOVERY") && isString(call.Args[1], "1") {
+					if selector.Sel.Name == "Setenv" && len(call.Args) == 2 && isString(call.Args[0], "RIMOKON_NO_DISCOVERY") && isString(call.Args[1], "1") {
 						guarded = true
 					}
 				case testGuardImport:
@@ -238,20 +238,20 @@ func TestDiscoveryGuardFixtures(t *testing.T) {
 		want                       bool
 	}{
 		{"bare run", "m", `"os"`, `os.Exit(m.Run())`, false},
-		{"comment only", "m", `"os"`, `// os.Setenv("BEAM_NO_DISCOVERY", "1")
+		{"comment only", "m", `"os"`, `// os.Setenv("RIMOKON_NO_DISCOVERY", "1")
  os.Exit(m.Run())`, false},
-		{"wrong value", "m", `"os"`, `os.Setenv("BEAM_NO_DISCOVERY", "0"); os.Exit(m.Run())`, false},
-		{"after run", "m", `"os"`, `m.Run(); os.Setenv("BEAM_NO_DISCOVERY", "1")`, false},
-		{"conditional earlier run", "m", `"os"`, `if true { m.Run() }; os.Setenv("BEAM_NO_DISCOVERY", "1"); m.Run()`, false},
-		{"conditional guard", "m", `"os"`, `if false { os.Setenv("BEAM_NO_DISCOVERY", "1") }; m.Run()`, false},
-		{"direct", "m", `"os"`, `os.Setenv("BEAM_NO_DISCOVERY", "1"); os.Exit(m.Run())`, true},
+		{"wrong value", "m", `"os"`, `os.Setenv("RIMOKON_NO_DISCOVERY", "0"); os.Exit(m.Run())`, false},
+		{"after run", "m", `"os"`, `m.Run(); os.Setenv("RIMOKON_NO_DISCOVERY", "1")`, false},
+		{"conditional earlier run", "m", `"os"`, `if true { m.Run() }; os.Setenv("RIMOKON_NO_DISCOVERY", "1"); m.Run()`, false},
+		{"conditional guard", "m", `"os"`, `if false { os.Setenv("RIMOKON_NO_DISCOVERY", "1") }; m.Run()`, false},
+		{"direct", "m", `"os"`, `os.Setenv("RIMOKON_NO_DISCOVERY", "1"); os.Exit(m.Run())`, true},
 		{"shared", "m", `guard "` + testGuardImport + `"`, `guard.Main(m)`, true},
-		{"environment map", "m", `"os"`, `for k,v:=range map[string]string{"BEAM_NO_DISCOVERY":"1"}{os.Setenv(k,v)}; m.Run()`, true},
-		{"run inside map loop", "m", `"os"`, `for k,v:=range map[string]string{"BEAM_NO_DISCOVERY":"1"}{m.Run(); os.Setenv(k,v)}`, false},
-		{"run after setter inside map loop", "m", `"os"`, `for k,v:=range map[string]string{"BEAM_NO_DISCOVERY":"1", "LANG":"C"}{os.Setenv(k,v); m.Run()}`, false},
-		{"renamed early run", "runner", `"os"`, `runner.Run(); os.Setenv("BEAM_NO_DISCOVERY", "1")`, false},
-		{"renamed protected run", "runner", `"os"`, `os.Setenv("BEAM_NO_DISCOVERY", "1"); runner.Run()`, true},
-		{"unused map", "m", `"os"`, `for k,v:=range map[string]string{"BEAM_NO_DISCOVERY":"1"}{_,_=k,v}; m.Run()`, false},
+		{"environment map", "m", `"os"`, `for k,v:=range map[string]string{"RIMOKON_NO_DISCOVERY":"1"}{os.Setenv(k,v)}; m.Run()`, true},
+		{"run inside map loop", "m", `"os"`, `for k,v:=range map[string]string{"RIMOKON_NO_DISCOVERY":"1"}{m.Run(); os.Setenv(k,v)}`, false},
+		{"run after setter inside map loop", "m", `"os"`, `for k,v:=range map[string]string{"RIMOKON_NO_DISCOVERY":"1", "LANG":"C"}{os.Setenv(k,v); m.Run()}`, false},
+		{"renamed early run", "runner", `"os"`, `runner.Run(); os.Setenv("RIMOKON_NO_DISCOVERY", "1")`, false},
+		{"renamed protected run", "runner", `"os"`, `os.Setenv("RIMOKON_NO_DISCOVERY", "1"); runner.Run()`, true},
+		{"unused map", "m", `"os"`, `for k,v:=range map[string]string{"RIMOKON_NO_DISCOVERY":"1"}{_,_=k,v}; m.Run()`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			source := "package fixture\nimport (\n \"testing\"\n " + tc.imports + "\n)\nfunc TestMain(" + tc.param + " *testing.M) {\n" + tc.body + "\n}"

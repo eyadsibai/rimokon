@@ -20,14 +20,14 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
 	for _, args := range [][]string{{"vol", "26"}, {"vol", "up"}, {"key", "KEYCODE_VOLUME_UP"}, {"key", "VOLUMEUP"}} {
-		h.Beam(args...).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+		h.Rimokon(args...).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	}
 	h.wantKeys()
-	h.Beam("vol", "down").Want(0, "", "")
+	h.Rimokon("vol", "down").Want(0, "", "")
 	h.wantKeys("VOLUME_DOWN")
 	h.sim.Set(to{"volume": nil})
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
-	h.Beam("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 }
 
 func TestVolumePolicyAndroidAppStartup(t *testing.T) {
@@ -39,9 +39,9 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 app_startup={"com.netflix.ninja"=30,"com.plexapp.android"=25}
 `)
-	h.Beam("app", "Netflix").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("app", "Netflix").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.wantLaunches()
-	h.Beam("app", "plex").Want(0, "", "")
+	h.Rimokon("app", "plex").Want(0, "", "")
 	h.wantLaunches(market + "com.plexapp.android")
 }
 
@@ -71,16 +71,16 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 `)
 	h.sim.Set(to{"refuse_keys": true, "muted": false})
-	h.Beam("mute").WantMatch(1, "^$", "(?s).*TV didn't confirm the mute state.*\n")
+	h.Rimokon("mute").WantMatch(1, "^$", "(?s).*TV didn't confirm the mute state.*\n")
 	if h.state().Muted {
 		t.Fatal("refused mute changed state")
 	}
 	h.sim.Set(to{"refuse_keys": false})
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	if !h.state().Muted {
 		t.Fatal("safe mute above cap failed")
 	}
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 20 right now.*\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume limit is 20 right now.*\n")
 	if !h.state().Muted {
 		t.Fatal("unsafe unmute changed state")
 	}
@@ -94,12 +94,12 @@ timezone="UTC"
 [volume_limits.tv.living]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-	if err := os.MkdirAll(h.Path("state/beam", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "androidtv", Host: h.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
+	if err := os.MkdirAll(h.Path("state/rimokon", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "androidtv", Host: h.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.Beam("vol", "down").Want(0, "", "")
+	h.Rimokon("vol", "down").Want(0, "", "")
 	for _, args := range [][]string{{"vol", "up"}, {"unmute"}, {"mute"}, {"key", "MUTE"}} {
-		h.Beam(args...).WantMatch(1, "^$", ".*volume policy lock.*\n")
+		h.Rimokon(args...).WantMatch(1, "^$", ".*volume policy lock.*\n")
 	}
 	h.wantKeys("VOLUME_DOWN")
 }
@@ -115,16 +115,16 @@ timezone="UTC"
 [volume_limits.tv.other]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-	if err := os.MkdirAll(h.Path("state/beam", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "androidtv", Host: h.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
+	if err := os.MkdirAll(h.Path("state/rimokon", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "androidtv", Host: h.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.Beam("mute").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.Rimokon("mute").WantMatch(1, "^$", ".*volume policy lock.*\n")
 	h.wantKeys()
 }
 
 func TestVolumePolicyAndroidPipeKeepsLastGoodSettingsWithoutExtraConnection(t *testing.T) {
 	const invalid = "[volume_limits\nsecret = 'fixture-private-value'"
-	const warning = "beam: pipe: config.toml could not be read; using last valid volume settings\n"
+	const warning = "rimokon: pipe: config.toml could not be read; using last valid volume settings\n"
 	h := newTV(t)
 	p := h.started()
 	connections := h.state().Connections
@@ -168,7 +168,7 @@ quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 	if strings.Count(p.Err(), "volume limit is 20 right now") != 2 {
 		t.Errorf("want both cap refusals: %s", p.Err())
 	}
-	const refusal = "beam: pipe: key: volume limit is 20 right now; this output has no safely bounded volume increase\n"
+	const refusal = "rimokon: pipe: key: volume limit is 20 right now; this output has no safely bounded volume increase\n"
 	if got, want := p.finish(), warning+refusal+warning+refusal; got != want {
 		t.Errorf("stderr: %q, want %q", got, want)
 	}
@@ -210,7 +210,7 @@ func TestVolumePolicyAndroidTurnsUpWithinTheLimit(t *testing.T) {
 			h := androidLimit(t)
 			h.sim.Set(to{"volume": 5})
 			h.sim.Set(tc.tv)
-			h.Beam(tc.args...).Want(0, tc.said, "")
+			h.Rimokon(tc.args...).Want(0, tc.said, "")
 			if got := *h.state().Volume; got != tc.level {
 				t.Errorf("the TV is at %d, want %d", got, tc.level)
 			}
@@ -235,7 +235,7 @@ func TestVolumePolicyAndroidStopsTurningUp(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := androidLimit(t)
 			h.sim.Set(tc.tv)
-			h.Beam("vol", "45").WantMatch(1, "^$", "(?s).*"+tc.err+".*")
+			h.Rimokon("vol", "45").WantMatch(1, "^$", "(?s).*"+tc.err+".*")
 			if got := *h.state().Volume; got != tc.level {
 				t.Errorf("the TV is at %d, want %d", got, tc.level)
 			}
@@ -247,7 +247,7 @@ func TestVolumePolicyAndroidStopsTurningUp(t *testing.T) {
 func TestVolumePolicyAndroidAsLoudAsItGoes(t *testing.T) {
 	h := androidLimit(t)
 	h.sim.Set(to{"max": 15, "volume": 12})
-	h.Beam("vol", "40").Want(0, "15\n", "")
+	h.Rimokon("vol", "40").Want(0, "15\n", "")
 	h.wantKeys("VOLUME_DOWN", "VOLUME_UP", "VOLUME_UP", "VOLUME_UP", "VOLUME_UP")
 }
 
@@ -279,12 +279,12 @@ func TestVolumePolicyAndroidAppStartupStaysStrict(t *testing.T) {
 			h.ConfigTOML("default='living'\n" + h.table("living", line{}) + "[volume_limits]\ntimezone=\"UTC\"\n[volume_limits.tv.living]\n" +
 				tc.rule + "\napp_startup={\"com.netflix.ninja\"=30}\n")
 			h.sim.Set(tc.tv)
-			r := h.Beam("app", "Netflix")
+			r := h.Rimokon("app", "Netflix")
 			if tc.why == "" {
-				r.Want(1, "", "beam: volume limit is 25 right now\n")
+				r.Want(1, "", "rimokon: volume limit is 25 right now\n")
 				h.wantLaunches()
 			} else {
-				r.Want(0, "", "beam: warning: opened Netflix, but couldn't set its startup volume (30): "+tc.why+"\n")
+				r.Want(0, "", "rimokon: warning: opened Netflix, but couldn't set its startup volume (30): "+tc.why+"\n")
 				h.wantLaunches(market + "com.netflix.ninja")
 			}
 			h.wantKeys(tc.keys...)
@@ -299,7 +299,7 @@ func TestVolumePolicyAndroidAppStartupStaysStrict(t *testing.T) {
 func TestVolumePolicyAndroidAppStartupGoesDown(t *testing.T) {
 	h := androidLimit(t)
 	h.sim.Set(to{"volume": 33})
-	h.Beam("app", "Netflix").Want(0, "", "")
+	h.Rimokon("app", "Netflix").Want(0, "", "")
 	h.wantKeys("VOLUME_DOWN", "VOLUME_DOWN", "VOLUME_DOWN")
 	h.wantLaunches(market + "com.netflix.ninja")
 }
@@ -321,7 +321,7 @@ func TestVolumePolicyAndroidPipeTurnsUp(t *testing.T) {
 func TestAndroidMeasuresBeforeTheFirstUp(t *testing.T) {
 	h := androidLimit(t)
 	h.sim.Set(to{"volume": 40, "volume_step": 12})
-	r := h.Beam("vol", "up")
+	r := h.Rimokon("vol", "up")
 	h.wantKeys("VOLUME_DOWN", "VOLUME_UP")
 	if got := *h.state().Volume; got != 40 {
 		t.Errorf("one up exceeded the limit of 50: at %d", got)
@@ -349,6 +349,6 @@ func TestVolumePolicyAndroidPipeStoppedInAPress(t *testing.T) {
 func TestVolumePolicyAndroidPastAHundred(t *testing.T) {
 	h := androidLimit(t)
 	h.sim.Set(to{"max": 150, "volume": 120})
-	h.Beam("vol", "up").Want(1, "", "beam: volume limit is 50 right now; can't safely increase or unmute without a known level\n")
+	h.Rimokon("vol", "up").Want(1, "", "rimokon: volume limit is 50 right now; can't safely increase or unmute without a known level\n")
 	h.wantKeys()
 }

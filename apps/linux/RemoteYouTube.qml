@@ -28,7 +28,7 @@ QtObject {
     ytIndex = 0
     ytFailed = false
     ytStatus = strings.t("remote.yt.searching")
-    restartProc(ytSearch, svc.beam(["tv", "ytsearch", "--stdin"]), q)
+    restartProc(ytSearch, svc.rimokon(["tv", "ytsearch", "--stdin"]), q)
     remote.leaveTextBox()
   }
   // Shift+Enter (or the button): the TV's own YouTube app searches, and its results fill
@@ -43,7 +43,7 @@ QtObject {
     ytFailed = false
     ytStatus = strings.t("remote.yt.searchingOnTv")
     ytStatusClear.stop()
-    restartProc(ytTv, svc.beam(["youtube", "search", "--on-tv", "--stdin"]), q)
+    restartProc(ytTv, svc.rimokon(["youtube", "search", "--on-tv", "--stdin"]), q)
     remote.leaveTextBox()
   }
   function playYouTube(v) {
@@ -56,7 +56,7 @@ QtObject {
     ytFailed = false
     ytStatus = status
     ytStatusClear.stop()
-    restartProc(ytPlay, svc.beam(["tv", "youtube", "--stdin"]), video)
+    restartProc(ytPlay, svc.rimokon(["tv", "youtube", "--stdin"]), video)
   }
   // Start a search or a play afresh. A run still going is stopped and marked stale: what it
   // prints and how it ends are ignored, and the new run starts once it has exited, so a

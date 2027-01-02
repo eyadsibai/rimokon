@@ -47,7 +47,7 @@ func (r *runner) shot(ctx context.Context, name string) (string, error) {
 		return "", err
 	}
 	if !strings.Contains(result.Out, path) {
-		return "", errors.New("beam tv shot didn't report the requested scratch file")
+		return "", errors.New("rimokon tv shot didn't report the requested scratch file")
 	}
 	return path, pngFile(path)
 }
@@ -153,7 +153,7 @@ func privateMarker() (string, error) {
 }
 
 // privateInput searches YouTube on the TV for a random word given on
-// stdin, then checks that rimokon.log has no line with it. beam type --stdin
+// stdin, then checks that rimokon.log has no line with it. rimokon type --stdin
 // isn't tried: what it types goes to whatever text field the TV has open,
 // which on a real TV could be anyone's.
 func privateInput(ctx context.Context, r *runner, _ io.Writer) error {
@@ -219,8 +219,8 @@ func logHasNo(path, marker string) error {
 	return nil
 }
 
-// peekThenInterrupt runs beam peek 1, with a stand-in for mpv that shows
-// nothing, then sends Ctrl-C's signal to its process group. Beam must end
+// peekThenInterrupt runs rimokon peek 1, with a stand-in for mpv that shows
+// nothing, then sends Ctrl-C's signal to its process group. Rimokon must end
 // by that signal, which a shell running it as a script stops at (an exit
 // code of 130 alone wouldn't stop it).
 func peekThenInterrupt(ctx context.Context, r *runner, _ io.Writer) (err error) {
@@ -234,10 +234,10 @@ func peekThenInterrupt(ctx context.Context, r *runner, _ io.Writer) (err error) 
 		return err
 	}
 	defer func() { err = errors.Join(err, p.stop()) }()
-	if err = waitFor(ctx, 30*time.Second, "beam peek to show two frames", func(context.Context) (bool, error) {
+	if err = waitFor(ctx, 30*time.Second, "rimokon peek to show two frames", func(context.Context) (bool, error) {
 		if p.isEnded() {
 			stderr, _ := p.stderr.text()
-			return false, fmt.Errorf("beam peek ended before showing two frames: %s", r.diagnostic(Result{Err: stderr}))
+			return false, fmt.Errorf("rimokon peek ended before showing two frames: %s", r.diagnostic(Result{Err: stderr}))
 		}
 		data, err := os.ReadFile(frames)
 		return err == nil && bytes.Count(data, []byte("\n")) >= 2, nil
@@ -263,9 +263,9 @@ func endedByInterrupt(code int) error {
 	case -int(syscall.SIGINT):
 		return nil
 	case 130:
-		return errors.New("beam peek exited 130 after Ctrl-C instead of ending by its signal, so a script running it would go on")
+		return errors.New("rimokon peek exited 130 after Ctrl-C instead of ending by its signal, so a script running it would go on")
 	}
-	return fmt.Errorf("beam peek didn't end by Ctrl-C's signal (exit %d)", code)
+	return fmt.Errorf("rimokon peek didn't end by Ctrl-C's signal (exit %d)", code)
 }
 
 func allowedShot(r *runner, path string) bool {

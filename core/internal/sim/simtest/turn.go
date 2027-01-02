@@ -47,7 +47,7 @@ func Alone(t *testing.T) {
 // turns is the file on which they take turns, open until t ends.
 func turns(t *testing.T) *os.File {
 	t.Helper()
-	lock, err := os.OpenFile(filepath.Join(os.TempDir(), fmt.Sprintf("beam-contract-%d.lock", os.Getuid())), os.O_CREATE|os.O_RDWR, 0o600)
+	lock, err := os.OpenFile(filepath.Join(os.TempDir(), fmt.Sprintf("rimokon-contract-%d.lock", os.Getuid())), os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

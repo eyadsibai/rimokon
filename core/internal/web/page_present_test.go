@@ -57,7 +57,7 @@ func TestPresentTurnsPagesOnly(t *testing.T) {
 			t.Errorf("%v was taken", cmd)
 		}
 	}
-	if want := []string{"beam present next", "beam present prev", "beam present stop"}; !slices.Equal(ran, want) {
+	if want := []string{"rimokon present next", "rimokon present prev", "rimokon present stop"}; !slices.Equal(ran, want) {
 		t.Errorf("ran %q, want %q", ran, want)
 	}
 }

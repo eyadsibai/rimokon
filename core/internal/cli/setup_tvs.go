@@ -19,7 +19,7 @@ import (
 
 // setUpTVs lists the TVs found, asks which to set up, and does: their names, the first of them
 // the current TV now. s are the settings they're known by.
-func (b *beam) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Dict) ([]string, error) {
+func (b *rimokon) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Dict) ([]string, error) {
 	as := make([]string, len(tvs))
 	others := make([][]string, len(tvs))
 	moves := tvMoves(ctx, s, tvs)
@@ -109,23 +109,23 @@ func (b *beam) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Di
 
 // makeCurrent makes name the current TV. Where a config that can't be changed names another, that one stays, and
 // setup goes on.
-func (b *beam) makeCurrent(name string) error {
+func (b *rimokon) makeCurrent(name string) error {
 	_, err := config.UseTV(name)
 	if err == nil {
 		return nil
 	}
 	if !errors.As(err, new(config.ReadOnlyConfig)) {
-		return b.cantSave(err, "BEAM_TV="+name)
+		return b.cantSave(err, "RIMOKON_TV="+name)
 	}
 	s, err := config.Settings()
 	if err == nil {
-		fmt.Fprintf(b.stderr, "commands still go to %s, as your config says\n", s.Value("BEAM_TV"))
+		fmt.Fprintf(b.stderr, "commands still go to %s, as your config says\n", s.Value("RIMOKON_TV"))
 	}
 	return err
 }
 
 // withoutShut leaves out the TVs of a model that can't be controlled, and says why.
-func (b *beam) withoutShut(tvs []discover.Device) (rest []discover.Device) {
+func (b *rimokon) withoutShut(tvs []discover.Device) (rest []discover.Device) {
 	for _, d := range tvs {
 		if why := d.Shut(); why != "" {
 			fmt.Fprintf(b.stderr, "%s (%s): %s\n", d.Name, d.IP, why)
@@ -144,7 +144,7 @@ func savedHere(s *config.Dict, name string, d discover.Device) bool {
 }
 
 // showTVs lists the TVs found, a numbered row each, with the names as they're saved under.
-func (b *beam) showTVs(tvs []discover.Device, as []string) {
+func (b *rimokon) showTVs(tvs []discover.Device, as []string) {
 	fmt.Fprintln(b.stdout)
 	for i, d := range tvs {
 		about := device.About(d.Kind)
@@ -162,7 +162,7 @@ func (b *beam) showTVs(tvs []discover.Device, as []string) {
 }
 
 // pickTVs asks which of the n TVs listed to set up, from 0: the only one isn't asked about.
-func (b *beam) pickTVs(ctx context.Context, n int) (picked []int, err error) {
+func (b *rimokon) pickTVs(ctx context.Context, n int) (picked []int, err error) {
 	for i := range n {
 		picked = append(picked, i)
 	}
@@ -189,7 +189,7 @@ func (b *beam) pickTVs(ctx context.Context, n int) (picked []int, err error) {
 // setUpTV pairs one TV and saves it: its name. as is the one it has already, "" for a new TV;
 // taken are those given in this run. One that isn't paired in the end leaves the settings and
 // the keys as they were.
-func (b *beam) setUpTV(ctx context.Context, d discover.Device, as string, taken []string) (string, error) {
+func (b *rimokon) setUpTV(ctx context.Context, d discover.Device, as string, taken []string) (string, error) {
 	name, err := b.keepName(ctx, d, as)
 	if err != nil {
 		return "", err
@@ -232,7 +232,7 @@ func (b *beam) setUpTV(ctx context.Context, d discover.Device, as string, taken 
 }
 
 // saveTV saves the TV found as name; where it can't, nothing is.
-func (b *beam) saveTV(d discover.Device, name string) error {
+func (b *rimokon) saveTV(d discover.Device, name string) error {
 	err := device.TVSetup().AddTV(name, d.Kind, d.IP)
 	if err == nil {
 		return nil
@@ -242,14 +242,14 @@ func (b *beam) saveTV(d discover.Device, name string) error {
 		return err
 	}
 	lines := []string{config.TVPrefix + name + "=" + py.ShellQuote(config.FormatTV(device.TVSetup().NewTV(s, name, d.Kind, d.IP)))}
-	if s.Value("BEAM_TV") == "" {
-		lines = append(lines, "BEAM_TV="+name)
+	if s.Value("RIMOKON_TV") == "" {
+		lines = append(lines, "RIMOKON_TV="+name)
 	}
 	return b.cantSave(err, lines...)
 }
 
 // oncePaired is what a TV that's set up is asked: whatever ends it here, the TV stays.
-func (b *beam) oncePaired(ctx context.Context, d discover.Device, name string) error {
+func (b *rimokon) oncePaired(ctx context.Context, d discover.Device, name string) error {
 	about := device.About(d.Kind)
 	if !about.Remote || !about.Casts() {
 		b.learn(ctx, name)
@@ -268,7 +268,7 @@ func (b *beam) oncePaired(ctx context.Context, d discover.Device, name string) e
 }
 
 // learn has a TV that isn't paired known by its id from now on (device.Learner).
-func (b *beam) learn(ctx context.Context, name string) {
+func (b *rimokon) learn(ctx context.Context, name string) {
 	s, err := config.Settings()
 	if err != nil {
 		return
@@ -287,7 +287,7 @@ func (b *beam) learn(ctx context.Context, name string) {
 var askWho = func(ctx context.Context, l device.Learner) { l.Learn(ctx) }
 
 // offerADB offers an Android TV's network debugging: optional, like LG's Developer Mode.
-func (b *beam) offerADB(ctx context.Context, d discover.Device, name string) error {
+func (b *rimokon) offerADB(ctx context.Context, d discover.Device, name string) error {
 	s, err := config.Settings()
 	if err != nil {
 		return err
@@ -305,9 +305,9 @@ func (b *beam) offerADB(ctx context.Context, d discover.Device, name string) err
 	return ctx.Err()
 }
 
-// adbSetup is beam tv adb setup for the TV name: whether it's set up. It asks on stderr, as
+// adbSetup is rimokon tv adb setup for the TV name: whether it's set up. It asks on stderr, as
 // setup does.
-func (b *beam) adbSetup(ctx context.Context, name string) bool {
+func (b *rimokon) adbSetup(ctx context.Context, name string) bool {
 	return soon(ctx, func() bool {
 		c := b.openTV(name)
 		if c == nil {
@@ -327,9 +327,9 @@ func (b *beam) adbSetup(ctx context.Context, name string) bool {
 	})
 }
 
-// noteCast has beam cast go over Google Cast to an Android TV with Chromecast built in (most
+// noteCast has rimokon cast go over Google Cast to an Android TV with Chromecast built in (most
 // don't do DLNA), unless it was set to go over DLNA (cast=no).
-func (b *beam) noteCast(name, id string) {
+func (b *rimokon) noteCast(name, id string) {
 	if id == "" {
 		return
 	}
@@ -343,6 +343,6 @@ func (b *beam) noteCast(name, id string) {
 	}
 	if err != nil {
 		b.failed(err)
-		fmt.Fprintf(b.stderr, "%s: couldn't note that %s takes Google Cast\n", naming.Command(), name)
+		fmt.Fprintf(b.stderr, "%s: couldn't note that %s takes Google Cast\n", naming.New, name)
 	}
 }

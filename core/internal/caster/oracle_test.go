@@ -547,7 +547,7 @@ func readGolden(t *testing.T) golden {
 	return g
 }
 
-func TestItDecidesAsThePythonCastDid(t *testing.T) {
+func TestItDecidesAsRecorded(t *testing.T) {
 	cases := oracleCases()
 	if rewrite() {
 		g := goldenOf(byGo, goAnswers(t, cases))

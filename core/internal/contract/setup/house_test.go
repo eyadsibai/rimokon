@@ -78,7 +78,7 @@ func TestSetup_ATVThatRefusesIsForgotten(t *testing.T) {
 	before := "default = 'box'\n[tv.den]\nkind = 'dlna'\nhost = '192.0.2.41'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.40'\n"
 	h.write(before)
 	r := h.setup([]contract.Device{tv("lg", lgIP, "deny")}, nil, lgIP)
-	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nbeam: couldn't connect to "+lgName+"; run rimokon setup again\n") {
+	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nrimokon: couldn't connect to "+lgName+"; run rimokon setup again\n") {
 		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	if got := h.conf(); got != before { // the current TV too
@@ -96,7 +96,7 @@ func TestSetup_ATVSetUpBeforeThatRefusesIsKept(t *testing.T) {
 	h.File(keys+"/den.lg-client-key", "one-it-does-not-know", 0o600)
 	r := h.setup([]contract.Device{tv("lg", lgIP, "deny")}, nil, lgIP)
 	if r.Code != 1 || !strings.Contains(r.Out, "[set up as den]") ||
-		!strings.HasSuffix(r.Err, "\nbeam: couldn't connect to "+lgName+"; run rimokon setup again\n") {
+		!strings.HasSuffix(r.Err, "\nrimokon: couldn't connect to "+lgName+"; run rimokon setup again\n") {
 		t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	if got, key := h.conf(), h.read(keys+"/den.lg-client-key"); got != before || key != "one-it-does-not-know" {
@@ -113,8 +113,8 @@ func TestSetup_AgainItKeepsItsNameAndWhatWasSaved(t *testing.T) {
 	if !strings.Contains(r.Out, braviaRow+"  [set up as bedroom]\n") || !strings.Contains(r.Err, "setting up Bravia (192.0.2.9) as bedroom\n") {
 		t.Errorf("stdout %q, stderr %q", r.Out, r.Err)
 	}
-	if tvs := h.lab.Beam(h.Home, nil, "tvs"); !strings.Contains(tvs.Out, "* bedroom        dlna       192.0.2.9        speaker=den\n") {
-		t.Errorf("beam tvs: %q", tvs.Out)
+	if tvs := h.lab.Rimokon(h.Home, nil, "tvs"); !strings.Contains(tvs.Out, "* bedroom        dlna       192.0.2.9        speaker=den\n") {
+		t.Errorf("rimokon tvs: %q", tvs.Out)
 	}
 	if !strings.Contains(h.conf(), "[speaker.den]\nkind = 'heos'\nhost = '192.0.2.17'\npid = '5'\n") {
 		t.Errorf("the config is %q", h.conf())
@@ -126,9 +126,9 @@ func TestSetup_NothingFound(t *testing.T) {
 	want(t, h.setup(nil, nil), 1, search, "Nothing answered on this network.\n"+
 		"Likely: the TV is off, or this is a guest network or a router that keeps devices apart.\n"+
 		"Try: turn the TV on and use the same Wi-Fi as the TV.\n"+
-		"beam: no TV found; run rimokon setup again, or: rimokon setup <tv ip>\n")
+		"rimokon: no TV found; run rimokon setup again, or: rimokon setup <tv ip>\n")
 	want(t, h.setup([]contract.Device{bravia}, nil, "192.0.2.30"), 1, search,
-		"beam: 192.0.2.30 didn't answer as a TV or speaker. Is it on, and on this network?\n")
+		"rimokon: 192.0.2.30 didn't answer as a TV or speaker. Is it on, and on this network?\n")
 	if h.hasConfig() && h.conf() != "" {
 		t.Errorf("the config is %q", h.conf())
 	}
@@ -138,7 +138,7 @@ func TestSetup_SeveralTVsAndNobodyToAsk(t *testing.T) {
 	h := newHome(t)
 	want(t, h.setup([]contract.Device{bravia, chromecast}, nil), 1,
 		search+"\n"+braviaRow+"\n  2) Den TV — 192.0.2.14  (Google Cast: casting, volume)\n\n",
-		"beam: found 2 TVs; pick one: rimokon setup <ip>\n")
+		"rimokon: found 2 TVs; pick one: rimokon setup <ip>\n")
 	if h.hasConfig() && h.conf() != "" {
 		t.Errorf("the config is %q", h.conf())
 	}
@@ -463,8 +463,8 @@ func TestSetup_ABarWidgetThatsThereButOff(t *testing.T) {
 	}
 	must(t, removeFile(h.Path("omarchy-runs")))
 	// Its output in a file: there's nobody to see the question
-	r = h.lab.RunOnATerminal(h.With("BEAM_NO_DISCOVERY="), []contract.Device{bravia}, none,
-		"sh", "-c", `exec "$@" >'`+h.Path("out")+`'`, "sh", h.Path("install/bin/beam"), "setup")
+	r = h.lab.RunOnATerminal(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{bravia}, none,
+		"sh", "-c", `exec "$@" >'`+h.Path("out")+`'`, "sh", h.Path("install/bin/rimokon"), "setup")
 	if ran := h.lines("omarchy-runs"); r.Code != 0 || len(ran) > 0 {
 		t.Errorf("exit %d, omarchy ran %q; the terminal shows %q", r.Code, ran, r.Out)
 	}

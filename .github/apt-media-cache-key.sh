@@ -24,11 +24,11 @@ versions=$({
   apt-cache policy ffmpeg yt-dlp
   dpkg-query -W -f '${Package}\t${Architecture}\t${Version}\n' | sort
 } | sha256sum)
-compatible="beam-ci-media-apt-v2-$arch-${distro_hash%% *}-"
+compatible="rimokon-ci-media-apt-v2-$arch-${distro_hash%% *}-"
 prefix="$compatible${source_hash%% *}-"
 # Cache entries are immutable. A daily bucket lets fresh repository metadata
 # repopulate the cache even before the runner image's inventory changes.
 day=$(date -u +%F)
-path="$RUNNER_TEMP/beam-apt-media-archives"
+path="$RUNNER_TEMP/rimokon-apt-media-archives"
 mkdir -p -- "$path"
 printf 'path=%s\ncompatible=%s\nprefix=%s\nkey=%s%s\n' "$path" "$compatible" "$prefix" "$prefix" "$day-${versions%% *}" >> "$GITHUB_OUTPUT"

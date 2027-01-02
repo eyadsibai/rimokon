@@ -23,7 +23,7 @@ import (
 
 // answersName is this test binary as the program that runs a command on a terminal of its own
 // and answers what it asks (Answer), for a run that can't be a Terminal: one in a lab.
-const answersName = "beam-contract-on-a-terminal"
+const answersName = "rimokon-contract-on-a-terminal"
 
 // Answer is what's done once After has shown on the terminal, since the last answer:
 //   - Type: typed, and Enter, unless it's a key alone ("\x03" Ctrl-C, "\x04" the end of input);
@@ -46,14 +46,14 @@ type Answer struct {
 	WrongChecksum bool
 }
 
-// OnATerminal runs beam in the lab on a terminal of its own, with these devices on its
+// OnATerminal runs rimokon in the lab on a terminal of its own, with these devices on its
 // network, and gives these answers: what the terminal showed is in Out ("\r\n" as "\n"), and
 // the exit code is 128 and the signal for one that ended it. Each question may take 60 s to
 // come, counted from the answer before it, however long they all take; one that never comes
 // ends the run then, with exit 97 and the question in Err.
 func (n *Network) OnATerminal(h *Home, devices []Device, answers []Answer, args ...string) *LabResult {
 	h.t.Helper()
-	return n.RunOnATerminal(h, devices, answers, append([]string{"beam"}, args...)...)
+	return n.RunOnATerminal(h, devices, answers, append([]string{"rimokon"}, args...)...)
 }
 
 // RunOnATerminal is OnATerminal for argv, which is as Run's.
@@ -65,8 +65,8 @@ func (n *Network) RunOnATerminal(h *Home, devices []Device, answers []Answer, ar
 	h.must(os.Symlink(run.self, h.Path("bin", answersName)))
 	path := argv[0]
 	switch {
-	case path == "beam":
-		path = h.Path("install/bin/rimokon") // (as beam it would say on the terminal that it has another name)
+	case path == "rimokon":
+		path = h.Path("install/bin/rimokon")
 	case !filepath.IsAbs(path):
 		path = h.program(path)
 	}
@@ -77,7 +77,7 @@ func (n *Network) RunOnATerminal(h *Home, devices []Device, answers []Answer, ar
 	return r
 }
 
-// OnATerminal runs beam on a terminal of its own, out of a lab, and gives these answers, as
+// OnATerminal runs rimokon on a terminal of its own, out of a lab, and gives these answers, as
 // Network.OnATerminal does.
 func (h *Home) OnATerminal(answers []Answer, args ...string) *Result {
 	h.t.Helper()
@@ -85,7 +85,7 @@ func (h *Home) OnATerminal(answers []Answer, args ...string) *Result {
 	h.must(err)
 	os.Remove(h.Path("bin", answersName))
 	h.must(os.Symlink(run.self, h.Path("bin", answersName)))
-	return h.start("beam "+strings.Join(args, " ")+" (on a terminal)",
+	return h.start("rimokon "+strings.Join(args, " ")+" (on a terminal)",
 		append([]string{h.Path("bin", answersName), string(b), h.Path("install/bin/rimokon")}, args...), files{}).Wait()
 }
 

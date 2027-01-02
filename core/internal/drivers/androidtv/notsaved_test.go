@@ -14,7 +14,7 @@ import (
 // so the learned address cannot be saved. The reason is logged once without private values.
 func TestAnAddressTheConfigCantTakeIsInTheLog(t *testing.T) {
 	for k, v := range map[string]string{"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(),
-		"ANDROIDTV_HOST": "", "BEAM_TV": "", "BEAM_DEBUG": ""} {
+		"RIMOKON_ANDROIDTV_HOST": "", "RIMOKON_TV": "", "RIMOKON_DEBUG": ""} {
 		t.Setenv(k, v)
 	}
 	if err := os.MkdirAll(filepath.Dir(config.ConfigFile()), 0o755); err != nil {

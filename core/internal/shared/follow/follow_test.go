@@ -32,9 +32,9 @@ func TestUse(t *testing.T) {
 		"silent, not found":                {used: []string{"saved"}, looked: 1},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("BEAM_NO_DISCOVERY", "0")
+			t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 			if tc.off {
-				t.Setenv("BEAM_NO_DISCOVERY", "1")
+				t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 			}
 			var used []string
 			looked := 0
@@ -50,7 +50,7 @@ func TestUse(t *testing.T) {
 
 // Without a way to look, only the saved address is used.
 func TestUseWithoutFind(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	for _, says := range []error{nil, ErrAnother} {
 		for _, answers := range []bool{true, false} {
 			n := 0
@@ -67,7 +67,7 @@ func TestUseWithoutFind(t *testing.T) {
 
 // A command that was stopped goes nowhere else.
 func TestUseStopped(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	ctx, stop := context.WithCancel(context.Background())
 	var used []string
 	use := func(host string) error { used = append(used, host); return ErrAnother }

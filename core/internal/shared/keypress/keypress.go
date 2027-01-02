@@ -65,7 +65,7 @@ func New(say func(what string)) *Presses {
 // testWait is for tests only: no key is too old, for the tests of something else on a slow computer
 // (or every one is, with 0).
 func testWait() (wait time.Duration, set bool) {
-	s, err := strconv.Atoi(os.Getenv("BEAM_TEST_KEY_WAIT"))
+	s, err := strconv.Atoi(os.Getenv("RIMOKON_TEST_KEY_WAIT"))
 	return time.Duration(s) * time.Second, err == nil
 }
 

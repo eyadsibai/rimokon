@@ -15,12 +15,12 @@ func TestPrivateSettingsDoctorReport(t *testing.T) {
 	}
 	const secret = "fixturePrivateValue"
 	settle(t, h, "environment.FIXTURE_TOKEN = '"+secret+"'\nCAST_DIR = $FIXTURE_TOKEN\n", nil)
-	diagnostic := "beam: " + h.Path(configFile) + ":2: invalid TOML settings\n"
-	h.Beam("tvs").Want(2, "", diagnostic)
+	diagnostic := "rimokon: " + h.Path(configFile) + ":2: invalid TOML settings\n"
+	h.Rimokon("tvs").Want(2, "", diagnostic)
 
-	private := h.With("BEAM_CORE_REDACT_SETTING_VALUES=1")
-	private.Beam("tvs").Want(2, "", diagnostic)
-	r := private.Beam("doctor", "--json")
+	private := h.With("RIMOKON_CORE_REDACT_SETTING_VALUES=1")
+	private.Rimokon("tvs").Want(2, "", diagnostic)
+	r := private.Rimokon("doctor", "--json")
 	if r.Code != 1 || r.Err != "" {
 		t.Fatalf("doctor with invalid settings: exit %d, stderr %q", r.Code, r.Err)
 	}

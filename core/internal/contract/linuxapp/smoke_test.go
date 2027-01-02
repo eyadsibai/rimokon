@@ -37,7 +37,7 @@ tv=default
 if [ "$1" = -t ]; then tv=${2#=}; shift 2; fi
 sp=
 if [ "$1" = -s ]; then sp=${2#=}; shift 2; fi
-if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-speaker"; fi
+if [ -n "$RIMOKON_SPEAKER" ]; then printf '%s\n' "$RIMOKON_SPEAKER $*" >> "$HOME/told-speaker"; fi
 if [ -n "$RIMOKON_PRESS" ]; then # the press it's told of, and late-<tv> is what it says of one that the TV doesn't take
   printf '%s\n' "$RIMOKON_PRESS $*" >> "$HOME/presses"
   if [ -e "$HOME/late-$tv" ]; then echo "rimokon: $(cat "$HOME/late-$tv")" >&2; exit 1; fi
@@ -204,7 +204,7 @@ func newSmoke(t *testing.T) *smoke {
 	t.Helper()
 	// Quickshell adds /quickshell/by-id/<id>/ipc.sock; keep the Unix socket
 	// path short even when a subtest has a long descriptive name.
-	home, err := os.MkdirTemp("", "beam-q-")
+	home, err := os.MkdirTemp("", "rimokon-q-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +274,7 @@ func (s *smoke) start(window string, extra ...string) {
 	}
 	s.proc = exec.Command(s.qs, "-p", s.app)
 	// rimokon starts the app on the TV the command named, or the default: here, living_room
-	s.proc.Env = append(append(slices.Clone(s.env), "BEAM_STARTED=1", "BEAM_WINDOW="+window, "BEAM_TV=living_room"), extra...)
+	s.proc.Env = append(append(slices.Clone(s.env), "RIMOKON_STARTED=1", "RIMOKON_WINDOW="+window, "RIMOKON_TV=living_room"), extra...)
 	s.proc.Stdout, s.proc.Stderr = log, log
 	s.proc.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := s.proc.Start(); err != nil {
@@ -799,7 +799,7 @@ func TestTwoOpensStartOne(t *testing.T) {
 	var cmds []*exec.Cmd
 	var outputs []*bytes.Buffer
 	for _, window := range []string{"remote", "cast"} {
-		cmd := exec.CommandContext(ctx, h.Path("install/bin/beam"), window, "--window")
+		cmd := exec.CommandContext(ctx, h.Path("install/bin/rimokon"), window, "--window")
 		cmd.Env = append(slices.Clone(s.env), "RIMOKON_APP_DIR="+s.app)
 		out := new(bytes.Buffer)
 		cmd.Stdout, cmd.Stderr = out, out
@@ -953,7 +953,7 @@ func TestSmokeSpeakerOnlyHasNoTVActions(t *testing.T) {
 	s := newSmoke(t)
 	s.withProbes()
 	s.write("status.json", `{"tv":{"id":"","reachable":false},"speaker":{"id":"audio","kind":"sonos","host":"127.0.0.1","reachable":true,"volume":25},"tvs":[],"setup":{"configured":true}}`, 0600)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	s.waitFor("speaker status", func(state appState) bool { return state.Volume == 25 && !state.CanControlTV && !state.Connected })
 	s.call("testFailure", "power")
 	s.call("testFailure", "youtube")

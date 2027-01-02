@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	plexsim "github.com/eyadsibai/rimokon/core/internal/sim/plex"
 )
 
@@ -16,26 +15,26 @@ func TestPlexIsAskedWhereItsTVIsNow(t *testing.T) {
 	const was, is = "127.0.0.8", "127.0.0.9"
 	sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '"+was+"'\nmac = '02:00:00:00:00:20'\n")
 	cloud := plexsim.StartCloud(t)
-	t.Setenv(naming.Variable("RIMOKON_TEST_PLEX_URL"), cloud.URL())
+	t.Setenv("RIMOKON_TEST_PLEX_URL", cloud.URL())
 	cloud.LinkAtOnce(cloud.Viewer)
-	said := func(do func(b *beam) error) {
+	said := func(do func(b *rimokon) error) {
 		t.Helper()
 		settings, err := config.Settings()
 		if err == nil {
-			err = do(&beam{settings: settings, stdout: io.Discard, stderr: io.Discard})
+			err = do(&rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard})
 		}
 		if err != nil {
 			t.Fatal(err)
 		}
 	}
 	app := plexsim.StartPlayer(t, plexsim.PlayerOptions{Host: was, Name: "Plex", Account: cloud.Viewer})
-	said(func(b *beam) error { return b.plexLogin(t.Context(), nil) })
-	said(func(b *beam) error { return b.plexBind(t.Context(), []string{"living", app.ID()}) })
-	said(func(b *beam) error { return b.plexTitles(t.Context(), []string{"living", "on"}) })
+	said(func(b *rimokon) error { return b.plexLogin(t.Context(), nil) })
+	said(func(b *rimokon) error { return b.plexBind(t.Context(), []string{"living", app.ID()}) })
+	said(func(b *rimokon) error { return b.plexTitles(t.Context(), []string{"living", "on"}) })
 	attic := cloud.Server(plexsim.ServerOptions{Name: "Attic", Owner: cloud.Viewer})
 	attic.Add(plexsim.Item{Key: "100", Title: "Dune", Length: 3 * time.Hour})
-	said(func(b *beam) error {
-		c := &command{beam: b, tv: "living", kind: "lg"}
+	said(func(b *rimokon) error {
+		c := &command{rimokon: b, tv: "living", kind: "lg"}
 		const plexThere = "cdp-30"
 		app.Plays(attic, "100", time.Hour)
 		if got := c.plexShows(t.Context(), plexThere); got == nil || got.Position < time.Hour {

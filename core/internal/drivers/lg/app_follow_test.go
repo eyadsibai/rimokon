@@ -20,7 +20,7 @@ func followedTV(t *testing.T, opts lgsim.Options) (*lgsim.Sim, device.AppLink) {
 	t.Helper()
 	simtest.Alone(t)
 	ownConfig(t)
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	opts.PromptTime = time.Millisecond
 	sim, err := lgsim.Start(opts)
 	if err != nil {

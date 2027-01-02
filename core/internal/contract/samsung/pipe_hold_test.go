@@ -101,7 +101,7 @@ func TestPipeHold_NotTheVolume(t *testing.T) {
 	}
 	h.says(p, want)
 	p.CloseInput()
-	p.Wait().WantMatch(0, anything, "(beam: pipe: hold: can't hold that remote key\n){7}")
+	p.Wait().WantMatch(0, anything, "(rimokon: pipe: hold: can't hold that remote key\n){7}")
 	h.wantKeys()
 	h.wantKeyActions()
 }
@@ -169,10 +169,10 @@ func TestPipeHold_AnotherKeysRelease(t *testing.T) {
 func TestPipeHold_TooLate(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"record_key_actions": true})
-	p := h.with("BEAM_TEST_KEY_WAIT=0").piping(active + ready)
+	p := h.with("RIMOKON_TEST_KEY_WAIT=0").piping(active + ready)
 	p.Write("hold RIGHT\nrelease RIGHT\n")
 	p.CloseInput()
-	p.Wait().Want(0, active+ready, "beam: pipe: hold: not sent, the TV is taking too long\n")
+	p.Wait().Want(0, active+ready, "rimokon: pipe: hold: not sent, the TV is taking too long\n")
 	h.wantKeys()
 	h.wantKeyActions()
 }
@@ -203,7 +203,7 @@ func TestPipeHold_TheConnectionGoesAndTheTVIsHalfThere(t *testing.T) {
 	h, p := holding(t, "RIGHT", "KEY_RIGHT")
 	h.sim.Set(to{"hang_up": true, "silent": []string{"rest"}})
 	h.wantKeyActions(down("KEY_RIGHT"), up("KEY_RIGHT"))
-	p.Wait().WantMatch(1, anything, "beam: [^\n]+\n") // as without a hold: it's taken for a TV that's gone
+	p.Wait().WantMatch(1, anything, "rimokon: [^\n]+\n") // as without a hold: it's taken for a TV that's gone
 	h.wantPrompts(0)
 }
 
@@ -236,7 +236,7 @@ func TestPipeHold_TheConnectionGoesWithThePairing(t *testing.T) {
 			h.Until("the failure to be said", func() bool { return strings.Contains(p.Err(), "\n") })
 			h.wantPrompts(0)
 			p.CloseInput()
-			p.Wait().WantMatch(0, anything, "beam: pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
+			p.Wait().WantMatch(0, anything, "rimokon: pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
 				"if the TV goes on with it, press the key on the TV's own remote\n")
 			h.wantPrompts(0)
 		})
@@ -246,7 +246,7 @@ func TestPipeHold_TheConnectionGoesWithThePairing(t *testing.T) {
 // A key that's held takes nothing from the keys that are tapped: a held key that a remote repeats itself is
 // still thinned out (TestAHeldKeyDoesntGoOn), and quick taps all go.
 func TestPipeHold_ThenTaps(t *testing.T) {
-	h, p := holding(t, "RIGHT", "KEY_RIGHT", "BEAM_TEST_KEY_WAIT=60")
+	h, p := holding(t, "RIGHT", "KEY_RIGHT", "RIMOKON_TEST_KEY_WAIT=60")
 	p.Write("release RIGHT\n")
 	want, keys := isHeld, []string{"KEY_RIGHT"}
 	for i := range 4 {

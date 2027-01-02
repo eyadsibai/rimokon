@@ -53,7 +53,7 @@ const plexHelp = `= login: sign in to Plex with a code
                                  which Plex app is on which TV
 `
 
-func (b *beam) plex(args []string) int {
+func (b *rimokon) plex(args []string) int {
 	cmd := ""
 	if len(args) > 0 {
 		cmd, args = args[0], args[1:]
@@ -93,7 +93,7 @@ func (b *beam) plex(args []string) int {
 }
 
 // plexLogin signs in: with a code, so that no password is typed into Rimokon.
-func (b *beam) plexLogin(ctx context.Context, args []string) error {
+func (b *rimokon) plexLogin(ctx context.Context, args []string) error {
 	if len(args) > 0 {
 		return exitcode.Wrong("usage: rimokon plex login")
 	}
@@ -131,7 +131,7 @@ func (b *beam) plexLogin(ctx context.Context, args []string) error {
 	unlock() // plex.tv may want the token changed for the next question, which needs the lock
 	all, err := a.Servers(ctx)
 	if err != nil {
-		fmt.Fprintf(b.stderr, "%s: couldn't get the list of your servers (%v); try: rimokon plex servers\n", naming.Command(), err)
+		fmt.Fprintf(b.stderr, "%s: couldn't get the list of your servers (%v); try: rimokon plex servers\n", naming.New, err)
 		return ctx.Err()
 	}
 	if err := b.plexRenew(ctx, a, all); err != nil {
@@ -145,7 +145,7 @@ func (b *beam) plexLogin(ctx context.Context, args []string) error {
 		if err := b.plexSetUp(ctx, a, all[0], ""); plex.SignedOut(err) {
 			return err
 		} else if err != nil {
-			fmt.Fprintf(b.stderr, "%s: %v; you're signed in, so try again with: rimokon plex use %s\n", naming.Command(), err, all[0].Alias)
+			fmt.Fprintf(b.stderr, "%s: %v; you're signed in, so try again with: rimokon plex use %s\n", naming.New, err, all[0].Alias)
 			b.logErr = library.LogText(err)
 		}
 		return ctx.Err()
@@ -165,7 +165,7 @@ func minutes(d time.Duration) string {
 
 // plexRenew gives the libraries that came with an earlier sign-in the keys of this one. Those whose server this account
 // doesn't reach go: their keys were the other account's.
-func (b *beam) plexRenew(ctx context.Context, a *plex.Account, all []plex.Server) error {
+func (b *rimokon) plexRenew(ctx context.Context, a *plex.Account, all []plex.Server) error {
 	unlock, err := library.LockMutation(ctx)
 	if err != nil {
 		return err
@@ -216,7 +216,7 @@ func plexLibrary(libs []library.Library, s plex.Server) (name string, ok bool) {
 	return "", false
 }
 
-func (b *beam) plexServers(ctx context.Context, args []string) error {
+func (b *rimokon) plexServers(ctx context.Context, args []string) error {
 	asJSON := len(args) == 1 && args[0] == "--json"
 	if len(args) > 0 && !asJSON {
 		return exitcode.Wrong("usage: rimokon plex servers [--json]")
@@ -248,7 +248,7 @@ func (b *beam) plexServers(ctx context.Context, args []string) error {
 }
 
 // plexList prints the servers, and how one is picked when none is yet.
-func (b *beam) plexList(all []plex.Server) {
+func (b *rimokon) plexList(all []plex.Server) {
 	libs, err := library.All()
 	if err != nil {
 		libs = library.AllFrom(b.settings)
@@ -276,7 +276,7 @@ func (b *beam) plexList(all []plex.Server) {
 	}
 }
 
-func (b *beam) plexUse(ctx context.Context, args []string) error {
+func (b *rimokon) plexUse(ctx context.Context, args []string) error {
 	want, name := "", ""
 	for ; len(args) > 0; args = args[1:] {
 		switch a := args[0]; {
@@ -307,7 +307,7 @@ func (b *beam) plexUse(ctx context.Context, args []string) error {
 }
 
 // plexSetUp makes a server a library called name. With "" it's called as it was when it's one already, or after the server.
-func (b *beam) plexSetUp(ctx context.Context, a *plex.Account, s plex.Server, name string) error {
+func (b *rimokon) plexSetUp(ctx context.Context, a *plex.Account, s plex.Server, name string) error {
 	address, _, err := s.Reach(ctx)
 	if err != nil {
 		return err
@@ -347,20 +347,20 @@ func (b *beam) plexSetUp(ctx context.Context, a *plex.Account, s plex.Server, na
 	}
 	fmt.Fprintf(b.stdout, "Added %s as the library %s (saved in %s). Try: rimokon library recent\n", called, name, where)
 	if previous != nil && previous.SignOutIfUnusedHeld(context.WithoutCancel(ctx)) != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices")
+		fmt.Fprintln(b.stderr, naming.New+": couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices")
 	}
 	return nil
 }
 
 // plexUntied says which TVs' Plex apps went with a sign-in.
-func (b *beam) plexUntied(tvs []string) {
+func (b *rimokon) plexUntied(tvs []string) {
 	if len(tvs) > 0 {
 		fmt.Fprintf(b.stdout, "Rimokon leaves the Plex app alone now on: %s.\n", strings.Join(tvs, ", "))
 	}
 }
 
 // plexLogout forgets the sign-in first, and then what came with it, as far as each can go.
-func (b *beam) plexLogout(ctx context.Context, args []string) error {
+func (b *rimokon) plexLogout(ctx context.Context, args []string) error {
 	if len(args) > 0 {
 		return exitcode.Wrong("usage: rimokon plex logout")
 	}

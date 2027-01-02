@@ -276,7 +276,7 @@ func TestNothingIsCastWithoutATV(t *testing.T) {
 	s := newPerson(t, speakerStatus("kitchen", "", false, "kitchen"))
 	s.withJobs(false)
 	s.at = "cast"
-	s.opens("BEAM_TV=")
+	s.opens("RIMOKON_TV=")
 	for _, link := range []string{aVideo, aFilm} {
 		s.pastes(link)
 		s.types("⏎")

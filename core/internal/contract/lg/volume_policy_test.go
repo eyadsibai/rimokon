@@ -29,26 +29,26 @@ func TestVolumePolicyLGCommandsAndKeys(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig(tvCaps)
 	for _, args := range [][]string{{"vol", "26"}, {"tv", "vol", "26"}} {
-		h.Beam(args...).WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+		h.Rimokon(args...).WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 		h.wantVolume(12, false)
 	}
-	h.Beam("vol", "25").Want(0, "", "")
-	h.Beam("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
-	h.Beam("key", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("vol", "25").Want(0, "", "")
+	h.Rimokon("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("key", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	h.wantVolume(25, false)
-	h.Beam("key", "VOLUMEDOWN").Want(0, "", "")
+	h.Rimokon("key", "VOLUMEDOWN").Want(0, "", "")
 	h.wantVolume(24, false)
-	h.Beam("key", "VOLUMEUP").Want(0, "", "")
+	h.Rimokon("key", "VOLUMEUP").Want(0, "", "")
 	h.wantVolume(25, false)
 	h.sim.Set(to{"volume": 40, "muted": true})
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	h.wantVolume(40, true)
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	h.wantVolume(40, true)
 	h.sim.Set(to{"muted": false})
-	h.Beam("key", "MUTE").Want(0, "", "")
+	h.Rimokon("key", "MUTE").Want(0, "", "")
 	h.wantVolume(40, true)
-	h.Beam("key", "MUTE").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("key", "MUTE").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	h.wantVolume(40, true)
 }
 
@@ -58,11 +58,11 @@ func TestVolumePolicyLGPipeAndTerminalKeepWorkingAfterRefusal(t *testing.T) {
 	h.sim.Set(to{"volume": 25})
 	p := h.pipe("tv").opened()
 	p.send("key VOLUMEUP", "key LEFT")
-	h.Until("volume refusal", func() bool { return strings.Contains(p.Err(), "beam: pipe: key: volume limit is 25 right now\n") })
+	h.Until("volume refusal", func() bool { return strings.Contains(p.Err(), "rimokon: pipe: key: volume limit is 25 right now\n") })
 	h.Until("next key", func() bool { return slices.Contains(h.state().Keys, "LEFT") })
 	h.wantVolume(25, false)
 	p.CloseInput()
-	p.want(0, "beam: pipe: key: volume limit is 25 right now\n")
+	p.want(0, "rimokon: pipe: key: volume limit is 25 right now\n")
 	term := h.KeysTerminal("tv", "remote")
 	screenRemoteLine(h, term.Out, 0, screenRemotePrompt)
 	term.Type("+")
@@ -77,26 +77,26 @@ func TestVolumePolicyLGPipeAndTerminalKeepWorkingAfterRefusal(t *testing.T) {
 func TestVolumePolicyAppStartupAndFailure(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig(tvCaps + "\napp_startup={netflix=20,amazon=30}")
-	h.Beam("app", "Netflix").Want(0, "launched Netflix\n", "")
+	h.Rimokon("app", "Netflix").Want(0, "launched Netflix\n", "")
 	h.wantVolume(20, false)
 	h.baseWantApp("netflix")
-	h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.baseWantApp("netflix")
 	h.wantVolume(20, false)
 	// Where it can't be set, the app opens with the volume as it was, and a line says so (#789)
-	const unset = `beam: warning: opened Netflix, but couldn't set its startup volume \(20\): `
+	const unset = `rimokon: warning: opened Netflix, but couldn't set its startup volume \(20\): `
 	h.sim.Set(to{"volume": 12, "errors": to{"ssap://audio/setVolume": "401 denied"}})
-	h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+".*401 denied.*\n")
+	h.Rimokon("app", "netflix").WantMatch(0, "launched Netflix\n", unset+".*401 denied.*\n")
 	h.wantVolume(12, false)
 	// A TV that doesn't say its volume gets none either: it couldn't be put back
 	h.sim.Set(to{"errors": to{"ssap://audio/getVolume": "500 Application error"}})
-	h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"the TV doesn't say its volume: .*\n")
+	h.Rimokon("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"the TV doesn't say its volume: .*\n")
 	h.wantVolume(12, false)
-	h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	if got := len(h.state().Launches); got != 3 {
 		t.Fatalf("%d apps opened, want 3", got)
 	}
-	h.Beam("app", "youtube").Want(0, "launched YouTube\n", "")
+	h.Rimokon("app", "youtube").Want(0, "launched YouTube\n", "")
 	h.wantVolume(12, false)
 }
 
@@ -107,7 +107,7 @@ func TestVolumePolicyScene(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.File(scenes+"/loud", "vol 40\n", 0o600)
-	h.Beam("loud").WantMatch(1, "(?s).*", "(?s).*volume limit is 25 right now.*\n")
+	h.Rimokon("loud").WantMatch(1, "(?s).*", "(?s).*volume limit is 25 right now.*\n")
 	h.wantVolume(12, false)
 }
 
@@ -116,9 +116,9 @@ func TestVolumePolicyLGRetryReadsCurrentLimit(t *testing.T) {
 	h.withMAC()
 	h.appendConfig(strings.ReplaceAll(tvCaps, "max=25", "max=40"))
 	h.sim.Set(to{"power": "off"})
-	h.with(noWOL).Beam("on").Want(0, woken, "")
+	h.with(noWOL).Rimokon("on").Want(0, woken, "")
 	h.sim.Set(to{"power": "on", "errors": to{"ssap://audio/setVolume": postWakeRefusal}})
-	p := h.with("LGTV_DEBUG=1").start("vol", "35")
+	p := h.with("RIMOKON_LG_DEBUG=1").start("vol", "35")
 	h.Until("the refusal before retry", func() bool { return strings.Contains(p.Err(), "audio isn't ready yet") || p.Ended() })
 	h.ConfigTOML("default='living'\n" + tvSettings("living", "lg", h.host, "mac='"+mac+"'") + tvCaps)
 	h.sim.Set(to{"errors": to{}})
@@ -131,9 +131,9 @@ func TestVolumePolicyLGPreservesMuteSupersession(t *testing.T) {
 	h.withMAC()
 	h.appendConfig(tvCaps)
 	h.sim.Set(to{"power": "off", "muted": true})
-	h.with(noWOL).Beam("on").Want(0, woken, "")
+	h.with(noWOL).Rimokon("on").Want(0, woken, "")
 	h.sim.Set(to{"power": "on", "errors": to{"ssap://audio/setMute": postWakeRefusal}})
-	older := h.with("LGTV_DEBUG=1").start("unmute")
+	older := h.with("RIMOKON_LG_DEBUG=1").start("unmute")
 	h.Until("unmute refused before retry", func() bool { return strings.Contains(older.Err(), "audio isn't ready yet") || older.Ended() })
 	before := h.asked()
 	newer := h.start("mute")
@@ -156,7 +156,7 @@ func TestVolumePolicyLGPreservesMuteSupersession(t *testing.T) {
 // largest sequence (including reservations) witnesses that the later
 // command reached the policy gate while the safe mute was retrying.
 func (h *home) muteSequence() int64 {
-	path := h.Path("state/beam/lg-" + h.host + ".want")
+	path := h.Path("state/rimokon/lg-" + h.host + ".want")
 	data, _ := os.ReadFile(path)
 	fields := strings.Fields(string(data))
 	var n int64
@@ -182,9 +182,9 @@ func TestVolumePolicyLGDeniedActionCannotCancelSafeMute(t *testing.T) {
 			h.withMAC()
 			h.appendConfig(tvCaps)
 			h.sim.Set(to{"power": "off", "muted": tc.muted, "volume": 40})
-			h.with(noWOL).Beam("on").Want(0, woken, "")
+			h.with(noWOL).Rimokon("on").Want(0, woken, "")
 			h.sim.Set(to{"power": "on", "errors": to{"ssap://audio/setMute": postWakeRefusal}})
-			older := h.with("LGTV_DEBUG=1").start("mute")
+			older := h.with("RIMOKON_LG_DEBUG=1").start("mute")
 			h.Until("mute refused before retry", func() bool { return strings.Contains(older.Err(), "audio isn't ready yet") || older.Ended() })
 			before := h.muteSequence()
 			newer := h.start(tc.args...)
@@ -206,9 +206,9 @@ func TestVolumePolicyLGAdmitsLaterSafeUnmuteInOrder(t *testing.T) {
 	h.withMAC()
 	h.appendConfig(tvCaps)
 	h.sim.Set(to{"power": "off", "muted": false, "volume": 12})
-	h.with(noWOL).Beam("on").Want(0, woken, "")
+	h.with(noWOL).Rimokon("on").Want(0, woken, "")
 	h.sim.Set(to{"power": "on", "errors": to{"ssap://audio/setMute": postWakeRefusal}})
-	holding := h.with("LGTV_DEBUG=1").start("mute")
+	holding := h.with("RIMOKON_LG_DEBUG=1").start("mute")
 	h.Until("mute refused before retry", func() bool { return strings.Contains(holding.Err(), "audio isn't ready yet") || holding.Ended() })
 	before := h.muteSequence()
 	unmute := h.start("unmute")
@@ -223,7 +223,7 @@ func TestVolumePolicyLGAdmitsLaterSafeUnmuteInOrder(t *testing.T) {
 
 func (h *home) policyLockPath() string {
 	target := device.AudioTarget{Output: "tv", Info: device.Info{Kind: "lg", Host: h.host}}
-	return h.Path("state/beam", target.PolicyLockNames(h.t.Context())[0])
+	return h.Path("state/rimokon", target.PolicyLockNames(h.t.Context())[0])
 }
 
 func TestVolumePolicyLGLockUnavailable(t *testing.T) {
@@ -279,9 +279,9 @@ timezone="UTC"
 quiet_hours=[{from=%q,to=%q,max=25}]
 `, from.Format("15:04"), from.Add(time.Hour).Format("15:04")))
 	h.sim.Set(to{"volume": 40, "muted": true})
-	path := h.Path("state/beam/lg-" + h.host + ".want.seq")
-	h.File("state/beam/lg-"+h.host+".want.seq", "broken", 0600)
-	h.Beam("unmute").Want(0, "", "")
+	path := h.Path("state/rimokon/lg-" + h.host + ".want.seq")
+	h.File("state/rimokon/lg-"+h.host+".want.seq", "broken", 0600)
+	h.Rimokon("unmute").Want(0, "", "")
 	h.wantVolume(40, false)
 	data, err := os.ReadFile(path)
 	if n, parseErr := strconv.ParseInt(strings.TrimSpace(string(data)), 10, 64); err != nil || parseErr != nil || n <= 0 {
@@ -309,7 +309,7 @@ func TestVolumePolicyLGIntentLockUnavailable(t *testing.T) {
 			h := newTV(t)
 			h.appendConfig(tvCaps)
 			h.sim.Set(to{"volume": 12, "muted": tc.muted})
-			path := h.Path("state/beam/lg-" + h.host + ".want")
+			path := h.Path("state/rimokon/lg-" + h.host + ".want")
 			if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 				t.Fatal(err)
 			}
@@ -333,7 +333,7 @@ func TestVolumePolicyLGIntentLockLostBeforeUnmute(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig(tvCaps)
 	h.sim.Set(to{"volume": 12, "muted": true})
-	path := h.Path("state/beam/lg-" + h.host)
+	path := h.Path("state/rimokon/lg-" + h.host)
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -367,11 +367,11 @@ func TestVolumePolicyLGIntentLockLostDuringRetry(t *testing.T) {
 	h.withMAC()
 	h.appendConfig(tvCaps)
 	h.sim.Set(to{"power": "off", "volume": 12, "muted": true})
-	h.with(noWOL).Beam("on").Want(0, woken, "")
+	h.with(noWOL).Rimokon("on").Want(0, woken, "")
 	h.sim.Set(to{"power": "on", "errors": to{"ssap://audio/setMute": postWakeRefusal}})
-	p := h.with("LGTV_DEBUG=1").start("unmute")
+	p := h.with("RIMOKON_LG_DEBUG=1").start("unmute")
 	h.Until("first unmute refusal", func() bool { return strings.Contains(p.Err(), "audio isn't ready yet") || p.Ended() })
-	path := h.Path("state/beam/lg-" + h.host + ".want")
+	path := h.Path("state/rimokon/lg-" + h.host + ".want")
 	intent, err := os.OpenFile(path, os.O_RDWR, 0600)
 	if err != nil {
 		t.Fatal(err)
@@ -394,8 +394,8 @@ func TestVolumePolicyLGNonregularLockPaths(t *testing.T) {
 		policyLock bool
 	}{
 		{"shared policy lock", func(h *home) string { return h.policyLockPath() }, true},
-		{"mute intent", func(h *home) string { return h.Path("state/beam/lg-" + h.host + ".want") }, false},
-		{"mute sequence", func(h *home) string { return h.Path("state/beam/lg-" + h.host + ".want.seq") }, false},
+		{"mute intent", func(h *home) string { return h.Path("state/rimokon/lg-" + h.host + ".want") }, false},
+		{"mute sequence", func(h *home) string { return h.Path("state/rimokon/lg-" + h.host + ".want.seq") }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newTV(t)
@@ -459,7 +459,7 @@ func TestVolumePolicyLGLaterMuteSettlesDespiteContention(t *testing.T) {
 			older := h.startAsked("unmute")
 			h.signal(older, "older unmute", syscall.SIGSTOP)
 			newer := h.startAsked("mute")
-			path := h.Path("state/beam/lg-" + h.host + ".want")
+			path := h.Path("state/rimokon/lg-" + h.host + ".want")
 			intent, err := os.OpenFile(path, os.O_RDWR, 0600)
 			if err != nil {
 				t.Fatal(err)
@@ -495,7 +495,7 @@ func TestVolumePolicyLGLaterMuteSettlesDespiteContention(t *testing.T) {
 			if err != nil || tc.unwritableMarker && !info.IsDir() || !tc.unwritableMarker && !info.Mode().IsRegular() {
 				t.Fatalf("completion marker: %v %v", info, err)
 			}
-			h.Beam("unmute").Want(0, "", "")
+			h.Rimokon("unmute").Want(0, "", "")
 			h.wantMuted(false)
 			info, err = os.Lstat(marker)
 			if tc.unwritableMarker {
@@ -531,7 +531,7 @@ func TestVolumePolicyLGLaterKilledUnmuteDoesNotCancelMute(t *testing.T) {
 
 func TestVolumePolicyLGPipeKeepsLastGoodSettings(t *testing.T) {
 	const invalid = "[volume_limits\nsecret = 'fixture-private-value'"
-	const warning = "beam: pipe: config.toml could not be read; using last valid volume settings\n"
+	const warning = "rimokon: pipe: config.toml could not be read; using last valid volume settings\n"
 	for _, limited := range []bool{false, true} {
 		t.Run(fmt.Sprint("limited=", limited), func(t *testing.T) {
 			h := newTV(t)
@@ -551,7 +551,7 @@ func TestVolumePolicyLGPipeKeepsLastGoodSettings(t *testing.T) {
 			wantErr := warning
 			if limited {
 				h.wantVolume(25, false)
-				wantErr += "beam: pipe: key: volume limit is 25 right now\n"
+				wantErr += "rimokon: pipe: key: volume limit is 25 right now\n"
 				if !strings.Contains(p.Err(), "volume limit is 25 right now") {
 					t.Errorf("missing prior cap refusal: %s", p.Err())
 				}
@@ -576,11 +576,11 @@ func TestVolumePolicyLGPipeKeepsLastGoodSettings(t *testing.T) {
 			if p.Ended() || !strings.Contains(p.Err(), "volume limit is 10 right now") {
 				t.Fatalf("new cap not applied: %s", p.Err())
 			}
-			wantErr += "beam: pipe: key: volume limit is 10 right now\n"
+			wantErr += "rimokon: pipe: key: volume limit is 10 right now\n"
 			h.ConfigTOML(invalid)
 			p.send("key VOLUMEUP", "key HOME")
 			h.Until("pipe keeps the new rule during a second invalid edit", func() bool { return slices.Contains(h.state().Keys, "HOME") || p.Ended() })
-			wantErr += warning + "beam: pipe: key: volume limit is 10 right now\n"
+			wantErr += warning + "rimokon: pipe: key: volume limit is 10 right now\n"
 			p.CloseInput()
 			if result := p.Wait(); result.Code != 0 || result.Err != wantErr {
 				t.Errorf("pipe exit=%d stderr=%q, want exit=0 stderr=%q", result.Code, result.Err, wantErr)
@@ -600,7 +600,7 @@ func TestVolumePolicyLGPipeKeepsItsLimitWhileTheConfigIsSaved(t *testing.T) {
 			p := h.pipe("tv").opened()
 			h.ConfigTOML("")
 			if how == "missing" {
-				if err := os.Remove(h.Path("config/beam/config.toml")); err != nil {
+				if err := os.Remove(h.Path("config/rimokon/config.toml")); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -608,7 +608,7 @@ func TestVolumePolicyLGPipeKeepsItsLimitWhileTheConfigIsSaved(t *testing.T) {
 			h.Until("the key after it", func() bool { return slices.Contains(h.state().Keys, "LEFT") || p.Ended() })
 			h.wantVolume(25, false)
 			p.CloseInput()
-			const want = "beam: pipe: config.toml could not be read; using last valid volume settings\nbeam: pipe: key: volume limit is 25 right now\n"
+			const want = "rimokon: pipe: config.toml could not be read; using last valid volume settings\nrimokon: pipe: key: volume limit is 25 right now\n"
 			if r := p.Wait(); r.Code != 0 || r.Err != want {
 				t.Errorf("exit %d, stderr %q, want %q", r.Code, r.Err, want)
 			}
@@ -621,7 +621,7 @@ func TestVolumePolicyNoRulesUnmuteWithUnwritableState(t *testing.T) {
 	h.sim.Set(to{"volume": 12, "muted": true})
 	// Keep learned settings readable. Remove the test's ordering files
 	// and forbid creating new ones in its private state directory.
-	path := h.Path("state/beam")
+	path := h.Path("state/rimokon")
 	if err := os.MkdirAll(path, 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -634,7 +634,7 @@ func TestVolumePolicyNoRulesUnmuteWithUnwritableState(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.Chmod(path, 0700)
-	h.Beam("unmute").Want(0, "", "")
+	h.Rimokon("unmute").Want(0, "", "")
 	h.wantVolume(12, false)
 }
 
@@ -644,11 +644,11 @@ func TestVolumePolicyLGDoctorWarnsAboutMisspeltRule(t *testing.T) {
 [volume_limits.tv.livng]
 quiet_hours=[{from="00:00",to="12:00",max=10}]
 `)
-	r := h.Beam("doctor", "--json")
+	r := h.Rimokon("doctor", "--json")
 	if !strings.Contains(r.Out, "[volume_limits.tv.livng] names an unknown TV; this limit is not applied") {
 		t.Errorf("doctor didn't identify the ignored rule: %s", r.Out)
 	}
-	h.Beam("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.wantVolume(12, false)
 }
 
@@ -656,9 +656,9 @@ quiet_hours=[{from="00:00",to="12:00",max=10}]
 func TestVolumePolicyStartupVolumeWithoutATimezone(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig("[volume_limits.tv.living]\napp_startup={netflix=20}")
-	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "")
 	h.wantVolume(20, false)
-	h.Beam("vol", "60").Want(0, "", "")
+	h.Rimokon("vol", "60").Want(0, "", "")
 	h.wantVolume(60, false)
 }
 
@@ -677,7 +677,7 @@ func TestVolumePolicyStartupVolumeIsPutBack(t *testing.T) {
 			h := newTV(t)
 			h.appendConfig(c.caps + "\napp_startup={netflix=20}")
 			h.sim.Set(to{"volume": 40, "errors": to{"ssap://system.launcher/launch": "500 not now"}})
-			r := h.Beam("app", "netflix")
+			r := h.Rimokon("app", "netflix")
 			if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "500 not now") || strings.Contains(r.Err, "the volume is still") != (c.says != "") || !strings.Contains(r.Err, c.says) {
 				t.Errorf("%+v", r)
 			}
@@ -692,7 +692,7 @@ func TestVolumePolicySceneWithoutTheStartupVolume(t *testing.T) {
 	h.appendConfig(tvCaps + "\napp_startup={netflix=20}")
 	h.scene("evening", "app Netflix\nmute\n")
 	h.sim.Set(to{"errors": to{"ssap://audio/setVolume": "401 denied"}})
-	r := h.Home.Beam("evening")
+	r := h.Home.Rimokon("evening")
 	if r.Code != 0 || strings.Count(r.Err, "warning: opened Netflix, but couldn't set its startup volume (20): ") != 1 {
 		t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
@@ -705,7 +705,7 @@ func TestVolumePolicyMoveWithoutTheStartupVolume(t *testing.T) {
 	h, den := twoRooms(t)
 	h.appendConfig("[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.den]\napp_startup={\"12\"=20}")
 	h.sim.Set(to{"app": "netflix"})
-	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `beam: den: warning: opened Netflix, but couldn't set its startup volume \(20\): .*`+"\n")
+	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `rimokon: den: warning: opened Netflix, but couldn't set its startup volume \(20\): .*`+"\n")
 	if st := den.State(); st.App != "12" || len(st.Keys) != 0 {
 		t.Errorf("den shows %q after the keys %v", st.App, st.Keys)
 	}

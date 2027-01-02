@@ -14,7 +14,7 @@ import (
 // The lines that `cast watch` writes, where somebody should read the message, are kept in a file
 // which the Mac app's test reads too (macos/Tests/CastStateTests): the app can't be built here, and
 // a field with another name would only leave its text empty (#903). RIMOKON_GOLDEN=write writes it
-// anew; then change the names in macos/Sources/Beam/CastState.swift as well.
+// anew; then change the names in macos/Sources/Rimokon/CastState.swift as well.
 func TestTheLinesThatTheAppsRead(t *testing.T) {
 	var lines []string
 	say := func(k *table) {

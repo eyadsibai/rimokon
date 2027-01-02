@@ -33,7 +33,7 @@ type mqttTarget struct {
 	plan       schedule.Plan
 	allowed    map[string]bool
 	generation string
-	discovery  string          // BEAM_NO_DISCOVERY, as the service was given it
+	discovery  string          // RIMOKON_NO_DISCOVERY, as the service was given it
 	looked     caster.Playback // the last look's
 	playback   caster.Playback // the one shown, which the buttons are for
 }
@@ -44,7 +44,7 @@ func mqttTargets(p mqtt.Profile) ([]mqtt.Target, error) {
 		owners[e.Kind+"/"+e.Name] = true
 	}
 	targets := make([]mqtt.Target, 0, len(p.Export))
-	discovery := os.Getenv("BEAM_NO_DISCOVERY")
+	discovery := os.Getenv("RIMOKON_NO_DISCOVERY")
 	for _, e := range p.Export {
 		d := &mqttTarget{entry: e, selection: schedule.Selection{Type: e.Kind, Name: e.Name}, allowed: owners, discovery: discovery}
 		if e.Kind == "scene" {
@@ -418,7 +418,7 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 		return err
 	}
 	// The same for every device, so it can change while others are read
-	os.Setenv("BEAM_NO_DISCOVERY", ownDiscovery(d.discovery, settings))
+	os.Setenv("RIMOKON_NO_DISCOVERY", ownDiscovery(d.discovery, settings))
 	var plan schedule.Plan
 	switch key {
 	case "pause_cast", "resume_cast", "stop_cast":

@@ -29,7 +29,7 @@ func TestMedia_PausePlayStop(t *testing.T) {
 		}{{"pause", "PLAYING", "PAUSED"}, {"play", "PAUSED", "PLAYING"}, {"stop", "PLAYING", ""}} {
 			h.reset()
 			h.playing(c.before)
-			h.Beam(slices.Concat(prefix, []string{c.verb})...).Want(0, "", "")
+			h.Rimokon(slices.Concat(prefix, []string{c.verb})...).Want(0, "", "")
 			media := h.state().Media
 			if c.after == "" && media != nil || c.after != "" && (media == nil || media.State != c.after) {
 				t.Errorf("%s: media = %+v; want state %q", c.verb, media, c.after)
@@ -54,8 +54,8 @@ func TestMedia_RefusedByApp(t *testing.T) {
 			h.reset()
 			h.playing(c.before)
 			h.sim.Set(map[string]any{"refuse_media": refusal.reason})
-			h.Beam("tv", c.verb).Want(1, "",
-				fmt.Sprintf("beam: the Cast device's app refused to %s (%s)\n", c.verb, refusal.want))
+			h.Rimokon("tv", c.verb).Want(1, "",
+				fmt.Sprintf("rimokon: the Cast device's app refused to %s (%s)\n", c.verb, refusal.want))
 			if media := h.state().Media; media == nil || media.State != c.before {
 				t.Errorf("refused %s changed media to %+v, want %s", c.verb, media, c.before)
 			}
@@ -66,7 +66,7 @@ func TestMedia_RefusedByApp(t *testing.T) {
 	// Reset clears the scripted refusal and allows the next media command.
 	h.reset()
 	h.playing("PLAYING")
-	h.Beam("tv", "pause").Want(0, "", "")
+	h.Rimokon("tv", "pause").Want(0, "", "")
 	if media := h.state().Media; media == nil || media.State != "PAUSED" {
 		t.Errorf("pause after reset: %+v", media)
 	}
@@ -108,10 +108,10 @@ func TestMedia_CasterRefusedByApp(t *testing.T) {
 func TestMedia_NothingPlaying(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"app": "CC1AD845", "clear": true})
-	h.Beam("stop").Want(0, "", "")
+	h.Rimokon("stop").Want(0, "", "")
 	h.wantTypeCount("media", "STOP", 0)
 	for _, verb := range []string{"play", "pause"} {
-		h.Beam(verb).Want(1, "", "beam: nothing is playing on the Cast device\n")
+		h.Rimokon(verb).Want(1, "", "rimokon: nothing is playing on the Cast device\n")
 		h.wantTypeCount("media", strings.ToUpper(verb), 0)
 	}
 	h.wantTypeCount("receiver", "LAUNCH", 0)
@@ -121,7 +121,7 @@ func TestMedia_Unreachable(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"refuse": true})
 	for _, verb := range []string{"play", "pause", "stop"} {
-		h.Beam(verb).Want(1, "", unreachable)
+		h.Rimokon(verb).Want(1, "", unreachable)
 	}
 }
 
@@ -133,14 +133,14 @@ func TestMedia_IdleDeviceLaunchesNothing(t *testing.T) {
 	}{
 		{"status", textStatus(deviceName, "idle", "30"), "", 0},
 		{"stop", "", "", 0},
-		{"play", "", "beam: nothing is playing on the Cast device\n", 1},
-		{"pause", "", "beam: nothing is playing on the Cast device\n", 1},
+		{"play", "", "rimokon: nothing is playing on the Cast device\n", 1},
+		{"pause", "", "rimokon: nothing is playing on the Cast device\n", 1},
 	} {
 		h.reset()
-		h.Beam(c.verb).Want(c.code, c.out, c.err)
+		h.Rimokon(c.verb).Want(c.code, c.out, c.err)
 		h.wantTypeCount("receiver", "LAUNCH", 0)
 		if app := h.state().App; app != "" {
-			t.Errorf("beam %s: device opened %q", c.verb, app)
+			t.Errorf("rimokon %s: device opened %q", c.verb, app)
 		}
 	}
 }

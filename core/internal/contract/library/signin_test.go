@@ -28,8 +28,8 @@ func machineDeviceID(t *testing.T) string {
 // are held here as in test_jellyfin_with_a_password in the former Python suite.
 func TestJellyfinPasswordSignIn(t *testing.T) {
 	l := newLibraries(t)
-	conf := l.h.Path("config/beam/config.toml")
-	l.beam(l.h.Input(user+"\n"+password+"\n"), "add", "jellyfin", l.jf.URL).Want(0,
+	conf := l.h.Path("config/rimokon/config.toml")
+	l.rimokon(l.h.Input(user+"\n"+password+"\n"), "add", "jellyfin", l.jf.URL).Want(0,
 		"added Home as the library jellyfin (saved in "+conf+"); try: rimokon library recent\n", "")
 	wantConfig := libraryTOML("jellyfin", "jellyfin", l.jf.URL, "u1", "jf-1")
 	if got, err := os.ReadFile(conf); err != nil || string(got) != wantConfig {
@@ -78,7 +78,7 @@ func TestJellyfinPasswordSignIn(t *testing.T) {
 		check.Header.Get("Accept") != "application/json" {
 		t.Error("the check method, destination or headers were wrong")
 	}
-	log, err := os.ReadFile(l.h.Path("state/beam/beam.log"))
+	log, err := os.ReadFile(l.h.Path("state/rimokon/rimokon.log"))
 	if err != nil || !regexp.MustCompile(`(?m) rimokon INFO \[\d+\] library add: exit 0 in `).Match(log) {
 		t.Error("the successful library add did not have its log line")
 	}

@@ -63,11 +63,11 @@ func TestKeysForWhatPlaysAreTold(t *testing.T) {
 	player := listeningPlayer(t)
 	t.Setenv(config.AddressVariable("lg"), "") // (the tests' own seal)
 	settings := config.NewDict()
-	settings.Set("BEAM_TV", "den")
-	settings.Set("BEAM_TV_den", "lg 127.0.0.1")
-	settings.Set("BEAM_TV_hall", "lg 127.0.0.2")
+	settings.Set("RIMOKON_TV", "den")
+	settings.Set("RIMOKON_TV_den", "lg 127.0.0.1")
+	settings.Set("RIMOKON_TV_hall", "lg 127.0.0.2")
 	on := func(tv string) *command {
-		return &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}, tv: tv, kind: "lg", drv: anyKeyDriver{answeringDriver{answering{info: device.Info{Kind: "lg"}}}}}
+		return &command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}, tv: tv, kind: "lg", drv: anyKeyDriver{answeringDriver{answering{info: device.Info{Kind: "lg"}}}}}
 	}
 	inPipe := func(c *command, line string) {
 		presses := keypress.New(func(string) {})
@@ -119,7 +119,7 @@ func TestWhichTVTheMediaKeysAreFor(t *testing.T) {
 		{"hall", "127.0.0.7", "hall", ""},
 	} {
 		t.Setenv(config.CastAddressVariable, c.address)
-		b := &beam{stdout: io.Discard, stderr: io.Discard, wantTV: c.want}
+		b := &rimokon{stdout: io.Discard, stderr: io.Discard, wantTV: c.want}
 		if code := b.mpris(nil); code != 0 || player.TV != c.tv || player.Config != c.settings {
 			t.Errorf("for %q at %q they're told %q and %q (exit %d)", c.want, c.address, player.TV, player.Config, code)
 		}

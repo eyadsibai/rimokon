@@ -59,7 +59,7 @@ func QML() string {
 // serve runs the windows until they're closed. told hears how the start went, once.
 func serve(ctx context.Context, o options, isScene func(string) bool, stderr io.Writer, told func(how string)) int {
 	failed := func(why string) int {
-		fmt.Fprintf(stderr, "%s: the window didn't open: %s\n", naming.Command(), why)
+		fmt.Fprintf(stderr, "%s: the window didn't open: %s\n", naming.New, why)
 		rimokonlog.LogSafe("window", "ERROR", "the window didn't open: "+why, "")
 		told(why)
 		return 1
@@ -98,7 +98,7 @@ func serve(ctx context.Context, o options, isScene func(string) bool, stderr io.
 	r.stop()
 	if ctx.Err() == nil && !r.cmd.ProcessState.Success() {
 		how := r.cmd.ProcessState.String()
-		fmt.Fprintf(stderr, "%s: the window ended by an error (%s); see: rimokon logs\n", naming.Command(), how)
+		fmt.Fprintf(stderr, "%s: the window ended by an error (%s); see: rimokon logs\n", naming.New, how)
 		rimokonlog.LogSafe("window", "ERROR", "the window ended by an error ("+how+")", r.said.last)
 		if o.told && !r.bridge.window.Goodbye() { // in the background nobody reads that, and there's a window less than there was
 			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)

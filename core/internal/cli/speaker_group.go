@@ -77,7 +77,7 @@ func groupMates(cfg device.SpeakerConfig, settings *config.Dict) (mates []device
 
 // speakerGroup is rimokon speaker group, join and leave: who plays along with a speaker, and having it play
 // along with another one, or on its own. Nothing else asks a speaker for its group.
-func (b *beam) speakerGroup(ctx context.Context, args []string, spk *config.Dict) int {
+func (b *rimokon) speakerGroup(ctx context.Context, args []string, spk *config.Dict) int {
 	cfg, has := speakerOf(spk)
 	with, err := groupWith(cfg, args, b.settings)
 	switch {

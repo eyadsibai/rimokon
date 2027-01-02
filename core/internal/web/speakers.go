@@ -19,7 +19,7 @@ var startsAgain = []string{"resume", "toggle", "next", "prev", "jump"}
 // agreed is a yes to one question: never to whatever there may be.
 var agreed = lazy.Pattern(`^[0-9a-f]{12}$`)
 
-func (b *Beam) speakers(body object) (answer, error) {
+func (b *Rimokon) speakers(body object) (answer, error) {
 	url, err := webLink(body["url"])
 	if err != nil {
 		return answer{}, err
@@ -45,7 +45,7 @@ func (b *Beam) speakers(body object) (answer, error) {
 }
 
 // orAsk runs a cast command for speakers. Its answer may be what has to be said yes to first.
-func (b *Beam) orAsk(argv []string, body object, timeout time.Duration, input string) (answer, error) {
+func (b *Rimokon) orAsk(argv []string, body object, timeout time.Duration, input string) (answer, error) {
 	argv = append(slices.Clip(argv), "--json")
 	if yes, given := body["yes"]; given {
 		key, _ := yes.(string)

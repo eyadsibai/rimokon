@@ -25,12 +25,12 @@ var allHelpText = commandlist.Text(helpCatalog)
 
 const devmodeUsage = "usage: rimokon devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]"
 
-func (b *beam) help() int {
+func (b *rimokon) help() int {
 	fmt.Fprint(b.stdout, helpText)
 	return 0
 }
 
-func (b *beam) sceneHelp() int {
+func (b *rimokon) sceneHelp() int {
 	fmt.Fprintln(b.stdout, "rimokon <scene> runs the commands in a saved scene (rimokon scenes lists them).")
 	return 0
 }
@@ -97,7 +97,7 @@ func tvHelpRequested(words []string) bool {
 
 // commandHelp handles explicit help before commands can perform work. Bare help
 // retains the usual TV/speaker selection and logging in run.
-func (b *beam) commandHelp(words []string) (int, bool) {
+func (b *rimokon) commandHelp(words []string) (int, bool) {
 	if len(words) < 2 {
 		return 0, false
 	}
@@ -111,7 +111,7 @@ func (b *beam) commandHelp(words []string) (int, bool) {
 		return 0, false
 	} else if words[1] != "--help" && words[1] != "-h" {
 		// Only commands which already supported a literal "help" argument
-		// accept it here. For example, "beam type help" still types text.
+		// accept it here. For example, "rimokon type help" still types text.
 		if words[1] != "help" || !slices.Contains([]string{"apps", "screen", "headless", "library", "plex", "mpris", "mqtt", "shows"}, topic) {
 			return 0, false
 		}
@@ -170,7 +170,7 @@ func (b *beam) commandHelp(words []string) (int, bool) {
 }
 
 // These commands have a usage line in addition to the explanatory catalog.
-func (b *beam) helpWithUsage(topic string) int {
+func (b *rimokon) helpWithUsage(topic string) int {
 	code := 0
 	switch topic {
 	case "logs":
@@ -199,13 +199,13 @@ func (b *beam) helpWithUsage(topic string) int {
 	return code
 }
 
-func (b *beam) noSuchHelp(topic string) int {
-	fmt.Fprintf(b.stderr, "%s: no such command: %s; rimokon help all lists them\n", naming.Command(), topic)
+func (b *rimokon) noSuchHelp(topic string) int {
+	fmt.Fprintf(b.stderr, "%s: no such command: %s; rimokon help all lists them\n", naming.New, topic)
 	b.logErr = "no such command; rimokon help all lists them"
 	return 2
 }
 
-// Each entry in the full catalog starts with two spaces and "beam ". A topic
+// Each entry in the full catalog starts with two spaces and "rimokon ". A topic
 // selects all its entries and their continuation lines, including shared
 // entries for aliases and paired commands.
 func helpDetails(topic string) string {

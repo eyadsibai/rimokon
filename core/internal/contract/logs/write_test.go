@@ -2,7 +2,7 @@
 
 package logs
 
-// beam log: a line for the log, from the bar or the Mac app.
+// rimokon log: a line for the log, from the bar or the Mac app.
 
 import (
 	"os"
@@ -14,11 +14,11 @@ import (
 
 func TestWrite_ALineFromTheBarOrTheMacApp(t *testing.T) {
 	h := newHome(t)
-	h.input("beam vol: exit 1\n").Beam("log", "plugin", "WARN", "--stdin").Want(0, "", "")
-	h.Beam("log", "mac", "INFO", "started", "in", "2", "s").Want(0, "", "")
-	h.input("no newline at the end").Beam("log", "plugin", "ERROR", "--stdin").Want(0, "", "")
-	h.input("the first line\nand not the second\n").Beam("log", "plugin", "INFO", "--stdin").Want(0, "", "")
-	h.wantWritten("plugin WARN beam vol: exit 1", "mac INFO started in 2 s",
+	h.input("rimokon vol: exit 1\n").Rimokon("log", "plugin", "WARN", "--stdin").Want(0, "", "")
+	h.Rimokon("log", "mac", "INFO", "started", "in", "2", "s").Want(0, "", "")
+	h.input("no newline at the end").Rimokon("log", "plugin", "ERROR", "--stdin").Want(0, "", "")
+	h.input("the first line\nand not the second\n").Rimokon("log", "plugin", "INFO", "--stdin").Want(0, "", "")
+	h.wantWritten("plugin WARN rimokon vol: exit 1", "mac INFO started in 2 s",
 		"plugin ERROR no newline at the end", "plugin INFO the first line")
 	if m := h.mode(log); m != 0o600 {
 		t.Errorf("the log's mode is %o, want 600", m)
@@ -34,8 +34,8 @@ func TestWrite_AnUnwritableLogBreaksNoCommand(t *testing.T) {
 	if err := os.MkdirAll(h.Path(log), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.Home.Beam("frobnicate").Want(2, "", "beam: unknown command or scene 'frobnicate' (rimokon --help, rimokon scenes)\n")
-	h.Home.Beam("tvs").Want(0, "", "beam: no TV is set up yet; run: rimokon setup\n")
+	h.Home.Rimokon("frobnicate").Want(2, "", "rimokon: unknown command or scene 'frobnicate' (rimokon --help, rimokon scenes)\n")
+	h.Home.Rimokon("tvs").Want(0, "", "rimokon: no TV is set up yet; run: rimokon setup\n")
 }
 
 func TestWrite_WhatIsPrivateStaysOut(t *testing.T) {
@@ -53,7 +53,7 @@ func TestWrite_WhatIsPrivateStaysOut(t *testing.T) {
 	} {
 		t.Run(c.said[:min(len(c.said), 30)], func(t *testing.T) {
 			h.remove(log)
-			h.input(c.said+"\n").Beam("log", "plugin", "WARN", "--stdin").Want(0, "", "")
+			h.input(c.said+"\n").Rimokon("log", "plugin", "WARN", "--stdin").Want(0, "", "")
 			h.wantWritten("plugin WARN " + c.kept)
 		})
 	}
@@ -68,7 +68,7 @@ func TestWrite_NestedTokensAndUTF8Locale(t *testing.T) {
 	}
 	for _, c := range cases {
 		h.remove(log)
-		h.input(c.said+"\n").Beam("log", "plugin", "WARN", "--stdin").Want(0, "", "")
+		h.input(c.said+"\n").Rimokon("log", "plugin", "WARN", "--stdin").Want(0, "", "")
 		h.wantWritten("plugin WARN " + c.kept)
 	}
 
@@ -81,7 +81,7 @@ func TestWrite_NestedTokensAndUTF8Locale(t *testing.T) {
 	utf8Home := h.with("LC_ALL=en_US.UTF-8", "LANG=en_US.UTF-8")
 	for _, c := range cases {
 		h.remove(log)
-		utf8Home.input(c.said+"\n").Beam("log", "plugin", "WARN", "--stdin").Want(0, "", "")
+		utf8Home.input(c.said+"\n").Rimokon("log", "plugin", "WARN", "--stdin").Want(0, "", "")
 		h.wantWritten("plugin WARN " + c.kept)
 	}
 }
@@ -89,7 +89,7 @@ func TestWrite_NestedTokensAndUTF8Locale(t *testing.T) {
 func TestWrite_TheSameLineAgainIsLeftOut(t *testing.T) {
 	h := newHome(t)
 	for _, text := range []string{"the TV went away", "the TV went away", "it's back", "the TV went away"} {
-		h.Beam("log", "plugin", "WARN", text).Want(0, "", "")
+		h.Rimokon("log", "plugin", "WARN", text).Want(0, "", "")
 	}
 	h.wantWritten("plugin WARN the TV went away", "plugin WARN it's back", "plugin WARN the TV went away")
 }
@@ -103,7 +103,7 @@ func TestWrite_AMinuteLaterTheSameLineIsKept(t *testing.T) {
 		t.Run(c.ago.String()+" ago", func(t *testing.T) {
 			at := time.Now().UTC().Add(-c.ago).Format("2006-01-02T15:04:05")
 			h.put([]string{at + ".000+0000 plugin WARN [7] the TV went away\n"})
-			h.Beam("log", "plugin", "WARN", "the TV went away").Want(0, "", "")
+			h.Rimokon("log", "plugin", "WARN", "the TV went away").Want(0, "", "")
 			var want []string
 			for range c.kept {
 				want = append(want, "plugin WARN the TV went away")
@@ -115,12 +115,12 @@ func TestWrite_AMinuteLaterTheSameLineIsKept(t *testing.T) {
 
 func TestWrite_DebugLinesAreKeptOnlyWhenAskedFor(t *testing.T) {
 	h := newHome(t)
-	h.Beam("log", "plugin", "DEBUG", "one").Want(0, "", "")
+	h.Rimokon("log", "plugin", "DEBUG", "one").Want(0, "", "")
 	h.wantWritten()
-	h.with("BEAM_DEBUG=1").Beam("log", "plugin", "DEBUG", "two").Want(0, "", "")
+	h.with("RIMOKON_DEBUG=1").Rimokon("log", "plugin", "DEBUG", "two").Want(0, "", "")
 	h.ConfigTOML("[log]\ndebug = true\n")
-	h.Beam("log", "plugin", "DEBUG", "three").Want(0, "", "")
-	h.with("BEAM_LOG_DEBUG=0").Beam("log", "plugin", "DEBUG", "four").Want(0, "", "") // the environment wins
+	h.Rimokon("log", "plugin", "DEBUG", "three").Want(0, "", "")
+	h.with("RIMOKON_LOG_DEBUG=0").Rimokon("log", "plugin", "DEBUG", "four").Want(0, "", "") // the environment wins
 	h.wantWritten("plugin DEBUG two", "plugin DEBUG three")
 }
 
@@ -129,16 +129,16 @@ func TestWrite_WhatsRefused(t *testing.T) {
 	for _, args := range [][]string{{}, {"plugin"}, {"plugin", "WARN"}, {"Plugin", "WARN", "x"}, {"plugin", "LOUD", "x"},
 		{"plugin", "warn", "x"}, {strings.Repeat("p", 25), "WARN", "x"}, {"plugin", "WARN", "--stdin", "x"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			h.input("y\n").Beam(append([]string{"log"}, args...)...).Want(2, "", logUsage)
+			h.input("y\n").Rimokon(append([]string{"log"}, args...)...).Want(2, "", logUsage)
 		})
 	}
-	h.input("").Beam("log", "plugin", "WARN", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
+	h.input("").Rimokon("log", "plugin", "WARN", "--stdin").Want(1, "", "rimokon: nothing came on stdin\n")
 }
 
 func TestWrite_AFullLogMovesAsideAndOneIsKept(t *testing.T) {
 	h := newHome(t)
 	h.put([]string{entry(1, "", "", "")}, entry(0, "", "", ""))
-	h.with("BEAM_LOG_MAX=10").Beam("log", "plugin", "WARN", "after").Want(0, "", "")
+	h.with("RIMOKON_LOG_MAX=10").Rimokon("log", "plugin", "WARN", "after").Want(0, "", "")
 	h.wantWritten("plugin WARN after")
 	if got := h.read(older); got != entry(1, "", "", "") {
 		t.Errorf("rimokon.log.1 is %q, want the log before", got)

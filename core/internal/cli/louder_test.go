@@ -28,7 +28,7 @@ func TestWaitingPressesArentMuchLouder(t *testing.T) {
 		times, want int
 	}{{"up", 0, 1}, {"up", 3, 3}, {"up", 10, 10}, {"up", 50, 10}, {"down", 50, -50}} {
 		tv := &steps{}
-		cmd := &command{beam: &beam{times: c.times, stdout: io.Discard, stderr: io.Discard}}
+		cmd := &command{rimokon: &rimokon{times: c.times, stdout: io.Discard, stderr: io.Discard}}
 		by := 1
 		if c.arg == "down" {
 			by = -1
@@ -47,8 +47,8 @@ func TestWaitingPressesArentMuchLouder(t *testing.T) {
 		{"0x1", "up", "SetRelativeVolume 5"}, {"0x2", "up", "SetRelativeVolume 10"}, {"0x9", "up", "SetRelativeVolume 10"},
 		{"0x9", "down", "SetRelativeVolume -45"},
 	} {
-		t.Setenv("BEAM_PRESS", c.press)
-		code, _, errs, _ := runBeam(t, "-s", "arc", "vol", c.arg)
+		t.Setenv("RIMOKON_PRESS", c.press)
+		code, _, errs, _ := runRimokon(t, "-s", "arc", "vol", c.arg)
 		if sent := strings.Join(f.take(), ","); code != 0 || sent != c.want {
 			t.Errorf("%s %s: exit %d %q, sent %q", c.press, c.arg, code, errs, sent)
 		}

@@ -32,24 +32,24 @@ import (
 const deadProxy = "http://127.0.0.1:9"
 
 type runner struct {
-	root, beam   string
-	env          map[string]string
-	procs        *processSet
-	watcher      *contract.ScratchWatchdog
-	selection    acceptance.Selection
-	savedTV      *acceptance.SavedTV
-	savedSpeaker *acceptance.SpeakerState
-	speakerLink  string
-	castPortFree bool
-	strict       bool
-	intent       Intent
+	root, rimokon string
+	env           map[string]string
+	procs         *processSet
+	watcher       *contract.ScratchWatchdog
+	selection     acceptance.Selection
+	savedTV       *acceptance.SavedTV
+	savedSpeaker  *acceptance.SpeakerState
+	speakerLink   string
+	castPortFree  bool
+	strict        bool
+	intent        Intent
 	// withholdMAC is a generic run without wake permission: its scratch
 	// profile has no MAC, and savedMAC is the one the real profile had.
 	withholdMAC bool
 	savedMAC    string
 	// hostDefaulted: RIMOKON_E2E_HOST was unset, so this is the first saved LG.
 	hostDefaulted bool
-	// castQuit stands in for beam cast quit after each journey; the tests
+	// castQuit stands in for rimokon cast quit after each journey; the tests
 	// make it fail.
 	castQuit func(context.Context) error
 	// identityRefused is errDifferentMAC once seen: no TV command after it.
@@ -88,15 +88,15 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			r = nil
 		}
 	}()
-	r.beam = filepath.Join(root, "install", "bin", "rimokon")
-	if err = installBeam(artifact, r.beam); err != nil {
+	r.rimokon = filepath.Join(root, "install", "bin", "rimokon")
+	if err = installRimokon(artifact, r.rimokon); err != nil {
 		return r, err
 	}
 	tools := filepath.Join(root, "tools")
 	if err = installTools(tools); err != nil {
 		return r, err
 	}
-	// beam peek's viewer is this executable's stand-in, which shows
+	// rimokon peek's viewer is this executable's stand-in, which shows
 	// nothing; peek itself takes screenshots, so only with their opt-in.
 	if intent.optional.screenshot {
 		self, err := os.Executable()
@@ -107,13 +107,13 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			return r, err
 		}
 	}
-	r.env, err = scratchEnv(root, filepath.Dir(r.beam)+string(os.PathListSeparator)+tools)
+	r.env, err = scratchEnv(root, filepath.Dir(r.rimokon)+string(os.PathListSeparator)+tools)
 	if err != nil {
 		return r, err
 	}
 	// The logs of a journey that fails are printed: they're to have what the TV answered to Play (#770).
 	r.env["RIMOKON_CAST_DEBUG"] = "1"
-	// Parse a scratch copy with the actual staged Beam's config-only
+	// Parse a scratch copy with the actual staged Rimokon's config-only
 	// commands. The root watchdog covers even the nested scratch profile.
 	profiles, err := acceptance.ReadProfileFiles(root, filepath.Join(sources.ConfigDir, "config.toml"), sources.LearnedFile,
 		func(path string) error {
@@ -122,11 +122,11 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			}
 			return nil
 		}, func(path string) (acceptance.Profiles, error) {
-			env, err := scratchEnv(path, filepath.Dir(r.beam))
+			env, err := scratchEnv(path, filepath.Dir(r.rimokon))
 			if err != nil {
 				return acceptance.Profiles{}, err
 			}
-			return r.readProfiles(ctx, r.beam, env)
+			return r.readProfiles(ctx, r.rimokon, env)
 		})
 	if err != nil {
 		return r, err
@@ -170,9 +170,9 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 	}
 	if r.selection.Speaker == nil {
 		if intent.wake && (!intent.generic || r.selection.TV.MAC != "") {
-			if _, _, err = acceptance.WakeCommand([]string{r.beam, "on"}, r.env, r.selection.TV,
-				func(beam string, env map[string]string) (acceptance.Profiles, error) {
-					return r.readProfiles(ctx, beam, env)
+			if _, _, err = acceptance.WakeCommand([]string{r.rimokon, "on"}, r.env, r.selection.TV,
+				func(rimokon string, env map[string]string) (acceptance.Profiles, error) {
+					return r.readProfiles(ctx, rimokon, env)
 				}); err != nil {
 				return r, err
 			}
@@ -192,22 +192,22 @@ func openArtifact(path string) (*os.File, error) {
 	// O_NONBLOCK avoids hanging on a FIFO offered as the executable.
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
-		return nil, fmt.Errorf("staged Beam: %w", err)
+		return nil, fmt.Errorf("staged Rimokon: %w", err)
 	}
 	stat, err := f.Stat()
 	if err != nil || !stat.Mode().IsRegular() || stat.Mode().Perm()&0o111 == 0 {
 		f.Close()
-		return nil, errors.New("RIMOKON_E2E_BEAM must be an executable file")
+		return nil, errors.New("RIMOKON_E2E_BIN must be an executable file")
 	}
 	var header [4]byte
 	if n, err := f.ReadAt(header[:], 0); n != len(header) || err != nil || !nativeHeader(header[:]) {
 		f.Close()
-		return nil, errors.New("RIMOKON_E2E_BEAM must be the actual Go executable, not a wrapper")
+		return nil, errors.New("RIMOKON_E2E_BIN must be the actual Go executable, not a wrapper")
 	}
 	info, err := buildinfo.Read(f)
 	if err != nil || info.Path != "github.com/eyadsibai/rimokon/core/cmd/rimokon" {
 		f.Close()
-		return nil, errors.New("RIMOKON_E2E_BEAM must contain the standalone Beam Go command")
+		return nil, errors.New("RIMOKON_E2E_BIN must contain the standalone Rimokon Go command")
 	}
 	return f, nil
 }
@@ -225,7 +225,7 @@ func nativeHeader(b []byte) bool {
 	return false
 }
 
-func installBeam(source *os.File, dest string) error {
+func installRimokon(source *os.File, dest string) error {
 	dir := filepath.Dir(dest)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -298,7 +298,7 @@ func scratchEnv(root, path string) (map[string]string, error) {
 	return env, nil
 }
 
-func (r *runner) readProfiles(ctx context.Context, beam string, env map[string]string) (acceptance.Profiles, error) {
+func (r *runner) readProfiles(ctx context.Context, rimokon string, env map[string]string) (acceptance.Profiles, error) {
 	safe := maps.Clone(env)
 	safe["RIMOKON_NO_DISCOVERY"] = "1"
 	safe["NO_PROXY"], safe["no_proxy"] = "", ""
@@ -310,10 +310,10 @@ func (r *runner) readProfiles(ctx context.Context, beam string, env map[string]s
 		command string
 		dest    *map[string]acceptance.Profile
 	}{{"tvs", &profiles.TVs}, {"speakers", &profiles.Speakers}} {
-		argv := []string{beam, entry.command, "--json"}
-		if beam == "" {
+		argv := []string{rimokon, entry.command, "--json"}
+		if rimokon == "" {
 			// An artifact-free dry-run uses the config-only child of this
-			// test executable, never a Beam or other program from PATH.
+			// test executable, never a Rimokon or other program from PATH.
 			self, err := os.Executable()
 			if err != nil {
 				return acceptance.Profiles{}, err
@@ -337,11 +337,11 @@ func (r *runner) readProfiles(ctx context.Context, beam string, env map[string]s
 			return acceptance.Profiles{}, err
 		}
 		if res.Code != 0 {
-			return acceptance.Profiles{}, fmt.Errorf("beam %s --json failed with exit %d", entry.command, res.Code)
+			return acceptance.Profiles{}, fmt.Errorf("rimokon %s --json failed with exit %d", entry.command, res.Code)
 		}
 		var rows []acceptance.Profile
 		if err = json.Unmarshal([]byte(res.Out), &rows); err != nil {
-			return acceptance.Profiles{}, fmt.Errorf("beam %s --json did not return profiles", entry.command)
+			return acceptance.Profiles{}, fmt.Errorf("rimokon %s --json did not return profiles", entry.command)
 		}
 		byName := map[string]acceptance.Profile{}
 		for _, row := range rows {
@@ -368,7 +368,7 @@ func (r *runner) verifySelection(ctx context.Context, env map[string]string) err
 	if env["RIMOKON_NO_DISCOVERY"] != "1" {
 		return errors.New("the real LG runner must keep discovery disabled")
 	}
-	profiles, err := r.readProfiles(ctx, r.beam, env)
+	profiles, err := r.readProfiles(ctx, r.rimokon, env)
 	if err != nil {
 		return err
 	}
@@ -395,7 +395,7 @@ func (r *runner) verifySelection(ctx context.Context, env map[string]string) err
 }
 
 // withholdLearnedMAC keeps a generic run without wake permission free of a
-// MAC. After each connection Beam saves the MAC it finds in this computer's
+// MAC. After each connection Rimokon saves the MAC it finds in this computer's
 // neighbour table for the TV's address into the profile it used, here the
 // scratch one. When that is the only change, write the profile without it
 // again and read it back. A MAC that isn't the saved one means another
@@ -412,10 +412,10 @@ func (r *runner) withholdLearnedMAC(ctx context.Context, env map[string]string, 
 	if err := r.writeSpeakerLink(r.speakerLink); err != nil {
 		return profiles, err
 	}
-	return r.readProfiles(ctx, r.beam, env)
+	return r.readProfiles(ctx, r.rimokon, env)
 }
 
-// learnedMAC: whether Beam saved a MAC into the scratch profile of a
+// learnedMAC: whether Rimokon saved a MAC into the scratch profile of a
 // generic run without wake permission, and whether it is another one.
 func (r *runner) learnedMAC(profiles acceptance.Profiles) (learned, other bool) {
 	tv := r.selection.TV
@@ -434,9 +434,9 @@ func (r *runner) refuseLearnedMAC(ctx context.Context) error {
 	if r.identityRefused != nil || !r.withholdMAC || r.savedMAC == "" {
 		return r.identityRefused
 	}
-	profiles, err := r.readProfiles(ctx, r.beam, r.env)
+	profiles, err := r.readProfiles(ctx, r.rimokon, r.env)
 	if err != nil {
-		return fmt.Errorf("reading the scratch profile for a MAC Beam learned: %w", err)
+		return fmt.Errorf("reading the scratch profile for a MAC Rimokon learned: %w", err)
 	}
 	if _, other := r.learnedMAC(profiles); other {
 		r.identityRefused = errDifferentMAC
@@ -468,7 +468,7 @@ func (r *runner) start(ctx context.Context, args []string, overrides map[string]
 		// address (start.go's halt), as it was already driving it. Left
 		// running, the caster would go on driving that device after the
 		// run, and on a Mac nothing would stop it.
-		return r.procs.start(ctx, []string{r.beam, "cast", "quit"}, environment(r.env), streams)
+		return r.procs.start(ctx, []string{r.rimokon, "cast", "quit"}, environment(r.env), streams)
 	}
 	if !allowedArgs(r, args) {
 		return nil, fmt.Errorf("command outside the directed LG journey allowlist: %s", commandLabel(args))
@@ -481,15 +481,15 @@ func (r *runner) start(ctx context.Context, args []string, overrides map[string]
 		}
 		env[name] = value
 	}
-	argv := append([]string{r.beam}, args...)
+	argv := append([]string{r.rimokon}, args...)
 	if slices.Equal(args, []string{"on"}) || slices.Equal(args, []string{"tv", "on"}) {
 		if _, err := r.privateProfilePath(false); err != nil {
 			return nil, err
 		}
 		var err error
 		argv, env, err = acceptance.WakeCommand(argv, env, r.selection.TV,
-			func(beam string, env map[string]string) (acceptance.Profiles, error) {
-				return r.readProfiles(ctx, beam, env)
+			func(rimokon string, env map[string]string) (acceptance.Profiles, error) {
+				return r.readProfiles(ctx, rimokon, env)
 			})
 		if err != nil {
 			return nil, err
@@ -532,7 +532,7 @@ func commandLabel(args []string) string {
 	}
 }
 
-func (r *runner) beamResult(ctx context.Context, limit time.Duration, env map[string]string, args ...string) (Result, error) {
+func (r *runner) rimokonResult(ctx context.Context, limit time.Duration, env map[string]string, args ...string) (Result, error) {
 	deadline, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	p, err := r.start(deadline, args, env, childIO{})
@@ -549,7 +549,7 @@ func (r *runner) beamResult(ctx context.Context, limit time.Duration, env map[st
 // outOfTime names the command, when err is that its limit was up (ctx goes on).
 func outOfTime(ctx context.Context, args []string, limit time.Duration, err error) error {
 	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
-		return fmt.Errorf("beam %s hadn't ended after %v: %w", commandLabel(args), limit, err)
+		return fmt.Errorf("rimokon %s hadn't ended after %v: %w", commandLabel(args), limit, err)
 	}
 	return err
 }
@@ -559,12 +559,12 @@ func (r *runner) ok(ctx context.Context, args ...string) (Result, error) {
 }
 
 func (r *runner) okWithin(ctx context.Context, limit time.Duration, args ...string) (Result, error) {
-	result, err := r.beamResult(ctx, limit, nil, args...)
+	result, err := r.rimokonResult(ctx, limit, nil, args...)
 	if err != nil {
 		return result, err
 	}
 	if result.Code != 0 {
-		return result, fmt.Errorf("beam %s exited %d: %s", commandLabel(args), result.Code, r.diagnostic(result))
+		return result, fmt.Errorf("rimokon %s exited %d: %s", commandLabel(args), result.Code, r.diagnostic(result))
 	}
 	return result, nil
 }
@@ -602,11 +602,11 @@ func decodeStatus(text, selected string) (statusSnapshot, error) {
 		} `json:"tv"`
 	}
 	if err := json.Unmarshal([]byte(text), &response); err != nil {
-		return statusSnapshot{}, errors.New("beam status --json did not return a TV")
+		return statusSnapshot{}, errors.New("rimokon status --json did not return a TV")
 	}
 	tv := response.TV
 	if tv == nil || tv.ID != selected || tv.Backend != "lg" || tv.Reachable == nil || tv.Power == nil || tv.On == nil {
-		return statusSnapshot{}, errors.New("beam status --json did not identify the selected LG and its power")
+		return statusSnapshot{}, errors.New("rimokon status --json did not identify the selected LG and its power")
 	}
 	power := *tv.Power
 	var on bool
@@ -634,7 +634,7 @@ func decodeStatus(text, selected string) (statusSnapshot, error) {
 	if (on && !*tv.Reachable) || on != *tv.On {
 		return statusSnapshot{}, errors.New("the selected LG's reachability and power disagree")
 	}
-	// An LG in Active Standby has no app on screen, which beam status says
+	// An LG in Active Standby has no app on screen, which rimokon status says
 	// as "?" (#628). Off, that's no app; on, it still can't be put back.
 	if !on && tv.App == "?" {
 		tv.App = ""
@@ -714,7 +714,7 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	defer os.RemoveAll(root)
-	env, err := scratchEnv(root, filepath.Dir(r.beam))
+	env, err := scratchEnv(root, filepath.Dir(r.rimokon))
 	if err != nil {
 		return "", err
 	}
@@ -735,7 +735,7 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 	if err := config.WritePrivate(filepath.Join(dir, "config.toml"), []byte(text)); err != nil {
 		return "", err
 	}
-	profiles, err := r.readProfiles(ctx, r.beam, env)
+	profiles, err := r.readProfiles(ctx, r.rimokon, env)
 	if err != nil {
 		return "", err
 	}
@@ -745,7 +745,7 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 	}
 	deadline, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	argv := append([]string{r.beam, "-s", speaker.Name, "sonos"}, args...)
+	argv := append([]string{r.rimokon, "-s", speaker.Name, "sonos"}, args...)
 	p, err := r.procs.start(deadline, argv, environment(env), childIO{})
 	if err != nil {
 		return "", err

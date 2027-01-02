@@ -51,7 +51,7 @@ func tvModeMessage(o op, kind string) string {
 
 // Sound follows the linked speaker unless the command starts with tv.
 // Picture always belongs to the TV, which messages call tv.
-func (b *beam) mode(ctx context.Context, o op, args []string, tv, kind string, spk *config.Dict) int {
+func (b *rimokon) mode(ctx context.Context, o op, args []string, tv, kind string, spk *config.Dict) int {
 	name, json, ok := modeWords(args)
 	if !ok {
 		command := "sound-mode"

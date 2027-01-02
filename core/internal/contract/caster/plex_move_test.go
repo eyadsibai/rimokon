@@ -59,11 +59,11 @@ func newPlexLeaves(t *testing.T, others ...string) (f *plexLeaves, den *lg.Sim) 
 	on.configure(append(rows, tvConfig{"den", "lg", den.Host()})...)
 	f = &plexLeaves{plexCast: on.withPlex(), living: living}
 	for _, name := range []string{"living", "den"} {
-		f.Beam("-t", name, "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+		f.Rimokon("-t", name, "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	}
 	must(t, living.Set(map[string]any{"app": plexOnLG, "clear": true}))
 	f.app = plexsim.StartPlayer(t, plexsim.PlayerOptions{Host: living.Host(), Name: "Big Screen", Account: f.cloud.Viewer, Servers: []*plexsim.Server{f.server}})
-	f.Beam("plex", "bind", "living", f.app.ID()).WantMatch(0, "(?s).*\nTied it to living\\..*", "")
+	f.Rimokon("plex", "bind", "living", f.app.ID()).WantMatch(0, "(?s).*\nTied it to living\\..*", "")
 	f.plays(3723 * time.Second)
 	return f, den
 }
@@ -83,7 +83,7 @@ func TestPlexMoveCasts(t *testing.T) {
 	f, den := newPlexLeaves(t, "bedroom")
 	f.remembers("100", 600, time.Minute)
 	f.server.Watched("100", 1200*time.Second, time.Now().Add(-time.Hour))
-	f.Beam("-t", "=living", "move", "=bedroom").WantMatch(0, "Moving playback from living to bedroom…\n"+
+	f.Rimokon("-t", "=living", "move", "=bedroom").WantMatch(0, "Moving playback from living to bedroom…\n"+
 		`Dune \(2021\) goes on at 1:0\d:\d\d on bedroom\. Rimokon casts it there from its server: Rimokon can't open apps on bedroom\. living is paused\.\n`, "")
 	secs := int(f.told("paused", "pause").Seconds())
 	st := f.until(object{"state": "playing", "tv": "bedroom"})
@@ -93,7 +93,7 @@ func TestPlexMoveCasts(t *testing.T) {
 
 	// An LG has an app of its own, which nobody tied to it
 	f.plays(4000 * time.Second)
-	f.Beam("-t", "=living", "move", "=den", "--off").WantMatch(0, "Moving playback from living to den…\n"+
+	f.Rimokon("-t", "=living", "move", "=den", "--off").WantMatch(0, "Moving playback from living to den…\n"+
 		`Dune \(2021\) goes on at 1:0\d:\d\d on den\. Rimokon casts it there from its server: Rimokon doesn't know the Plex app on den \(rimokon plex bind den\)\. living is off\.\n`, "")
 	secs = int(f.told("paused", "pause").Seconds())
 	mediaEqual(t, f.until(object{"state": "playing", "tv": "den"})["resumed_from"], secs)
@@ -114,7 +114,7 @@ func TestPlexMoveCastFails(t *testing.T) {
 		told []string
 	}{
 		"the TV refuses it": {func(f *plexLeaves) { f.setTV(f.tv, object{"refuse": true}) },
-			`beam: the film couldn't be cast to bedroom: .+; living goes on\n`, []string{"pause", "play"}},
+			`rimokon: the film couldn't be cast to bedroom: .+; living goes on\n`, []string{"pause", "play"}},
 		"the server goes away meanwhile": {func(f *plexLeaves) {
 			f.app.PausesLate(2 * time.Second)
 			go func() {
@@ -123,13 +123,13 @@ func TestPlexMoveCastFails(t *testing.T) {
 				}
 				f.server.Close()
 			}()
-		}, `rimokon: Home doesn't answer, .+\nbeam: the film didn't start on bedroom; living goes on\n`, []string{"pause", "play"}},
-		"the TV is off": {func(f *plexLeaves) { must(f.t, f.tv.Close()) }, `beam: bedroom: .+\n`, nil},
+		}, `rimokon: Home doesn't answer, .+\nrimokon: the film didn't start on bedroom; living goes on\n`, []string{"pause", "play"}},
+		"the TV is off": {func(f *plexLeaves) { must(f.t, f.tv.Close()) }, `rimokon: bedroom: .+\n`, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			f, _ := newPlexLeaves(t, "bedroom")
 			c.how(f)
-			f.Beam("-t", "=living", "move", "=bedroom", "--off").WantMatch(1, moving, c.want)
+			f.Rimokon("-t", "=living", "move", "=bedroom", "--off").WantMatch(1, moving, c.want)
 			f.told("playing", c.told...)
 			if got := f.living.State().Power; got != "Active" {
 				t.Errorf("living is %s", got)
@@ -148,7 +148,7 @@ func TestPlexMoveCastStopped(t *testing.T) {
 	run := f.Start("-t", "=living", "move", "=bedroom")
 	f.Until("the TV loads the film", func() bool { return f.tv.State().URI != "" })
 	run.CtrlC()
-	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "beam: stopped; living goes on\n")
+	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "rimokon: stopped; living goes on\n")
 	f.told("playing", "pause", "play")
 	f.until(object{"state": "stopped"})
 }
@@ -166,7 +166,7 @@ func TestPlexMoveCastStoppedWhileAsked(t *testing.T) {
 	run := f.Start("-t", "=living", "move", "=bedroom")
 	f.Until("the service has the film", func() bool { return slices.Contains(f.asked(), "play") })
 	run.CtrlC()
-	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "beam: stopped; living goes on\n")
+	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "rimokon: stopped; living goes on\n")
 	f.told("playing", "pause", "play")
 	if got := f.asked(); got[len(got)-1] != "stop" {
 		t.Errorf("the service was asked %q, and has the film on", got)
@@ -186,7 +186,7 @@ func TestPlexMoveWhileCasting(t *testing.T) {
 	f.ConfigTOML(string(settings) + fmt.Sprintf("[speaker.bath]\nkind = 'sonos'\nhost = '%s'\n", bath.Host()))
 	stays := func(casts string) {
 		t.Helper()
-		f.Beam("-t", "=living", "move", "=bedroom").Want(1, "Moving playback from living to bedroom…\n", "beam: Rimokon can't open apps on bedroom. "+
+		f.Rimokon("-t", "=living", "move", "=bedroom").Want(1, "Moving playback from living to bedroom…\n", "rimokon: Rimokon can't open apps on bedroom. "+
 			"Rimokon would cast the film to bedroom, but it casts "+casts+" now; stop that first\n")
 		f.told("playing")
 	}
@@ -195,9 +195,9 @@ func TestPlexMoveWhileCasting(t *testing.T) {
 		tv    any
 		casts string
 	}{
-		{[]string{"BEAM_TV=kitchen"}, "kitchen", "to kitchen"},
+		{[]string{"RIMOKON_TV=kitchen"}, "kitchen", "to kitchen"},
 		// A cast that began when no TV was set up knows its own by the address alone
-		{[]string{"XDG_CONFIG_HOME=" + f.Path("before"), "CAST_HOST=" + kitchen.Host()}, nil, "something else"},
+		{[]string{"XDG_CONFIG_HOME=" + f.Path("before"), "RIMOKON_CAST_HOST=" + kitchen.Host()}, nil, "something else"},
 	} {
 		f.With(c.to...).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
 		mediaEqual(t, f.until(object{"state": "playing"})["tv"], c.tv)
@@ -208,7 +208,7 @@ func TestPlexMoveWhileCasting(t *testing.T) {
 		}
 	}
 
-	f.Beam("cast", "--speakers", "bath", "--yes", f.video("song.mp3", nil, musicProbe("mp3", "mp3"))).Did("", "")
+	f.Rimokon("cast", "--speakers", "bath", "--yes", f.video("song.mp3", nil, musicProbe("mp3", "mp3"))).Did("", "")
 	f.until(object{"state": "playing", "title": "song.mp3"})
 	stays("to bath")
 	if got := bath.State().Playback; got != "PLAYING" {

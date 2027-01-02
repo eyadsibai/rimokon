@@ -14,18 +14,18 @@ import (
 )
 
 // An LG may hold Play while its player opens, then answer 500 and play anyway: the cast goes on, with
-// one load and one Play. With CAST_DEBUG=1 the caster's log has the answer and how long it took, with
+// one load and one Play. With RIMOKON_CAST_DEBUG=1 the caster's log has the answer and how long it took, with
 // no address (#770).
 func TestTheAnswerToPlayIsLogged(t *testing.T) {
 	for _, debug := range []bool{true, false} {
-		t.Run(map[bool]string{true: "CAST_DEBUG=1", false: "without it"}[debug], func(t *testing.T) {
+		t.Run(map[bool]string{true: "RIMOKON_CAST_DEBUG=1", false: "without it"}[debug], func(t *testing.T) {
 			atOnce(t)
 			f := bareFixture(t)
 			sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: lg.Load{Held: 3 * time.Second}})
 			must(t, err)
 			t.Cleanup(func() { must(t, sim.Close()) })
 			if debug {
-				f.Home = f.With("CAST_DEBUG=1")
+				f.Home = f.With("RIMOKON_CAST_DEBUG=1")
 			}
 			f.configure(tvConfig{"living", "lg", sim.Host()})
 			t.Cleanup(f.end)
@@ -35,7 +35,7 @@ func TestTheAnswerToPlayIsLogged(t *testing.T) {
 			said := regexp.MustCompile(`(?m) Play: .*$`).FindAllString(log, -1)
 			if !debug {
 				if len(said) != 0 {
-					t.Errorf("logged without CAST_DEBUG: %q", said)
+					t.Errorf("logged without RIMOKON_CAST_DEBUG: %q", said)
 				}
 			} else if len(said) != 1 || !regexp.MustCompile(`^ Play: HTTP 500, UPnP error 501 after 3\.\ds$`).MatchString(said[0]) {
 				t.Errorf("the log says %q:\n%s", said, log)

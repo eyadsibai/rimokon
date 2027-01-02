@@ -13,7 +13,7 @@ import (
 // checkoutInstaller intercepts only the private installer before normal CLI
 // dispatch. Its protocol probe can't run scenes or log a command.
 func checkoutInstaller(name string, args []string) (handled bool, code int) {
-	if !naming.IsCommand(name) || !installer.Private(args) {
+	if name != naming.New || !installer.Private(args) {
 		return false, 0
 	}
 	interrupts := make(chan os.Signal, 1)

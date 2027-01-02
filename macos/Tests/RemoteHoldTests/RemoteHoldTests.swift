@@ -7,7 +7,7 @@ struct RemoteHoldTests {
     @MainActor
     static func main() async {
         let env = ProcessInfo.processInfo.environment
-        guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
+        guard env["RIMOKON_NO_DISCOVERY"] == "1", let home = env["HOME"],
               Shell.which("rimokon") == home + "/bin/rimokon" else { fatalError("isolated Rimokon required") }
         let remote = RemoteSession()
         defer { remote.stop() }

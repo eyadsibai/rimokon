@@ -23,8 +23,8 @@ func TestTheUsualPageWithLongNames(t *testing.T) {
 		"cast":    object{"state": "playing", "title": long, "tv": long, "position": 60, "duration": 120, "error": long},
 	})
 	must(t, err)
-	_, beam := newFake(t)
-	address := serving(t, &Server{Beam: beam, keyNow: func() string { return "key" }}) + "/?t=key"
+	_, rimokon := newFake(t)
+	address := serving(t, &Server{Rimokon: rimokon, keyNow: func() string { return "key" }}) + "/?t=key"
 	b := startBrowser(t)
 	for _, p := range []phone{{width: 320, text: 1}, {width: 375, text: 1}, {width: 430, text: 1}, {width: 375, text: 2}} {
 		b.as(p)
@@ -83,10 +83,10 @@ assert.deepEqual(all("now-group"), ["living room · guest room"]);
 // What plays has a line for its title alone, and the time stands under the bar: on a narrow phone 25 letters are there in full, for a
 // cast and for a video of the TV's own app. The keys on both sides of the bar make the card no taller than it was.
 func TestTheUsualPageShowsTitlesInFull(t *testing.T) {
-	_, beam := newFake(t)
+	_, rimokon := newFake(t)
 	b := startBrowser(t)
 	b.as(phone{width: 320, text: 1})
-	b.open(serving(t, &Server{Beam: beam, keyNow: func() string { return "key" }}) + "/?t=key")
+	b.open(serving(t, &Server{Rimokon: rimokon, keyNow: func() string { return "key" }}) + "/?t=key")
 	var said struct {
 		Cut  []string  // the titles that end in "…"
 		Rows []float64 // how high the bar's row is, of both cards

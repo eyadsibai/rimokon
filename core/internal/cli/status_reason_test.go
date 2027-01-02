@@ -35,8 +35,8 @@ func TestWhyNot(t *testing.T) {
 		{what: "none is, and the one at the address given is silent", kind: "lg", given: "192.0.2.5",
 			err: device.Errorf(device.ErrUnreachable, "silent"), want: whyUnreachable},
 	} {
-		t.Setenv("LGTV_HOST", c.given)
-		if got := (&command{beam: &beam{}, kind: c.kind, tv: c.tv}).whyNot(c.st, c.err); got != c.want {
+		t.Setenv("RIMOKON_LG_HOST", c.given)
+		if got := (&command{rimokon: &rimokon{}, kind: c.kind, tv: c.tv}).whyNot(c.st, c.err); got != c.want {
 			t.Errorf("%s: %q, want %q", c.what, got, c.want)
 		}
 	}

@@ -1,5 +1,5 @@
 // Package samsung is the driver for Samsung Tizen TVs (2016 and newer): the Go port of
-// the Python samsungtv, which beam ran for them before. It talks to the TV as
+// the Python samsungtv, which rimokon ran for them before. It talks to the TV as
 // samsungtvws did:
 //
 //   - REST on the TV's port 8001 for what it is and whether it's on (no pairing needed),
@@ -58,8 +58,8 @@ const (
 // wakeNote is what on says once the wake packet is out: the TV setting it needs.
 const wakeNote = "wake packet sent (needs TV setting: General or Connection > Network > Expert Settings > Power On with Mobile)"
 
-// Driver is a Samsung TV as set up (BEAM_TV_<name>="samsung <host> mac=..."), or the one
-// SAMSUNGTV_HOST names for this command.
+// Driver is a Samsung TV as set up (RIMOKON_TV_<name>="samsung <host> mac=..."), or the one
+// RIMOKON_SAMSUNG_HOST names for this command.
 type Driver struct {
 	info   device.Info
 	name   string // its name in the settings; "" for none (its token is then samsung.samsung-token)
@@ -91,13 +91,13 @@ func New(c device.Config) device.Driver {
 // Info says which TV this is.
 func (d *Driver) Info() device.Info { return d.info }
 
-// override is SAMSUNGTV_HOST: a Samsung TV given by address, for this command.
+// override is RIMOKON_SAMSUNG_HOST: a Samsung TV given by address, for this command.
 func override() string { return config.OtherAddress("samsung") }
 
-// elsewhere says whether SAMSUNGTV_HOST points at another TV than the one set up.
+// elsewhere says whether RIMOKON_SAMSUNG_HOST points at another TV than the one set up.
 func (d *Driver) elsewhere() bool { return override() != "" && override() != d.host }
 
-// address is the TV to talk to: SAMSUNGTV_HOST, else the one set up.
+// address is the TV to talk to: RIMOKON_SAMSUNG_HOST, else the one set up.
 func (d *Driver) address() (string, error) {
 	if h := override(); h != "" {
 		return h, nil
@@ -117,7 +117,7 @@ func (d *Driver) opened() config.OpenedTV {
 }
 
 // keep writes the TV's token to file, or does save what takes it away: not once the TV is gone from the
-// settings. One for another TV that SAMSUNGTV_HOST names, and a pairing's own, have files of their own.
+// settings. One for another TV that RIMOKON_SAMSUNG_HOST names, and a pairing's own, have files of their own.
 func (d *Driver) keep(file string, save func() error) (kept bool, err error) {
 	if file != d.mainToken() || d.elsewhere() {
 		err = save()
@@ -130,7 +130,7 @@ func (d *Driver) keep(file string, save func() error) (kept bool, err error) {
 var errGone = device.Errorf(device.ErrCantDo, "the TV was removed or changed in the settings meanwhile, so nothing was saved")
 
 // remember saves the TV's address and the MAC address its REST info gives, unless
-// SAMSUNGTV_HOST is in use: that one command is about another TV, which mustn't replace
+// RIMOKON_SAMSUNG_HOST is in use: that one command is about another TV, which mustn't replace
 // or add to the one set up.
 func (d *Driver) remember(dev *jsonv.Object) {
 	if override() != "" {
@@ -179,7 +179,7 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 func (d *Driver) sendWake(ctx context.Context, h string) error {
 	if d.elsewhere() {
 		return device.Errorf(device.ErrCantDo, "the TV isn't on, and Wake-on-LAN needs its MAC "+
-			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)")
+			"address, which is only saved for the configured TV (RIMOKON_SAMSUNG_HOST points elsewhere)")
 	}
 	if route.Remote(h) {
 		return route.ErrWake

@@ -35,7 +35,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// What a link's server can't have Beam fetch: anything on this computer or the home network,
+// What a link's server can't have Rimokon fetch: anything on this computer or the home network,
 // unless the link itself is there.
 
 var homeForms = []string{
@@ -246,7 +246,7 @@ func TestWhatIsFetched(t *testing.T) {
 	}
 }
 
-// Every way a link's server could send Beam home: nothing is asked there, the reason is kept, and
+// Every way a link's server could send Rimokon home: nothing is asked there, the reason is kept, and
 // the log doesn't say where it led.
 func TestWhatIsKeptFromHome(t *testing.T) {
 	nas := netip.MustParseAddr("192.168.1.5")
@@ -720,12 +720,12 @@ func TestAHomeServerOverHTTPS(t *testing.T) {
 }
 
 // Through the user's proxy, a name whose DNS leads home isn't fetched from: the proxy would go
-// there. With CAST_PROXY_DNS=1, where the user says the proxy looks names up itself, one the DNS
+// there. With RIMOKON_CAST_PROXY_DNS=1, where the user says the proxy looks names up itself, one the DNS
 // doesn't answer is the proxy's to find, and an address that a VPN or proxy app made up for
 // every name is its own, as that app is the proxy: the proxy is given those names. A name the
 // DNS answers is given as its address, a CONNECT, as without the setting (guard_rebind_test.go).
 func TestANameThatLeadsHomeThroughAProxy(t *testing.T) {
-	t.Setenv("CAST_PROXY_DNS", "1")
+	t.Setenv("RIMOKON_CAST_PROXY_DNS", "1")
 	d := named(t)
 	var mu sync.Mutex
 	var asked []string
@@ -1069,8 +1069,8 @@ func TestAProxyFromTheEnvironment(t *testing.T) {
 	}))
 	defer proxy.Close()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestAProxyFromTheEnvironment$", "-test.v")
-	// (CAST_PROXY_DNS=1: the proxy finds the names, which this computer's DNS doesn't know)
-	cmd.Env = append(os.Environ(), "RIMOKON_TEST_PROXIED=1", "http_proxy="+proxy.URL, "HTTP_PROXY="+proxy.URL, "no_proxy=", "NO_PROXY=", "CAST_PROXY_DNS=1")
+	// (RIMOKON_CAST_PROXY_DNS=1: the proxy finds the names, which this computer's DNS doesn't know)
+	cmd.Env = append(os.Environ(), "RIMOKON_TEST_PROXIED=1", "http_proxy="+proxy.URL, "HTTP_PROXY="+proxy.URL, "no_proxy=", "NO_PROXY=", "RIMOKON_CAST_PROXY_DNS=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}

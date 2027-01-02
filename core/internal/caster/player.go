@@ -119,12 +119,12 @@ const (
 	saveEvery            = 10 * time.Second
 )
 
-// NewPlayer is the player for Main: library is Beam's media libraries, nil for none.
+// NewPlayer is the player for Main: library is Rimokon's media libraries, nil for none.
 func NewPlayer(library Library) func(s *Service, stateDir string) player {
 	return func(s *Service, stateDir string) player {
 		positions := &Positions{Path: filepath.Join(stateDir, "positions.json")}
-		// With DLNA_PORT=0 the server takes a port as it opens; the rest ask it which
-		server := &Server{Port: s.port, Log: s.log.line, Debug: os.Getenv("CAST_DEBUG") == "1"}
+		// With RIMOKON_DLNA_PORT=0 the server takes a port as it opens; the rest ask it which
+		server := &Server{Port: s.port, Log: s.log.line, Debug: os.Getenv("RIMOKON_CAST_DEBUG") == "1"}
 		return newPlayer(&queuePlayer{
 			post: s.Post, log: s.log.line, crash: s.log.crash, positions: positions, library: library,
 			server: server,
@@ -222,7 +222,7 @@ func (p *queuePlayer) Status() status {
 	return st
 }
 
-// set goes to another state. beam's log has it with the video's kind and its place in the
+// set goes to another state. rimokon's log has it with the video's kind and its place in the
 // queue, never its file, link or title.
 func (p *queuePlayer) set(state, message string) {
 	if state != p.state {

@@ -14,7 +14,7 @@ func typed(text string, options ...string) []string {
 	return append(append([]string{"tv", "type"}, options...), "--stdin", "<stdin>", text+"\n")
 }
 
-func TestToolsRunTheseBeamCommands(t *testing.T) {
+func TestToolsRunTheseRimokonCommands(t *testing.T) {
 	t.Parallel()
 	f, c := newTools(t)
 	f.File("film.mkv", "x", 0o600)
@@ -59,7 +59,7 @@ func TestToolsRunTheseBeamCommands(t *testing.T) {
 	}
 }
 
-func TestTVNamesMapToBeamTAndAreCheckedAgainstTheList(t *testing.T) {
+func TestTVNamesMapToRimokonTAndAreCheckedAgainstTheList(t *testing.T) {
 	t.Parallel()
 	f, c := newTools(t)
 	c.ok("status", object{"tv": "bedroom"})
@@ -78,7 +78,7 @@ func TestTVNamesMapToBeamTAndAreCheckedAgainstTheList(t *testing.T) {
 	f.last("-t", name, "status", "--json")
 }
 
-func TestJSONComesBackAsBeamPrintedIt(t *testing.T) {
+func TestJSONComesBackAsRimokonPrintedIt(t *testing.T) {
 	t.Parallel()
 	_, c := newTools(t)
 	var tvs []object
@@ -103,15 +103,15 @@ func TestJSONComesBackAsBeamPrintedIt(t *testing.T) {
 	same(t, len(rows), 10)
 }
 
-func TestFailingOrMissingBeamIsAnErrorResult(t *testing.T) {
+func TestFailingOrMissingRimokonIsAnErrorResult(t *testing.T) {
 	t.Parallel()
 	f, c := newTools(t)
 	r := c.call("open_app", object{"app": "broken"})
 	same(t, r["isError"], true)
-	if got := content(t, r); !strings.Contains(got, "beam: no app called broken") {
+	if got := content(t, r); !strings.Contains(got, "rimokon: no app called broken") {
 		t.Errorf("missing reason in %q", got)
 	}
-	must(t, os.Remove(f.Path("install/bin/beam")))
+	must(t, os.Remove(f.Path("install/bin/rimokon")))
 	r = c.call("status", nil)
 	same(t, r["isError"], true)
 	if got := content(t, r); !strings.Contains(got, "can't run") {
@@ -238,7 +238,7 @@ func TestToolEnvironment(t *testing.T) {
 	}
 	same(t, v.Env["PATH"], f.Path("bin")+string(os.PathListSeparator)+f.Path("install/bin"))
 	same(t, v.Env["HOME"], f.Dir)
-	for _, name := range []string{"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD", "BEAM_LOG_START"} {
+	for _, name := range []string{"RIMOKON_SCRIPT", "RIMOKON_ERRFILE", "RIMOKON_LOG_CMD", "RIMOKON_LOG_START"} {
 		if _, ok := v.Env[name]; ok {
 			t.Errorf("tool inherited %s", name)
 		}
@@ -248,7 +248,7 @@ func TestToolEnvironment(t *testing.T) {
 func TestLongToolAnswerIsCutShort(t *testing.T) {
 	t.Parallel()
 	f, c := newTools(t)
-	f.replaceBeam("#!/bin/sh\nhead -c 200000 /dev/zero | tr '\\0' x\n")
+	f.replaceRimokon("#!/bin/sh\nhead -c 200000 /dev/zero | tr '\\0' x\n")
 	want := strings.Repeat("x", 65536) + "\n[cut short]"
 	if got := c.ok("status", nil); got != want {
 		t.Errorf("long response length %d (want %d) or content differs, cut marker: %t",
@@ -267,7 +267,7 @@ func TestWhatAToolFailureSays(t *testing.T) {
 		{"kill -9 $$", "rimokon status --json failed: exit status -9"},
 		{"exit 0", "done"},
 	} {
-		f.replaceBeam("#!/bin/sh\n" + tt.script + "\n")
+		f.replaceRimokon("#!/bin/sh\n" + tt.script + "\n")
 		r := c.call("status", nil)
 		same(t, r["content"], []object{{"type": "text", "text": tt.text}})
 		same(t, r["isError"], tt.script != "exit 0")
@@ -279,7 +279,7 @@ func TestAFailureSaysTheEndOfItsOutput(t *testing.T) {
 	t.Parallel()
 	f, c := newTools(t)
 	end := strings.Repeat("é", 1999) + "b"
-	f.replaceBeam("#!/bin/sh\nprintf '%s' '" + strings.Repeat("a", 500) + end + "'\nexit 1\n")
+	f.replaceRimokon("#!/bin/sh\nprintf '%s' '" + strings.Repeat("a", 500) + end + "'\nexit 1\n")
 	r := c.call("status", nil)
 	same(t, r["content"], []object{{"type": "text", "text": "rimokon status --json failed: " + end}})
 	same(t, r["isError"], true)

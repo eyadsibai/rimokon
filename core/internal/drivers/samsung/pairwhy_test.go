@@ -68,7 +68,7 @@ func TestInStandby(t *testing.T) {
 	}{{"standby", "", true}, {"on", "", false}, {"", "", false}, {"rebooting", "", false}, {"standby", "text", false}, {"standby", "no_device", false}} {
 		t.Run(tc.power+" "+tc.info, func(t *testing.T) {
 			fresh(t, living)
-			t.Setenv("SAMSUNGTV_HOST", "127.0.0.9") // the TV asked about is the saved one
+			t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.9") // the TV asked about is the saved one
 			tv := newFakeTV(t)
 			tv.set(func() { tv.power, tv.info = tc.power, tc.info })
 			if got := tv.driver().InStandby(context.Background()); got != tc.want {

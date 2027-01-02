@@ -21,7 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/version"
 )
 
-// The log for a bug report (beam logs --bundle): tvcommon.log_bundle's replacements, and what it
+// The log for a bug report (rimokon logs --bundle): tvcommon.log_bundle's replacements, and what it
 // missed (docs/go-redesign.md, "The settings and the log").
 
 // word is a character of a word, as re's \w for text.
@@ -51,7 +51,7 @@ var (
 	clockRe   = lazy.Pattern(`^\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?$`)
 	hexCharRe = lazy.Pattern(`[0-9a-fA-F]`)
 	entryRe   = lazy.Pattern(`^(\S+) (\S+) (\S+) (\[\p{Nd}+\]) ?(.*)$`)
-	// What beam web answers: the paths its log lines may name (internal/web's routes)
+	// What rimokon web answers: the paths its log lines may name (internal/web's routes)
 	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|group|hold|holding|inputs|key|link|log|` +
 		`media|move|power|present|release|scene|search|show|sleep|speakers|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
 		`/guest(?:/owner|/simple|/api/(?:key|media|status|volume))?|/simple|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)

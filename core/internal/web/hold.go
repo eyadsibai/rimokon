@@ -25,7 +25,7 @@ func heldOrNot(held bool) answer { return answer{ok: true, data: object{"held": 
 
 // hold presses a key and leaves it down. It's pressed once instead, before anything that comes after it, on a TV
 // that can't be told that, for a key that can't be held, and once the finger has left.
-func (b *Beam) hold(body object) (answer, error) {
+func (b *Rimokon) hold(body object) (answer, error) {
 	key, id := keys[word(body, "key")], word(body, "id")
 	if key == "" {
 		return answer{}, badRequest("unknown key")
@@ -70,7 +70,7 @@ func (b *Beam) hold(body object) (answer, error) {
 
 // holder is the TV's pipe, if it takes a hold of this key, which its first line says; why is what to say when
 // nobody can tell.
-func (b *Beam) holder(key string, t turn) (p *pipe, why string) {
+func (b *Rimokon) holder(key string, t turn) (p *pipe, why string) {
 	if p, _, why = b.openedPipe(t); p == nil {
 		return nil, why
 	}
@@ -92,7 +92,7 @@ func (b *Beam) holder(key string, t turn) (p *pipe, why string) {
 }
 
 // stillHeld is the page saying that the finger is still there.
-func (b *Beam) stillHeld(body object) (answer, error) {
+func (b *Rimokon) stillHeld(body object) (answer, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	h := b.held
@@ -100,7 +100,7 @@ func (b *Beam) stillHeld(body object) (answer, error) {
 }
 
 // release is the finger leaving. A hold that's still on its way then isn't begun, or ends as it begins.
-func (b *Beam) release(body object) (answer, error) {
+func (b *Rimokon) release(body object) (answer, error) {
 	id := word(body, "id")
 	if !nameRe.MatchString(id) {
 		return answer{}, badRequest("a release needs the hold's id")
@@ -115,14 +115,14 @@ func (b *Beam) release(body object) (answer, error) {
 	return b.inTurn(&b.keys, object{}, true, func(t turn) answer { return b.letGo(t, id) })
 }
 
-func (b *Beam) hasLeft(id string) bool {
+func (b *Rimokon) hasLeft(id string) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.left == id
 }
 
 // letGo lets go of the key that's held: of any, or of the one with this id. It's for the keys' turn (inTurn).
-func (b *Beam) letGo(t turn, id string) answer {
+func (b *Rimokon) letGo(t turn, id string) answer {
 	b.mu.Lock()
 	h := b.held
 	if h == nil || id != "" && h.id != id || h.pipe.isOver() {
@@ -140,7 +140,7 @@ func (b *Beam) letGo(t turn, id string) answer {
 }
 
 // holdEnds is for a key that its pipe lets go of, or has. The caller has b.mu.
-func (b *Beam) holdEnds() {
+func (b *Rimokon) holdEnds() {
 	if b.held != nil {
 		b.held.quiet.Stop()
 		b.held = nil

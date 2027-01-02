@@ -96,7 +96,7 @@ func steps(now, was int) []string { return slices.Repeat([]string{"VOLUMEUP"}, m
 
 func newTV(t *testing.T, kind string, limited, field bool) *tv {
 	t.Helper()
-	h := contract.New(t).Without("BEAM_TEST_KEY_WAIT")
+	h := contract.New(t).Without("RIMOKON_TEST_KEY_WAIT")
 	d := &tv{Home: h, t: t, kind: kind}
 	more := ""
 	if limited {
@@ -117,7 +117,7 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return sim, err
 		})
 		h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + sim.Host() + "'\n" + more)
-		if r := h.Beam("tv", "status"); r.Code != 0 {
+		if r := h.Rimokon("tv", "status"); r.Code != 0 {
 			t.Fatalf("pairing: %q", r.Err)
 		}
 		must(t, sim.Set(map[string]any{"keyboard": field, "clear": true}))
@@ -148,7 +148,7 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 		h.Stub("avahi-resolve", "exit 1")
 		h.ConfigTOML("default = 'living'\n[tv.living]\nmac = '" + samsung.DefaultMAC + "'\nkind = 'samsung'\nhost = '" + sim.Host() + "'\n" + more)
 		must(t, sim.Set(map[string]any{"next_token": "10203040"}))
-		if r := h.Beam("tv", "pair"); r.Code != 0 {
+		if r := h.Rimokon("tv", "pair"); r.Code != 0 {
 			t.Fatalf("pairing: %q", r.Err)
 		}
 		must(t, sim.Set(map[string]any{"clear": true, "next_token": "", "record_key_actions": true}))
@@ -224,9 +224,9 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return sim, err
 		})
 		c.Set(map[string]any{"features": 0x1 | 0x2 | 0x4 | 0x20 | 0x40 | 0x200, "ime_field": field})
-		must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
-		h.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-		h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+		must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
+		h.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+		h.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n%s",
 			sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC(), more))
 		d.got = func() (g got) {
@@ -249,7 +249,7 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return sim, err
 		})
 		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n%s", sim.Host(), sim.Port(), more))
-		if r := h.Beam("tv", "pair"); r.Code != 0 {
+		if r := h.Rimokon("tv", "pair"); r.Code != 0 {
 			t.Fatalf("pairing: %q", r.Err)
 		}
 		must(t, sim.Set(map[string]any{"clear": true}))

@@ -348,7 +348,7 @@ func TestATVSavedWithItsCablesAddress(t *testing.T) {
 	}
 }
 
-// A TV paired at an address that SAMSUNGTV_HOST gave has a token of its own, which goes nowhere else either. Set up
+// A TV paired at an address that RIMOKON_SAMSUNG_HOST gave has a token of its own, which goes nowhere else either. Set up
 // since, it's known where it was paired.
 func TestTheTokenOfATVGivenByItsAddress(t *testing.T) {
 	fresh(t, savedAt(emptied, otherMAC))
@@ -356,7 +356,7 @@ func TestTheTokenOfATVGivenByItsAddress(t *testing.T) {
 	lan(t, "", macs)
 	tv, ctx := newFakeTV(t), context.Background()
 	d := tv.at(emptied, otherMAC)
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	if _, err := d.Pair(ctx, io.Discard); err != nil {
 		t.Fatal(err)
 	}
@@ -370,7 +370,7 @@ func TestTheTokenOfATVGivenByItsAddress(t *testing.T) {
 			t.Errorf("at %s: %v, %d tokens shown", mac, err, len(tv.tokensShown()))
 		}
 	}
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	macs["127.0.0.1"] = cableMAC
 	if err := os.WriteFile(config.ConfigFile(), []byte(savedAt("127.0.0.1", tvMAC)), 0o600); err != nil {
 		t.Fatal(err)

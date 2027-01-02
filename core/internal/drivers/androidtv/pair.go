@@ -32,7 +32,7 @@ const codeTries = 3
 // in (device.CodePairer): it makes this machine's certificate if there's none it can use,
 // reads the TV's name and MAC address from its certificate, and asks for the code up to
 // three times. Then the TV at address becomes the current one, with its MAC address
-// saved, unless ANDROIDTV_HOST names another TV than the one set up and no address was
+// saved, unless RIMOKON_ANDROIDTV_HOST names another TV than the one set up and no address was
 // given: that pairing is for this command alone.
 func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader, out io.Writer) (string, error) {
 	tighten()
@@ -127,7 +127,7 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 		return "", device.Errorf(device.ErrRefused, "pairing didn't finish")
 	}
 	if address == "" && d.elsewhere() {
-		return "paired; not saved, since ANDROIDTV_HOST names a TV other than the one set up " +
+		return "paired; not saved, since RIMOKON_ANDROIDTV_HOST names a TV other than the one set up " +
 			"(rimokon setup <ip> sets it up)", nil
 	}
 	opened := config.OpenedTV{Kind: "androidtv", Host: h, Ports: &config.TVPorts{}}
@@ -165,7 +165,7 @@ func (d *Driver) ended(err error) error {
 	case status != nil || errors.Is(err, remotev2.ErrNoResponse):
 		why = nil
 	}
-	return device.Wrap(device.ErrRefused, said+"; try again: "+d.beam("pair"), errors.Join(err, why))
+	return device.Wrap(device.ErrRefused, said+"; try again: "+d.rimokon("pair"), errors.Join(err, why))
 }
 
 // readLine returns the answer without its line ending. It returns false at EOF if nothing was typed.

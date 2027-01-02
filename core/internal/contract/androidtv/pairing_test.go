@@ -19,7 +19,7 @@ import (
 
 const prompt = "pairing with " + name + ". The TV shows a 6-character code.\ncode: "
 
-// pairings are beam tv pair and beam pair: every pairing test is run with each.
+// pairings are rimokon tv pair and rimokon pair: every pairing test is run with each.
 var pairings = [][]string{{"tv", "pair"}, {"pair"}}
 
 // eachPairing runs test as a subtest for each way to pair, each with a home of its own.
@@ -45,21 +45,21 @@ func (h *home) wantPairings(want ...atvremote.Pairing) {
 	}
 }
 
-var beam = atvremote.Pairing{Client: "Beam", Service: "atvremote"}
+var rimokon = atvremote.Pairing{Client: "Beam", Service: "atvremote"}
 
 func TestPairing(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"clear": true})
 		h.pair(nil, nil, args...).Want(0, prompt+"paired.\n", "")
-		h.wantPairings(beam)
-		h.Beam("status").Want(0, status, "")
+		h.wantPairings(rimokon)
+		h.Rimokon("status").Want(0, status, "")
 	})
 }
 
 func TestPairing_LowerCase(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.pair(nil, []func(string) string{strings.ToLower}, args...).Want(0, prompt+"paired.\n", "")
-		h.wantPairings(beam)
+		h.wantPairings(rimokon)
 	})
 }
 
@@ -75,13 +75,13 @@ func TestPairing_AWrongCodeThenTheRightOne(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.pair(nil, []func(string) string{flip, same}, args...).
 			Want(0, prompt+"that code didn't match; try again\ncode: paired.\n", "")
-		h.wantPairings(beam)
+		h.wantPairings(rimokon)
 	})
 }
 
 func TestPairing_ThreeWrongCodes(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
-		h.input("12345\nGGGGGG\nzz\n").Beam(args...).Want(1,
+		h.input("12345\nGGGGGG\nzz\n").Rimokon(args...).Want(1,
 			prompt+strings.Repeat("that code didn't match; try again\ncode: ", 2)+"that code didn't match; try again\n",
 			errf("pairing didn't finish"))
 		h.wantPairings()
@@ -90,7 +90,7 @@ func TestPairing_ThreeWrongCodes(t *testing.T) {
 
 func TestPairing_NoCode(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
-		h.Beam(args...).Want(1, prompt, errf("no code given"))
+		h.Rimokon(args...).Want(1, prompt, errf("no code given"))
 		h.wantPairings()
 	})
 }
@@ -107,14 +107,14 @@ func TestPairing_TheTVClosesThePairing(t *testing.T) {
 func TestPairing_TheTVDropsThePairingAtOnce(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"drop_pairing": true})
-		h.Beam(args...).Want(1, "", errf("can't reach the Android TV (Connection has been lost). Is it on?"))
+		h.Rimokon(args...).Want(1, "", errf("can't reach the Android TV (Connection has been lost). Is it on?"))
 	})
 }
 
 func TestPairing_TheTVRefusesToPair(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"refuse_pairing": 400})
-		h.Beam(args...).Want(1, "", errf("can't reach the Android TV (Received status: 400). Is it on?"))
+		h.Rimokon(args...).Want(1, "", errf("can't reach the Android TV (Received status: 400). Is it on?"))
 	})
 }
 
@@ -136,15 +136,15 @@ func TestPairing_NothingThere(t *testing.T) {
 			"Try: turn it on, wait a minute, and run it again.\n"
 	}
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
-		h.Beam(append(args, nowhere)...).Want(1, "", want)
+		h.Rimokon(append(args, nowhere)...).Want(1, "", want)
 	})
 }
 
 func TestPairing_ATVThatNeverAnswers(t *testing.T) {
-	// androidtvremote2 waited 10 s for each step, and so does beam
+	// androidtvremote2 waited 10 s for each step, and so does rimokon
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"silent": []string{"pair"}})
-		h.Beam(args...).Want(1, "", errf("can't reach the Android TV (No response from the Android TV within "+
+		h.Rimokon(args...).Want(1, "", errf("can't reach the Android TV (No response from the Android TV within "+
 			"10.0 seconds). Is it on?"))
 	})
 }
@@ -172,8 +172,8 @@ func TestPairing_ASIGTERMOrSIGHUPAtThePrompt(t *testing.T) {
 				p.Wait().Want(-int(sig), prompt, "")
 				h.wantPairings()
 				logged := regexp.MustCompile(fmt.Sprintf(` ERROR \[\d+\] (tv )?pair: exit %d in \S+(: stopped by a signal)?\n\z`, 128+int(sig)))
-				if log := h.read("state/beam/beam.log"); !logged.MatchString(log) {
-					t.Errorf("%s: beam.log ends %q", sig, log[max(0, len(log)-200):])
+				if log := h.read("state/rimokon/rimokon.log"); !logged.MatchString(log) {
+					t.Errorf("%s: rimokon.log ends %q", sig, log[max(0, len(log)-200):])
 				}
 			})
 		})
@@ -184,7 +184,7 @@ func TestPairing_CtrlCStopsAScriptToo(t *testing.T) {
 	// A Ctrl-C typed in the terminal where a script pairs in a loop: the pairing ends by the
 	// signal, not only with exit 130, so the script ends as well.
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
-		tm := h.ScriptInTerminal(`for i in 1 2 3; do beam ` + strings.Join(args, " ") + `; echo "went on: $?"; done`)
+		tm := h.ScriptInTerminal(`for i in 1 2 3; do rimokon ` + strings.Join(args, " ") + `; echo "went on: $?"; done`)
 		tm.WaitFor("code: ")
 		tm.Type("\x03")
 		if r := tm.End(); r.Code != 0 {
@@ -201,7 +201,7 @@ func TestPairing_AnIgnoredCtrlCAtThePrompt(t *testing.T) {
 	// Ignored since its start, as a script ignores SIGINT for what it runs in the background:
 	// the pairing goes on
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
-		p := h.Script(`trap '' INT; exec beam ` + strings.Join(args, " "))
+		p := h.Script(`trap '' INT; exec rimokon ` + strings.Join(args, " "))
 		h.Until("the prompt", func() bool { return p.Out() == prompt })
 		p.CtrlC()
 		time.Sleep(700 * time.Millisecond)
@@ -211,7 +211,7 @@ func TestPairing_AnIgnoredCtrlCAtThePrompt(t *testing.T) {
 		p.Write(h.state().Code + "\n")
 		p.CloseInput()
 		p.Wait().Want(0, prompt+"paired.\n", "")
-		h.wantPairings(beam)
+		h.wantPairings(rimokon)
 	})
 }
 
@@ -238,7 +238,7 @@ func TestPairing_ItMakesTheCertificate(t *testing.T) {
 				t.Errorf("%s: %v, %v; want mode %v", path, f.Mode().Perm(), err, want)
 			}
 		}
-		h.Beam("status").Want(0, status, "") // the TV knows the new one
+		h.Rimokon("status").Want(0, status, "") // the TV knows the new one
 	})
 }
 
@@ -246,7 +246,7 @@ func TestPairing_AfterTheTVForgotThisMachine(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"forget_client": true})
 		h.pair(nil, nil, args...).Want(0, prompt+"paired.\n", "")
-		h.Beam("status").Want(0, status, "")
+		h.Rimokon("status").Want(0, status, "")
 	})
 }
 
@@ -262,7 +262,7 @@ func TestPairing_AShieldNamesItselfInItsCommonName(t *testing.T) {
 }
 
 func TestPairing_PairAnAddress(t *testing.T) {
-	// beam pair <address>: the TV at that address (its ports from its line) is adopted, its
+	// rimokon pair <address>: the TV at that address (its ports from its line) is adopted, its
 	// name and fields kept, and its MAC saved
 	h := newTV(t)
 	h.tv(line{noMAC: true})

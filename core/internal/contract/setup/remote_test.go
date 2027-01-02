@@ -13,9 +13,9 @@ func TestRemoteSetupAndControl(t *testing.T) {
 	h := newHome(t)
 	const here = lgIP
 	h.write("")
-	home := h.With("BEAM_NO_DISCOVERY=")
+	home := h.With("RIMOKON_NO_DISCOVERY=")
 	run := func(args ...string) *contract.LabResult {
-		return h.lab.Beam(home, []contract.Device{tv("lg", here)}, args...)
+		return h.lab.Rimokon(home, []contract.Device{tv("lg", here)}, args...)
 	}
 	result := run("setup", "--remote", here, "--kind", "lg", "--name", "den")
 	if result.Code != 0 || !strings.Contains(h.conf(), "remote = true") || !strings.Contains(h.conf(), here) || strings.Contains(h.conf(), "mac =") {
@@ -43,7 +43,7 @@ func TestSetupByHand_AnLGFromBeforeWebOS(t *testing.T) {
 	want(t, h.setup([]contract.Device{netCast}, nil, "192.0.2.30", "--kind", "lg"), 1, "",
 		"The TV's address answers, but refuses the remote's port.\n"+
 			"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"+
-			"beam: couldn't connect to 192.0.2.30. An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to. "+
+			"rimokon: couldn't connect to 192.0.2.30. An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to. "+
 			"For that, leave out --kind: rimokon setup 192.0.2.30\n")
 	if h.hasConfig() && h.conf() != "" {
 		t.Errorf("the config is %q", h.conf())
@@ -54,7 +54,7 @@ func TestSetupByHand_AnLGFromBeforeWebOS(t *testing.T) {
 	}
 	// Nothing answers at all, as when the TV is off
 	want(t, h.setup(nil, nil, "192.0.2.5", "--kind", "lg"), 1, "",
-		"beam: 192.0.2.5 didn't answer; check the remote route, TV power and access policy\n")
+		"rimokon: 192.0.2.5 didn't answer; check the remote route, TV power and access policy\n")
 }
 
 // A Samsung from before 2016, named as a Samsung by hand. One of 2011 has none of the ports of the newer remote: other programs
@@ -65,9 +65,9 @@ func TestSetupByHand_ASamsungFromBefore2016(t *testing.T) {
 	h := newHome(t)
 	want(t, h.setup([]contract.Device{samsung2011}, nil, samsung2011.IP, "--kind", "samsung"), 1, "",
 		"The TV's address answers, but refuses the remote's port.\nLikely: the TV is still starting.\nTry: wait a minute and run it again.\n"+
-			"beam: couldn't connect to "+samsung2011.IP+". "+older+samsung2011.IP+"\n")
+			"rimokon: couldn't connect to "+samsung2011.IP+". "+older+samsung2011.IP+"\n")
 	want(t, h.setup([]contract.Device{samsung2015}, nil, samsung2015.IP, "--kind", "samsung"), 1, "",
-		"beam: the TV at "+samsung2015.IP+" is too old for --kind samsung. "+older+samsung2015.IP+"\n")
+		"rimokon: the TV at "+samsung2015.IP+" is too old for --kind samsung. "+older+samsung2015.IP+"\n")
 	if h.hasConfig() && h.conf() != "" {
 		t.Errorf("the config is %q", h.conf())
 	}

@@ -262,7 +262,7 @@ func TestVoice_Trouble(t *testing.T) {
 			if c.tv != nil {
 				h.sim.Set(c.tv)
 			}
-			r := h.Beam("voice")
+			r := h.Rimokon("voice")
 			if r.Code != 1 || r.Err != errf("%s", c.want) {
 				t.Errorf("exit %d, stderr %q, want exit 1 and %q", r.Code, r.Err, errf("%s", c.want))
 			}
@@ -275,17 +275,17 @@ func TestVoice_Trouble(t *testing.T) {
 func TestVoice_ATVThatDoesntListen(t *testing.T) {
 	h := newListener(t, "pw-record")
 	h.sim.Set(to{"features": features})
-	const said = "beam: the living (androidtv) can't listen to what you say\n"
-	h.Beam("voice").Want(2, "", said)
+	const said = "rimokon: the living (androidtv) can't listen to what you say\n"
+	h.Rimokon("voice").Want(2, "", said)
 	h.wantQuiet()
 	h.losesRecorders()
-	h.Beam("tv", "voice").Want(2, "", said)
+	h.Rimokon("tv", "voice").Want(2, "", said)
 	h.wantKeys()
 }
 
 func TestVoice_TakesNoWords(t *testing.T) {
 	h := newListener(t, "pw-record")
-	h.Beam("voice", "play", "music").Want(2, "", errf("usage: rimokon voice   (then talk. Enter ends it)"))
+	h.Rimokon("voice", "play", "music").Want(2, "", errf("usage: rimokon voice   (then talk. Enter ends it)"))
 	if h.state().Connections != 0 || h.recorded() != nil {
 		t.Error("it talked to the TV all the same")
 	}
@@ -352,7 +352,7 @@ func TestVoice_TwoAtOnce(t *testing.T) {
 	h := newListener(t, "pw-record")
 	tm := h.Terminal("voice")
 	tm.WaitFor(listening)
-	h.Beam("voice").Want(1, "", errf("the TV refused to listen. Is another remote talking to it?"))
+	h.Rimokon("voice").Want(1, "", errf("the TV refused to listen. Is another remote talking to it?"))
 	tm.Type("\r")
 	tm.WantEnd(0)
 	h.wantHeard(0)
@@ -362,12 +362,12 @@ func TestVoice_TwoAtOnce(t *testing.T) {
 // line runs.
 func TestVoice_NotInAScene(t *testing.T) {
 	h := newListener(t, "pw-record")
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
 	for _, line := range []string{"voice", "tv voice", "-t living voice", "--tv=living tv voice"} {
-		h.File("config/beam/scenes/talk", "key home\n"+line+"\n", 0o600)
-		h.File("config/beam/scenes/evening", "key home\ntalk\n", 0o600)
+		h.File("config/rimokon/scenes/talk", "key home\n"+line+"\n", 0o600)
+		h.File("config/rimokon/scenes/evening", "key home\ntalk\n", 0o600)
 		for _, scene := range []string{"talk", "evening"} {
-			h.Beam(scene).Want(1, "", "beam: "+h.Path("config/beam/scenes/talk")+
+			h.Rimokon(scene).Want(1, "", "rimokon: "+h.Path("config/rimokon/scenes/talk")+
 				":2: a scene can't turn the microphone on (run rimokon voice yourself); nothing in the scene ran\n")
 		}
 	}
@@ -379,7 +379,7 @@ func TestVoice_NotInAScene(t *testing.T) {
 
 // Nothing of what was said is anywhere but on its way to the TV: not in the log, and not in a file, whatever happens.
 func TestVoice_NothingIsKept(t *testing.T) {
-	h := newListener(t, "pw-record", "arecord").with("BEAM_LOG_DEBUG=1")
+	h := newListener(t, "pw-record", "arecord").with("RIMOKON_LOG_DEBUG=1")
 	sound, err := os.ReadFile(spokenFile())
 	must(t, err)
 	tm := h.with("MIC_STUB_THEN=noise").Terminal("voice")
@@ -388,9 +388,9 @@ func TestVoice_NothingIsKept(t *testing.T) {
 	tm.Type("\r")
 	tm.WantEnd(0)
 	h.over(0)
-	h.with("MIC_STUB_THEN=gone").Beam("voice")
+	h.with("MIC_STUB_THEN=gone").Rimokon("voice")
 	h.sim.Set(to{"voice_mode": "refuse"})
-	h.Beam("voice")
+	h.Rimokon("voice")
 
 	var forms [][]byte
 	for at, sound := 0, append(sound[6000:6048:6048], recorder.Noise()...); at+48 <= len(sound); at += 48 {
@@ -420,7 +420,7 @@ func TestVoice_NothingIsKept(t *testing.T) {
 	if files == 0 {
 		t.Error("there's nothing in the home")
 	}
-	log := said(h.read("state/beam/beam.log"))
+	log := said(h.read("state/rimokon/rimokon.log"))
 	for _, want := range []string{"voice: exit 0 in ", "voice: exit 1 in "} {
 		if !strings.Contains(log, want) {
 			t.Errorf("the log has no %q: %q", want, log)
@@ -533,7 +533,7 @@ func TestPipe_VoiceEndsByItself(t *testing.T) {
 			h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
 			want := ""
 			if c.why != "" {
-				want = "beam: pipe: voice: " + c.why + "\n"
+				want = "rimokon: pipe: voice: " + c.why + "\n"
 			}
 			if e := p.finish(); e != want {
 				t.Errorf("stderr %q, want %q", e, want)
@@ -674,7 +674,7 @@ func TestPipe_VoiceWithoutARecorder(t *testing.T) {
 	p.expect(readyToListen, active, onLauncher)
 	p.send("hold VOICE")
 	p.expect(talkedOut)
-	if e, want := p.finish(), "beam: pipe: voice: "+noRecorder(); e != want+"\n" {
+	if e, want := p.finish(), "rimokon: pipe: voice: "+noRecorder(); e != want+"\n" {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys()
@@ -712,7 +712,7 @@ func TestRemote_Voice(t *testing.T) {
 
 // A v that waited, while the remote connected say, would turn the microphone on when nobody expects it any more.
 func TestRemote_ALateKeyTurnsNothingOn(t *testing.T) {
-	h := newListener(t, "pw-record").with("BEAM_TEST_KEY_WAIT=0")
+	h := newListener(t, "pw-record").with("RIMOKON_TEST_KEY_WAIT=0")
 	tm := h.remoteThatTalks("Enter when you're done")
 	tm.Type("v")
 	tm.WaitFor("\r\nnot sent, the TV is taking too long\r\n")
@@ -914,7 +914,7 @@ func TestPipe_NoKeyForVoice(t *testing.T) {
 	p := h.started()
 	p.send("hold VOICE", "release VOICE", "key VOICE", "key HOME")
 	h.Until("the next key", func() bool { return len(h.keys()) > 0 })
-	if e, want := p.finish(), "beam: pipe: hold: unknown key\nbeam: pipe: key: unknown key 'VOICE'\n"; e != want {
+	if e, want := p.finish(), "rimokon: pipe: hold: unknown key\nrimokon: pipe: key: unknown key 'VOICE'\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys("HOME")

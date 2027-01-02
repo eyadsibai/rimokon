@@ -392,7 +392,7 @@ func TestAMistakeInACommandEndsWithTwoAndDoesNothing(t *testing.T) {
 				if runtime.GOOS != "linux" && (args[0] == "screen" || args[0] == "headless") {
 					code = 1 // it needs Linux, and its words aren't looked at
 				}
-				r := h.Beam(args...)
+				r := h.Rimokon(args...)
 				if r.Code != code || r.Out != "" || r.Err == "" {
 					t.Errorf("rimokon %s: exit %d, stdout %q, stderr %q; want exit %d, and only why", lines[i], r.Code, r.Out, r.Err, code)
 				}

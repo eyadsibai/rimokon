@@ -9,7 +9,7 @@ import qs.Rimokon
 // Remote and Cast buttons run those.
 //
 // One copy runs at a time: Rimokon asks a running one to show a window (the IPC
-// below), and starts one only when there's none. BEAM_WINDOW says which window a new
+// below), and starts one only when there's none. RIMOKON_WINDOW says which window a new
 // one opens. It quits once both windows are closed.
 ShellRoot {
   id: app
@@ -17,8 +17,8 @@ ShellRoot {
   // A package update must not reload the session and forget an accepted TV switch.
   Component.onCompleted: { Quickshell.watchFiles = false; remoteWhenKnown() }
 
-  property bool remoteOpen: Quickshell.env("BEAM_WINDOW") !== "cast"
-  property bool casterOpen: Quickshell.env("BEAM_WINDOW") === "cast"
+  property bool remoteOpen: Quickshell.env("RIMOKON_WINDOW") !== "cast"
+  property bool casterOpen: Quickshell.env("RIMOKON_WINDOW") === "cast"
   onRemoteOpenChanged: { if (remoteOpen) remoteWhenKnown(); else closeRemote(); quitIfDone() }
   // The remote opens at the size its controls need, and for a speaker that's known once rimokon has
   // answered: it waits for that, a second at most

@@ -395,7 +395,7 @@ const does = () => {
   document.on.click({ target: { closest: () => ({ dataset: { vol: "up" } }) } });
   return sent;
 };
-const gone = { error: "rimokon status took too long", cast: {}, pinned: false, apps: [] };  // as beam.go has it
+const gone = { error: "rimokon status took too long", cast: {}, pinned: false, apps: [] };  // as rimokon.go has it
 const unknown = [["TV", gone.error, "Turn on", "Mute"], [["power", { on: true }], ["volume", { mute: true }], ["volume", { step: "up" }]]];
 render(gone);
 assert.deepEqual([says(), does()], unknown, "the first answer is without the TV");

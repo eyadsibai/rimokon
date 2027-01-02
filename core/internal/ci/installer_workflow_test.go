@@ -91,7 +91,7 @@ func TestDedicatedInstallerWorkflow(t *testing.T) {
 			for _, want := range []string{
 				"        working-directory: core\n",
 				`          RIMOKON_INSTALLER_HOSTED: "1"` + "\n",
-				"          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}" + check.artifact + "\n",
+				"          RIMOKON_INSTALLER_TEST_BIN: ${{ github.workspace }}" + check.artifact + "\n",
 				"        shell: bash\n",
 				"          go test -count=1 -v ./internal/installer -run '^TestHostedCheckoutInstaller$' 2>&1 | tee \"$log\"",
 			} {

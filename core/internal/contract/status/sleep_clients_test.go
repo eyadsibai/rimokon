@@ -12,7 +12,7 @@ import (
 // A timer that goes off for no TV there is, or with a key that isn't the timer's, turns nothing off.
 func TestSleep_OnlyItsTVWithItsKey(t *testing.T) {
 	h := newSleep(t)
-	h.Beam("tv", "off", "--in", "1h").WantMatch(0, "living turns off(?s:.*)", "")
+	h.Rimokon("tv", "off", "--in", "1h").WantMatch(0, "living turns off(?s:.*)", "")
 	_, args := h.unit()
 	name, key := len(args)-2, len(args)-1
 	if args[name] != "living" || args[name-1] != "fire" {

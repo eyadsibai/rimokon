@@ -29,7 +29,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// statusJSON is beam status --json, for the bar, the Mac app and the web remote: the TV,
+// statusJSON is rimokon status --json, for the bar, the Mac app and the web remote: the TV,
 // the speaker, the wireless screen, the sleep timers, what this computer casts, and what's
 // set up. All of them are asked at once; an unreachable TV or speaker is reported, not fatal.
 func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, withControls bool) int {
@@ -47,7 +47,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	said, canPlayPause, speakerDevice := c.askSpeaker(ctx)
 	wg.Add(2)
 	onScreen = py.NewObject()
-	// LGTV_HOST can explicitly select an unconfigured TV. Keep honoring it.
+	// RIMOKON_LG_HOST can explicitly select an unconfigured TV. Keep honoring it.
 	if !speakerOnly || config.OtherAddress(config.DefaultKind) != "" {
 		wg.Add(2)
 		go func() {
@@ -196,7 +196,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	setNext(speaker, "speaker", speakerID)
 	tvs := []any{}
 	names, all := config.TVs(c.settings)
-	// The saved default, apart from the TV this reports on (-t or BEAM_TV can pick another):
+	// The saved default, apart from the TV this reports on (-t or RIMOKON_TV can pick another):
 	// the bar's picker controls one TV and offers to make it the default.
 	saved := c.savedTV()
 	for _, n := range names {
@@ -263,12 +263,12 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	return 0
 }
 
-// savedTV is the default TV's name. With none saved it is the first, as for plain beam; one
-// saved that names no TV, or the start of several, makes none the default, as plain beam
+// savedTV is the default TV's name. With none saved it is the first, as for plain rimokon; one
+// saved that names no TV, or the start of several, makes none the default, as plain rimokon
 // refuses it.
 func (c *command) savedTV() string {
 	names, _ := config.TVs(c.settings)
-	saved := c.settings.Value("BEAM_TV")
+	saved := c.settings.Value("RIMOKON_TV")
 	if saved == "" && len(names) > 0 {
 		return names[0]
 	}
@@ -289,7 +289,7 @@ func (c *command) isPlainTV() bool {
 func speakerBrand(kind string) string { return or(device.AboutSpeaker(kind).Brand, kind) }
 
 // controlsHost is the address the TV is expected at. A TV saved by a name is wherever that name led the
-// connection, unless an address given for this command (LGTV_HOST) took its place.
+// connection, unless an address given for this command (RIMOKON_LG_HOST) took its place.
 func controlsHost(info device.Info, connected string) string {
 	if _, err := netip.ParseAddr(info.Host); err != nil && info.Host != "" && config.OtherAddress(info.Kind) == "" {
 		return connected
@@ -364,12 +364,12 @@ func (c *command) screenNow(ctx context.Context) (says any) {
 
 // isThisProgram says whether the program at path is this one, and still is: a page's server runs on
 // when Rimokon is updated, and what's new is asked as it's meant to be.
-func (b *beam) isThisProgram(path string) bool {
+func (b *rimokon) isThisProgram(path string) bool {
 	at, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return false
 	}
-	if own, err := filepath.EvalSymlinks(b.beamPath()); err != nil || at != own {
+	if own, err := filepath.EvalSymlinks(b.rimokonPath()); err != nil || at != own {
 		return false
 	}
 	there, err := os.Stat(at)

@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/screen"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -652,7 +651,7 @@ var usual = pace{look: 500 * time.Millisecond, wake: 45 * time.Second, again: 2 
 
 // asked is the usual pace, or a test's: so much of it.
 func asked() pace {
-	part, err := strconv.ParseFloat(os.Getenv(naming.Variable("RIMOKON_TEST_BLUETOOTH_PACE")), 64)
+	part, err := strconv.ParseFloat(os.Getenv("RIMOKON_TEST_BLUETOOTH_PACE"), 64)
 	if err != nil || part <= 0 {
 		return usual
 	}

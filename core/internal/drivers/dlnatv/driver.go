@@ -25,10 +25,10 @@ func init() {
 type Driver struct {
 	name, host string
 	known      *follow.Known // nil for an address given in place of the one saved
-	given      bool          // CAST_HOST gives the address saved, or it's pinned: it's never left for another
+	given      bool          // RIMOKON_CAST_HOST gives the address saved, or it's pinned: it's never left for another
 }
 
-// New uses the configured TV address unless CAST_HOST overrides it for this command.
+// New uses the configured TV address unless RIMOKON_CAST_HOST overrides it for this command.
 func New(c device.Config) device.Driver {
 	other := config.OtherAddress("dlna")
 	d := &Driver{name: c.Name, host: cmp.Or(other, c.Host), given: other != "" || c.Pinned}
@@ -38,7 +38,7 @@ func New(c device.Config) device.Driver {
 	return d
 }
 
-// Info says which TV it drives; Host is the address it reaches (CAST_HOST's, if set).
+// Info says which TV it drives; Host is the address it reaches (RIMOKON_CAST_HOST's, if set).
 func (d *Driver) Info() device.Info { return device.Info{Kind: "dlna", Name: d.name, Host: d.host} }
 
 // Host is where the TV is now (device.Locator: rimokon tv host).

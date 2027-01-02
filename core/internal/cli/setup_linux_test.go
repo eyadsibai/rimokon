@@ -52,7 +52,7 @@ func typed(t *testing.T, text string) {
 // An answer may end in \r\n (one that expect types, say): the \r isn't part of it.
 func TestAnswersThatEndInCRLF(t *testing.T) {
 	setupBox(t, "")
-	b := &beam{stdout: io.Discard, stderr: io.Discard}
+	b := &rimokon{stdout: io.Discard, stderr: io.Discard}
 	for _, c := range []struct {
 		answer    string
 		def, want bool
@@ -75,7 +75,7 @@ func TestAnswersThatEndInCRLF(t *testing.T) {
 	}
 }
 
-// Non-ASCII names in beam setup: accented letters fold to plain a-z and are shown before
+// Non-ASCII names in rimokon setup: accented letters fold to plain a-z and are shown before
 // saving; names where nothing is left (Arabic, Chinese, Cyrillic) ask again instead of
 // falling back to the kind; names that would drop letters ask for confirmation first.
 func TestAskNameNonASCII(t *testing.T) {
@@ -188,7 +188,7 @@ func TestAskNameNonASCII(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			setupBox(t, c.conf)
 			var errs strings.Builder
-			b := &beam{stdout: io.Discard, stderr: &errs}
+			b := &rimokon{stdout: io.Discard, stderr: &errs}
 			typed(t, c.input)
 			got, _, err := b.askName(context.Background(), tv, c.taken)
 			if err != nil || got != c.want {

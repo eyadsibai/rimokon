@@ -85,7 +85,7 @@ func TestPresentCLIDocuments(t *testing.T) {
 			if converted := strings.HasPrefix(ran[0], "soffice "); converted != (name == "talk.pptx") {
 				t.Errorf("%s: %q", name, ran)
 			}
-			if text := f.beamText(); strings.Contains(text, "talk") || strings.Contains(text, filepath.Dir(doc)) {
+			if text := f.rimokonText(); strings.Contains(text, "talk") || strings.Contains(text, filepath.Dir(doc)) {
 				t.Errorf("%s: the document's name reached the log", name)
 			}
 			presentGone(t, f)
@@ -113,7 +113,7 @@ func TestPresentCLIDocumentsThatCannotBeShown(t *testing.T) {
 				must(t, os.Remove(f.Path("bin/"+tc.without)))
 			}
 			doc := f.document(tc.name, tc.content)
-			r := f.Beam("present", "living", doc)
+			r := f.Rimokon("present", "living", doc)
 			if r.Code != 1 || !strings.Contains(r.Err, tc.says) {
 				t.Errorf("%s of %s without %q: exit %d, %q", tc.name, tc.content, tc.without, r.Code, r.Err)
 			}

@@ -798,8 +798,8 @@ func (q *request) guestCreate(owner string, body object) {
 	case notWhole != nil || most < 0 || most > 100:
 		q.refuse(400, "the volume limit must be 0 to 100")
 		return
-	case q.s.Beam.TV != "" && q.s.Beam.TV != word(body, "tv"):
-		q.refuse(400, "this rimokon web is only for "+q.s.Beam.TV)
+	case q.s.Rimokon.TV != "" && q.s.Rimokon.TV != word(body, "tv"):
+		q.refuse(400, "this rimokon web is only for "+q.s.Rimokon.TV)
 		return
 	}
 	target, err := targetOf(word(body, "tv"))

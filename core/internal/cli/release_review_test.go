@@ -50,8 +50,8 @@ func TestDevmodeSubcommandHelpNeverActs(t *testing.T) {
 		w.Write([]byte(`{"result":"success","errorMsg":"512:00:00"}`))
 	}))
 	defer srv.Close()
-	t.Setenv("LGTV_DEVMODE_URL", srv.URL)
-	t.Setenv("LGTV_DEVMODE_TOKEN", "")
+	t.Setenv("RIMOKON_LG_DEVMODE_URL", srv.URL)
+	t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", "")
 	// No actual viewer, SSH tool or developer-mode manager can be launched.
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)

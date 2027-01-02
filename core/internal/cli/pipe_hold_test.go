@@ -184,7 +184,7 @@ func TestPipeLetsGoThoughTwoSignalsCome(t *testing.T) {
 		io.WriteString(w, "hold UP\n")
 		os.Stdin = in
 		tv := slowUp{&holdTV{pollTV: &pollTV{answers: []error{nil}, every: time.Hour}}}
-		c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: fakeDriver{s: tv}}
+		c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: fakeDriver{s: tv}}
 		code := c.signalled(context.Background(), func(ctx context.Context) int { return c.pipe(ctx, nil) })
 		fmt.Printf("code %d, to end by %v\n", code, c.endBy)
 		os.Exit(0)

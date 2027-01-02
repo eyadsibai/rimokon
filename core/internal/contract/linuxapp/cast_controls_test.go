@@ -98,12 +98,12 @@ func sayingLines(who string) string {
 	return `n=0; while kill -0 $$ 2>/dev/null; do if [ -e "$HOME/` + who + `-$n" ]; then cat "$HOME/` + who + `-$n"; n=$((n+1)); else sleep 0.05; fi; done`
 }
 
-// withSayingPipe is a fixture beam whose TV pipe also says what a test has it say: controls.says of "tv", and of "why"
+// withSayingPipe is a fixture rimokon whose TV pipe also says what a test has it say: controls.says of "tv", and of "why"
 // for its stderr.
-func withSayingPipe(t *testing.T, beam string) string {
+func withSayingPipe(t *testing.T, rimokon string) string {
 	t.Helper()
 	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
-	return replaceOne(t, beam, volume, volume+"    { "+sayingLines("tv")+"; } &\n    { "+sayingLines("why")+"; } >&2 &\n")
+	return replaceOne(t, rimokon, volume, volume+"    { "+sayingLines("tv")+"; } &\n    { "+sayingLines("why")+"; } >&2 &\n")
 }
 
 // withLook adds what tells a test what a window shows, and presses its controls.

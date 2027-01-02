@@ -468,7 +468,7 @@ func TestScreenCheckCastForeignControlReplyDoesNotRestoreForeground(t *testing.T
 			h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
 			// Run the production foreground check in-process so the restoration
 			// callback is observable, using only this test's settings and tools.
-			for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1", "DLNA_PORT": "0", "NO_PROXY": device.Host(), "no_proxy": device.Host()} {
+			for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "RIMOKON_NO_DISCOVERY": "1", "RIMOKON_DLNA_PORT": "0", "NO_PROXY": device.Host(), "no_proxy": device.Host()} {
 				t.Setenv(key, value)
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -585,25 +585,21 @@ func TestScreenCheckCastReplacedWhileItWaits(t *testing.T) {
 	noScreenResidue(t, h)
 }
 
-// When the pattern can't be stopped after a Ctrl-C, it says so by the name it was run as.
-func TestScreenCheckSaysWhichProgramLeftThePattern(t *testing.T) {
-	for _, name := range []string{"beam", "rimokon"} {
-		t.Run(name, func(t *testing.T) {
-			h := contract.New(t)
-			device := contract.NewSim(t, func() (contract.Simulator, error) {
-				return castsim.Start(castsim.Options{Host: contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)})
-			})
-			h = h.With("NO_PROXY="+device.Host(), "no_proxy="+device.Host())
-			h.ConfigTOML("default = 'casttv'\n[cast]\ndlna_port = 0\n[tv.casttv]\nkind = 'chromecast'\nhost = " + contract.TOMLString(device.Host()) + "\n")
-			h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
-			device.Set(map[string]any{"slow_stop": 600})
-			p := h.Script("exec " + name + " test-screen")
-			waitScreen(t, h, p, "White")
-			p.Signal(syscall.SIGINT)
-			if result := p.Wait(); !strings.HasPrefix(result.Err, name+": ") || !strings.Contains(result.Err, "couldn't stop the screen pattern on the TV") {
-				t.Errorf("%+v", result)
-			}
-		})
+// When the pattern can't be stopped after a Ctrl-C, it says so.
+func TestScreenCheckSaysThatItLeftThePattern(t *testing.T) {
+	h := contract.New(t)
+	device := contract.NewSim(t, func() (contract.Simulator, error) {
+		return castsim.Start(castsim.Options{Host: contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)})
+	})
+	h = h.With("NO_PROXY="+device.Host(), "no_proxy="+device.Host())
+	h.ConfigTOML("default = 'casttv'\n[cast]\ndlna_port = 0\n[tv.casttv]\nkind = 'chromecast'\nhost = " + contract.TOMLString(device.Host()) + "\n")
+	h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
+	device.Set(map[string]any{"slow_stop": 600})
+	p := h.Script("exec rimokon test-screen")
+	waitScreen(t, h, p, "White")
+	p.Signal(syscall.SIGINT)
+	if result := p.Wait(); !strings.HasPrefix(result.Err, "rimokon: ") || !strings.Contains(result.Err, "couldn't stop the screen pattern on the TV") {
+		t.Errorf("%+v", result)
 	}
 }
 
@@ -615,7 +611,7 @@ func TestScreenCheckCastRestoresTheAppAtACtrlC(t *testing.T) {
 	})
 	h.ConfigTOML("[cast]\ndlna_port = 0\n")
 	h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
-	for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1", "DLNA_PORT": "0", "NO_PROXY": device.Host(), "no_proxy": device.Host()} {
+	for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "RIMOKON_NO_DISCOVERY": "1", "RIMOKON_DLNA_PORT": "0", "NO_PROXY": device.Host(), "no_proxy": device.Host()} {
 		t.Setenv(key, value)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

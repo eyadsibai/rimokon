@@ -44,7 +44,7 @@ func filmOn(t *testing.T, kind string) *filmTV {
 		f.configure(tvConfig{"living", "lg", sim.Host()})
 		t.Cleanup(f.end)
 		must(t, sim.Set(object{"app": "com.webos.app.hdmi1"}))
-		if r := f.Beam("tv", "vol"); r.Code != 0 {
+		if r := f.Rimokon("tv", "vol"); r.Code != 0 {
 			t.Fatalf("pairing: %+v", r)
 		}
 		tv.fixture, tv.sim = f, sim
@@ -96,7 +96,7 @@ func TestMessageOverAFilmLeavesAnothersVideoAlone(t *testing.T) {
 			p := tv.showMessage()
 			tv.theirs()
 			theirs, _ := tv.on()
-			tv.Beam("message", "--clear").Want(0, "", "")
+			tv.Rimokon("message", "--clear").Want(0, "", "")
 			if r := p.Wait(); r.Code != 0 || r.Err != "" {
 				t.Errorf("%+v", r)
 			}
@@ -125,7 +125,7 @@ func TestMessageOverAFilmInterrupted(t *testing.T) {
 					p.Signal(syscall.SIGINT)
 				} else {
 					tv.slow(true)
-					tv.Beam("message", "--clear").Want(0, "", "")
+					tv.Rimokon("message", "--clear").Want(0, "", "")
 					tv.Until("the film on its way", func() bool {
 						url, _ := tv.on()
 						return p.Ended() || url != message && strings.HasSuffix(url, "/film.mp4")
@@ -186,7 +186,7 @@ func TestMessageOverAFilmEndedBeforeTheTVHasIt(t *testing.T) {
 				code = -int(syscall.SIGINT)
 				p.Signal(syscall.SIGINT)
 			} else {
-				tv.Beam("message", "--clear").Want(0, "", "")
+				tv.Rimokon("message", "--clear").Want(0, "", "")
 			}
 			if r := p.Wait(); r.Code != code || r.Out != "" || r.Err != "" {
 				t.Errorf("%+v, not exit %d", r, code)
@@ -203,7 +203,7 @@ func TestMessageOverAFilmWhoseTVGoesAway(t *testing.T) {
 	p := tv.showMessage()
 	must(t, tv.tv.Close())
 	const says = "the TV doesn't say whether the message is still on it, so the film stays paused at its place. To play on: rimokon cast resume\n"
-	if r := tv.Beam("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+	if r := tv.Rimokon("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
 		t.Errorf("--clear: %+v", r)
 	}
 	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
@@ -220,7 +220,7 @@ func TestMessageOverAFilmThatTheTVDoesntEnd(t *testing.T) {
 	p := tv.showMessage()
 	tv.tv.IgnoreStop(true)
 	const says = ": couldn't stop the message on the TV, so the film stays paused at its place. To play on: rimokon cast resume\n"
-	if r := tv.Beam("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+	if r := tv.Rimokon("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
 		t.Errorf("--clear: %+v", r)
 	}
 	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
@@ -264,7 +264,7 @@ func TestStopWithAMessageThatMayStay(t *testing.T) {
 	p := tv.showMessage()
 	tv.tv.Names(func(string) string { return "" })
 	const says = ": the message may still be on the TV. If it is, end it with the TV's remote\n"
-	if r := tv.Beam("cast", "stop"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+	if r := tv.Rimokon("cast", "stop"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
 		t.Errorf("%+v", r)
 	}
 	if r := p.Wait(); r.Code != 1 {
@@ -312,7 +312,7 @@ func TestNextWithAMessageOverTheLastFilm(t *testing.T) {
 	if url, state := tv.on(); p.Ended() || url != message || state != "PLAYING" {
 		t.Errorf("the message has ended: %s %s", url, state)
 	}
-	tv.Beam("message", "--clear").Want(0, "", "")
+	tv.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
 		t.Errorf("the message: %+v", r)
 	}
@@ -327,7 +327,7 @@ func TestStopWithAMessageAndNoFilm(t *testing.T) {
 	p := tv.showMessage()
 	must(t, tv.sim.Set(object{"errors": object{"ssap://system.launcher/launch": "500 Application error", "ssap://tv/switchInput": "500 Application error"}}))
 	const says = ": couldn't restore the previous app or input\n"
-	if r := tv.Beam("cast", "stop"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+	if r := tv.Rimokon("cast", "stop"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
 		t.Errorf("%+v", r)
 	}
 	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
@@ -371,7 +371,7 @@ func TestMessageOverAFilmThatACastDeviceRefuses(t *testing.T) {
 	f.Until("the film at 200", func() bool { return inRange(f.status()["position"], 200, 215) })
 	f.drawsMessages()
 	sim.Set(object{"refuse_loads": 1})
-	if r := f.Beam("message", "--over", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
+	if r := f.Rimokon("message", "--over", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
 		t.Errorf("%+v", r)
 	}
 	if st := f.until(object{"state": "playing", "src": film}); !inRange(st["position"], 200, 230) {

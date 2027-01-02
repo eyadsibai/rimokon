@@ -20,9 +20,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-// beam apps [--json] [--refresh]: your favourite apps (apps in config.toml), and which of them the TV can
+// rimokon apps [--json] [--refresh]: your favourite apps (apps in config.toml), and which of them the TV can
 // open (shared/apps), for the remotes' app buttons. An LG or a Samsung TV is asked for its list
-// of apps, which is kept ten minutes; beam apps --all, every app on the TV, is apps.go's.
+// of apps, which is kept ten minutes; rimokon apps --all, every app on the TV, is apps.go's.
 
 const (
 	appsCacheFor = 10 * time.Minute // how long a TV's list of its apps is trusted
@@ -41,14 +41,14 @@ instead of using the list it gave in the last %d minutes.
 rimokon apps --all [--json] lists the apps on the TV instead (Android TV: with network debugging).
 `, strings.Join(apps.DefaultFavourites, ", "), int(appsCacheFor/time.Minute))
 
-// isFavourites says whether beam apps' arguments ask for the favourites: anything but --all.
+// isFavourites says whether rimokon apps' arguments ask for the favourites: anything but --all.
 func isFavourites(words []string) bool {
 	return len(words) > 0 && words[0] == "apps" && !slices.Contains(words[1:], "--all")
 }
 
-// favourites is beam apps [--json] [--refresh] for tv (none: no name), its settings in the
+// favourites is rimokon apps [--json] [--refresh] for tv (none: no name), its settings in the
 // environment.
-func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) int {
+func (b *rimokon) favourites(ctx context.Context, tv *config.Dict, args []string) int {
 	asJSON, refresh := false, false
 	for _, a := range args {
 		switch a {
@@ -61,7 +61,7 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 				fmt.Fprint(b.stdout, appsHelp)
 				return 0
 			}
-			fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), appsUsage)
+			fmt.Fprintf(b.stderr, "%s: %s\n", naming.New, appsUsage)
 			return 2
 		}
 	}
@@ -76,8 +76,8 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 			checked = source == "cache" || source == "tv"
 		}
 	}
-	favourites := apps.ParseFavourites(os.Getenv("BEAM_APPS"))
-	if list, ok := b.settings.List("BEAM_APPS"); ok {
+	favourites := apps.ParseFavourites(os.Getenv("RIMOKON_APPS"))
+	if list, ok := b.settings.List("RIMOKON_APPS"); ok {
 		favourites = apps.NormalizeFavourites(list)
 	}
 	result := apps.Check(favourites, which, listed, checked)
@@ -127,7 +127,7 @@ func strOf(v any) string {
 
 // installed is an LG or Samsung TV's list of its apps, and where it came from: "cache" (asked
 // within ten minutes), "tv", "stale" (an older list: the TV didn't say), or "" with no list.
-func (b *beam) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]apps.Listed, string) {
+func (b *rimokon) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]apps.Listed, string) {
 	saved := cacheForTV(tv)
 	if !refresh {
 		if list, ok := saved.read(appsCacheFor); ok {
@@ -135,7 +135,7 @@ func (b *beam) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]
 		}
 	}
 	if list, ok := b.askForApps(ctx, tv); ok {
-		saved.write(list) // a list another beam apps saves at the same moment, or a full disk: the next asks again
+		saved.write(list) // a list another rimokon apps saves at the same moment, or a full disk: the next asks again
 		return list, "tv"
 	}
 	if list, ok := saved.read(0); ok {
@@ -144,9 +144,9 @@ func (b *beam) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]
 	return nil, ""
 }
 
-// askForApps asks the TV for its list of apps, as beam tv apps --json does, saying nothing of
+// askForApps asks the TV for its list of apps, as rimokon tv apps --json does, saying nothing of
 // what goes wrong: false when it can't say (it's off, or a Samsung that won't list them).
-func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, bool) {
+func (b *rimokon) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, bool) {
 	ctx, cancel := context.WithTimeout(ctx, appsAskFor)
 	defer cancel()
 	cfg := device.Config{Name: tv.Value("name"), Kind: tv.Value("kind"), Host: tv.Value("host"), Fields: map[string]string{}}
@@ -159,7 +159,7 @@ func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, 
 	}
 	quiet := *b
 	quiet.stdout, quiet.stderr = io.Discard, io.Discard
-	c := &command{beam: &quiet, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	c := &command{rimokon: &quiet, drv: drv, tv: cfg.Name, kind: cfg.Kind}
 	s, code := c.connect(ctx, io.Discard)
 	if code != 0 {
 		return nil, false
@@ -183,7 +183,7 @@ func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, 
 type appsCache struct{ name, kind, host string }
 
 func cacheForTV(tv *config.Dict) appsCache {
-	return cacheAt(tv, cmp.Or(config.OtherAddress(tv.Value("kind")), tv.Value("host"))) // beam tv asks the TV there
+	return cacheAt(tv, cmp.Or(config.OtherAddress(tv.Value("kind")), tv.Value("host"))) // rimokon tv asks the TV there
 }
 
 // cacheAt is the list that the TV called this gave at this address.

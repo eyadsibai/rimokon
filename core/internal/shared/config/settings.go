@@ -1,4 +1,4 @@
-// Package config reads and writes Beam's plain settings and merges the learned and configured TV fields.
+// Package config reads and writes Rimokon's plain settings and merges the learned and configured TV fields.
 package config
 
 import (
@@ -9,38 +9,38 @@ import (
 
 // Prefixes of the TV and speaker settings.
 const (
-	TVPrefix      = "BEAM_TV_"
-	SonosPrefix   = "BEAM_SONOS_"
-	SpeakerPrefix = "BEAM_SPEAKER_"
+	TVPrefix      = "RIMOKON_TV_"
+	SonosPrefix   = "RIMOKON_SONOS_"
+	SpeakerPrefix = "RIMOKON_SPEAKER_"
 )
 
-// TVKinds maps the kinds a config may name to Beam's own.
+// TVKinds maps the kinds a config may name to Rimokon's own.
 var TVKinds = map[string]string{"lg": "lg", "lgtv": "lg", "webos": "lg", "samsung": "samsung",
 	"samsungtv": "samsung", "tizen": "samsung", "android": "androidtv", "androidtv": "androidtv",
 	"googletv": "androidtv", "roku": "roku", "rokutv": "roku", "firetv": "firetv", "firestick": "firetv", "dlna": "dlna", "other": "dlna", "chromecast": "chromecast",
 	"googlecast": "chromecast", "nest": "chromecast", "cec": "cec", "hdmi": "cec", "hdmicec": "cec"}
 
 // CastAddressVariable is the one that casting goes by before the TV's own, whatever its kind.
-const CastAddressVariable = "CAST_HOST"
+const CastAddressVariable = "RIMOKON_CAST_HOST"
 
 // AddressVariable is the variable that gives a TV of the kind another address for one command (or,
 // for HDMI-CEC, another adapter): "" for a kind that has none.
 func AddressVariable(kind string) string {
 	switch kind {
 	case "lg":
-		return "LGTV_HOST"
+		return "RIMOKON_LG_HOST"
 	case "samsung":
-		return "SAMSUNGTV_HOST"
+		return "RIMOKON_SAMSUNG_HOST"
 	case "androidtv":
-		return "ANDROIDTV_HOST"
+		return "RIMOKON_ANDROIDTV_HOST"
 	case "roku":
-		return "ROKUTV_HOST"
+		return "RIMOKON_ROKU_HOST"
 	case "firetv":
-		return "BEAM_FIRETV_HOST"
+		return "RIMOKON_FIRETV_HOST"
 	case "chromecast", "dlna":
 		return CastAddressVariable
 	case "cec":
-		return "CECTV_ADAPTER"
+		return "RIMOKON_CEC_ADAPTER"
 	}
 	return ""
 }
@@ -67,14 +67,14 @@ func OtherAddress(kind string) string {
 	return ""
 }
 
-// SpeakerKinds maps the kinds a speaker may be written as to Beam's own.
+// SpeakerKinds maps the kinds a speaker may be written as to Rimokon's own.
 var SpeakerKinds = map[string]string{"sonos": "sonos", "heos": "heos", "denon": "heos", "marantz": "heos",
 	"musiccast": "musiccast", "yamaha": "musiccast", ReceiverKind: ReceiverKind}
 
 // Omission and an explicit default must preserve the same endpoint during setup.
 var defaultSpeakerPorts = map[string]string{ReceiverKind: "23"}
 
-// IsTVKey: BEAM_TV_<name>, name lowercase letters, digits and _.
+// IsTVKey: RIMOKON_TV_<name>, name lowercase letters, digits and _.
 func IsTVKey(key string) bool {
 	return strings.HasPrefix(key, TVPrefix) && isName(key[len(TVPrefix):])
 }

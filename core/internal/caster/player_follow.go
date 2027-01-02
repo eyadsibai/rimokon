@@ -221,7 +221,7 @@ func (p *queuePlayer) turns(state string) {
 	} else if state == "PAUSED_PLAYBACK" && p.state == "playing" {
 		standing, counted, counting := !p.pos.stand.IsZero(), p.where(), p.counting()
 		p.set("paused", p.message)
-		p.pos.held, p.pos.heldMid = standing, false // as a pause from beam: its clock at 0:00 isn't where it is
+		p.pos.held, p.pos.heldMid = standing, false // as a pause from rimokon: its clock at 0:00 isn't where it is
 		if counting {                               // it stays where status said, until the TV's clock comes on to it (#664)
 			p.pos.at, p.pos.ahead, p.pos.held, p.pos.heldMid = counted, p.pos.ahead+counted-p.pos.at, true, true
 		}

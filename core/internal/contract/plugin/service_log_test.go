@@ -154,7 +154,7 @@ func TestWhatFailsAtOnceIsTriedLessOften(t *testing.T) {
 
 // The log names every command of the program in full, and hides what isn't one.
 func TestTheLogKnowsEveryCommand(t *testing.T) {
-	help := contract.New(t).Beam("help", "all")
+	help := contract.New(t).Rimokon("help", "all")
 	help.DidMatch(`(?s).*\n  rimokon tvs .*`, "")
 	commands := map[string]bool{}
 	for _, m := range regexp.MustCompile(`(?m)^ *rimokon ([a-z][a-z-]*(?:\|[a-z-]+| \| [a-z-]+)*)`).FindAllStringSubmatch(help.Out, -1) {

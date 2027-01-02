@@ -2,24 +2,23 @@ package config
 
 import (
 	"slices"
+	"strings"
 	"testing"
-
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // AddressVariables names each variable once, in an order that stays, and casting's with them.
 func TestAddressVariables(t *testing.T) {
-	want := []string{"ANDROIDTV_HOST", "BEAM_FIRETV_HOST", "CAST_HOST", "CECTV_ADAPTER", "LGTV_HOST", "ROKUTV_HOST", "SAMSUNGTV_HOST"}
+	want := []string{"RIMOKON_ANDROIDTV_HOST", "RIMOKON_CAST_HOST", "RIMOKON_CEC_ADAPTER", "RIMOKON_FIRETV_HOST", "RIMOKON_LG_HOST", "RIMOKON_ROKU_HOST", "RIMOKON_SAMSUNG_HOST"}
 	if got := AddressVariables(); !slices.Equal(got, want) {
 		t.Errorf("AddressVariables() = %q, want %q", got, want)
 	}
 }
 
-// People set RIMOKON_X. Without a line in naming's table, one is read by no driver, and nothing says so.
+// People set RIMOKON_X. A kind that reads another name is never told of it, and nothing says so.
 func TestEachAddressVariableHasANameForPeople(t *testing.T) {
 	for _, name := range AddressVariables() {
-		if now := naming.NewVariable(name); now == "" || naming.Variable(now) != name {
-			t.Errorf("%s has the name %q for people, which is read as %s", name, now, naming.Variable(now))
+		if !strings.HasPrefix(name, "RIMOKON_") {
+			t.Errorf("%s isn't a name that people set", name)
 		}
 	}
 }

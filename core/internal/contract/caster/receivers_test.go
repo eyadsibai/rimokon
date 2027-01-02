@@ -123,8 +123,8 @@ func TestCastDeviceUnreachable(t *testing.T) {
 	device.Set(object{"refuse": true})
 	f.ok("play", f.video("a.mp4", nil, nil))
 	f.until(object{"state": "error", "message": "can't reach the Cast device"})
-	if len(f.beamRuns()) != 0 {
-		t.Errorf("attempted to wake Chromecast: %v", f.beamRuns())
+	if len(f.rimokonRuns()) != 0 {
+		t.Errorf("attempted to wake Chromecast: %v", f.rimokonRuns())
 	}
 }
 
@@ -246,7 +246,7 @@ func TestBroadcastYouTubeLGApp(t *testing.T) {
 	f.ok("play", youtubeLink, "--all")
 	states := f.groupStates(object{"living": "playing", "bedroom": "playing"})
 	equal(t, []any{states["living"]["mode"], states["bedroom"]["mode"]}, []any{"tvapp", "stream"})
-	runs := f.beamRuns()
+	runs := f.rimokonRuns()
 	if !slices.Contains(runs, "living|tv youtube --stdin") || !slices.Contains(runs, youtubeLink) {
 		t.Errorf("YouTube did not use TV's stdin: %v", runs)
 	}

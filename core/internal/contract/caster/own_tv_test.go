@@ -48,9 +48,9 @@ func TestEachTVKeepsItsOwnAddress(t *testing.T) {
 					t.Fatal(r.Err)
 				}
 			}
-			must(t, os.MkdirAll(f.Path("config/beam/scenes"), 0o700))
-			f.File("config/beam/scenes/both", "-t living vol 9\n-t bed vol 9\n", 0o600)
-			f.File("config/beam/scenes/night", "vol 8\n", 0o600)
+			must(t, os.MkdirAll(f.Path("config/rimokon/scenes"), 0o700))
+			f.File("config/rimokon/scenes/both", "-t living vol 9\n-t bed vol 9\n", 0o600)
+			f.File("config/rimokon/scenes/night", "vol 8\n", 0o600)
 			film, photos := f.makeMedia(t.TempDir(), "one.mp4"), filepath.Dir(photoPages(t)[0].path)
 			both := func(args ...string) func() {
 				return func() {
@@ -94,7 +94,7 @@ func TestEachTVKeepsItsOwnAddress(t *testing.T) {
 			for what, do := range cases {
 				t.Run(what, func(t *testing.T) {
 					f.configure(rows...) // without what was learned before
-					os.Remove(f.Path("state/beam/learned"))
+					os.Remove(f.Path("state/rimokon/learned"))
 					do()
 					if got := savedHosts(t, f); !maps.Equal(got, hosts) {
 						t.Errorf("the addresses are now %v, not %v", got, hosts)
@@ -136,12 +136,12 @@ func TestATVRemovedWhileItPairsLeavesTheOthersAlone(t *testing.T) {
 				if command == "tv pair" && (r.Code == 0 || !strings.Contains(r.Err, "removed or changed in the settings meanwhile")) {
 					t.Errorf("exit %d, %q", r.Code, r.Err)
 				}
-				data, err := os.ReadFile(h.Path("config/beam/config.toml"))
+				data, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 				must(t, err)
 				if string(data) != den {
 					t.Errorf("the settings are now\n%s\nnot\n%s", data, den)
 				}
-				if keys, _ := filepath.Glob(h.Path("config/beam/keys/*")); len(keys) > 0 {
+				if keys, _ := filepath.Glob(h.Path("config/rimokon/keys/*")); len(keys) > 0 {
 					t.Errorf("keys: %v", keys)
 				}
 			})
@@ -152,7 +152,7 @@ func TestATVRemovedWhileItPairsLeavesTheOthersAlone(t *testing.T) {
 // savedHosts is each TV's address in config.toml.
 func savedHosts(t *testing.T, f *fixture) map[string]string {
 	t.Helper()
-	data, err := os.ReadFile(f.Path("config/beam/config.toml"))
+	data, err := os.ReadFile(f.Path("config/rimokon/config.toml"))
 	must(t, err)
 	got := map[string]string{}
 	for _, m := range regexp.MustCompile(`(?m)^\[tv\.(\w+)\]\n(?:[^\[\n].*\n)*?host = ['"]([^'"]*)`).FindAllStringSubmatch(string(data), -1) {

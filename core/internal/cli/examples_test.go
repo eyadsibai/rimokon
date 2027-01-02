@@ -151,7 +151,7 @@ var unlistedOptions = map[string]string{"input": "--json --exact"}
 // helpOf is all that the program's help says of a command.
 func helpOf(command string) string {
 	var out strings.Builder
-	b := &beam{stdout: &out, stderr: &out}
+	b := &rimokon{stdout: &out, stderr: &out}
 	b.commandHelp([]string{"help", command})
 	out.WriteString(helpDetails(command) + unlistedOptions[command])
 	for _, help := range append(tvHelps(), allHelpText) {

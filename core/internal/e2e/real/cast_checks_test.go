@@ -25,7 +25,7 @@ type castFixture struct {
 	base     int       // position when playback's clock last started
 	since    time.Time // when it did
 	frozen   bool      // the position stands still (#606's 4K60 stream)
-	noSeek   bool      // beam seek doesn't move it
+	noSeek   bool      // rimokon seek doesn't move it
 	ends     bool      // the video finishes by itself
 	errorOut bool      // the cast fails before playing
 	playIn   time.Duration
@@ -38,13 +38,13 @@ type castFixture struct {
 	index    int
 	moveLag  time.Duration // after a load, cast status stands this long (#606's item 4)
 	noMove   bool          // cast next, prev and jump don't move the queue
-	seekLag  time.Duration // beam seek starts the seek this long after it's run
+	seekLag  time.Duration // rimokon seek starts the seek this long after it's run
 	seekTook time.Duration // and the TV takes this long to do it, playing on from the target
 	landOff  int           // the seek lands this far off its target
 	seekHold time.Duration // after the seek, cast status holds its bare target this long (the caster's graceSeek)
 	mode     string        // cast status's mode: stream for a conversion
 	stopAt   int           // playback stops on the TV at this position (0: never)
-	castTook time.Duration // beam cast takes this long to return
+	castTook time.Duration // rimokon cast takes this long to return
 	heldAt   int
 	heldTill time.Time
 	hangsAt  int    // the TV's clock stops there and the TV stops answering: cast status runs on for castRunOn, then stands (#629)
@@ -95,7 +95,7 @@ func (f *castFixture) castStatus(context.Context) (castSnapshot, error) {
 	if f.state == "playing" && f.ends && f.position() >= f.length {
 		f.state, f.message, f.base = "idle", "Finished", 0
 	}
-	s := castSnapshot{State: f.state, Message: f.message, Position: f.position(), Title: "beam-e2e-long", Duration: f.length}
+	s := castSnapshot{State: f.state, Message: f.message, Position: f.position(), Title: "rimokon-e2e-long", Duration: f.length}
 	s.Mode = f.mode
 	s.Index = f.index
 	if f.group != "" {
@@ -216,8 +216,8 @@ func TestCastFileChecks(t *testing.T) {
 	ctx := context.Background()
 	f := newCastFixture()
 	f.playIn = 2 * time.Second
-	check(t, castFileChecks(ctx, f, "/scratch/Videos/beam-e2e-long.mp4", "beam-e2e-long"))
-	same(t, f.events, []string{"cast /scratch/Videos/beam-e2e-long.mp4", "seek 30", "seek +10", "seek -5", "cast stop"})
+	check(t, castFileChecks(ctx, f, "/scratch/Videos/rimokon-e2e-long.mp4", "rimokon-e2e-long"))
+	same(t, f.events, []string{"cast /scratch/Videos/rimokon-e2e-long.mp4", "seek 30", "seek +10", "seek -5", "cast stop"})
 	for _, tc := range []struct {
 		name  string
 		spoil func(*castFixture)
@@ -225,20 +225,20 @@ func TestCastFileChecks(t *testing.T) {
 	}{
 		{"the position stands still", func(f *castFixture) { f.frozen = true }, "position stood at 0s"},
 		{"the TV hangs, and status runs on from its last answer", func(f *castFixture) { f.hangsAt = 1 }, "position moved 5s in 10s"},
-		{"seek doesn't move it", func(f *castFixture) { f.noSeek = true }, "beam seek 30"},
+		{"seek doesn't move it", func(f *castFixture) { f.noSeek = true }, "rimokon seek 30"},
 		{"the earlier app doesn't come back", func(f *castFixture) { f.stopApp = "com.webos.app.mediaplayer" }, "didn't bring back the app"},
 		{"the cast fails", func(f *castFixture) { f.errorOut = true }, "error before playback"},
-		{"it never plays", func(f *castFixture) { f.playIn = time.Hour }, "timed out after 1m0s waiting for beam cast status: playing"},
+		{"it never plays", func(f *castFixture) { f.playIn = time.Hour }, "timed out after 1m0s waiting for rimokon cast status: playing"},
 		{"another title", func(f *castFixture) {}, "title"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newCastFixture()
 			tc.spoil(f)
-			title := "beam-e2e-long"
+			title := "rimokon-e2e-long"
 			if tc.name == "another title" {
 				title = "another-clip"
 			}
-			err := castFileChecks(ctx, f, "/scratch/Videos/beam-e2e-long.mp4", title)
+			err := castFileChecks(ctx, f, "/scratch/Videos/rimokon-e2e-long.mp4", title)
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("got %v, want a failure with %q", err, tc.want)
 			}
@@ -311,8 +311,8 @@ func TestCastAfterWake(t *testing.T) {
 	ctx := context.Background()
 	f := newCastFixture()
 	f.playIn = 30 * time.Second
-	check(t, castAfterWake(ctx, f, "/scratch/Videos/beam-e2e-long.mp4"))
-	same(t, f.events, []string{"off", "on", "cast /scratch/Videos/beam-e2e-long.mp4", "cast stop"})
+	check(t, castAfterWake(ctx, f, "/scratch/Videos/rimokon-e2e-long.mp4"))
+	same(t, f.events, []string{"off", "on", "cast /scratch/Videos/rimokon-e2e-long.mp4", "cast stop"})
 	// On 2027-01-02 a real LG ignored an on that came 6.5 s after the off.
 	if f.offFor < standbyWait {
 		t.Errorf("turned on again after %s, want %s", f.offFor, standbyWait)
@@ -320,25 +320,25 @@ func TestCastAfterWake(t *testing.T) {
 	// v0.10.0: the renderer answers too late, and the cast gives up.
 	f = newCastFixture()
 	f.playIn, f.errorOut = 15*time.Second, true
-	if err := castAfterWake(ctx, f, "/scratch/Videos/beam-e2e-long.mp4"); err == nil || !strings.Contains(err.Error(), "#606") {
+	if err := castAfterWake(ctx, f, "/scratch/Videos/rimokon-e2e-long.mp4"); err == nil || !strings.Contains(err.Error(), "#606") {
 		t.Fatalf("a cast that failed after the wake passed: %v", err)
 	}
-	// beam cast itself returning after the 90 s: playing then is too late.
+	// rimokon cast itself returning after the 90 s: playing then is too late.
 	f = newCastFixture()
 	f.castTook = 100 * time.Second
-	if err := castAfterWake(ctx, f, "/scratch/Videos/beam-e2e-long.mp4"); err == nil || !strings.Contains(err.Error(), "within 90s") {
+	if err := castAfterWake(ctx, f, "/scratch/Videos/rimokon-e2e-long.mp4"); err == nil || !strings.Contains(err.Error(), "within 90s") {
 		t.Fatalf("a cast that returned 100 s after the wake passed: %v", err)
 	}
 	f = newCastFixture()
 	f.playIn = 100 * time.Second
-	if err := castAfterWake(ctx, f, "/scratch/Videos/beam-e2e-long.mp4"); err == nil || !strings.Contains(err.Error(), "within 90s") {
+	if err := castAfterWake(ctx, f, "/scratch/Videos/rimokon-e2e-long.mp4"); err == nil || !strings.Contains(err.Error(), "within 90s") {
 		t.Fatalf("a cast that played 100 s after the wake passed: %v", err)
 	}
 }
 
 func TestCastQueueMoves(t *testing.T) {
 	ctx := context.Background()
-	first, second := "/scratch/Videos/beam-e2e-long.mp4", "/scratch/Videos/beam-e2e-long-b.mp4"
+	first, second := "/scratch/Videos/rimokon-e2e-long.mp4", "/scratch/Videos/rimokon-e2e-long-b.mp4"
 	f := newCastFixture()
 	f.playIn = 2 * time.Second
 	check(t, castQueueMoves(ctx, f, first, second))
@@ -350,7 +350,7 @@ func TestCastQueueMoves(t *testing.T) {
 	if err == nil {
 		t.Fatal("cast status standing still after the queue moves passed")
 	}
-	for _, want := range []string{"after beam cast next", "after beam cast jump 1", "after beam cast prev", "0s at 3s", "#606"} {
+	for _, want := range []string{"after rimokon cast next", "after rimokon cast jump 1", "after rimokon cast prev", "0s at 3s", "#606"} {
 		includes(t, err.Error(), want)
 	}
 	same(t, f.events[len(f.events)-1], "cast stop")
@@ -375,7 +375,7 @@ func TestCastQueueMoves(t *testing.T) {
 	}
 }
 
-// A real LG's DLNA seek takes about 3 s, and beam seek starts it a moment
+// A real LG's DLNA seek takes about 3 s, and rimokon seek starts it a moment
 // after the position was read: seekLands must still find the landing, and
 // still refuse a wrong one.
 func TestSeekLandsAfterASlowSeek(t *testing.T) {
@@ -394,7 +394,7 @@ func TestSeekLandsAfterASlowSeek(t *testing.T) {
 		f := slow()
 		f.landOff = 15
 		if err := seekLands(ctx, f, seek.where, seek.target); err == nil || !strings.Contains(err.Error(), "after it, not") {
-			t.Fatalf("beam seek %s landing 15 s off passed: %v", seek.where, err)
+			t.Fatalf("rimokon seek %s landing 15 s off passed: %v", seek.where, err)
 		}
 	}
 }
@@ -482,7 +482,7 @@ func TestSeekLandsWhileTheCasterHoldsTheTarget(t *testing.T) {
 }
 
 func TestCastBroadcastChecks(t *testing.T) {
-	const video = "/scratch/Videos/beam-e2e-long.mp4"
+	const video = "/scratch/Videos/rimokon-e2e-long.mp4"
 	f := newCastFixture()
 	f.playIn = 2 * time.Second
 	check(t, castBroadcastChecks(context.Background(), f, "living", video))
@@ -492,10 +492,10 @@ func TestCastBroadcastChecks(t *testing.T) {
 		spoil func(*castFixture)
 		want  string
 	}{
-		{"it never plays", func(f *castFixture) { f.playIn = time.Hour }, "waiting for beam cast status: playing"},
+		{"it never plays", func(f *castFixture) { f.playIn = time.Hour }, "waiting for rimokon cast status: playing"},
 		{"nobody leads", func(f *castFixture) { f.noLeader = true }, "alone in the broadcast, playing and leading: 1 in it, its own leader: false"},
 		{"the position stands still", func(f *castFixture) { f.frozen = true }, "position stood at 0s"},
-		{"seek doesn't move it", func(f *castFixture) { f.noSeek = true }, "beam seek 30"},
+		{"seek doesn't move it", func(f *castFixture) { f.noSeek = true }, "rimokon seek 30"},
 		{"a resync moves the leader", func(f *castFixture) { f.resyncTo = 3 }, "cast resync took it from"},
 		{"a pause doesn't hold", func(f *castFixture) { f.noPause = true }, "the pause didn't hold"},
 		{"a pause starts it over", func(f *castFixture) { f.pauseTo = 1 }, "cast pause took it from"},

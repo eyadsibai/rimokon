@@ -13,7 +13,7 @@ import (
 func TestHoldKey_SendsPressAndRelease(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"record_key_actions": true})
-	h.Beam("tv", "key", "--hold", "300ms", "right").Want(0, "", "")
+	h.Rimokon("tv", "key", "--hold", "300ms", "right").Want(0, "", "")
 	edges := h.wantKeyActions(
 		samsung.KeyAction{Command: "Press", Key: "KEY_RIGHT"},
 		samsung.KeyAction{Command: "Release", Key: "KEY_RIGHT"},
@@ -21,7 +21,7 @@ func TestHoldKey_SendsPressAndRelease(t *testing.T) {
 	if duration := edges[1].At - edges[0].At; duration < 0.2 {
 		t.Errorf("the TV saw the key held for %.3fs, want about 0.3s", duration)
 	}
-	h.Beam("key", "left").Want(0, "", "")
+	h.Rimokon("key", "left").Want(0, "", "")
 	h.wantKeys("KEY_RIGHT", "KEY_LEFT")
 	if got := h.state().KeyActions; len(got) != 2 {
 		t.Errorf("an ordinary key added hold edges: %v", got)
@@ -50,9 +50,9 @@ func TestHoldKey_InterruptReleasesOnTheSameConnection(t *testing.T) {
 
 func TestHoldKey_RejectsInvalidDurationBeforeSendingAKey(t *testing.T) {
 	h := newTV(t)
-	const usage = "beam: usage: rimokon tv key --hold <duration> <key> (for example: --hold 1s RIGHT; up to 30s)\n"
+	const usage = "rimokon: usage: rimokon tv key --hold <duration> <key> (for example: --hold 1s RIGHT; up to 30s)\n"
 	for _, duration := range []string{"1", "0s", "-1s", "31s"} {
-		h.Beam("tv", "key", "--hold", duration, "right").Want(2, "", usage)
+		h.Rimokon("tv", "key", "--hold", duration, "right").Want(2, "", usage)
 	}
 	h.wantKeys()
 }

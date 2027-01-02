@@ -2,7 +2,7 @@
 
 package lg
 
-// beam vol, mute and unmute.
+// rimokon vol, mute and unmute.
 
 import (
 	"fmt"
@@ -19,10 +19,10 @@ import (
 
 func TestSound_Volume(t *testing.T) {
 	h := newTV(t)
-	h.Beam("vol").Want(0, "12\n", "")
-	h.Beam("volume").Want(0, "12\n", "")
+	h.Rimokon("vol").Want(0, "12\n", "")
+	h.Rimokon("volume").Want(0, "12\n", "")
 	h.sim.Set(to{"muted": true})
-	h.Beam("vol").Want(0, "12\n", "")
+	h.Rimokon("vol").Want(0, "12\n", "")
 }
 
 func TestSound_SetVolume(t *testing.T) {
@@ -31,7 +31,7 @@ func TestSound_SetVolume(t *testing.T) {
 		arg  string
 		want int
 	}{{"30", 30}, {"100", 100}, {"0", 0}, {"007", 7}, {"٣", 3}} {
-		h.Beam("vol", c.arg).Want(0, "", "")
+		h.Rimokon("vol", c.arg).Want(0, "", "")
 		h.wantVolume(c.want, false)
 	}
 }
@@ -42,7 +42,7 @@ func TestSound_Steps(t *testing.T) {
 		args []string
 		want int
 	}{{[]string{"vol", "up"}, 13}, {[]string{"vol", "+"}, 14}, {[]string{"volume", "down"}, 13}, {[]string{"vol", "-"}, 12}} {
-		h.Beam(c.args...).Want(0, "", "")
+		h.Rimokon(c.args...).Want(0, "", "")
 		h.wantVolume(c.want, false)
 	}
 }
@@ -52,7 +52,7 @@ func TestSound_ABadLevel(t *testing.T) {
 	// Decimals the seal lets through, above 100 and below: 1.5 reads as an address, 1.0.0.5,
 	// which it refuses (0.5 would be 0.0.0.5, which leads nowhere)
 	for _, arg := range []string{"loud", "-5", "127.5", "0.5", "150", ""} {
-		h.Beam("vol", arg).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+		h.Rimokon("vol", arg).Want(2, "", "rimokon: the volume is a number from 0 to 100, up or down\n")
 	}
 	h.wantVolume(12, false)
 }
@@ -61,32 +61,32 @@ func TestSound_ABadLevel(t *testing.T) {
 func TestSound_ABadLevelWithTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	h.Beam("vol").WantMatch(1, "", unreachable)
-	h.Beam("vol", "loud").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+	h.Rimokon("vol").WantMatch(1, "", unreachable)
+	h.Rimokon("vol", "loud").Want(2, "", "rimokon: the volume is a number from 0 to 100, up or down\n")
 }
 
 func TestSound_Refused(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://audio/setVolume": "401 insufficient permissions"}})
-	h.Beam("vol", "20").Want(1, "", "beam: vol failed: 401 insufficient permissions\n")
-	h.Beam("volume", "20").Want(1, "", "beam: vol failed: 401 insufficient permissions\n")
+	h.Rimokon("vol", "20").Want(1, "", "rimokon: vol failed: 401 insufficient permissions\n")
+	h.Rimokon("volume", "20").Want(1, "", "rimokon: vol failed: 401 insufficient permissions\n")
 }
 
 func TestSound_MuteAndUnmute(t *testing.T) {
 	h := newTV(t)
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	h.wantMuted(true)
-	h.Beam("unmute").Want(0, "", "")
+	h.Rimokon("unmute").Want(0, "", "")
 	h.wantMuted(false)
 }
 
 func TestSound_MuteRefusedAndTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://audio/setMute": "401 insufficient permissions"}})
-	h.Beam("mute").Want(1, "", "beam: mute failed: 401 insufficient permissions\n")
-	h.Beam("unmute").Want(1, "", "beam: unmute failed: 401 insufficient permissions\n")
+	h.Rimokon("mute").Want(1, "", "rimokon: mute failed: 401 insufficient permissions\n")
+	h.Rimokon("unmute").Want(1, "", "rimokon: unmute failed: 401 insufficient permissions\n")
 	h.sim.Set(to{"power": "off"})
-	h.Beam("mute").WantMatch(1, "", unreachable)
+	h.Rimokon("mute").WantMatch(1, "", unreachable)
 }
 
 // slowMute is a TV that answers setMute at once but takes the change later (#132): delay is
@@ -97,21 +97,21 @@ func TestSound_UnmuteStraightAfterMuteEndsUnmuted(t *testing.T) {
 	// The mute lands late: an unmute sent as soon as the TV answered it would land first
 	h := newTV(t)
 	h.slowMute(to{"on": 0.8, "off": 0.05})
-	h.Beam("mute").Want(0, "", "")
-	h.Beam("unmute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
+	h.Rimokon("unmute").Want(0, "", "")
 	time.Sleep(time.Second) // anything still on its way has landed
 	h.wantMuted(false)
-	h.Beam("status").Want(0, status, "")
+	h.Rimokon("status").Want(0, status, "")
 }
 
 func TestSound_StatusStraightAfterUnmute(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"muted": true})
 	h.slowMute(0.5)
-	h.Beam("unmute").Want(0, "", "")
-	h.Beam("status").Want(0, status, "")
-	h.Beam("mute").Want(0, "", "")
-	h.Beam("status").Want(0, muted, "")
+	h.Rimokon("unmute").Want(0, "", "")
+	h.Rimokon("status").Want(0, status, "")
+	h.Rimokon("mute").Want(0, "", "")
+	h.Rimokon("status").Want(0, muted, "")
 }
 
 func TestSound_ASlowMuteIsntAskedTwice(t *testing.T) {
@@ -119,8 +119,8 @@ func TestSound_ASlowMuteIsntAskedTwice(t *testing.T) {
 	// that follows, and leave the TV muted
 	h := newTV(t)
 	h.slowMute(to{"on": 2.0, "off": 0.05})
-	h.Beam("mute").Want(0, "", "")
-	h.Beam("unmute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
+	h.Rimokon("unmute").Want(0, "", "")
 	time.Sleep(3 * time.Second)
 	h.wantMuted(false)
 }
@@ -128,7 +128,7 @@ func TestSound_ASlowMuteIsntAskedTwice(t *testing.T) {
 // asked is how many mutes and unmutes have been asked for this TV: the number in
 // lg-<host>.want ("<n> <pid> <what>"), which each notes before it waits its turn.
 func (h *home) asked() int {
-	b, err := os.ReadFile(h.Path("state/beam/lg-" + h.host + ".want"))
+	b, err := os.ReadFile(h.Path("state/rimokon/lg-" + h.host + ".want"))
 	if err != nil {
 		return 0
 	}
@@ -136,15 +136,15 @@ func (h *home) asked() int {
 	return n
 }
 
-// startAsked starts beam with these arguments, a mute or unmute, and waits until it has
+// startAsked starts rimokon with these arguments, a mute or unmute, and waits until it has
 // asked: so the next one started asks after it, however loaded the machine is.
 func (h *home) startAsked(args ...string) *contract.Process {
 	h.t.Helper()
 	before := h.asked()
 	p := h.start(args...)
-	h.Until("beam "+strings.Join(args, " ")+" to ask", func() bool { return h.asked() > before || p.Ended() })
+	h.Until("rimokon "+strings.Join(args, " ")+" to ask", func() bool { return h.asked() > before || p.Ended() })
 	if p.Ended() {
-		h.t.Fatalf("beam %s ended before it asked: %+v", strings.Join(args, " "), p.Wait())
+		h.t.Fatalf("rimokon %s ended before it asked: %+v", strings.Join(args, " "), p.Wait())
 	}
 	return p
 }
@@ -179,7 +179,7 @@ func (h *home) signal(p *contract.Process, what string, sig syscall.Signal) {
 		how = "ended by signal " + syscall.Signal(-r.Code).String()
 	}
 	left := map[string]string{}
-	for _, f := range []string{"state/beam/lg-" + h.host + ".want", "state/beam/beam.log"} {
+	for _, f := range []string{"state/rimokon/lg-" + h.host + ".want", "state/rimokon/rimokon.log"} {
 		if b, err := os.ReadFile(h.Path(f)); err == nil {
 			lines := strings.Split(strings.TrimSpace(string(b)), "\n")
 			left[f] = strings.Join(lines[max(0, len(lines)-20):], "\n")
@@ -201,7 +201,7 @@ func TestSignal_AProcessThatEndsOnceTheSignalComes(t *testing.T) {
 }
 
 // lock holds lg-<host>.lock, as another mute or unmute for this TV does, until unlock.
-func (h *home) lock() (unlock func()) { return h.lockIn("state/beam") }
+func (h *home) lock() (unlock func()) { return h.lockIn("state/rimokon") }
 
 func (h *home) lockIn(state string) (unlock func()) {
 	h.t.Helper()
@@ -219,7 +219,7 @@ func TestSound_MuteWaitsItsTurn(t *testing.T) {
 	p := h.startAsked("mute")
 	time.Sleep(1500 * time.Millisecond)
 	if p.Ended() {
-		t.Error("beam mute didn't wait for the lock")
+		t.Error("rimokon mute didn't wait for the lock")
 	}
 	h.wantMuted(false)
 	unlock()
@@ -284,10 +284,10 @@ func TestSound_AnEarlierOneLeavesTheTVBeOnceTheLaterOneIsGone(t *testing.T) {
 	unlock := h.lock()
 	a := h.startAsked("unmute")
 	b := h.startAsked("mute")
-	h.signal(a, "beam unmute", syscall.SIGSTOP)
+	h.signal(a, "rimokon unmute", syscall.SIGSTOP)
 	unlock()
 	b.Wait().Want(0, "", "")
-	h.signal(a, "beam unmute", syscall.SIGCONT)
+	h.signal(a, "rimokon unmute", syscall.SIGCONT)
 	a.Wait().Want(0, "", "")
 	h.wantMuted(true)
 }
@@ -300,16 +300,16 @@ func TestSound_MuteAndUnmuteAtOnce(t *testing.T) {
 		procs = append(procs, h.start(cmd))
 	}
 	for _, p := range procs { // on a slow computer, one may not hear in time that the TV did it
-		p.Wait().WantMatch(0, "", "(beam: (un)?mute sent; the TV hasn't confirmed it yet\n)?")
+		p.Wait().WantMatch(0, "", "(rimokon: (un)?mute sent; the TV hasn't confirmed it yet\n)?")
 	}
 	// Whichever asked last (the file says which) decided, and nothing is on its way
-	words := strings.Fields(h.read("state/beam/lg-" + h.host + ".want"))
+	words := strings.Fields(h.read("state/rimokon/lg-" + h.host + ".want"))
 	if len(words) == 0 {
 		t.Fatal("lg-<host>.want is empty")
 	}
 	last := words[len(words)-1]
 	h.Until("the TV to do the last one", func() bool { return h.state().Muted == (last == "mute") })
-	h.Beam("status").Want(0, map[bool]string{true: muted, false: status}[last == "mute"], "")
+	h.Rimokon("status").Want(0, map[bool]string{true: muted, false: status}[last == "mute"], "")
 }
 
 func TestSound_ATVThatNeverSaysItTookIt(t *testing.T) {
@@ -318,14 +318,14 @@ func TestSound_ATVThatNeverSaysItTookIt(t *testing.T) {
 	p := h.start("mute")
 	// The confirmation wait starts after setMute is acknowledged. A PID of zero
 	// in the want file marks that acknowledgement, regardless of startup time.
-	want := h.Path("state/beam/lg-" + h.host + ".want")
+	want := h.Path("state/rimokon/lg-" + h.host + ".want")
 	h.Until("the TV to accept mute", func() bool {
 		data, _ := os.ReadFile(want)
 		fields := strings.Fields(string(data))
 		return len(fields) == 3 && fields[1] == "0" && fields[2] == "mute"
 	})
-	h.Within(6*time.Second, "beam mute to finish after the TV accepted it", p.Ended)
-	p.Wait().Want(0, "", "beam: mute sent; the TV hasn't confirmed it yet\n")
+	h.Within(6*time.Second, "rimokon mute to finish after the TV accepted it", p.Ended)
+	p.Wait().Want(0, "", "rimokon: mute sent; the TV hasn't confirmed it yet\n")
 	h.wantMuted(false)
 }
 
@@ -333,13 +333,13 @@ func TestSound_ATVThatWontSayTheVolume(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"unanswered": []string{"ssap://audio/getVolume"}})
 	start := time.Now()
-	h.Beam("unmute").Want(0, "", "beam: unmute sent; the TV hasn't confirmed it yet\n")
-	h.Beam("mute").Want(0, "", "beam: mute sent; the TV hasn't confirmed it yet\n")
+	h.Rimokon("unmute").Want(0, "", "rimokon: unmute sent; the TV hasn't confirmed it yet\n")
+	h.Rimokon("mute").Want(0, "", "rimokon: mute sent; the TV hasn't confirmed it yet\n")
 	h.wantMuted(true)
 	if took := time.Since(start); took >= 9*time.Second {
-		t.Errorf("beam unmute and mute took %v, want under 9 s", took)
+		t.Errorf("rimokon unmute and mute took %v, want under 9 s", took)
 	}
 	h.sim.Set(to{"unanswered": []string{}, "errors": to{"ssap://audio/getVolume": "401 insufficient permissions"}})
-	h.Beam("unmute").Want(0, "", "beam: unmute sent; the TV hasn't confirmed it yet\n")
+	h.Rimokon("unmute").Want(0, "", "rimokon: unmute sent; the TV hasn't confirmed it yet\n")
 	h.wantMuted(false)
 }

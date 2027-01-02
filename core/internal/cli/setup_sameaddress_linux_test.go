@@ -36,7 +36,7 @@ func TestSetupOfAnotherSamsungAtTheAddress(t *testing.T) {
 				conf += "mac = '" + c.mac + "'\n"
 			}
 			setupBox(t, conf, discover.Device{IP: tv.Host(), Kind: "samsung", Name: "Hall"})
-			code, out, errs, _ := runBeam(t, "setup")
+			code, out, errs, _ := runRimokon(t, "setup")
 			if code != 0 || !strings.Contains(errs, "setting up Hall ("+tv.Host()+") as "+c.as+"\n") ||
 				strings.Contains(errs, otherTV) != (c.as != "den") {
 				t.Errorf("exit %d\n%s\n%s", code, out, errs)
@@ -53,8 +53,8 @@ func TestSetupOfAnotherSamsungAtTheAddress(t *testing.T) {
 			if len(got) != len(want) || got["den"] != want["den"] || got[c.as] != want[c.as] {
 				t.Errorf("the TVs saved: %q, not %q\n%s", got, want, configNow(t))
 			}
-			if s := readTestSettings(t, configNow(t)); s.Value("BEAM_TV") != c.as {
-				t.Errorf("the current TV is %q", s.Value("BEAM_TV"))
+			if s := readTestSettings(t, configNow(t)); s.Value("RIMOKON_TV") != c.as {
+				t.Errorf("the current TV is %q", s.Value("RIMOKON_TV"))
 			}
 		})
 	}

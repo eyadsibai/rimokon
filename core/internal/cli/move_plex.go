@@ -36,7 +36,7 @@ const plexNear = time.Second
 // plexMove is a film on its way from one TV's Plex app.
 type plexMove struct {
 	*movePair
-	b      *beam
+	b      *rimokon
 	app    *plex.Remote // the first TV's
 	server *library.Server
 	film   library.Row
@@ -56,7 +56,7 @@ type errStays struct {
 func (e errStays) Unwrap() error { return e.error }
 
 // movePlex moves what the first TV's Plex app plays, and where that can't be done, the app alone.
-func (b *beam) movePlex(ctx context.Context, m *movePair, s device.Session, app movedApp, off bool) (string, error) {
+func (b *rimokon) movePlex(ctx context.Context, m *movePair, s device.Session, app movedApp, off bool) (string, error) {
 	said, err := b.moveFilm(ctx, m, app, off)
 	if why := (errStays{}); errors.As(err, &why) {
 		app.only = why.Error()
@@ -67,7 +67,7 @@ func (b *beam) movePlex(ctx context.Context, m *movePair, s device.Session, app 
 
 // moveUnseen moves what's on a TV that can't say what's on its screen: the film in its Plex app, when that was tied to it, or else
 // the video in its YouTube app.
-func (b *beam) moveUnseen(ctx context.Context, m *movePair, off bool) (said string, err error) {
+func (b *rimokon) moveUnseen(ctx context.Context, m *movePair, off bool) (said string, err error) {
 	from, why := m.from.tv, errStays{}
 	if p, _ := plex.Bound(from); p != nil {
 		app := movedApp{name: "Plex", known: apps.Find("Plex")}
@@ -92,7 +92,7 @@ func (b *beam) moveUnseen(ctx context.Context, m *movePair, off bool) (said stri
 }
 
 // moveFilm moves the film that the first TV's Plex app plays: to the app on the second one, or as a cast.
-func (b *beam) moveFilm(ctx context.Context, m *movePair, app movedApp, off bool) (said string, err error) {
+func (b *rimokon) moveFilm(ctx context.Context, m *movePair, app movedApp, off bool) (said string, err error) {
 	defer func() {
 		if why := (errStays{}); err != nil && ctx.Err() == nil && !errors.As(err, &why) {
 			b.logErr = cmp.Or(b.logErr, library.LogText(err))
@@ -126,7 +126,7 @@ func (b *beam) moveFilm(ctx context.Context, m *movePair, app movedApp, off bool
 
 // plexPlays is the film that the first TV's Plex app says it plays. The error is why that isn't known, as the end of a sentence:
 // with a plexMove when something does play.
-func (b *beam) plexPlays(ctx context.Context, m *movePair) (*plexMove, *plex.Account, error) {
+func (b *rimokon) plexPlays(ctx context.Context, m *movePair) (*plexMove, *plex.Account, error) {
 	from := m.from.tv
 	a, err := plex.Load()
 	if err != nil {

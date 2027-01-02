@@ -13,17 +13,17 @@ import (
 
 // answering is a rimokon whose pipe notes each line in the file "out" beside it, then does what case
 // says of it, a shell's: "$n" is its number, "$l" the line, and "sent" says that it was sent.
-func answering(t *testing.T, b *Beam, does string) (lines func() []string) {
+func answering(t *testing.T, b *Rimokon, does string) (lines func() []string) {
 	t.Helper()
 	return beginning(t, b, "", does)
 }
 
 // beginning is answering, with this shell line before it reads any.
-func beginning(t *testing.T, b *Beam, first, does string) (lines func() []string) {
+func beginning(t *testing.T, b *Rimokon, first, does string) (lines func() []string) {
 	t.Helper()
 	dir := t.TempDir()
-	beam, out := filepath.Join(dir, "beam"), filepath.Join(dir, "out")
-	b.Path = func() string { return beam }
+	rimokon, out := filepath.Join(dir, "rimokon"), filepath.Join(dir, "out")
+	b.Path = func() string { return rimokon }
 	script := `#!/bin/sh
 sent() { echo "{\"id\": $n, \"sent\": true}"; }
 not() { echo "{\"id\": $n, \"sent\": false$1}"; }
@@ -38,7 +38,7 @@ while read -r q l; do
   esac
 done
 `
-	if err := os.WriteFile(beam, []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(rimokon, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(b.Close)
@@ -48,9 +48,9 @@ done
 	}
 }
 
-func lgTV(t *testing.T) (*fake, *Beam) {
+func lgTV(t *testing.T) (*fake, *Rimokon) {
 	t.Helper()
-	t.Setenv("BEAM_TEST_KEY_WAIT", "60")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "60")
 	f, b := newFake(t)
 	f.set("living", "", "")
 	shown(t, b)
@@ -111,7 +111,7 @@ func TestOkMeansSent(t *testing.T) {
 // waits as long as it must. A press that waited for a command, not for the TV, says so.
 func TestPressesTakeTurns(t *testing.T) {
 	f, b := lgTV(t)
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	lines := answering(t, b, `
   "text slow") while ! [ -e "${0%/*}/go" ]; do sleep 0.05; done; sent;;`)
 	told := make(chan string, 4)
@@ -137,7 +137,7 @@ func TestPressesTakeTurns(t *testing.T) {
 		t.Errorf("a key that's late when it comes: %q", got)
 	}
 
-	t.Setenv("BEAM_TEST_KEY_WAIT", "60")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "60")
 	run := b.run1
 	b.run1 = func(argv []string, d time.Duration, in string) (bool, string) {
 		if slices.Contains(argv, "pause") {
@@ -189,7 +189,7 @@ func TestAnotherTVGetsNoneOfIt(t *testing.T) {
 // A pipe that says nothing is ended: whatever it still had can't come later.
 func TestASilentPipeIsEnded(t *testing.T) {
 	_, b := lgTV(t)
-	t.Setenv("BEAM_TEST_KEY_WAIT", "0")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "0")
 	answering(t, b, `
   "key UP") sleep 60;;`)
 	made := time.Now()
@@ -222,10 +222,10 @@ func TestVolumePresses(t *testing.T) {
 	_, b := lgTV(t)
 	b.run1 = nil
 	dir := t.TempDir()
-	beam := filepath.Join(dir, "beam")
-	b.Path = func() string { return beam }
-	script := "#!/bin/sh\necho \"$* $BEAM_PRESS\" >>\"${0%/*}/out\"\ncase \"$*\" in *down) echo 'beam: x' >&2; echo 'beam: not sent, the TV is taking too long' >&2; exit 1;; esac\n"
-	if err := os.WriteFile(beam, []byte(script), 0o755); err != nil {
+	rimokon := filepath.Join(dir, "rimokon")
+	b.Path = func() string { return rimokon }
+	script := "#!/bin/sh\necho \"$* $RIMOKON_PRESS\" >>\"${0%/*}/out\"\ncase \"$*\" in *down) echo 'rimokon: x' >&2; echo 'rimokon: not sent, the TV is taking too long' >&2; exit 1;; esac\n"
+	if err := os.WriteFile(rimokon, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if got := press(t, b.volume, object{"step": "up", "times": json.Number("3")}); got != "" {

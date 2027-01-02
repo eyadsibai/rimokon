@@ -22,7 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// sonosFake is a Sonos on 127.0.0.1 (BEAM_SONOS_PORT points at it): what it was sent, as
+// sonosFake is a Sonos on 127.0.0.1 (RIMOKON_SONOS_PORT points at it): what it was sent, as
 // "<action> <the last argument's value>", and a fault for the actions in refuse.
 type sonosFake struct {
 	mu      sync.Mutex
@@ -77,7 +77,7 @@ func newSonosFake(t *testing.T) *sonosFake {
 		fmt.Fprintf(w, "<s:Envelope><s:Body>%s</s:Body></s:Envelope>", out)
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(srv.Listener.Addr().(*net.TCPAddr).Port))
 	return f
 }
 
@@ -89,12 +89,12 @@ func (f *sonosFake) take() []string {
 	return got
 }
 
-// runBeam runs beam with args and captures its output and exit status.
-func runBeam(t *testing.T, args ...string) (code int, stdout, stderr string, b *beam) {
+// runRimokon runs rimokon with args and captures its output and exit status.
+func runRimokon(t *testing.T, args ...string) (code int, stdout, stderr string, b *rimokon) {
 	t.Helper()
 	var out, errs bytes.Buffer
-	b = &beam{stdout: &out, stderr: &errs}
-	// what export() sets for the programs beam runs (every setting it read) mustn't reach
+	b = &rimokon{stdout: &out, stderr: &errs}
+	// what export() sets for the programs rimokon runs (every setting it read) mustn't reach
 	// the next run: the environment is put back as it was
 	before := os.Environ()
 	defer func() {
@@ -113,7 +113,7 @@ func badLevel(speaker string) string { return "rimokon: " + speaker + ": " + vol
 
 const speakers = "speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\nspeaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n"
 
-// beam vol, mute and unmute go to a linked Sonos, whatever the TV (here a Samsung, whose
+// rimokon vol, mute and unmute go to a linked Sonos, whatever the TV (here a Samsung, whose
 // driver isn't in Go).
 func TestVolThroughASonos(t *testing.T) {
 	sandbox(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\ntv.living.speaker = \"arc\"\n"+speakers)
@@ -139,7 +139,7 @@ func TestVolThroughASonos(t *testing.T) {
 		{[]string{"unmute"}, 0, "", "SetMute 0", ""},
 		{[]string{"living", "mute"}, 0, "", "SetMute 1", ""},
 	} {
-		code, out, errs, _ := runBeam(t, c.args...)
+		code, out, errs, _ := runRimokon(t, c.args...)
 		sent := strings.Join(f.take(), ",")
 		if code != c.code || out != c.stdout || errs != c.stderr || sent != c.sent {
 			t.Errorf("%q: exit %d %q %q, sent %q", c.args, code, out, errs, sent)
@@ -147,7 +147,7 @@ func TestVolThroughASonos(t *testing.T) {
 	}
 }
 
-func TestBeamSonos(t *testing.T) {
+func TestRimokonSonos(t *testing.T) {
 	sandbox(t, speakers) // no TV, none linked: -s picks
 	f := newSonosFake(t)
 	f.muted = true
@@ -184,7 +184,7 @@ func TestBeamSonos(t *testing.T) {
 		{[]string{"-s", "attic", "status"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "heos:bad..host", "vol"}, 2, "", "", "rimokon: not a host name or IP address: 'bad..host'\n"},
 	} {
-		code, out, errs, _ := runBeam(t, c.args...)
+		code, out, errs, _ := runRimokon(t, c.args...)
 		sent := strings.Join(f.take(), ",")
 		if code != c.code || out != c.stdout || errs != c.stderr || sent != c.sent {
 			t.Errorf("%q: exit %d %q %q, sent %q", c.args, code, out, errs, sent)
@@ -192,7 +192,7 @@ func TestBeamSonos(t *testing.T) {
 	}
 }
 
-func TestBeamSonosTheOnlySpeaker(t *testing.T) {
+func TestRimokonSonosTheOnlySpeaker(t *testing.T) {
 	f := newSonosFake(t)
 	for _, c := range []struct {
 		config, stdout, stderr string
@@ -204,7 +204,7 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: this is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
 	} {
 		sandbox(t, c.config)
-		code, out, errs, _ := runBeam(t, "sonos", "volume")
+		code, out, errs, _ := runRimokon(t, "sonos", "volume")
 		f.take()
 		if code != c.code || out != c.stdout || errs != c.stderr {
 			t.Errorf("%q: exit %d %q %q", c.config, code, out, errs)
@@ -212,24 +212,24 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 	}
 }
 
-// What the speaker says reaches stderr (made printable), never the log: there, Beam's own
+// What the speaker says reaches stderr (made printable), never the log: there, Rimokon's own
 // words for what went wrong.
 func TestSpeakerErrorsLogRimokonsWordsOnly(t *testing.T) {
 	home := sandbox(t, "default = \"living\"\nlog.debug = true\ntv.living.kind = \"lg\"\ntv.living.host = \"127.0.0.9\"\ntv.living.speaker = \"arc\"\n"+speakers)
 	f := newSonosFake(t)
 	f.refuse["GetVolume"] = "501"
 	f.refuse["SetMute"] = "5\x1b]0;pwned\x07"
-	code, _, errs, b := runBeam(t, "vol")
+	code, _, errs, b := runRimokon(t, "vol")
 	if code != 1 || errs != "rimokon: arc: the speaker refused GetVolume (UPnP error 501)\n" ||
 		b.logErr != "the Sonos refused it (its message is on stderr)" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
 	}
-	code, _, errs, b = runBeam(t, "mute") // no digits only: no UPnP error then
+	code, _, errs, b = runRimokon(t, "mute") // no digits only: no UPnP error then
 	if code != 1 || errs != "rimokon: arc: the speaker refused SetMute (HTTP 500)\n" {
 		t.Errorf("exit %d %q", code, errs)
 	}
-	t.Setenv("BEAM_SONOS_PORT", "1") // nothing there
-	code, _, errs, b = runBeam(t, "vol", "3")
+	t.Setenv("RIMOKON_SONOS_PORT", "1") // nothing there
+	code, _, errs, b = runRimokon(t, "vol", "3")
 	if code != 1 || !strings.HasPrefix(errs, "rimokon: arc: no answer from the Sonos (") ||
 		b.logErr != "the Sonos didn't answer (its message is on stderr)" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
@@ -285,7 +285,7 @@ func heosFake(t *testing.T, refuse string) (port int, take func() string) {
 	}
 }
 
-// beam vol, mute and unmute through a HEOS speaker, as speaker.py did them: a volume past
+// rimokon vol, mute and unmute through a HEOS speaker, as speaker.py did them: a volume past
 // 100 is refused, not held to it, and bad usage exits 2.
 func TestVolThroughAHeosSpeaker(t *testing.T) {
 	port, take := heosFake(t, "")
@@ -330,7 +330,7 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 		{[]string{"-s", "room", "unmute"}, 2, "", "rimokon: room: not a port: '0'\n", ""},
 		{[]string{"-s", "zone", "vol", "5"}, 1, "", "rimokon: zone: not a MusicCast zone: 'x' (main, zone2, zone3 or zone4)\n", ""},
 	} {
-		code, out, errs, _ := runBeam(t, c.args...)
+		code, out, errs, _ := runRimokon(t, c.args...)
 		if sent := take(); code != c.code || out != c.stdout || errs != c.stderr || sent != c.sent {
 			t.Errorf("%q: exit %d %q %q, sent %q", c.args, code, out, errs, sent)
 		}
@@ -352,7 +352,7 @@ func TestEachKindsErrorsLogRimokonsWordsOnly(t *testing.T) {
 		"odd":  {"the speaker answered something that isn't MusicCast\n", "the MusicCast speaker answered something odd"},
 		"off":  {"can't reach the MusicCast speaker: Connection refused\n", "the MusicCast speaker didn't answer"},
 	} {
-		code, _, errs, b := runBeam(t, "-s", id, "mute")
+		code, _, errs, b := runRimokon(t, "-s", id, "mute")
 		if code != 1 || errs != "rimokon: "+id+": "+want.said || b.logErr != want.logged+" (its message is on stderr)" {
 			t.Errorf("%s: exit %d %q, logged %q", id, code, errs, b.logErr)
 		}
@@ -374,18 +374,18 @@ func TestSpeakerCommandErrors(t *testing.T) {
 		{"odd", "status"},
 		{"-t", "odd", "sonos", "volume"},
 	} {
-		code, _, errs, _ := runBeam(t, args...)
+		code, _, errs, _ := runRimokon(t, args...)
 		if code != 1 || errs != "rimokon: TV 'odd' has an unknown kind 'toaster' "+
 			"(lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec)\n" {
 			t.Errorf("%q: exit %d %q", args, code, errs)
 		}
 	}
-	t.Setenv("BEAM_SONOS_PORT", "x")
-	if code, _, errs, _ := runBeam(t, "mute"); code != 2 || errs != "rimokon: arc: BEAM_SONOS_PORT isn't a port: 'x'\n" {
-		t.Errorf("BEAM_SONOS_PORT=x: exit %d %q", code, errs)
+	t.Setenv("RIMOKON_SONOS_PORT", "x")
+	if code, _, errs, _ := runRimokon(t, "mute"); code != 2 || errs != "rimokon: arc: RIMOKON_SONOS_PORT isn't a port: 'x'\n" {
+		t.Errorf("RIMOKON_SONOS_PORT=x: exit %d %q", code, errs)
 	}
-	if code, out, _, _ := runBeam(t, "status"); code != 0 || !strings.HasSuffix(out, "sonos:   volume ?, ?\n") {
-		t.Errorf("BEAM_SONOS_PORT=x status: exit %d %q", code, out)
+	if code, out, _, _ := runRimokon(t, "status"); code != 0 || !strings.HasSuffix(out, "sonos:   volume ?, ?\n") {
+		t.Errorf("RIMOKON_SONOS_PORT=x status: exit %d %q", code, out)
 	}
 	// a speaker with no address isn't one: vol is the TV's, as in the bash beam
 	if _, ok := speakerOf(config.ParseSpeaker("sonos")); ok {
@@ -425,8 +425,8 @@ type closedSonosOutput struct{}
 func (closedSonosOutput) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
 
 func TestNativeSonosOutputWriteFailure(t *testing.T) {
-	b := &beam{stdout: closedSonosOutput{}, stderr: io.Discard}
-	c := &speakerCommand{beam: b, sp: sonosOutputFixture{}}
+	b := &rimokon{stdout: closedSonosOutput{}, stderr: io.Discard}
+	c := &speakerCommand{rimokon: b, sp: sonosOutputFixture{}}
 	if code := c.sonosCommand(context.Background(), "state", nil); code != 1 {
 		t.Fatalf("closed output: exit %d, want 1", code)
 	}

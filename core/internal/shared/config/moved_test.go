@@ -26,7 +26,7 @@ const (
 func managedHome(t *testing.T, conf, learned string) {
 	t.Helper()
 	moveHome(t, conf, learned, 0o400)
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	cantBeChanged(t)
 }
 

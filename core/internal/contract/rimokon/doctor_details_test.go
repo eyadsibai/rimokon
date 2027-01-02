@@ -28,7 +28,7 @@ host = 'HERE'
 	doctorFix = "rimokon use <tv>   (see: rimokon tvs)"
 )
 
-// doctorPorts are those beam doctor knocks on, for each kind of TV and speaker that has a port
+// doctorPorts are those rimokon doctor knocks on, for each kind of TV and speaker that has a port
 // of its own: none of them may be open where a doctor test's TVs are.
 var doctorPorts = []int{3000, 3001, 8001, 8002, 6466, 8009, 1400, 1255}
 
@@ -58,7 +58,7 @@ func doctorTripwires(t *testing.T, h *contract.Home) {
 	h.ForbidTools("cast", "sonos", "uv", "avahi-resolve")
 }
 
-// config is beam's config, these lines, HERE in them the home's address.
+// config is rimokon's config, these lines, HERE in them the home's address.
 func (h *docHome) config(lines ...string) {
 	h.t.Helper()
 	at := make([]string, len(lines))
@@ -107,14 +107,14 @@ func TestDoctor_WhatToFixAndItsLog(t *testing.T) {
 	t.Parallel()
 	h := doctorHome(t)
 	prefix := doctorVersionHeader(t, h.Home) + "config:\n  ✗ a TV: no TV set up in " + h.Path("config/rimokon/config.toml") + "  → rimokon setup\ntools:\n"
-	r := h.Beam("doctor")
+	r := h.Rimokon("doctor")
 	if r.Code != 1 || r.Err != "" || !strings.HasPrefix(r.Out, prefix) || !strings.HasSuffix(r.Out, "\n1 to fix\n") ||
 		strings.Contains(r.Out, "casting:") || strings.Contains(r.Out, "screen:") {
 		t.Fatalf("doctor: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	lastLogLine(t, h.Home, `rimokon (ERROR|INFO|WARN) \[\d+\] doctor: exit 1 in \d.*`)
 	for _, args := range [][]string{{"--bogus"}, {"now"}, {"--json", "--json"}} {
-		h.Beam(append([]string{"doctor"}, args...)...).Want(2, "", "beam: usage: rimokon doctor [--json]\n")
+		h.Rimokon(append([]string{"doctor"}, args...)...).Want(2, "", "rimokon: usage: rimokon doctor [--json]\n")
 	}
 }
 
@@ -126,8 +126,8 @@ host = 'HERE'
 `)
 	const gone = "no TV called 'kitchen' (known: living, bed)"
 	checkDoctor(t, readDoctorReport(t, h.Home), "config", "commands go to", doctor.Fail, gone, doctorFix)
-	for _, rows := range [][]doctor.Check{readDoctorReport(t, h.With("BEAM_TV=kitchen")), readDoctorReport(t, h.Home, "-t", "kitchen")} {
-		checkDoctor(t, rows, "config", "commands go to", doctor.Fail, gone, doctorFix+"; BEAM_TV is set in the environment or by -t")
+	for _, rows := range [][]doctor.Check{readDoctorReport(t, h.With("RIMOKON_TV=kitchen")), readDoctorReport(t, h.Home, "-t", "kitchen")} {
+		checkDoctor(t, rows, "config", "commands go to", doctor.Fail, gone, doctorFix+"; RIMOKON_TV is set in the environment or by -t")
 	}
 	for _, args := range [][]string{{"-t", "bed"}, {"bed"}, {"--tv=be"}} {
 		checkDoctor(t, readDoctorReport(t, h.Home, args...), "config", "commands go to", doctor.OK, "bed", "")
@@ -306,7 +306,7 @@ func TestDoctor_SceneClashes(t *testing.T) {
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 }
 
-func TestDoctor_UnitsRunningBeam(t *testing.T) {
+func TestDoctor_UnitsRunningRimokon(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("systemd")
 	}
@@ -479,7 +479,7 @@ func TestDoctor_RecentLogErrors(t *testing.T) {
 	old := now.Add(-25 * time.Hour).Format("2006-01-02T15:04:05.000+0000")
 	h.File("state/rimokon/rimokon.log.1", old+" cast ERROR [1] long ago\n"+stamp+" cast ERROR [1] rotated out\n", 0o600)
 	h.File("state/rimokon/rimokon.log", stamp+" cast INFO [2] playing\n"+stamp+" cast ERROR [2] crashed: no such thing\n"+stamp+" cast ERROR [2] trace: line 3 in f\n", 0o600)
-	// Beam stamps its log in local time, and doctor's cutoff is local: the stamps here are UTC,
+	// Rimokon stamps its log in local time, and doctor's cutoff is local: the stamps here are UTC,
 	// so doctor is too, whatever the computer's zone (one behind UTC took the old one as recent)
 	utc := h.With("TZ=UTC")
 	rows := doctorGroup(readDoctorReport(t, utc), "log")

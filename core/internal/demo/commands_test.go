@@ -23,7 +23,7 @@ func TestPromptParsesLiteralArguments(t *testing.T) {
 			t.Errorf("%q -> %q, %v; want %q", c.line, got, err, c.want)
 		}
 	}
-	for _, line := range []string{`rimokon cast "unterminated`, `rimokon cast x | cat`, `rimokon status; rimokon discover`, `rimokon cast $(echo x)`, `BEAM_TV=real rimokon status`, "rimokon key HOME\x00", `rimokon cast x > y`, `rimokon cast x &`} {
+	for _, line := range []string{`rimokon cast "unterminated`, `rimokon cast x | cat`, `rimokon status; rimokon discover`, `rimokon cast $(echo x)`, `RIMOKON_TV=real rimokon status`, "rimokon key HOME\x00", `rimokon cast x > y`, `rimokon cast x &`} {
 		if _, err := parseLine(line); err == nil {
 			t.Errorf("accepted invalid prompt syntax %q", line)
 		}

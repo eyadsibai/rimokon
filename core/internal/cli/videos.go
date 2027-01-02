@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// beam videos: the videos in BEAM_VIDEO_DIRS (~/Videos, ~/Downloads and ~/Movies by default),
+// rimokon videos: the videos in RIMOKON_VIDEO_DIRS (~/Videos, ~/Downloads and ~/Movies by default),
 // newest first, as JSON, for the caster's list. Its arguments, if any, are ignored, as they
 // always were.
 
@@ -26,10 +26,10 @@ type videoFile struct {
 	path  string
 }
 
-// videos is beam videos, its settings in the environment.
-func (b *beam) videos() int {
+// videos is rimokon videos, its settings in the environment.
+func (b *rimokon) videos() int {
 	home := os.Getenv("HOME")
-	want := os.Getenv("BEAM_VIDEO_DIRS")
+	want := os.Getenv("RIMOKON_VIDEO_DIRS")
 	if want == "" {
 		want = home + "/Videos:" + home + "/Downloads:" + home + "/Movies"
 	}
@@ -39,7 +39,7 @@ func (b *beam) videos() int {
 	if fields[len(fields)-1] == "" {
 		fields = fields[:len(fields)-1]
 	}
-	if list, ok := b.settings.List("BEAM_VIDEO_DIRS"); ok {
+	if list, ok := b.settings.List("RIMOKON_VIDEO_DIRS"); ok {
 		fields = list
 	}
 	var found []videoFile

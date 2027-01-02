@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/sim/bluez"
 	"github.com/eyadsibai/rimokon/core/internal/sim/soundserver"
 )
@@ -1024,7 +1023,7 @@ func TestPaceOfATest(t *testing.T) {
 	if asked() != usual {
 		t.Error("not the usual pace")
 	}
-	t.Setenv(naming.Variable("RIMOKON_TEST_BLUETOOTH_PACE"), "0.5")
+	t.Setenv("RIMOKON_TEST_BLUETOOTH_PACE", "0.5")
 	if p := asked(); p.search != usual.search/2 || p.sound != usual.sound/2 {
 		t.Errorf("%+v", p)
 	}

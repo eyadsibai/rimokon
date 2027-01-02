@@ -153,7 +153,7 @@ func (a *anAdb) calls() []string {
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		if call, env, ok := strings.Cut(line, "\t"); ok {
 			if env != "ADB_MDNS=0" {
-				a.t.Errorf("adb %s: %s under BEAM_NO_DISCOVERY", call, env)
+				a.t.Errorf("adb %s: %s under RIMOKON_NO_DISCOVERY", call, env)
 			}
 			out = append(out, call)
 		}
@@ -457,7 +457,7 @@ func TestAdbDevice(t *testing.T) {
 func TestAPortFoundAgain(t *testing.T) {
 	const line = "default = \"den\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"127.0.0.9\"\ntv.den.adb = true\ntv.den.adbport = %s\n"
 	a := withAdb(t, nil)
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	found := map[string][]adbSays{"connect 127.0.0.9:40000": {{Out: "failed to connect"}},
 		"mdns services":           {{Out: "x\t_adb-tls-connect._tcp\t127.0.0.9:41111\n"}},
 		"connect 127.0.0.9:41111": {{Out: "connected to 127.0.0.9:41111"}},
@@ -734,7 +734,7 @@ func TestMoonlight(t *testing.T) {
 	says(t, adbDriver(nil).OwnCommand(bg, "dance", nil, io.Discard), device.ErrUnsupported, "can't dance")
 }
 
-// ---------- beam tv adb ----------
+// ---------- rimokon tv adb ----------
 
 func TestAdbCommand(t *testing.T) {
 	a := withAdb(t, nil)
@@ -955,7 +955,7 @@ func TestMoreOfTheTVsAnswers(t *testing.T) {
 	if _, _, err := adbPair(bg, "-s", 1, "123456"); err == nil {
 		t.Error("pairing with an option")
 	}
-	// with BEAM_NO_DISCOVERY, nothing is asked over mDNS
+	// with RIMOKON_NO_DISCOVERY, nothing is asked over mDNS
 	a.set(nil)
 	if p := adbMDNSPort(bg, "127.0.0.9", time.Second); p != 0 || len(a.calls()) != 0 {
 		t.Errorf("mDNS: %d %v", p, a.calls())
@@ -968,7 +968,7 @@ func TestMoreOfTheTVsAnswers(t *testing.T) {
 	}
 }
 
-// beam tv adb's mistakes, each said before anything more is asked of the TV; and a port
+// rimokon tv adb's mistakes, each said before anything more is asked of the TV; and a port
 // adb finds by itself isn't asked for.
 func TestAdbCommandMistakes(t *testing.T) {
 	a := withAdb(t, nil)
@@ -1019,14 +1019,14 @@ func TestAdbCommandMistakes(t *testing.T) {
 		t.Errorf("stopped: %v", err)
 	}
 
-	// an address from ANDROIDTV_HOST isn't the configured TV
-	t.Setenv("ANDROIDTV_HOST", "127.0.0.8")
+	// an address from RIMOKON_ANDROIDTV_HOST isn't the configured TV
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "127.0.0.8")
 	says(t, adbDriver(nil).OwnCommand(bg, "adb", []string{"connect"}, io.Discard), device.ErrCantDo,
-		"network debugging is set up for the configured TV; pick it with rimokon -t <name>, not ANDROIDTV_HOST")
-	t.Setenv("ANDROIDTV_HOST", "")
+		"network debugging is set up for the configured TV; pick it with rimokon -t <name>, not RIMOKON_ANDROIDTV_HOST")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "")
 
 	// the connection's port, as adb found it
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	found := map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}},
 		"mdns services":           {{Out: "x\t_adb-tls-connect._tcp\t127.0.0.9:41111\n"}},
 		"connect 127.0.0.9:41111": {{Out: "connected to 127.0.0.9:41111"}},
@@ -1076,9 +1076,9 @@ func TestStatusOverAdb(t *testing.T) {
 }
 
 // What plays, left out of status because adb couldn't say, is in the log with the reason, in
-// Beam's own words: nothing on the bar tells it from nothing playing.
+// Rimokon's own words: nothing on the bar tells it from nothing playing.
 func TestStatusSaysWhyItLeavesOutWhatPlays(t *testing.T) {
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 	old := statusPlayingWait
 	t.Cleanup(func() { statusPlayingWait = old })
 	statusPlayingWait = 300 * time.Millisecond
@@ -1119,8 +1119,8 @@ func TestStatusSaysWhyItLeavesOutWhatPlays(t *testing.T) {
 // status gives all of adb's work statusPlayingWait, the search for a changed wireless port
 // included, and leaves no adb running.
 func TestStatusGivesAdbItsTimeInAll(t *testing.T) {
-	t.Setenv("BEAM_LOG_DEBUG", "1")
-	t.Setenv("BEAM_NO_DISCOVERY", "0") // (the adb that's asked to look is this test's)
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0") // (the adb that's asked to look is this test's)
 	old := []time.Duration{statusAdbWait, statusPlayingWait}
 	t.Cleanup(func() { statusAdbWait, statusPlayingWait = old[0], old[1] })
 	statusAdbWait, statusPlayingWait = time.Second, 1200*time.Millisecond

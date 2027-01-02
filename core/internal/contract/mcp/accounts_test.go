@@ -37,7 +37,7 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 		}
 	}
 	ended := func() int { // the commands that saw their video play
-		log, _ := os.ReadFile(f.Path("state/beam/beam.log")) // not there before the first line
+		log, _ := os.ReadFile(f.Path("state/rimokon/rimokon.log")) // not there before the first line
 		return strings.Count(string(log), "youtube: exit 0 in ")
 	}
 	chosen := func(video string) {
@@ -59,8 +59,8 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 	same(t, c.ok("youtube_play", object{"video": "C2Cq6MC0H5c"}), "done") // nobody is asked this time
 
 	// In a scene too. Its next line comes once the video plays
-	must(t, os.MkdirAll(f.Path("config/beam/scenes"), 0o700))
-	f.File("config/beam/scenes/evening", "youtube dQw4w9WgXcQ\nvol 21\n", 0o600)
+	must(t, os.MkdirAll(f.Path("config/rimokon/scenes"), 0o700))
+	f.File("config/rimokon/scenes/evening", "youtube dQw4w9WgXcQ\nvol 21\n", 0o600)
 	asked("run_scene", object{"name": "evening"})
 	if got := state().Volume; got == 21 {
 		t.Error("the scene went on without its video")

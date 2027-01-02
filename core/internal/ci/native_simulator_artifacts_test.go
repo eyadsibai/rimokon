@@ -13,7 +13,7 @@ import (
 )
 
 // simulatorFolder is how the variable ends that told the Python tests where a job had put the simulated TVs. It was
-// BEAM_SIM_DIR. With another beginning it would be the same thing.
+// RIMOKON_SIM_DIR. With another beginning it would be the same thing.
 const simulatorFolder = "_SIM_DIR"
 
 func TestNativeCIHasNoRetiredSimulatorStaging(t *testing.T) {

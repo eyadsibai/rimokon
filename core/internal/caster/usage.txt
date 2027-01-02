@@ -132,6 +132,6 @@ a link as it is, which has to lead straight to a video or music file that it can
 A background service owns the TV. If no service is running, `status`, `stop`, `quit`, `videos`
 and `thumbs` leave it that way. `status` can replace an idle service from another install. A
 command that starts playing moves it to the TV that command means (`rimokon -t NAME cast ...`).
-It listens on TCP $DLNA_PORT (default 8765), the port `rimokon firewall` opens for the TV.
-Settings: CAST_HOST (the TV's address; default: `rimokon tv host`),
-CAST_HWENC (auto|vaapi|nvenc|videotoolbox|off; default: auto).
+It listens on TCP $RIMOKON_DLNA_PORT (default 8765), the port `rimokon firewall` opens for the TV.
+Settings: RIMOKON_CAST_HOST (the TV's address; default: `rimokon tv host`),
+RIMOKON_CAST_HWENC (auto|vaapi|nvenc|videotoolbox|off; default: auto).

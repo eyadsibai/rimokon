@@ -92,7 +92,7 @@ func TestAdoptTVMatchesPython(t *testing.T) {
 			t.Setenv("HOME", goRoot)
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(goRoot, "config"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(goRoot, "state"))
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			got, err := AdoptTV("androidtv", "192.0.2.9", "")
 			if err != nil {
 				t.Fatal(err)
@@ -109,7 +109,7 @@ func TestSaveTVMAC(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", root)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	t.Setenv("BEAM_TV", "living")
+	t.Setenv("RIMOKON_TV", "living")
 	os.MkdirAll(ConfigDir(), 0o700)
 	const before = "default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '192.0.2.5'\nmac = 'aa'\n[tv.den]\nkind = 'androidtv'\nhost = '192.0.2.6'\nspeaker = 'x'\n[tv.lg]\nkind = 'lg'\nhost = '192.0.2.6'\n"
 	for _, c := range []struct{ host, mac, after string }{ // (each for the TV at host)
@@ -160,7 +160,7 @@ func TestAdoptTVOfTwoAtOneAddress(t *testing.T) {
 	}
 }
 
-// A kind by another of its names (tizen) is saved, named and matched as the one Beam uses.
+// A kind by another of its names (tizen) is saved, named and matched as the one Rimokon uses.
 func TestAdoptTVByAnAlias(t *testing.T) {
 	for before, want := range map[string]string{
 		"": "default = 'samsung'\n[tv.samsung]\nkind = 'samsung'\nhost = '192.0.2.9'\n",
@@ -239,7 +239,7 @@ func TestMoveTV(t *testing.T) {
 			for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"} {
 				t.Setenv(k, filepath.Join(root, k))
 			}
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			os.MkdirAll(ConfigDir(), 0o700)
 			os.WriteFile(ConfigFile(), []byte(den("192.0.2.5")), 0o600)
 			moved, err := MoveTV(tc.kind, tc.name, tc.from, tc.to)

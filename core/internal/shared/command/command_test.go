@@ -31,7 +31,7 @@ func TestRun(t *testing.T) {
 			t.Errorf("%q: %+v, %v; want %+v", c.script, got, err, c.want)
 		}
 	}
-	_, err := Run(context.Background(), []string{"/nowhere/beam"}, nil, "")
+	_, err := Run(context.Background(), []string{"/nowhere/rimokon"}, nil, "")
 	if err == nil || Why(err) != "No such file or directory" {
 		t.Errorf("a command that isn't there: %v", err)
 	}

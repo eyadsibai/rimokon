@@ -27,8 +27,8 @@ var aProxy = lazy.Pattern(`^(?i:(?:https?|ftp|all|no)_proxy)$`)
 var shellNames = lazy.Pattern(`^(?:HOME|PATH|PWD|OLDPWD|SHELL|USER|LOGNAME|TERM|TZ|LANG|LANGUAGE|IFS|ENV|` +
 	`E?UID|PPID|GROUPS|S?RANDOM|SECONDS|LINENO|HOSTNAME|HOSTTYPE|OSTYPE|MACHTYPE|OPT(?:IND|ARG|ERR)|DIRSTACK|` +
 	`FUNCNAME|PIPESTATUS|SHELLOPTS|SHLVL|POSIXLY_CORRECT|PS[0-9]|GLOBIGNORE|TIMEFORMAT|REPLY|CDPATH|FIGNORE|TMPDIR|` +
-	`(?:XDG|LC|LD|DYLD|LOG|COMP|BEAM_CORE)_.*|(?:BASH|PYTHON|HIST|EPOCH).*|` +
-	`SELF|SHARE|CORE|REBUILD_CORE|NO_CORE|CORE_WHY|TV_API|SETUP_COMMANDS|CONF|LEARNED|SETTINGS|LOGS_USAGE|BEAM_(?:DIR|LOG|ERRFILE|SCRIPT|STARTED_AS|LOG_CMD|LOG_START|LOG_QUIET))$`)
+	`(?:XDG|LC|LD|DYLD|LOG|COMP|RIMOKON_CORE)_.*|(?:BASH|PYTHON|HIST|EPOCH).*|` +
+	`SELF|SHARE|CORE|REBUILD_CORE|NO_CORE|CORE_WHY|TV_API|SETUP_COMMANDS|CONF|LEARNED|SETTINGS|LOGS_USAGE|RIMOKON_(?:DIR|LOG|ERRFILE|SCRIPT|STARTED_AS|LOG_CMD|LOG_START|LOG_QUIET))$`)
 
 // above are the variables a setting may use from the environment; any other must be set by a
 // line before it.
@@ -116,10 +116,6 @@ func Describe(err error) string {
 	return err.Error()
 }
 
-// inFile is what a setting is called in the learned file, as in the environment. (Until the last of the renaming
-// the code has the names of before.)
-func inFile(key string) string { return cmp.Or(naming.NewVariable(key), key) }
-
 // ParseSettings reads KEY=value lines as the shell reads them (quotes, export, $VAR),
 // skipping comments and lines that don't parse.
 func ParseSettings(text string) *Dict {
@@ -133,7 +129,7 @@ func ParseSettings(text string) *Dict {
 		if err != nil {
 			continue
 		}
-		out.Set(naming.Variable(key), strings.Join(words, " "))
+		out.Set(key, strings.Join(words, " "))
 	}
 	return out
 }
@@ -297,7 +293,7 @@ var settingName = lazy.Pattern(`(?m)^([ \t]*(?:#[ \t]*)?(?:export[ \t]+)?)([A-Za
 func withNewNames(text string) string {
 	return settingName.ReplaceAllStringFunc(text, func(line string) string {
 		m := settingName.FindStringSubmatch(line)
-		return m[1] + inFile(m[2]) + "="
+		return m[1] + cmp.Or(naming.NewVariable(m[2]), m[2]) + "="
 	})
 }
 

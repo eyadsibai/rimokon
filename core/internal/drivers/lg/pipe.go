@@ -189,7 +189,7 @@ func connectionGone(err error) errTVGone {
 	return errTVGone{}
 }
 
-// off says whether the TV (LGTV_HOST, or the one set up) is known not to answer: it
+// off says whether the TV (RIMOKON_LG_HOST, or the one set up) is known not to answer: it
 // doesn't take a connection on port within 0.7 s. pipe asks first, before it connects: a TV
 // that's off doesn't answer at all, and connecting gives up only after 14 s, so pipe
 // says {"power": "off"} at once, and the bar shows it's off (and can wake it) rather

@@ -1,4 +1,4 @@
-// Package cli implements beam's command line, device selection and output.
+// Package cli implements rimokon's command line, device selection and output.
 package cli
 
 import (
@@ -45,10 +45,10 @@ func isCommand(word string) bool {
 	return false
 }
 
-// beam is one run of the Go beam.
-type beam struct {
+// rimokon is one run of the Go rimokon.
+type rimokon struct {
 	env            []string // the original environment, for independent scene commands
-	executable     string   // resolved path of the program running beam
+	executable     string   // resolved path of the program running rimokon
 	startedAs      string   // invocation path, which may be a symlink that survives upgrades
 	serves         bool     // it runs until it's stopped: a signal is how it ends, and no error
 	stdout, stderr io.Writer
@@ -61,11 +61,11 @@ type beam struct {
 	explicitTV                       string // the literal TV selector passed on the command line, before prefix matching
 	explicitTVSet                    bool   // an explicit selector may be empty
 	explicitSpSet                    bool   // -s or --speaker, even if empty
-	// A scene's line for the scene's TV (BEAM_SCENE_TV, from sceneLine): sceneTV is the TV the
-	// scene was told, none for the current one, which its commands go by once BEAM_TV's found
+	// A scene's line for the scene's TV (RIMOKON_SCENE_TV, from sceneLine): sceneTV is the TV the
+	// scene was told, none for the current one, which its commands go by once RIMOKON_TV's found
 	inScene bool
 	sceneTV string
-	scenes  []string // the scenes this runs in, outermost first: BEAM_SCENES
+	scenes  []string // the scenes this runs in, outermost first: RIMOKON_SCENES
 
 	settings *config.Dict
 	words    []string       // the command, past the options and a TV's name: for the log's line
@@ -73,35 +73,35 @@ type beam struct {
 	endBy    syscall.Signal // the signal Main ends this process by, when one stopped the command
 	logAs    string         // "-": no line in the log
 	left     *config.Left   // what stops every command since an older version (run): nothing is logged then
-	undo     *undoable      // beam setup's, while a TV is half set up
+	undo     *undoable      // rimokon setup's, while a TV is half set up
 	byItself bool           // nobody typed it, so the TV doesn't ask whether to pair (nobodyTyped)
-	times    int            // how often a volume key was pressed, for beam web's vol up or down (0: once)
+	times    int            // how often a volume key was pressed, for rimokon web's vol up or down (0: once)
 
 	scheduleClock func() time.Time // optional clock for the recurring schedule worker
 }
 
-// Main runs beam with its arguments (without the program name) and returns the exit code.
+// Main runs rimokon with its arguments (without the program name) and returns the exit code.
 func Main(args []string) int { return MainContext(context.Background(), args) }
 
 // MainContext runs the command with an explicitly owned lifetime (the demo).
 func MainContext(ctx context.Context, args []string) int {
 	start := time.Now()
 	errs := &rimokonlog.LastLine{W: os.Stderr}
-	b := &beam{env: os.Environ(), executable: executablePath(), startedAs: invocationPath(), stdout: os.Stdout, stderr: errs}
-	// A scene's line has both (sceneLine); BEAM_SCENE_TV alone is ignored.
-	b.sceneTV, b.inScene = os.LookupEnv("BEAM_SCENE_TV")
-	_, tvToo := os.LookupEnv("BEAM_TV")
+	b := &rimokon{env: os.Environ(), executable: executablePath(), startedAs: invocationPath(), stdout: os.Stdout, stderr: errs}
+	// A scene's line has both (sceneLine); RIMOKON_SCENE_TV alone is ignored.
+	b.sceneTV, b.inScene = os.LookupEnv("RIMOKON_SCENE_TV")
+	_, tvToo := os.LookupEnv("RIMOKON_TV")
 	b.inScene = b.inScene && tvToo
-	os.Unsetenv("BEAM_SCENE_TV")
-	if s, ok := os.LookupEnv("BEAM_SCENES"); ok { // the scenes this one runs in (sceneLine)
+	os.Unsetenv("RIMOKON_SCENE_TV")
+	if s, ok := os.LookupEnv("RIMOKON_SCENES"); ok { // the scenes this one runs in (sceneLine)
 		b.scenes = strings.Split(s, "\n")
-		os.Unsetenv("BEAM_SCENES")
+		os.Unsetenv("RIMOKON_SCENES")
 	}
 	code := b.run(ctx, args)
 	name, quiet := rimokonlog.Name(b.words, isScene)
 	lastErr := b.logErr
 	if lastErr == "" {
-		lastErr = strings.TrimPrefix(errs.Last(), naming.Command()+": ") // redacted by rimokonlog
+		lastErr = strings.TrimPrefix(errs.Last(), naming.New+": ") // redacted by rimokonlog
 	}
 	switch {
 	case b.left != nil: // the log would be a file of a setup that isn't there yet
@@ -142,17 +142,17 @@ func invocationPath() string {
 	return path
 }
 
-func (b *beam) beamPath() string {
+func (b *rimokon) rimokonPath() string {
 	if b.executable != "" {
 		return b.executable
 	}
 	return executablePath()
 }
 
-// beamNow is the executable a long-running server should use. A Homebrew upgrade may
-// remove its original versioned directory; the stable invocation path still reaches beam.
-func (b *beam) beamNow() string {
-	self := b.beamPath()
+// rimokonNow is the executable a long-running server should use. A Homebrew upgrade may
+// remove its original versioned directory; the stable invocation path still reaches rimokon.
+func (b *rimokon) rimokonNow() string {
+	self := b.rimokonPath()
 	if _, err := os.Stat(self); err != nil && b.startedAs != "" {
 		if _, err := os.Stat(b.startedAs); err == nil {
 			return b.startedAs
@@ -162,10 +162,10 @@ func (b *beam) beamNow() string {
 }
 
 // options reads global options before the command. A missing value returns false.
-func (b *beam) options(args []string) (rest []string, ok bool) {
+func (b *rimokon) options(args []string) (rest []string, ok bool) {
 	b.explicitTV, b.explicitTVSet, b.explicitSpSet = "", false, false
-	b.wantTV = os.Getenv("BEAM_TV")
-	b.wantSp = os.Getenv("BEAM_SPEAKER")
+	b.wantTV = os.Getenv("RIMOKON_TV")
+	b.wantSp = os.Getenv("RIMOKON_SPEAKER")
 	for len(args) > 0 {
 		a := args[0]
 		switch {
@@ -200,7 +200,7 @@ func isScene(word string) bool {
 
 // run is one command line, in four steps: which words are the command, an answer that needs no
 // settings, what the settings say it's for, and doing it.
-func (b *beam) run(ctx context.Context, args []string) int {
+func (b *rimokon) run(ctx context.Context, args []string) int {
 	ctx = b.nobodyTyped(ctx, nil) // for what is answered before the settings are read too (alert)
 	words, ok := b.commandLine(args)
 	if !ok {
@@ -237,7 +237,7 @@ func worksWithout(words []string, setup bool) bool {
 
 // commandLine is the command's words, past the options; false when an option has no value, which
 // it says.
-func (b *beam) commandLine(args []string) (words []string, ok bool) {
+func (b *rimokon) commandLine(args []string) (words []string, ok bool) {
 	words, ok = b.options(args)
 	b.words = words
 	if !ok {
@@ -246,7 +246,7 @@ func (b *beam) commandLine(args []string) (words []string, ok bool) {
 		if option == "-t" || option == "--tv" {
 			target = "TV"
 		}
-		fmt.Fprintf(b.stderr, "%s: %s needs a %s name\n", naming.Command(), option, target)
+		fmt.Fprintf(b.stderr, "%s: %s needs a %s name\n", naming.New, option, target)
 		return nil, false
 	}
 	return helpWords(words), true
@@ -254,7 +254,7 @@ func (b *beam) commandLine(args []string) (words []string, ok bool) {
 
 // withoutSettings answers what doesn't depend on the TV or the speaker: help, the version, windows,
 // and the commands that read the settings themselves, so that they can say what's wrong with them.
-func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, done bool) {
+func (b *rimokon) withoutSettings(ctx context.Context, words []string) (code int, done bool) {
 	if len(words) > 0 && words[0] == "palette" {
 		if len(words) == 2 && (words[1] == "--help" || words[1] == "-h") {
 			return b.helpWithUsage("palette"), true
@@ -335,14 +335,14 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	return b.own(words) // the settings and the log (settings.go, logs.go)
 }
 
-// alertCommand is beam alert <args>; wrong is what's the matter with them.
-func (b *beam) alertCommand(ctx context.Context, args []string, wrong error) int {
+// alertCommand is rimokon alert <args>; wrong is what's the matter with them.
+func (b *rimokon) alertCommand(ctx context.Context, args []string, wrong error) int {
 	if alertHelpRequested(args) {
 		fmt.Fprint(b.stdout, helpDetails("alert"))
 		return 0
 	}
 	if wrong != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": "+wrong.Error())
+		fmt.Fprintln(b.stderr, naming.New+": "+wrong.Error())
 		return 2
 	}
 	snapshot, err := config.ReadDispatchSettings()

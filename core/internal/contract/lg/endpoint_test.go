@@ -22,7 +22,7 @@ func endpointStatus(t *testing.T, h *home, optIn bool) map[string]json.RawMessag
 	if optIn {
 		args = append(args, "--target")
 	}
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	if r.Code != 0 {
 		t.Fatalf("status: exit %d, %s", r.Code, r.Err)
 	}
@@ -107,7 +107,7 @@ func TestLGTargetPipeIdentifiesConnection(t *testing.T) {
 func waitForPipeWake(h *home) {
 	h.t.Helper()
 	h.Within(5*time.Second, "the LG pipe to prepare its own wake", func() bool {
-		markers, err := filepath.Glob(h.Path("state/beam/lg-wake-*"))
+		markers, err := filepath.Glob(h.Path("state/rimokon/lg-wake-*"))
 		return err == nil && len(markers) == 1
 	})
 }
@@ -134,7 +134,7 @@ func TestLGTargetPipeWakesStandbyOnce(t *testing.T) {
 	p.say(targetLine(h.host))
 	p.say(`{"ready": true, "keyboard": false}`)
 	p.say(`{"power": "Active Standby"}`)
-	markers, err := filepath.Glob(h.Path("state/beam/lg-wake-*"))
+	markers, err := filepath.Glob(h.Path("state/rimokon/lg-wake-*"))
 	must(t, err)
 	before, err := os.Stat(markers[0])
 	must(t, err)
@@ -172,7 +172,7 @@ func TestLGTargetPipeDoesNotWakeActiveOrScreenOff(t *testing.T) {
 			if result := p.Wait(); result.Code != 0 || result.Err != "" {
 				t.Fatalf("pipe: exit %d, stderr %s", result.Code, result.Err)
 			}
-			markers, err := filepath.Glob(h.Path("state/beam/lg-wake-*"))
+			markers, err := filepath.Glob(h.Path("state/rimokon/lg-wake-*"))
 			must(t, err)
 			if len(markers) != 0 {
 				t.Error("pipe woke a TV that was initially active or screen off")
@@ -187,7 +187,7 @@ func TestLGWakeTargetRefusesChangedReceiver(t *testing.T) {
 	h.withMAC()
 	token := wakeToken(t, h.home)
 	h.tvs("living", tvSettings("living", "lg", h.host2, "mac = '"+mac+"'"))
-	if r := h.Beam("vol"); r.Code != 0 {
+	if r := h.Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("pair replacement: %s", r.Err)
 	}
 	h.sim2.Set(to{"power": "Active Standby"})
@@ -200,7 +200,7 @@ func TestLGWakeTargetRefusesChangedReceiver(t *testing.T) {
 	if r := p.Wait(); r.Code != 0 {
 		t.Fatalf("pipe: %s", r.Err)
 	}
-	markers, err := filepath.Glob(h.Path("state/beam/lg-wake-*"))
+	markers, err := filepath.Glob(h.Path("state/rimokon/lg-wake-*"))
 	must(t, err)
 	if len(markers) != 0 {
 		t.Fatal("opening the remote woke a different receiver")
@@ -214,7 +214,7 @@ func TestLGWakeTargetRefusesChangedReceiver(t *testing.T) {
 	if r := p.Wait(); r.Code != 1 {
 		t.Fatalf("off replacement pipe: exit %d", r.Code)
 	}
-	markers, err = filepath.Glob(h.Path("state/beam/lg-wake-*"))
+	markers, err = filepath.Glob(h.Path("state/rimokon/lg-wake-*"))
 	must(t, err)
 	if len(markers) != 0 {
 		t.Fatal("opening the remote woke a different off receiver")
@@ -232,7 +232,7 @@ func TestLGEndpointSurvivesOverrideChange(t *testing.T) {
 	}
 	configure(h.host)
 	pairs := func() {
-		if r := h.Beam("tv", "status"); r.Code != 0 { // (the status that apps read doesn't)
+		if r := h.Rimokon("tv", "status"); r.Code != 0 { // (the status that apps read doesn't)
 			t.Fatalf("tv status, to pair: exit %d %q", r.Code, r.Err)
 		}
 	}

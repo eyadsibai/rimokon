@@ -686,7 +686,7 @@ func orNull(s string) any {
 }
 
 // serviceLog is the service's log: lines in its own file (its stderr, which the client pointed
-// there: ffmpeg's and the TVs' lines too), some of them in beam's log as well, redacted there.
+// there: ffmpeg's and the TVs' lines too), some of them in rimokon's log as well, redacted there.
 type serviceLog struct {
 	mu sync.Mutex
 	w  io.Writer
@@ -705,7 +705,7 @@ func (l *serviceLog) line(level, text string) {
 	}
 }
 
-// failed is a command that went wrong. An *Error's message may name a video: beam's log gets
+// failed is a command that went wrong. An *Error's message may name a video: rimokon's log gets
 // its other one.
 func (l *serviceLog) failed(what string, err error) {
 	l.own(what + ": " + err.Error())
@@ -722,11 +722,11 @@ func (l *serviceLog) crash(what string, why any, stack []byte) {
 	rimokonlog.LogSafe("cast", "ERROR", word(what)+" crashed", fmt.Sprint(why))
 }
 
-// logWords are cast's commands, which a line in beam's log may name.
+// logWords are cast's commands, which a line in rimokon's log may name.
 var logWords = []string{"daemon", "play", "add", "resume", "toggle", "next", "prev", "jump", "restart", "seek", "remove",
 	"move", "status", "thumbs", "videos", "watch", "pause", "stop", "clear", "quit", "resync", "speakers", "vol"}
 
-// word is a command as beam's log has it: Beam's own words only, as anything may come in from
+// word is a command as rimokon's log has it: Rimokon's own words only, as anything may come in from
 // a command line or the socket.
 func word(cmd string) string {
 	switch cmd {

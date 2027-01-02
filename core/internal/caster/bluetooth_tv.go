@@ -72,10 +72,10 @@ func (t *bluetoothTV) On(ctx context.Context) bool {
 }
 
 func (t *bluetoothTV) TurnOn(ctx context.Context) bool {
-	if !runBeam(ctx, t.Label(), "", 15*time.Second, "tv", "on") {
+	if !runRimokon(ctx, t.Label(), "", 15*time.Second, "tv", "on") {
 		return false
 	}
-	runBeam(ctx, t.Label(), "", 60*time.Second, "wait-tv", "45")
+	runRimokon(ctx, t.Label(), "", 60*time.Second, "wait-tv", "45")
 	return true
 }
 

@@ -29,12 +29,12 @@ func (h checkedHolder) HoldKey(_ context.Context, key device.Key, _ time.Duratio
 	return nil
 }
 
-// beam key --hold checks the key first, as beam key does, when the driver can: a key the TV
+// rimokon key --hold checks the key first, as rimokon key does, when the driver can: a key the TV
 // hasn't is never pressed (#391).
 func TestHoldKeyChecksTheKeyFirst(t *testing.T) {
 	var held []device.Key
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", drv: checkedHolder{held: &held}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: checkedHolder{held: &held}}
 	if code := c.holdKey(context.Background(), []string{"1s", "FROB"}); code != 2 || len(held) != 0 ||
 		errOut.String() != "rimokon: no key called FROB\n" {
 		t.Errorf("a key it hasn't: exit %d, held %v, %q", code, held, errOut.String())

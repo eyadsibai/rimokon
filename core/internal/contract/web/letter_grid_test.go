@@ -17,8 +17,8 @@ func TestTypingInPlexsSearch(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	w.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost='" + sim.Host() + "'\n")
-	equals(t, w.Beam("vol").Code, 0) // a person pairs it: the page doesn't
-	w.Install("cast")                // for its status
+	equals(t, w.Rimokon("vol").Code, 0) // a person pairs it: the page doesn't
+	w.Install("cast")                   // for its status
 	w.Stub("tv-screen", "exit 1")
 	w.start(startWeb{env: []string{"RIMOKON_TEST_NO_WOL=1"}})
 	w.accepted("status", nil) // the page asks it first, and it says what kind of TV this is

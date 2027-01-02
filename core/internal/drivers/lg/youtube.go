@@ -412,9 +412,9 @@ func (l *youtubeLink) sendIf(command string, args urlopen.Form, guard func() boo
 
 // ---------- a TV that's on, or woken, for a video or a search ----------
 
-// ytDialWait is youtubeScreen's wait: LGTV_YT_DIAL seconds (the tests shorten it), else dialWait.
+// ytDialWait is youtubeScreen's wait: RIMOKON_LG_YT_DIAL seconds (the tests shorten it), else dialWait.
 func ytDialWait() time.Duration {
-	if f, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("LGTV_YT_DIAL")), 64); err == nil && f > 0 && f < 1e6 {
+	if f, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("RIMOKON_LG_YT_DIAL")), 64); err == nil && f > 0 && f < 1e6 {
 		return time.Duration(f * float64(time.Second))
 	}
 	return dialWait
@@ -650,8 +650,8 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 
 const ytSearch = "https://www.youtube.com/tv?launch=search&q="
 
-// How long a launched YouTube app has to come on screen (LGTV_YT_START), and to settle
-// before a just-started one follows a link (LGTV_YT_SETTLE), seen loaded by 12 s.
+// How long a launched YouTube app has to come on screen (RIMOKON_LG_YT_START), and to settle
+// before a just-started one follows a link (RIMOKON_LG_YT_SETTLE), seen loaded by 12 s.
 const ytStartWait, ytSettleWait = 20.0, 8.0
 
 // What SearchYouTube ends with: the remotes tell them apart.
@@ -734,7 +734,7 @@ func (s *session) SearchYouTube(ctx context.Context, query string, say func(stri
 	if before == "" {
 		return ytUnsure, nil
 	}
-	up, answered, err := s.youtubeComesUp(ctx, ytSeconds("LGTV_YT_START", ytStartWait))
+	up, answered, err := s.youtubeComesUp(ctx, ytSeconds("RIMOKON_LG_YT_START", ytStartWait))
 	if err != nil {
 		return "", err
 	}
@@ -744,7 +744,7 @@ func (s *session) SearchYouTube(ctx context.Context, query string, say func(stri
 	if !up {
 		return ytUnsure, nil
 	}
-	if err := sleepCtx(ctx, ytSeconds("LGTV_YT_SETTLE", ytSettleWait)); err != nil {
+	if err := sleepCtx(ctx, ytSeconds("RIMOKON_LG_YT_SETTLE", ytSettleWait)); err != nil {
 		return "", err
 	}
 	now, err := foregroundOrBlank(s.tv, 2*time.Second)

@@ -6,7 +6,7 @@ The test-only `rimokon-e2e-real` executable is built explicitly with
 It is separate from the shipped Rimokon program.
 
 Run hardware journeys only after authorizing the specific device and
-operations. Set `RIMOKON_E2E_REAL=1` and `RIMOKON_E2E_BEAM` to the absolute path of
+operations. Set `RIMOKON_E2E_REAL=1` and `RIMOKON_E2E_BIN` to the absolute path of
 the staged native Rimokon artifact. `RIMOKON_E2E_HOST` selects the LG by the literal
 unicast address saved for it; unset, the run tests the first LG in the config,
 as Rimokon lists it, and says so before the first journey. The first LG must then
@@ -92,7 +92,7 @@ DLNA player where it is four times a second as it:
   the TV did is, and so is a TV the key didn't pause.
 
 Every sample goes to standard error as
-`e2e: sample <seconds> <beam or tv> <state> <second> <seconds to answer>`, then a
+`e2e: sample <seconds> <rimokon or tv> <state> <second> <seconds to answer>`, then a
 line for each action, `ok` or `WRONG`. A pause nobody asked Rimokon for, from the TV's
 own remote say, gets a line too. The TV has two answers, `0.12+0.03`: its
 state, then its position. The samples begin with the load, once a second until it
@@ -305,7 +305,7 @@ else. The guide says [what to do meanwhile](../../../docs/testing-on-a-real-tv.m
 
 From the repository root, `tests/e2e/run -v` runs the native simulator
 and directed fake-device suites against the built Rimokon. Set
-`RIMOKON_E2E_BEAM` to the absolute path to test a specific staged executable.
+`RIMOKON_E2E_BIN` to the absolute path to test a specific staged executable.
 An unfiltered run requires the actual native LG and Sonos simulator,
 in-flight signal restoration drill, directed LG, Sonos and generic PASS markers,
 and the timing checks'.

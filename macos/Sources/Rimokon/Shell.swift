@@ -124,7 +124,7 @@ enum Shell {
     /// A failed command in Rimokon's log: its command words only (never a file, a link, a
     /// search, nor what went on its stdin), its exit code and the last line of its stderr.
     static func logged(_ tool: String, _ args: [String], _ r: Result) -> Result {
-        if !r.ok { BeamLog.write("mac", "WARN", safe: "\(BeamLog.words(tool, args)): exit \(r.status)", r.reason) }
+        if !r.ok { RimokonLog.write("mac", "WARN", safe: "\(RimokonLog.words(tool, args)): exit \(r.status)", r.reason) }
         return r
     }
 
@@ -197,7 +197,7 @@ extension Dictionary where Key == String, Value == Any {
     func list(_ key: String) -> [[String: Any]] { (self[key] as? [[String: Any]]) ?? [] }
 }
 
-/// What a box holds when a link is pasted into it, by the same tests as Beam's other copies
+/// What a box holds when a link is pasted into it, by the same tests as Rimokon's other copies
 /// (core/internal/shared/youtube): a YouTube video plays in the TV's YouTube app, any other link
 /// is cast, and a YouTube link with no video in it (a playlist, a channel) is said to be one.
 enum PastedLink: Equatable {

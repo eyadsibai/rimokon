@@ -76,25 +76,25 @@ func TestDriverMusicCastStatus(t *testing.T) {
 	}
 }
 
-// beam status on a TV set up for casting only (dlna) that doesn't answer, with a speaker:
+// rimokon status on a TV set up for casting only (dlna) that doesn't answer, with a speaker:
 // the speaker's line alone.
 func (h *home) box(speaker string) {
 	h.t.Helper()
 	h.ConfigTOML(strings.Join(append([]string{"default = 'box'", "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\nspeaker = '" + speaker + "'\n"}, h.speakerLines()...), "\n") + "\n")
 }
 
-// boxOff is what beam status says of the TV box, which isn't there.
-const boxOff = "beam: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is " +
+// boxOff is what rimokon status says of the TV box, which isn't there.
+const boxOff = "rimokon: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is " +
 	"probably dropping the reply. Fix it once with: rimokon firewall\n"
 
-// statusSpeaker is beam status --json's "speaker", as it is: every key and null.
+// statusSpeaker is rimokon status --json's "speaker", as it is: every key and null.
 func (h *home) statusSpeaker() map[string]any {
 	h.t.Helper()
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	r.WantMatch(0, anything, "")
 	var s struct{ Speaker map[string]any }
 	if err := json.Unmarshal([]byte(r.Out), &s); err != nil || s.Speaker == nil {
-		h.t.Fatalf("beam status --json: no speaker (%v): %q", err, r.Out)
+		h.t.Fatalf("rimokon status --json: no speaker (%v): %q", err, r.Out)
 	}
 	return s.Speaker
 }
@@ -120,7 +120,7 @@ func TestCastingOnly_Status(t *testing.T) {
 		{"study", "musiccast", "musiccast: volume 50\n", 50, ""},
 		{"upstairs", "musiccast", "musiccast: volume 50\n", 50, ""}} {
 		h.box(c.speaker)
-		h.Beam("status").Want(0, c.line, boxOff)
+		h.Rimokon("status").Want(0, c.line, boxOff)
 		want(t, c.speaker, h.statusSpeaker(), asMap(t, speaker(c.speaker, c.kind, c.volume, false, c.playback)))
 	}
 }
@@ -129,11 +129,11 @@ func TestCastingOnly_ASpeakerThatDoesntAnswer(t *testing.T) {
 	h := newHome(t)
 	h.box("den")
 	set(t, h.heos, to{"mode": "hangup"})
-	h.Beam("status").Want(0, "heos:    volume ?\n", boxOff)
+	h.Rimokon("status").Want(0, "heos:    volume ?\n", boxOff)
 	want(t, "den", h.statusSpeaker(), asMap(t, speaker("den", "heos", -1, false, "")))
 	h.box("arc")
 	set(t, h.sonos, to{"errors": to{"GetVolume": 501, "GetMute": 501, "GetTransportInfo": 501}})
-	h.Beam("status").Want(0, "sonos:   volume ?, ?\n", boxOff)
+	h.Rimokon("status").Want(0, "sonos:   volume ?, ?\n", boxOff)
 }
 
 // The public config seal only accepts loopback hosts. Exercise malformed inputs at the

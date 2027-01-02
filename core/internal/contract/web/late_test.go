@@ -27,7 +27,7 @@ func TestPressesNeverComeLate(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			w := newRemote(t)
-			w.Home = w.Without("BEAM_TEST_KEY_WAIT")
+			w.Home = w.Without("RIMOKON_TEST_KEY_WAIT")
 			g := simkit.NewGate()
 			var did func() []string
 			where := ""
@@ -75,7 +75,7 @@ func TestPressesNeverComeLate(t *testing.T) {
 			t.Cleanup(g.Release)
 			w.ConfigTOML("default='living'\n[tv.living]\nkind='" + kind + "'\n" + where)
 			if kind != "androidtv" {
-				w.Beam("tv", "pair")
+				w.Rimokon("tv", "pair")
 			}
 			w.Install("cast") // for its status, which has the page know the TV
 			w.start(startWeb{})

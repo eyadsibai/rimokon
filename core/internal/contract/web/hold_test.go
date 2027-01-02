@@ -31,7 +31,7 @@ func onSamsung(t *testing.T, env ...string) (*remote, *samsung.Sim) {
 	t.Cleanup(func() { tv.Close() })
 	must(t, tv.Set(object{"record_key_actions": true}))
 	w.ConfigTOML("default='living'\n[tv.living]\nkind='samsung'\nhost='" + tv.Host() + "'\n")
-	w.Beam("tv", "pair")
+	w.Rimokon("tv", "pair")
 	w.Install("cast") // for its status, which has the page know the TV
 	w.Stub("tv-screen", "exit 1")
 	w.start(startWeb{env: env})
@@ -136,9 +136,9 @@ func (w *remote) androidTV(g *simkit.Gate) (tv *atvremote.Sim, lines string) {
 	tv, err = atvremote.Start(atvremote.Options{Host: contract.Loopback(w.t), Paired: []*x509.Certificate{known}, Gate: g})
 	must(w.t, err)
 	w.t.Cleanup(func() { tv.Close() })
-	must(w.t, os.MkdirAll(w.Path("config/beam/keys"), 0o700))
-	w.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	w.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	must(w.t, os.MkdirAll(w.Path("config/rimokon/keys"), 0o700))
+	w.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+	w.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 	return tv, fmt.Sprintf("host='%s'\napi_port=%d\npair_port=%d\n", tv.Host(), tv.APIPort(), tv.PairPort())
 }
 

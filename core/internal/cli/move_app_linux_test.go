@@ -153,7 +153,7 @@ func moveIt(t *testing.T, from, to string, off bool) (string, error) {
 func moveWithNotice(t *testing.T, from, to string, off, ad bool) (string, error) {
 	t.Helper()
 	var out, errs bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errs}
+	b := &rimokon{stdout: &out, stderr: &errs}
 	said, err := b.moveApp(t.Context(), from, to, off)
 	want := ""
 	if ad {
@@ -180,20 +180,20 @@ func TestMoveYouTube(t *testing.T) {
 	sandbox(t, fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '%s'\n[tv.bed]\nkind = 'lg'\nhost = '%s'\n[tv.kitchen]\nkind = 'chromecast'\nhost = '%s'\n",
 		living.Host(), bed.Host(), kitchen.Host()))
 	for _, name := range []string{"living", "bed"} {
-		if code, _, errs, _ := runBeam(t, "-t", name, "tv", "status"); code != 0 {
+		if code, _, errs, _ := runRimokon(t, "-t", name, "tv", "status"); code != 0 {
 			t.Fatalf("pair %s: %s", name, errs)
 		}
 	}
 	// living plays a video, which DIAL gives a screen for
 	const video = "dQw4w9WgXcQ"
-	if code, _, errs, _ := runBeam(t, "-t", "living", "youtube", "https://youtu.be/"+video); code != 0 {
+	if code, _, errs, _ := runRimokon(t, "-t", "living", "youtube", "https://youtu.be/"+video); code != 0 {
 		t.Fatal(errs)
 	}
-	t.Setenv("LGTV_HOST", living.Host())
-	if _, err := moveIt(t, "living", "bed", false); err == nil || !strings.Contains(err.Error(), "LGTV_HOST says another address than bed's") {
+	t.Setenv("RIMOKON_LG_HOST", living.Host())
+	if _, err := moveIt(t, "living", "bed", false); err == nil || !strings.Contains(err.Error(), "RIMOKON_LG_HOST says another address than bed's") {
 		t.Errorf("with living's address set for every LG TV: %v", err)
 	}
-	os.Unsetenv("LGTV_HOST")
+	os.Unsetenv("RIMOKON_LG_HOST")
 	here := living.State().DIAL.Screen
 	y.set(here, video, "1", 125)
 	said, err := moveIt(t, "living", "bed", false)
@@ -349,7 +349,7 @@ func TestMoveDoesNotRaceAnotherAppMove(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	run := func() (int, string) {
 		var errs bytes.Buffer
-		cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
+		cmd := &rimokon{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
 		return cmd.movePlayback(t.Context(), []string{"=bed"}), errs.String()
 	}
 	b.opens = func(s *roomState, id string) error {
@@ -444,7 +444,7 @@ func moveAfterEdit(t *testing.T, edit func() error) (int, string) {
 		t.Fatal(err)
 	}
 	var errs bytes.Buffer
-	cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
+	cmd := &rimokon{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
 	result := make(chan int, 1)
 	go func() { result <- cmd.movePlayback(t.Context(), []string{"=bed", "--off"}) }()
 	// Simulate the player acknowledging the handover just after the edit.
@@ -590,7 +590,7 @@ func TestMoveYouTubeLateClock(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			bed := &roomState{videos: []device.Playing{{}, {}, {State: "playing", ID: "requested", Position: time.Duration(c.position) * time.Second}}}
 			rooms(t, device.Kind{Remote: true}, device.Kind{YouTube: true}, &roomState{}, bed, false)
-			m, err := (&beam{stdout: io.Discard, stderr: io.Discard}).movePair("living", "bed")
+			m, err := (&rimokon{stdout: io.Discard, stderr: io.Discard}).movePair("living", "bed")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -611,7 +611,7 @@ func TestMoveYouTubeSaysWhatItWaitsFor(t *testing.T) {
 	bed := &roomState{waits: []string{youtube.Waking, youtube.Waiting}, plays: &here}
 	rooms(t, device.Kind{Remote: true, YouTube: true}, device.Kind{YouTube: true}, living, bed, false)
 	var out, errs bytes.Buffer
-	_, err := (&beam{stdout: &out, stderr: &errs}).moveApp(t.Context(), "living", "bed", false)
+	_, err := (&rimokon{stdout: &out, stderr: &errs}).moveApp(t.Context(), "living", "bed", false)
 	if want := "rimokon: bed: " + youtube.Waking + "\nrimokon: bed: " + youtube.Waiting + "\n"; err != nil || out.Len() != 0 || errs.String() != want {
 		t.Errorf("%v, stdout %q, stderr %q; want %q there", err, out.String(), errs.String(), want)
 	}
@@ -631,7 +631,7 @@ func TestMoveYouTubeAdWait(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			var lines bytes.Buffer
-			b := &beam{stdout: io.Discard, stderr: &lines}
+			b := &rimokon{stdout: io.Discard, stderr: &lines}
 			if interrupt {
 				b.stderr = onMoveNotice{cancel}
 			}
@@ -721,7 +721,7 @@ func TestMoveDoesntTrustWhatATVSays(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"den", "attic"} {
-		if code, _, errs, _ := runBeam(t, "-t", name, "tv", "status"); code != 0 {
+		if code, _, errs, _ := runRimokon(t, "-t", name, "tv", "status"); code != 0 {
 			t.Fatalf("pair %s: %s", name, errs)
 		}
 	}

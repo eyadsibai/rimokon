@@ -24,7 +24,7 @@ func TestLab_ARunHasNoPowers(t *testing.T) {
 // The lab's last stage refuses to start with powers left, as it would be if the one before
 // dropped them on another thread than the one that exec'd.
 func TestPowersLeft(t *testing.T) {
-	none := "Name:\tbeam-contract-lab\nCapInh:\t0000000000000000\nCapPrm:\t0000000000000000\n" +
+	none := "Name:\trimokon-contract-lab\nCapInh:\t0000000000000000\nCapPrm:\t0000000000000000\n" +
 		"CapEff:\t0000000000000000\nCapBnd:\t000001ffffffffff\nCapAmb:\t0000000000000000\nNoNewPrivs:\t1\n"
 	if err := powersLeft(none); err != nil {
 		t.Errorf("none left: %v", err)

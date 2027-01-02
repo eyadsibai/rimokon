@@ -81,7 +81,7 @@ func TestPairStagesPrivately(t *testing.T) {
 	}
 }
 
-// The token of the TV at SAMSUNGTV_HOST and the configured TV's never take each other's place.
+// The token of the TV at RIMOKON_SAMSUNG_HOST and the configured TV's never take each other's place.
 func TestOverrideTokensStayApart(t *testing.T) {
 	fresh(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\n")
 	tv := newFakeTV(t)
@@ -90,7 +90,7 @@ func TestOverrideTokensStayApart(t *testing.T) {
 	main := filepath.Join(config.KeysDir(), "living.samsung-token")
 	own := filepath.Join(config.KeysDir(), "override-127.0.0.1.token")
 	config.WritePrivate(main, []byte("CONFIGURED"))
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	var out bytes.Buffer
 	if _, err := d.Pair(context.Background(), &out); err != nil {
 		t.Fatal(err)
@@ -106,19 +106,19 @@ func TestOverrideTokensStayApart(t *testing.T) {
 		t.Errorf("the configured TV's %q, the override's there: %v", b, fileExists(own))
 	}
 	// the configured TV's own address is the configured TV
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.9")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.9")
 	if f, err := d.tokenFile(); f != main || err != nil {
 		t.Errorf("its own address: %s %v", f, err)
 	}
 	// an address that isn't a file name is still one file in keys/
 	for _, addr := range []string{"fe80::1%en0/../x", "../../x", ".."} {
-		t.Setenv("SAMSUNGTV_HOST", addr)
+		t.Setenv("RIMOKON_SAMSUNG_HOST", addr)
 		if f, _ := d.tokenFile(); filepath.Dir(f) != config.KeysDir() || !strings.HasPrefix(filepath.Base(f), "override-") {
 			t.Errorf("%s: %s", addr, f)
 		}
 	}
 	// a token left from an override doesn't replace the one the configured TV has
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	config.WritePrivate(filepath.Join(config.KeysDir(), "override-127.0.0.9.token"), []byte("STALE"))
 	if f, _ := d.tokenFile(); f != main {
 		t.Errorf("with a stale one: %s", f)

@@ -50,7 +50,7 @@ func newMac(t *testing.T) *mac {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("BEAM_SECRET", "never-persist-me")
+	t.Setenv("RIMOKON_SECRET", "never-persist-me")
 	bin := filepath.Join(home, "bin")
 	if err := os.Mkdir(bin, 0o700); err != nil {
 		t.Fatal(err)

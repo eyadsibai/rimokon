@@ -34,11 +34,11 @@ live stream first, and a YouTube video in a Cast device's own app.
 --stdin keeps the text out of the command line. Long text wraps and shrinks.
 Requires FFmpeg with libass and, for playback, libx264. Installed font names
 need fc-match (fontconfig). Use .ttf/.otf/.ttc files directly.
-`, naming.Command())
+`, naming.New)
 }
 
 // Parse before reading settings so help and --save also work offline.
-func (b *beam) messagePicture(ctx context.Context, args []string, r *request) int {
+func (b *rimokon) messagePicture(ctx context.Context, args []string, r *request) int {
 	b.logAs = "-"
 	var opts message.Options
 	var path string
@@ -56,7 +56,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 	flags.BoolVar(&over, "over", false, "")
 	flags.DurationVar(&duration, "for", messageLasts, "")
 	bad := func() int {
-		fmt.Fprintln(b.stderr, naming.Command()+": invalid message options; see "+naming.Command()+" message --help")
+		fmt.Fprintln(b.stderr, naming.New+": invalid message options; see "+naming.New+" message --help")
 		return 2
 	}
 	if err := flags.Parse(args); err != nil {
@@ -96,7 +96,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 				return 0
 			}
 			if err != nil || len(v) > message.MaxTextBytes {
-				fmt.Fprintln(b.stderr, naming.Command()+": could not read message text or it is too long")
+				fmt.Fprintln(b.stderr, naming.New+": could not read message text or it is too long")
 				return 2
 			}
 			opts.Text = string(v)
@@ -123,7 +123,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return b.die("choose a TV with rimokon setup before sending a message")
 		}
 		name := r.tv.Value("name")
-		c := &command{beam: b, tv: name, kind: r.kind}
+		c := &command{rimokon: b, tv: name, kind: r.kind}
 		if clear {
 			return b.messageError(ctx, caster.ClearMessage(ctx, name), c.called())
 		}
@@ -242,7 +242,7 @@ func powerNow(ctx context.Context, drv device.Driver, conf device.Config) string
 	return reader.Inventory(wait, conf).Power
 }
 
-func (b *beam) messageError(ctx context.Context, err error, about ...string) int {
+func (b *rimokon) messageError(ctx context.Context, err error, about ...string) int {
 	if err == nil || err == ctx.Err() {
 		return 0
 	}

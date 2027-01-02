@@ -131,8 +131,8 @@ func TestACeilingHoldsForEveryKind(t *testing.T) {
 	}
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": home + "/config", "XDG_STATE_HOME": home + "/state",
-		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "BEAM_TV": "", "BEAM_TEST_NO_WOL": "1",
-		"LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "BEAM_FIRETV_HOST": "", "ROKUTV_HOST": "", "CAST_HOST": ""} {
+		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "RIMOKON_TV": "", "RIMOKON_TEST_NO_WOL": "1",
+		"RIMOKON_LG_HOST": "", "RIMOKON_SAMSUNG_HOST": "", "RIMOKON_ANDROIDTV_HOST": "", "RIMOKON_FIRETV_HOST": "", "RIMOKON_ROKU_HOST": "", "RIMOKON_CAST_HOST": ""} {
 		t.Setenv(k, v)
 	}
 	must(t, os.MkdirAll(home+"/run", 0o700))

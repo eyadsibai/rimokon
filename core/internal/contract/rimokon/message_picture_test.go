@@ -79,7 +79,7 @@ func TestMessageOptionsSetThePicture(t *testing.T) {
 		t.Helper()
 		name := h.Path("picture.png")
 		os.Remove(name)
-		h.Beam(append(append([]string{"message", "--save", name}, options...), "Dinner")...).Want(0, "Picture saved.\n", "")
+		h.Rimokon(append(append([]string{"message", "--save", name}, options...), "Dinner")...).Want(0, "Picture saved.\n", "")
 		return look(t, name)
 	}
 	plum, mint := color.RGBA{0x3a, 0x12, 0x38, 255}, color.RGBA{0xbc, 0xdc, 0xcb, 255}
@@ -137,7 +137,7 @@ func TestMessageOptionMistakes(t *testing.T) {
 	h.ForbidTools("ffmpeg")
 	refused := func(says string, args ...string) {
 		t.Helper()
-		if r := h.Beam(args...); r.Code != 2 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+says+"\n") {
+		if r := h.Rimokon(args...); r.Code != 2 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+says+"\n") {
 			t.Errorf("%q: %+v", args, r)
 		}
 	}

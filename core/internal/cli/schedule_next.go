@@ -42,7 +42,7 @@ type comingUp struct {
 
 // comingUp is the next one of each TV and speaker that has any. It's for status, so a schedule file that
 // can't be read is no schedules: `rimokon schedule list` says why.
-func (b *beam) comingUp(settings *config.Dict, now time.Time) map[schedule.Selection]comingUp {
+func (b *rimokon) comingUp(settings *config.Dict, now time.Time) map[schedule.Selection]comingUp {
 	rows, err := schedule.UserStore().Peek()
 	if err != nil {
 		return nil

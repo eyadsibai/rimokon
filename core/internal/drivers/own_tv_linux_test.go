@@ -52,7 +52,7 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 				its, meanwhile := strings.Replace(its, "HOST", sim.Host(), 1), strings.Replace(c.meanwhile, "HOST", sim.Host(), 1)
 				root := t.TempDir()
 				for k, v := range map[string]string{"HOME": root, "XDG_CONFIG_HOME": filepath.Join(root, "config"), "XDG_STATE_HOME": filepath.Join(root, "state"),
-					"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "BEAM_FIRETV_HOST": ""} {
+					"RIMOKON_TV": "", "RIMOKON_LG_HOST": "", "RIMOKON_SAMSUNG_HOST": "", "RIMOKON_FIRETV_HOST": ""} {
 					t.Setenv(k, v)
 				}
 				if err := os.MkdirAll(config.ConfigDir(), 0o700); err != nil {
@@ -76,7 +76,7 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 					t.Fatal(err)
 				}
 				if !c.keeps {
-					t.Setenv("BEAM_TV", kind) // as rimokon has it while it runs a command for the TV
+					t.Setenv("RIMOKON_TV", kind) // as rimokon has it while it runs a command for the TV
 				}
 				if s, err := d.Connect(context.Background(), device.PairIfNeeded); err == nil {
 					s.Status(context.Background())

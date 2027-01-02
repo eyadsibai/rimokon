@@ -28,9 +28,9 @@ func TestAggregateStatusOnlyCECAdapterBusyFails(t *testing.T) {
 		t.Run(tc.kind+"/"+tc.err.Error(), func(t *testing.T) {
 			var out, stderr bytes.Buffer
 			c := &command{
-				beam: &beam{stdout: &out, stderr: &stderr},
-				kind: tc.kind,
-				drv:  fakeDriver{s: samsungTV{err: device.Errorf(tc.err, "fixture failure")}},
+				rimokon: &rimokon{stdout: &out, stderr: &stderr},
+				kind:    tc.kind,
+				drv:     fakeDriver{s: samsungTV{err: device.Errorf(tc.err, "fixture failure")}},
 			}
 			code := c.status(context.Background())
 			if code != tc.code || out.Len() != 0 || stderr.String() != tc.want {

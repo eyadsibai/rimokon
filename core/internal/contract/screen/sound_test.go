@@ -9,7 +9,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract/desktop"
 )
 
-// ---------- where the sound goes: beam screen audio, --audio and --no-audio ----------
+// ---------- where the sound goes: rimokon screen audio, --audio and --no-audio ----------
 
 // twoStreams is what plays, both on the speakers.
 func twoStreams() desktop.Ordered {
@@ -146,7 +146,7 @@ func TestSound_WhileOffItsForTheNextOn(t *testing.T) {
 	status(t, h, "screen:  off", offStatus) // only that one
 	h.Screen("audio", "local").Want(0, "audio routed to local speakers\n", "")
 	h.Screen("audio", "tv").Want(0, "audio default set to TV, for the next rimokon screen on\n", "")
-	h.With("TV_SCREEN_AUDIO=local").Screen("on").Want(0, extended, "")
+	h.With("RIMOKON_SCREEN_AUDIO=local").Screen("on").Want(0, extended, "")
 	h.Screen("off").Want(0, off, "")
 	h.Screen("audio", "local").Want(0, "audio routed to local speakers\n", "")
 	h.Screen("on", "--audio").Want(0, extended, "") // an option still wins

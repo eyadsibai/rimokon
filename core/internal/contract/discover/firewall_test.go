@@ -34,7 +34,7 @@ func TestFirewallDiscoveryAndroidAndCastWithoutSSDP(t *testing.T) {
 		IP: "192.0.2.23", TCP: []int{8009}, HTTPPort: 8008,
 		Pages: map[string]contract.Page{path: {Body: `{"name":"Speaker","device_info":{"capabilities":{"display_supported":false}}}`}},
 	}
-	r := h.beam([]contract.Device{android, cast, audioOnly}, "discover", "--json")
+	r := h.rimokon([]contract.Device{android, cast, audioOnly}, "discover", "--json")
 	if r.Code != 0 || r.Err != searching {
 		t.Fatalf("discover: exit %d %q %q", r.Code, r.Out, r.Err)
 	}
@@ -58,16 +58,16 @@ func TestFirewallDiscoveryNormalStatusDoesNotSweep(t *testing.T) {
 	h := newHome(t)
 	h.write("[tv.box]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
 	other := contract.Device{IP: "192.0.2.22", TCP: []int{3001, 8001, 6466, 8009}, MDNS: [][]byte{cast{}.answer()}}
-	r := h.beam([]contract.Device{bravia, other}, "status")
+	r := h.rimokon([]contract.Device{bravia, other}, "status")
 	untouched(t, other.IP, r.Heard[other.IP], 3001, 8001, 6466, 8009)
 }
 
 func TestFirewallDiscoveryBusySearchDoesNotProbe(t *testing.T) {
 	h := newHome(t)
-	if err := os.MkdirAll(h.Path("state/beam"), 0o700); err != nil {
+	if err := os.MkdirAll(h.Path("state/rimokon"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	f, err := os.OpenFile(h.Path("state/beam/discovery.lock"), os.O_CREATE|os.O_WRONLY, 0o600)
+	f, err := os.OpenFile(h.Path("state/rimokon/discovery.lock"), os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,8 +76,8 @@ func TestFirewallDiscoveryBusySearchDoesNotProbe(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"discover"}, {"discover", "--json"}, {"setup"}} {
-		r := h.beam([]contract.Device{bravia, chromecast}, args...)
-		errText := "beam: another network search is running; try again when it finishes\n"
+		r := h.rimokon([]contract.Device{bravia, chromecast}, args...)
+		errText := "rimokon: another network search is running; try again when it finishes\n"
 		if args[0] == "setup" {
 			r.Want(1, "searching the network for TVs and speakers...\n", errText)
 		} else {
@@ -100,7 +100,7 @@ func TestFirewallDiscoveryBusySearchDoesNotProbe(t *testing.T) {
 // A readable, unwritable state directory must not make discovery fail.
 func TestFirewallDiscoveryUnavailableLockStillSearches(t *testing.T) {
 	h := newHome(t)
-	state := h.Path("state/beam")
+	state := h.Path("state/rimokon")
 	if err := os.MkdirAll(state, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +108,7 @@ func TestFirewallDiscoveryUnavailableLockStillSearches(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(state, 0o700) })
-	r := h.beam([]contract.Device{bravia}, "discover", "--json")
+	r := h.rimokon([]contract.Device{bravia}, "discover", "--json")
 	r.Want(0, asJQ(t, []found{braviaFound}), searching)
 	if files, err := os.ReadDir(state); err != nil || len(files) != 0 {
 		t.Errorf("discovery wrote to the unavailable state directory: %v %v", files, err)
@@ -121,12 +121,12 @@ func TestFirewallDiscoveryUnavailableLockStillSearches(t *testing.T) {
 func TestFirewallDiscoveryUnusableLockPathStillSearches(t *testing.T) {
 	h := newHome(t)
 	// A directory at the lock path always makes the lock open fail, even
-	// for a test runner with permission to write elsewhere in state/beam.
-	lock := h.Path("state/beam/discovery.lock")
+	// for a test runner with permission to write elsewhere in state/rimokon.
+	lock := h.Path("state/rimokon/discovery.lock")
 	if err := os.MkdirAll(lock, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	r := h.beam([]contract.Device{bravia}, "discover", "--json")
+	r := h.rimokon([]contract.Device{bravia}, "discover", "--json")
 	r.Want(0, asJQ(t, []found{braviaFound}), searching)
 	if info, err := os.Stat(lock); err != nil || !info.IsDir() {
 		t.Errorf("discovery changed the unusable lock: %v %v", info, err)

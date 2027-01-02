@@ -25,9 +25,9 @@ func hostedInstallerArtifact(t *testing.T) string {
 	if !hostedInstallerAllowed() {
 		t.Skip("real installer acceptance runs only in the explicitly opted-in hosted job")
 	}
-	path := os.Getenv("RIMOKON_INSTALLER_TEST_BEAM")
+	path := os.Getenv("RIMOKON_INSTALLER_TEST_BIN")
 	if !filepath.IsAbs(path) || !executable(path) {
-		t.Fatal("hosted installer acceptance needs an absolute executable RIMOKON_INSTALLER_TEST_BEAM")
+		t.Fatal("hosted installer acceptance needs an absolute executable RIMOKON_INSTALLER_TEST_BIN")
 	}
 	return path
 }

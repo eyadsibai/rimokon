@@ -74,7 +74,7 @@ func Need(t testing.TB, host string, port int) {
 	t.Skipf("nothing at %s:%d; start it with scripts/tv-emulator", host, port)
 }
 
-// NewHome starts an isolated scratch Beam installation with discovery enabled.
+// NewHome starts an isolated scratch Rimokon installation with discovery enabled.
 func NewHome(t testing.TB) *contract.Home {
 	t.Helper()
 	return contract.NewEmulatorHome(t)

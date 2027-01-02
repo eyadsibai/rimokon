@@ -6,7 +6,7 @@ import (
 )
 
 // A connection to the pair port that only reads the TV's certificate asks nothing: it isn't a
-// pairing request, which only a pairing message is. (Beam setup reads which TV is there that
+// pairing request, which only a pairing message is. (Rimokon setup reads which TV is there that
 // way, #252.)
 func TestPairRequests(t *testing.T) {
 	s := start(t)

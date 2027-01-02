@@ -201,7 +201,7 @@ func deviceOf(ip netip.Addr, kind string, d description, c *Cast) Device {
 		d.name = "Fire TV"
 	}
 	dev := Device{IP: ip.String(), Kind: kind, Name: d.name, Maker: d.maker, Model: d.model}
-	// The id goes on an Android TV's line (cast=), so beam cast uses Google Cast for it
+	// The id goes on an Android TV's line (cast=), so rimokon cast uses Google Cast for it
 	if screen && (kind == "androidtv" || kind == "chromecast") {
 		dev.Cast = cmp.Or(c.ID, "yes")
 	}

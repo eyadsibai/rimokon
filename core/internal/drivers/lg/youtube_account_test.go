@@ -47,8 +47,8 @@ func askingBehind(t *testing.T, gate *simkit.Gate, account string, question obje
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { tv.Close() })
-	t.Setenv("BEAM_TEST_LOUNGE_URL", lgsim.LoungeURL(tv.Host()))
-	t.Setenv("BEAM_TEST_YOUTUBE_PACE", "0.1")
+	t.Setenv("RIMOKON_TEST_LOUNGE_URL", lgsim.LoungeURL(tv.Host()))
+	t.Setenv("RIMOKON_TEST_YOUTUBE_PACE", "0.1")
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // a key is kept for a TV that's set up
 	if err := config.WritePrivate(config.ConfigFile(), []byte("[tv.den]\nkind = 'lg'\nhost = '"+tv.Host()+"'\nmac = '"+lgsim.DefaultMAC+"'\n")); err != nil {
@@ -628,11 +628,11 @@ func TestAccountTwoVideos(t *testing.T) {
 	}
 }
 
-// LGTV_HOST at another TV: the account is one of the configured TV's.
+// RIMOKON_LG_HOST at another TV: the account is one of the configured TV's.
 func TestAccountOfAnotherTV(t *testing.T) {
 	tv, d := askingTV(t, "2", object{"accounts": 3})
 	d.conf.host = "192.0.2.7"
-	t.Setenv("LGTV_HOST", tv.Host())
+	t.Setenv("RIMOKON_LG_HOST", tv.Host())
 	w := youtubeWait{d: d, host: tv.Host(), say: func(line string) { t.Errorf("said %q", line) }}
 	if w.chooseAccount(t.Context(), linkTo(t, tv), false); w.theirs != "" {
 		t.Errorf("it says %q", w.theirs)

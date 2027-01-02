@@ -62,7 +62,7 @@ func TestSchedulePinsExactTargetAndNestedScene(t *testing.T) {
 	}
 	// A changed default and process host override cannot change an exact plan.
 	rewrite(t, home, strings.Replace(scheduleConfig, "default = 'living'", "default = 'other'", 1))
-	t.Setenv("LGTV_HOST", "127.0.0.99")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.99")
 	s, _ = config.Settings()
 	if err := validateSchedule(s, plan); err != nil {
 		t.Fatal(err)
@@ -287,10 +287,10 @@ func TestScheduleSceneEffectsStayOnExactTVAndSpeaker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BEAM_TV", "other")
-	t.Setenv("LGTV_HOST", "127.0.0.81")
-	t.Setenv("BEAM_SPEAKER", "sound")
-	t.Setenv("BEAM_SONOS_PORT", "1")
+	t.Setenv("RIMOKON_TV", "other")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.81")
+	t.Setenv("RIMOKON_SPEAKER", "sound")
+	t.Setenv("RIMOKON_SONOS_PORT", "1")
 	ctx := context.Background()
 	store := schedule.Store{Dir: t.TempDir()}
 	rule, _ := schedule.ParseRule("daily", "23:00", "UTC")
@@ -420,7 +420,7 @@ func TestScheduleWorkerReviewsRunsAndStopsIdleTimer(t *testing.T) {
 	rewrite(t, home, strings.Replace(scheduleConfig, "127.0.0.80", "127.0.0.83", 1))
 	worker := func() {
 		var out, errs bytes.Buffer
-		b := &beam{executable: filepath.Join(bin, "beam"), stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at }}
+		b := &rimokon{executable: filepath.Join(bin, "rimokon"), stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at }}
 		if code := b.run(t.Context(), []string{"--sleep-timer", "schedule-worker"}); code != 0 {
 			t.Fatalf("worker %d: %s", code, errs.String())
 		}
@@ -953,7 +953,7 @@ func TestSchedule726LearnsMissingMACThenFollowsSameIdentity(t *testing.T) {
 	}
 	worker := func() {
 		var out, errs bytes.Buffer
-		b := &beam{stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at.Add(-time.Minute) }}
+		b := &rimokon{stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at.Add(-time.Minute) }}
 		if code := b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb}); code != 0 {
 			t.Fatalf("worker review exit %d: %s", code, errs.String())
 		}
@@ -1046,7 +1046,7 @@ fi
 func TestSchedule726ListShowsMissedOccurrence(t *testing.T) {
 	sandbox(t, scheduleConfig)
 	var out, errs bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errs}
+	b := &rimokon{stdout: &out, stderr: &errs}
 	settings, err := config.Settings()
 	if err != nil {
 		t.Fatal(err)
@@ -1092,7 +1092,7 @@ func TestScheduleNeverPairs(t *testing.T) {
 		if _, err := store.Add(t.Context(), rule, plan, at.Add(-time.Hour), nil); err != nil {
 			t.Fatal(err)
 		}
-		b := &beam{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
+		b := &rimokon{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
 		b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb})
 		rows, err := store.List(t.Context())
 		if err != nil || len(rows) != 1 || rows[0].LastResult == "" || rows[0].LastResult == "succeeded" {
@@ -1115,7 +1115,7 @@ func TestScheduleShowsAForgottenKeyOnce(t *testing.T) {
 	}
 	defer sim.Close()
 	sandbox(t, "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '"+sim.Host()+"'\n")
-	if code, _, errs, _ := runBeam(t, "tv", "status"); code != 0 { // pairs
+	if code, _, errs, _ := runRimokon(t, "tv", "status"); code != 0 { // pairs
 		t.Fatal(code, errs)
 	}
 	settings, err := config.Settings()
@@ -1136,7 +1136,7 @@ func TestScheduleShowsAForgottenKeyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := sim.State().Prompts
-	b := &beam{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
+	b := &rimokon{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
 	b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb})
 	if n := sim.State().Prompts - before; n != 1 {
 		t.Errorf("the TV asked %d times", n)

@@ -28,7 +28,7 @@ const config = "./internal/shared/config"
 // These took the place of Python's tests of single functions.
 var replaced = []picked{
 	{pkg: "./internal/cli", tests: []string{"TestRetiredLogCorpusCLI", "TestRetiredLogStoredSecretsCLI", "TestRetiredLogWriteThenReadCLI",
-		"TestRetiredLogBundleCLI", "TestStandaloneDebugSwitchAppliesToLogAndQuietCommands", "TestExampleScenesUseBeamCommands"}},
+		"TestRetiredLogBundleCLI", "TestStandaloneDebugSwitchAppliesToLogAndQuietCommands", "TestExampleScenesUseRimokonCommands"}},
 	{pkg: "./internal/web", tests: []string{"TestPage_ThePagePlaysALinkFromEitherButton", "TestPage_ListsAreRebuiltOnlyWhenTheyChange"}},
 	{pkg: "./internal/shared/castv2", tests: []string{"TestGoldenFrameCoverage", "TestGoldenFrames", "TestCodecRandomRoundTrips",
 		"TestCodecTruncatedAndFixedWidthFields", "TestBadFrames", "TestUnknownFieldsSkipped"}},

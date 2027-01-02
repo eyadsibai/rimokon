@@ -96,7 +96,7 @@ func TestThisComputerCant(t *testing.T) {
 			if c.how != nil {
 				c.how(d)
 			}
-			d.Beam(over("JBL Go 3")...).Want(1, "", prefix+c.says+"\n")
+			d.Rimokon(over("JBL Go 3")...).Want(1, "", prefix+c.says+"\n")
 			d.asItWas()
 			if log := d.blue.Log(); len(log) > 0 {
 				t.Errorf("Bluetooth was asked %q", log)
@@ -137,7 +137,7 @@ func TestANameWithTerminalCodes(t *testing.T) {
 	d := newDesk(t)
 	const shown = "No]0;mine such speaker"
 	const why = "no Bluetooth device called \"" + shown + "\" answered. Switch it on near this computer, put it into pairing mode, and try again"
-	d.Beam(over("No\x1b]0;mine\x07\nsuch \u202espeaker")...).Want(1, "Looking for "+shown+" over Bluetooth. Put it into pairing mode now, if it isn't\n", prefix+why+"\n")
+	d.Rimokon(over("No\x1b]0;mine\x07\nsuch \u202espeaker")...).Want(1, "Looking for "+shown+" over Bluetooth. Put it into pairing mode now, if it isn't\n", prefix+why+"\n")
 	d.cast("status").Want(0, "error  ("+why+")\n▶  1. This computer's sound\n", "")
 	if to, _ := d.state()["bluetooth"].(object); to["name"] != shown {
 		t.Errorf("the remotes get %q", to["name"])
@@ -175,7 +175,7 @@ func TestHowLoud(t *testing.T) {
 	t.Run("muted", func(t *testing.T) {
 		d := newDesk(t, speaker(paired))
 		d.sound.Run("set-sink-mute", soundserver.Speakers, "1")
-		d.Beam(over("JBL Go 3")...).WantMatch(0, `(?s).*This computer's sound plays on JBL Go 3 over Bluetooth, with the volume at 60 %\nIt's muted on this computer\n`, "")
+		d.Rimokon(over("JBL Go 3")...).WantMatch(0, `(?s).*This computer's sound plays on JBL Go 3 over Bluetooth, with the volume at 60 %\nIt's muted on this computer\n`, "")
 		if o, _ := d.sound.Output(onJBL); !o.Muted {
 			t.Error("it plays there, and this computer was muted")
 		}
@@ -232,7 +232,7 @@ func TestWhatThePersonDid(t *testing.T) {
 	t.Run("chose it", func(t *testing.T) {
 		d := newDesk(t, speaker(connected))
 		d.sound.Run("set-default-sink", onJBL)
-		d.Beam(over("JBL Go 3")...).Want(0, "This computer's sound goes to JBL Go 3 already. Rimokon didn't choose it, and leaves it as it is\n", "")
+		d.Rimokon(over("JBL Go 3")...).Want(0, "This computer's sound goes to JBL Go 3 already. Rimokon didn't choose it, and leaves it as it is\n", "")
 		d.cast("stop").Want(0, "", "")
 		if s := d.sound.State(); s.Default != onJBL || !d.blue.Device(jbl).Connected || len(d.blue.Log()) > 0 {
 			t.Errorf("the sound goes to %s, connected: %v, Bluetooth was asked %q", s.Default, d.blue.Device(jbl).Connected, d.blue.Log())

@@ -56,7 +56,7 @@ func checksumFixture(t *testing.T) *shellFixture {
 		linkTool(t, f.bin, tool)
 	}
 	f.env["PATH"] = f.bin
-	f.write(filepath.Join(f.dir, "f"), "beam\n", 0o600)
+	f.write(filepath.Join(f.dir, "f"), "rimokon\n", 0o600)
 	return f
 }
 
@@ -65,7 +65,7 @@ func TestAndroidSHA1Sum(t *testing.T) {
 	linkTool(t, f.bin, "sha1sum")
 	r := f.run("_sha1", f.dir+"/f")
 	r.success(t)
-	exact(t, strings.TrimSpace(r.out), fmt.Sprintf("%x", sha1.Sum([]byte("beam\n"))))
+	exact(t, strings.TrimSpace(r.out), fmt.Sprintf("%x", sha1.Sum([]byte("rimokon\n"))))
 }
 func TestAndroidSHA1Shasum(t *testing.T) {
 	f := checksumFixture(t)

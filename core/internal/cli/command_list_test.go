@@ -105,7 +105,7 @@ func TestHelpsDoNotPrintTheirLists(t *testing.T) {
 	}
 	for _, topic := range helpTopics() {
 		var out strings.Builder
-		b := &beam{stdout: &out, stderr: &out}
+		b := &rimokon{stdout: &out, stderr: &out}
 		if topic != "tv" {
 			b.commandHelp([]string{"help", topic})
 			printed[topic] = out.String()

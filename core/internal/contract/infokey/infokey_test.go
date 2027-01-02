@@ -1,8 +1,8 @@
 //go:build linux || darwin
 
-// Package infokey is beam's contract for the Info key on an Android TV, which is OK held down
-// (#305): however beam is ended while it holds OK, the TV is told to let go first, so it's
-// never left with OK held. The remotes end beam tv pipe with SIGTERM (the Mac app) or by
+// Package infokey is rimokon's contract for the Info key on an Android TV, which is OK held down
+// (#305): however rimokon is ended while it holds OK, the TV is told to let go first, so it's
+// never left with OK held. The remotes end rimokon tv pipe with SIGTERM (the Mac app) or by
 // stopping it (Omarchy's, as on a power change), and a terminal with Ctrl-C or by closing.
 package infokey
 
@@ -24,11 +24,11 @@ import (
 
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
-func TestInfoKey_OKIsLetGoOfWhenBeamIsEnded(t *testing.T) {
+func TestInfoKey_OKIsLetGoOfWhenRimokonIsEnded(t *testing.T) {
 	t.Parallel()
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGINT, syscall.SIGHUP} {
 		for _, pipe := range []bool{false, true} {
-			name := map[bool]string{false: "beam tv key info", true: "beam tv pipe"}[pipe] + ", " + sig.String()
+			name := map[bool]string{false: "rimokon tv key info", true: "rimokon tv pipe"}[pipe] + ", " + sig.String()
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				h, sim := androidTV(t, nil)
@@ -52,7 +52,7 @@ func TestInfoKey_OKIsLetGoOfWhenBeamIsEnded(t *testing.T) {
 	}
 }
 
-func TestInfoKey_ReleaseCanBeBufferedWhenBeamEnds(t *testing.T) {
+func TestInfoKey_ReleaseCanBeBufferedWhenRimokonEnds(t *testing.T) {
 	resumeRead := make(chan struct{})
 	var once sync.Once
 	resume := func() { once.Do(func() { close(resumeRead) }) }
@@ -140,10 +140,10 @@ func androidTV(t *testing.T, afterKey func(code, direction int)) (*contract.Home
 	})
 	s := sim.Simulator.(*atvremote.Sim)
 	h.ConfigTOML("[tv.living]\napi_port = " + (strconv.Itoa(s.APIPort())) + "\npair_port = " + (strconv.Itoa(s.PairPort())) + "\nmac = '" + (atvremote.DefaultMAC) + "'\nkind = 'androidtv'\nhost = '" + (sim.Host()) + "'\n")
-	if err := os.MkdirAll(h.Path("config/beam/keys"), 0o700); err != nil {
+	if err := os.MkdirAll(h.Path("config/rimokon/keys"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("config/beam/keys/androidtv-cert.pem", string(certPEM), 0o600)
-	h.File("config/beam/keys/androidtv-key.pem", string(keyPEM), 0o600)
+	h.File("config/rimokon/keys/androidtv-cert.pem", string(certPEM), 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", string(keyPEM), 0o600)
 	return h, sim
 }

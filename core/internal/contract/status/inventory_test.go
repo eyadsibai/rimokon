@@ -61,14 +61,14 @@ func TestAllInventoryDoesNotPairOrWake(t *testing.T) {
 	arc, err := sonos.Start(sonos.Options{Host: contract.Loopback(t), Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { _ = arc.Close() })
-	h.Home = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", arc.Port()))
+	h.Home = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", arc.Port()))
 	h.config(fmt.Sprintf("speaker.arc.kind = 'sonos'\nspeaker.arc.host = '%s'\nspeaker.arc.port = %d\ntv.offline.kind = 'chromecast'\ntv.offline.host = '127.0.0.99'\n", arc.Host(), arc.Port()), "tv.living.speaker = 'arc'\n")
 	before := h.read(config)
-	h.mkdir("config/beam/keys")
-	h.File("config/beam/keys/living.lg-client-key", "expired-test-key", 0o600)
+	h.mkdir("config/rimokon/keys")
+	h.File("config/rimokon/keys/living.lg-client-key", "expired-test-key", 0o600)
 	old := time.Now().Add(-8 * 24 * time.Hour)
-	must(t, os.Chtimes(h.Path("config/beam/keys/living.lg-client-key"), old, old))
-	r := h.with("LGTV_HOST=127.0.0.99").Beam("status", "--all", "--json")
+	must(t, os.Chtimes(h.Path("config/rimokon/keys/living.lg-client-key"), old, old))
+	r := h.with("RIMOKON_LG_HOST=127.0.0.99").Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("status inventory: %d %q", r.Code, r.Err)
 	}
@@ -96,7 +96,7 @@ func TestAllInventoryDoesNotPairOrWake(t *testing.T) {
 			t.Fatalf("inventory sent a non-read-only DLNA action: %q", action)
 		}
 	}
-	if h.exists(learned) || h.read(config) != before || h.read("config/beam/keys/living.lg-client-key") != "expired-test-key" {
+	if h.exists(learned) || h.read(config) != before || h.read("config/rimokon/keys/living.lg-client-key") != "expired-test-key" {
 		t.Fatal("inventory changed settings")
 	}
 	counts := map[string]int{}
@@ -124,7 +124,7 @@ func TestAllInventoryLGWithRecentKey(t *testing.T) {
 	h.sim.Set(to{"volume": 31, "power": "Active", "app": "youtube.leanback.v4"})
 	read := func() map[string]any {
 		t.Helper()
-		r := h.with("LGTV_HOST=127.0.0.99").Run("rimokon", "status", "--all", "--json")
+		r := h.with("RIMOKON_LG_HOST=127.0.0.99").Run("rimokon", "status", "--all", "--json")
 		if r.Code != 0 {
 			t.Fatalf("inventory: %d %q", r.Code, r.Err)
 		}
@@ -137,10 +137,10 @@ func TestAllInventoryLGWithRecentKey(t *testing.T) {
 	if before.Registrations != 0 {
 		t.Fatal("tried to register without a key")
 	}
-	if r := h.Beam("tv", "status"); r.Code != 0 {
+	if r := h.Rimokon("tv", "status"); r.Code != 0 {
 		t.Fatalf("pairing fixture: %d %q", r.Code, r.Err)
 	}
-	const key = "config/beam/keys/living.lg-client-key"
+	const key = "config/rimokon/keys/living.lg-client-key"
 	saved := h.read(key)
 	old := time.Now().Add(-6 * 24 * time.Hour).Truncate(time.Second)
 	must(t, os.Chtimes(h.Path(key), old, old))
@@ -149,7 +149,7 @@ func TestAllInventoryLGWithRecentKey(t *testing.T) {
 		"reachable": true, "power": "Active", "on": true, "app": "youtube.leanback.v4",
 		"volume": float64(31), "muted": false, "playback": "NO_MEDIA_PRESENT",
 	})
-	r := h.Beam("status", "--all")
+	r := h.Rimokon("status", "--all")
 	if r.Code != 0 || !strings.Contains(strings.Join(strings.Fields(r.Out), " "), "living lg on YouTube 31 now") {
 		t.Errorf("missing LG power or friendly app: %d %q %q", r.Code, r.Out, r.Err)
 	}
@@ -176,12 +176,12 @@ func TestAllInventoryLastSeenAndSpeakerOnly(t *testing.T) {
 	arc, err := sonos.Start(sonos.Options{Host: contract.Loopback(t), Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { _ = arc.Close() })
-	h.Home = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", arc.Port()))
+	h.Home = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", arc.Port()))
 	saved := fmt.Sprintf("speaker.arc.kind = 'sonos'\nspeaker.arc.host = '%s'\nspeaker.arc.port = %d\n", arc.Host(), arc.Port())
 	h.write(saved)
 	inventory := func() map[string]any {
 		t.Helper()
-		r := h.Beam("status", "--json", "--all")
+		r := h.Rimokon("status", "--json", "--all")
 		if r.Code != 0 {
 			t.Fatalf("status inventory: %d %q", r.Code, r.Err)
 		}
@@ -201,13 +201,13 @@ func TestAllInventoryLastSeenAndSpeakerOnly(t *testing.T) {
 	if err != nil || !strings.HasSuffix(seen, "Z") {
 		t.Fatalf("not a timestamp: %q", seen)
 	}
-	cacheText := h.read("state/beam/status-inventory.json")
+	cacheText := h.read("state/rimokon/status-inventory.json")
 	if strings.Contains(cacheText, arc.Host()) || strings.Contains(cacheText, "arc") {
 		t.Fatalf("private inventory includes raw identity: %s", cacheText)
 	}
 	arc.Close()
 	assertInventoryFields(t, inventory(), map[string]any{"reachable": false, "volume": nil, "muted": nil, "playback": nil, "last_seen": seen})
-	r := h.Beam("status", "--all")
+	r := h.Rimokon("status", "--all")
 	line := strings.Join(strings.Fields(r.Out), " ")
 	if r.Code != 0 || !strings.Contains(line, "arc sonos no answer - - ") || !strings.HasSuffix(line, at.UTC().Format("15:04")) || strings.Contains(r.Out, seen) {
 		t.Fatalf("missing human-readable last observation: %d %q %q", r.Code, r.Out, r.Err)
@@ -218,7 +218,7 @@ func TestAllInventoryLastSeenAndSpeakerOnly(t *testing.T) {
 
 func TestAllInventoryEmptyAndBadFlags(t *testing.T) {
 	h := newHome(t)
-	r := h.Beam("status", "--all", "--json")
+	r := h.Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("empty inventory: %d %q", r.Code, r.Err)
 	}
@@ -226,7 +226,7 @@ func TestAllInventoryEmptyAndBadFlags(t *testing.T) {
 	if len(inventoryRows(t, data, "tvs")) != 0 || len(inventoryRows(t, data, "speakers")) != 0 {
 		t.Fatalf("unexpected devices: %v", data)
 	}
-	h.Beam("status", "--all", "--wrong").Want(2, "", "beam: usage: rimokon status [--all] [--json]\n")
+	h.Rimokon("status", "--all", "--wrong").Want(2, "", "rimokon: usage: rimokon status [--all] [--json]\n")
 	h.Run("rimokon", "status", "--all", "--wrong").Want(2, "", "rimokon: usage: rimokon status [--all] [--json]\n")
 	h.write("[tv.empty]\n")
 	data = decode(t, h.Run("rimokon", "status", "--all", "--json").Out)
@@ -252,7 +252,7 @@ func TestAllInventoryRefusesExplicitSelection(t *testing.T) {
 func TestAllInventoryIgnoresEnvironmentSelectionAndHostOverride(t *testing.T) {
 	h := newHome(t)
 	h.write("tv.bedroom.kind = 'lg'\ntv.bedroom.host = '127.0.0.98'\nspeaker.kitchen.kind = 'sonos'\nspeaker.kitchen.host = '127.0.0.97'\n")
-	r := h.with("BEAM_TV=elsewhere", "BEAM_SPEAKER=elsewhere", "LGTV_HOST=127.0.0.96").Beam("status", "--all", "--json")
+	r := h.with("RIMOKON_TV=elsewhere", "RIMOKON_SPEAKER=elsewhere", "RIMOKON_LG_HOST=127.0.0.96").Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("inventory: exit %d %q", r.Code, r.Err)
 	}
@@ -270,7 +270,7 @@ func TestAllInventoryHEOSAndMusicCast(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { _ = study.Close() })
 	h.write(fmt.Sprintf("speaker.den.kind = 'heos'\nspeaker.den.host = '%s'\nspeaker.den.port = %d\nspeaker.study.kind = 'musiccast'\nspeaker.study.host = '%s'\nspeaker.study.port = %d\n", den.Host(), den.Port(), study.Host(), study.Port()))
-	r := h.Beam("status", "--all", "--json")
+	r := h.Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("inventory: %d %q", r.Code, r.Err)
 	}
@@ -299,13 +299,13 @@ func TestAllInventoryDLNARenderer(t *testing.T) {
 	})
 	h.sim.Set(to{"volume": 37, "power": "Active"})
 	h.write(fmt.Sprintf("tv.renderer.kind = 'dlna'\ntv.renderer.host = '%s'\n", h.sim.Host()))
-	r := h.with("CAST_HOST=127.0.0.99").Beam("status", "--all", "--json")
+	r := h.with("RIMOKON_CAST_HOST=127.0.0.99").Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("inventory: %d %q", r.Code, r.Err)
 	}
 	row := inventoryRows(t, decode(t, r.Out), "tvs")["renderer"]
 	assertInventoryFields(t, row, map[string]any{"kind": "dlna", "reachable": true, "volume": float64(37), "power": nil, "app": nil, "on": nil, "playback": "NO_MEDIA_PRESENT"})
-	r = h.Beam("status", "--all")
+	r = h.Rimokon("status", "--all")
 	if r.Code != 0 || !strings.Contains(strings.Join(strings.Fields(r.Out), " "), "renderer dlna - nothing playing 37 now") {
 		t.Errorf("expected a readable playback label, got %d %q", r.Code, r.Out)
 	}
@@ -347,10 +347,10 @@ func TestAllInventoryConcurrentAndIndependentDeadline(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { _ = slow.Close() })
 	must(t, slow.Set(to{"silent": []any{"*"}}))
-	h.Home = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", slow.Port()))
+	h.Home = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", slow.Port()))
 	fmt.Fprintf(&configText, "speaker.slow.kind = 'sonos'\nspeaker.slow.host = '127.0.0.1'\n")
 	h.write(configText.String())
-	r := h.Beam("status", "--all", "--json")
+	r := h.Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("inventory: %d %q", r.Code, r.Err)
 	}
@@ -366,9 +366,9 @@ func TestAllInventoryReadsLastSeenWhileCacheLocked(t *testing.T) {
 	arc, err := sonos.Start(sonos.Options{Host: contract.Loopback(t), Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { _ = arc.Close() })
-	h.Home = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", arc.Port()))
+	h.Home = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", arc.Port()))
 	h.write(fmt.Sprintf("speaker.arc.kind = 'sonos'\nspeaker.arc.host = '%s'\n", arc.Host()))
-	r := h.Beam("status", "--all", "--json")
+	r := h.Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("first inventory: %d %q", r.Code, r.Err)
 	}
@@ -377,11 +377,11 @@ func TestAllInventoryReadsLastSeenWhileCacheLocked(t *testing.T) {
 		t.Fatal("initial response was not observed")
 	}
 	_ = arc.Close()
-	lock, err := os.OpenFile(h.Path("state/beam/status-inventory.lock"), os.O_WRONLY, 0)
+	lock, err := os.OpenFile(h.Path("state/rimokon/status-inventory.lock"), os.O_WRONLY, 0)
 	must(t, err)
 	defer lock.Close()
 	must(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX))
-	r = h.Beam("status", "--all", "--json")
+	r = h.Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("busy inventory: %d %q", r.Code, r.Err)
 	}
@@ -392,7 +392,7 @@ func TestAllInventoryReadsLastSeenWhileCacheLocked(t *testing.T) {
 func TestAllInventoryLGWithoutRenderer(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "Active", "app": "youtube.leanback.v4"})
-	r := h.Beam("status", "--all", "--json")
+	r := h.Rimokon("status", "--all", "--json")
 	if r.Code != 0 {
 		t.Fatalf("inventory: %d %q", r.Code, r.Err)
 	}

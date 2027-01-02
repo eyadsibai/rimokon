@@ -23,8 +23,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
-// beam library: media servers set up, searched and forgotten, as library.py did it but for
-// what docs/go-redesign.md lists; internal/contract/library holds Beam to that behavior.
+// rimokon library: media servers set up, searched and forgotten, as library.py did it but for
+// what docs/go-redesign.md lists; internal/contract/library holds Rimokon to that behavior.
 
 const libraryHelp = `= add: set up a Jellyfin or Plex server | zsh: set up a Jellyfin, Plex or DLNA server
   rimokon library add jellyfin URL [--name NAME] [--user USER] [--api-key]
@@ -59,7 +59,7 @@ const libraryHelp = `= add: set up a Jellyfin or Plex server | zsh: set up a Jel
                                  watched first; on Plex also the episodes that come next
 `
 
-func (b *beam) library(args []string) int {
+func (b *rimokon) library(args []string) int {
 	cmd := ""
 	if len(args) > 0 {
 		cmd, args = args[0], args[1:]
@@ -94,14 +94,14 @@ func (b *beam) library(args []string) int {
 }
 
 // libraryEnd says how a command of a library ended, and gives its exit code.
-func (b *beam) libraryEnd(err error) int {
+func (b *rimokon) libraryEnd(err error) int {
 	var code stopped
 	if errors.As(err, &code) {
 		return int(code)
 	}
 	if err != nil {
 		if text := err.Error(); text != "" {
-			fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), text)
+			fmt.Fprintf(b.stderr, "%s: %s\n", naming.New, text)
 		}
 		b.logErr = cmp.Or(b.logErr, library.LogText(err))
 		return exitcode.Of(err)
@@ -109,14 +109,14 @@ func (b *beam) libraryEnd(err error) int {
 	return 0
 }
 
-// untilStopped is do, or a signal: then beam ends by it, once what's asked of a server is dropped
+// untilStopped is do, or a signal: then rimokon ends by it, once what's asked of a server is dropped
 // and the terminal is as it was. The signals after the first wait for that, as for
 // untilSignalWithCleanUp (for cleanUpGrace at most): a question for a secret doesn't show
 // what's typed (#418).
-func (b *beam) untilStopped(ctx context.Context, do func(context.Context) error) (err error) {
+func (b *rimokon) untilStopped(ctx context.Context, do func(context.Context) error) (err error) {
 	code := b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
 		if err = do(ctx); errors.Is(err, errCancelled) && ctx.Err() != nil {
-			fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), err)
+			fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 		}
 		return 0
 	})
@@ -128,7 +128,7 @@ func (b *beam) untilStopped(ctx context.Context, do func(context.Context) error)
 
 // localSettings readies the settings before anything else is read: a proxy or a certificate's
 // file set there counts, as when the bash beam ran the config.
-func (b *beam) localSettings() error {
+func (b *rimokon) localSettings() error {
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {
 		return err
@@ -144,7 +144,7 @@ var errCancelled = errors.New("cancelled")
 
 // answer reads an answer: typed, for a prompt, or a line of stdin when that isn't a terminal. A
 // secret one isn't shown as it's typed. Only the line's end is taken off it.
-func (b *beam) answer(ctx context.Context, prompt string, secret bool) (string, error) {
+func (b *rimokon) answer(ctx context.Context, prompt string, secret bool) (string, error) {
 	return b.answerThat(ctx, prompt, secret, func(string) string { return "" })
 }
 
@@ -153,7 +153,7 @@ const answerLines = 10
 
 // answerThat is answer for a question that reads on while wrong says why a line doesn't answer it. When
 // none does, it's the last line.
-func (b *beam) answerThat(ctx context.Context, prompt string, secret bool, wrong func(line string) string) (string, error) {
+func (b *rimokon) answerThat(ctx context.Context, prompt string, secret bool, wrong func(line string) string) (string, error) {
 	fd := os.Stdin.Fd()
 	before, err := term.Get(fd)
 	if err != nil {
@@ -172,7 +172,7 @@ func (b *beam) answerThat(ctx context.Context, prompt string, secret bool, wrong
 		}
 	}
 	if secret {
-		// Ctrl-\ would end beam at once, and leave the terminal so: it asks beam to stop, as Ctrl-C does
+		// Ctrl-\ would end rimokon at once, and leave the terminal so: it asks rimokon to stop, as Ctrl-C does
 		quit := make(chan os.Signal, 1)
 		notify(quit, syscall.SIGQUIT)
 		defer signal.Stop(quit)
@@ -251,7 +251,7 @@ func unknownOption(o string) error {
 	return exitcode.Wrong("unknown option %s (rimokon library --help)", py.Repr(o))
 }
 
-func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
+func (b *rimokon) libraryAdd(ctx context.Context, args []string) (err error) {
 	if len(args) > 0 && args[0] == library.DLNAKind {
 		return b.libraryAddDLNA(ctx, args[1:])
 	}
@@ -332,7 +332,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 		return err
 	}
 	called, err := s.Check(ctx, user)
-	if err == nil { // past here it's set up, whole, and then beam stops
+	if err == nil { // past here it's set up, whole, and then rimokon stops
 		err = ctx.Err()
 	}
 	if err != nil {
@@ -344,12 +344,12 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 	}
 	fmt.Fprintf(b.stdout, "added %s as the library %s (saved in %s); try: rimokon library recent\n", called, l.Name, where)
 	if previous != nil && previous.SignOutIfUnusedHeld(context.WithoutCancel(ctx)) != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices")
+		fmt.Fprintln(b.stderr, naming.New+": couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices")
 	}
 	return nil
 }
 
-func (b *beam) withToken(ctx context.Context, l library.Library, prompt, none string) (*library.Server, error) {
+func (b *rimokon) withToken(ctx context.Context, l library.Library, prompt, none string) (*library.Server, error) {
 	token, err := b.answer(ctx, prompt, true)
 	if err != nil {
 		return nil, err
@@ -360,7 +360,7 @@ func (b *beam) withToken(ctx context.Context, l library.Library, prompt, none st
 	return l.With(token), nil
 }
 
-func (b *beam) signIn(ctx context.Context, l library.Library, user string) (*library.Server, error) {
+func (b *rimokon) signIn(ctx context.Context, l library.Library, user string) (*library.Server, error) {
 	if user == "" {
 		said, err := b.answer(ctx, "Jellyfin user: ", false)
 		if err != nil {
@@ -377,7 +377,7 @@ func (b *beam) signIn(ctx context.Context, l library.Library, user string) (*lib
 	return l.SignIn(ctx, user, password)
 }
 
-func (b *beam) libraryList(args []string) error {
+func (b *rimokon) libraryList(args []string) error {
 	asJSON := len(args) == 1 && args[0] == "--json"
 	if len(args) > 0 && !asJSON {
 		return errors.New("usage: rimokon library list [--json]")
@@ -408,7 +408,7 @@ func (b *beam) libraryList(args []string) error {
 	return nil
 }
 
-func (b *beam) libraryRemove(ctx context.Context, args []string) error {
+func (b *rimokon) libraryRemove(ctx context.Context, args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: rimokon library remove NAME")
 	}
@@ -439,12 +439,12 @@ func (b *beam) libraryRemove(ctx context.Context, args []string) error {
 	}
 	if left != nil {
 		fmt.Fprintf(b.stderr, "%s: couldn't sign Rimokon out of %s (%v); its session, called Rimokon there, stays until you end it there: "+
-			"Dashboard > Devices\n", naming.Command(), l.URL, left)
+			"Dashboard > Devices\n", naming.New, l.URL, left)
 	}
 	return nil
 }
 
-func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) error {
+func (b *rimokon) libraryBrowse(ctx context.Context, cmd string, args []string) error {
 	var words []string
 	asJSON, fromStdin, begun, want, limit := false, false, false, "", 50
 	for ; len(args) > 0; args = args[1:] {
@@ -527,7 +527,7 @@ func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) err
 
 // libraryRows is what the libraries have, each asked in its turn: one that can't be asked
 // doesn't keep the others' rows back.
-func (b *beam) libraryRows(ctx context.Context, cmd string, libs []library.Library, query string, limit int) ([]library.Row, error) {
+func (b *rimokon) libraryRows(ctx context.Context, cmd string, libs []library.Library, query string, limit int) ([]library.Row, error) {
 	rows, failed := b.askEach(ctx, cmd, libs, query, limit)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
@@ -592,7 +592,7 @@ func lastWatchedFirst(lists [][]library.Row) (rows []library.Row) {
 }
 
 // askEach is what the libraries have, and the last of the faults that it says.
-func (b *beam) askEach(ctx context.Context, cmd string, libs []library.Library, query string, limit int) (rows []library.Row, failed error) {
+func (b *rimokon) askEach(ctx context.Context, cmd string, libs []library.Library, query string, limit int) (rows []library.Row, failed error) {
 	lists := make([][]library.Row, 0, len(libs))
 	for _, l := range libs {
 		if cmd == "continue" && l.Kind == library.DLNAKind && len(libs) > 1 {
@@ -603,7 +603,7 @@ func (b *beam) askEach(ctx context.Context, cmd string, libs []library.Library, 
 			return nil, ctx.Err()
 		}
 		if err != nil {
-			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.Command(), l.Name, err)
+			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.New, l.Name, err)
 			failed = err
 			continue
 		}
@@ -654,7 +654,7 @@ func browse(ctx context.Context, l library.Library, cmd, query string, limit int
 	return rows, nil
 }
 
-func (b *beam) printRows(rows []library.Row, asJSON bool) {
+func (b *rimokon) printRows(rows []library.Row, asJSON bool) {
 	if asJSON {
 		all := []any{}
 		for _, r := range rows {
@@ -680,7 +680,7 @@ func (b *beam) printRows(rows []library.Row, asJSON bool) {
 }
 
 // printBegun prints what was being watched and where it was stopped, with the numbers that rimokon plex resume takes.
-func (b *beam) printBegun(rows []library.Row, numbered bool) {
+func (b *rimokon) printBegun(rows []library.Row, numbered bool) {
 	if len(rows) == 0 {
 		fmt.Fprintln(b.stdout, "nothing was begun that isn't finished")
 	}

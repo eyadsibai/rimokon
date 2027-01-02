@@ -21,7 +21,7 @@ import (
 
 func TestNothingAboutTheTVAndTheSpeakerItStartedWith(t *testing.T) {
 	w := newRemote(t)
-	stale := headers{"BEAM_TV_KIND": "stale", "BEAM_TV_HOST": "127.0.0.9", "BEAM_SONOS_HOST": "127.0.0.9", "BEAM_SPEAKER_KIND": "127.0.0.9", "BEAM_SPEAKER_OPTS": "127.0.0.9"}
+	stale := headers{"RIMOKON_TV_KIND": "stale", "RIMOKON_TV_HOST": "127.0.0.9", "RIMOKON_SONOS_HOST": "127.0.0.9", "RIMOKON_SPEAKER_KIND": "127.0.0.9", "RIMOKON_SPEAKER_OPTS": "127.0.0.9"}
 	var env []string
 	for k, v := range stale {
 		env = append(env, k+"="+v)
@@ -36,25 +36,25 @@ func TestNothingAboutTheTVAndTheSpeakerItStartedWith(t *testing.T) {
 	}
 }
 
-func TestAnUpdateThatMovesBeam(t *testing.T) {
+func TestAnUpdateThatMovesRimokon(t *testing.T) {
 	w := newRemote(t)
 	w.start(startWeb{stub: true, link: true})
-	link := w.Path("bin/beam")
+	link := w.Path("bin/rimokon")
 	must(t, os.Rename(w.Path("install"), w.Path("install-2")))
 	must(t, os.Remove(link))
-	must(t, os.Symlink(w.Path("install-2/bin/beam"), link))
+	must(t, os.Symlink(w.Path("install-2/bin/rimokon"), link))
 	w.accepted("power", object{"on": true})
-	w.lastCommand([]string{"beam", "tv", "on"}, "")
+	w.lastCommand([]string{"rimokon", "tv", "on"}, "")
 }
 
 func TestItKeepsToItsTVAndSpeaker(t *testing.T) {
 	w := newRemote(t)
 	options := []string{"-t", "bedroom", "-s", "heos:127.0.0.50"}
 	w.start(startWeb{stub: true, before: options})
-	pin := append([]string{"beam"}, options...)
+	pin := append([]string{"rimokon"}, options...)
 	w.api("media", object{"cmd": "play"})
 	w.lastCommand(slices.Concat(pin, []string{"tv", "play"}), "")
-	equals(t, w.env()["BEAM_TV"], "bedroom")
+	equals(t, w.env()["RIMOKON_TV"], "bedroom")
 	equals(t, w.api("status", nil)["data"].(object)["pinned"], true)
 	equals(t, w.refused("use", object{"tv": "living"}), "this page is pinned to bedroom (rimokon -t)")
 	equals(t, w.refused("move", object{"from": "bedroom", "to": "living"}), "this rimokon web is pinned to bedroom (rimokon -t)")
@@ -66,7 +66,7 @@ func TestItKeepsToItsTVAndSpeaker(t *testing.T) {
 		equals(t, r.code, 400)
 		equals(t, r.object(t)["error"], why)
 	}
-	w.answer(object{strings.Join(slices.Concat(pin, []string{"tvs", "--json"}), " "): w.answers["beam tvs --json"]})
+	w.answer(object{strings.Join(slices.Concat(pin, []string{"tvs", "--json"}), " "): w.answers["rimokon tvs --json"]})
 	for _, extra := range []object{nil, {"tv": "bedroom"}} {
 		r := w.req("POST", "/cast", plus(object{"url": "https://a/"}, extra), h)
 		equals(t, r.code, 200)
@@ -153,7 +153,7 @@ func TestAPortThatIsTaken(t *testing.T) {
 	for _, c := range []struct {
 		name string // the program's: what it says starts with it
 		args []string
-	}{{"beam", nil}, {"rimokon", []string{"--new-token"}}} {
+	}{{"rimokon", nil}, {"rimokon", []string{"--new-token"}}} {
 		l, err := net.Listen("tcp4", "127.0.0.1:0")
 		must(t, err)
 		defer l.Close()
@@ -174,7 +174,7 @@ func TestAPortThatIsTaken(t *testing.T) {
 
 func TestATVThatIsNotThere(t *testing.T) {
 	w := newRemote(t)
-	p := w.Beam("-t", "nope", "web")
+	p := w.Rimokon("-t", "nope", "web")
 	equals(t, p.Code, 2)
 	equals(t, p.Out, "")
 	contains(t, p.Err, "no TV called 'nope'")
@@ -183,7 +183,7 @@ func TestATVThatIsNotThere(t *testing.T) {
 func TestTheHelpAndWrongOptions(t *testing.T) {
 	w := newRemote(t).With("COLUMNS=80")
 	const usage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token] [--simple]\n"
-	p := w.Beam("web", "--help")
+	p := w.Rimokon("web", "--help")
 	equals(t, p.Code, 0)
 	equals(t, p.Err, "")
 	for _, words := range []string{usage, "--new-token", "\n  --simple ", "extension/README.md"} {
@@ -197,9 +197,7 @@ func TestTheHelpAndWrongOptions(t *testing.T) {
 		{[]string{"--port"}, "argument --port: expected one argument"},
 		{[]string{"now"}, "unrecognized arguments: now"},
 	} {
-		for _, name := range []string{"beam", "rimokon"} { // the name that was run comes first
-			w.Run(name, append([]string{"web"}, tc.args...)...).Want(2, "", name+": "+tc.why+"; see: rimokon web --help\n")
-		}
+		w.Rimokon(append([]string{"web"}, tc.args...)...).Want(2, "", "rimokon: "+tc.why+"; see: rimokon web --help\n")
 	}
 }
 
@@ -228,7 +226,7 @@ func TestItsEnvIsWholeWhileOtherRunsWriteIt(t *testing.T) {
 	// rest: the reader sees it at least twice, the writers' end coming after its first look
 	var writers []*contract.Process
 	for range 4 {
-		p := w.Script(`beam status --json >/dev/null || exit
+		p := w.Script(`rimokon status --json >/dev/null || exit
 while [ ! -e "$HOME/seen" ]; do sleep 0.01; done
 for i in $(seq 2 30); do rimokon status --json >/dev/null || exit; done`)
 		p.CloseInput()
@@ -270,7 +268,7 @@ func TestMediaIsForTheCurrentTVOrTheOneItIsTold(t *testing.T) {
 			w.start(startWeb{stub: true, before: options})
 			equals(t, w.status()["pinned"], len(options) != 0)
 			w.api("media", object{"cmd": "play"})
-			w.lastCommand(slices.Concat([]string{"beam"}, options, []string{"tv", "play"}), "")
+			w.lastCommand(slices.Concat([]string{"rimokon"}, options, []string{"tv", "play"}), "")
 		})
 	}
 }

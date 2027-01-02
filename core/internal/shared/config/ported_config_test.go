@@ -111,7 +111,7 @@ const portedTVsJSON = "[{\"name\": \"living_room\", \"mac\": \"aa:bb:cc:dd:ee:ff
 
 func TestPortedConfigListsAndResolution(t *testing.T) {
 	sandbox(t)
-	t.Setenv("BEAM_SPEAKER", "")
+	t.Setenv("RIMOKON_SPEAKER", "")
 	write(t, ConfigFile(), portedConfig)
 	write(t, LearnedFile(), portedLearned)
 	checkList := func(list func(bool, io.Writer) error, json bool, want string) {
@@ -129,7 +129,7 @@ func TestPortedConfigListsAndResolution(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"BEAM_TV_bed": "androidtv 203.0.113.31 mac=22:33", "BEAM_TV_living_room": "lg 203.0.113.20 mac=aa:bb:cc:dd:ee:ff speaker=arc"} {
+	for key, want := range map[string]string{"RIMOKON_TV_bed": "androidtv 203.0.113.31 mac=22:33", "RIMOKON_TV_living_room": "lg 203.0.113.20 mac=aa:bb:cc:dd:ee:ff speaker=arc"} {
 		if got := s.Value(key); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
@@ -156,11 +156,11 @@ func TestPortedConfigListsAndResolution(t *testing.T) {
 			t.Errorf("speaker %q: %v, %v", c.sp, sp, err)
 		}
 	}
-	t.Setenv("BEAM_TV", "desk")
+	t.Setenv("RIMOKON_TV", "desk")
 	if tv, err := ResolveTV("", s); err != nil || tv.Value("name") != "desk" {
-		t.Errorf("BEAM_TV: %v %v", tv, err)
+		t.Errorf("RIMOKON_TV: %v %v", tv, err)
 	}
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	for word, want := range map[string]string{"bed": "bed", "living": "living_room", "Living Room": "living_room", "learned": "learned_only", "de": "desk", "lg": "", "l": "", "nope": "", "": ""} {
 		got, ok := TVNamed(word, s)
 		if got != want || ok != (want != "") {
@@ -175,9 +175,9 @@ func TestPortedConfigListsAndResolution(t *testing.T) {
 	if _, err := ResolveSpeaker("k", nil, s, false); err == nil || err.Error() != "no speaker called 'k' (known: extra, arc)" {
 		t.Errorf("speaker error: %v", err)
 	}
-	t.Setenv("BEAM_TV", "gone")
+	t.Setenv("RIMOKON_TV", "gone")
 	checkList(ListTVs, false, strings.Replace(portedTVs, "* bed", "  bed", 1))
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	write(t, ConfigFile(), "")
 	write(t, LearnedFile(), "")
 	checkList(ListTVs, true, "[]\n")
@@ -191,12 +191,12 @@ func TestPortedSettingsEnvironmentAndExample(t *testing.T) {
 	sandbox(t)
 	write(t, ConfigFile(), "[cast]\ndlna_port = 9000\n[environment]\nEMPTY = ''\n")
 	for _, env := range []string{"", "9100", ""} {
-		t.Setenv("DLNA_PORT", env)
+		t.Setenv("RIMOKON_DLNA_PORT", env)
 		want := "9000"
 		if env != "" {
 			want = env
 		}
-		if got, err := Setting("DLNA_PORT", ""); got != want || err != nil {
+		if got, err := Setting("RIMOKON_DLNA_PORT", ""); got != want || err != nil {
 			t.Errorf("port = %q, %v", got, err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestPortedSettingsEnvironmentAndExample(t *testing.T) {
 		t.Fatal(err)
 	}
 	write(t, ConfigFile(), string(data))
-	for _, key := range []string{"BEAM_TV", "DLNA_PORT", "CAST_HWENC", "BEAM_VIDEO_DIRS"} {
+	for _, key := range []string{"RIMOKON_TV", "RIMOKON_DLNA_PORT", "RIMOKON_CAST_HWENC", "RIMOKON_VIDEO_DIRS"} {
 		t.Setenv(key, "")
 		if got, err := Setting(key, ""); got != "" || err != nil {
 			t.Errorf("example %s: %q %v", key, got, err)
@@ -275,8 +275,8 @@ host = "a@b%c+d:f,g.h/i-j_k"
 
 func TestPortedSettingsEditor(t *testing.T) {
 	home := sandbox(t)
-	t.Setenv("BEAM_NOPE", "")
-	parsed := ParseSettings("A='$HOME/x'\nB=\"$HOME/x\"\nC=$HOME/x\nD=\"$BEAM_NOPE\"\nE=it\\'s\n" +
+	t.Setenv("RIMOKON_NOPE", "")
+	parsed := ParseSettings("A='$HOME/x'\nB=\"$HOME/x\"\nC=$HOME/x\nD=\"$RIMOKON_NOPE\"\nE=it\\'s\n" +
 		"F=\"$HOME\"suffix\nG=$HOME\"suffix\"\nH=\"$HOME\"\"$HOME\"\nI=\"x$HOME\"/y\n")
 	for key, want := range map[string]string{"A": "$HOME/x", "B": home + "/x", "C": home + "/x", "D": "", "E": "it's", "F": home + "suffix", "G": home + "suffix", "H": home + home, "I": "x" + home + "/y"} {
 		if got := parsed.Value(key); got != want {
@@ -284,7 +284,7 @@ func TestPortedSettingsEditor(t *testing.T) {
 		}
 	}
 	write(t, ConfigFile(), "# mine\n# RIMOKON_SPEAKER=1.2.3.4\ndefault = 'samsung'\n")
-	for _, entry := range [][2]string{{"BEAM_SPEAKER", "10.0.0.9"}, {"BEAM_TV", "lg"}, {"BEAM_TV_HOST", "10.0.0.2"}} {
+	for _, entry := range [][2]string{{"RIMOKON_SPEAKER", "10.0.0.9"}, {"RIMOKON_TV", "lg"}, {"RIMOKON_TV_HOST", "10.0.0.2"}} {
 		if err := saveSetting(entry[0], entry[1]); err != nil {
 			t.Fatal(err)
 		}
@@ -292,10 +292,10 @@ func TestPortedSettingsEditor(t *testing.T) {
 	if got := read(t, ConfigFile()); got != "# mine\n# RIMOKON_SPEAKER=1.2.3.4\ndefault = 'lg'\n[environment]\nRIMOKON_SPEAKER = '10.0.0.9'\nRIMOKON_TV_HOST = '10.0.0.2'\n" {
 		t.Errorf("save = %q", got)
 	}
-	if err := changeSettings(func(c *change) error { return c.remove("BEAM_TV_HOST", "") }); err != nil || strings.Contains(read(t, ConfigFile()), "TV_HOST") {
+	if err := changeSettings(func(c *change) error { return c.remove("RIMOKON_TV_HOST", "") }); err != nil || strings.Contains(read(t, ConfigFile()), "TV_HOST") {
 		t.Errorf("remove host: %v, %q", err, read(t, ConfigFile()))
 	}
-	if err := saveSetting("BEAM_VIDEO_DIRS", "$HOME/odd dir"); err != nil {
+	if err := saveSetting("RIMOKON_VIDEO_DIRS", "$HOME/odd dir"); err != nil {
 		t.Fatal(err)
 	}
 	before := read(t, ConfigFile())
@@ -303,28 +303,28 @@ func TestPortedSettingsEditor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := saveSetting("BEAM_VIDEO_DIRS", "$HOME/odd dir"); err != nil {
+	if err := saveSetting("RIMOKON_VIDEO_DIRS", "$HOME/odd dir"); err != nil {
 		t.Fatal(err)
 	}
 	after, err := os.Stat(ConfigFile())
 	if err != nil || read(t, ConfigFile()) != before || !after.ModTime().Equal(st.ModTime()) {
 		t.Errorf("resaving literal value changed the file: %v", err)
 	}
-	if d, err := Settings(); err != nil || d.Value("BEAM_VIDEO_DIRS") != "$HOME/odd dir" {
+	if d, err := Settings(); err != nil || d.Value("RIMOKON_VIDEO_DIRS") != "$HOME/odd dir" {
 		t.Errorf("literal value: %v %v", d, err)
 	}
 	write(t, ConfigFile(), "# default = 'bedroom'   (an example)\ndefault = 'living'\n")
-	if err := saveSetting("BEAM_TV", "bedroom"); err != nil || read(t, ConfigFile()) != "# default = 'bedroom'   (an example)\ndefault = 'bedroom'\n" {
+	if err := saveSetting("RIMOKON_TV", "bedroom"); err != nil || read(t, ConfigFile()) != "# default = 'bedroom'   (an example)\ndefault = 'bedroom'\n" {
 		t.Errorf("setting update: %v %q", err, read(t, ConfigFile()))
 	}
-	if err := changeSettings(func(c *change) error { return c.remove("BEAM_TV", "") }); err != nil || read(t, ConfigFile()) != "# default = 'bedroom'   (an example)\n" {
+	if err := changeSettings(func(c *change) error { return c.remove("RIMOKON_TV", "") }); err != nil || read(t, ConfigFile()) != "# default = 'bedroom'   (an example)\n" {
 		t.Errorf("remove leaves example: %v %q", err, read(t, ConfigFile()))
 	}
 }
 
 func TestPortedSpeakerSelection(t *testing.T) {
 	sandbox(t)
-	t.Setenv("BEAM_SPEAKER", "")
+	t.Setenv("RIMOKON_SPEAKER", "")
 	write(t, ConfigFile(), `[speaker.both]
 kind = "heos"
 host = "10.0.0.9"
@@ -412,11 +412,11 @@ speaker = "amp"
 			t.Errorf("accepted speaker %q", bad)
 		}
 	}
-	t.Setenv("BEAM_SPEAKER", "bare")
+	t.Setenv("RIMOKON_SPEAKER", "bare")
 	if sp, err := ResolveSpeaker("", nil, s, false); err != nil || sp.Value("name") != "bare" {
 		t.Errorf("speaker environment: %v %v", sp, err)
 	}
-	t.Setenv("BEAM_SPEAKER", "")
+	t.Setenv("RIMOKON_SPEAKER", "")
 	if err := AddSpeaker("100", "heos", "192.0.2.41"); err != nil {
 		t.Fatal(err)
 	}
@@ -452,7 +452,7 @@ RIMOKON_TV_c="lg 9.9.9.3 speaker=s"
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"BEAM_TV_a": "lg 1.1.1.1 speaker=den mac=x", "BEAM_TV_b": "lg 1.1.1.2 speaker=s mac=m", "BEAM_TV_c": "lg 1.1.1.3"} {
+	for key, want := range map[string]string{"RIMOKON_TV_a": "lg 1.1.1.1 speaker=den mac=x", "RIMOKON_TV_b": "lg 1.1.1.2 speaker=s mac=m", "RIMOKON_TV_c": "lg 1.1.1.3"} {
 		if got := s.Value(key); got != want {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
@@ -464,7 +464,7 @@ RIMOKON_TV_c="lg 9.9.9.3 speaker=s"
 			t.Fatal(err)
 		}
 	}
-	if settings, err := Settings(); err != nil || settings.Record("BEAM_SPEAKER_arc").Value("host") != "10.0.0.9" || settings.Record("BEAM_SPEAKER_den").Value("host") != "10.0.0.11" || settings.Record("BEAM_TV_living").Value("speaker") != "arc" {
+	if settings, err := Settings(); err != nil || settings.Record("RIMOKON_SPEAKER_arc").Value("host") != "10.0.0.9" || settings.Record("RIMOKON_SPEAKER_den").Value("host") != "10.0.0.11" || settings.Record("RIMOKON_TV_living").Value("speaker") != "arc" {
 		t.Fatalf("saved records: %v", err)
 	}
 
@@ -474,13 +474,13 @@ RIMOKON_TV_c="lg 9.9.9.3 speaker=s"
 	if err := testSetup.AddTV("living", "lg", "10.0.0.5"); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := Settings(); err != nil || s.Value("BEAM_TV_living") != "lg 10.0.0.5 speaker=den" {
+	if s, err := Settings(); err != nil || s.Value("RIMOKON_TV_living") != "lg 10.0.0.5 speaker=den" {
 		t.Errorf("address update: %v %v", s, err)
 	}
 	if err := LinkSpeaker("living", ""); err != nil {
 		t.Fatal(err)
 	}
-	if s, err := Settings(); err != nil || s.Value("BEAM_TV_living") != "lg 10.0.0.5" {
+	if s, err := Settings(); err != nil || s.Value("RIMOKON_TV_living") != "lg 10.0.0.5" {
 		t.Errorf("unlink: %v %v", s, err)
 	}
 }

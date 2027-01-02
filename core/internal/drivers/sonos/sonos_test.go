@@ -41,7 +41,7 @@ func newFake(t *testing.T) *fake {
 	f := &fake{t: t, replies: map[string]func(http.ResponseWriter){}, volume: 25, state: "PLAYING"}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(f.srv.Listener.Addr().(*net.TCPAddr).Port))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(f.srv.Listener.Addr().(*net.TCPAddr).Port))
 	return f
 }
 
@@ -309,7 +309,7 @@ func TestNoAnswer(t *testing.T) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(port))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(port))
 	// The connection error number depends on the operating system.
 	refused := fmt.Sprintf("[Errno %d] Connection refused", int(syscall.ECONNREFUSED))
 	_, err = open(t, "127.0.0.1").Volume(ctx)
@@ -341,7 +341,7 @@ func TestNoAnswer(t *testing.T) {
 	} {
 		t.Run(want, func(t *testing.T) {
 			port := rawServer(t, reply)
-			t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(port))
+			t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(port))
 			_, err := open(t, "127.0.0.1").Volume(ctx)
 			if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos "+want {
 				t.Errorf("%q", err)
@@ -366,7 +366,7 @@ func TestNoAnswer(t *testing.T) {
 			c.Close()
 		}
 	}()
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(raw.Addr().(*net.TCPAddr).Port))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(raw.Addr().(*net.TCPAddr).Port))
 	err = open(t, "127.0.0.1").Mute(ctx, true)
 	if !errors.Is(err, device.ErrNoAnswer) || !noAnswer.MatchString(err.Error()) ||
 		!strings.Contains(err.Error(), "device nonsense") || strings.ContainsAny(err.Error(), "\x1b\x07") {
@@ -429,7 +429,7 @@ func TestNoProxy(t *testing.T) {
 	defer proxy.Close()
 	t.Setenv("HTTP_PROXY", "http://"+proxy.Addr().String())
 	t.Setenv("http_proxy", "http://"+proxy.Addr().String())
-	t.Setenv("BEAM_SONOS_PORT", "")
+	t.Setenv("RIMOKON_SONOS_PORT", "")
 	var dialed []string
 	was := dial
 	defer func() { dial = was }()
@@ -447,7 +447,7 @@ func TestNoProxy(t *testing.T) {
 }
 
 func TestSetup(t *testing.T) {
-	t.Setenv("BEAM_SONOS_PORT", "")
+	t.Setenv("RIMOKON_SONOS_PORT", "")
 	sp := open(t, "::1")
 	if sp.addr != "[::1]" || sp.port != 1400 || sp.Info() != (device.Info{Kind: "sonos", Name: "arc", Host: "::1"}) {
 		t.Errorf("%+v", sp)
@@ -458,14 +458,14 @@ func TestSetup(t *testing.T) {
 	if sp := open(t, "den.local"); sp.addr != "den.local" {
 		t.Errorf("a name: %q", sp.addr)
 	}
-	t.Setenv("BEAM_SONOS_PORT", " 1401 ")
+	t.Setenv("RIMOKON_SONOS_PORT", " 1401 ")
 	if sp := open(t, "127.0.0.1"); sp.port != 1401 {
 		t.Errorf("port %d", sp.port)
 	}
 	for _, bad := range []string{"x", "-1", "70000"} {
-		t.Setenv("BEAM_SONOS_PORT", bad)
+		t.Setenv("RIMOKON_SONOS_PORT", bad)
 		if _, err := device.OpenSpeaker(device.SpeakerConfig{Kind: "sonos", Host: "127.0.0.1"}); err == nil {
-			t.Errorf("BEAM_SONOS_PORT=%q taken", bad)
+			t.Errorf("RIMOKON_SONOS_PORT=%q taken", bad)
 		}
 	}
 }

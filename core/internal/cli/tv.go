@@ -19,15 +19,15 @@ import (
 // rimokon tv <command>: the TV's own commands, whatever speaker is linked (rimokon tv vol is the TV's volume,
 // rimokon vol the speaker's).
 
-// tvForm says whether the words are beam tv <command>.
+// tvForm says whether the words are rimokon tv <command>.
 func tvForm(words []string) bool { return len(words) > 0 && words[0] == "tv" }
 
-// tvOnOff says whether the words are beam tv on or beam tv off: beam's own, for every kind.
+// tvOnOff says whether the words are rimokon tv on or rimokon tv off: rimokon's own, for every kind.
 func tvOnOff(words []string) bool {
 	return tvForm(words) && len(words) > 1 && (words[1] == "on" || words[1] == "off")
 }
 
-// tvStatusOnly is beam tv status: the TV's lines only (no sleep timer), exit 1 when it
+// tvStatusOnly is rimokon tv status: the TV's lines only (no sleep timer), exit 1 when it
 // didn't answer them all, as lgtv status.
 func (c *command) tvStatusOnly(ctx context.Context) int {
 	if _, err := c.tvStatusResult(ctx, c.stdout, c.stderr); err != nil {
@@ -36,9 +36,9 @@ func (c *command) tvStatusOnly(ctx context.Context) int {
 	return 0
 }
 
-// tvApps is beam tv apps [--json]: the TV's apps by name, or with --json alone as
+// tvApps is rimokon tv apps [--json]: the TV's apps by name, or with --json alone as
 // [{"id", "name"}] on one line (Python's json.dumps), as lgtv apps. A TV that may not
-// list them (device.FallbackApps) gives the apps Beam knows IDs for instead, and as JSON
+// list them (device.FallbackApps) gives the apps Rimokon knows IDs for instead, and as JSON
 // says which it was, {"listed", "apps"}, as samsungtv apps.
 func (c *command) tvApps(ctx context.Context, args []string) int {
 	if l, ok := c.drv.(device.AppLister); ok {
@@ -82,7 +82,7 @@ func (c *command) tvApps(ctx context.Context, args []string) int {
 }
 
 // driverApps is the TV's apps as its driver lists them without a session (device.AppLister):
-// by name, or with asJSON given to print. The apps Beam knows, when the TV can't say what's
+// by name, or with asJSON given to print. The apps Rimokon knows, when the TV can't say what's
 // installed, come as they are, with the driver's note on stderr.
 func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON bool, print func([]device.App)) int {
 	apps, note, err := l.ListApps(ctx, asJSON)
@@ -105,7 +105,7 @@ func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON boo
 	return 0
 }
 
-// tvYtsearch is beam tv ytsearch [--on-tv] <query> | --stdin: a YouTube search listed
+// tvYtsearch is rimokon tv ytsearch [--on-tv] <query> | --stdin: a YouTube search listed
 // here, one JSON line per video, or with --on-tv on the TV's own screen.
 func (c *command) tvYtsearch(ctx context.Context, args []string) int {
 	usage := c.wording().usage("ytsearch")
@@ -125,7 +125,7 @@ func (c *command) tvYtsearch(ctx context.Context, args []string) int {
 		}
 		q, err := py.StdinLine(os.Stdin, false)
 		if err != nil {
-			return c.beam.die(err.Error())
+			return c.rimokon.die(err.Error())
 		}
 		query = q
 	case len(words) == 0 && len(literal) == 0:
@@ -151,7 +151,7 @@ func (c *command) tvYtsearch(ctx context.Context, args []string) int {
 	return 0
 }
 
-// foreground is beam tv foreground: the id of the app on screen.
+// foreground is rimokon tv foreground: the id of the app on screen.
 func (c *command) foreground(ctx context.Context) int {
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -186,7 +186,7 @@ func (c *command) screen(ctx context.Context, args []string) int {
 	return 0
 }
 
-// host is beam tv host: the TV's address, as a connection would find it.
+// host is rimokon tv host: the TV's address, as a connection would find it.
 func (c *command) host(ctx context.Context) int {
 	l, ok := c.drv.(device.Locator)
 	if !ok {
@@ -201,7 +201,7 @@ func (c *command) host(ctx context.Context) int {
 	return 0
 }
 
-// playing is beam tv playing [--json]: what plays in the app on the TV, when it says: exit 1
+// playing is rimokon tv playing [--json]: what plays in the app on the TV, when it says: exit 1
 // for nothing.
 func (c *command) playing(ctx context.Context, args []string) int {
 	k, ok := c.drv.(device.Seeker)
@@ -228,7 +228,7 @@ func (c *command) playing(ctx context.Context, args []string) int {
 	return 0
 }
 
-// seek is beam tv seek <secs|M:SS|H:MM:SS|+N|-N>: there in what plays, as near as the app
+// seek is rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>: there in what plays, as near as the app
 // gets, saying where it got to.
 func (c *command) seek(ctx context.Context, args []string) int {
 	k, ok := c.drv.(device.Seeker)
@@ -333,7 +333,7 @@ const chromecastHelp = `rimokon tv — a Google Cast device.
   rimokon tv cast <file|dir|url>...  play videos (see: rimokon cast --help)
 `
 
-// samsungHelp is samsungtv --help, with beam tv's name for each command.
+// samsungHelp is samsungtv --help, with rimokon tv's name for each command.
 const samsungHelp = `rimokon tv — the TV's own commands, whatever speaker is linked (rimokon tv vol is the
 TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
 
@@ -382,7 +382,7 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
   rimokon tv host              print the TV's address
 
 Not available on Samsung: notify, alert, screen, close, type, gridtype, voice, shot, peek. Other kinds
-of TV have their own set: see rimokon --help. SAMSUNGTV_HOST overrides a Samsung TV's address.
+of TV have their own set: see rimokon --help. RIMOKON_SAMSUNG_HOST overrides a Samsung TV's address.
 `
 
 // lgHelp is an LG TV's, as it's printed.
@@ -474,5 +474,5 @@ TV's volume, rimokon vol the speaker's). On an LG webOS TV:
 = host: the TV's address
   rimokon tv host                print the TV's address
 
-Other kinds of TV have their own set: see rimokon --help. LGTV_HOST overrides an LG TV's address.
+Other kinds of TV have their own set: see rimokon --help. RIMOKON_LG_HOST overrides an LG TV's address.
 `

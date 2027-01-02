@@ -20,7 +20,7 @@ import (
 func TestPeekUsesPrivateSocketWithLongTMPDIR(t *testing.T) {
 	// The fixture's two roots are deliberately under /tmp on both Linux
 	// and Darwin, so the existing stand-in can check either private socket.
-	root, err := os.MkdirTemp("/tmp", "beam-peek-test-")
+	root, err := os.MkdirTemp("/tmp", "rimokon-peek-test-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestPeekUsesPrivateSocketWithLongTMPDIR(t *testing.T) {
 			}
 			mpv := newMPVStandIn(t, "read")
 			wrapper := filepath.Join(t.TempDir(), "mpv")
-			// Allow the stand-in to bind under /tmp, while Beam itself still
+			// Allow the stand-in to bind under /tmp, while Rimokon itself still
 			// receives the selected TMPDIR. Its existing rimokon-peek- and socket
 			// basename guard still applies.
 			script := "#!/bin/sh\nexport TMPDIR=/tmp\nexec " + py.ShellQuote(mpv.exe) + ` "$@"` + "\n"
@@ -58,7 +58,7 @@ func TestPeekUsesPrivateSocketWithLongTMPDIR(t *testing.T) {
 			var output lockedBuffer
 			data := []byte("synthetic private frame")
 			tv := &screenTV{shot: &image.Shot{Data: data}}
-			c := &command{beam: &beam{stdout: &output, stderr: &output}, drv: fakeDriver{s: tv}}
+			c := &command{rimokon: &rimokon{stdout: &output, stderr: &output}, drv: fakeDriver{s: tv}}
 			done := make(chan struct{})
 			var code int
 			var peekErr error
@@ -158,7 +158,7 @@ func TestPeekSocketPathLimit(t *testing.T) {
 	}
 	// The longest that fits can be listened on. In /tmp, not TMPDIR: a long TMPDIR, which peek
 	// works with, would leave no room for the test's path
-	dir, err := os.MkdirTemp("/tmp", "beam-sock-")
+	dir, err := os.MkdirTemp("/tmp", "rimokon-sock-")
 	if err != nil {
 		t.Fatal(err)
 	}

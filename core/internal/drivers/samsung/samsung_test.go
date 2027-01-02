@@ -251,7 +251,7 @@ func fresh(t *testing.T, config string) {
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 }
 
 const living = "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.1\"\n"
@@ -317,7 +317,7 @@ func TestStatus(t *testing.T) {
 func TestStatusUnderAnOverrideSavesNothing(t *testing.T) {
 	fresh(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\n")
 	tv := newFakeTV(t)
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	before, _ := os.ReadFile(config.ConfigFile())
 	if _, err := connect(t, tv.driver()).Status(context.Background()); err != nil {
 		t.Fatal(err)
@@ -660,11 +660,11 @@ func TestWakeAndTurnOff(t *testing.T) {
 	if _, err := d.Wake(ctx); err == nil || err.Error() != "no MAC address saved yet; run rimokon status once while the TV is on" {
 		t.Errorf("no MAC: %v", err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.9")
-	if _, err := d.Wake(ctx); err == nil || !strings.Contains(err.Error(), "SAMSUNGTV_HOST points elsewhere") {
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.9")
+	if _, err := d.Wake(ctx); err == nil || !strings.Contains(err.Error(), "RIMOKON_SAMSUNG_HOST points elsewhere") {
 		t.Errorf("elsewhere: %v", err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	tv.set(func() { tv.power, tv.info = "on", "no_device" })
 	if _, err := d.TurnOff(ctx); err == nil || !strings.Contains(err.Error(), "isn't a device description") {
 		t.Errorf("no device: %v", err)
@@ -678,18 +678,18 @@ func TestWakeAndTurnOff(t *testing.T) {
 	}
 }
 
-// SAMSUNGTV_HOST at another address has a token of its own, which moves to the TV's own
+// RIMOKON_SAMSUNG_HOST at another address has a token of its own, which moves to the TV's own
 // file once that address is the one set up.
 func TestOverrideToken(t *testing.T) {
 	fresh(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\n")
 	d := New(device.Config{Name: "living", Kind: "samsung", Host: "127.0.0.9"}).(*Driver)
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	own := filepath.Join(config.KeysDir(), "override-127.0.0.1.token")
 	if f, _ := d.tokenFile(); f != own {
 		t.Errorf("override: %s", f)
 	}
 	config.WritePrivate(own, []byte("11223344"))
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	d.host = "127.0.0.1"
 	if err := os.WriteFile(config.ConfigFile(), []byte(living), 0o600); err != nil {
 		t.Fatal(err)
@@ -831,7 +831,7 @@ func TestConnectWaits(t *testing.T) {
 // the log.
 func TestOddAddressesNeverSayTheToken(t *testing.T) {
 	fresh(t, living)
-	t.Setenv("BEAM_DEBUG", "1")
+	t.Setenv("RIMOKON_DEBUG", "1")
 	log := rimokonlog.Path()
 	for _, h := range []string{"fe80::1%lo", "a b", "a%zz", "1.2.3.4%"} {
 		d := New(device.Config{Name: "living", Kind: "samsung", Host: h}).(*Driver)

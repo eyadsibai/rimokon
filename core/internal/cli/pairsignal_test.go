@@ -23,11 +23,11 @@ func (slowCleanup) Pair(ctx context.Context, _ io.Writer) (string, error) {
 }
 
 // A second signal during pairing's clean-up waits for it, as one Ctrl-C can come twice (from
-// the process group, and from the bash beam's supervisor passing it on): it used to end beam
-// before the clean-up, leaving the file it paired into (#391). Beam still ends by the signal.
+// the process group, and from the bash beam's supervisor passing it on): it used to end rimokon
+// before the clean-up, leaving the file it paired into (#391). Rimokon still ends by the signal.
 func TestASecondSignalWaitsForPairingsCleanUp(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
-		c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: slowCleanup{}}
+		c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: slowCleanup{}}
 		code := c.pair(context.Background(), nil)
 		fmt.Printf("code %d, to end by %v\n", code, c.endBy)
 		os.Exit(0)

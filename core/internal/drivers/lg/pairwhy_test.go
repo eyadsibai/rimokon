@@ -30,7 +30,7 @@ func TestWhyPairingFailed(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ownConfig(t)
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			sim, err := lgsim.Start(tc.opts)
 			if err != nil {
 				t.Fatal(err)

@@ -33,9 +33,9 @@ var (
 	numberRe   = lazy.Pattern(`^[0-9]+$`)
 )
 
-// log is beam log COMPONENT LEVEL --stdin | MESSAGE...: a line from a part of Beam that isn't
+// log is rimokon log COMPONENT LEVEL --stdin | MESSAGE...: a line from a part of Rimokon that isn't
 // a tool, such as the bar plugin or the Mac app (the message on stdin: one line).
-func (b *beam) log(args []string) int {
+func (b *rimokon) log(args []string) int {
 	if len(args) < 3 || !logPartRe.MatchString(args[0]) {
 		return b.die(logUsage)
 	}
@@ -76,7 +76,7 @@ func firstLine(r io.Reader) (line string, ok bool) {
 	return out.String(), true
 }
 
-// logsArgs are what beam logs was asked for.
+// logsArgs are what rimokon logs was asked for.
 type logsArgs struct {
 	n               int
 	follow          bool
@@ -86,7 +86,7 @@ type logsArgs struct {
 	now             string // --debug-on, --debug-off, --path or --help: done at once, whatever follows
 }
 
-// parseLogs reads them; ok is false for what beam logs doesn't take.
+// parseLogs reads them; ok is false for what rimokon logs doesn't take.
 func parseLogs(args []string) (a logsArgs, ok bool) {
 	a.n = 50
 	number := func(s string) bool {
@@ -155,10 +155,10 @@ func parseLogs(args []string) (a logsArgs, ok bool) {
 	return a, true
 }
 
-// logs is beam logs: the end of the log, followed with -f, or for one component or from a
+// logs is rimokon logs: the end of the log, followed with -f, or for one component or from a
 // level up; --bundle writes it (both files) to a file for a bug report, with addresses and
 // names out; --debug-on and --debug-off keep DEBUG lines on or off in the config.
-func (b *beam) logs(args []string) int {
+func (b *rimokon) logs(args []string) int {
 	a, ok := parseLogs(args)
 	if !ok {
 		return b.die(logsUsage)
@@ -187,7 +187,7 @@ func (b *beam) logs(args []string) int {
 	if a.bundle {
 		out, err := rimokonlog.Bundle(a.out, a.keepIPs)
 		if err != nil {
-			fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), err)
+			fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 			return 2
 		}
 		fmt.Fprintf(b.stdout, "wrote %s: look it over, then attach it\n", out)
@@ -225,10 +225,10 @@ func (b *beam) logs(args []string) int {
 	return 0
 }
 
-// logDebug keeps DEBUG lines on or off in the config. Every writer reads BEAM_LOG_DEBUG from
+// logDebug keeps DEBUG lines on or off in the config. Every writer reads RIMOKON_LOG_DEBUG from
 // the config only, so the learned file (where a read-only config's settings go) would change
 // nothing: it says which file to edit instead.
-func (b *beam) logDebug(on bool) int {
+func (b *rimokon) logDebug(on bool) int {
 	state := "off"
 	if on {
 		state = "on"
@@ -266,10 +266,10 @@ func lastLines(text []byte, wanted *regexp.Regexp, n int) []byte {
 	return out
 }
 
-// followEvery is how often beam logs -f looks for new lines.
+// followEvery is how often rimokon logs -f looks for new lines.
 const followEvery = 250 * time.Millisecond
 
-// follower is beam logs -f: the log's lines that match wanted, as they come, through the
+// follower is rimokon logs -f: the log's lines that match wanted, as they come, through the
 // log moving aside when it's full (tail -F).
 type follower struct {
 	path   string

@@ -50,7 +50,7 @@ type command struct {
 	ctx            context.Context
 	stdin          io.Reader
 	stdout, stderr io.Writer
-	library        Library // nil while Beam's media libraries aren't in Go
+	library        Library // nil while Rimokon's media libraries aren't in Go
 	client         *client
 	stateDir       string
 	warned         map[string]bool // the TVs whose cast field was warned about
@@ -71,7 +71,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 	// Plans are made by rimokon cast --plan alone. Here, don't log, start a service, or send a
 	// command that the caller believed would be read-only.
 	if HasPlanFlag(args) {
-		fmt.Fprintln(os.Stderr, naming.Command()+": --plan is only available as rimokon cast --plan FILE")
+		fmt.Fprintln(os.Stderr, naming.New+": --plan is only available as rimokon cast --plan FILE")
 		return 2
 	}
 	word := "(no arguments)"
@@ -84,7 +84,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 	tool := rimokonlog.StartTool("cast", word)
 	c := &command{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, library: library, stateDir: stateDir()}
 	if err := c.run(args, play); err != nil {
-		fmt.Fprintf(os.Stderr, "%s: %s\n", naming.Command(), rimokonlog.HideSecrets(err.Error()))
+		fmt.Fprintf(os.Stderr, "%s: %s\n", naming.New, rimokonlog.HideSecrets(err.Error()))
 		code := exitcode.Of(err)
 		var question unanswered
 		if errors.As(err, &question) {
@@ -107,16 +107,16 @@ func stateDir() string {
 }
 
 func port() (int, error) {
-	v, err := config.Setting("DLNA_PORT", "8765")
+	v, err := config.Setting("RIMOKON_DLNA_PORT", "8765")
 	if err != nil {
 		return 0, err
 	}
 	n, ok := py.Int(v)
 	if !ok {
-		return 0, fmt.Errorf("DLNA_PORT isn't a number: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", py.Repr(v))
 	}
 	if !n.IsInt64() || n.Int64() < 0 || n.Int64() > 65535 {
-		return 0, fmt.Errorf("DLNA_PORT must be 0-65535, not %d", n)
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT must be 0-65535, not %d", n)
 	}
 	return int(n.Int64()), nil
 }
@@ -222,7 +222,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		return errors.New(py.Str(e))
 	}
 	if note := text(answer.Get("note")); note != "" {
-		fmt.Fprintln(c.stderr, naming.Command()+": "+note)
+		fmt.Fprintln(c.stderr, naming.New+": "+note)
 	}
 	st := py.AsObject(answer.Get("state"))
 	if st == nil {
@@ -234,7 +234,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		}
 	}
 	if name, left := soundLeft(c.client.stateDir); cmd == "status" && left && st.Get(byBluetooth) == nil {
-		fmt.Fprintln(c.stderr, naming.Command()+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
+		fmt.Fprintln(c.stderr, naming.New+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
 	}
 	switch {
 	case cmd == "sub-offset":
@@ -339,14 +339,14 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 		return anys(args), opts, nil
 	}
 	if (cmd == "play" || cmd == "add" || again) && !opts.Has("group") {
-		// The service may be casting to another TV: this command means this one (beam -t sets BEAM_TV)
+		// The service may be casting to another TV: this command means this one (rimokon -t sets RIMOKON_TV)
 		if cmd == "play" || cmd == "add" {
 			if name := controlOnlyTarget(); name != "" {
 				return nil, nil, fmt.Errorf("%s: %s can't take a video", name, device.About(tvLine(name).Value("kind")).Name)
 			}
 		}
 		name, host, err := tvTarget(context.Background())
-		if tv := os.Getenv("BEAM_TV"); err != nil && tv != "" {
+		if tv := os.Getenv("RIMOKON_TV"); err != nil && tv != "" {
 			if cmd != "play" && cmd != "add" && c.casting() {
 				return anys(args), opts, nil // it's for the cast that's on, wherever that is (queuePlayer.Do)
 			}
@@ -637,7 +637,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 // noTV is why a TV's address can't be told, to say after "can't find ... TV".
 type noTV string
 
-// Error has beam's own words, which say what to do (what to install, or to set up).
+// Error has rimokon's own words, which say what to do (what to install, or to set up).
 func (e noTV) Error() string {
 	if e == "" {
 		return "; is it on? (`rimokon tvs` lists them)"
@@ -646,9 +646,9 @@ func (e noTV) Error() string {
 }
 
 // tvTarget is the TV this command means, by its name, and its address. They're settled
-// together, so that a later `beam use` can't change which TV this one wakes.
+// together, so that a later `rimokon use` can't change which TV this one wakes.
 func tvTarget(ctx context.Context) (name, host string, err error) {
-	name = os.Getenv("BEAM_TV") // a name that isn't set up: beam says so when it's used
+	name = os.Getenv("RIMOKON_TV") // a name that isn't set up: rimokon says so when it's used
 	if tv := tvLine(""); tv != nil {
 		name = tv.Value("name")
 	}
@@ -656,7 +656,7 @@ func tvTarget(ctx context.Context) (name, host string, err error) {
 	return name, host, err
 }
 
-// tvHost is a TV's address: its driver tells a Cast device's and an Android TV's, and `beam tv host`
+// tvHost is a TV's address: its driver tells a Cast device's and an Android TV's, and `rimokon tv host`
 // any other's. An error is a noTV.
 func tvHost(ctx context.Context, name string) (string, error) {
 	if demo := demomode.Active(); demo != nil {
@@ -689,7 +689,7 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	}
 	cmd := ownfile.Command(limited, naming.New, "tv", "host")
 	cmd.WaitDelay = time.Second
-	cmd.Env = beamEnv(name)
+	cmd.Env = rimokonEnv(name)
 	var said bytes.Buffer
 	cmd.Stderr = &said
 	out, err := cmd.Output()
@@ -721,12 +721,12 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	return "", noTV(why[:min(len(why), 800)])
 }
 
-// beamEnv is the environment for a run of rimokon that means this TV; nil with no name.
-func beamEnv(name string) []string {
+// rimokonEnv is the environment for a run of rimokon that means this TV; nil with no name.
+func rimokonEnv(name string) []string {
 	if name == "" {
 		return nil
 	}
-	return append(os.Environ(), "BEAM_TV="+name)
+	return append(os.Environ(), "RIMOKON_TV="+name)
 }
 
 // tvLine is a TV's line in the settings, or the current TV's; nil when there's none.
@@ -762,7 +762,7 @@ func (c *command) via(name string) string {
 		if name == "" {
 			name = "the TV"
 		}
-		fmt.Fprintf(c.stderr, "%s: ignoring the cast field on %s (%s): only androidtv takes it\n", naming.Command(), name, kind)
+		fmt.Fprintf(c.stderr, "%s: ignoring the cast field on %s (%s): only androidtv takes it\n", naming.New, name, kind)
 	}
 	return "dlna"
 }
@@ -833,7 +833,7 @@ func (c *command) group(to *string, inApps bool) (members, skipped []any, err er
 		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote(), inApps)
 		if why != "" {
 			skipped = append(skipped, py.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
-			fmt.Fprintf(c.stderr, "%s: skipping %s: %s\n", naming.Command(), name, why)
+			fmt.Fprintf(c.stderr, "%s: skipping %s: %s\n", naming.New, name, why)
 			continue
 		}
 		members = append(members, py.NewObject().Set("name", name).Set("kind", kind).Set("host", host).Set("via", c.via(name)))

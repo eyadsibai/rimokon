@@ -27,7 +27,7 @@ func TestAMistakeGetsOneMessage(t *testing.T) {
 		"web --frob":             "unrecognized arguments: --frob; see: rimokon web --help",
 		"web --port x":           "argument --port: invalid int value: 'x'; see: rimokon web --help",
 	} {
-		if code, out, errs, _ := runBeam(t, strings.Fields(args)...); code != 2 || out != "" || errs != "rimokon: "+want+"\n" {
+		if code, out, errs, _ := runRimokon(t, strings.Fields(args)...); code != 2 || out != "" || errs != "rimokon: "+want+"\n" {
 			t.Errorf("%s: exit %d, %q, %q; want %q", args, code, out, errs, want)
 		}
 	}

@@ -60,7 +60,7 @@ func TestMain(m *testing.M) {
 				}
 				return optionErr
 			}}
-			l, err := lc.Listen(context.Background(), "tcp4", net.JoinHostPort("", os.Getenv("DLNA_PORT")))
+			l, err := lc.Listen(context.Background(), "tcp4", net.JoinHostPort("", os.Getenv("RIMOKON_DLNA_PORT")))
 			if err != nil {
 				os.Exit(3)
 			}
@@ -88,7 +88,7 @@ func TestMain(m *testing.M) {
 		proxyOf = func(*http.Request) (*url.URL, error) { return nil, nil } // not the developer's
 	}
 	recentWait = 10 * time.Second // a play is written down once or never, and a busy computer may hold that up
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(offTheNetwork(m.Run))
 }
 
@@ -204,8 +204,8 @@ func newHome(t *testing.T) *home {
 	h.write("a.mp4", "x", 0o600)
 	h.write("b.mp4", "x", 0o600)
 	h.env = []string{"CASTER_TEST_CAST=1", "HOME=" + dir, "XDG_RUNTIME_DIR=" + filepath.Join(dir, "r"), "XDG_STATE_HOME=" + filepath.Join(dir, "state"),
-		"XDG_CONFIG_HOME=" + filepath.Join(dir, "config"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "BEAM_NO_DISCOVERY=1", "LANG=C.UTF-8",
-		"DLNA_PORT=0", "PATH=" + filepath.Join(dir, "bin") + ":" + os.Getenv("PATH"), "TMPDIR=" + dir}
+		"XDG_CONFIG_HOME=" + filepath.Join(dir, "config"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "RIMOKON_NO_DISCOVERY=1", "LANG=C.UTF-8",
+		"RIMOKON_DLNA_PORT=0", "PATH=" + filepath.Join(dir, "bin") + ":" + os.Getenv("PATH"), "TMPDIR=" + dir}
 	return h
 }
 
@@ -542,7 +542,7 @@ func TestClaim(t *testing.T) {
 	}
 }
 
-func TestAnErrorsOtherTextInBeamsLog(t *testing.T) {
+func TestAnErrorsOtherTextInRimokonsLog(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	var own bytes.Buffer
 	(&serviceLog{w: &own}).failed("play", fmt.Errorf("it: %w", &Error{"can't play Secret Film", "can't play a file"}))

@@ -39,7 +39,7 @@ const (
 func TestScreenShot(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		shot := screenCommand(prefix, "shot")
-		r := h.Beam(shot...)
+		r := h.Rimokon(shot...)
 		r.WantMatch(0, regexp.QuoteMeta(h.Path("Pictures", "tv-"))+"[0-9]{8}-[0-9]{6}\\.png\n", "")
 		if r.Code != 0 {
 			h.t.FailNow()
@@ -53,15 +53,15 @@ func TestScreenShot(t *testing.T) {
 			h.t.Errorf("fetched %d screenshots, want 1", got)
 		}
 
-		h.Beam(screenCommand(shot, "tv.jpg")...).Want(0, "tv.jpg\n", "")
+		h.Rimokon(screenCommand(shot, "tv.jpg")...).Want(0, "tv.jpg\n", "")
 		if got := screenDigest(screenRead(h.t, h.Path("tv.jpg"))); got != screenDefaultJPEG {
 			h.t.Errorf("the simulator's JPEG was not saved byte for byte: SHA-256 %s", got)
 		}
 		must(h.t, os.Mkdir(h.Path("sub"), 0o700))
-		h.Beam(screenCommand(shot, "./sub/../tv2.JPEG")...).Want(0, "sub/../tv2.JPEG\n", "")
-		h.Beam(screenCommand(shot, "~/tv3.jpg")...).Want(0, h.Path("tv3.jpg")+"\n", "")
+		h.Rimokon(screenCommand(shot, "./sub/../tv2.JPEG")...).Want(0, "sub/../tv2.JPEG\n", "")
+		h.Rimokon(screenCommand(shot, "~/tv3.jpg")...).Want(0, h.Path("tv3.jpg")+"\n", "")
 
-		r = h.Beam(screenCommand(shot, "-")...)
+		r = h.Rimokon(screenCommand(shot, "-")...)
 		r.Want(0, r.Out, "")
 		screenPNG(h.t, []byte(r.Out), 960, 540)
 
@@ -71,16 +71,16 @@ func TestScreenShot(t *testing.T) {
 		var data bytes.Buffer
 		must(h.t, png.Encode(&data, frame))
 		h.sim.Set(to{"screenshot": base64.StdEncoding.EncodeToString(data.Bytes())})
-		h.Beam(screenCommand(shot, "a.png")...).Want(0, "a.png\n", "")
+		h.Rimokon(screenCommand(shot, "a.png")...).Want(0, "a.png\n", "")
 		if got := screenPNG(h.t, screenRead(h.t, h.Path("a.png")), 64, 36); got != red {
 			h.t.Errorf("red PNG pixel = %v, want %v", got, red)
 		}
-		h.Beam(screenCommand(shot, "a.jpg")...).Want(0, "a.jpg\n", "")
+		h.Rimokon(screenCommand(shot, "a.jpg")...).Want(0, "a.jpg\n", "")
 		if got := screenRead(h.t, h.Path("a.jpg")); !bytes.HasPrefix(got, []byte("\xff\xd8\xff")) {
 			h.t.Error("PNG screenshot was not converted to JPEG")
 		}
 		h.sim.Set(to{"screenshot": []int{0, 0, 0}})
-		h.Beam(screenCommand(shot, "black.png")...).Want(0, "black.png\n", black)
+		h.Rimokon(screenCommand(shot, "black.png")...).Want(0, "black.png\n", black)
 		if got := screenPNG(h.t, screenRead(h.t, h.Path("black.png")), 960, 540); got != (color.NRGBA{A: 255}) {
 			h.t.Errorf("black screenshot pixel = %v", got)
 		}
@@ -90,14 +90,14 @@ func TestScreenShot(t *testing.T) {
 func TestScreenShotErrors(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		for _, name := range []string{"tv.gif", "tv", ".png", ""} {
-			h.Beam(screenCommand(prefix, "shot", name)...).Want(2, "", "beam: rimokon tv shot saves a .png or a .jpg\n")
+			h.Rimokon(screenCommand(prefix, "shot", name)...).Want(2, "", "rimokon: rimokon tv shot saves a .png or a .jpg\n")
 		}
 		if got := h.state().Shots; got != 0 {
 			h.t.Errorf("invalid paths took %d screenshots", got)
 		}
 		h.sim.Set(to{"errors": to{"ssap://tv/executeOneShot": screenDenied}})
-		h.Beam(screenCommand(prefix, "shot", "x.png")...).Want(1, "", "beam: shot failed: "+screenDenied+"\n")
-		h.mpv(1).Beam(screenCommand(prefix, "peek")...).Want(1, "", peeking+"beam: peek failed: "+screenDenied+"\n")
+		h.Rimokon(screenCommand(prefix, "shot", "x.png")...).Want(1, "", "rimokon: shot failed: "+screenDenied+"\n")
+		h.mpv(1).Rimokon(screenCommand(prefix, "peek")...).Want(1, "", peeking+"rimokon: peek failed: "+screenDenied+"\n")
 	})
 }
 
@@ -137,7 +137,7 @@ func (h *home) mpv(frames int) *home {
 	if err := os.Remove(h.Path("mpv.log")); err != nil && !errors.Is(err, os.ErrNotExist) {
 		h.t.Fatal(err)
 	}
-	return h.with("BEAM_TEST_MPV_FRAMES=" + strconv.Itoa(frames))
+	return h.with("RIMOKON_TEST_MPV_FRAMES=" + strconv.Itoa(frames))
 }
 
 // screenMPV accepts mpv's local JSON IPC protocol, hashes each picture it was asked to
@@ -149,7 +149,7 @@ func screenMPV(args []string) int {
 			sock = value
 		}
 	}
-	frames, err := strconv.Atoi(cmp.Or(os.Getenv("BEAM_TEST_MPV_FRAMES"), "1"))
+	frames, err := strconv.Atoi(cmp.Or(os.Getenv("RIMOKON_TEST_MPV_FRAMES"), "1"))
 	if err != nil || sock == "" {
 		return 2
 	}
@@ -212,10 +212,10 @@ func TestScreenPeek(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		peek := screenCommand(prefix, "peek")
 		for _, interval := range []string{"soon", "1,5", ""} {
-			h.Beam(screenCommand(peek, interval)...).Want(2, "", "beam: usage: rimokon tv peek [seconds between frames]\n")
+			h.Rimokon(screenCommand(peek, interval)...).Want(2, "", "rimokon: usage: rimokon tv peek [seconds between frames]\n")
 		}
 		h.sim.Set(to{"screenshot": []int{0, 0, 0}})
-		h.mpv(2).Beam(screenCommand(peek, "0.3")...).Want(0, "", peeking+black)
+		h.mpv(2).Rimokon(screenCommand(peek, "0.3")...).Want(0, "", peeking+black)
 		seen := h.mpvFrames(2)
 		want := []string{"--msg-level=all=no,cplayer=error", "--title=LG TV", "--idle=yes", "--force-window=yes",
 			"--image-display-duration=inf", "--keep-open=yes", "--no-osc", "--osd-level=0", "--input-ipc-server=SOCK", "--input-ipc-client=fd://3"}
@@ -231,14 +231,14 @@ func TestScreenPeek(t *testing.T) {
 func TestScreenPeekSignals(t *testing.T) {
 	h := newTV(t)
 	h.t.Run("interrupt-script", func(t *testing.T) {
-		term := h.mpv(1000000).ScriptInTerminal("for i in 1 2 3; do beam peek 0.3; echo 'went on'; done")
+		term := h.mpv(1000000).ScriptInTerminal("for i in 1 2 3; do rimokon peek 0.3; echo 'went on'; done")
 		pid := h.mpvFrames(2).PID
 		term.Type("\x03")
 		wantInterruptedScript(t, term)
 		wantMPVGone(t, pid)
 	})
 	h.t.Run("ignored-interrupt", func(t *testing.T) {
-		p := h.mpv(20).Script("trap '' INT; exec beam peek 0.3")
+		p := h.mpv(20).Script("trap '' INT; exec rimokon peek 0.3")
 		h.mpvFrames(2)
 		p.CtrlC()
 		time.Sleep(700 * time.Millisecond)

@@ -35,7 +35,7 @@ func asking(t *testing.T, in string) (<-chan Line, said) {
 }
 
 func TestANumberedLineIsAnswered(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "60")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "60")
 	lines, out := asking(t, "@7:0 key UP\n@8:0 text @9:1 hi\n@10:0 key X\n@11:0 key Y\nkey DOWN\n")
 	for _, c := range []struct {
 		text, answer string
@@ -67,7 +67,7 @@ func TestANumberedLineIsAnswered(t *testing.T) {
 // late, whatever the pipe is doing. One that waited for Rimokon itself may take as long as one that
 // waited for a connection.
 func TestANumberedPressIsAsOldAsItSays(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "")
 	lines, out := asking(t, "@1:1500 key UP\n@2:1500:open key DOWN\n@3:5000 text hi\n@4:9000:open key LEFT\n")
 	got := []string{out.next(t), out.next(t)}
 	slices.Sort(got)

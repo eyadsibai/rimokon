@@ -78,7 +78,7 @@ func newDeskWith(t *testing.T, opts bluez.Options) *desk {
 func desktop(t *testing.T, opts bluez.Options) *desk {
 	t.Helper()
 	contract.Need(t, dbustest.Daemon() != "", "no dbus-daemon, for a system bus of the test's own")
-	h := contract.New(t).With("DLNA_PORT="+strconv.Itoa(contract.FreePort(t)), "CAST_HWENC=off", "RIMOKON_TEST_BLUETOOTH_PACE=0.05")
+	h := contract.New(t).With("RIMOKON_DLNA_PORT="+strconv.Itoa(contract.FreePort(t)), "RIMOKON_CAST_HWENC=off", "RIMOKON_TEST_BLUETOOTH_PACE=0.05")
 	d := &desk{Home: h, t: t}
 	for _, program := range []string{"pactl", "systemd-inhibit", "ffprobe"} {
 		h.Install(program)
@@ -98,7 +98,7 @@ func desktop(t *testing.T, opts bluez.Options) *desk {
 		t.Fatal(err)
 	}
 	t.Cleanup(d.sleep.Close)
-	t.Cleanup(func() { h.Beam("cast", "quit") })
+	t.Cleanup(func() { h.Rimokon("cast", "quit") })
 	return d
 }
 
@@ -109,7 +109,7 @@ func (d *desk) patient() *desk {
 }
 
 func (d *desk) cast(args ...string) *contract.Result {
-	return d.Beam(append([]string{"cast"}, args...)...)
+	return d.Rimokon(append([]string{"cast"}, args...)...)
 }
 
 // over is the command, for a device's name or the TV that it means.
@@ -120,7 +120,7 @@ func over(name ...string) []string {
 // plays has the sound go to a device, and waits until it does.
 func (d *desk) plays(args ...string) {
 	d.t.Helper()
-	if r := d.Beam(args...); r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on ") {
+	if r := d.Rimokon(args...); r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on ") {
 		d.t.Fatalf("%q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
 	}
 }
@@ -128,7 +128,7 @@ func (d *desk) plays(args ...string) {
 // refuses has the command fail with these words, in one line, and this computer as it was.
 func (d *desk) refuses(code int, words []string, args ...string) {
 	d.t.Helper()
-	r := d.Beam(args...)
+	r := d.Rimokon(args...)
 	if r.Code != code || strings.Count(r.Err, "\n") != 1 {
 		d.t.Errorf("%q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
 	}

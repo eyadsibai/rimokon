@@ -277,7 +277,7 @@ func TestPlan(t *testing.T) {
 		Error   string
 	}) {
 		t.Helper()
-		r := d.Beam(args...)
+		r := d.Rimokon(args...)
 		if err := json.Unmarshal([]byte(r.Out), &p); err != nil || r.Code != code || strings.Contains(r.Out, "JBL") {
 			t.Fatalf("%q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
 		}
@@ -315,7 +315,7 @@ func TestDoctor(t *testing.T) {
 	d := newDesk(t, speaker(paired))
 	says := func(line string) {
 		t.Helper()
-		if r := d.Beam("doctor"); !strings.Contains(r.Out, "\nbluetooth:\n  "+line+"\n") {
+		if r := d.Rimokon("doctor"); !strings.Contains(r.Out, "\nbluetooth:\n  "+line+"\n") {
 			t.Errorf("the doctor says %q, without %q", r.Out, line)
 		}
 	}

@@ -37,22 +37,22 @@ func TestWhatAnOpenedAppWarnedOf(t *testing.T) {
 	_, b := newFake(t)
 	b.run1 = nil
 	dir := t.TempDir()
-	beam := filepath.Join(dir, "beam")
-	b.Path, b.Scenes, b.apps = func() string { return beam }, dir, []button{{ID: "12", Label: "Netflix"}}
+	rimokon := filepath.Join(dir, "rimokon")
+	b.Path, b.Scenes, b.apps = func() string { return rimokon }, dir, []button{{ID: "12", Label: "Netflix"}}
 	const script = `#!/bin/sh
 case "$*" in
 tvs*) echo '[{"name": "living"}, {"name": "den"}]'; exit ;;
 *move*) echo 'living plays Netflix.'; echo 'Netflix is open on den. living is paused.' ;;
 evening) echo '> app netflix' ;;
 esac
-echo 'beam: Accept the pairing prompt on the TV...' >&2
+echo 'rimokon: Accept the pairing prompt on the TV...' >&2
 `
 	for warned, said := range map[string]string{
-		"":                               "",
-		"echo 'beam: warning: a: b' >&2": "a: b",
-		"echo 'beam: warning: a: b' >&2; echo 'beam: warning: c' >&2": "a: b\nc",
+		"":                                  "",
+		"echo 'rimokon: warning: a: b' >&2": "a: b",
+		"echo 'rimokon: warning: a: b' >&2; echo 'rimokon: warning: c' >&2": "a: b\nc",
 	} {
-		for _, file := range []string{"beam", "evening"} {
+		for _, file := range []string{"rimokon", "evening"} {
 			if err := os.WriteFile(filepath.Join(dir, file), []byte(script+warned+"\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}

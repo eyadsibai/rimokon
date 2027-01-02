@@ -11,7 +11,7 @@ import (
 
 // openWindow opens one of the app's windows. What goes wrong is said on stderr. Nobody reads that when the desktop ran
 // the command, for its menu or a key: then the desktop shows a notice, so that a click never does nothing (#162).
-func (b *beam) openWindow(ctx context.Context, window string, args []string) int {
+func (b *rimokon) openWindow(ctx context.Context, window string, args []string) int {
 	code := b.startWindow(ctx, window, args)
 	if code != 0 && !slices.Contains(args, "--check") && unread(os.Stderr) {
 		command := map[string]string{"palette": "rimokon palette"}[window]

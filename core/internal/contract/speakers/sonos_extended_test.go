@@ -28,7 +28,7 @@ func groupedSonos(t *testing.T) (*contract.Home, *sonos.Sim, *sonos.Sim) {
 	coordinator := startSonos(t, loopback, sonos.FreePort, "Coordinator")
 	sonos.Group(coordinator, member)
 	h.ConfigTOML("[speaker.member]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", member.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", member.Port()))
 	return h, member, coordinator
 }
 
@@ -36,16 +36,16 @@ func TestSonosNativeGroupTransport(t *testing.T) {
 	t.Parallel()
 	h, member, coordinator := groupedSonos(t)
 	set(t, member, to{"playback": "STOPPED"})
-	h.Beam("sonos", "state").Want(0, "PLAYING\n", "")
-	h.Beam("sonos", "playback").Want(0, "STOPPED\n", "") // still local
-	h.Beam("sonos", "pause").Want(0, "", "")
+	h.Rimokon("sonos", "state").Want(0, "PLAYING\n", "")
+	h.Rimokon("sonos", "playback").Want(0, "STOPPED\n", "") // still local
+	h.Rimokon("sonos", "pause").Want(0, "", "")
 	want(t, "coordinator playback", coordinator.State().Playback, "PAUSED_PLAYBACK")
-	h.Beam("sonos", "track").Want(0, trackOutput, "")
-	h.Beam("sonos", "play").Want(0, "", "")
+	h.Rimokon("sonos", "track").Want(0, trackOutput, "")
+	h.Rimokon("sonos", "play").Want(0, "", "")
 	want(t, "coordinator playback", coordinator.State().Playback, "PLAYING")
-	h.Beam("sonos", "stop").Want(0, "", "")
+	h.Rimokon("sonos", "stop").Want(0, "", "")
 	want(t, "coordinator playback", coordinator.State().Playback, "STOPPED")
-	h.Beam("sonos", "pause").Want(1, "", "beam: UPnP Error 701 received: Transition not available\n")
+	h.Rimokon("sonos", "pause").Want(1, "", "rimokon: UPnP Error 701 received: Transition not available\n")
 	want(t, "member playback", member.State().Playback, "STOPPED")
 	for _, a := range member.State().Actions {
 		if a.Service == "AVTransport" && a.Action != "GetTransportInfo" {
@@ -53,7 +53,7 @@ func TestSonosNativeGroupTransport(t *testing.T) {
 		}
 	}
 	for _, command := range []string{"state", "play", "pause", "stop", "track"} {
-		h.Beam("sonos", command, "extra").Want(2, "", "beam: usage: rimokon sonos "+command+"\n")
+		h.Rimokon("sonos", command, "extra").Want(2, "", "rimokon: usage: rimokon sonos "+command+"\n")
 	}
 }
 
@@ -70,7 +70,7 @@ func TestSonosNativeGroupRadioShow(t *testing.T) {
 		MediaURI: "x-rincon-mp3radio:station", MediaMetadata: trackXML("<dc:title>Station</dc:title>"),
 		EventMetadata: trackXML("<dc:title>Station</dc:title><upnp:class>object.item.audioItem.audioBroadcast</upnp:class><r:radioShowMd>Evening show,123</r:radioShowMd>"),
 	})
-	h.Beam("sonos", "track").Want(0, "\n Playback is in progress:\n   Channel:        Station\n   Radio Show:     Evening show\n   Artist:         Radio Artist\n   Title:          Radio Title\n\n", "")
+	h.Rimokon("sonos", "track").Want(0, "\n Playback is in progress:\n   Channel:        Station\n   Radio Show:     Evening show\n   Artist:         Radio Artist\n   Title:          Radio Title\n\n", "")
 	subscribed, unsubscribed := coordinator.EventCounts()
 	want(t, "coordinator subscriptions", subscribed, 1)
 	want(t, "coordinator unsubscriptions", unsubscribed, 1)
@@ -87,16 +87,16 @@ func TestSonosNativeGroupTrackSources(t *testing.T) {
 		Metadata: trackXML("<r:streamContent>Radio Artist - Radio Title</r:streamContent><dc:title>Station</dc:title>"),
 		MediaURI: "x-rincon-mp3radio:station", MediaMetadata: trackXML("<dc:title>Station</dc:title>"),
 	})
-	h.Beam("sonos", "track").Want(0, "\n Playback is in progress:\n   Channel:     Station\n   Artist:      Radio Artist\n   Title:       Radio Title\n\n", "")
+	h.Rimokon("sonos", "track").Want(0, "\n Playback is in progress:\n   Channel:     Station\n   Artist:      Radio Artist\n   Title:       Radio Title\n\n", "")
 	coordinator.SetTrack(sonos.Track{
 		Number: "0", Duration: "0:00:00", URI: "x-rincon-stream:input", Position: "NOT_IMPLEMENTED", Metadata: "NOT_IMPLEMENTED",
 	})
-	h.Beam("sonos", "track").Want(0, "Using Line In (state: PLAYING)\n", "")
+	h.Rimokon("sonos", "track").Want(0, "Using Line In (state: PLAYING)\n", "")
 	coordinator.SetTrack(sonos.Track{
 		Number: "3", Duration: "0:05:00", URI: "x-file-cifs://fixture/track.flac", Position: "0:00:10",
 		Metadata: trackXML("<upnp:class>object.item.audioItem.musicTrack</upnp:class><dc:title>Song &amp; Name</dc:title><dc:creator>Artist</dc:creator><upnp:album>Record</upnp:album>"),
 	})
-	h.Beam("sonos", "track").Want(0, "\n Playback is in progress:\n   Artist:                Artist\n   Album:                 Record\n   Title:                 Song & Name\n   Playlist Position:     3\n   Duration:              0:05:00\n   Elapsed:               0:00:10\n\n", "")
+	h.Rimokon("sonos", "track").Want(0, "\n Playback is in progress:\n   Artist:                Artist\n   Album:                 Record\n   Title:                 Song & Name\n   Playlist Position:     3\n   Duration:              0:05:00\n   Elapsed:               0:00:10\n\n", "")
 	for _, a := range member.State().Actions {
 		if a.Service == "AVTransport" {
 			t.Errorf("member was asked for %s", a.Action)
@@ -144,7 +144,7 @@ func TestSonosNativeGroupTrackMissingFields(t *testing.T) {
 		"\n Playback is in progress:\n   Creator(s):     Writer\n   Book Title:     Book\n   Chapter:        Chapter one\n   Duration:       0:10:00\n   Elapsed:        0:01:00\n\n",
 	}} {
 		coordinator.SetTrack(c.track)
-		r := h.Beam("sonos", "track")
+		r := h.Rimokon("sonos", "track")
 		if r.Code != 0 || r.Out != c.out || r.Err != "" {
 			t.Errorf("%s: got %d %q %q, want 0 %q", c.name, r.Code, r.Out, r.Err, c.out)
 		}
@@ -155,8 +155,8 @@ func TestSonosNativeGroupRefusal(t *testing.T) {
 	t.Parallel()
 	h, member, coordinator := groupedSonos(t)
 	set(t, coordinator, to{"errors": to{"GetTransportInfo": 501}})
-	h.Beam("sonos", "state").Want(1, "", "beam: UPnP Error 501 received: Action Failed\n")
+	h.Rimokon("sonos", "state").Want(1, "", "rimokon: UPnP Error 501 received: Action Failed\n")
 	set(t, member, to{"errors": to{"GetZoneGroupState": 501}})
-	h.Beam("sonos", "play").Want(1, "", "beam: UPnP Error 501 received: Action Failed\n")
+	h.Rimokon("sonos", "play").Want(1, "", "rimokon: UPnP Error 501 received: Action Failed\n")
 	want(t, "coordinator playback", coordinator.State().Playback, "PLAYING")
 }

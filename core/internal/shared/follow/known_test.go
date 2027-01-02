@@ -67,7 +67,7 @@ func (l *lan) known(t *testing.T, name string) *Known {
 func sandbox(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 }
 
 func TestKnown(t *testing.T) {
@@ -104,7 +104,7 @@ func TestKnown(t *testing.T) {
 				t.Fatalf("the first time: %q, %v", h, err)
 			}
 			if l.devices = tc.now; tc.off {
-				t.Setenv("BEAM_NO_DISCOVERY", "1")
+				t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 			}
 			k := l.known(t, "den")
 			h, err := k.Where(context.Background(), !tc.status)

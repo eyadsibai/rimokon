@@ -91,7 +91,7 @@ func speakerKind(sp *config.Dict) string { return or(sp.Value("kind"), config.De
 // followSpeakers saves the new address of each saved speaker that was found at another one (moveOf), and asks
 // about one whose address another speaker has now: whether any moved, and the addresses of those that give a
 // saved one's id and aren't it.
-func (b *beam) followSpeakers(ctx context.Context, s *config.Dict, found []discover.Device) (moved bool, doubtful []string, err error) {
+func (b *rimokon) followSpeakers(ctx context.Context, s *config.Dict, found []discover.Device) (moved bool, doubtful []string, err error) {
 	names, speakers := config.Speakers(s)
 	var (
 		known   []device.SpeakerConfig
@@ -169,7 +169,7 @@ func (b *beam) followSpeakers(ctx context.Context, s *config.Dict, found []disco
 
 // A missing speaker may be asleep or hidden by a firewall. Its saved
 // settings (including any TV link) still belong to the user.
-func (b *beam) reportMissingSpeakers(s *config.Dict, hosts savedHosts, found []discover.Device, want string) {
+func (b *rimokon) reportMissingSpeakers(s *config.Dict, hosts savedHosts, found []discover.Device, want string) {
 	names, speakers := config.Speakers(s)
 	for _, name := range names {
 		sp := speakers[name]
@@ -187,7 +187,7 @@ func (b *beam) reportMissingSpeakers(s *config.Dict, hosts savedHosts, found []d
 
 // nameGroupedRooms names the rooms a search found but lists only as a group, which setup doesn't
 // offer: nobody should think that they weren't found.
-func (b *beam) nameGroupedRooms(found []discover.Device, setUpAs func(discover.Device) string) {
+func (b *rimokon) nameGroupedRooms(found []discover.Device, setUpAs func(discover.Device) string) {
 	for _, d := range found {
 		rooms := groupedRooms(d)
 		if len(rooms) == 0 {
@@ -222,7 +222,7 @@ func groupedRooms(d discover.Device) []discover.Member {
 
 // saveSpeakers saves the speakers found that aren't yet, each named after its room. Those at the doubtful
 // addresses (followSpeakers) are asked about one by one.
-func (b *beam) saveSpeakers(ctx context.Context, found []discover.Device, doubtful []string) error {
+func (b *rimokon) saveSpeakers(ctx context.Context, found []discover.Device, doubtful []string) error {
 	var save []discover.Device
 	var list []string
 	for _, d := range found {
@@ -269,13 +269,13 @@ func (b *beam) saveSpeakers(ctx context.Context, found []discover.Device, doubtf
 
 // offerSpeakers asks which speaker plays the sound of the TVs set up now, or, without one, of the
 // current TV: those it asked about.
-func (b *beam) offerSpeakers(ctx context.Context, names []string) (tvs []string, err error) {
+func (b *rimokon) offerSpeakers(ctx context.Context, names []string) (tvs []string, err error) {
 	if len(names) == 0 {
 		s, err := config.Settings()
 		if err != nil {
 			return nil, err
 		}
-		if tv, err := config.ResolveTV(s.Value("BEAM_TV"), s); err == nil && tv != nil {
+		if tv, err := config.ResolveTV(s.Value("RIMOKON_TV"), s); err == nil && tv != nil {
 			names = []string{tv.Value("name")}
 		}
 	}
@@ -288,7 +288,7 @@ func (b *beam) offerSpeakers(ctx context.Context, names []string) (tvs []string,
 }
 
 // offerSpeaker asks which speaker plays a TV's sound, when its config doesn't say. An empty one there says that it's the TV.
-func (b *beam) offerSpeaker(ctx context.Context, tvName string) error {
+func (b *rimokon) offerSpeaker(ctx context.Context, tvName string) error {
 	s, err := config.Settings()
 	if err != nil {
 		return err

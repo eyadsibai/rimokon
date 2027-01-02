@@ -65,7 +65,7 @@ func (s *Screen) undo(ctx context.Context, failed string, list *undoList) {
 	*list = nil
 }
 
-// Nudged says what Beam is still at, when a signal asks it to end once more. (It may be
+// Nudged says what Rimokon is still at, when a signal asks it to end once more. (It may be
 // called at any time, by another goroutine.)
 func (s *Screen) Nudged() {
 	if now := s.waits.Load(); now != nil {

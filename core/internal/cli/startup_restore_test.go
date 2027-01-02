@@ -83,7 +83,7 @@ func TestTheVolumeIsPutBackWhenTheAppDoesntOpen(t *testing.T) {
 			s := &failingTV{startupTV: startupTV{t: t, level: c.before}, unread: c.unread}
 			s.during = func() error { return c.during(s) }
 			var out, stderr strings.Builder
-			cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+			cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 			code := cmd.app(t.Context(), []string{"netflix"})
 			if (code == 0) != (name == "it opened") || s.level != c.want || len(s.sets) != c.sets {
 				t.Errorf("exit %d, the volume is %d after %v", code, s.level, s.sets)
@@ -133,7 +133,7 @@ func TestASlowAppLeavesTheVolumeToOthers(t *testing.T) {
 				return device.Errorf(device.ErrRefused, "404 no such app")
 			}
 			var out, stderr strings.Builder
-			cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+			cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 			if code := cmd.app(t.Context(), []string{"netflix"}); (code == 0) != c.opens || s.level != c.want {
 				t.Errorf("exit %d, the volume is %d, want %d; %q", code, s.level, c.want, stderr.String())
 			}
@@ -157,7 +157,7 @@ func TestTheNextVolumeChangeWaitsForASlowApp(t *testing.T) {
 		return nil
 	}
 	var out, stderr strings.Builder
-	cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+	cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 	if code := cmd.app(t.Context(), []string{"netflix"}); code != 0 || s.level != 11 {
 		t.Errorf("exit %d, the volume is %d; %q", code, s.level, stderr.String())
 	}
@@ -174,7 +174,7 @@ func TestTheVolumeStaysWhenTheLaunchIsStopped(t *testing.T) {
 	s := &failingTV{startupTV: startupTV{t: t, level: 35}}
 	s.during = func() error { stop(); return ctx.Err() }
 	var out, stderr strings.Builder
-	cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+	cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 	if code := cmd.app(ctx, []string{"netflix"}); code == 0 || s.level != 20 || strings.Contains(stderr.String(), "the volume") {
 		t.Errorf("exit %d, the volume is %d; %q", code, s.level, stderr.String())
 	}

@@ -79,7 +79,7 @@ func newShellHome(t *testing.T) *shellHome {
 	h.File("videos/status", "", 0o600)
 	subs := helpSets(t, h)
 	h.File("config/rimokon/config.toml", plain+nonplain, 0o600)
-	log := h.Path("state/rimokon/beam.log")
+	log := h.Path("state/rimokon/rimokon.log")
 	before := ifPresent(t, log)
 	t.Cleanup(func() {
 		if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
@@ -503,12 +503,12 @@ func TestInvalidTOMLDoesNotRunOrComplete(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + `touch "$HOME/ran"` + "\n")
 	for _, list := range []string{"tvs", "speakers", "libraries"} {
-		h.Beam("--complete", list).Want(1, "", "")
+		h.Rimokon("--complete", list).Want(1, "", "")
 	}
 	if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
 		t.Errorf("a completion ran the config: %v", err)
 	}
-	if _, err := os.Stat(h.Path("state/rimokon/beam.log")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("state/rimokon/rimokon.log")); !os.IsNotExist(err) {
 		t.Errorf("a completion logged: %v", err)
 	}
 }

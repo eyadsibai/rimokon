@@ -10,7 +10,7 @@ func TestStandaloneSpeakerSelectionErrorParity(t *testing.T) {
 		{"heos:-x", "rimokon: not a host name or IP address: '-x'\n"},
 		{"foo:10.0.0.1", "rimokon: no speaker called 'foo:10.0.0.1' (known: both, den, amp, bare, odd, cc, k1)\n"},
 	} {
-		if code, out, err, _ := runBeam(t, "-s", tc.speaker, "vol"); code != 2 || out != "" || err != tc.want {
+		if code, out, err, _ := runRimokon(t, "-s", tc.speaker, "vol"); code != 2 || out != "" || err != tc.want {
 			t.Errorf("rimokon -s %q vol: exit %d, stdout %q, stderr %q; want exit 2, no stdout and %q",
 				tc.speaker, code, out, err, tc.want)
 		}

@@ -34,57 +34,57 @@ func TestWords_Help(t *testing.T) {
 	for _, word := range []string{"--help", "-h", "help"} {
 		h.Screen(word).Want(0, help(t), "")
 	}
-	h.Beam("screen", "help").Want(0, help(t), "")
-	h.Beam("help", "screen").Want(0, help(t), "")
-	h.Beam("screen", "--help").Want(0, help(t), "")
-	h.Beam("help", "headless").Want(0, help(t), "")
-	h.Beam("headless", "--help").Want(0, help(t), "")
+	h.Rimokon("screen", "help").Want(0, help(t), "")
+	h.Rimokon("help", "screen").Want(0, help(t), "")
+	h.Rimokon("screen", "--help").Want(0, help(t), "")
+	h.Rimokon("help", "headless").Want(0, help(t), "")
+	h.Rimokon("headless", "--help").Want(0, help(t), "")
 }
 
 func TestWords_WhatItDoesntKnow(t *testing.T) {
 	h := words(t)
 	h.Screen("dance").Want(2, "", unknown)
-	h.Screen("").Want(2, "", "beam: unknown command '' (see: rimokon screen --help)\n")
-	h.Beam("screen", "dance").Want(2, "", unknown)
+	h.Screen("").Want(2, "", "rimokon: unknown command '' (see: rimokon screen --help)\n")
+	h.Rimokon("screen", "dance").Want(2, "", unknown)
 	for _, args := range [][]string{{"on", "--loud"}, {"extend", "--loud"}, {"mirror", "--loud"}, {"headless", "--loud"},
 		{"toggle", "--loud"}} {
-		h.Screen(args...).Want(2, "", "beam: unknown option '--loud' (see: rimokon screen --help)\n")
+		h.Screen(args...).Want(2, "", "rimokon: unknown option '--loud' (see: rimokon screen --help)\n")
 	}
-	h.Screen("--mode", "1920x1080@60", "now").Want(2, "", "beam: unknown option 'now' (see: rimokon screen --help)\n")
-	h.Screen("audio", "loud").Want(2, "", "beam: usage: rimokon screen audio [tv|local|toggle]\n")
-	h.Screen("setup", "now").Want(2, "", "beam: usage: rimokon screen setup\n")
-	h.Screen("pair", "1234").Want(2, "", "beam: usage: rimokon screen pair [--web]\n")
+	h.Screen("--mode", "1920x1080@60", "now").Want(2, "", "rimokon: unknown option 'now' (see: rimokon screen --help)\n")
+	h.Screen("audio", "loud").Want(2, "", "rimokon: usage: rimokon screen audio [tv|local|toggle]\n")
+	h.Screen("setup", "now").Want(2, "", "rimokon: usage: rimokon screen setup\n")
+	h.Screen("pair", "1234").Want(2, "", "rimokon: usage: rimokon screen pair [--web]\n")
 }
 
 func TestWords_OptionsWithNothingAfterThem(t *testing.T) {
 	h := words(t)
 	for _, words := range [][]string{{"on"}, {"headless", "on"}, {}} {
-		h.Screen(append(words, "--mode")...).Want(2, "", "beam: --mode needs WxH@Hz\n")
-		h.Screen(append(words, "--pos")...).Want(2, "", "beam: --pos needs a position\n")
-		h.Screen(append(words, "--scale")...).Want(2, "", "beam: --scale needs a number\n")
+		h.Screen(append(words, "--mode")...).Want(2, "", "rimokon: --mode needs WxH@Hz\n")
+		h.Screen(append(words, "--pos")...).Want(2, "", "rimokon: --pos needs a position\n")
+		h.Screen(append(words, "--scale")...).Want(2, "", "rimokon: --scale needs a number\n")
 	}
 }
 
 func TestWords_SettingsThatArentAny(t *testing.T) {
 	h := words(t)
-	h.With("TV_SCREEN_AUDIO=loud").Screen("on").Want(1, "", "beam: TV_SCREEN_AUDIO must be tv or local, not 'loud'\n")
-	h.With("TV_SCREEN_LAYOUT=left").Screen("on").Want(1, "", "beam: TV_SCREEN_LAYOUT must be extend or mirror, not 'left'\n")
+	h.With("RIMOKON_SCREEN_AUDIO=loud").Screen("on").Want(1, "", "rimokon: RIMOKON_SCREEN_AUDIO must be tv or local, not 'loud'\n")
+	h.With("RIMOKON_SCREEN_LAYOUT=left").Screen("on").Want(1, "", "rimokon: RIMOKON_SCREEN_LAYOUT must be extend or mirror, not 'left'\n")
 	noFiles(t, h)
 }
 
 func TestWords_ATVThatIsntSetUp(t *testing.T) {
 	h := words(t)
-	err := "beam: no TV called 'attic' (known: desk)\n"
-	h.With("BEAM_TV=attic").Screen("status").Want(2, "", err)
-	h.Beam("-t", "attic", "screen", "on").Want(2, "", err)
+	err := "rimokon: no TV called 'attic' (known: desk)\n"
+	h.With("RIMOKON_TV=attic").Screen("status").Want(2, "", err)
+	h.Rimokon("-t", "attic", "screen", "on").Want(2, "", err)
 }
 
 func TestWords_NoSunshine(t *testing.T) {
 	h := words(t)
 	os.Remove(h.Path("bin", "sunshine"))
 	// After the words, how to install it: a command that depends on the computer the tests run on.
-	said := regexp.MustCompile(`\Abeam: sunshine isn't installed\. \S[^\n]*\n\z`)
-	for _, r := range []*contract.Result{h.Screen("on"), h.Beam("screen", "mirror")} {
+	said := regexp.MustCompile(`\Arimokon: sunshine isn't installed\. \S[^\n]*\n\z`)
+	for _, r := range []*contract.Result{h.Screen("on"), h.Rimokon("screen", "mirror")} {
 		if r.Code != 1 || r.Out != "" || !said.MatchString(r.Err) {
 			t.Errorf("without sunshine: exit %d, out %q, err %q; want exit 1, no out, and an err that matches %s",
 				r.Code, r.Out, r.Err, said)
@@ -92,13 +92,13 @@ func TestWords_NoSunshine(t *testing.T) {
 	}
 }
 
-func TestWords_TheReasonGoesToBeamsLog(t *testing.T) {
+func TestWords_TheReasonGoesToRimokonsLog(t *testing.T) {
 	h := words(t)
-	h.Beam("screen", "dance").Want(2, "", unknown)
-	log, _ := os.ReadFile(h.Path("state", "beam", "beam.log"))
+	h.Rimokon("screen", "dance").Want(2, "", unknown)
+	log, _ := os.ReadFile(h.Path("state", "rimokon", "rimokon.log"))
 	if !regexp.MustCompile(`rimokon ERROR \[\d+\] screen: exit 2 in \d+\.\d+s: unknown command '…' \(see: rimokon screen --help\)`).
 		Match(log) {
-		t.Errorf("beam.log: %s", log)
+		t.Errorf("rimokon.log: %s", log)
 	}
 }
 
@@ -133,46 +133,46 @@ func TestStatus_NoTVHasConnected(t *testing.T) {
 	h.Screen("status").Want(0, line, "")
 }
 
-// ---------- the ways in from beam: beam screen, beam <tv> screen, beam headless, beam status ----------
+// ---------- the ways in from rimokon: rimokon screen, rimokon <tv> screen, rimokon headless, rimokon status ----------
 
-func TestFromBeam_ARound(t *testing.T) {
+func TestFromRimokon_ARound(t *testing.T) {
 	h := newHome(t)
-	h.Beam("screen").Want(0, extended, "") // on is what it does alone
-	h.Beam("screen", "status").Want(0, "screen:  extra screen TV, waiting for Moonlight, audio: tv\n", "")
-	h.Beam("-t", "desk", "screen", "status").Want(0, "screen:  extra screen TV, waiting for Moonlight, audio: tv\n", "")
-	h.Beam("desk", "screen", "mirror", "--no-audio").Want(0, local(mirrored), "")
-	h.Beam("screen", "off").Want(0, off, "")
+	h.Rimokon("screen").Want(0, extended, "") // on is what it does alone
+	h.Rimokon("screen", "status").Want(0, "screen:  extra screen TV, waiting for Moonlight, audio: tv\n", "")
+	h.Rimokon("-t", "desk", "screen", "status").Want(0, "screen:  extra screen TV, waiting for Moonlight, audio: tv\n", "")
+	h.Rimokon("desk", "screen", "mirror", "--no-audio").Want(0, local(mirrored), "")
+	h.Rimokon("screen", "off").Want(0, off, "")
 	h.Untouched(nil)
 }
 
-func TestFromBeam_Headless(t *testing.T) {
+func TestFromRimokon_Headless(t *testing.T) {
 	h := newHome(t)
-	h.Beam("headless").Want(0, headless, "")
-	h.Beam("headless").Want(0, off, "")
+	h.Rimokon("headless").Want(0, headless, "")
+	h.Rimokon("headless").Want(0, off, "")
 	h.Untouched(nil)
 }
 
-func TestFromBeam_ExplicitScreenWords(t *testing.T) {
+func TestFromRimokon_ExplicitScreenWords(t *testing.T) {
 	h := newHome(t)
-	h.Beam("screen", "extend").Want(0, extended, "")
+	h.Rimokon("screen", "extend").Want(0, extended, "")
 	want := streamOn
 	want.Audio = "tv"
 	b, err := json.MarshalIndent(want, "", "  ")
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.Beam("screen", "status", "--json").Want(0, string(b)+"\n", "")
-	h.Beam("screen", "off").Want(0, off, "")
-	h.Beam("headless", "on").Want(0, headless, "")
-	h.Beam("screen", "off").Want(0, off, "")
+	h.Rimokon("screen", "status", "--json").Want(0, string(b)+"\n", "")
+	h.Rimokon("screen", "off").Want(0, off, "")
+	h.Rimokon("headless", "on").Want(0, headless, "")
+	h.Rimokon("screen", "off").Want(0, off, "")
 	h.Untouched(nil)
 }
 
-func TestFromBeam_BeamStatusHasIt(t *testing.T) {
+func TestFromRimokon_RimokonStatusHasIt(t *testing.T) {
 	h := newHome(t)
 	h.Screen("on").Want(0, extended, "")
 	h.Connect(true)
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	if r.Code != 0 {
 		t.Fatal(r.Err)
 	}
@@ -186,11 +186,11 @@ func TestFromBeam_BeamStatusHasIt(t *testing.T) {
     "audio": "tv"
   }`
 	if !strings.Contains(r.Out, want) { // the keys, in this order
-		t.Errorf("beam status --json:\n%s\nwant in it\n%s", r.Out, want)
+		t.Errorf("rimokon status --json:\n%s\nwant in it\n%s", r.Out, want)
 	}
 	var got struct{ Screen map[string]any }
 	if err := json.Unmarshal([]byte(r.Out), &got); err != nil {
-		t.Fatalf("beam status --json isn't JSON: %v\n%s", err, r.Out)
+		t.Fatalf("rimokon status --json isn't JSON: %v\n%s", err, r.Out)
 	}
 	if w := (map[string]any{"active": true, "mode": "sunshine", "layout": "extend", "output": "TV", "sunshine": true,
 		"streaming": true, "audio": "tv"}); !reflect.DeepEqual(got.Screen, w) {
@@ -198,7 +198,7 @@ func TestFromBeam_BeamStatusHasIt(t *testing.T) {
 	}
 }
 
-// ---------- beam screen on, extend, mirror, toggle and off, and what status says at each point ----------
+// ---------- rimokon screen on, extend, mirror, toggle and off, and what status says at each point ----------
 
 func TestOnAndOff_ExtendThenOff(t *testing.T) {
 	h := newHome(t)
@@ -340,7 +340,7 @@ func TestOnAndOff_WhatItNotesIsNotWhatIs(t *testing.T) {
 func TestOnAndOff_OffWhenItsOff(t *testing.T) {
 	h := newHome(t)
 	h.Screen("off").Want(0, off, "")
-	h.Screen("off", "now").Want(2, "", "beam: usage: rimokon screen off\n")
+	h.Screen("off", "now").Want(2, "", "rimokon: usage: rimokon screen off\n")
 	acts(t, h)
 	h.Set(func(st *desktop.State) { st.Instances, st.Pactl = nil, false }) // with no Hyprland and no sound server either
 	h.Screen("off").Want(0, off, "")
@@ -418,9 +418,9 @@ func TestOnAndOff_OptionsAndSettings(t *testing.T) {
 	line := "TV is an extra screen: TV (1920x1080, scale 0.75) beside your display, audio: tv\n"
 	rule := "hyprctl keyword monitor TV,1920x1080@120,0x0,0.75"
 	mine := []string{"screen.mode = '1920x1080@120'", "screen.pos = '0x0'", "screen.scale = 0.75"}
-	mineEnv := []string{"TV_SCREEN_MODE=1920x1080@120", "TV_SCREEN_POS=0x0", "TV_SCREEN_SCALE=0.75"}
+	mineEnv := []string{"RIMOKON_SCREEN_MODE=1920x1080@120", "RIMOKON_SCREEN_POS=0x0", "RIMOKON_SCREEN_SCALE=0.75"}
 	other := []string{"screen.mode = '1280x720@60'", "screen.pos = 'auto-left'", "screen.scale = 1"}
-	nines := []string{"TV_SCREEN_MODE=9", "TV_SCREEN_POS=9", "TV_SCREEN_SCALE=9"}
+	nines := []string{"RIMOKON_SCREEN_MODE=9", "RIMOKON_SCREEN_POS=9", "RIMOKON_SCREEN_SCALE=9"}
 	flags := []string{"--mode", "1920x1080@120", "--pos", "0x0", "--scale", "0.75"}
 	for _, c := range []struct { // an option, else the config, else the environment
 		config, env, args []string
@@ -433,15 +433,15 @@ func TestOnAndOff_OptionsAndSettings(t *testing.T) {
 	}
 	h.Reset(append(append([]string{}, desktop.OtherTV...), "screen.layout = 'mirror'", "screen.audio = 'local'")...)
 	h.Screen("on").Want(0, local(mirrored), "")
-	h.With("TV_SCREEN_LAYOUT=mirror").Screen("on", "--extend", "--audio").Want(0, extended, "")
+	h.With("RIMOKON_SCREEN_LAYOUT=mirror").Screen("on", "--extend", "--audio").Want(0, extended, "")
 }
 
 func TestOnAndOff_SettingsThatArentPlain(t *testing.T) {
 	h := newHome(t)
 	h.Reset(append(append([]string{}, desktop.OtherTV...), `screen.mode = 123`)...)
-	why := h.Path("config/beam/config.toml") + ":4: invalid or unknown TOML setting 'screen.mode'\n"
+	why := h.Path("config/rimokon/config.toml") + ":4: invalid or unknown TOML setting 'screen.mode'\n"
 	for _, action := range []string{"on", "off"} {
-		h.Screen(action).Want(2, "", "beam: "+why)
+		h.Screen(action).Want(2, "", "rimokon: "+why)
 	}
 	h.Untouched(nil)
 	if got := h.Acts(); len(got) != 0 {

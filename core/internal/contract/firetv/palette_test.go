@@ -59,7 +59,7 @@ func TestPalette(t *testing.T) {
 		}
 	}
 
-	saved := h.Path("state/beam/apps/den.json")
+	saved := h.Path("state/rimokon/apps/den.json")
 	data, err := os.ReadFile(saved)
 	if err != nil {
 		t.Fatal(err)

@@ -3,7 +3,7 @@ import Foundation
 struct SpeakerEntry: Identifiable, Hashable {
     let id: String
     let kind: String
-    /// What people call its kind, as beam says it
+    /// What people call its kind, as rimokon says it
     let brand: String
     /// A cast can play its sound there
     let canCast: Bool

@@ -87,7 +87,7 @@ func (f *mediaLibrary) serve(w http.ResponseWriter, r *http.Request) {
 }
 func (f *mediaLibrary) add() {
 	f.t.Helper()
-	r := f.Input("alice\npw\n").Beam("library", "add", "jellyfin", f.server.URL, "--name", "jf")
+	r := f.Input("alice\npw\n").Rimokon("library", "add", "jellyfin", f.server.URL, "--name", "jf")
 	if r.Code != 0 {
 		f.t.Fatalf("library add: %d %s", r.Code, r.Err)
 	}
@@ -119,8 +119,8 @@ func TestMediaLibraryPlay(t *testing.T) {
 	mediaEqual(t, len(f.toolRuns("ffprobe")), 0)
 	everything, err := json.Marshal([]any{f.toolRuns(""), st, f.saved("queue.json"), f.saved("positions.json"), f.tv.State()})
 	must(t, err)
-	mediaNoSecret(t, string(everything)+f.daemonLog()+f.beamText(), mediaSecret)
-	mediaNoSecret(t, f.daemonLog()+f.beamText(), "Arrival")
+	mediaNoSecret(t, string(everything)+f.daemonLog()+f.rimokonText(), mediaSecret)
+	mediaNoSecret(t, f.daemonLog()+f.rimokonText(), "Arrival")
 }
 func TestMediaLibraryLocalPositionFirst(t *testing.T) {
 	f := newMediaLibrary(t)
@@ -150,7 +150,7 @@ func TestMediaLibraryReassigned(t *testing.T) {
 func TestMediaLibraryDLNAOpaqueQueueAndPinnedRelay(t *testing.T) {
 	f := newFixture(t)
 	sim := mediaserver.Start(t)
-	r := f.Beam("library", "add", "dlna", sim.Description(), "--name", "nas")
+	r := f.Rimokon("library", "add", "dlna", sim.Description(), "--name", "nas")
 	if r.Code != 0 {
 		t.Fatalf("add: %s", r.Err)
 	}
@@ -195,7 +195,7 @@ func checkDLNARefusal(t *testing.T, change func(*mediaserver.Sim), reason string
 	t.Helper()
 	f := newFixture(t)
 	sim := mediaserver.Start(t)
-	r := f.Beam("library", "add", "dlna", sim.Description(), "--name", "nas")
+	r := f.Rimokon("library", "add", "dlna", sim.Description(), "--name", "nas")
 	if r.Code != 0 {
 		t.Fatal(r.Err)
 	}

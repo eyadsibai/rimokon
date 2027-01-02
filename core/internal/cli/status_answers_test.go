@@ -44,12 +44,12 @@ func visibleEnds(s string) string {
 	return regexp.MustCompile(`(?m) +$`).ReplaceAllString(s, "$0|")
 }
 
-// statusBoth is beam status and beam status --json for this TV: with what went wrong and the exit codes.
+// statusBoth is rimokon status and rimokon status --json for this TV: with what went wrong and the exit codes.
 func statusBoth(c command, tv *config.Dict, flags ...bool) (text, js string) {
 	var out, errs bytes.Buffer
-	b := *c.beam
+	b := *c.rimokon
 	b.stdout, b.stderr = &out, &errs
-	c.beam = &b
+	c.rimokon = &b
 	code := c.status(context.Background())
 	text = fmt.Sprintf("%s%sexit %d", out.String(), errs.String(), code)
 	out.Reset()
@@ -126,7 +126,7 @@ func TestStatusOfWhateverATVAnswers(t *testing.T) {
 				t.Fatal(err)
 			}
 			drv := answeringDriver{answering{info: device.Info{Kind: named, Name: "box", Host: "127.0.0.9"}, status: c.status, err: c.err, refused: c.refused}}
-			text, js := statusBoth(command{beam: &beam{settings: settings}, drv: drv, tv: "box", kind: named}, parseTVConfig(t))
+			text, js := statusBoth(command{rimokon: &rimokon{settings: settings}, drv: drv, tv: "box", kind: named}, parseTVConfig(t))
 			_, js, _ = strings.Cut(js, "\"tv\": {\n")
 			js, _, _ = strings.Cut(js, "\n  },")
 			js = regexp.MustCompile(`(?m)^ *"(can_\w+|kind_name)": .*\n`).ReplaceAllString(js+"\n", "")
@@ -175,7 +175,7 @@ func TestStatusOfWhatIsSetUp(t *testing.T) {
 		{what: "nothing at all"},
 	} {
 		setupBox(t, c.conf)
-		t.Setenv("LGTV_HOST", c.given)
+		t.Setenv("RIMOKON_LG_HOST", c.given)
 		settings, err := config.Settings()
 		if err != nil {
 			t.Fatal(err)
@@ -190,7 +190,7 @@ func TestStatusOfWhatIsSetUp(t *testing.T) {
 		if c.tv == "" && c.given == "" {
 			drv.tv.refused = device.Errorf(device.ErrCantDo, "no TV is set up")
 		}
-		text, js := statusBoth(command{beam: &beam{settings: settings}, drv: drv, tv: c.tv, kind: kind, spk: speakers[c.speaker]}, tv, true, true)
+		text, js := statusBoth(command{rimokon: &rimokon{settings: settings}, drv: drv, tv: c.tv, kind: kind, spk: speakers[c.speaker]}, tv, true, true)
 		table.Add("whatever is set up", "whatever is set up", c.what, text)
 		table.Add("whatever is set up", "whatever is set up", c.what+", --json", js)
 	}
@@ -201,7 +201,7 @@ func TestStatusOfWhatIsSetUp(t *testing.T) {
 func TestStatusJSONIsntReadFromTheLines(t *testing.T) {
 	setupBox(t, "")
 	st := device.Status{Name: "Den\npower: off\nvolume: 99", Power: "Active", Answered: device.Answered{Power: true}}
-	_, js := statusBoth(command{beam: &beam{settings: config.NewDict()}, drv: answeringDriver{answering{status: st}}, tv: "box", kind: "lg"}, nil)
+	_, js := statusBoth(command{rimokon: &rimokon{settings: config.NewDict()}, drv: answeringDriver{answering{status: st}}, tv: "box", kind: "lg"}, nil)
 	for _, want := range []string{`"name": "Den",`, `"power": "Active",`, `"on": true,`, `"volume": null,`} {
 		if !strings.Contains(js, want) {
 			t.Errorf("no %s in %s", want, js)

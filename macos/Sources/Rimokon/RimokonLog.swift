@@ -4,7 +4,7 @@ import Foundation
 /// it writes in one format, read with `rimokon logs`. The Mac app writes its own lines
 /// ("mac"): commands that failed, and its own errors. Each line is one write to the file
 /// opened for appending, so lines from programs writing at once don't mix.
-enum BeamLog {
+enum RimokonLog {
     static let maxSize = 1024 * 1024
 
     /// The state folder; nil while the only one there has the name of before v0.14.0. No command goes by that one, and
@@ -144,7 +144,7 @@ enum BeamLog {
         return cut(trimSpaces(t))
     }
 
-    /// Beam's own words for a line (a command's words), on one line, cut short
+    /// Rimokon's own words for a line (a command's words), on one line, cut short
     static func clean(_ text: String) -> String {
         cut(trimSpaces(sub(text, control, " ")))
     }
@@ -235,7 +235,7 @@ enum BeamLog {
         return String(last.prefix(19)) >= stamp.string(from: Date().addingTimeInterval(-60))
     }
 
-    /// One line: `safe` (Beam's own words, kept) then `message` (free text, through redact)
+    /// One line: `safe` (Rimokon's own words, kept) then `message` (free text, through redact)
     static func write(_ component: String, _ level: String, safe: String = "", _ message: String = "") {
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")

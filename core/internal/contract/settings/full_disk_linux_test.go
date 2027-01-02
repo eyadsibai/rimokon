@@ -38,7 +38,7 @@ d="$HOME/config/rimokon"
 printf %s "$TEST_CONFIG" >"$d/config.toml"
 head -c 1048576 /dev/zero >"$d/fill" 2>/dev/null || :
 code=0
-beam use loft || code=$?
+rimokon use loft || code=$?
 cat "$d/config.toml"
 ls -A "$d"
 exit "$code"'`)

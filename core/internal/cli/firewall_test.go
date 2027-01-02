@@ -10,14 +10,14 @@ import (
 // asked, unless its kind's variable gives one.
 func TestWhatHasNoAddress(t *testing.T) {
 	variables := config.AddressVariables()
-	for kind, itsOwn := range map[string]string{"samsung": "SAMSUNGTV_HOST", "androidtv": "ANDROIDTV_HOST",
-		"firetv": "BEAM_FIRETV_HOST", "roku": "ROKUTV_HOST", "chromecast": "CAST_HOST", "dlna": "CAST_HOST", "lg": "", "cec": ""} {
+	for kind, itsOwn := range map[string]string{"samsung": "RIMOKON_SAMSUNG_HOST", "androidtv": "RIMOKON_ANDROIDTV_HOST",
+		"firetv": "RIMOKON_FIRETV_HOST", "roku": "RIMOKON_ROKU_HOST", "chromecast": "RIMOKON_CAST_HOST", "dlna": "RIMOKON_CAST_HOST", "lg": "", "cec": ""} {
 		t.Run(kind, func(t *testing.T) {
 			sandbox(t, "[tv.den]\nkind = '"+kind+"'\n[tv.attic]\nkind = '"+kind+"'\nhost = '127.250.250.250'\n")
 			for _, v := range variables {
 				t.Setenv(v, "")
 			}
-			b := &beam{}
+			b := &rimokon{}
 			always := itsOwn == ""
 			if got := b.hasAddress("den"); got != always {
 				t.Errorf("with no address: %v", got)

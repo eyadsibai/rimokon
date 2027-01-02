@@ -502,10 +502,10 @@ func TestAwaitOnUsesPowerWhenDIALIsSilent(t *testing.T) {
 			oldWait := dialRetryWait
 			dialRetryWait = time.Millisecond
 			t.Cleanup(func() { dialRetryWait = oldWait })
-			t.Setenv("LGTV_HOST", host)
+			t.Setenv("RIMOKON_LG_HOST", host)
 			d := &Driver{conf: tvConf{name: "standby", host: host}, port: port}
 			if tc.elsewhere {
-				t.Setenv("BEAM_TEST_NO_WOL", "1")
+				t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 				d.conf.host, d.conf.mac = "127.0.0.2", "02:00:00:00:00:01"
 			}
 			freshKey(t, d.conf, time.Now())
@@ -552,8 +552,8 @@ func TestStandbyThatAnswersDIALIsOff(t *testing.T) {
 	oldPower, oldWait, oldEvery := peekPower, wakeWait, wakeEvery
 	t.Cleanup(func() { peekPower, wakeWait, wakeEvery = oldPower, oldWait, oldEvery })
 	wakeWait, wakeEvery = 500*time.Millisecond, 10*time.Millisecond
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
-	t.Setenv("LGTV_HOST", host)
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", host)
 	for _, c := range []struct {
 		name   string
 		powers []string // what each peek says in turn, the last one again
@@ -616,8 +616,8 @@ func TestAWokenTVIsOnForASearchByItsPower(t *testing.T) {
 	// The fake advances one power state per request. Leave fifty chances
 	// to get through the longest script (three answers), even under load.
 	wakeWait, wakeEvery, dialRetryWait = 500*time.Millisecond, 10*time.Millisecond, time.Millisecond
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
-	t.Setenv("LGTV_HOST", host)
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", host)
 	for _, c := range []struct {
 		name       string
 		foreground bool

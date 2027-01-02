@@ -2,8 +2,8 @@
 
 // Package logs checks the output, exit status and log entries of both log commands.
 //
-// The Omarchy plugin and the Mac app write to Beam's log through `beam log <part> <level>
-// --stdin`, and people read it with `beam logs`; its line format is what doctor and the bundle
+// The Omarchy plugin and the Mac app write to Rimokon's log through `rimokon log <part> <level>
+// --stdin`, and people read it with `rimokon logs`; its line format is what doctor and the bundle
 // read. What is redacted, and how, is the corpus's (tests/redact_corpus.json), which the
 // CLI and rimokonlog unit tests run in full; here a few of each kind go the whole way.
 //
@@ -31,7 +31,7 @@ const (
 	learned = state + "/learned"
 )
 
-const logUsage = "beam: usage: rimokon log COMPONENT DEBUG|INFO|WARN|ERROR --stdin | MESSAGE...\n"
+const logUsage = "rimokon: usage: rimokon log COMPONENT DEBUG|INFO|WARN|ERROR --stdin | MESSAGE...\n"
 const logsUsage = "usage: rimokon logs [-n N] [-f] [--component NAME] [--level DEBUG|INFO|WARN|ERROR] | " +
 	"--bundle [FILE] [--keep-ips] | --debug-on | --debug-off | --path\n"
 

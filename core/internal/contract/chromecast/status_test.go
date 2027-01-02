@@ -32,7 +32,7 @@ func TestStatus(t *testing.T) {
 			if display == "" { // without a reported name the address stands in
 				display = h.sim.Host()
 			}
-			h.Beam("status").Want(0, textStatus(display, c.app, c.volume), "")
+			h.Rimokon("status").Want(0, textStatus(display, c.app, c.volume), "")
 			h.wantTypeCount("receiver", "LAUNCH", 0)
 		})
 	}
@@ -43,7 +43,7 @@ func TestStatus_Eureka(t *testing.T) {
 	t.Run("plain HTTP if HTTPS does not answer", func(t *testing.T) {
 		h := newCast(t)
 		h.sim.Set(map[string]any{"no_https_eureka": true})
-		h.Beam("status").Want(0, textStatus(deviceName, "idle", "30"), "")
+		h.Rimokon("status").Want(0, textStatus(deviceName, "idle", "30"), "")
 		asked := h.state().Eureka
 		if len(asked) < 2 || asked[0].Port != 8443 || asked[1].Port != 8008 ||
 			slices.ContainsFunc(asked, func(r eurekaRequest) bool { return r.Port != 8443 && r.Port != 8008 }) {
@@ -53,7 +53,7 @@ func TestStatus_Eureka(t *testing.T) {
 	t.Run("empty Host if 403", func(t *testing.T) {
 		h := newCast(t)
 		h.sim.Set(map[string]any{"eureka_403": true})
-		h.Beam("status").Want(0, textStatus(deviceName, "idle", "30"), "")
+		h.Rimokon("status").Want(0, textStatus(deviceName, "idle", "30"), "")
 		asked := h.state().Eureka
 		if len(asked) < 2 || asked[0].Host != h.sim.Host()+":8443" || asked[len(asked)-1] != (eurekaRequest{Port: 8443}) {
 			t.Errorf("Eureka requests %v; want first host %s:8443 and last host empty on 8443", asked, h.sim.Host())
@@ -74,20 +74,20 @@ func TestStatus_ReceiverDoesNotAnswer(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newCast(t)
 			h.sim.Set(c.change)
-			// beam status tolerates the underlying device's failure.
-			h.Beam("status").Want(0, "", unreachable)
+			// rimokon status tolerates the underlying device's failure.
+			h.Rimokon("status").Want(0, "", unreachable)
 		})
 	}
 	t.Run("no listener on the TV address", func(t *testing.T) {
 		h := newCast(t)
 		h.tv(nowhere)
-		h.Beam("status").Want(0, "", unreachable)
+		h.Rimokon("status").Want(0, "", unreachable)
 	})
 }
 
 func TestStatus_AsksTheReceiverAndDisconnects(t *testing.T) {
 	h := newCast(t)
-	h.Beam("status").Want(0, textStatus(deviceName, "idle", "30"), "")
+	h.Rimokon("status").Want(0, textStatus(deviceName, "idle", "30"), "")
 	want := []message{{"tp.connection", "CONNECT", "receiver-0"}, {"receiver", "GET_STATUS", "receiver-0"}}
 	if got := h.sent(); len(got) < len(want) || !slices.Equal(got[:len(want)], want) {
 		t.Errorf("device received %v; want it to start with %v", got, want)
@@ -105,7 +105,7 @@ func TestStatus_JSON(t *testing.T) {
 	}{
 		{"default", nil, nil},
 		{"Eureka without a name", map[string]any{"name": ""}, []string{
-			`"name": "Kitchen TV"`, `"name": "CAST_HOST"`,
+			`"name": "Kitchen TV"`, `"name": "RIMOKON_CAST_HOST"`,
 		}},
 		{"Eureka with the default name", map[string]any{"name": "Unknown Chromecast"}, []string{
 			`"name": "Kitchen TV"`, `"name": "Unknown Chromecast"`,
@@ -131,8 +131,8 @@ func TestStatus_JSON(t *testing.T) {
 			if c.change != nil {
 				h.sim.Set(c.change)
 			}
-			out := strings.ReplaceAll(strings.NewReplacer(c.want...).Replace(golden), "CAST_HOST", h.sim.Host())
-			h.Beam("status", "--json").Want(0, out, "")
+			out := strings.ReplaceAll(strings.NewReplacer(c.want...).Replace(golden), "RIMOKON_CAST_HOST", h.sim.Host())
+			h.Rimokon("status", "--json").Want(0, out, "")
 			h.wantTypeCount("receiver", "LAUNCH", 0)
 		})
 	}
@@ -141,22 +141,22 @@ func TestStatus_JSON(t *testing.T) {
 func TestPower_On(t *testing.T) {
 	h := newCast(t)
 	for _, args := range [][]string{{"on"}, {"tv", "on"}} {
-		h.Beam(args...).Want(0, "", "")
+		h.Rimokon(args...).Want(0, "", "")
 	}
 	h.sim.Set(map[string]any{"refuse": true})
-	err := unreachable + "beam: this kind of TV can't be turned on over the network; use its own remote\n"
+	err := unreachable + "rimokon: this kind of TV can't be turned on over the network; use its own remote\n"
 	for _, args := range [][]string{{"on"}, {"tv", "on"}} {
-		h.Beam(args...).Want(1, "", err)
+		h.Rimokon(args...).Want(1, "", err)
 	}
 }
 
 func TestPower_Off(t *testing.T) {
 	h := newCast(t)
 	for _, args := range [][]string{{"off"}, {"tv", "off"}} {
-		h.Beam(args...).Want(2, "", cant("turn off"))
+		h.Rimokon(args...).Want(2, "", cant("turn off"))
 	}
 	h.wantNoMessages()
 	for _, args := range [][]string{{"off", "--in", "5m"}, {"tv", "off", "--in", "5m"}, {"off", "--in=1h"}} {
-		h.Beam(args...).Want(2, "", cant("turn off"))
+		h.Rimokon(args...).Want(2, "", cant("turn off"))
 	}
 }

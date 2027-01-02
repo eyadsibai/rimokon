@@ -8,12 +8,12 @@ import (
 )
 
 // A client that says no TV (an older one, or one that found none) leaves it to the service,
-// which asks beam for the address, and says so in beam's words when it can't.
+// which asks rimokon for the address, and says so in rimokon's words when it can't.
 func TestTheServiceFindsTheTV(t *testing.T) {
 	k := newTable(t)
 	k.finder.where = settingsTV
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(k.dir, "no settings"))
-	for _, name := range []string{"BEAM_TV", "CAST_HOST", "ANDROIDTV_HOST"} {
+	for _, name := range []string{"RIMOKON_TV", "RIMOKON_CAST_HOST", "RIMOKON_ANDROIDTV_HOST"} {
 		t.Setenv(name, "")
 	}
 	bin := filepath.Join(k.dir, "bin")
@@ -23,9 +23,9 @@ func TestTheServiceFindsTheTV(t *testing.T) {
 	k.settle()
 	k.is("error", "can't find the TV: no TV is set up yet; run: rimokon setup")
 
-	// When beam knows it, it plays there
+	// When rimokon knows it, it plays there
 	script(t, bin, "rimokon", `[ "$*" = "tv host" ] && echo 192.0.2.2`)
-	t.Setenv("BEAM_TV", "den")
+	t.Setenv("RIMOKON_TV", "den")
 	k.do("play", py.NewObject(), a)
 	k.settle()
 	k.is("starting", "Starting on the TV…")

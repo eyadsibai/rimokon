@@ -12,7 +12,7 @@ import (
 func TestSpeakers_ListsKindsAtTheSameAddress(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.1'\n[speaker.den]\nport = 1\nkind = 'heos'\nhost = '127.0.0.1'\n[speaker.study]\nport = 1\nkind = 'musiccast'\nhost = '127.0.0.1'\n")
-	r := h.Beam("speakers")
+	r := h.Rimokon("speakers")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("speakers: exit %d, stderr %q", r.Code, r.Err)
 	}

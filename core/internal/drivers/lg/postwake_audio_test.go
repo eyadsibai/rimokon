@@ -179,8 +179,8 @@ func TestPostWakeAudioRefusalIsOneAttempt(t *testing.T) {
 func noteTestWake(t *testing.T, s *session) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("LGTV_HOST", "")
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", "")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 	s.tv.conf.mac = lgsim.DefaultMAC
 	if _, err := s.tv.conf.wake(t.Context()); err != nil {
 		t.Fatal(err)
@@ -343,7 +343,7 @@ func TestPostWakeAudioDeadlineKeepsSupersessionAndUncertainty(t *testing.T) {
 
 func TestVolumePolicyLGRechecksBeforeFirstWrite(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
@@ -376,7 +376,7 @@ func TestVolumePolicyLGRawToggleRecordsAndHonorsIntent(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -446,7 +446,7 @@ func TestVolumePolicyLGBadSequenceStillChecksLimit(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestVolumePolicyLGUnwritableIntentStillChecksLimit(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +554,7 @@ func TestVolumePolicyLGNoRulesVolumeKeysDoNotReadVolume(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	p := &postWakeAudioPeer{volume: 12, ready: true}
 	s, srv := postWakeAudioSession(t, p)
 	before := len(srv.Messages())

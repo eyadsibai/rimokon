@@ -72,13 +72,13 @@ func TestChecks_WhoIsPaired(t *testing.T) {
 	}
 }
 
-var cantAsk = regexp.MustCompile(`  ! moonlight on the TV: couldn't ask the TV \(beam: .+\)  → turn the TV on, then run rimokon ` +
+var cantAsk = regexp.MustCompile(`  ! moonlight on the TV: couldn't ask the TV \(rimokon: .+\)  → turn the TV on, then run rimokon ` +
 	`screen setup again\n`)
 
 func TestChecks_Moonlight(t *testing.T) {
 	h := newHome(t)
 	h.sim.Set(to{"power": "off"})
-	r := h.Beam("screen", "setup")
+	r := h.Rimokon("screen", "setup")
 	if r.Code != 0 || r.Err != "" || !cantAsk.MatchString(r.Out) {
 		t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
@@ -92,7 +92,7 @@ func TestChecks_Moonlight(t *testing.T) {
 func TestChecks_AnAndroidTV(t *testing.T) {
 	h := newHome(t)
 	h.state(true, "droid")
-	h.Home = h.With("BEAM_TV=droid")
+	h.Home = h.With("RIMOKON_TV=droid")
 	h.setupSays(0, says(map[line]string{tv: "  ✓ tv: droid (Android TV)\n", accounts: "", devmode: "", renewal: "",
 		moonlight: "  ! moonlight on the TV: Rimokon can't see the TV's apps without its network debugging  → install " +
 			"Moonlight Game Streaming from Google Play on the TV; to let Rimokon check (and open it straight into the " +
@@ -111,7 +111,7 @@ func TestChecks_ATVThatCant(t *testing.T) {
 		return m
 	}
 	box := *h
-	box.Home = h.With("BEAM_TV=box")
+	box.Home = h.With("RIMOKON_TV=box")
 	box.setupSays(1, says(with("  ✗ tv: box is a samsung TV; the wireless screen needs an LG or Android TV  → rimokon -t <tv> "+
 		"screen setup, for another TV (see: rimokon tvs)\n"))+toFix)
 	h.ConfigTOML("# none yet\n")
@@ -140,7 +140,7 @@ func TestChecks_TheRenewalTimer(t *testing.T) {
 	h.setupSays(0, says(map[line]string{renewal: "  ! renewal timer: " + timer + " is masked  → systemctl --user unmask " +
 		timer + " && " + enable + "\n"})+allSet)
 	h.timer("is-enabled", "not-found\n", "", 4)
-	r := h.Beam("screen", "setup")
+	r := h.Rimokon("screen", "setup")
 	for _, part := range []string{"  ! renewal timer: " + timer + " isn't installed, " + goneAfter + "  → mkdir -p " +
 		"~/.config/systemd/user && cp ", "examples/systemd/rimokon-devmode-renew.* ~/.config/systemd/user/ && systemctl " +
 		"--user daemon-reload && " + enable + "\n"} {
@@ -166,7 +166,7 @@ func TestMoonlightSelectedTVInstructions(t *testing.T) {
 		{[]string{"-t", "guest"}, "rimokon -t guest"},
 	} {
 		h.ConfigTOML(strings.Join(h.config, "\n") + "\n[tv.guest]\nkind='lg'\nhost='" + h.sim.Host() + "'\n")
-		r := h.Beam(append(tc.args, "screen", "setup")...)
+		r := h.Rimokon(append(tc.args, "screen", "setup")...)
 		if r.Code != 1 {
 			t.Fatalf("missing Moonlight: %d %q %q", r.Code, r.Out, r.Err)
 		}

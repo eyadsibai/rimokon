@@ -43,7 +43,7 @@ var (
 	searchEvery = time.Minute
 )
 
-// now is the address last used: ANDROIDTV_HOST, where the TV was found, or the one set up.
+// now is the address last used: RIMOKON_ANDROIDTV_HOST, where the TV was found, or the one set up.
 func (d *Driver) now() (string, error) {
 	h, err := d.address()
 	if err != nil || override() != "" {
@@ -172,10 +172,10 @@ func (d *Driver) theTV(h string, p remotev2.Peer, voice bool) error {
 		return nil
 	case h == d.host:
 		return anotherTV{device.Errorf(device.ErrNotPaired, "the TV has another key than when it was paired, so what you say doesn't go there. "+
-			"If it's the right TV, pair it again with: "+d.beam("pair"))}
+			"If it's the right TV, pair it again with: "+d.rimokon("pair"))}
 	}
 	return anotherTV{device.Errorf(device.ErrNotPaired, route.Lost(h, "a different device answers at the TV's address than the one saved. "+
-		"If it's the right TV, pair it again with: "+d.beam("pair")))}
+		"If it's the right TV, pair it again with: "+d.rimokon("pair")))}
 }
 
 // otherMAC says whether the MAC address in the TV's certificate is known not to be the one saved.

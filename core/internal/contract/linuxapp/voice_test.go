@@ -46,11 +46,11 @@ func unopened(t *testing.T, ready, lang string) *talker {
 	t.Helper()
 	s := &talker{hand: newHand(t, ready), words: appWords(t, lang)}
 	s.env = append(s.env, "LANGUAGE="+lang)
-	beam, err := os.ReadFile(filepath.Join(s.home, "bin", "rimokon"))
+	rimokon, err := os.ReadFile(filepath.Join(s.home, "bin", "rimokon"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.write("bin/rimokon", withSayingPipe(t, string(beam)), 0755)
+	s.write("bin/rimokon", withSayingPipe(t, string(rimokon)), 0755)
 	s.withLook()
 	s.eyes = &controls{s.smoke, map[string]int{}}
 	return s
@@ -249,7 +249,7 @@ func TestAnotherTVSaysNothingOfTheLastTalk(t *testing.T) {
 		s.write("status-"+name+".json", twoTVStatus(name), 0600)
 	}
 	s.write("status.json", twoTVStatus("den"), 0600)
-	s.start("remote", "BEAM_TV=den")
+	s.start("remote", "RIMOKON_TV=den")
 	s.waitFor("den", func(state appState) bool { return state.Connected && state.Target == "den" })
 	s.until("the window has the keyboard", s.active)
 	s.does("down VOICE")

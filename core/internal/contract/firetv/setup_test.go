@@ -15,7 +15,7 @@ import (
 
 // Setup of a Fire TV that's found by DIAL, or at the port of its debugging.
 
-const setupKey = "config/beam/keys/firetv.firetv-adb-key"
+const setupKey = "config/rimokon/keys/firetv.firetv-adb-key"
 
 // newHouse is a home with nothing set up, and a Fire TV on its own ports there.
 func newHouse(t *testing.T, as map[string]any) *home {
@@ -42,7 +42,7 @@ func (h *home) setup() *contract.Process {
 // isSetUp says whether the TV is in the settings with its address and its MAC address, and its key is there.
 func (h *home) isSetUp() {
 	h.t.Helper()
-	b, _ := os.ReadFile(h.Path("config/beam/config.toml"))
+	b, _ := os.ReadFile(h.Path("config/rimokon/config.toml"))
 	want := fmt.Sprintf("default = 'firetv'\n[tv.firetv]\nkind = 'firetv'\nhost = '%s'\nmac = '%s'\n", h.tv.Host(), h.tv.State().MAC)
 	if string(b) != want {
 		h.t.Errorf("the settings are %q, want %q", b, want)
@@ -55,7 +55,7 @@ func (h *home) isSetUp() {
 // nothingSaved says whether all is as before setup.
 func (h *home) nothingSaved() {
 	h.t.Helper()
-	for _, name := range []string{"config/beam/config.toml", setupKey} {
+	for _, name := range []string{"config/rimokon/config.toml", setupKey} {
 		if b, err := os.ReadFile(h.Path(name)); err == nil && len(b) > 0 {
 			h.t.Errorf("%s is there", name)
 		}

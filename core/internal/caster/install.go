@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// install is which installed Beam a program is: the file it runs from, and what tells that
+// install is which installed Rimokon a program is: the file it runs from, and what tells that
 // file from the one an upgrade puts in its place. A service from another install (an upgrade,
 // a moved checkout, a new Nix store path) is replaced by the client's own.
 type install struct{ Script, Build string }

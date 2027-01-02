@@ -83,13 +83,13 @@ func requireEditable(keys ...string) error {
 // UseTV makes the TV want names (or starts the name of) the current one: its name.
 func UseTV(want string) (string, error) {
 	return changeTV(want, func(c *change, name string, s *Dict) error {
-		if s.Value("BEAM_TV") == name && !ConfigWritable() {
+		if s.Value("RIMOKON_TV") == name && !ConfigWritable() {
 			return nil
 		}
-		if err := requireEditable("BEAM_TV"); err != nil {
+		if err := requireEditable("RIMOKON_TV"); err != nil {
 			return err
 		}
-		return c.save("BEAM_TV", name)
+		return c.save("RIMOKON_TV", name)
 	})
 }
 
@@ -240,8 +240,8 @@ func ForgetTV(want string) (string, error) {
 	if err := requireEditable(TVPrefix + name); err != nil {
 		return "", err
 	}
-	if s.Value("BEAM_TV") == name {
-		if err := requireEditable("BEAM_TV"); err != nil {
+	if s.Value("RIMOKON_TV") == name {
+		if err := requireEditable("RIMOKON_TV"); err != nil {
 			return "", err
 		}
 	}
@@ -259,11 +259,11 @@ func ForgetTV(want string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if s.Value("BEAM_TV") == name {
+	if s.Value("RIMOKON_TV") == name {
 		if rest, _ := TVs(s); len(rest) > 0 {
-			err = c.save("BEAM_TV", rest[0])
+			err = c.save("RIMOKON_TV", rest[0])
 		} else {
-			err = c.remove("BEAM_TV", name)
+			err = c.remove("RIMOKON_TV", name)
 		}
 		if err != nil {
 			return "", err
@@ -311,5 +311,5 @@ func SetLogDebug(on bool) error {
 	if on {
 		v = "1"
 	}
-	return saveSetting("BEAM_LOG_DEBUG", v)
+	return saveSetting("RIMOKON_LOG_DEBUG", v)
 }

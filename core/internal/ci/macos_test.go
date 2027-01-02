@@ -119,7 +119,7 @@ exit 2
 func runMacCheck(dir string, args ...string) ([]byte, error) {
 	cmd := exec.Command("bash", append([]string{"../../../.github/macos-check.sh"}, args...)...)
 	cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/beam", "GITHUB_SERVER_URL=https://github.com")
+		"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/rimokon", "GITHUB_SERVER_URL=https://github.com")
 	return cmd.CombinedOutput()
 }
 
@@ -432,7 +432,7 @@ func TestReleaseMacGateReplaysHistoricalTag(t *testing.T) {
 			cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", script)
 			cmd.Dir = checkout
 			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
-				"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/beam", "GITHUB_SERVER_URL=https://github.com",
+				"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/rimokon", "GITHUB_SERVER_URL=https://github.com",
 				"GITHUB_WORKFLOW_SHA="+workflowSHA, "GITHUB_WORKSPACE="+checkout, "RUNNER_TEMP="+t.TempDir())
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != tc.pass {

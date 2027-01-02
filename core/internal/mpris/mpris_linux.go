@@ -480,7 +480,7 @@ func (b *bridge) act(action string) {
 	}
 	var verb string
 	verb, b.assumed = tvCommand(action, b.assumed)
-	b.press("", b.o.Beam, "tv", verb)
+	b.press("", b.o.Rimokon, "tv", verb)
 	b.update()
 	b.poke()
 }
@@ -519,7 +519,7 @@ func (b *bridge) spawn(argv ...string) {
 // onTV is spawn for a rimokon command that changes what the TV does: the TV is asked once it's done.
 func (b *bridge) onTV(words ...string) {
 	b.background(func() {
-		b.run("", append([]string{b.o.Beam}, words...)...)
+		b.run("", append([]string{b.o.Rimokon}, words...)...)
 		b.poke()
 	})
 }
@@ -670,7 +670,7 @@ func (b *bridge) watchTV() {
 	for b.ctx.Err() == nil {
 		asked := time.Now()
 		var out strings.Builder
-		code, err := b.command(statusWait, "", &out, io.Discard, b.o.Beam, "tv", "status")
+		code, err := b.command(statusWait, "", &out, io.Discard, b.o.Rimokon, "tv", "status")
 		if b.ctx.Err() != nil {
 			return
 		}

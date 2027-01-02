@@ -22,7 +22,7 @@ func onTerminal(f *os.File) bool {
 }
 
 // yes asks a question with a default, which is the answer when there's nobody to ask.
-func (b *beam) yes(ctx context.Context, question string, def bool) (bool, error) {
+func (b *rimokon) yes(ctx context.Context, question string, def bool) (bool, error) {
 	if !onTerminal(os.Stdin) {
 		return def, nil
 	}
@@ -39,7 +39,7 @@ func (b *beam) yes(ctx context.Context, question string, def bool) (bool, error)
 
 // ask asks the user something, and is the line they answer. It reads no further: what setup
 // runs (a pairing, sudo) asks its own questions on the same terminal.
-func (b *beam) ask(ctx context.Context, question string) (string, error) {
+func (b *rimokon) ask(ctx context.Context, question string) (string, error) {
 	fmt.Fprint(b.stderr, question)
 	line, err := term.ReadLine(ctx, os.Stdin)
 	if err != nil {

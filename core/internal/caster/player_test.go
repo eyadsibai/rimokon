@@ -36,7 +36,7 @@ type table struct {
 	tvs      map[string]*stage // by address
 	model    string
 	settings map[string]*tv // the TVs in them
-	runs     []string       // of beam
+	runs     []string       // of rimokon
 	lines    []string
 }
 
@@ -135,7 +135,7 @@ func newTable(t *testing.T) *table {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("CAST_HWENC", "off")
+	t.Setenv("RIMOKON_CAST_HWENC", "off")
 	bin := filepath.Join(dir, "bin")
 	os.Mkdir(bin, 0o700)
 	script(t, bin, "ffprobe", probed)
@@ -171,7 +171,7 @@ func (k *table) begin() {
 				s, err := open(host)
 				return s, k.model, err
 			},
-			beam: func(_ context.Context, name, _ string, _ time.Duration, args ...string) bool {
+			rimokon: func(_ context.Context, name, _ string, _ time.Duration, args ...string) bool {
 				k.posted <- func() { k.runs = append(k.runs, name+"|"+strings.Join(args, " ")) }
 				return true
 			},
@@ -497,7 +497,7 @@ func TestATVThatPlaysButSaysTransitioning(t *testing.T) {
 	}
 }
 
-// With CAST_DEBUG=1, what a TV says while it starts is logged as it changes, to see why one
+// With RIMOKON_CAST_DEBUG=1, what a TV says while it starts is logged as it changes, to see why one
 // that plays isn't taken for playing.
 func TestWhatATVSaysWhileItStarts(t *testing.T) {
 	k := newTable(t)
@@ -1162,7 +1162,7 @@ func (s *oneVideo) FetchSubs(_ context.Context, _ *LibrarySubs, dir string) stri
 	return path
 }
 
-// faulty is a library whose subtitles bring out a fault in Beam.
+// faulty is a library whose subtitles bring out a fault in Rimokon.
 type faulty struct{ oneVideo }
 
 func (*faulty) FetchSubs(_ context.Context, _ *LibrarySubs, dir string) string {

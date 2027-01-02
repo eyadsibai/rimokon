@@ -180,7 +180,7 @@ func frontendSources(t *testing.T, dir, ext string) []string {
 const (
 	qmlFrontend = "../../../.config/omarchy/plugins/eyad.rimokon"
 	appFrontend = "../../../apps/linux"
-	macFrontend = "../../../macos/Sources/Beam"
+	macFrontend = "../../../macos/Sources/Rimokon"
 )
 
 // This reads the source, as no window can be tried with every command that a later change may add. What

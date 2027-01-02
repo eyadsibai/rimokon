@@ -106,11 +106,11 @@ func deviceID(data []byte) string {
 	return id
 }
 
-// CastingPort is the one Beam serves videos from (DLNA_PORT). An LG TV answers a search from
+// CastingPort is the one Rimokon serves videos from (RIMOKON_DLNA_PORT). An LG TV answers a search from
 // another port than it was asked at, which a firewall lets in only at a port open to the TV:
-// this one, once `beam firewall` has run.
+// this one, once `rimokon firewall` has run.
 func CastingPort() int {
-	if p, err := strconv.Atoi(os.Getenv("DLNA_PORT")); err == nil && p > 0 && p < 65536 {
+	if p, err := strconv.Atoi(os.Getenv("RIMOKON_DLNA_PORT")); err == nil && p > 0 && p < 65536 {
 		return p
 	}
 	return 8765

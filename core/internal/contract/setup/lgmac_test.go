@@ -21,23 +21,23 @@ func TestLG_SavedWithOnlyItsMAC(t *testing.T) {
 	)
 	h := newHome(t)
 	h.write(conf)
-	home := h.With("BEAM_NO_DISCOVERY=", "BEAM_TEST_NO_WOL=1")
+	home := h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_TEST_NO_WOL=1")
 	other := tv("lg", lgIP)
 	on := []contract.Device{other}
-	beam := func(args ...string) *contract.LabResult { return h.lab.Beam(home, on, args...) }
+	rimokon := func(args ...string) *contract.LabResult { return h.lab.Rimokon(home, on, args...) }
 	named := func(ip string) { h.Stub("avahi-resolve", `printf '%s\t`+ip+`\n' "$3"`) }
 	table := func(macs string) { h.Stub("ip", `[ "$1 $2" = "neigh show" ] || exit 1; case "$3" in `+macs+` esac`) }
 	h.Stub("arp", "exit 1")
 	named(lgIP)
 	table(denIP + `) echo "$3 dev lan0 lladdr ` + lg.DefaultMAC + ` REACHABLE" ;; ` + lgIP + `) echo "$3 dev lan0 lladdr 02:00:00:00:00:99 REACHABLE" ;;`)
-	refused := "beam: an LG TV answers at " + lgIP + ", but its MAC address isn't this TV's; if it's the same TV, set tv.den.host in " + h.Path(config) + "\n"
-	want(t, beam("vol", "30"), 1, "", refused)
-	want(t, beam("tv", "host"), 1, "", refused)
+	refused := "rimokon: an LG TV answers at " + lgIP + ", but its MAC address isn't this TV's; if it's the same TV, set tv.den.host in " + h.Path(config) + "\n"
+	want(t, rimokon("vol", "30"), 1, "", refused)
+	want(t, rimokon("tv", "host"), 1, "", refused)
 	if got, keys := h.conf(), h.keyFiles(); got != conf || len(keys) > 0 {
 		t.Errorf("the config is %q, the keys %q", got, keys)
 	}
 	// It's woken by its MAC address, whoever answers
-	if r := beam("on"); r.Code != 0 || !strings.HasPrefix(r.Out, "wake packet sent ") || r.Err != "" {
+	if r := rimokon("on"); r.Code != 0 || !strings.HasPrefix(r.Out, "wake packet sent ") || r.Err != "" {
 		t.Errorf("on: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	// The TV itself is taken, and its address saved: by its answer to the search, and by the name when a
@@ -51,7 +51,7 @@ func TestLG_SavedWithOnlyItsMAC(t *testing.T) {
 		h.write(conf)
 		named(tc.name)
 		on = []contract.Device{tc.den, other}
-		want(t, beam("vol", "30"), 0, "", prompt)
+		want(t, rimokon("vol", "30"), 0, "", prompt)
 		if got := h.conf(); !strings.Contains(got, "host = '"+denIP+"'") {
 			t.Errorf("%s: the config is %q", name, got)
 		}
@@ -65,5 +65,5 @@ func TestLG_SavedWithOnlyItsMACAndTheOnesFoundUnknown(t *testing.T) {
 	h.Stub("avahi-resolve", `printf '%s\t`+lgIP+`\n' "$3"`)
 	h.Stub("ip", "exit 0")
 	h.Stub("arp", "exit 1")
-	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{tv("lg", lgIP)}, "vol", "30"), 0, "", "Accept the pairing prompt on the TV...\n")
+	want(t, h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{tv("lg", lgIP)}, "vol", "30"), 0, "", "Accept the pairing prompt on the TV...\n")
 }

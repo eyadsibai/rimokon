@@ -26,7 +26,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/version"
@@ -69,12 +68,12 @@ type service struct{ clients, users string }
 // where is plex.tv's own address, or that of the tests' plex.tv: only on this computer, and only for a run that looks
 // for nothing on the network, as every test's does.
 func where() (service, error) {
-	at := os.Getenv(naming.Variable("RIMOKON_TEST_PLEX_URL"))
+	at := os.Getenv("RIMOKON_TEST_PLEX_URL")
 	if at == "" {
 		return service{"https://clients.plex.tv", "https://plex.tv"}, nil
 	}
 	u, err := url.Parse(at)
-	if err != nil || !net.ParseIP(u.Hostname()).IsLoopback() || os.Getenv(naming.Variable("RIMOKON_NO_DISCOVERY")) != "1" {
+	if err != nil || !net.ParseIP(u.Hostname()).IsLoopback() || os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 		return service{}, fail("RIMOKON_TEST_PLEX_URL is for Rimokon's own tests")
 	}
 	return service{at, at}, nil

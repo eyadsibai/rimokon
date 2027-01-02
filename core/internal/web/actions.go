@@ -20,7 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// What the page and the extension may have Beam do. Each action takes the request's JSON, checks
+// What the page and the extension may have Rimokon do. Each action takes the request's JSON, checks
 // all of it, and runs one command made here: what's private (a link, a search, typed text) goes on
 // the command's stdin, never in its line, which any program on this computer can read.
 
@@ -36,18 +36,18 @@ type answer struct {
 	data any
 }
 
-var actions = map[string]func(*Beam, object) (answer, error){
-	"inputs": (*Beam).inputs, "group": (*Beam).group,
-	"status": func(b *Beam, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
-	"power":  (*Beam).power, "sleep": (*Beam).sleep, "key": (*Beam).key, "media": (*Beam).media,
-	"hold": (*Beam).hold, "holding": (*Beam).stillHeld, "release": (*Beam).release,
-	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
-	"type": (*Beam).typeText, "search": (*Beam).search, "tvsearch": (*Beam).tvSearch,
-	"youtube": (*Beam).youtube, "link": (*Beam).link, "speakers": (*Beam).speakers, "cast": (*Beam).cast, "move": (*Beam).move,
-	"present": (*Beam).present, "video": (*Beam).jumpVideo,
+var actions = map[string]func(*Rimokon, object) (answer, error){
+	"inputs": (*Rimokon).inputs, "group": (*Rimokon).group,
+	"status": func(b *Rimokon, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
+	"power":  (*Rimokon).power, "sleep": (*Rimokon).sleep, "key": (*Rimokon).key, "media": (*Rimokon).media,
+	"hold": (*Rimokon).hold, "holding": (*Rimokon).stillHeld, "release": (*Rimokon).release,
+	"volume": (*Rimokon).volume, "app": (*Rimokon).app, "show": (*Rimokon).show, "scene": (*Rimokon).scene, "use": (*Rimokon).use,
+	"type": (*Rimokon).typeText, "search": (*Rimokon).search, "tvsearch": (*Rimokon).tvSearch,
+	"youtube": (*Rimokon).youtube, "link": (*Rimokon).link, "speakers": (*Rimokon).speakers, "cast": (*Rimokon).cast, "move": (*Rimokon).move,
+	"present": (*Rimokon).present, "video": (*Rimokon).jumpVideo,
 }
 
-// routes are the paths there are, the only ones Beam's log names.
+// routes are the paths there are, the only ones Rimokon's log names.
 var routes = func() map[string]bool {
 	r := map[string]bool{"/": true, "/simple": true, "/send": true, "/cast": true, "/tvs": true, "/icon.svg": true,
 		"/manifest.webmanifest": true, "/api/log": true,
@@ -142,7 +142,7 @@ func line(v any, limit int) (string, error) {
 }
 
 // everywhere says whether a request asks for every TV at once ("all": true, never with "tv").
-func (b *Beam) everywhere(body object) (bool, error) {
+func (b *Rimokon) everywhere(body object) (bool, error) {
 	v, given := body["all"]
 	all, ok := v.(bool)
 	switch {
@@ -154,12 +154,12 @@ func (b *Beam) everywhere(body object) (bool, error) {
 	return all, nil
 }
 
-// pinned is what's said to a request for another TV than the one beam web is for.
-func (b *Beam) pinned() error {
+// pinned is what's said to a request for another TV than the one rimokon web is for.
+func (b *Rimokon) pinned() error {
 	return badRequest("this rimokon web is pinned to " + b.TV + " (rimokon -t)")
 }
 
-func (b *Beam) power(body object) (answer, error) {
+func (b *Rimokon) power(body object) (answer, error) {
 	on, ok := body["on"].(bool)
 	if !ok {
 		return answer{}, badRequest("power needs on: true or false")
@@ -169,19 +169,19 @@ func (b *Beam) power(body object) (answer, error) {
 	if on {
 		how = "on"
 	}
-	return ran(b.beam(60*time.Second, "", "tv", how))
+	return ran(b.rimokon(60*time.Second, "", "tv", how))
 }
 
 // sleep cancels the sleep timer, which the page shows.
-func (b *Beam) sleep(body object) (answer, error) {
+func (b *Rimokon) sleep(body object) (answer, error) {
 	if body["cancel"] != true {
 		return answer{}, badRequest("sleep takes cancel: true")
 	}
 	b.forgetStatus()
-	return ran(b.beam(usual, "", "tv", "off", "--cancel"))
+	return ran(b.rimokon(usual, "", "tv", "off", "--cancel"))
 }
 
-func (b *Beam) key(body object) (answer, error) {
+func (b *Rimokon) key(body object) (answer, error) {
 	key := keys[word(body, "key")]
 	if key == "" {
 		return answer{}, badRequest("unknown key")
@@ -190,7 +190,7 @@ func (b *Beam) key(body object) (answer, error) {
 }
 
 // press presses a key once, in its turn.
-func (b *Beam) press(key string, t turn) answer {
+func (b *Rimokon) press(key string, t turn) answer {
 	if changesScreen(key) {
 		defer b.beginChange()()
 	}
@@ -206,7 +206,7 @@ func changesScreen(key string) bool {
 	return key == "HOME" || key == "BACK" || key == "MENU" || key == "ENTER"
 }
 
-func (b *Beam) media(body object) (answer, error) {
+func (b *Rimokon) media(body object) (answer, error) {
 	cmd := word(body, "cmd")
 	if !slices.Contains(mediaCmds, cmd) {
 		return answer{}, badRequest("unknown media command")
@@ -225,7 +225,7 @@ func (b *Beam) media(body object) (answer, error) {
 	})
 }
 
-func (b *Beam) volume(body object) (answer, error) {
+func (b *Rimokon) volume(body object) (answer, error) {
 	var args []string
 	times := 1
 	if mute, given := body["mute"]; given {
@@ -267,7 +267,7 @@ func (b *Beam) volume(body object) (answer, error) {
 }
 
 // app opens one of the apps that the page has a button for.
-func (b *Beam) app(body object) (answer, error) {
+func (b *Rimokon) app(body object) (answer, error) {
 	id := word(body, "app")
 	b.mu.Lock()
 	known := slices.ContainsFunc(b.apps, func(a button) bool { return a.ID == id })
@@ -276,12 +276,12 @@ func (b *Beam) app(body object) (answer, error) {
 		return answer{}, badRequest("unknown app")
 	}
 	defer b.beginChange()()
-	return opened(b.beam(device.AppLaunchWait, "", "tv", "app", id))
+	return opened(b.rimokon(device.AppLaunchWait, "", "tv", "app", id))
 }
 
 // show accepts only a button the owner sees. Pin its room even if the
 // current TV changes between checking status and starting the child.
-func (b *Beam) show(body object) (answer, error) {
+func (b *Rimokon) show(body object) (answer, error) {
 	name, id := word(body, "name"), word(body, "tv")
 	// Use the buttons already sent to the phone. A status request here
 	// can wait seconds for a slow TV. The CLI checks current settings again.
@@ -301,9 +301,9 @@ func (b *Beam) show(body object) (answer, error) {
 	return answer{ok: true, data: youtube.WithoutWaits(msg)}, nil
 }
 
-// scene runs a scene. One named like one of beam's commands can't: beam would run the command,
+// scene runs a scene. One named like one of rimokon's commands can't: rimokon would run the command,
 // which may be none of those the page may run.
-func (b *Beam) scene(body object) (answer, error) {
+func (b *Rimokon) scene(body object) (answer, error) {
 	name := word(body, "name")
 	if nameRe.MatchString(name) && !b.IsCommand(name) {
 		if st, err := os.Stat(filepath.Join(b.Scenes, name)); err == nil && st.Mode().IsRegular() {
@@ -313,7 +313,7 @@ func (b *Beam) scene(body object) (answer, error) {
 	return answer{}, badRequest("unknown scene")
 }
 
-func (b *Beam) use(body object) (answer, error) {
+func (b *Rimokon) use(body object) (answer, error) {
 	if b.TV != "" {
 		return answer{}, badRequest("this page is pinned to " + b.TV + " (rimokon -t)")
 	}
@@ -323,10 +323,10 @@ func (b *Beam) use(body object) (answer, error) {
 	}
 	defer b.beginChange()()
 	b.forgetTV()
-	return ran(b.beam(usual, "", "use", tv))
+	return ran(b.rimokon(usual, "", "use", tv))
 }
 
-func (b *Beam) typeText(body object) (answer, error) {
+func (b *Rimokon) typeText(body object) (answer, error) {
 	text, err := line(body["text"], 300)
 	if err != nil {
 		return answer{}, err
@@ -346,7 +346,7 @@ func (b *Beam) typeText(body object) (answer, error) {
 		case how == sent:
 			// The text is on the TV already: only the Enter is left, never the text again
 			if how, _ = b.sendPipe("enter", t); how == noPipe {
-				ok, _ := b.beam(usual, "", "tv", "key", "ENTER")
+				ok, _ := b.rimokon(usual, "", "tv", "key", "ENTER")
 				if ok {
 					how = sent
 				}
@@ -360,14 +360,14 @@ func (b *Beam) typeText(body object) (answer, error) {
 		if enter {
 			args = []string{"tv", "type", "--enter", "--stdin"}
 		}
-		ok, msg := b.beam(usual, text, args...)
+		ok, msg := b.rimokon(usual, text, args...)
 		return answer{ok: ok, msg: msg}
 	})
 }
 
 // searchFor is a search's words; a link isn't words to search for: it plays, as Play link would,
 // and played is how that went.
-func (b *Beam) searchFor(body object) (q string, played *answer, err error) {
+func (b *Rimokon) searchFor(body object) (q string, played *answer, err error) {
 	q, err = line(body["q"], 120)
 	if err == nil && youtube.IsLink(q) {
 		a, err := b.link(object{"url": q})
@@ -377,7 +377,7 @@ func (b *Beam) searchFor(body object) (q string, played *answer, err error) {
 }
 
 // search is a YouTube search, its videos shown on the page.
-func (b *Beam) search(body object) (answer, error) {
+func (b *Rimokon) search(body object) (answer, error) {
 	q, played, err := b.searchFor(body)
 	if err != nil {
 		return answer{}, err
@@ -388,7 +388,7 @@ func (b *Beam) search(body object) (answer, error) {
 		}
 		return *played, nil
 	}
-	ok, out := b.beam(40*time.Second, q, "tv", "ytsearch", "--stdin")
+	ok, out := b.rimokon(40*time.Second, q, "tv", "ytsearch", "--stdin")
 	if !ok {
 		return answer{msg: out}, nil
 	}
@@ -403,9 +403,9 @@ func (b *Beam) search(body object) (answer, error) {
 	return answer{ok: true, data: results}, nil
 }
 
-// tvSearch is a search in the TV's own YouTube app, its results on the TV (for an LG: beam says
+// tvSearch is a search in the TV's own YouTube app, its results on the TV (for an LG: rimokon says
 // so for the others).
-func (b *Beam) tvSearch(body object) (answer, error) {
+func (b *Rimokon) tvSearch(body object) (answer, error) {
 	q, played, err := b.searchFor(body)
 	if err != nil {
 		return answer{}, err
@@ -414,7 +414,7 @@ func (b *Beam) tvSearch(body object) (answer, error) {
 		return *played, nil
 	}
 	defer b.beginChange()()
-	ok, msg := b.beam(youtubeTimeout, q, "youtube", "search", "--on-tv", "--stdin")
+	ok, msg := b.rimokon(youtubeTimeout, q, "youtube", "search", "--on-tv", "--stdin")
 	if !ok {
 		return answer{msg: msg}, nil
 	}
@@ -429,7 +429,7 @@ func (b *Beam) tvSearch(body object) (answer, error) {
 	return answer{ok: true, data: object{"outcome": how}}, nil
 }
 
-func (b *Beam) youtube(body object) (answer, error) {
+func (b *Rimokon) youtube(body object) (answer, error) {
 	id := word(body, "id")
 	if !youtube.IsID(id) {
 		return answer{}, badRequest("not a YouTube video id")
@@ -438,14 +438,14 @@ func (b *Beam) youtube(body object) (answer, error) {
 }
 
 // playYouTube plays a video, by its link or its id, in the YouTube app of the page's TV.
-func (b *Beam) playYouTube(link string) (ok bool, out string) {
+func (b *Rimokon) playYouTube(link string) (ok bool, out string) {
 	return b.startVideo(b.tvNow(), youtubeTimeout, link, b.argv(b.TV, "tv", "youtube", "--stdin")...)
 }
 
 // link plays a link. A YouTube video plays in the TV's YouTube app, as from the bar's remote; a TV
 // that only takes casting (or has no network) gets it cast, as any other link. A YouTube link with
 // no video (a playlist, a channel) says so on every TV, never quoting it.
-func (b *Beam) link(body object) (answer, error) {
+func (b *Rimokon) link(body object) (answer, error) {
 	url := py.Strip(word(body, "url"))
 	if len([]rune(url)) > linkMax || !youtube.IsLink(url) {
 		return answer{}, badRequest("not a web link")
@@ -462,17 +462,17 @@ func (b *Beam) link(body object) (answer, error) {
 		if b.TV != "" {
 			return answer{}, b.pinned()
 		}
-		return ran(b.beam(youtubeTimeout, url, "cast", "--all", "--stdin"))
+		return ran(b.rimokon(youtubeTimeout, url, "cast", "--all", "--stdin"))
 	}
 	if video {
 		if b.About(b.kindNow()).YouTube {
 			return ran(b.playYouTube(url)) // the whole link, so its start time (t=) comes along
 		}
 	}
-	return ran(b.beam(castTimeout, url, "cast", "--stdin"))
+	return ran(b.rimokon(castTimeout, url, "cast", "--stdin"))
 }
 
-func (b *Beam) cast(body object) (answer, error) {
+func (b *Rimokon) cast(body object) (answer, error) {
 	argv := []string{"cast", word(body, "cmd")}
 	switch cmd := argv[1]; {
 	case cmd == "back":
@@ -505,7 +505,7 @@ func (b *Beam) cast(body object) (answer, error) {
 }
 
 // queued says whether the queue still has src at that place: the page's list may be some seconds old.
-func (b *Beam) queued(at int, src string) bool {
+func (b *Rimokon) queued(at int, src string) bool {
 	ok, out := b.look([]string{"cast", "status", "--json"}, 10*time.Second)
 	v, _ := parse([]byte(out))
 	state, _ := v.(object)
@@ -519,7 +519,7 @@ func (b *Beam) queued(at int, src string) bool {
 
 // move goes on with what's on one TV on another. The page names both: the current TV may have changed
 // since it was shown.
-func (b *Beam) move(body object) (answer, error) {
+func (b *Rimokon) move(body object) (answer, error) {
 	from, to := word(body, "from"), word(body, "to")
 	switch {
 	case b.TV != "":
@@ -537,7 +537,7 @@ func (b *Beam) move(body object) (answer, error) {
 }
 
 // present turns the page of what's presented from this computer, or ends it.
-func (b *Beam) present(body object) (answer, error) {
+func (b *Rimokon) present(body object) (answer, error) {
 	cmd := word(body, "cmd")
 	if cmd != "next" && cmd != "prev" && cmd != "stop" {
 		return answer{}, badRequest("unknown presentation command")
@@ -606,7 +606,7 @@ func withStart(url string, start any) (string, error) {
 
 // send is POST /cast: play a link now, or add it to the queue, on the TV asked for or the current
 // one.
-func (b *Beam) send(body object) (answer, error) {
+func (b *Rimokon) send(body object) (answer, error) {
 	url, err := webLink(body["url"])
 	if err == nil {
 		url, err = withStart(url, body["start"])
@@ -633,7 +633,7 @@ func (b *Beam) send(body object) (answer, error) {
 			return answer{}, b.pinned()
 		}
 		defer b.beginChange()()
-		ok, msg := b.beam(castTimeout, url, "cast", "play", "--all", "--stdin")
+		ok, msg := b.rimokon(castTimeout, url, "cast", "play", "--all", "--stdin")
 		return answer{ok, msg, object{"tv": nil, "all": true, "mode": mode}}, nil
 	}
 	tv, isText := body["tv"].(string)

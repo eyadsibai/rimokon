@@ -114,7 +114,7 @@ func unplayed(said toPlay, ours, fetched, silent bool) error {
 type clockWatch struct {
 	from, moved float64
 	have, asked bool      // asked: where it is, this look
-	said        string    // what it last said, as logged (CAST_DEBUG)
+	said        string    // what it last said, as logged (RIMOKON_CAST_DEBUG)
 	sameSince   time.Time // when a playing clock was last seen at a different position
 	loaded      bool      // it has said it's loading since the load
 	playing     time.Time // since when it has said PLAYING, look after look, while starting
@@ -397,7 +397,7 @@ func (c *clockWatch) note(l looked, log func(level, line string)) {
 type dlnaScreen struct {
 	p          *dlna.Player
 	unlessOver func(play, stop func())
-	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play, and to a load it refuses (nil: not logged)
+	answered   func(level, line string) // RIMOKON_CAST_DEBUG: the TV's answers to Play, and to a load it refuses (nil: not logged)
 	said       atomic.Pointer[toPlay]   // to the last one (nil: there was none)
 	gave       *given
 	log        func(level, line string) // (nil: a test's)
@@ -496,7 +496,7 @@ func (s *dlnaScreen) played() toPlay {
 func (s *dlnaScreen) plays(ctx context.Context) []string { return s.p.Plays(ctx) }
 
 // logAnswer has the log say what a TV answered to a command (an error, "" for none), and how long it
-// took. log is nil without CAST_DEBUG.
+// took. log is nil without RIMOKON_CAST_DEBUG.
 func logAnswer(log func(level, line string), command, why string, asked time.Time) {
 	if log != nil {
 		log("DEBUG", fmt.Sprintf("%s: %s after %.1fs", command, cmp.Or(why, "answered"), time.Since(asked).Seconds()))
@@ -529,7 +529,7 @@ type castScreen struct {
 		Close()
 	}
 	log      func(level, line string)
-	answered func(level, line string) // CAST_DEBUG: its answers to load and Play (nil: not logged)
+	answered func(level, line string) // RIMOKON_CAST_DEBUG: its answers to load and Play (nil: not logged)
 	last     *py.Object               // the last look's answer
 	gave     *given
 }
@@ -659,7 +659,7 @@ type finder struct {
 	// the world, but for the tests
 	dlna     func(ctx context.Context, host string, port int) (screen, error)
 	cast     func(ctx context.Context, host string) (s screen, model string, err error)
-	beam     func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) (ok bool)
+	rimokon  func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) (ok bool)
 	youtube  func(ctx context.Context, name, link string, said func(line string)) (took bool) // in the TV's own app
 	kind     func(name string) string
 	known    func(name string) bool                             // whether the settings have it
@@ -673,7 +673,7 @@ type finder struct {
 }
 
 // searchPort is the UDP port a search goes out from: the casting port, which the firewall
-// lets the reply in to; 0, any, while DLNA_PORT=0 has the server take none yet.
+// lets the reply in to; 0, any, while RIMOKON_DLNA_PORT=0 has the server take none yet.
 func (f *finder) searchPort() int {
 	if f.port == nil {
 		return 0
@@ -687,7 +687,7 @@ func newFinder(port func() int, log func(level, line string), debug bool) *finde
 		answers = log
 	}
 	return &finder{port: port, settle: 3 * time.Second, on: onNow, facing: dlna.Facing, stands: dlna.Addresses,
-		beam: runBeam, youtube: runYouTube,
+		rimokon: runRimokon, youtube: runYouTube,
 		dlna: func(ctx context.Context, host string, port int) (screen, error) {
 			p, err := dlna.FindPlayer(ctx, host, port)
 			if err != nil {
@@ -798,9 +798,9 @@ func kindOf(name string) string {
 	return ""
 }
 
-// runBeam runs rimokon for one TV. Anything a command line shouldn't show goes on its stdin.
-func runBeam(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
-	r, err := runIn(ctx, beamEnv(name), wait, stdin, naming.New, args...)
+// runRimokon runs rimokon for one TV. Anything a command line shouldn't show goes on its stdin.
+func runRimokon(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+	r, err := runIn(ctx, rimokonEnv(name), wait, stdin, naming.New, args...)
 	return err == nil && r.code == 0
 }
 
@@ -826,7 +826,7 @@ func runYouTube(ctx context.Context, name, link string, said func(line string)) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, youtubeTime)
 	defer cancel()
-	r, err := proc.Follow(ctx, []string{naming.New, "tv", "youtube", "--stdin"}, beamEnv(name), link+"\n", said)
+	r, err := proc.Follow(ctx, []string{naming.New, "tv", "youtube", "--stdin"}, rimokonEnv(name), link+"\n", said)
 	return err == nil && r.Code == 0
 }
 
@@ -927,7 +927,7 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 		if away {
 			wait = wakeAway
 		}
-		if woken := f.beam(ctx, t.name, "", wait, "tv", "on"); away && !woken {
+		if woken := f.rimokon(ctx, t.name, "", wait, "tv", "on"); away && !woken {
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -946,7 +946,7 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 		defer cancel()
 	}
 	if !on {
-		f.beam(ready, t.name, "", 60*time.Second, "wait-tv", "45")
+		f.rimokon(ready, t.name, "", 60*time.Second, "wait-tv", "45")
 		if power == device.Asleep { // where it answers wait-tv as well
 			f.comesOn(ready, *t)
 		}

@@ -28,7 +28,7 @@ quiet_hours=[{from="00:00",to="12:00",max=60},{from="12:00",to="00:00",max=60}]
 // hanging is a TV with an audio system, whose cec-client hangs at this command. Its keys can be late.
 func hanging(t *testing.T, command string) *home {
 	h := newTV(t, "auto")
-	h.Home = h.With(audio20, "CEC_STUB_HANG="+command, hangsAWhile).Without("BEAM_TEST_KEY_WAIT")
+	h.Home = h.With(audio20, "CEC_STUB_HANG="+command, hangsAWhile).Without("RIMOKON_TEST_KEY_WAIT")
 	return h
 }
 
@@ -129,7 +129,7 @@ func TestAQuestionThatHangsHoldsUpOneKey(t *testing.T) {
 // pressed. A bus that takes its time over them isn't a TV that doesn't answer: the TV gets them all.
 func TestAVolumeKeyWithinALimitOnASlowBus(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Home = h.With(audio20, "CEC_STUB_TAKES=200").Without("BEAM_TEST_KEY_WAIT")
+	h.Home = h.With(audio20, "CEC_STUB_TAKES=200").Without("RIMOKON_TEST_KEY_WAIT")
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
 	p := h.Start("tv", "pipe")
 	h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
@@ -236,12 +236,12 @@ func TestACommandsKeyThatHangs(t *testing.T) {
 	for _, args := range [][]string{{"tv", "key", "up"}, {"tv", "pause"}} {
 		t.Run(name(args), func(t *testing.T) {
 			h := hanging(t, "tx")
-			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+			if r := h.With("RIMOKON_PRESS=0").Rimokon(args...); r.Code != 1 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
 				t.Errorf("exit %d, %q", r.Code, r.Err)
 			}
 			h.neverLate()
 			h.forget()
-			h.Beam(args...).Want(0, "", "")
+			h.Rimokon(args...).Want(0, "", "")
 			if late := h.late(); !slices.Equal(late, slices.DeleteFunc(h.sent(), func(l string) bool { return l == "self" })) {
 				t.Errorf("typed, cec-client did %q", late)
 			}

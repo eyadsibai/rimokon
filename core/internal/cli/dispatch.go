@@ -17,7 +17,7 @@ import (
 
 // nobodyTyped is ctx for these words: pair.ByItself when rimokon web and the like run them, and for the
 // JSON that the bar and the apps read, again and again.
-func (b *beam) nobodyTyped(ctx context.Context, words []string) context.Context {
+func (b *rimokon) nobodyTyped(ctx context.Context, words []string) context.Context {
 	if len(words) > 0 && words[0] == "tv" {
 		words = words[1:]
 	}
@@ -33,7 +33,7 @@ func (b *beam) nobodyTyped(ctx context.Context, words []string) context.Context 
 
 // carryOut does what the command line asks, for the TV and the speaker settled on. When rimokon web
 // runs it for a press of a key, it isn't done late: it ends once it's too late, and says so last.
-func (b *beam) carryOut(ctx context.Context, r *request) int {
+func (b *rimokon) carryOut(ctx context.Context, r *request) int {
 	ctx = b.nobodyTyped(ctx, r.words)
 	made, times, pressed := keypress.OfCommand()
 	if !pressed {
@@ -48,13 +48,13 @@ func (b *beam) carryOut(ctx context.Context, r *request) int {
 	defer done()
 	code := b.carry(ctx, r)
 	if code != 0 && p.Late() && b.endBy == 0 {
-		fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), keypress.ErrLate)
+		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, keypress.ErrLate)
 		return 1
 	}
 	return code
 }
 
-func (b *beam) carry(ctx context.Context, r *request) int {
+func (b *rimokon) carry(ctx context.Context, r *request) int {
 	words, kind := r.words, r.kind
 	if len(words) > 0 && words[0] == "message" {
 		return b.messagePicture(ctx, words[1:], r)
@@ -94,7 +94,7 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 		b.exportFor(r)
 		return b.screenOn(ctx, words, r.tv)
 	}
-	// The speaker's commands need no TV of Go's kind, nor any TV: beam sonos, and vol, mute
+	// The speaker's commands need no TV of Go's kind, nor any TV: rimokon sonos, and vol, mute
 	// and unmute with a speaker (one with an address: without, they're the TV's)
 	if r.op == opSoundMode || r.op == opPictureMode {
 		return b.mode(ctx, r.op, r.rest, b.calledFor(r), r.kind, r.speaker.picked)
@@ -119,12 +119,12 @@ func hasNoAddress(speaker string) string {
 }
 
 // onSpeaker does the speaker's command, at cfg.
-func (b *beam) onSpeaker(ctx context.Context, r *request, cfg device.SpeakerConfig) int {
+func (b *rimokon) onSpeaker(ctx context.Context, r *request, cfg device.SpeakerConfig) int {
 	if r.op == opSonos {
 		return b.sonos(ctx, r.rest, r.speaker.picked)
 	}
 	if usage := spare(r.op, r.rest); usage != "" {
-		return (&speakerCommand{beam: b, cfg: cfg}).usage(usage)
+		return (&speakerCommand{rimokon: b, cfg: cfg}).usage(usage)
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {
@@ -136,16 +136,16 @@ func (b *beam) onSpeaker(ctx context.Context, r *request, cfg device.SpeakerConf
 	return c.mute(ctx, r.op == opMute)
 }
 
-// onTV does the TV's command, whatever speaker is linked (beam tv vol, and the pipe's and the
-// remote's volume keys), but for beam status, which has a line for the speaker too. With no TV
-// set up, LGTV_HOST or mDNS locates an LG TV.
-func (b *beam) onTV(ctx context.Context, r *request) int {
+// onTV does the TV's command, whatever speaker is linked (rimokon tv vol, and the pipe's and the
+// remote's volume keys), but for rimokon status, which has a line for the speaker too. With no TV
+// set up, RIMOKON_LG_HOST or mDNS locates an LG TV.
+func (b *rimokon) onTV(ctx context.Context, r *request) int {
 	words, o, rest, kind := r.words, r.op, r.rest, r.kind
-	// beam devmode is an LG TV's, whatever the current TV: renew with no TV named renews
+	// rimokon devmode is an LG TV's, whatever the current TV: renew with no TV named renews
 	// every LG TV's token, and the rest is said to be LG's alone (devmode)
 	if o == opDevmode && kind != "" && !device.About(kind).DevMode {
 		b.exportFor(r)
-		return (&command{beam: b, tv: r.tv.Value("name"), kind: kind}).devmode(ctx, rest)
+		return (&command{rimokon: b, tv: r.tv.Value("name"), kind: kind}).devmode(ctx, rest)
 	}
 	if r.tool {
 		o, rest = parseTV(kind, words[1:])
@@ -155,7 +155,7 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	}
 	if o == opNone && !r.tool {
 		if words[0] == "apps" {
-			fmt.Fprintln(b.stderr, naming.Command()+": usage: rimokon apps --all [--json]   (or: rimokon apps [--json] [--refresh])")
+			fmt.Fprintln(b.stderr, naming.New+": usage: rimokon apps --all [--json]   (or: rimokon apps [--json] [--refresh])")
 			return 2
 		}
 		return b.die(fmt.Sprintf("unknown command or scene '%s' (rimokon --help, rimokon scenes)", words[0]))
@@ -173,7 +173,7 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	if err != nil {
 		return b.failed(err, cfg.Called)
 	}
-	c := &command{beam: b, drv: drv, tv: name, kind: kind, spk: r.speaker.picked}
+	c := &command{rimokon: b, drv: drv, tv: name, kind: kind, spk: r.speaker.picked}
 	if o == opTestScreen {
 		return c.testScreen(ctx, rest, r.tv)
 	}
@@ -295,7 +295,7 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.youtubeSearch(ctx, rest)
 	case opTVStatus:
 		return c.tvStatusOnly(ctx)
-	case opTVDevmode: // this TV's, never every LG TV's (beam devmode renew does that)
+	case opTVDevmode: // this TV's, never every LG TV's (rimokon devmode renew does that)
 		return c.devmodeOn(ctx, c.drv, rest)
 	case opTVApps:
 		return c.tvApps(ctx, rest)

@@ -163,8 +163,8 @@ func (d *Driver) installed(ctx context.Context, host, id string) bool {
 // ---------- the token and the folder it's in ----------
 
 // tokenFile is the pairing token to use: the TV's own (keys/<tv>.samsung-token), or for a
-// SAMSUNGTV_HOST at another address a file of that address's own, so pairing with it
-// never overwrites the configured TV's. A TV paired through SAMSUNGTV_HOST and set up
+// RIMOKON_SAMSUNG_HOST at another address a file of that address's own, so pairing with it
+// never overwrites the configured TV's. A TV paired through RIMOKON_SAMSUNG_HOST and set up
 // since keeps that pairing: its token moves (not copies, so a later pairing that removes
 // the token can't find the old one to bring back).
 func (d *Driver) tokenFile() (string, error) {
@@ -189,7 +189,7 @@ func (d *Driver) tokenFile() (string, error) {
 	return main, nil
 }
 
-// overrideToken is the token file of the TV at addr, as SAMSUNGTV_HOST named it.
+// overrideToken is the token file of the TV at addr, as RIMOKON_SAMSUNG_HOST named it.
 func overrideToken(addr string) string {
 	return filepath.Join(config.KeysDir(), "override-"+addrSlug(addr)+".token")
 }

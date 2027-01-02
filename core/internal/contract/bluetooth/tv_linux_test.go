@@ -42,7 +42,7 @@ func newTVDesk(t *testing.T, app, name string) *tvDesk {
 	takes := func() bool { return tv.State().App == soundShare && tv.State().Power == "Active" }
 	d := desktop(t, bluez.Options{Devices: []bluez.Device{{Address: oled, Name: name, Class: bluez.TV, Open: takes}}})
 	d.ConfigTOML(living(tv))
-	if r := d.Beam("vol"); r.Code != 0 { // the first command pairs
+	if r := d.Rimokon("vol"); r.Code != 0 { // the first command pairs
 		t.Fatalf("pairing with the TV: exit %d, %q", r.Code, r.Err)
 	}
 	d.set(tv, object{"clear": true, "app": app})
@@ -86,7 +86,7 @@ func TestAnLG(t *testing.T) {
 			}
 			// A panel that asks for everything at once hears too that there's nothing to pause
 			var all struct{ Cast object }
-			r := d.Beam("status", "--json")
+			r := d.Rimokon("status", "--json")
 			if err := json.Unmarshal([]byte(r.Out), &all); err != nil || all.Cast["tv"] != "living" || all.Cast["state"] != "playing" || all.Cast["stop_only"] != true {
 				t.Errorf("status --json: %v, exit %d, %v", err, r.Code, all.Cast)
 			}
@@ -214,7 +214,7 @@ func TestAnLGWithItsPictureOff(t *testing.T) {
 	d.Home = d.With("RIMOKON_TEST_NO_WOL=1")
 	d.ConfigTOML(living(d.tv, "mac = '"+lg.DefaultMAC+"'"))
 	d.set(d.tv, object{"power": "Screen Off"})
-	r := d.Beam(over()...)
+	r := d.Rimokon(over()...)
 	if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") ||
 		!strings.HasPrefix(r.Out, "Turning living on\nOpening Sound Share on living\n") {
 		t.Fatalf("exit %d, %q, %q", r.Code, r.Out, r.Err)
@@ -311,7 +311,7 @@ func TestAnLGAwayFromHome(t *testing.T) {
 	d := newTVDesk(t, "netflix", "")
 	d.Away()
 	d.refuses(1, []string{"living is on a remote route, and Bluetooth only reaches what's near this computer", "give its Bluetooth name too"}, over()...)
-	d.Beam("cast", "--plan", "--audio", "desktop", "--bluetooth").WantMatch(1, `(?s)cast\n  tv living \(lg\); .*; unsupported\n    skipped: this TV uses a remote route, and Bluetooth only reaches .*Plan incomplete\.\n`, "")
+	d.Rimokon("cast", "--plan", "--audio", "desktop", "--bluetooth").WantMatch(1, `(?s)cast\n  tv living \(lg\); .*; unsupported\n    skipped: this TV uses a remote route, and Bluetooth only reaches .*Plan incomplete\.\n`, "")
 	d.shows("netflix")
 	if log := d.blue.Log(); len(log) > 0 {
 		t.Errorf("Bluetooth was asked %q", log)
@@ -336,7 +336,7 @@ func TestAMessageMeanwhile(t *testing.T) {
 	d := newTVDesk(t, "netflix", "")
 	d.Stub("ffmpeg", "exit 1")
 	d.plays(over()...)
-	r := d.Beam("message", "--", "Dinner")
+	r := d.Rimokon("message", "--", "Dinner")
 	if r.Code != 1 || !strings.Contains(r.Err, "this computer's sound plays on that TV over Bluetooth, and a message would end it. End it first: rimokon cast stop") {
 		t.Errorf("exit %d, %q", r.Code, r.Err)
 	}

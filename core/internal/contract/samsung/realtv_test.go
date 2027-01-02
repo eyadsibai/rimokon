@@ -135,7 +135,7 @@ func TestChecksForARealTV(t *testing.T) {
 	_, script, _ := strings.Cut(g.text, "\n```sh\n")
 	script, _, _ = strings.Cut(script, "\n```\n")
 	if _, err := exec.LookPath("openssl"); err == nil {
-		script = strings.Replace(script, "$(rimokon tv host)", strings.TrimSpace(g.Beam("tv", "host").Out), 1)
+		script = strings.Replace(script, "$(rimokon tv host)", strings.TrimSpace(g.Rimokon("tv", "host").Out), 1)
 		out, err := exec.CommandContext(t.Context(), "bash", "-c", script).CombinedOutput()
 		must(t, err)
 		c, err := tls.Dial("tcp", net.JoinHostPort(g.host, "8002"), &tls.Config{InsecureSkipVerify: true})

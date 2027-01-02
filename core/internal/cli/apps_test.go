@@ -45,7 +45,7 @@ func TestFindApp(t *testing.T) {
 	tv := fakeTV{apps: []device.App{{ID: "netflix", Name: "Netflix"}, {ID: "cdp-30", Name: "Plex"},
 		{ID: "amazon", Name: "Prime Video"}, {ID: "dup", Name: ""}}}
 	var stderr bytes.Buffer
-	c := &command{beam: &beam{stdout: &bytes.Buffer{}, stderr: &stderr}}
+	c := &command{rimokon: &rimokon{stdout: &bytes.Buffer{}, stderr: &stderr}}
 	for words, want := range map[string]device.App{
 		"NETFLIX":  {ID: "netflix", Name: "Netflix"},
 		"video":    {ID: "amazon", Name: "Prime Video"},

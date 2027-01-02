@@ -18,7 +18,7 @@ func TestTurningOnDoesntShowARefusedKey(t *testing.T) {
 	f.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost='" + f.host + "'\nmac='" + lg.DefaultMAC + "'\n")
 	f.run(-1, "tv", "key", "UP") // the TV refuses it
 	before := f.asked()
-	f.With("BEAM_NO_PAIRING=1").Beam("on") // a media player, or the phone's page
+	f.With("RIMOKON_NO_PAIRING=1").Rimokon("on") // a media player, or the phone's page
 	if n := f.asked() - before; n != 0 {
 		t.Errorf("turned on by itself: the TV asked %d times", n)
 	}
@@ -35,7 +35,7 @@ func TestForgettingATVForgetsWhatItSaid(t *testing.T) {
 			t.Parallel()
 			f := forgets(t, kind, to{})
 			f.run(-1, "tv", "key", "UP")
-			keys := f.Path("config/beam/keys")
+			keys := f.Path("config/rimokon/keys")
 			if notes, _ := filepath.Glob(filepath.Join(keys, "living.*.said")); len(notes) != 1 {
 				t.Fatalf("notes: %q", notes)
 			}

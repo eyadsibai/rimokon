@@ -20,25 +20,25 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
-// A Sonos linked in native TOML: beam vol, mute and unmute.
+// A Sonos linked in native TOML: rimokon vol, mute and unmute.
 
 // anything is a pattern for any output.
 const anything = `(?s).*`
 
-// sonosUnreachable is what beam says when the Sonos can't be had, a pattern: why, in
+// sonosUnreachable is what rimokon says when the Sonos can't be had, a pattern: why, in
 // the parentheses, is the system's or the library's words.
-const sonosUnreachable = `beam: no answer from the Sonos \(.+\)\n`
+const sonosUnreachable = `rimokon: no answer from the Sonos \(.+\)\n`
 
 // refused gives the system error number for a refused connection.
 func refused() string {
-	return fmt.Sprintf("beam: no answer from the Sonos (<urlopen error [Errno %d] Connection refused>)\n",
+	return fmt.Sprintf("rimokon: no answer from the Sonos (<urlopen error [Errno %d] Connection refused>)\n",
 		int(syscall.ECONNREFUSED))
 }
 
 func (h *home) sonosVolume() int { return h.sonos.State().Volume }
 
-func TestSonos_BeamTVVolIsTheTVs(t *testing.T) {
-	// beam vol is the Sonos's, beam tv vol the LG TV's own, whatever speaker is linked
+func TestSonos_RimokonTVVolIsTheTVs(t *testing.T) {
+	// rimokon vol is the Sonos's, rimokon tv vol the LG TV's own, whatever speaker is linked
 	h := newHome(t)
 	h.ok("", "vol", "30")
 	if v, tv := h.sonosVolume(), tvState(h).Volume; v != 30 || tv != 12 {
@@ -51,7 +51,7 @@ func TestSonos_BeamTVVolIsTheTVs(t *testing.T) {
 	}{{[]string{"tv", "vol"}, "12\n"}, {[]string{"tv", "vol", "20"}, anything},
 		{[]string{"living", "tv", "vol"}, "20\n"}, {[]string{"tv", "mute"}, anything}} {
 		if c.out == anything {
-			h.Beam(c.args...).WantMatch(0, anything, "")
+			h.Rimokon(c.args...).WantMatch(0, anything, "")
 		} else {
 			h.ok(c.out, c.args...)
 		}
@@ -59,7 +59,7 @@ func TestSonos_BeamTVVolIsTheTVs(t *testing.T) {
 	if s := tvState(h); s.Volume != 20 || !s.Muted {
 		t.Errorf("the TV's volume %d (muted %v), want 20, muted", s.Volume, s.Muted)
 	}
-	h.Beam("tv", "unmute").WantMatch(0, anything, "")
+	h.Rimokon("tv", "unmute").WantMatch(0, anything, "")
 	if tvState(h).Muted {
 		t.Error("the TV is still muted")
 	}
@@ -72,7 +72,7 @@ func tvState(h *home) (s lg.State) {
 	return s
 }
 
-func TestSonos_BeamTVByLGsOtherNames(t *testing.T) {
+func TestSonos_RimokonTVByLGsOtherNames(t *testing.T) {
 	// A TV kind alias in TOML goes straight to beam-core too.
 	h := newHome(t)
 	for _, kind := range []string{"lgtv", "webos", "LG"} {
@@ -154,40 +154,40 @@ func TestSonos_MuteAndUnmute(t *testing.T) {
 func TestSonos_TheSpeakerRefuses(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"errors": to{"GetVolume": 501, "SetVolume": 402, "SetRelativeVolume": 701, "SetMute": 800}})
-	h.fails("beam: arc: the speaker refused GetVolume (UPnP error 501)\n", "vol")
-	h.fails("beam: arc: the speaker refused SetVolume (UPnP error 402)\n", "vol", "30")
-	h.fails("beam: arc: the speaker refused SetRelativeVolume (UPnP error 701)\n", "vol", "up")
-	h.fails("beam: arc: the speaker refused SetMute (UPnP error 800)\n", "mute")
-	h.fails("beam: arc: the speaker refused SetMute (UPnP error 800)\n", "unmute")
+	h.fails("rimokon: arc: the speaker refused GetVolume (UPnP error 501)\n", "vol")
+	h.fails("rimokon: arc: the speaker refused SetVolume (UPnP error 402)\n", "vol", "30")
+	h.fails("rimokon: arc: the speaker refused SetRelativeVolume (UPnP error 701)\n", "vol", "up")
+	h.fails("rimokon: arc: the speaker refused SetMute (UPnP error 800)\n", "mute")
+	h.fails("rimokon: arc: the speaker refused SetMute (UPnP error 800)\n", "unmute")
 	h.tvUntouched()
 }
 
 func TestSonos_AnHTTPErrorWithoutAUPnPFault(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "http503", "SetMute": "http503"}})
-	h.fails("beam: arc: the speaker refused GetVolume (HTTP 503)\n", "vol")
-	h.fails("beam: arc: the speaker refused SetMute (HTTP 503)\n", "mute")
+	h.fails("rimokon: arc: the speaker refused GetVolume (HTTP 503)\n", "vol")
+	h.fails("rimokon: arc: the speaker refused SetMute (HTTP 503)\n", "mute")
 }
 
 func TestSonos_AReplyThatIsntSOAP(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "junk", "SetRelativeVolume": "junk"}})
-	h.fails("beam: arc: the speaker's reply had no CurrentVolume\n", "vol")
-	h.fails("beam: arc: the speaker's reply had no NewVolume\n", "vol", "up")
+	h.fails("rimokon: arc: the speaker's reply had no CurrentVolume\n", "vol")
+	h.fails("rimokon: arc: the speaker's reply had no NewVolume\n", "vol", "up")
 }
 
 func TestSonos_AnOversizedReplyIsCutOff(t *testing.T) {
 	// The answer comes after 128 KiB of padding; no more than 64 KiB of a reply is read
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "huge"}})
-	h.fails("beam: arc: the speaker's reply had no CurrentVolume\n", "vol")
+	h.fails("rimokon: arc: the speaker's reply had no CurrentVolume\n", "vol")
 }
 
 func TestSonos_AReplyThatIsntHTTP(t *testing.T) {
 	// The failed reply may contain terminal escapes. Show only printable text.
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badstatus"}})
-	r := h.Beam("vol")
+	r := h.Rimokon("vol")
 	r.WantMatch(1, "", named("arc", sonosUnreachable))
 	if strings.Contains(r.Err, "\x1b") {
 		t.Errorf("an escape reached the terminal: %q", r.Err)
@@ -198,7 +198,7 @@ func TestSonos_AStatusLineThatsNotAStatus(t *testing.T) {
 	// Keep the unrecognized status line in the diagnostic.
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badversion"}})
-	h.fails("beam: arc: no answer from the Sonos (HTTP/1.1 abc OK)\n", "vol")
+	h.fails("rimokon: arc: no answer from the Sonos (HTTP/1.1 abc OK)\n", "vol")
 }
 
 func TestSonos_Silence(t *testing.T) {
@@ -206,7 +206,7 @@ func TestSonos_Silence(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"silent": []string{"GetVolume"}})
 	start := time.Now()
-	h.fails("beam: arc: no answer from the Sonos (timed out)\n", "vol")
+	h.fails("rimokon: arc: no answer from the Sonos (timed out)\n", "vol")
 	if took := time.Since(start); took >= 30*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -215,18 +215,18 @@ func TestSonos_Silence(t *testing.T) {
 func TestSonos_HangingUp(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "hangup"}})
-	h.fails("beam: arc: no answer from the Sonos (Remote end closed connection without response)\n", "vol")
+	h.fails("rimokon: arc: no answer from the Sonos (Remote end closed connection without response)\n", "vol")
 }
 
 func TestSonos_NothingAtTheAddress(t *testing.T) {
 	h := newHome(t)
-	off := h.with("BEAM_SONOS_PORT=" + strconv.Itoa(closedPort(t)))
+	off := h.with("RIMOKON_SONOS_PORT=" + strconv.Itoa(closedPort(t)))
 	off.fails(named("arc", refused()), "vol")
 	off.fails(named("arc", refused()), "mute")
 	h.tvUntouched()
 }
 
-// beam status, with a Sonos.
+// rimokon status, with a Sonos.
 
 func TestSonosStatus(t *testing.T) {
 	newHome(t).ok(tvStatus+"sonos:   volume 25, PLAYING\n", "status")
@@ -270,7 +270,7 @@ func TestSonosStatus_APartThatFailsIsLeftOut(t *testing.T) {
 
 func TestSonosStatus_Unreachable(t *testing.T) {
 	h := newHome(t)
-	h.with("BEAM_SONOS_PORT="+strconv.Itoa(closedPort(t))).ok(tvStatus+"sonos:   volume ?, ?\n", "status")
+	h.with("RIMOKON_SONOS_PORT="+strconv.Itoa(closedPort(t))).ok(tvStatus+"sonos:   volume ?, ?\n", "status")
 }
 
 func TestSonosStatus_JSON(t *testing.T) {
@@ -294,7 +294,7 @@ func TestSonosStatus_JSONWithAPartFailing(t *testing.T) {
 
 func TestSonosStatus_JSONUnreachable(t *testing.T) {
 	h := newHome(t)
-	h.with("BEAM_SONOS_PORT="+strconv.Itoa(closedPort(t))).ok(jq(t, h.status(speaker("arc", "sonos", -1, false, ""))),
+	h.with("RIMOKON_SONOS_PORT="+strconv.Itoa(closedPort(t))).ok(jq(t, h.status(speaker("arc", "sonos", -1, false, ""))),
 		"status", "--json")
 }
 
@@ -378,7 +378,7 @@ func replaced(lines []string, old, new string) []string {
 func newLinkedInLearnedFile(t *testing.T) *home {
 	h := newLinked(t, "arc")
 	h.configured("", h.speakerLines()[1:])
-	h.File("state/beam/learned", "RIMOKON_TV_living='lg "+h.tvHost+" sonos=arc'\nRIMOKON_SONOS_arc="+loopback+"\n", 0o600)
+	h.File("state/rimokon/learned", "RIMOKON_TV_living='lg "+h.tvHost+" sonos=arc'\nRIMOKON_SONOS_arc="+loopback+"\n", 0o600)
 	return h
 }
 

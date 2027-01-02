@@ -29,14 +29,14 @@ func (h *journey) clip() string {
 	// Generate a six-second H.264/AAC clip locally.
 	dir := h.Path("Videos")
 	must(h.t, os.Mkdir(dir, 0o700))
-	path := filepath.Join(dir, "beam-e2e-clip.mp4")
+	path := filepath.Join(dir, "rimokon-e2e-clip.mp4")
 	r := h.Run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=6:size=320x240:rate=25",
 		"-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p",
 		"-c:a", "aac", "-shortest", "-movflags", "+faststart", path)
 	if r.Code != 0 {
 		h.t.Fatalf("ffmpeg: exit %d: %s", r.Code, r.Err)
 	}
-	h.t.Cleanup(func() { h.Beam("cast", "quit") })
+	h.t.Cleanup(func() { h.Rimokon("cast", "quit") })
 	return path
 }
 
@@ -47,7 +47,7 @@ func (h *journey) castStatus() map[string]any {
 
 func (h *journey) seePlayThenStop(title string) {
 	h.t.Helper()
-	h.Within(60*time.Second, "beam cast status: playing", func() bool { return h.castStatus()["state"] == "playing" })
+	h.Within(60*time.Second, "rimokon cast status: playing", func() bool { return h.castStatus()["state"] == "playing" })
 	h.waitTV("the TV to play it", 30*time.Second, func(s lg.State) bool {
 		return s.DLNA != nil && s.DLNA.State == "PLAYING" && len(s.DLNA.Fetches) > 0
 	})
@@ -86,7 +86,7 @@ func TestCastAFileAndStop(t *testing.T) {
 	h := newJourney(t, false)
 	video := h.clip()
 	h.ok("cast", video)
-	h.seePlayThenStop("beam-e2e-clip")
+	h.seePlayThenStop("rimokon-e2e-clip")
 	queue, ok := h.castStatus()["queue"].([]any)
 	if !ok || len(queue) == 0 {
 		t.Fatal("no cast queue")
@@ -124,10 +124,10 @@ func (h *journey) startWeb() (int, string) {
 		}
 		p.Wait()
 	})
-	tokenPath := h.Path("state/beam/web-token")
-	h.Within(30*time.Second, "beam web to answer", func() bool {
+	tokenPath := h.Path("state/rimokon/web-token")
+	h.Within(30*time.Second, "rimokon web to answer", func() bool {
 		if p.Ended() {
-			h.t.Fatalf("beam web exited: %s", p.Err())
+			h.t.Fatalf("rimokon web exited: %s", p.Err())
 		}
 		if _, err := os.Stat(tokenPath); err != nil {
 			return false
@@ -181,7 +181,7 @@ func TestWebTVsNeedsTheToken(t *testing.T) {
 	want(t, body.(map[string]any)["data"].(map[string]any)["tvs"], []any{
 		map[string]any{"name": tvName, "kind": "lg", "current": true, "can_cast": true},
 	})
-	// Even on a wrong token, use a loopback URL: no test asks Beam to
+	// Even on a wrong token, use a loopback URL: no test asks Rimokon to
 	// access an external address if the token guard breaks.
 	status, body = webRequest(t, port, "POST", "/cast", "wrong-key-wrong-key-x", map[string]any{"url": "http://127.0.0.1:9/v.mp4"})
 	want(t, status, 403)

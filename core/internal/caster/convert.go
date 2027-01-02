@@ -38,9 +38,9 @@ type Encoders struct {
 	works             func(ctx context.Context, args ...string) bool
 }
 
-// Get is the encoder to use, or nil for the CPU. CAST_HWENC picks a kind, or turns them off.
+// Get is the encoder to use, or nil for the CPU. RIMOKON_CAST_HWENC picks a kind, or turns them off.
 func (e *Encoders) Get(ctx context.Context) *Encoder {
-	pref, _ := config.Setting("CAST_HWENC", "auto")
+	pref, _ := config.Setting("RIMOKON_CAST_HWENC", "auto")
 	pref = py.Lower(py.Strip(pref))
 	if slices.Contains([]string{"off", "none", "cpu", "0", "false"}, pref) {
 		return nil

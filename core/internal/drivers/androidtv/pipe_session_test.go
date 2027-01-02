@@ -104,7 +104,7 @@ func TestPipeLosesTheTVWhileTyping(t *testing.T) {
 	if now := sim.State().Connections; now != n {
 		t.Errorf("%d connections, %d before the TV went away", now, n)
 	}
-	if got := p.errs.String(); got != "" { // beam says how it ended
+	if got := p.errs.String(); got != "" { // rimokon says how it ended
 		t.Errorf("said %q", got)
 	}
 }

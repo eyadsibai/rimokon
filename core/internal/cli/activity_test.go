@@ -608,7 +608,7 @@ func TestActivityRecordOfOneThatRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer release()
-	b := &beam{stdout: io.Discard, stderr: io.Discard}
+	b := &rimokon{stdout: io.Discard, stderr: io.Discard}
 	if err := b.localActivity(t.Context(), "den", activityStore("den"), "--keep", true); err == nil || err.Error() != "an activity is using this TV or speaker" {
 		t.Fatal(err)
 	}

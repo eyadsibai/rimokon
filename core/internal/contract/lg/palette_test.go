@@ -163,8 +163,8 @@ func TestPaletteRevalidatesLocalApps(t *testing.T) {
 	saved := func(id string, ago time.Duration) {
 		data, err := json.Marshal(map[string]any{"kind": "lg", "host": h.host, "at": time.Now().Add(-ago).Unix(), "apps": []map[string]string{{"id": id, "name": "YouTube"}, {"id": "PRIVATE", "name": "PRIVATE"}}})
 		must(t, err)
-		must(t, os.MkdirAll(h.Path("state", "beam", "apps"), 0700))
-		h.File("state/beam/apps/living.json", string(data), 0600)
+		must(t, os.MkdirAll(h.Path("state", "rimokon", "apps"), 0700))
+		h.File("state/rimokon/apps/living.json", string(data), 0600)
 	}
 	before := h.state().Registrations
 	saved("youtube.leanback.v4", time.Second)

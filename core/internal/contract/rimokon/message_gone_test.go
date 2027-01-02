@@ -42,7 +42,7 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 			p := h.Start("message", "--for", "1m", "Dinner")
 			waitScreen(t, h, p, "Showing message")
 			must(t, tv.Close())
-			if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+			if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
 				t.Errorf("--clear: %+v", r)
 			}
 			if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, unsure) {
@@ -51,7 +51,7 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 			if files, _ := filepath.Glob(h.Path("run/cast/message-*")); len(files) != 0 {
 				t.Errorf("left behind: %v", files)
 			}
-			h.Beam("message", "--clear").Want(0, "", "")
+			h.Rimokon("message", "--clear").Want(0, "", "")
 		})
 	}
 }
@@ -67,7 +67,7 @@ func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
 	if state := tv.State().State; state != "PLAYING" {
 		t.Errorf("it isn't on: %s", state)
 	}
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
 		t.Errorf("%+v", r)
 	}
@@ -82,7 +82,7 @@ func TestMessageOnATVThatNamesNothing(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
 	messageRenderer(t, h)
 	tv.Names(func(string) string { return "" })
-	if r := h.Beam("message", "--for", "5s", "Dinner"); r.Code != 1 || !strings.HasPrefix(r.Out, "Showing message") || !strings.HasSuffix(r.Err, unsure) {
+	if r := h.Rimokon("message", "--for", "5s", "Dinner"); r.Code != 1 || !strings.HasPrefix(r.Out, "Showing message") || !strings.HasSuffix(r.Err, unsure) {
 		t.Errorf("%+v", r)
 	}
 	if st := tv.State(); st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
@@ -98,7 +98,7 @@ func TestMessageThatATVDoesntEnd(t *testing.T) {
 	waitScreen(t, h, p, "Showing message")
 	tv.IgnoreStop(true)
 	const says = ": couldn't stop the message on the TV. End it with the TV's remote\n"
-	if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+	if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
 		t.Errorf("--clear: %+v", r)
 	}
 	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
@@ -118,7 +118,7 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 	p := h.Start("message", "--for", "1m", "Dinner")
 	waitScreen(t, h, p, "Showing message")
 	for _, tv := range []string{"den", "kitchen"} {
-		r := h.Beam("-t", tv, "message", "Supper")
+		r := h.Rimokon("-t", tv, "message", "Supper")
 		if r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, "a message is already on the den TV. To end it: rimokon -t den message --clear\n") {
 			t.Errorf("%s: %+v", tv, r)
 		}
@@ -137,8 +137,8 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 func showsHere(t *testing.T, h *contract.Home, tv caster.MessageTarget) (end context.CancelFunc, ended chan error) {
 	t.Helper()
 	for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"),
-		"XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1",
-		"DLNA_PORT": "0", "NO_PROXY": tv.Host, "no_proxy": tv.Host} {
+		"XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "RIMOKON_NO_DISCOVERY": "1",
+		"RIMOKON_DLNA_PORT": "0", "NO_PROXY": tv.Host, "no_proxy": tv.Host} {
 		t.Setenv(key, value)
 	}
 	file := h.Path("dinner.mp4")
@@ -190,7 +190,7 @@ func TestMessageOnATVThatGoesSilentAtItsEnd(t *testing.T) {
 	}})
 	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
 	ending.Store(true)
-	if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+unsure) {
+	if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+unsure) {
 		t.Errorf("--clear: %+v", r)
 	}
 	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
@@ -208,7 +208,7 @@ func TestMessageThatACastDeviceDoesntTake(t *testing.T) {
 		h, tv := castMessageHome(t, "chromecast")
 		messageRenderer(t, h)
 		tv.Set(map[string]any{"refuse_load": true})
-		if r := h.Beam("message", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
+		if r := h.Rimokon("message", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
 			t.Errorf("%+v", r)
 		}
 	})
@@ -257,7 +257,7 @@ func TestMessageClearWaitsForASilentCastDevice(t *testing.T) {
 	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Cast: true})
 	h.Within(20*time.Second, "the message", func() bool { return seen(tv).Media.State == "PLAYING" })
 	tv.Set(map[string]any{"silent": true})
-	if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+	if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
 		t.Errorf("--clear: %+v", r)
 	}
 	if err := <-ended; err == nil || err.Error()+"\n" != unsure {

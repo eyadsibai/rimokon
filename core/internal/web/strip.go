@@ -10,7 +10,7 @@ import (
 
 // The caller holds b.mu. The caster currently reports its global queue without
 // a destination or per-film identity. Keep its own card and commands separate.
-func (b *Beam) bindStrip(state, tv object, seq uint64) {
+func (b *Rimokon) bindStrip(state, tv object, seq uint64) {
 	previous := b.strip
 	value, ok := state["contextual"]
 	b.strip = remotecontrol.Strip{}
@@ -58,7 +58,7 @@ func (b *Beam) bindStrip(state, tv object, seq uint64) {
 
 // beginChange brackets a possible change of TV or source. An answer from
 // before, or during, that change can no longer populate the status cache.
-func (b *Beam) beginChange() func() {
+func (b *Rimokon) beginChange() func() {
 	b.mu.Lock()
 	b.changing++
 	b.invalidate()
@@ -71,7 +71,7 @@ func (b *Beam) beginChange() func() {
 	}
 }
 
-func (b *Beam) invalidate() {
+func (b *Rimokon) invalidate() {
 	b.last = nil
 	b.request++
 	b.strip = remotecontrol.Strip{}
@@ -81,7 +81,7 @@ func (b *Beam) invalidate() {
 // destination pins the command to the exact name that supplied this control.
 // Recheck after waiting in the press queue, including when another phone has
 // changed the active room in the meantime.
-func (b *Beam) destination(body object, action remotecontrol.Action) (remotecontrol.Strip, error) {
+func (b *Rimokon) destination(body object, action remotecontrol.Action) (remotecontrol.Strip, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	s := b.strip
@@ -94,7 +94,7 @@ func (b *Beam) destination(body object, action remotecontrol.Action) (remotecont
 	return s, nil
 }
 
-func (b *Beam) inputs(body object) (answer, error) {
+func (b *Rimokon) inputs(body object) (answer, error) {
 	s, err := b.destination(body, remotecontrol.Inputs)
 	if err != nil || s.Route != "tv" {
 		return answer{}, badRequest("the TV input changed; try again")
@@ -122,7 +122,7 @@ func (b *Beam) inputs(body object) (answer, error) {
 
 // group says who plays along with the speaker that's shown, after another one joined it or left, or after it
 // left itself.
-func (b *Beam) group(body object) (answer, error) {
+func (b *Rimokon) group(body object) (answer, error) {
 	s, err := b.destination(body, remotecontrol.Group)
 	if err != nil || s.Route != "speaker" {
 		return answer{}, badRequest("the speaker changed; try again")
@@ -145,11 +145,11 @@ func (b *Beam) group(body object) (answer, error) {
 	}
 	if change != nil {
 		defer b.forgetStatus() // the speaker may play something else now
-		if ok, out := b.beam(usual, "", change...); !ok {
+		if ok, out := b.rimokon(usual, "", change...); !ok {
 			return answer{msg: out}, nil
 		}
 	}
-	ok, out := b.beam(usual, "", "-s", this, "speaker", "group", "--json")
+	ok, out := b.rimokon(usual, "", "-s", this, "speaker", "group", "--json")
 	if !ok {
 		return answer{msg: out}, nil
 	}

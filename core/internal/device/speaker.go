@@ -11,11 +11,11 @@ import (
 )
 
 // A speaker isn't a TV: it has a volume and a mute, and says what it plays, and that's all
-// beam asks of it. So it has its own small interface and registry, beside the TV's Driver
+// rimokon asks of it. So it has its own small interface and registry, beside the TV's Driver
 // and Session.
 
-// SpeakerConfig is a speaker as it's set up in Beam's settings: BEAM_SPEAKER_<name>="<kind>
-// <host> k=v ..." (or the old BEAM_SONOS_<name>=<host>), or one given by address with -s
+// SpeakerConfig is a speaker as it's set up in Rimokon's settings: RIMOKON_SPEAKER_<name>="<kind>
+// <host> k=v ..." (or the old RIMOKON_SONOS_<name>=<host>), or one given by address with -s
 // (Name "" then).
 type SpeakerConfig struct {
 	Name, Kind, Host string
@@ -52,7 +52,7 @@ type SpeakerAudioOutput interface {
 //
 // Errors are *Error values whose Msg is the whole sentence to tell the user, in the kind's
 // words. That sentence may quote the speaker (a refusal's text, a
-// reply that isn't what was asked), so it goes to stderr only: beam's log gets Beam's own
+// reply that isn't what was asked), so it goes to stderr only: rimokon's log gets Rimokon's own
 // words for what kind of failure it was, from the Error's Kind:
 //
 //   - ErrNoAnswer: no reply (nothing at the address, no answer in time, a reply that
@@ -87,14 +87,14 @@ type SpeakerStatus struct {
 // SpeakerAnswered says which parts of a SpeakerStatus the speaker answered.
 type SpeakerAnswered struct{ Volume, Mute, Playback bool }
 
-// SpeakerReader is a Speaker whose mute and what plays can each be asked alone, as beam
+// SpeakerReader is a Speaker whose mute and what plays can each be asked alone, as rimokon
 // sonos and beam-core speaker do.
 type SpeakerReader interface {
 	Muted(ctx context.Context) (bool, error)
 	Playback(ctx context.Context) (string, error) // "" when it won't say
 }
 
-// SonosCommander is a Speaker with beam sonos's own commands: what SpeakerReader reads, and
+// SonosCommander is a Speaker with rimokon sonos's own commands: what SpeakerReader reads, and
 // a relative volume (signed points).
 type SonosCommander interface {
 	SpeakerReader

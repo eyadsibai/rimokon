@@ -42,7 +42,7 @@ func init() {
 // appID is what webOS takes for an app's ID, in the store's and in its own.
 var appID = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
-// Driver is an LG webOS TV, as set up (or, with none set up, the one LGTV_HOST or mDNS
+// Driver is an LG webOS TV, as set up (or, with none set up, the one RIMOKON_LG_HOST or mDNS
 // finds).
 type Driver struct {
 	conf tvConf
@@ -53,7 +53,7 @@ type Driver struct {
 }
 
 // New is the driver for an LG TV as set up. A Config of another kind (or none) is an LG
-// TV that isn't set up: LGTV_HOST or mDNS finds it.
+// TV that isn't set up: RIMOKON_LG_HOST or mDNS finds it.
 func New(c device.Config) device.Driver {
 	port := "3001"
 	if demo := demomode.Active(); demo != nil {
@@ -173,11 +173,11 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	}
 }
 
-// Host is the TV's address as a connection finds it (beam tv host): LGTV_HOST, else the
+// Host is the TV's address as a connection finds it (rimokon tv host): RIMOKON_LG_HOST, else the
 // configured one if it answers, or where the TV is found (find).
 func (d *Driver) Host(ctx context.Context) (string, error) { return d.conf.findHost() }
 
-// Off says the TV set up (or LGTV_HOST) doesn't take a connection on its port (the one
+// Off says the TV set up (or RIMOKON_LG_HOST) doesn't take a connection on its port (the one
 // Connect uses) within 0.7 s.
 func (d *Driver) Off(ctx context.Context) bool { return d.conf.off(d.port) }
 
@@ -311,7 +311,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	return st, nil
 }
 
-// Screen turns the panel off, the sound playing on, or back on (beam tv screen off|on).
+// Screen turns the panel off, the sound playing on, or back on (rimokon tv screen off|on).
 func (s *session) Screen(ctx context.Context, on bool) error { return typed(setScreen(s.tv, on)) }
 
 // Power turns the TV off, or on: a TV that answers is on already, but its screen may be
@@ -416,7 +416,7 @@ var muteConfirm, lockWait = 3 * time.Second, 10 * time.Second
 // and an unmute straight after it could land in the wrong order and leave it muted
 // (#132). So Mute sends it once accepted (a second accepted ask could land after the next command) and
 // reads the state back, each read up to a second, until the TV reports the change or
-// muteConfirm is up; and takes turns with other beam processes (lg-<host>.lock), where
+// muteConfirm is up; and takes turns with other rimokon processes (lg-<host>.lock), where
 // the last one asked wins: one that finds a later request
 // (lg-<host>.want) when its turn comes leaves the TV to it.
 func (s *session) Mute(ctx context.Context, on bool) error {
@@ -504,7 +504,7 @@ func (s *session) mute(ctx context.Context, on bool, want string, n int64, prote
 		return orderingErr // a known later request speaks for both
 	}
 	// Refused after a wake, and replaced while it waited to retry, it wasn't taken:
-	// device.ErrSuperseded, which beam says and exits 1 for
+	// device.ErrSuperseded, which rimokon says and exits 1 for
 	err = s.audioWrite(ctx, "ssap://audio/setMute", map[string]any{"mute": on}, superseded)
 	if orderingErr != nil {
 		return orderingErr
@@ -644,7 +644,7 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 }
 
 // Quit closes an app (over DIAL when the TV won't let SSAP close what DIAL launched:
-// closeApp). Going back to what was on before it is beam close's (the previous store),
+// closeApp). Going back to what was on before it is rimokon close's (the previous store),
 // not the TV's.
 func (s *session) Quit(ctx context.Context, app device.App) error {
 	return typed(closeApp(s.tv, app.ID))
@@ -668,7 +668,7 @@ func (s *session) Foreground(ctx context.Context) (device.App, error) {
 }
 
 // Recall forgets and returns what was on screen before app was opened with Launch, for
-// beam close to go back to: "" when nothing was noted, the note is over 12 hours old, or
+// rimokon close to go back to: "" when nothing was noted, the note is over 12 hours old, or
 // it was the Home screen (where webOS goes by itself).
 func (s *session) Recall(app device.App) string {
 	if prev := takePrevious(s.tv.conf, app.ID); prev != homeApp {
@@ -677,7 +677,7 @@ func (s *session) Recall(app device.App) string {
 	return ""
 }
 
-// Reopen opens an app or input again, noting nothing (beam close going back).
+// Reopen opens an app or input again, noting nothing (rimokon close going back).
 func (s *session) Reopen(ctx context.Context, id string) error {
 	_, err := s.call("ssap://system.launcher/launch", map[string]any{"id": id})
 	return err
@@ -830,7 +830,7 @@ func (s *session) Shot(ctx context.Context) (*image.Shot, error) {
 	return shot, typed(err)
 }
 
-// Pipe is beam pipe on this connection (pipe.go): the bar's live connection.
+// Pipe is rimokon pipe on this connection (pipe.go): the bar's live connection.
 func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) error {
 	return typed(runPipe(ctx, s.tv, in, out, false))
 }
@@ -848,7 +848,7 @@ func (s *session) PipeWithWakeOnOpen(ctx context.Context, in <-chan keypress.Lin
 	return typed(runPipe(ctx, s.tv, in, out, true))
 }
 
-// Remote is beam remote on this connection (remote.go): the remote in a terminal.
+// Remote is rimokon remote on this connection (remote.go): the remote in a terminal.
 func (s *session) Remote(ctx context.Context, term *os.File, out io.Writer) error {
 	return typed(runRemote(ctx, s.tv, term, out))
 }

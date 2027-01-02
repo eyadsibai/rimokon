@@ -37,7 +37,7 @@ func houseHome(t *testing.T) *home {
 
 func TestHouse_EveryKindAsJSON(t *testing.T) {
 	h := houseHome(t)
-	r := h.beam(house, "discover", "--json")
+	r := h.rimokon(house, "discover", "--json")
 	want(t, decode(t, r.Out), houseFound)
 	// ... and as jq lays it out, two spaces a level, its text as it is
 	r.Want(0, asJQ(t, houseFound), searching)
@@ -66,7 +66,7 @@ func TestHouse_EveryKindAsJSON(t *testing.T) {
 
 func TestHouse_EveryKindAsText(t *testing.T) {
 	h := houseHome(t)
-	r := h.beam(house, "discover")
+	r := h.rimokon(house, "discover")
 	// For people: the spaces `column` may leave at a line's end aren't part of it
 	var out strings.Builder
 	for line := range strings.Lines(r.Out) {

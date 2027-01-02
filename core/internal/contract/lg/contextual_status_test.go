@@ -21,7 +21,7 @@ func TestContextualStatusUsesSelectedSource(t *testing.T) {
 		{"com.example.hdmi2", remotecontrol.Basic, ""},
 	} {
 		h.sim.Set(to{"app": tc.app})
-		r := h.Beam("status", "--json", "--remote-controls")
+		r := h.Rimokon("status", "--json", "--remote-controls")
 		var got struct{ Contextual remotecontrol.Strip }
 		if r.Code != 0 || r.Err != "" || json.Unmarshal([]byte(r.Out), &got) != nil || got.Contextual.Mode != tc.mode {
 			t.Fatalf("source %s contextual status: exit %d stderr %q, strip %+v", tc.app, r.Code, r.Err, got.Contextual)
@@ -34,7 +34,7 @@ func TestContextualStatusUsesSelectedSource(t *testing.T) {
 
 func TestContextualInputListAndExactSelection(t *testing.T) {
 	h := newTV(t)
-	r := h.Beam("tv", "input", "--json")
+	r := h.Rimokon("tv", "input", "--json")
 	var list []struct {
 		ID, Label string
 		Connected bool
@@ -42,8 +42,8 @@ func TestContextualInputListAndExactSelection(t *testing.T) {
 	if r.Code != 0 || r.Err != "" || json.Unmarshal([]byte(r.Out), &list) != nil || len(list) != 4 || list[0].ID != "HDMI_1" || list[0].Label != "Game Console" || !list[0].Connected {
 		t.Fatalf("input inventory: exit %d stderr %q, list %+v", r.Code, r.Err, list)
 	}
-	h.Beam("tv", "input", "--exact", "HDMI_2").Want(0, "switched to HDMI_2 (PC)\n", "")
-	if r := h.Beam("tv", "input", "--exact", "PC"); r.Code == 0 {
+	h.Rimokon("tv", "input", "--exact", "HDMI_2").Want(0, "switched to HDMI_2 (PC)\n", "")
+	if r := h.Rimokon("tv", "input", "--exact", "PC"); r.Code == 0 {
 		t.Fatal("exact input accepted a display label")
 	}
 }

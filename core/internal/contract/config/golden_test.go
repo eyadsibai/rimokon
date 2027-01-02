@@ -135,14 +135,14 @@ func show(o outcome) string {
 }
 
 const (
-	configFile  = "config/beam/config.toml"
-	learnedFile = "state/beam/learned"
+	configFile  = "config/rimokon/config.toml"
+	learnedFile = "state/rimokon/learned"
 )
 
 // settle writes the config, and the learned file (none when nil).
 func settle(t *testing.T, h *contract.Home, config string, learned *string) {
 	t.Helper()
-	for _, dir := range []string{"config/beam", "state/beam"} {
+	for _, dir := range []string{"config/rimokon", "state/rimokon"} {
 		if err := os.MkdirAll(h.Path(dir), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -156,10 +156,10 @@ func settle(t *testing.T, h *contract.Home, config string, learned *string) {
 	}
 }
 
-// run is beam <args> in h, and what it left.
+// run is rimokon <args> in h, and what it left.
 func run(t *testing.T, h *contract.Home, args ...string) outcome {
 	t.Helper()
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	dirs := []string{h.Dir}
 	if real, err := filepath.EvalSymlinks(h.Dir); err == nil && real != h.Dir {
 		dirs = append([]string{real}, dirs...)

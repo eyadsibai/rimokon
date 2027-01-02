@@ -352,7 +352,7 @@ func TestSamsungTV_ANewOne(t *testing.T) {
 func TestSamsungTV_OneThatRefuses(t *testing.T) {
 	h := newHome(t)
 	r := h.setup([]contract.Device{tv("samsung", samsungIP, "deny")}, nil)
-	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nbeam: pairing didn't finish; run rimokon setup again\n") {
+	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nrimokon: pairing didn't finish; run rimokon setup again\n") {
 		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	if h.hasConfig() || h.exists(token) {

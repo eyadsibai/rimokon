@@ -2,7 +2,7 @@ package atvremote
 
 // The messages the simulator sends and reads, from polo.proto (pairing) and
 // remotemessage.proto (the remote), as androidtvremote2 0.3.3 ships them. Only the fields a
-// TV and Beam use are here.
+// TV and Rimokon use are here.
 
 // Pairing: OuterMessage and what it carries (polo.proto, proto2).
 const (

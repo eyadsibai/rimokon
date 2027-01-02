@@ -30,7 +30,7 @@ func TestAKnownKeyDoesntLockTheSettings(t *testing.T) {
 	sandbox(t, fmt.Sprintf("[tv.living]\nkind = 'lg'\nhost = '%s'\n[tv.bed]\nkind = 'samsung'\nhost = '%s'\n", lg.Host(), samsung.Host()))
 	for _, tv := range []string{"living", "bed"} {
 		for _, args := range [][]string{{"tv", "pair"}, {"key", "UP"}} { // (the first ones may learn its address)
-			if code, _, errs, _ := runBeam(t, append([]string{"-t", tv}, args...)...); code != 0 {
+			if code, _, errs, _ := runRimokon(t, append([]string{"-t", tv}, args...)...); code != 0 {
 				t.Fatalf("%s, %v: %s", tv, args, errs)
 			}
 		}
@@ -47,7 +47,7 @@ func TestAKnownKeyDoesntLockTheSettings(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		if code, _, errs, _ := runBeam(t, "-t", tv, "key", "DOWN"); code != 0 {
+		if code, _, errs, _ := runRimokon(t, "-t", tv, "key", "DOWN"); code != 0 {
 			t.Fatalf("%s: %s", tv, errs)
 		}
 		if _, err := os.Stat(lock); !errors.Is(err, fs.ErrNotExist) {

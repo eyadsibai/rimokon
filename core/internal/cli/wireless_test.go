@@ -35,7 +35,7 @@ func TestTheScreensDiscoveryGuard(t *testing.T) {
 	var seen string
 	var called bool
 	kind := screenTestDriver("pretend-screen-guard", func(device.Config) device.Driver {
-		called, seen = true, os.Getenv("BEAM_NO_DISCOVERY")
+		called, seen = true, os.Getenv("RIMOKON_NO_DISCOVERY")
 		return debugged{}
 	})
 	for _, c := range []struct {
@@ -54,9 +54,9 @@ func TestTheScreensDiscoveryGuard(t *testing.T) {
 				text += "[discovery]\ndisabled = " + strconv.FormatBool(c.saved == "1") + "\n"
 			}
 			sandbox(t, text)
-			t.Setenv("BEAM_NO_DISCOVERY", c.env)
+			t.Setenv("RIMOKON_NO_DISCOVERY", c.env)
 			if c.unset {
-				if err := os.Unsetenv("BEAM_NO_DISCOVERY"); err != nil {
+				if err := os.Unsetenv("RIMOKON_NO_DISCOVERY"); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -64,12 +64,12 @@ func TestTheScreensDiscoveryGuard(t *testing.T) {
 			// desktop program. Only the constructor records its environment.
 			called, seen = false, ""
 			var out, errs bytes.Buffer
-			b := &beam{stdout: &out, stderr: &errs}
+			b := &rimokon{stdout: &out, stderr: &errs}
 			if code := b.run(context.Background(), []string{"screen", "dance"}); code != 2 || !strings.Contains(errs.String(), "unknown command 'dance'") || out.Len() != 0 {
 				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errs.String())
 			}
 			if !called || seen != c.want {
-				t.Errorf("driver created: %v, BEAM_NO_DISCOVERY=%q, want %q", called, seen, c.want)
+				t.Errorf("driver created: %v, RIMOKON_NO_DISCOVERY=%q, want %q", called, seen, c.want)
 			}
 		})
 	}
@@ -101,7 +101,7 @@ func TestTheScreenStopsWaitingForAnLGTV(t *testing.T) {
 	}
 }
 
-// debugged is an Android TV's driver as beam screen uses it, with network debugging set up.
+// debugged is an Android TV's driver as rimokon screen uses it, with network debugging set up.
 type debugged struct {
 	device.Driver
 	open  func(ctx context.Context) (noAdb, err error)

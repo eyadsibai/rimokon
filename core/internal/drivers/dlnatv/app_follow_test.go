@@ -38,8 +38,8 @@ func newPlayed(t *testing.T) *played {
 func simulated(t *testing.T) *dlna.Sim {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("DLNA_PORT", "0")
-	t.Setenv("CAST_HOST", "")
+	t.Setenv("RIMOKON_DLNA_PORT", "0")
+	t.Setenv("RIMOKON_CAST_HOST", "")
 	tv, err := dlna.Start(dlna.Options{})
 	if err != nil {
 		t.Fatal(err)

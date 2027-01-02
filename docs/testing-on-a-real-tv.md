@@ -40,7 +40,7 @@ RIMOKON_E2E_GENERIC=1 "$HOME/rimokon-e2e-real" --dry-run-real-config
 Then the real run, with the TV on:
 
 ```sh
-RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_BEAM="$RIMOKON" \
+RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_BIN="$RIMOKON" \
 "$HOME/rimokon-e2e-real"
 ```
 
@@ -66,7 +66,7 @@ The full run, everything allowed:
 ```sh
 RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_WOL=1 \
 RIMOKON_E2E_SCREENSHOT=1 RIMOKON_E2E_PUBLIC_YOUTUBE=1 RIMOKON_E2E_4K=1 RIMOKON_E2E_DEVMODE=1 \
-RIMOKON_E2E_BEAM="$RIMOKON" \
+RIMOKON_E2E_BIN="$RIMOKON" \
 "$HOME/rimokon-e2e-real"
 ```
 
@@ -79,7 +79,7 @@ For what v0.14.0 still needs from a real LG, seven more run only when you name t
 ```sh
 RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_SCREENSHOT=1 RIMOKON_E2E_SHOTS="$HOME/rimokon-shots" \
 RIMOKON_E2E_RUN='^(message_full_screen|message_over_a_film|present_pages|cast_sound_only|whose_video|status_after_resume|activity_plan_and_start)$' \
-RIMOKON_E2E_BEAM="$RIMOKON" \
+RIMOKON_E2E_BIN="$RIMOKON" \
 "$HOME/rimokon-e2e-real" 2>&1 | tee "$HOME/rimokon-e2e.log"
 ```
 

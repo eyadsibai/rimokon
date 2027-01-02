@@ -14,7 +14,7 @@ import (
 
 func TestAlertOwnExpiryAndCancel(t *testing.T) {
 	h := newTV(t)
-	h.Beam("alert", "First alert").Want(0, "", "")
+	h.Rimokon("alert", "First alert").Want(0, "", "")
 	first := h.state().Alerts
 	if len(first) != 1 || first[0].Message != "First alert" || first[0].Button != "OK" {
 		t.Fatalf("first alert: %+v", first)
@@ -61,7 +61,7 @@ func TestAlertRefusesBeforeAnyDeviceMutation(t *testing.T) {
 		{"alert", "hello", "--stdin"},
 		{"alert", strings.Repeat("界", 161)}, {"alert", "--title", "Kitchen", "hello"}, // the TV shows no title
 	} {
-		if r := h.input("private\n").Beam(args...); r.Code == 0 {
+		if r := h.input("private\n").Rimokon(args...); r.Code == 0 {
 			t.Errorf("invalid alert accepted: %v", args)
 		}
 	}
@@ -69,14 +69,14 @@ func TestAlertRefusesBeforeAnyDeviceMutation(t *testing.T) {
 		t.Fatal("invalid alerts contacted TV")
 	}
 	h.sim.Set(to{"power": "Screen Off"})
-	h.Beam("alert", "hello").Want(3, "", notifyDark)
+	h.Rimokon("alert", "hello").Want(3, "", notifyDark)
 	if got := h.state(); got.Power != "Screen Off" || len(got.Alerts) != 0 {
 		t.Fatal("alert woke the screen")
 	}
 	h.sim.Set(to{"power": "Active"})
 	before = h.state()
 	must(t, os.Remove(h.Path(key)))
-	h.Beam("alert", "hello").Want(1, "", notifyPair)
+	h.Rimokon("alert", "hello").Want(1, "", notifyPair)
 	if got := h.state(); got.Registrations != before.Registrations || got.Prompts != before.Prompts || len(got.Alerts) != 0 {
 		t.Fatal("alert paired or connected without a saved key")
 	}
@@ -86,15 +86,15 @@ func TestAlertPrivateRefusalAndOtherTVs(t *testing.T) {
 	h := newTV(t)
 	msg := "Synthetic private alert"
 	h.sim.Set(to{"errors": to{"ssap://system.notifications/createAlert": "rejected " + msg}})
-	r := h.input(msg+"\n").with("BEAM_DEBUG=1", "LGTV_DEBUG=1").Beam("-t", "living", "alert", "--stdin")
-	r.Want(1, "", "beam: alert failed: the TV refused the alert\n")
-	if strings.Contains(r.Out+r.Err+h.read("state/beam/beam.log"), msg) {
+	r := h.input(msg+"\n").with("RIMOKON_DEBUG=1", "RIMOKON_LG_DEBUG=1").Rimokon("-t", "living", "alert", "--stdin")
+	r.Want(1, "", "rimokon: alert failed: the TV refused the alert\n")
+	if strings.Contains(r.Out+r.Err+h.read("state/rimokon/rimokon.log"), msg) {
 		t.Error("alert text escaped")
 	}
 	h.sim.Set(to{"errors": to{}})
 	before := h.state()
 	h.tvs("box", tvSettings("box", "androidtv", h.host))
-	h.Beam("alert", "hello").Want(2, "", "beam: the box (androidtv) can't show an alert; that works on an LG only\n")
+	h.Rimokon("alert", "hello").Want(2, "", "rimokon: the box (androidtv) can't show an alert; that works on an LG only\n")
 	if h.state().Registrations != before.Registrations {
 		t.Fatal("unsupported alert contacted a TV")
 	}
@@ -102,13 +102,13 @@ func TestAlertPrivateRefusalAndOtherTVs(t *testing.T) {
 
 func TestAlertCloseRefusalLeavesOtherAlert(t *testing.T) {
 	h := newTV(t)
-	h.Beam("alert", "existing alert").Want(0, "", "")
+	h.Rimokon("alert", "existing alert").Want(0, "", "")
 	if len(h.state().Alerts) != 1 {
 		t.Fatal("existing alert was not opened")
 	}
 	first := h.state().Alerts[0].ID
 	h.sim.Set(to{"errors": to{"ssap://system.notifications/closeAlert": "401 refused private text"}})
-	r := h.Beam("alert", "--for", "10ms", "private text")
+	r := h.Rimokon("alert", "--for", "10ms", "private text")
 	if r.Code != 1 || !strings.Contains(r.Err, "may still be open") || strings.Contains(r.Err, "private text") {
 		t.Errorf("close refusal: %d %q", r.Code, r.Err)
 	}
@@ -123,17 +123,17 @@ func TestAlertExactTargetAndHelp(t *testing.T) {
 	for _, args := range [][]string{
 		{"-t", "bed", "alert", "hello"}, {"bed", "alert", "hello"}, {"-t", "missing", "alert", "hello"},
 	} {
-		if r := h.Beam(args...); r.Code != 2 {
+		if r := h.Rimokon(args...); r.Code != 2 {
 			t.Errorf("inexact target: %d %q", r.Code, r.Err)
 		}
 	}
 	other := stateOf(t, h.sim2)
-	h.with("LGTV_HOST="+h.host).Beam("-t", "bedroom", "alert", msg).Want(1, "", "beam: LGTV_HOST points at a different TV; no notification sent\n")
+	h.with("RIMOKON_LG_HOST="+h.host).Rimokon("-t", "bedroom", "alert", msg).Want(1, "", "rimokon: RIMOKON_LG_HOST points at a different TV; no notification sent\n")
 	if stateOf(t, h.sim2).Registrations != other.Registrations || len(h.state().Alerts) != 0 {
 		t.Fatal("an inexact or overridden alert contacted a TV")
 	}
 	for _, args := range [][]string{{"alert", "--help"}, {"help", "alert"}, {"tv", "alert", "--help"}, {"bedroom", "alert", "--help"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		for _, part := range []string{"--for", "--stdin", "small window", "low on the screen", "OK button"} {
 			if r.Code != 0 || !strings.Contains(r.Out, part) {
 				t.Errorf("help %v has no %q: %d %q %q", args, part, r.Code, r.Out, r.Err)
@@ -143,7 +143,7 @@ func TestAlertExactTargetAndHelp(t *testing.T) {
 			t.Errorf("help %v offers a title: %q", args, r.Out)
 		}
 	}
-	h.with("LC_ALL=ar_SA.UTF-8").input("--stdin\n").Beam("-t", "bedroom", "alert", "--stdin").Want(0, "", "")
+	h.with("LC_ALL=ar_SA.UTF-8").input("--stdin\n").Rimokon("-t", "bedroom", "alert", "--stdin").Want(0, "", "")
 	if got := stateOf(t, h.sim2).Alerts; len(got) != 1 || got[0].Message != "--stdin" || got[0].Button != "موافق" {
 		t.Errorf("exact target or locale: %+v", got)
 	}
@@ -159,7 +159,7 @@ func TestAlertDoesNotMigrateAnOverrideKey(t *testing.T) {
 	h.File(old, saved, 0600)
 	must(t, os.Remove(h.Path(key)))
 	before := h.state()
-	h.Beam("alert", "hello").Want(0, "", "")
+	h.Rimokon("alert", "hello").Want(0, "", "")
 	if _, err := os.Stat(h.Path(key)); !os.IsNotExist(err) {
 		t.Error("alert wrote a named key")
 	}
@@ -174,12 +174,12 @@ func TestAlertDoesNotMigrateAnOverrideKey(t *testing.T) {
 func TestAlertPrivateSuccessAndLostConnection(t *testing.T) {
 	h := newTV(t)
 	msg := "Private message"
-	r := h.input(msg+"\n").with("BEAM_DEBUG=1", "LGTV_DEBUG=1").Beam("-t", "living", "alert", "--stdin")
+	r := h.input(msg+"\n").with("RIMOKON_DEBUG=1", "RIMOKON_LG_DEBUG=1").Rimokon("-t", "living", "alert", "--stdin")
 	r.Want(0, "", "")
 	if len(h.state().Alerts) != 1 {
 		t.Fatal("alert was not created")
 	}
-	if strings.Contains(r.Out+r.Err+h.read("state/beam/beam.log"), msg) {
+	if strings.Contains(r.Out+r.Err+h.read("state/rimokon/rimokon.log"), msg) {
 		t.Error("alert text escaped a successful invocation")
 	}
 	p := h.start("alert", "--for", "1m", "Timed")
@@ -203,11 +203,11 @@ func TestAlertEmptyOrConflictingSelectorCannotUseDefault(t *testing.T) {
 		{"-t", "=", "alert", "hello"}, {"-t", "", "alert", "hello"},
 		{"--tv=", "alert", "hello"}, {"-t", "living", "bedroom", "alert", "hello"},
 	} {
-		if r := h.Beam(args...); r.Code != 2 {
+		if r := h.Rimokon(args...); r.Code != 2 {
 			t.Errorf("inexact or conflicting selector %v: %d %q", args, r.Code, r.Err)
 		}
 	}
-	if r := h.with("BEAM_TV==").Beam("alert", "hello"); r.Code != 2 {
+	if r := h.with("RIMOKON_TV==").Rimokon("alert", "hello"); r.Code != 2 {
 		t.Errorf("empty exact environment selector: %d %q", r.Code, r.Err)
 	}
 	if a, b := h.state(), stateOf(t, h.sim2); a.Registrations != one.Registrations || b.Registrations != two.Registrations ||
@@ -220,7 +220,7 @@ func TestAlertForgottenPairingDoesNotAcceptNewKey(t *testing.T) {
 	h := newTV(t)
 	saved := h.read(key)
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("alert", "hello").Want(1, "", notifyPair)
+	h.Rimokon("alert", "hello").Want(1, "", notifyPair)
 	if got := h.state(); got.Paired != 0 || len(got.Alerts) != 0 || h.read(key) != saved {
 		t.Fatal("alert paired anew or sent a message with a forgotten key")
 	}
@@ -231,9 +231,9 @@ func TestAlertUsesTheActualConfiguredRecordName(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n")
 	// The learned record's old-format words may include a name= field.
 	// That field must not change which saved pairing belongs to this TV.
-	h.File("state/beam/learned", "RIMOKON_TV_living='lg "+h.host+" name=other'\n", 0600)
+	h.File("state/rimokon/learned", "RIMOKON_TV_living='lg "+h.host+" name=other'\n", 0600)
 	saved := h.read(key)
-	h.Beam("-t", "living", "alert", "hello").Want(0, "", "")
+	h.Rimokon("-t", "living", "alert", "hello").Want(0, "", "")
 	if len(h.state().Alerts) != 1 || h.read(key) != saved {
 		t.Fatal("alert failed to use the configured TV's saved key")
 	}
@@ -249,7 +249,7 @@ func TestAlertLateHelpDoesNotContactTV(t *testing.T) {
 		{"alert", "--for", "30s", "hello", "-h"},
 		{"tv", "alert", "--for", "30s", "-h", "hello"},
 	} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 0 || !strings.Contains(r.Out, "--for") || r.Err != "" {
 			t.Errorf("late alert help: %d %q %q", r.Code, r.Out, r.Err)
 		}
@@ -257,7 +257,7 @@ func TestAlertLateHelpDoesNotContactTV(t *testing.T) {
 	if got := h.state(); got.Registrations != before.Registrations || len(got.Alerts) != 0 {
 		t.Fatal("asking for help contacted the TV")
 	}
-	h.Beam("alert", "--", "--help").Want(0, "", "")
+	h.Rimokon("alert", "--", "--help").Want(0, "", "")
 	if got := h.state(); len(got.Alerts) != 1 || got.Alerts[0].Message != "--help" {
 		t.Fatal("literal help text did not display")
 	}
@@ -267,12 +267,12 @@ func TestAlertLateHelpDoesNotContactTV(t *testing.T) {
 func TestAlertPreservesScenePrecedence(t *testing.T) {
 	h := newTV(t)
 	h.scene("living", "key HOME\n")
-	h.Beam("living", "alert", "Private example").Want(2, "",
-		"beam: the scene 'living' takes no words after its name; for the TV: rimokon -t living alert\n")
+	h.Rimokon("living", "alert", "Private example").Want(2, "",
+		"rimokon: the scene 'living' takes no words after its name; for the TV: rimokon -t living alert\n")
 	if got := h.state(); len(got.Alerts) != 0 || len(got.Keys) != 0 {
 		t.Fatalf("the mistake reached the TV: keys=%v alerts=%d", got.Keys, len(got.Alerts))
 	}
-	h.Beam("-t", "living", "alert", "Private example").Want(0, "", "")
+	h.Rimokon("-t", "living", "alert", "Private example").Want(0, "", "")
 	if got := h.state(); len(got.Alerts) != 1 || len(got.Keys) != 0 {
 		t.Fatal("explicit alert target ran a scene")
 	}
@@ -280,7 +280,7 @@ func TestAlertPreservesScenePrecedence(t *testing.T) {
 
 func TestTimedAlertDismissedByViewerIsSuccessful(t *testing.T) {
 	h := newTV(t)
-	h.Beam("alert", "Keep this alert").Want(0, "", "")
+	h.Rimokon("alert", "Keep this alert").Want(0, "", "")
 	first := h.state().Alerts
 	if len(first) != 1 {
 		t.Fatal("first alert did not appear")
@@ -302,7 +302,7 @@ func TestTimedAlertDismissedByViewerIsSuccessful(t *testing.T) {
 	if !reflect.DeepEqual(h.state().Alerts, first) || len(h.state().Keys) != 0 {
 		t.Fatal("timer touched the remaining alert or sent a key")
 	}
-	if strings.Contains(r.Out+r.Err+h.read("state/beam/beam.log"), msg) {
+	if strings.Contains(r.Out+r.Err+h.read("state/rimokon/rimokon.log"), msg) {
 		t.Fatal("timed alert text escaped")
 	}
 }

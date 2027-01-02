@@ -30,7 +30,7 @@ import (
 // saved with its Wi-Fi's address and hasn't started yet.
 var (
 	errNewMAC = device.Errorf(device.ErrRefused, newMAC+"If the TV changed between Wi-Fi and a cable, run rimokon setup to confirm it")
-	// at an address from SAMSUNGTV_HOST, which setup is never about
+	// at an address from RIMOKON_SAMSUNG_HOST, which setup is never about
 	errNewMACGiven = device.Errorf(device.ErrRefused, newMAC+"If it's the TV, run rimokon pair to pair with it again")
 	errDoesntSay   = device.Errorf(device.ErrNoAnswer, "something answers at the TV's address, but doesn't say which TV it is, "+
 		"so the pairing token wasn't sent. If the TV is starting, try again in a minute")

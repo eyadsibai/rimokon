@@ -1,5 +1,5 @@
-// Package apps is the apps Beam knows by name, and their IDs on each kind of TV; your
-// favourites among them (BEAM_APPS) and which of them a TV can open; and what to call the app
+// Package apps is the apps Rimokon knows by name, and their IDs on each kind of TV; your
+// favourites among them (RIMOKON_APPS) and which of them a TV can open; and what to call the app
 // on a TV's screen (favourites.go). A driver resolves an app the user names with Find and the
 // IDs its kind has (Samsung's known-ID fallback, say). It was tvapps.py's, in Python, first.
 package apps
@@ -57,7 +57,7 @@ func (a *App) IDs(kind string) []string {
 	return a.LG
 }
 
-// Catalog is every app Beam knows. Samsung IDs: the community list
+// Catalog is every app Rimokon knows. Samsung IDs: the community list
 // samsungtvws publishes (github.com/xchwarze/samsung-tv-ws-api, APPLICATIONS.md); Android
 // packages: each one's Google Play page; Fire TV packages: those that python-androidtv knows
 // (github.com/JeffLIrion/python-androidtv, constants.py).
@@ -116,7 +116,7 @@ func Norm(text string) string {
 }
 
 // Find is the app called name (its label or another name, any case or spacing), else
-// the one with name as one of its IDs; nil when Beam doesn't know it.
+// the one with name as one of its IDs; nil when Rimokon doesn't know it.
 func Find(name string) *App {
 	want := Norm(name)
 	if want == "" {

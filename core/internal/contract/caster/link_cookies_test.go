@@ -36,7 +36,7 @@ func TestMediaLinkCookieStaysInRelay(t *testing.T) {
 	}
 	queue, err := json.Marshal(saved)
 	must(t, err)
-	for _, output := range []string{string(state), string(queue), f.beamText(), strings.Join(f.conversions()[0], " ")} {
+	for _, output := range []string{string(state), string(queue), f.rimokonText(), strings.Join(f.conversions()[0], " ")} {
 		if strings.Contains(output, cookie) || strings.Contains(output, raw) {
 			t.Fatal("private cookies escaped into cast state, log or argv")
 		}

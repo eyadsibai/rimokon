@@ -225,7 +225,7 @@ func TestMacKnowsADroppedPress(t *testing.T) {
 		}
 		wants = append(wants, strings.ReplaceAll(fmt.Sprintf(`localized("%s", "%s")`, english, arabic), "%1", `\(speaker)`))
 	}
-	source := read(t, "macos", "Sources", "Beam", "Store.swift")
+	source := read(t, "macos", "Sources", "Rimokon", "Store.swift")
 	for _, want := range wants {
 		if !strings.Contains(source, want) {
 			t.Errorf("Store.swift has no %s", want)
@@ -236,7 +236,7 @@ func TestMacKnowsADroppedPress(t *testing.T) {
 // The app stops a program that doesn't end in time. Opening an app may wake the TV first (#270), so what does that,
 // or starts a cast, isn't stopped before the program itself gives up.
 func TestMacWaitsForAnAppToOpen(t *testing.T) {
-	limit := regexp.MustCompile(`static let longest: TimeInterval = ([0-9]+)\n`).FindStringSubmatch(read(t, "macos", "Sources", "Beam", "Shell.swift"))
+	limit := regexp.MustCompile(`static let longest: TimeInterval = ([0-9]+)\n`).FindStringSubmatch(read(t, "macos", "Sources", "Rimokon", "Shell.swift"))
 	if limit == nil {
 		t.Fatal("Shell.swift has no limit named longest")
 	}
@@ -252,7 +252,7 @@ func TestMacWaitsForAnAppToOpen(t *testing.T) {
 		"RemoteSession.swift": `Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: Shell.longest, input: link`,
 		"Caster.swift":        `Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: Shell.longest, input: input)`,
 	} {
-		if !strings.Contains(read(t, "macos", "Sources", "Beam", file), run) {
+		if !strings.Contains(read(t, "macos", "Sources", "Rimokon", file), run) {
 			t.Errorf("%s has no %s", file, run)
 		}
 	}

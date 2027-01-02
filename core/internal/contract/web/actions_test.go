@@ -20,12 +20,12 @@ func tvStatus(id, backend string) object {
 
 func (w *remote) tv(id, backend string) {
 	w.t.Helper()
-	w.answer(object{"beam status --json --remote-controls": tvStatus(id, backend)})
+	w.answer(object{"rimokon status --json --remote-controls": tvStatus(id, backend)})
 }
 
 func TestTheCommandEachRuns(t *testing.T) {
 	w := running(t)
-	w.answer(object{"beam status --json --remote-controls": plus(tvStatus("living", "samsung"), object{"tvs": []any{}, "scenes": []any{}}),
+	w.answer(object{"rimokon status --json --remote-controls": plus(tvStatus("living", "samsung"), object{"tvs": []any{}, "scenes": []any{}}),
 		"cast status --json": object{"state": "playing", "index": 0, "queue": []object{{"title": "One", "src": "/v/1"}, {"title": "Two", "src": "/v/2"}}}})
 	w.scene("movie")
 	w.statusWithApps()
@@ -35,29 +35,29 @@ func TestTheCommandEachRuns(t *testing.T) {
 		argv   string
 		in     string
 	}{
-		{"power", object{"on": true}, "beam tv on", ""},
-		{"power", object{"on": false}, "beam tv off", ""},
-		{"sleep", object{"cancel": true}, "beam tv off --cancel", ""},
+		{"power", object{"on": true}, "rimokon tv on", ""},
+		{"power", object{"on": false}, "rimokon tv off", ""},
+		{"sleep", object{"cancel": true}, "rimokon tv off --cancel", ""},
 
-		{"media", object{"cmd": "pause"}, "beam tv pause", ""},
-		{"volume", object{"step": "up"}, "beam vol up", ""},
-		{"volume", object{"mute": true}, "beam mute", ""},
-		{"volume", object{"mute": false}, "beam unmute", ""},
-		{"app", object{"app": "amazon"}, "beam tv app amazon", ""},
-		{"scene", object{"name": "movie"}, "beam movie", ""},
+		{"media", object{"cmd": "pause"}, "rimokon tv pause", ""},
+		{"volume", object{"step": "up"}, "rimokon vol up", ""},
+		{"volume", object{"mute": true}, "rimokon mute", ""},
+		{"volume", object{"mute": false}, "rimokon unmute", ""},
+		{"app", object{"app": "amazon"}, "rimokon tv app amazon", ""},
+		{"scene", object{"name": "movie"}, "rimokon movie", ""},
 		{"cast", object{"cmd": "next"}, "cast next", ""},
 		{"cast", object{"cmd": "resync"}, "cast resync", ""},
 		{"cast", object{"cmd": "back"}, "cast seek -10", ""},
 		{"cast", object{"cmd": "forward"}, "cast seek +10", ""},
 		{"cast", object{"cmd": "jump", "n": 2, "src": "/v/2"}, "cast jump 2", ""},
-		{"use", object{"tv": "bedroom"}, "beam use bedroom", ""},
+		{"use", object{"tv": "bedroom"}, "rimokon use bedroom", ""},
 
-		{"youtube", object{"id": "dQw4w9WgXcQ"}, "beam tv youtube --stdin", "dQw4w9WgXcQ\n"},
-		{"search", object{"q": "s3cret search"}, "beam tv ytsearch --stdin", "s3cret search\n"},
-		{"tvsearch", object{"q": "s3cret search"}, "beam youtube search --on-tv --stdin", "s3cret search\n"},
-		{"link", object{"url": "https://example.com/v?token=s3cret"}, "beam cast --stdin", "https://example.com/v?token=s3cret\n"},
-		{"link", object{"url": "https://example.com/s3cret", "all": true}, "beam cast --all --stdin", "https://example.com/s3cret\n"},
-		{"move", object{"from": "living", "to": "bedroom"}, "beam -t =living move =bedroom", ""},
+		{"youtube", object{"id": "dQw4w9WgXcQ"}, "rimokon tv youtube --stdin", "dQw4w9WgXcQ\n"},
+		{"search", object{"q": "s3cret search"}, "rimokon tv ytsearch --stdin", "s3cret search\n"},
+		{"tvsearch", object{"q": "s3cret search"}, "rimokon youtube search --on-tv --stdin", "s3cret search\n"},
+		{"link", object{"url": "https://example.com/v?token=s3cret"}, "rimokon cast --stdin", "https://example.com/v?token=s3cret\n"},
+		{"link", object{"url": "https://example.com/s3cret", "all": true}, "rimokon cast --all --stdin", "https://example.com/s3cret\n"},
+		{"move", object{"from": "living", "to": "bedroom"}, "rimokon -t =living move =bedroom", ""},
 	} {
 		t.Logf("case %d: %s", i+1, tc.action)
 		w.accepted(tc.action, tc.body)
@@ -75,11 +75,11 @@ func TestTheCommandsWithoutAPipe(t *testing.T) {
 		body     object
 		argv, in string
 	}{
-		{"key", object{"key": "ok"}, "beam tv key ENTER", ""},
-		{"key", object{"key": "back"}, "beam tv key BACK", ""},
-		{"key", object{"key": "mute"}, "beam tv key MUTE", ""},
-		{"type", object{"text": "s3cret ", "enter": true}, "beam tv type --enter --stdin", "s3cret \n"},
-		{"type", object{"text": "-x"}, "beam tv type --stdin", "-x\n"},
+		{"key", object{"key": "ok"}, "rimokon tv key ENTER", ""},
+		{"key", object{"key": "back"}, "rimokon tv key BACK", ""},
+		{"key", object{"key": "mute"}, "rimokon tv key MUTE", ""},
+		{"type", object{"text": "s3cret ", "enter": true}, "rimokon tv type --enter --stdin", "s3cret \n"},
+		{"type", object{"text": "-x"}, "rimokon tv type --stdin", "-x\n"},
 	} {
 		w.accepted(tc.action, tc.body)
 		w.lastCommand(strings.Fields(tc.argv), tc.in)
@@ -121,12 +121,12 @@ func TestWhatIsRefusedRunsNothing(t *testing.T) {
 func TestTheStatus(t *testing.T) {
 	w := running(t)
 	s := w.statusWithApps()
-	jsonEqual(t, s, plus(w.answers["beam status --json --remote-controls"].(object), object{"cast": object{"state": "idle"}, "pinned": false, "apps": buttons}))
-	if w.count("beam", "-t", "living", "apps", "--json") == 0 {
+	jsonEqual(t, s, plus(w.answers["rimokon status --json --remote-controls"].(object), object{"cast": object{"state": "idle"}, "pinned": false, "apps": buttons}))
+	if w.count("rimokon", "-t", "living", "apps", "--json") == 0 {
 		t.Fatal("no app lookup for the TV named by status")
 	}
 	movie := object{"name": "movie", "description": "lights down"}
-	w.answer(object{"beam status --json --remote-controls": plus(tvStatus("living", "lg"), object{"scenes": []any{
+	w.answer(object{"rimokon status --json --remote-controls": plus(tvStatus("living", "lg"), object{"scenes": []any{
 		object{"name": "mcp", "description": ""}, movie, "x",
 	}})})
 	jsonEqual(t, w.status()["scenes"], []any{movie, "x"})
@@ -141,7 +141,7 @@ func TestAStatusThatCannotBeHad(t *testing.T) {
 		{"[1, 2]", notJSON}, {"not json", notJSON},
 		{object{"fails": "rimokon: no TV set up"}, "no TV set up"},
 	} {
-		w.answer(object{"beam status --json --remote-controls": tc.says, "cast status --json": "nonsense"})
+		w.answer(object{"rimokon status --json --remote-controls": tc.says, "cast status --json": "nonsense"})
 		s := w.status()
 		equals(t, s["error"], tc.err)
 		jsonEqual(t, s["cast"], object{})
@@ -152,9 +152,9 @@ func TestAStatusThatCannotBeHad(t *testing.T) {
 func TestAStatusIsKeptForTwoSeconds(t *testing.T) {
 	w := running(t)
 	w.status()
-	asked := w.count("beam", "status", "--json", "--remote-controls")
+	asked := w.count("rimokon", "status", "--json", "--remote-controls")
 	w.api("status", nil)
-	equals(t, w.count("beam", "status", "--json", "--remote-controls"), asked)
+	equals(t, w.count("rimokon", "status", "--json", "--remote-controls"), asked)
 }
 
 func TestTheAppButtonsFollowTheTV(t *testing.T) {
@@ -162,17 +162,17 @@ func TestTheAppButtonsFollowTheTV(t *testing.T) {
 	w.statusWithApps()
 	defaults := defaultAnswers()
 	for _, said := range []any{
-		object{"tv": "living", "apps": defaults["beam -t living apps --json"].(object)["apps"]}, []int{1}, "nonsense",
+		object{"tv": "living", "apps": defaults["rimokon -t living apps --json"].(object)["apps"]}, []int{1}, "nonsense",
 		object{"tv": "bedroom", "apps": 5}, object{"apps": []any{5, "x", object{"id": 3}}},
 	} {
-		w.answer(object{"beam status --json --remote-controls": tvStatus("bedroom", "lg"), "beam -t bedroom apps --json": said})
-		before := w.count("beam", "-t", "bedroom", "apps", "--json")
+		w.answer(object{"rimokon status --json --remote-controls": tvStatus("bedroom", "lg"), "rimokon -t bedroom apps --json": said})
+		before := w.count("rimokon", "-t", "bedroom", "apps", "--json")
 		jsonEqual(t, w.status()["apps"], []any{})
-		w.Until("the question", func() bool { return w.count("beam", "-t", "bedroom", "apps", "--json") > before })
+		w.Until("the question", func() bool { return w.count("rimokon", "-t", "bedroom", "apps", "--json") > before })
 		time.Sleep(200 * time.Millisecond)
 		jsonEqual(t, w.status()["apps"], []any{})
 		w.refused("app", object{"app": "netflix"})
-		w.answer(object{"beam status --json --remote-controls": defaults["beam status --json --remote-controls"]})
+		w.answer(object{"rimokon status --json --remote-controls": defaults["rimokon status --json --remote-controls"]})
 		w.statusWithApps()
 	}
 }
@@ -195,7 +195,7 @@ func TestKeysAndTextGoThroughOnePipe(t *testing.T) {
 	w.api("key", object{"key": "left"})
 	w.api("type", object{"text": "s3cret", "enter": true})
 	w.Until("the lines", func() bool { return slices.Equal(w.piped(), []string{"key LEFT\n", "text s3cret\n", "enter\n"}) })
-	equals(t, w.count("beam", "tv", "pipe"), 1)
+	equals(t, w.count("rimokon", "tv", "pipe"), 1)
 	equals(t, len(w.commands()), n)
 	w.api("use", object{"tv": "bedroom"})
 	lastLine := func() string {
@@ -207,11 +207,11 @@ func TestKeysAndTextGoThroughOnePipe(t *testing.T) {
 	w.status()
 	w.api("key", object{"key": "down"})
 	w.Until("the key", func() bool { return lastLine() == "key DOWN\n" })
-	w.answer(object{"beam status --json --remote-controls": defaultAnswers()["beam status --json --remote-controls"]})
+	w.answer(object{"rimokon status --json --remote-controls": defaultAnswers()["rimokon status --json --remote-controls"]})
 	w.status()
 	w.api("key", object{"key": "up"})
 	w.Until("the key", func() bool { return lastLine() == "key UP\n" })
-	equals(t, w.count("beam", "tv", "pipe"), 3)
+	equals(t, w.count("rimokon", "tv", "pipe"), 3)
 }
 
 // What YouTube plays on an LG is said by its open connection, and not by its status (#264). That one
@@ -223,7 +223,7 @@ func TestTheVideoOnAnLG(t *testing.T) {
 {"playing": {"app": "YouTube", "id": "f1", "title": "Ferries", "channel": "Boats", "state": "paused", "position": 61, "duration": 300}}
 `, 0o600)
 	on := func(app, mode string) {
-		w.answer(object{"beam status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true, "app": app},
+		w.answer(object{"rimokon status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true, "app": app},
 			"contextual": object{"mode": mode, "target": "living", "route": "tv", "controls": []any{}}}})
 	}
 	title := func() any {
@@ -232,7 +232,7 @@ func TestTheVideoOnAnLG(t *testing.T) {
 	}
 	on("com.webos.app.hdmi1", "hdmi")
 	equals(t, title(), nil)
-	equals(t, w.count("beam", "tv", "pipe"), 0)
+	equals(t, w.count("rimokon", "tv", "pipe"), 0)
 	on("youtube.leanback.v4", "youtube")
 	w.Until("the video", func() bool { return title() == "Ferries" })
 	w.api("key", object{"key": "up"})
@@ -244,7 +244,7 @@ func TestTheVideoOnAnLG(t *testing.T) {
 	w.Until("the jumps", func() bool { return slices.Equal(w.piped(), []string{"key UP\n", "seek 71\n", "seek 61\n"}) })
 	on("com.webos.app.hdmi1", "hdmi")
 	equals(t, title(), nil)
-	equals(t, w.count("beam", "tv", "pipe"), 1)
+	equals(t, w.count("rimokon", "tv", "pipe"), 1)
 }
 
 func TestAKeyTheTVDidntTakeIsToldSo(t *testing.T) {
@@ -290,7 +290,7 @@ func TestTextThatMayBeLostIsNotTypedAgain(t *testing.T) {
 
 func TestAYoutubeLinkPlaysInTheTVsYoutubeApp(t *testing.T) {
 	w := running(t)
-	play := []string{"beam", "tv", "youtube", "--stdin"}
+	play := []string{"rimokon", "tv", "youtube", "--stdin"}
 	for _, url := range []string{
 		"https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1&token=s3cret", " https://youtu.be/dQw4w9WgXcQ\n",
 		"HTTPS://M.YOUTUBE.COM/shorts/dQw4w9WgXcQ",
@@ -311,7 +311,7 @@ func TestAYoutubeLinkPlaysInTheTVsYoutubeApp(t *testing.T) {
 		w.tv(kind, kind)
 		w.status()
 		w.api("link", object{"url": url})
-		w.lastCommand([]string{"beam", "cast", "--stdin"}, url+"\n")
+		w.lastCommand([]string{"rimokon", "cast", "--stdin"}, url+"\n")
 	}
 }
 
@@ -346,9 +346,9 @@ func TestASearchKeepsOnlyVideos(t *testing.T) {
 		lines = append(lines, asJSON(plus(row, object{"live": false})))
 		rows = append(rows, row)
 	}
-	w.answer(object{"beam tv ytsearch --stdin": strings.Join(lines, "\n")})
+	w.answer(object{"rimokon tv ytsearch --stdin": strings.Join(lines, "\n")})
 	jsonEqual(t, w.api("search", object{"q": "rick"})["data"], rows[:12])
-	w.answer(object{"beam tv ytsearch --stdin": object{"fails": "rimokon: YouTube search needs yt-dlp"}})
+	w.answer(object{"rimokon tv ytsearch --stdin": object{"fails": "rimokon: YouTube search needs yt-dlp"}})
 	jsonEqual(t, w.api("search", object{"q": "rick"}), object{"ok": false, "error": "YouTube search needs yt-dlp", "data": nil})
 }
 
@@ -363,7 +363,7 @@ func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, how := range []string{"shown", "left", "unsure"} {
-		w.answer(object{"beam youtube search --on-tv --stdin": lines["waking"] + "\n" + lines[how]})
+		w.answer(object{"rimokon youtube search --on-tv --stdin": lines["waking"] + "\n" + lines[how]})
 		jsonEqual(t, w.api("tvsearch", object{"q": "rain"}), successful(object{"outcome": how}))
 	}
 }
@@ -377,7 +377,7 @@ func TestAFailedCommandSaysWhy(t *testing.T) {
 		"den: the TV isn't answering":                        "den: the TV isn't answering",
 		"sh: 1: no such program":                             "sh: 1: no such program", // not a message of ours
 	} {
-		w.answer(object{"beam tv play": object{"fails": said}})
+		w.answer(object{"rimokon tv play": object{"fails": said}})
 		jsonEqual(t, w.api("media", object{"cmd": "play"}), object{"ok": false, "error": want, "data": nil})
 	}
 }
@@ -387,8 +387,8 @@ func TestTheEnvironmentACommandRunsIn(t *testing.T) {
 	w.api("power", object{"on": true})
 	env := w.env()
 	for _, k := range []string{
-		"BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SPEAKER", "BEAM_SPEAKER_KIND",
-		"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD",
+		"RIMOKON_TV", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST", "RIMOKON_SPEAKER", "RIMOKON_SPEAKER_KIND",
+		"RIMOKON_SCRIPT", "RIMOKON_ERRFILE", "RIMOKON_LOG_CMD",
 	} {
 		_, ok := env[k]
 		if ok {

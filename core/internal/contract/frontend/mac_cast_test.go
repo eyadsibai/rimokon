@@ -38,7 +38,7 @@ func TestMacAppReadsWhatTheCasterWrites(t *testing.T) {
 		}
 		add(state)
 	}
-	source := read(t, "macos", "Sources", "Beam", "CastState.swift")
+	source := read(t, "macos", "Sources", "Rimokon", "CastState.swift")
 	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{((?:\s*case [^\n]+\n)+)`).FindStringSubmatch(source)
 	if fields == nil {
 		t.Fatal("no field names in CastState.swift")
@@ -67,7 +67,7 @@ func TestMacSaysWhereAPausedVideoGoesOnFrom(t *testing.T) {
 	}
 	want := fmt.Sprintf(`localized("%s%s", "%s")`, strings.ToUpper(words[0][:1]), words[0][1:], words[1])
 	want = strings.ReplaceAll(want, "%1", `\(time(position))`)
-	if !strings.Contains(read(t, "macos", "Sources", "Beam", "Caster.swift"), want) {
+	if !strings.Contains(read(t, "macos", "Sources", "Rimokon", "Caster.swift"), want) {
 		t.Errorf("Caster.swift has no %s", want)
 	}
 }

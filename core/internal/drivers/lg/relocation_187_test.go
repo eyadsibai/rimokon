@@ -27,7 +27,7 @@ import (
 func relocationLG(t *testing.T, host, mac string) *Driver {
 	t.Helper()
 	ownConfig(t)
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	d := New(device.Config{Name: "den", Kind: "lg", Host: host, Fields: map[string]string{"mac": mac}}).(*Driver)
 	d.PromptTo(io.Discard)
 	return d
@@ -152,7 +152,7 @@ func TestRelocation187DirectedCommand(t *testing.T) {
 			d := relocationLG(t, host, tc.saved)
 			if tc.override {
 				freshKey(t, d.conf, time.Now())
-				t.Setenv("LGTV_HOST", sim.Host())
+				t.Setenv("RIMOKON_LG_HOST", sim.Host())
 			}
 			asked := network(t, "", map[string]string{sim.Host(): tc.seen})
 			probes := 0
@@ -348,7 +348,7 @@ func TestRelocation187WakeForMessage(t *testing.T) {
 			right, other := sims[0], sims[1]
 			d := relocationLG(t, right.Host(), lgsim.DefaultMAC)
 			setUp(t, d.conf)
-			t.Setenv("BEAM_TEST_NO_WOL", "1")
+			t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 			network(t, "", map[string]string{right.Host(): lgsim.DefaultMAC, other.Host(): "aa:bb:cc:dd:ee:ff"})
 			oldEvery, oldSettle := wakeEvery, messageSettle
 			t.Cleanup(func() { wakeEvery, messageSettle = oldEvery, oldSettle })
@@ -371,7 +371,7 @@ func TestRelocation187WakeForMessage(t *testing.T) {
 			s.Close()
 			d.conf.host = other.Host()
 			if tc.search { // the search, the neighbours and the wake packet are all stood in for above
-				t.Setenv("BEAM_NO_DISCOVERY", "0")
+				t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 			}
 			right.Set(map[string]any{"power": "off"})
 			before := other.State()
@@ -411,23 +411,23 @@ func TestRelocation187ItsNameIsConfirmedWhereItWasFound(t *testing.T) {
 	if !at(d, "192.0.2.11") || at(d, "192.0.2.10") {
 		t.Errorf("found elsewhere: %v; at its address: %v", at(d, "192.0.2.11"), at(d, "192.0.2.10"))
 	}
-	t.Setenv("LGTV_HOST", "192.0.2.11")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.11")
 	if at(d, "192.0.2.11") {
 		t.Error("confirmed at an address given")
 	}
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	if d = relocationLG(t, "192.0.2.10", ""); at(d, "192.0.2.11") {
 		t.Error("confirmed with no MAC address to know it by")
 	}
 }
 
-// LGTV_HOST is the address, also when it's the one saved: nothing is looked up.
+// RIMOKON_LG_HOST is the address, also when it's the one saved: nothing is looked up.
 func TestRelocation187TheSavedAddressGiven(t *testing.T) {
 	d := relocationLG(t, "192.0.2.10", lgsim.DefaultMAC)
 	asked := network(t, "192.0.2.11", nil)
 	knock = func(string) bool { return false }
 	macOf = func(string) string { return lgsim.DefaultMAC }
-	t.Setenv("LGTV_HOST", "192.0.2.10")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.10")
 	var used []string
 	d.conf.withHost(t.Context(), func(host string) error { used = append(used, host); return nil })
 	if !slices.Equal(used, []string{"192.0.2.10"}) || len(*asked) != 0 {

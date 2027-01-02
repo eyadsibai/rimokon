@@ -15,15 +15,15 @@ import (
 
 func TestShowWithoutSettings(t *testing.T) {
 	h := contract.New(t)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/evening", "show x\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/evening", "show x\n", 0o600)
 	h.Run("rimokon", "shows").Want(0, "", "")
 	h.Run("rimokon", "show").Want(2, "", "rimokon: usage: rimokon show NAME  (see rimokon shows)\n")
 	h.Run("rimokon", "show", "x").Want(2, "", "rimokon: no such saved show; see rimokon shows\n")
 	for _, name := range []string{"x", "Family Night", ""} { // (no show can have the last two)
 		h.Run("rimokon", "shows", "remove", name).Want(2, "", "rimokon: no such saved show; see rimokon shows\n")
 	}
-	h.Run("rimokon", "evening").Want(1, "", "rimokon: "+h.Path("config/beam/scenes/evening")+":1: no such saved show; see rimokon shows; nothing in the scene ran\n")
+	h.Run("rimokon", "evening").Want(1, "", "rimokon: "+h.Path("config/rimokon/scenes/evening")+":1: no such saved show; see rimokon shows; nothing in the scene ran\n")
 }
 
 // What the Share button of Prime Video's app copies, as people have published it: a line of words, and the
@@ -40,7 +40,7 @@ func TestShowsAddTakesWhatAShareButtonCopies(t *testing.T) {
 	// Arabic, with the marks round the link that a message puts there and nobody sees
 	h.Input("شاهد على نتفليكس:\u2068https://www.netflix.com/title/814111000001?s=i\u2069.\n").Run("rimokon", "shows", "add", "مسلسل").Want(0, "saved مسلسل\n", "")
 	h.Run("rimokon", "shows").WantMatch(0, "(?s).*مسلسل.*Netflix.*", "")
-	raw, err := os.ReadFile(h.Path("config/beam/config.toml"))
+	raw, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 	if err != nil || strings.Count(string(raw), gti) != 2 || strings.Contains(string(raw), "http") || strings.Contains(string(raw), "share_ios") || strings.Contains(string(raw), "Hey") {
 		t.Errorf("config: %v\n%s", err, raw)
 	}
@@ -85,7 +85,7 @@ func TestShowsAddDropsWhatComesAfterTheLink(t *testing.T) {
 	if said := tm.Screen(); !strings.Contains(said, "ended: 0") || !strings.Contains(said, "the shell read: nothing of it") || strings.Contains(said, "SECRET") || strings.Contains(said, "no such kind") {
 		t.Errorf("the terminal shows %q", said)
 	}
-	raw, err := os.ReadFile(h.Path("config/beam/config.toml"))
+	raw, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 	if err != nil || !strings.Contains(string(raw), "series:814111000001") {
 		t.Errorf("settings: %v\n%s", err, raw)
 	}
@@ -130,7 +130,7 @@ func TestShowsAddAsksForAKindOnlyWhenALinkCanHaveOne(t *testing.T) {
 		if said := tm.Screen(); strings.Contains(said, "kind") != (c.kind != "") || strings.Contains(said, "no such kind") != (c.name == "film") || !strings.Contains(said, "saved "+c.name) {
 			t.Errorf("%s: the terminal shows %q", c.name, said)
 		}
-		raw, err := os.ReadFile(h.Path("config/beam/config.toml"))
+		raw, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 		if err != nil || !strings.Contains(string(raw), `"`+c.id+`"`) && !strings.Contains(string(raw), `'`+c.id+`'`) {
 			t.Errorf("%s: no %q in the settings: %v\n%s", c.name, c.id, err, raw)
 		}
@@ -169,7 +169,7 @@ func TestShowsAddSaysThatTheSettingsAreReadOnlyBeforeItAsks(t *testing.T) {
 		t.Skip("root can write a read-only file")
 	}
 	h := contract.New(t)
-	h.File("config/beam/config.toml", "# kept elsewhere\n", 0o444)
+	h.File("config/rimokon/config.toml", "# kept elsewhere\n", 0o444)
 	tm := h.Terminal("shows", "add", "clip")
 	tm.WantEnd(2)
 	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "edit the shows in config.toml where you manage it") {
@@ -180,7 +180,7 @@ func TestShowsAddSaysThatTheSettingsAreReadOnlyBeforeItAsks(t *testing.T) {
 // Shows saved at the same moment, in two terminals say, are all there after it, and a name goes to one of them.
 func TestShowsSavedAtTheSameMoment(t *testing.T) {
 	h := contract.New(t)
-	h.File("config/beam/config.toml", "# mine\napps = [\"Netflix\"]\n", 0o600)
+	h.File("config/rimokon/config.toml", "# mine\napps = [\"Netflix\"]\n", 0o600)
 	names := []string{"one", "two", "three", "both", "both", "four"}
 	var adding []*contract.Process
 	for i, name := range names {
@@ -206,7 +206,7 @@ func TestShowsSavedAtTheSameMoment(t *testing.T) {
 	if taken != 1 || strings.Join(listed, " ") != "Netflix Netflix Netflix Netflix Netflix both four one three two" {
 		t.Errorf("%d were refused; saved %q", taken, listed)
 	}
-	if raw, err := os.ReadFile(h.Path("config/beam/config.toml")); err != nil || !strings.HasPrefix(string(raw), "# mine\napps = [\"Netflix\"]\n") {
+	if raw, err := os.ReadFile(h.Path("config/rimokon/config.toml")); err != nil || !strings.HasPrefix(string(raw), "# mine\napps = [\"Netflix\"]\n") {
 		t.Errorf("config: %v\n%s", err, raw)
 	}
 }

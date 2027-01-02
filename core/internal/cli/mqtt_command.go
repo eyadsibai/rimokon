@@ -29,7 +29,7 @@ broker setup, access rules and the difference between stop and withdraw.
 
 const mqttUsage = "usage: rimokon mqtt [review | withdraw | install | remove]"
 
-func (b *beam) mqttCommand(ctx context.Context, args []string) int {
+func (b *rimokon) mqttCommand(ctx context.Context, args []string) int {
 	b.logAs = "-"
 	note := func(line string) { fmt.Fprintln(b.stderr, naming.Front("mqtt")+line) }
 	bad := func(err error) int { note(err.Error()); return 2 }
@@ -85,7 +85,7 @@ func (b *beam) mqttCommand(ctx context.Context, args []string) int {
 	if mode != "withdraw" {
 		// For as long as this runs: commands and reads go on side by side
 		defer discover.NobodyThere()()
-		for k, v := range map[string]string{"BEAM_TV": "", "BEAM_SPEAKER": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"} {
+		for k, v := range map[string]string{"RIMOKON_TV": "", "RIMOKON_SPEAKER": "", "RIMOKON_LG_DEBUG": "0", "RIMOKON_DEBUG": "0", "RIMOKON_LOG_DEBUG": "0"} {
 			if err := os.Setenv(k, v); err != nil {
 				return bad(err)
 			}

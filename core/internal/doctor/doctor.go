@@ -1,4 +1,4 @@
-// Package doctor is beam doctor: it checks the whole setup once and says what to fix.
+// Package doctor is rimokon doctor: it checks the whole setup once and says what to fix.
 //
 // It only looks. It never powers, wakes or shows anything on a TV, and changes no file: it
 // reads the config, the pairing keys and the log, sees which programs are on PATH, whether
@@ -41,7 +41,7 @@ type Status string
 const (
 	OK   Status = "ok"
 	Warn Status = "warn" // worth knowing
-	Fail Status = "fail" // needs fixing: beam doctor exits 1
+	Fail Status = "fail" // needs fixing: rimokon doctor exits 1
 	Skip Status = "skip"
 )
 
@@ -57,7 +57,7 @@ type Check struct {
 // Mark is the sign a status is shown with.
 func (s Status) Mark() string { return marks[s] }
 
-// Line is the check as beam doctor prints it.
+// Line is the check as rimokon doctor prints it.
 func (c Check) Line() string {
 	line := "  " + marks[c.Status] + " " + c.Title
 	if c.Detail != "" {
@@ -115,15 +115,15 @@ func (r *Report) JSON() string {
 	return fmt.Sprintf(`{"ok": %t, "checks": %s}`, r.OK(), py.DumpsObjects(rows))
 }
 
-// Doctor is what beam doctor is told, and what it looks with, which its tests replace.
+// Doctor is what rimokon doctor is told, and what it looks with, which its tests replace.
 type Doctor struct {
-	TV string // the TV picked by -t or BEAM_TV, "" for the config's
+	TV string // the TV picked by -t or RIMOKON_TV, "" for the config's
 	// DevMode asks LG's server, not the TV, how long this TV's Developer Mode session has left:
-	// what beam devmode status prints, and whether it went well
+	// what rimokon devmode status prints, and whether it went well
 	DevMode func(ctx context.Context, tv *config.Dict) (said string, ok bool)
 	// InStandby asks a Samsung TV what it is, once and only to read: whether it says it's in standby
 	InStandby func(ctx context.Context, tv *config.Dict) bool
-	Command   func(word string) bool // whether a word is one of beam's commands
+	Command   func(word string) bool // whether a word is one of rimokon's commands
 	// Desk is what Rimokon added to the desktop (rimokon omarchy), and how each of it is
 	Desk func(ctx context.Context) []Check
 	// AskedWho says whether YouTube on a TV was seen asking who's watching (device.AccountChooser)

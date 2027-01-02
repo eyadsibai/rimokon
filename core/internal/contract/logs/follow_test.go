@@ -2,7 +2,7 @@
 
 package logs
 
-// beam logs -f: new lines as they come.
+// rimokon logs -f: new lines as they come.
 
 import (
 	"os"
@@ -13,7 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// follow starts beam logs -f with these arguments, its stdin closed; it's stopped as the test
+// follow starts rimokon logs -f with these arguments, its stdin closed; it's stopped as the test
 // ends, as Ctrl-C would.
 func (h *home) follow(args ...string) *contract.Process {
 	h.t.Helper()
@@ -31,7 +31,7 @@ func (h *home) follow(args ...string) *contract.Process {
 // shown is what p has printed since shown was last asked about (from), once it has want.
 func (h *home) shown(p *contract.Process, from *int, want string) string {
 	h.t.Helper()
-	h.Until("beam logs -f to show "+strings.TrimSpace(want), func() bool { return strings.Contains(p.Out()[*from:], want) })
+	h.Until("rimokon logs -f to show "+strings.TrimSpace(want), func() bool { return strings.Contains(p.Out()[*from:], want) })
 	out := p.Out()
 	got := out[*from:]
 	*from = len(out)
@@ -53,7 +53,7 @@ func TestFollow_NewLinesAsTheyCome(t *testing.T) {
 	p := h.follow("-n", "2")
 	at := 0
 	if got := h.shown(p, &at, entry(3, "", "", "")); got != entry(2, "", "", "")+entry(3, "", "", "") {
-		t.Errorf("beam logs -f -n 2 began with %q, want the last 2 lines", got)
+		t.Errorf("rimokon logs -f -n 2 began with %q, want the last 2 lines", got)
 	}
 	h.append(entry(4, "", "", ""))
 	if got := h.shown(p, &at, entry(4, "", "", "")); got != entry(4, "", "", "") {
@@ -66,7 +66,7 @@ func TestFollow_NewLinesAsTheyCome(t *testing.T) {
 		t.Errorf("after the log moved aside, showed %q, want the new log's line", got)
 	}
 	if p.Ended() {
-		t.Errorf("beam logs -f ended: stderr %q", p.Err())
+		t.Errorf("rimokon logs -f ended: stderr %q", p.Err())
 	}
 }
 
@@ -76,7 +76,7 @@ func TestFollow_OnePartsNewLinesOnly(t *testing.T) {
 	p := h.follow("--component", "plugin")
 	at := 0
 	if got := h.shown(p, &at, entry(1, "plugin", "", "")); got != entry(1, "plugin", "", "") {
-		t.Errorf("beam logs -f --component plugin began with %q, want plugin's line", got)
+		t.Errorf("rimokon logs -f --component plugin began with %q, want plugin's line", got)
 	}
 	// It says nothing when it's listening, so ours go on until one shows. They're all plugin's
 	// but the first of each pair
@@ -87,7 +87,7 @@ func TestFollow_OnePartsNewLinesOnly(t *testing.T) {
 		shown = p.Out()[at:]
 	}
 	if shown == "" {
-		t.Fatal("beam logs -f didn't show a new line")
+		t.Fatal("rimokon logs -f didn't show a new line")
 	}
 	for _, l := range strings.Split(strings.TrimSuffix(shown, "\n"), "\n") {
 		if f := strings.Fields(l); len(f) < 2 || f[1] != "plugin" {
@@ -106,6 +106,6 @@ func TestFollow_BeforeAnythingIsLogged(t *testing.T) {
 	h.append(entry(1, "", "", ""))
 	at := 0
 	if got := h.shown(p, &at, entry(1, "", "", "")); got != entry(1, "", "", "") {
-		t.Errorf("beam logs -f showed %q, want the first line", got)
+		t.Errorf("rimokon logs -f showed %q, want the first line", got)
 	}
 }

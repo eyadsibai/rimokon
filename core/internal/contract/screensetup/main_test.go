@@ -1,13 +1,13 @@
 //go:build linux || darwin
 
-// Package screensetup is beam screen setup's and beam screen pair's contract (#103, D3): each
+// Package screensetup is rimokon screen setup's and rimokon screen pair's contract (#103, D3): each
 // check in order and what it says to do, the steps it does after a yes, and pairing with
 // Sunshine: the PIN and the login go to Sunshine on this computer alone, once its certificate
 // has been checked, and nowhere else.
 //
 // The TV is the LG simulator with Moonlight on it (internal/sim/lg), the desktop is
 // contract/desktop's pretend one, and Sunshine's web API is desktop.Sunshine, with a
-// certificate made for this run. The questions are answered in a terminal beam leads
+// certificate made for this run. The questions are answered in a terminal rimokon leads
 // (contract.Home.LeadTerminal), or a line each on stdin.
 package screensetup
 
@@ -78,7 +78,7 @@ func TestSealed_TheSessionAroundItIsNeverReached(t *testing.T) {
 }
 
 // home is a home on the pretend desktop whose TV, living, is an LG TV of its own with
-// Moonlight on it, paired with beam, showing Netflix, in Developer Mode with its token saved and
+// Moonlight on it, paired with rimokon, showing Netflix, in Developer Mode with its token saved and
 // the renewal timer on; and Sunshine, with a login, which knows the TV.
 type home struct {
 	*desktop.Home
@@ -107,9 +107,9 @@ func homeWithMoonlight(t *testing.T, installed bool) *home {
 	})
 	h := &home{t: t, sim: sim, config: []string{"default = 'living'", "tv.living.kind = 'lg'", "tv.living.host = '" + sim.Host() + "'",
 		"tv.box.kind = 'samsung'", "tv.box.host = '127.250.250.250'", "tv.droid.kind = 'androidtv'", "tv.droid.host = '127.250.250.250'"}}
-	h.Home = d.With("LGTV_DEVMODE_URL=http://"+sim.Host()+":1817", "USER=somebody")
+	h.Home = d.With("RIMOKON_LG_DEVMODE_URL=http://"+sim.Host()+":1817", "USER=somebody")
 	h.Reset(h.config...)
-	if r := h.Beam("pair"); r.Code != 0 {
+	if r := h.Rimokon("pair"); r.Code != 0 {
 		t.Fatalf("pairing: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
 	sim.Set(to{"clear": true, "devmode_token": token, "app": "netflix"})
@@ -117,8 +117,8 @@ func homeWithMoonlight(t *testing.T, installed bool) *home {
 	h.timer("is-active", "", "", 0)
 	h.timer("start", "", "", 0)
 	h.timer("enable", "", "", 0)
-	h.token = h.Path("config", "beam", "keys", "living.lg-devmode-token")
-	h.File("config/beam/keys/living.lg-devmode-token", token+"\n", 0o600)
+	h.token = h.Path("config", "rimokon", "keys", "living.lg-devmode-token")
+	h.File("config/rimokon/keys/living.lg-devmode-token", token+"\n", 0o600)
 	h.sun = desktop.NewSunshine(t, d, sim.Host())
 	h.sun.Change(func(c *desktop.SunshineConf) { c.Paired = func(name string) { h.state(true, name) } })
 	h.sunshine("", desktop.Certs()[0])
@@ -260,11 +260,11 @@ func says(instead map[line]string) string {
 
 // ---------- running ----------
 
-// setupSays runs beam screen setup without a terminal, and fails the test unless it exits so
+// setupSays runs rimokon screen setup without a terminal, and fails the test unless it exits so
 // and prints exactly out: nothing asked, and nothing done.
 func (h *home) setupSays(code int, out string) {
 	h.t.Helper()
-	h.Beam("screen", "setup").Want(code, out, "")
+	h.Rimokon("screen", "setup").Want(code, out, "")
 	h.nothingDone()
 }
 
@@ -277,7 +277,7 @@ func (h *home) nothingDone() {
 }
 
 // answer is what's typed once text has shown (since the last answer): a line, a key alone
-// (Ctrl-C), or a signal to beam and what it runs.
+// (Ctrl-C), or a signal to rimokon and what it runs.
 type answer struct {
 	after string
 	line  string
@@ -289,9 +289,9 @@ func a(after, line string) answer               { return answer{after: after, li
 func key(after, k string) answer                { return answer{after: after, key: k} }
 func sig(after string, s syscall.Signal) answer { return answer{after: after, sig: s} }
 
-// typed runs beam screen <args> in a terminal it leads, with each question's answer: its exit
+// typed runs rimokon screen <args> in a terminal it leads, with each question's answer: its exit
 // code (128 and the signal for one that ended it) and what the terminal showed. It fails the
-// test unless beam left the terminal as it found it (showing what's typed again, after a
+// test unless rimokon left the terminal as it found it (showing what's typed again, after a
 // password).
 func (h *home) typed(answers []answer, args ...string) (int, string) {
 	h.t.Helper()
@@ -327,19 +327,19 @@ func (h *home) typed(answers []answer, args ...string) (int, string) {
 	return code, strings.ReplaceAll(tm.Screen(), "\r\n", "\n")
 }
 
-// fed runs beam screen <args> with its answers on stdin, a line each.
+// fed runs rimokon screen <args> with its answers on stdin, a line each.
 func (h *home) fed(lines []string, args ...string) *contract.Result {
 	h.t.Helper()
 	text := ""
 	for _, l := range lines {
 		text += l + "\n"
 	}
-	return h.Input(text).Beam(append([]string{"screen"}, args...)...)
+	return h.Input(text).Rimokon(append([]string{"screen"}, args...)...)
 }
 
-// logLine is the start of each of beam.log's lines: its time, component, level and process id.
+// logLine is the start of each of rimokon.log's lines: its time, component, level and process id.
 var logLine = regexp.MustCompile(`(?m)^\S+ \S+ [A-Z]+ \[\d+\] `)
 
-// said is what each line of beam.log says: a secret is looked for in that, as a short one (a
+// said is what each line of rimokon.log says: a secret is looked for in that, as a short one (a
 // PIN) may be in a process id.
 func said(log string) string { return logLine.ReplaceAllString(log, "") }

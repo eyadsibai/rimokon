@@ -25,7 +25,7 @@ What's in another app goes on from the app's own list there.
 An HDMI input or a TV channel can't be moved.
 `
 
-func (b *beam) movePlayback(ctx context.Context, args []string) int {
+func (b *rimokon) movePlayback(ctx context.Context, args []string) int {
 	if len(args) == 1 && helpFlag(args) != "" {
 		fmt.Fprint(b.stdout, moveUsage)
 		return 0

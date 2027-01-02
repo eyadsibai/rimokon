@@ -20,7 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// unlistedFor is how long beam app remembers that a TV wouldn't list its apps (many 2020+
+// unlistedFor is how long rimokon app remembers that a TV wouldn't list its apps (many 2020+
 // models won't), so it isn't kept waiting for the list again.
 const unlistedFor = 10 * time.Minute
 
@@ -101,7 +101,7 @@ func (s *session) FallbackApps(err error) ([]device.App, bool) {
 }
 
 // wakeAnswerWait is how long a TV that answered nothing before its wake packet gets to
-// answer at all, before beam app gives up on it: it may be in deep standby, or there may be no
+// answer at all, before rimokon app gives up on it: it may be in deep standby, or there may be no
 // TV there (a wrong address, a network that's down). One that answered gets wakeWait to come on.
 var wakeAnswerWait, wakeWait = 20 * time.Second, time.Minute
 
@@ -109,7 +109,7 @@ var wakeAnswerWait, wakeWait = 20 * time.Second, time.Minute
 // wait for both its power state and the port that serves its app API.
 //
 // A TV that answers nothing, with no MAC saved to wake it by, isn't woken: the launch then says
-// it can't reach it, as it did before beam app woke a TV, rather than that a MAC is missing.
+// it can't reach it, as it did before rimokon app woke a TV, rather than that a MAC is missing.
 func (d *Driver) PrepareAppLaunch(ctx context.Context, say func(string)) error {
 	h, err := d.where(ctx)
 	if err != nil {
@@ -173,9 +173,9 @@ func (d *Driver) setSilent(on bool) {
 
 func (d *Driver) isSilent() bool { return atomic.LoadInt32(&d.silent) == 1 }
 
-// Resolve finds the app the words name (device.AppResolver). Beam's own IDs for it first,
+// Resolve finds the app the words name (device.AppResolver). Rimokon's own IDs for it first,
 // asked of the TV over REST (quick, and no list to wait for); then the lists there are
-// (listedApp); else the first of Beam's IDs, or the words as an ID (the TV's 404 then says
+// (listedApp); else the first of Rimokon's IDs, or the words as an ID (the TV's 404 then says
 // it hasn't it).
 // Nothing is asked of a TV that PrepareAppLaunch found silent: Launch says it's unreachable.
 func (s *session) Resolve(ctx context.Context, words []string) (device.App, error) {

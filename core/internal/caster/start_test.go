@@ -16,12 +16,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-func TestStartLogKeepsUnknownTransportStateOutOfBeamLog(t *testing.T) {
+func TestStartLogKeepsUnknownTransportStateOutOfRimokonLog(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 
 	const private = "PRIVATE_TRANSPORT_STATE"
 	var watch clockWatch

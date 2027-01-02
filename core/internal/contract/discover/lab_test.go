@@ -17,7 +17,7 @@ func TestNoNetwork_ItSaysSo(t *testing.T) {
 	h := newHome(t)
 	h.Install("alone")
 	// In the lab's network, in one of its own without even loopback
-	r := h.lab.Run(h.on(), nil, "alone", h.Path("install/bin/beam"), "discover", "--json")
+	r := h.lab.Run(h.on(), nil, "alone", h.Path("install/bin/rimokon"), "discover", "--json")
 	r.Want(0, "[]\n", searching+"rimokon: this computer isn't on a home network now (no Wi-Fi or cable with a private address)\n")
 }
 
@@ -30,7 +30,7 @@ func TestNobody_EveryAddressOfANetworkWhereNobodyAnswers(t *testing.T) {
 	// it counts for all networks together, this computer's real one too
 	lab := contract.BareLab(t)
 	h := newHomeIn(t, lab)
-	r := lab.Beam(h.on(), nil, "discover", "--json")
+	r := lab.Rimokon(h.on(), nil, "discover", "--json")
 	r.Want(0, "[]\n", searching)
 	// Three times, every address but this computer's own, and the multicast: six SSDP searches and four mDNS questions
 	if w := 3 * (6 + 4) * (125 + 1); r.UDPSent != w {

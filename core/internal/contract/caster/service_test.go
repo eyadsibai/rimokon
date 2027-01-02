@@ -151,7 +151,7 @@ func TestServicePortTaken(t *testing.T) {
 	}
 	f.fails("nothing is playing", "pause")
 	f.ok("play", f.video("a.mp4", nil, nil))
-	pattern := regexp.MustCompile(fmt.Sprintf(`^can't listen on \S+ port %d \(.*\)[:;] .*, or set DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall$`, f.port))
+	pattern := regexp.MustCompile(fmt.Sprintf(`^can't listen on \S+ port %d \(.*\)[:;] .*, or set RIMOKON_DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall$`, f.port))
 	f.until(object{"state": "error", "message": func(v any) bool { return pattern.MatchString(text(v)) }})
 }
 
@@ -307,7 +307,7 @@ func TestServiceUpgradeWhilePlaying(t *testing.T) {
 func TestServiceItsProgram(t *testing.T) {
 	f := newFixture(t)
 	f.fails("nothing is playing", "pause")
-	path, err := filepath.EvalSymlinks(f.Path("install/bin/beam"))
+	path, err := filepath.EvalSymlinks(f.Path("install/bin/rimokon"))
 	must(t, err)
 	equal(t, f.ask(object{"cmd": "hello"})["script"], path)
 }
@@ -461,12 +461,12 @@ func TestPrivateNamesAndLinks(t *testing.T) {
 	}
 	b, err := json.Marshal(args)
 	must(t, err)
-	for _, log := range []string{f.beamText(), f.daemonLog(), string(b)} {
+	for _, log := range []string{f.rimokonText(), f.daemonLog(), string(b)} {
 		if strings.Contains(log, "wedding") || strings.Contains(log, "s3cret") {
 			t.Error("log or media argv leaked fixture name/token")
 		}
 	}
-	if !strings.Contains(f.beamText(), "cast INFO") {
+	if !strings.Contains(f.rimokonText(), "cast INFO") {
 		t.Error("no caster log")
 	}
 	info, err := os.Stat(f.Path("state/cast/queue.json"))

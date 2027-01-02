@@ -18,12 +18,12 @@ import (
 
 func TestCasterUsesOneSettingsSnapshot(t *testing.T) {
 	sandbox(t, "")
-	t.Setenv("BEAM_TV_KIND", "")
-	t.Setenv("BEAM_TV_HOST", "")
-	t.Setenv("BEAM_TV_box", "")
+	t.Setenv("RIMOKON_TV_KIND", "")
+	t.Setenv("RIMOKON_TV_HOST", "")
+	t.Setenv("RIMOKON_TV_box", "")
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
-	if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/bin/sh\nprintf '%s %s\\n' \"$BEAM_TV_HOST\" \"$CAST_HOST\"\n"), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/bin/sh\nprintf '%s %s\\n' \"$RIMOKON_TV_HOST\" \"$RIMOKON_CAST_HOST\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	path := config.ConfigFile()
@@ -54,7 +54,7 @@ func TestCasterUsesOneSettingsSnapshot(t *testing.T) {
 		done <- err
 	}()
 	var out, errs bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errs}
+	b := &rimokon{stdout: &out, stderr: &errs}
 	code := b.run(context.Background(), []string{"cast", "pause"})
 	if err := <-done; err != nil {
 		t.Fatal(err)
@@ -66,13 +66,13 @@ func TestCasterUsesOneSettingsSnapshot(t *testing.T) {
 
 func TestTOMLDiscoveryOptOutStaysSticky(t *testing.T) {
 	sandbox(t, "[discovery]\ndisabled = false\n")
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {
 		t.Fatal(err)
 	}
-	(&beam{}).exportSnapshot(snapshot.Environment, nil)
-	if os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+	(&rimokon{}).exportSnapshot(snapshot.Environment, nil)
+	if os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 		t.Fatal("saved discovery settings enabled discovery despite process opt-out")
 	}
 }
@@ -115,7 +115,7 @@ func TestSettingsCommandsUseOneTOMLSnapshot(t *testing.T) {
 				done <- err
 			}()
 			var out, errs bytes.Buffer
-			b := &beam{stdout: &out, stderr: &errs}
+			b := &rimokon{stdout: &out, stderr: &errs}
 			if code := b.run(context.Background(), args); code != 0 {
 				t.Fatalf("%s: exit %d, stderr %q", command, code, errs.String())
 			}
@@ -175,7 +175,7 @@ func TestTheScreenUsesOneSettingsSnapshot(t *testing.T) {
 	text := "default = 'living'\n[tv.living]\nkind = '" + kind + "'\nhost = '%s'\n"
 	done := replaceTOMLOnRead(t, fmt.Sprintf(text, "127.0.0.9"), fmt.Sprintf(text, "127.0.0.8"))
 	var out, errs bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errs}
+	b := &rimokon{stdout: &out, stderr: &errs}
 	code := b.run(context.Background(), []string{"screen", "dance"})
 	if err := <-done; err != nil {
 		t.Fatal(err)
@@ -195,7 +195,7 @@ func TestMprisUsesOneSettingsSnapshot(t *testing.T) {
 	var chosen mpris.Options
 	runMpris = func(_ []string, o mpris.Options) int { chosen = o; return 0 }
 	var out, errs bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errs}
+	b := &rimokon{stdout: &out, stderr: &errs}
 	code := b.mpris(nil)
 	if err := <-done; err != nil {
 		t.Fatal(err)
@@ -210,13 +210,13 @@ func TestLibraryCommandsUseOneSettingsSnapshot(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			done := replaceTOMLOnRead(t, "[library.first]\nkind = 'plex'\nurl = 'http://127.0.0.1:32400'\n", "[library.later]\nkind = 'plex'\nurl = 'http://127.0.0.1:32400'\n")
 			var out, errs bytes.Buffer
-			b := &beam{stdout: &out, stderr: &errs}
+			b := &rimokon{stdout: &out, stderr: &errs}
 			code := b.run(context.Background(), args)
 			if err := <-done; err != nil {
 				t.Fatal(err)
 			}
 			if code != 0 || errs.Len() != 0 || !strings.Contains(out.String(), "first") || strings.Contains(out.String(), "later") {
-				t.Errorf("beam %v: exit %d, stdout %q, stderr %q", args, code, out.String(), errs.String())
+				t.Errorf("rimokon %v: exit %d, stdout %q, stderr %q", args, code, out.String(), errs.String())
 			}
 		})
 	}

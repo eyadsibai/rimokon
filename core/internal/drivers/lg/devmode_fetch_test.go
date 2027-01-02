@@ -19,7 +19,7 @@ func TestFetchDevmodeTokenSelectsTheRightHost(t *testing.T) {
 	const secondKey = "synthetic-second-key"
 	const firstToken = "firstToken123"
 	const secondToken = "secondToken123"
-	const conflict = "LGTV_HOST points at a different TV than the configured LG TV; unset LGTV_HOST or select the matching TV with `rimokon -t <tv> tv devmode fetch`"
+	const conflict = "RIMOKON_LG_HOST points at a different TV than the configured LG TV; unset RIMOKON_LG_HOST or select the matching TV with `rimokon -t <tv> tv devmode fetch`"
 	const noMatch = "no webOS Dev Manager device for '%s' in %s; add the selected TV in `rimokon tv devmode gui` first, or pass its token directly with `rimokon tv devmode set <token>`"
 	for _, tc := range []struct {
 		name, host, override string
@@ -47,8 +47,8 @@ func TestFetchDevmodeTokenSelectsTheRightHost(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 			t.Setenv("PATH", bin) // ssh is the test's recording stand-in alone.
-			t.Setenv("LGTV_HOST", tc.override)
-			t.Setenv("BEAM_NO_DISCOVERY", "1")
+			t.Setenv("RIMOKON_LG_HOST", tc.override)
+			t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 			write := func(path, contents string, mode os.FileMode) {
 				t.Helper()
 				if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -159,7 +159,7 @@ func fetchFrom(t *testing.T, devices, out, errs string, code int) (home string, 
 	bin := filepath.Join(home, "bin")
 	path := os.Getenv("PATH")
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
-		"XDG_STATE_HOME": filepath.Join(home, "state"), "PATH": bin, "LGTV_HOST": "", "BEAM_NO_DISCOVERY": "1", "TMPDIR": home,
+		"XDG_STATE_HOME": filepath.Join(home, "state"), "PATH": bin, "RIMOKON_LG_HOST": "", "RIMOKON_NO_DISCOVERY": "1", "TMPDIR": home,
 		"DISPLAY": "", "SAYS": out, "SAYS_ERR": errs, "SAYS_CODE": fmt.Sprint(code), "REAL_PATH": path} {
 		t.Setenv(k, v)
 	}
@@ -173,7 +173,7 @@ cd "$HOME"
 printf '%s\n' "$@" > args
 ls -l "$4" > mode
 printf '%s' "$4" > keypath
-printf '%s|%s|%s' "$SSH_ASKPASS_REQUIRE" "$DISPLAY" "$LGTV_SSH_PASS" > env
+printf '%s|%s|%s' "$SSH_ASKPASS_REQUIRE" "$DISPLAY" "$RIMOKON_LG_SSH_PASS" > env
 if [ -n "$SSH_ASKPASS" ]; then "$SSH_ASKPASS" > pass; fi
 printf '%s' "$SAYS_ERR" >&2
 printf '%s' "$SAYS"

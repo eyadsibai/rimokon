@@ -134,13 +134,13 @@ func newMAC(s *config.Dict, name string, d discover.Device) bool {
 }
 
 // sayClaims says that more than one device claims to be the one saved, which moves nothing.
-func (b *beam) sayClaims(m move) {
+func (b *rimokon) sayClaims(m move) {
 	fmt.Fprintf(b.stdout, "more than one device says it's '%s' (%s), so '%s' keeps its address, %s\n", m.name, strings.Join(m.claims, ", "), m.name, m.from)
 }
 
 // asNew asks whether a device that gives a saved one's id, and isn't that one, is to be set up all the same.
 // what is "TV" or "speaker". Without a terminal it isn't.
-func (b *beam) asNew(ctx context.Context, d discover.Device, what string) (bool, error) {
+func (b *rimokon) asNew(ctx context.Context, d discover.Device, what string) (bool, error) {
 	yes, err := b.yes(ctx, fmt.Sprintf("set up %s (%s) as a new %s all the same?", d.Name, d.IP, what), false)
 	if yes || err != nil {
 		return yes, err
@@ -153,12 +153,12 @@ func (b *beam) asNew(ctx context.Context, d discover.Device, what string) (bool,
 	return false, nil
 }
 
-func (b *beam) sayMoved(m move) {
+func (b *rimokon) sayMoved(m move) {
 	fmt.Fprintf(b.stdout, "'%s' has another address now: %s (it was %s)\n", m.name, m.to, m.from)
 }
 
 // isMoved asks about a device with another MAC address: whether it's the one saved. Without a terminal it isn't.
-func (b *beam) isMoved(ctx context.Context, m move) (bool, error) {
+func (b *rimokon) isMoved(ctx context.Context, m move) (bool, error) {
 	if !m.ask {
 		return true, nil
 	}

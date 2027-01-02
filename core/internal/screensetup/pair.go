@@ -20,8 +20,8 @@ const tries = 3
 // ToPair is what Setup.Screen is told to turn the screen on for a TV that isn't paired yet.
 const ToPair = "pair"
 
-// Pair pairs Moonlight on the TV with Sunshine: Beam opens Moonlight, the user types the PIN
-// the TV shows, and Beam gives it to Sunshine. It says what went wrong, but for an error.
+// Pair pairs Moonlight on the TV with Sunshine: Rimokon opens Moonlight, the user types the PIN
+// the TV shows, and Rimokon gives it to Sunshine. It says what went wrong, but for an error.
 func (s *Setup) Pair(ctx context.Context) (paired bool, err error) {
 	s.conf = sunshineConf(s.Sunshine)
 	a := &api{port: s.webPort(), cert: s.confFile("cert", "credentials/cacert.pem")}

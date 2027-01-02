@@ -19,7 +19,7 @@ func say(w io.Writer, msg any, about ...string) {
 
 // calledTV is what messages call the TV of this name: its name when more than one is set up, and "" when there's no other
 // to tell it from. A command that has another address for TVs of its kind (RIMOKON_LG_HOST, say) isn't about that TV.
-func (b *beam) calledTV(name, kind string) string {
+func (b *rimokon) calledTV(name, kind string) string {
 	if b == nil || b.settings == nil {
 		return ""
 	}
@@ -34,7 +34,7 @@ func (b *beam) calledTV(name, kind string) string {
 }
 
 // calledFor is what messages call the TV that the command is for.
-func (b *beam) calledFor(r *request) string {
+func (b *rimokon) calledFor(r *request) string {
 	if r.tv == nil {
 		return ""
 	}
@@ -42,7 +42,7 @@ func (b *beam) calledFor(r *request) string {
 }
 
 // calledSpeaker is calledTV for a speaker. One that was picked by its address is nothing but that address.
-func (b *beam) calledSpeaker(cfg device.SpeakerConfig) string {
+func (b *rimokon) calledSpeaker(cfg device.SpeakerConfig) string {
 	if b == nil || b.settings == nil || cfg.Given {
 		return ""
 	}
@@ -53,13 +53,13 @@ func (b *beam) calledSpeaker(cfg device.SpeakerConfig) string {
 }
 
 // die says msg, and is the exit code.
-func (b *beam) die(msg string) int {
+func (b *rimokon) die(msg string) int {
 	say(b.stderr, msg)
 	return exitcode.OfText(msg)
 }
 
 // usage says what a command takes, or what's wrong with what it was given: exit 2.
-func (b *beam) usage(msg string) int {
+func (b *rimokon) usage(msg string) int {
 	say(b.stderr, msg)
 	return exitcode.Mistake
 }
@@ -128,7 +128,7 @@ var wordings = map[string]wording{
 	}},
 }
 
-// androidtvHelp is androidtv --help, with beam tv's name for each command.
+// androidtvHelp is androidtv --help, with rimokon tv's name for each command.
 const androidtvHelp = `rimokon tv — the TV's own commands, whatever speaker is linked (rimokon tv vol is the
 TV's volume, rimokon vol the speaker's). On an Android TV or Google TV:
 
@@ -235,10 +235,10 @@ It needs adb (platform-tools). Rimokon keeps adb = true in the TV's table; adb k
 Not available on Android TV: notify (Android TV shows no pop-up for a notification posted
 from outside an app), screen on/off, gridtype. Works on the current TV in ~/.config/rimokon/config.toml
 (RIMOKON_TV=<name> picks another); the pairing certificate is in ~/.config/rimokon/keys/.
-ANDROIDTV_HOST overrides the address (ADB stays with the configured TV). The remote's ports
+RIMOKON_ANDROIDTV_HOST overrides the address (ADB stays with the configured TV). The remote's ports
 are 6466 and 6467; the TV's api_port and pair_port fields change them (for an emulator, say).`
 
-// cecHelp is beam tv --help for an HDMI-CEC TV.
+// cecHelp is rimokon tv --help for an HDMI-CEC TV.
 const cecHelp = `rimokon tv — the TV this computer is plugged into, over HDMI-CEC. No network needed.
 
 = status: power state and volume
@@ -276,7 +276,7 @@ const cecHelp = `rimokon tv — the TV this computer is plugged into, over HDMI-
 Linux only: it drives libcec's cec-client. HDMI-CEC has no apps, casting or typing, so
 apps, app, open, youtube, ytsearch, type, voice, cast, notify, screen, shot, peek and gridtype
 aren't available. A TV takes the keys it chooses to: power, volume and input work on most, the
-arrows and OK on many. CECTV_ADAPTER overrides the TV's adapter (a port from ` + "`" + `rimokon adapters` + "`" + `,
+arrows and OK on many. RIMOKON_CEC_ADAPTER overrides the TV's adapter (a port from ` + "`" + `rimokon adapters` + "`" + `,
 or auto).`
 
 // wordingOf is a kind's wording. No kind is an LG TV: with none set up, rimokon looks for an LG one.

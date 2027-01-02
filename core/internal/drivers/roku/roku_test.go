@@ -20,7 +20,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "beam-roku-test-")
+	home, err := os.MkdirTemp("", "rimokon-roku-test-")
 	if err != nil {
 		panic(err)
 	}
@@ -28,9 +28,9 @@ func TestMain(m *testing.M) {
 	for _, k := range []string{"CONFIG_HOME", "STATE_HOME", "CACHE_HOME", "DATA_HOME", "RUNTIME_DIR"} {
 		os.Setenv("XDG_"+k, filepath.Join(home, k))
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
-	os.Setenv("ROKUTV_HOST", "")
-	os.Setenv("BEAM_TV", "")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_ROKU_HOST", "")
+	os.Setenv("RIMOKON_TV", "")
 	code := m.Run()
 	os.RemoveAll(home)
 	os.Exit(code)
@@ -165,7 +165,7 @@ func TestHoldReleasesAnAmbiguousDownAfterCancellation(t *testing.T) {
 }
 
 func TestWakeDoesNotBroadcastAfterARefusal(t *testing.T) {
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 	d := testDriver(t, func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusForbidden) }, map[string]string{"mac": "aa:bb:cc:dd:ee:ff"})
 	msg, err := d.Wake(context.Background())
 	if msg != "" || !errors.Is(err, device.ErrRefused) || !strings.Contains(err.Error(), "Control by mobile apps") {
@@ -192,7 +192,7 @@ func TestInvalidHostDoesNotEchoCredentials(t *testing.T) {
 }
 
 func TestWakeUsesOnlySavedMACAfterLostConnection(t *testing.T) {
-	t.Setenv("BEAM_TEST_NO_WOL", "1") // validate the packet, never broadcast it
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1") // validate the packet, never broadcast it
 	d := testDriver(t, func(w http.ResponseWriter, r *http.Request) {
 		conn, _, err := w.(http.Hijacker).Hijack()
 		if err == nil {

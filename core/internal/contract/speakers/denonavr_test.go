@@ -34,12 +34,12 @@ func TestRokuAndAVRShareARoom(t *testing.T) {
 	t.Cleanup(func() { must(t, tv.Close()) })
 	h.ConfigTOML(fmt.Sprintf("default='box'\n[tv.box]\nkind='roku'\nhost='%s'\napi_port=%d\nspeaker='avr'\n", tv.Host(), tv.Port()) + speakers)
 	before := tv.State()
-	h.Beam("vol", "-30.5dB").Want(0, "", "")
+	h.Rimokon("vol", "-30.5dB").Want(0, "", "")
 	want(t, "the linked receiver's half-step", receiver.State().Volume, 99)
 	if got := tv.State(); len(got.Keys) != len(before.Keys) || got.Volume != before.Volume {
 		t.Fatal("a receiver level was sent to the TV")
 	}
-	h.Beam("key", "home").Want(0, "", "")
+	h.Rimokon("key", "home").Want(0, "", "")
 	if got := tv.State().Keys; len(got) != len(before.Keys)+1 || got[len(got)-1] != "Home" {
 		t.Fatalf("the linked TV didn't receive its own key: %v", got)
 	}
@@ -47,42 +47,42 @@ func TestRokuAndAVRShareARoom(t *testing.T) {
 
 func TestDenonDecibelsAndNativeControls(t *testing.T) {
 	h, sim, _ := newDenon(t)
-	h.Beam("vol").Want(0, "-34.5 dB\n", "")
+	h.Rimokon("vol").Want(0, "-34.5 dB\n", "")
 	for _, invalid := range []string{"25", "0", "-35", "-80dB", "18.5dB", "-34.3dB", "NaNdB", "1e1dB"} {
 		before := len(sim.State().Calls)
-		got := h.Beam("vol", invalid)
+		got := h.Rimokon("vol", invalid)
 		if got.Code != 2 || !strings.Contains(got.Err, "dB") || len(sim.State().Calls) != before {
 			t.Errorf("ambiguous or invalid volume %q accepted: %+v", invalid, got)
 		}
 	}
-	h.Beam("vol", "-30.5dB").Want(0, "", "")
+	h.Rimokon("vol", "-30.5dB").Want(0, "", "")
 	want(t, "set -30.5 dB", sim.State().Volume, 99)
-	h.Beam("vol", "up").Want(0, "", "")
+	h.Rimokon("vol", "up").Want(0, "", "")
 	want(t, "step up", sim.State().Volume, 100)
-	h.Beam("vol", "down").Want(0, "", "")
+	h.Rimokon("vol", "down").Want(0, "", "")
 	want(t, "step down", sim.State().Volume, 99)
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	want(t, "mute", sim.State().Muted, true)
-	h.Beam("unmute").Want(0, "", "")
+	h.Rimokon("unmute").Want(0, "", "")
 	want(t, "unmute", sim.State().Muted, false)
-	h.Beam("speaker", "input", "TV").Want(0, "", "")
+	h.Rimokon("speaker", "input", "TV").Want(0, "", "")
 	want(t, "input", sim.State().Input, "TV")
-	h.Beam("sound-mode", "STEREO").Want(0, "", "")
-	h.Beam("sound-mode", "DIRECT").Want(0, "", "")
+	h.Rimokon("sound-mode", "STEREO").Want(0, "", "")
+	h.Rimokon("sound-mode", "DIRECT").Want(0, "", "")
 	want(t, "mode", sim.State().Mode, "DIRECT")
-	h.Beam("speaker", "power", "off").Want(0, "", "")
+	h.Rimokon("speaker", "power", "off").Want(0, "", "")
 	want(t, "standby", sim.State().Power, false)
-	h.Beam("speaker", "power", "on").Want(0, "", "")
+	h.Rimokon("speaker", "power", "on").Want(0, "", "")
 	want(t, "power", sim.State().Power, true)
-	h.Beam("vol", "min").Want(0, "", "")
-	h.Beam("vol").Want(0, "minimum\n", "")
+	h.Rimokon("vol", "min").Want(0, "", "")
+	h.Rimokon("vol").Want(0, "minimum\n", "")
 	want(t, "pacing", sim.State().Dropped, 0)
 }
 
 func TestDenonStatusDoesNotInventAPercentage(t *testing.T) {
 	h, sim, _ := newDenon(t)
 	status := func() map[string]any {
-		r := h.Beam("status", "--json")
+		r := h.Rimokon("status", "--json")
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("status: %+v", r)
 		}
@@ -106,7 +106,7 @@ func TestDenonStatusDoesNotInventAPercentage(t *testing.T) {
 	if st["volume_db"] != nil || st["volume_minimum"] != true || st["reachable"] != true {
 		t.Errorf("minimum volume: %+v", st)
 	}
-	if r := h.Beam("status"); r.Code != 0 || !strings.Contains(r.Out, "denon-avr: volume minimum") {
+	if r := h.Rimokon("status"); r.Code != 0 || !strings.Contains(r.Out, "denon-avr: volume minimum") {
 		t.Errorf("text status: %+v", r)
 	}
 }
@@ -115,7 +115,7 @@ func TestDenonStatusDoesNotInventAPercentage(t *testing.T) {
 func TestStatusCallsASpeakerByItsKind(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML(speakerTable("bar", "bose", loopback))
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	var got struct {
 		Speaker struct {
 			KindName string `json:"kind_name"`
@@ -135,16 +135,16 @@ func TestStatusCallsASpeakerByItsKind(t *testing.T) {
 func TestDenonMalformedAndRefusedReplies(t *testing.T) {
 	h, sim, _ := newDenon(t)
 	sim.Reply("MV?", "MV999\r")
-	if got := h.Beam("vol"); got.Code != 1 || got.Out != "" || !strings.Contains(got.Err, "volume") {
+	if got := h.Rimokon("vol"); got.Code != 1 || got.Out != "" || !strings.Contains(got.Err, "volume") {
 		t.Errorf("malformed volume accepted: %+v", got)
 	}
 	sim.Reply("MV?", "MV455\r")
 	sim.Reply("MV495", "MV455\r")
-	if got := h.Beam("vol", "-30.5dB"); got.Code != 1 || got.Out != "" {
+	if got := h.Rimokon("vol", "-30.5dB"); got.Code != 1 || got.Out != "" {
 		t.Errorf("wrong confirmation accepted: %+v", got)
 	}
 	sim.Busy(true)
-	got := h.Beam("mute")
+	got := h.Rimokon("mute")
 	if got.Code != 1 || !strings.Contains(got.Err, "IP Control") || !strings.Contains(got.Err, "client") {
 		t.Errorf("busy receiver diagnostic: %+v", got)
 	}
@@ -154,7 +154,7 @@ func TestDenonMalformedInputAndModeAreNotReported(t *testing.T) {
 	h, sim, _ := newDenon(t)
 	sim.Reply("SI?", "SIunexpected=private-value\r")
 	sim.Reply("MS?", "MS\x1b[31mred\r")
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	if r.Code != 0 || r.Err != "" || strings.Contains(r.Out, "private-value") || !strings.Contains(r.Out, `"sound_mode": ""`) {
 		t.Errorf("unrecognized receiver reply reached status: %+v", r)
 	}
@@ -164,7 +164,7 @@ func TestDenonMalformedInputAndModeAreNotReported(t *testing.T) {
 }
 
 func TestDenonTVWakeIsOptInAndLeavesReceiverOnWhenTVOff(t *testing.T) {
-	h := newHome(t).with("BEAM_TEST_NO_WOL=1")
+	h := newHome(t).with("RIMOKON_TEST_NO_WOL=1")
 	sim, err := denonavr.Start(denonavr.Options{})
 	must(t, err)
 	t.Cleanup(sim.Close)
@@ -176,51 +176,51 @@ func TestDenonTVWakeIsOptInAndLeavesReceiverOnWhenTVOff(t *testing.T) {
 	off.Power = false
 	sim.Set(off)
 	configure("")
-	h.Beam("on").WantMatch(0, ".*\n", "")
+	h.Rimokon("on").WantMatch(0, ".*\n", "")
 	if got := sim.State(); got.Power || len(got.Calls) != 0 {
 		t.Fatalf("receiver contacted without opt-in: %+v", got)
 	}
 	configure("speaker_power = true\nspeaker_input = 'TV'")
-	h.Beam("on").WantMatch(0, ".*\n", "")
+	h.Rimokon("on").WantMatch(0, ".*\n", "")
 	if got := sim.State(); !got.Power || got.Input != "TV" {
 		t.Fatalf("linked wake did not reach receiver: %+v", got)
 	}
 	// A repeated wake is permitted by the opt-in, but no one-shot wake
 	// authorizes standby at a later time.
-	h.Beam("on").WantMatch(0, ".*\n", "")
+	h.Rimokon("on").WantMatch(0, ".*\n", "")
 	before := len(sim.State().Calls)
-	h.Beam("off").Want(0, "", "")
+	h.Rimokon("off").Want(0, "", "")
 	want(t, "linked receiver stays on", sim.State().Power, true)
 	want(t, "TV off made no receiver requests", len(sim.State().Calls), before)
-	h.Beam("-s", "=avr", "speaker", "power", "off").Want(0, "", "")
+	h.Rimokon("-s", "=avr", "speaker", "power", "off").Want(0, "", "")
 	want(t, "explicit receiver standby", sim.State().Power, false)
 	h.tv.Set(to{"power": "Active"})
 	active := sim.State()
 	active.Power = true
 	active.Input = "CD"
 	sim.Set(active)
-	h.Beam("on").WantMatch(0, ".*\n", "")
+	h.Rimokon("on").WantMatch(0, ".*\n", "")
 	want(t, "switch an already-on receiver", sim.State().Input, "TV")
 	before = len(sim.State().Calls)
-	h.Beam("off").Want(0, "", "")
+	h.Rimokon("off").Want(0, "", "")
 	want(t, "receiver already on stays on", sim.State().Power, true)
 	want(t, "TV off made no receiver requests", len(sim.State().Calls), before)
 	h.tv.Set(to{"power": "Active"})
 	off.Input = "CD"
 	sim.Set(off)
 	sim.Reply("SITV", "")
-	r := h.Beam("on")
+	r := h.Rimokon("on")
 	if r.Code != 1 || !sim.State().Power {
 		t.Errorf("failed input switch did not report the partial wake: %+v, %+v", r, sim.State())
 	}
 	before = len(sim.State().Calls)
-	h.Beam("off").Want(0, "", "")
+	h.Rimokon("off").Want(0, "", "")
 	want(t, "partially woken receiver stays on", sim.State().Power, true)
 	want(t, "TV off made no receiver requests", len(sim.State().Calls), before)
 }
 
 func TestDenonLinkedAudioAndPowerIgnoreSpeakerOverride(t *testing.T) {
-	h := newHome(t).with("BEAM_TEST_NO_WOL=1")
+	h := newHome(t).with("RIMOKON_TEST_NO_WOL=1")
 	linked, err := denonavr.Start(denonavr.Options{})
 	must(t, err)
 	t.Cleanup(linked.Close)
@@ -235,16 +235,16 @@ func TestDenonLinkedAudioAndPowerIgnoreSpeakerOverride(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + h.tvHost + "'\nmac = 'aa:bb:cc:dd:ee:ff'\nspeaker = 'avr'\nspeaker_power = true\nspeaker_input = 'TV'\n" +
 		speakerTable("avr", "denon-avr", linked.Host(), fmt.Sprintf("port = %d", linked.Port())) +
 		speakerTable("other", "denon-avr", other.Host(), fmt.Sprintf("port = %d", other.Port())))
-	h.Beam("vol").Want(0, "-34.5 dB\n", "")
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("vol").Want(0, "-34.5 dB\n", "")
+	h.Rimokon("mute").Want(0, "", "")
 	want(t, "linked mute", linked.State().Muted, true)
 	want(t, "linked receiver was not woken by audio", linked.State().Power, false)
 	want(t, "other speaker untouched", len(other.State().Calls), 0)
-	h.Beam("-s", "=other", "on").WantMatch(0, ".*\n", "")
+	h.Rimokon("-s", "=other", "on").WantMatch(0, ".*\n", "")
 	want(t, "linked receiver", linked.State().Power, true)
 	want(t, "explicit speaker override cannot redirect a TV power link", len(other.State().Calls), 0)
 	before := len(linked.State().Calls)
-	h.Beam("-s", "=other", "off").Want(0, "", "")
+	h.Rimokon("-s", "=other", "off").Want(0, "", "")
 	want(t, "linked receiver stays on", linked.State().Power, true)
 	want(t, "linked receiver not contacted by TV off", len(linked.State().Calls), before)
 	want(t, "other receiver never contacted", len(other.State().Calls), 0)
@@ -270,13 +270,13 @@ func TestAVRPercentageCapDoesNotAllowANativeRaise(t *testing.T) {
 func TestDenonPlansUseOnlyTheSelectedReceiver(t *testing.T) {
 	h, sim, table := newDenon(t)
 	for _, args := range [][]string{{"vol", "-35.5dB"}, {"speaker", "input", "TV"}, {"speaker", "power", "off"}} {
-		r := h.Beam(append([]string{"explain", "--json"}, args...)...)
+		r := h.Rimokon(append([]string{"explain", "--json"}, args...)...)
 		if r.Code != 0 || !strings.Contains(r.Out, "denon-avr") || !strings.Contains(r.Out, "supported") {
 			t.Errorf("%v: %d %s %s", args, r.Code, r.Out, r.Err)
 		}
 	}
 	h.ConfigTOML(table + speakerTable("second", "denon-avr", sim.Host(), fmt.Sprintf("port = %d", sim.Port())))
-	r := h.Beam("speaker", "power", "off")
+	r := h.Rimokon("speaker", "power", "off")
 	if r.Code == 0 || !strings.Contains(r.Err, "-s") || len(sim.State().Calls) != 0 {
 		t.Fatalf("ambiguous power chose a receiver: %d %s %v", r.Code, r.Err, sim.State().Calls)
 	}
@@ -311,15 +311,15 @@ func TestReceiverPositiveDBNeedsExplicitPlus(t *testing.T) {
 
 func TestSceneRefusesUnsignedPositiveDBBeforeFirstStep(t *testing.T) {
 	h, sim, _ := newDenon(t)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
 	for _, line := range []string{"vol 5dB", "-s avr volume 5dB"} {
-		h.File("config/beam/scenes/movie", "mute\n"+line+"\n", 0o600)
+		h.File("config/rimokon/scenes/movie", "mute\n"+line+"\n", 0o600)
 		r := h.Run("rimokon", "movie")
 		if r.Code == 0 || !strings.Contains(r.Err, "above 0 dB needs a plus: vol +5dB (did you mean -5dB?)") || len(sim.State().Calls) != 0 {
 			t.Fatalf("%s: %d %q, calls %v", line, r.Code, r.Err, sim.State().Calls)
 		}
 	}
-	h.File("config/beam/scenes/movie", "-s avr vol +5dB\n", 0o600)
+	h.File("config/rimokon/scenes/movie", "-s avr vol +5dB\n", 0o600)
 	if r := h.Run("rimokon", "movie"); r.Code != 0 || sim.State().Volume != 170 {
 		t.Fatalf("explicit plus in scene: %d %q, volume %d", r.Code, r.Err, sim.State().Volume)
 	}

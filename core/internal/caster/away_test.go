@@ -31,7 +31,7 @@ func TestAwayWhatIsRefusedAtOnce(t *testing.T) {
 		{"hall", video, nil}, {"hall", link + " " + video, nil}, {"hall", "--transcode " + video, route.ErrMedia}, {"hall", "--audio " + video, route.ErrMedia},
 		{"bare", link, nil}, {"bare", video, route.ErrMedia}, // it has no YouTube app that Rimokon knows of
 	} {
-		t.Setenv("BEAM_TV", c.tv)
+		t.Setenv("RIMOKON_TV", c.tv)
 		if got := Away(strings.Fields(c.words)); got != c.want {
 			t.Errorf("%s: cast %s: %v, not %v", c.tv, c.words, got, c.want)
 		}
@@ -275,9 +275,9 @@ func TestAwayAPlayerThatIsntFound(t *testing.T) {
 	play("samsung", "the TV's player didn't answer, and on a remote route its answer may not get through. To open the link on the TV instead, run: rimokon open <link>",
 		"tv2|tv on", "tv2|wait-tv 45")
 	// Nothing turns on a TV set up for casting only. Its player's silence is all there is to say
-	beam := k.finder.beam
-	k.finder.beam = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
-		beam(ctx, name, in, wait, args...)
+	rimokon := k.finder.rimokon
+	k.finder.rimokon = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
+		rimokon(ctx, name, in, wait, args...)
 		return false
 	}
 	play("dlna", silent.Error(), "tv2|tv on")
@@ -289,7 +289,7 @@ func TestAwayATVThatIsOff(t *testing.T) {
 	film := web.URL + "/video/mp4|film"
 	tv, woken := k.tvs["127.0.0.2"], false
 	var waited time.Duration
-	k.finder.beam = func(_ context.Context, name, _ string, wait time.Duration, args ...string) bool {
+	k.finder.rimokon = func(_ context.Context, name, _ string, wait time.Duration, args ...string) bool {
 		k.posted <- func() { k.runs = append(k.runs, name+"|"+strings.Join(args, " ")) }
 		if args[0] == "tv" {
 			waited = wait

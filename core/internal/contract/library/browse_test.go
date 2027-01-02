@@ -29,10 +29,10 @@ func (l *libraries) wantIDs(want []string, args ...string) {
 func TestBrowse_ARow(t *testing.T) {
 	l := newLibraries(t)
 	l.putOnly("jf")
-	thumb := l.h.Path("cache", "beam", "thumbs", fmt.Sprintf("lib-%x.jpg", sha1.Sum([]byte("jellyfin\x00"+l.jf.URL+"\x00m1\x00tag1"))))
+	thumb := l.h.Path("cache", "rimokon", "thumbs", fmt.Sprintf("lib-%x.jpg", sha1.Sum([]byte("jellyfin\x00"+l.jf.URL+"\x00m1\x00tag1"))))
 	stream := l.jf.URL + "/Videos/m1/stream.mkv?static=true&mediaSourceId=srcm1"
 	// The full row (including its key order, spaces and nulls) is consumed by the caster and web UI.
-	l.beam(l.h, "recent", "--json", "--limit", "1").Want(0, fmt.Sprintf(`[{"id": "jf:m1", "src": "library:jf:m1", "library": "jf", "server": "jellyfin", "type": "movie", "title": "Arrival", "year": 2016, "show": "", "season": null, "episode": null, "duration": 6960, "subtitles": true, "stream": %q, "thumb": %q, "added": 1714566896, "position": 600}]`+"\n", stream, thumb), "")
+	l.rimokon(l.h, "recent", "--json", "--limit", "1").Want(0, fmt.Sprintf(`[{"id": "jf:m1", "src": "library:jf:m1", "library": "jf", "server": "jellyfin", "type": "movie", "title": "Arrival", "year": 2016, "show": "", "season": null, "episode": null, "duration": 6960, "subtitles": true, "stream": %q, "thumb": %q, "added": 1714566896, "position": 600}]`+"\n", stream, thumb), "")
 	wantEqual(t, "thumbnail bytes", l.read(thumb), string(jpeg))
 	requests := l.jf.requests()
 	if len(requests) != 2 {
@@ -101,7 +101,7 @@ func TestBrowse_RecentIsNewestFirstAcrossLibraries(t *testing.T) {
 	for _, section := range []string{"/library/sections/1/all", "/library/sections/2/all"} {
 		wantEqual(t, "Plex's page for --limit 2", l.px.last(t, section).Query.Get("X-Plex-Container-Size"), "2")
 	}
-	l.beam(l.h, "recent").Want(0, "px:32                    The Bear · S2E2 · Chapter 2  (30 min)\n"+
+	l.rimokon(l.h, "recent").Want(0, "px:32                    The Bear · S2E2 · Chapter 2  (30 min)\n"+
 		"px:31                    The Bear · S2E1 · Chapter 1  (30 min)\n"+
 		"jf:m1                    Arrival (2016)  (116 min)\n"+
 		"px:100                   Dune (2021)  (155 min)\n"+
@@ -136,7 +136,7 @@ func TestBrowse_SearchJellyfin(t *testing.T) {
 func TestBrowse_SearchLiteralHelpFlag(t *testing.T) {
 	l := newLibraries(t)
 	l.putOnly("jf")
-	l.beam(l.h, "search", "--", "--help").WantMatch(0, `(?s).*jf:m1.*`, "")
+	l.rimokon(l.h, "search", "--", "--help").WantMatch(0, `(?s).*jf:m1.*`, "")
 	for _, ask := range l.jf.requests() {
 		if ask.Path == "/Items" && ask.Query.Get("searchTerm") == "--help" {
 			return
@@ -232,8 +232,8 @@ func TestBrowse_Season0AndOtherAlphabets(t *testing.T) {
 	item := episode("e1", 1)
 	item["SeriesName"], item["ParentIndexNumber"], item["Name"] = "Les Aventuriers d’été", 0, "映画"
 	l.jf.items(item)
-	l.beam(l.h, "recent", "--json").WantMatch(0, `.*Les Aventuriers d’été.*映画.*\n|.*映画.*Les Aventuriers d’été.*\n`, "")
-	l.beam(l.h, "recent").Want(0, "jf:e1                    Les Aventuriers d’été · S0E1 · 映画  (50 min)\n", "")
+	l.rimokon(l.h, "recent", "--json").WantMatch(0, `.*Les Aventuriers d’été.*映画.*\n|.*映画.*Les Aventuriers d’été.*\n`, "")
+	l.rimokon(l.h, "recent").Want(0, "jf:e1                    Les Aventuriers d’été · S0E1 · 映画  (50 min)\n", "")
 }
 
 func TestBrowse_TheQuery(t *testing.T) {
@@ -250,7 +250,7 @@ func TestBrowse_TheQuery(t *testing.T) {
 		{[]string{"--", "rock & roll ü/%"}, "", "rock & roll ü/%"},
 		{[]string{"--stdin"}, " dune 2 \nmore\n", "dune 2"},
 	} {
-		l.beam(l.h.Input(c.typed), append([]string{"search"}, c.args...)...).Want(0, "nothing found\n", "")
+		l.rimokon(l.h.Input(c.typed), append([]string{"search"}, c.args...)...).Want(0, "nothing found\n", "")
 		wantEqual(t, "search term", l.jf.last(t, "/Items").Query.Get("searchTerm"), c.query)
 	}
 }
@@ -292,25 +292,25 @@ func TestBrowse_Positions(t *testing.T) {
 
 func TestBrowse_WhatsRefused(t *testing.T) {
 	l := newLibraries(t)
-	l.beam(l.h, "search", "x").Want(1, "", noneSetUp)
-	l.beam(l.h, "recent").Want(1, "", noneSetUp)
-	l.beam(l.h, "search").Want(2, "", searchUsage)
+	l.rimokon(l.h, "search", "x").Want(1, "", noneSetUp)
+	l.rimokon(l.h, "recent").Want(1, "", noneSetUp)
+	l.rimokon(l.h, "search").Want(2, "", searchUsage)
 	l.put()
 	for _, c := range []struct {
 		args   []string
 		stderr string
 	}{
 		{[]string{"search"}, searchUsage}, {[]string{"search", " "}, searchUsage}, {[]string{"search", "--stdin", "x"}, searchUsage},
-		{[]string{"search", "--wide", "x"}, "beam: unknown option '--wide' (rimokon library --help)\n"},
-		{[]string{"search", "x", "--library"}, "beam: unknown option '--library' (rimokon library --help)\n"},
-		{[]string{"recent", "--stdin"}, "beam: unknown option '--stdin' (rimokon library --help)\n"},
-		{[]string{"recent", "--limit", "few"}, "beam: --limit takes a number\n"},
-		{[]string{"recent", "--library", "tv"}, "beam: no library called 'tv' (known: jf, px)\n"},
+		{[]string{"search", "--wide", "x"}, "rimokon: unknown option '--wide' (rimokon library --help)\n"},
+		{[]string{"search", "x", "--library"}, "rimokon: unknown option '--library' (rimokon library --help)\n"},
+		{[]string{"recent", "--stdin"}, "rimokon: unknown option '--stdin' (rimokon library --help)\n"},
+		{[]string{"recent", "--limit", "few"}, "rimokon: --limit takes a number\n"},
+		{[]string{"recent", "--library", "tv"}, "rimokon: no library called 'tv' (known: jf, px)\n"},
 	} {
-		l.beam(l.h.Input("y\n"), c.args...).Want(2, "", c.stderr)
+		l.rimokon(l.h.Input("y\n"), c.args...).Want(2, "", c.stderr)
 	}
-	l.beam(l.h.Input(""), "search", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
-	l.beam(l.h.Input("\xff\n"), "search", "--stdin").Want(1, "", "beam: what came on stdin isn't UTF-8 text\n")
+	l.rimokon(l.h.Input(""), "search", "--stdin").Want(1, "", "rimokon: nothing came on stdin\n")
+	l.rimokon(l.h.Input("\xff\n"), "search", "--stdin").Want(1, "", "rimokon: what came on stdin isn't UTF-8 text\n")
 	if len(l.jf.paths())+len(l.px.paths()) != 0 {
 		t.Error("invalid arguments reached a server")
 	}

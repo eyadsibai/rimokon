@@ -18,15 +18,15 @@ func TestMacAndroidHoldSimulator(t *testing.T) {
 	}
 	h := newListener(t, recorder.RimokonSound) // (a stand-in)
 	args := []string{"-parse-as-library", "-o", h.Path("bin", "hold-test")}
-	for _, file := range []string{"Shell.swift", "Child.swift", "LineProcess.swift", "BeamLog.swift", "Pin.swift", "ActionError.swift", "SpeakerOutput.swift", "ComingUp.swift", "TVStrip.swift", "Store.swift", "RemoteSession.swift"} {
-		args = append(args, contract.Repo("macos", "Sources", "Beam", file))
+	for _, file := range []string{"Shell.swift", "Child.swift", "LineProcess.swift", "RimokonLog.swift", "Pin.swift", "ActionError.swift", "SpeakerOutput.swift", "ComingUp.swift", "TVStrip.swift", "Store.swift", "RemoteSession.swift"} {
+		args = append(args, contract.Repo("macos", "Sources", "Rimokon", file))
 	}
 	args = append(args, contract.Repo("macos", "Tests", "RemoteHoldTests", "RemoteHoldTests.swift"))
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "swiftc", args...)
 	cmd.Dir = h.Dir
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + h.Dir, "TMPDIR=" + h.Path("tmp"), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + h.Dir, "TMPDIR=" + h.Path("tmp"), "RIMOKON_NO_DISCOVERY=1"}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Swift compilation: %v\n%s", err, out)
 	}

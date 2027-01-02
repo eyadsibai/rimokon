@@ -77,9 +77,9 @@ func (f *fixture) androidTV(name string, opts atvremote.Options) (*contract.Sim,
 	}
 	tv := contract.NewSim(f.t, func() (contract.Simulator, error) { return atvremote.Start(opts) })
 	sim := tv.Simulator.(*atvremote.Sim)
-	must(f.t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
-	f.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	f.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	must(f.t, os.MkdirAll(f.Path("config/rimokon/keys"), 0o700))
+	f.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+	f.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 	return tv, table(name, "androidtv", sim.Host(), fmt.Sprintf("api_port = %d", sim.APIPort()),
 		fmt.Sprintf("pair_port = %d", sim.PairPort()), fmt.Sprintf("mac = '%s'", sim.MAC()))
 }
@@ -150,12 +150,12 @@ func TestBroadcastOnARokuAlone(t *testing.T) {
 	}
 	opens(1, f.Run("rimokon", "cast", "--all", youtubeLink))
 	opens(2, f.Run("rimokon", "cast", "--to", "den", youtubeLink))
-	opens(3, f.Input(youtubeLink+"\n").Beam("cast", "--to=den", "--stdin"))
+	opens(3, f.Input(youtubeLink+"\n").Rimokon("cast", "--to=den", "--stdin"))
 	f.ok("stop")
 	for _, args := range [][]string{{"--all", "--transcode", youtubeLink}, {"--to", "den", "https://example.com/a.mp4"}, {"--all", "a.mp4"}} {
 		f.Run("rimokon", append([]string{"cast"}, args...)...).Want(2, "", "rimokon: the den (roku) can't cast media\n")
 	}
-	f.Input("https://example.com/a.mp4\n").Beam("cast", "--all", "--stdin").
+	f.Input("https://example.com/a.mp4\n").Rimokon("cast", "--all", "--stdin").
 		Want(1, "", "rimokon: skipping den: Roku can't take a video\nrimokon: none of those TVs can take a video\n")
 }
 

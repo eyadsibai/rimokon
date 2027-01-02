@@ -18,7 +18,7 @@ func TestHoldLostConnection(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	for _, lost := range []string{"hold HOME", "release HOME"} {
 		t.Run(lost, func(t *testing.T) {
 			gate := simkit.NewGate()

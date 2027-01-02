@@ -46,7 +46,7 @@ func castStub(args []string) int {
 		return 99
 	}
 	defer f.Close()
-	if err := json.NewEncoder(f).Encode(castCall{args, string(in), os.Getenv("BEAM_TV")}); err != nil {
+	if err := json.NewEncoder(f).Encode(castCall{args, string(in), os.Getenv("RIMOKON_TV")}); err != nil {
 		return 99
 	}
 	if bytes.Contains(in, []byte("fail.example")) {
@@ -99,7 +99,7 @@ func newWeb(t *testing.T) *web {
 		},
 	}
 	w := &web{t: t, Home: h, client: client, url: "http://" + addr}
-	h.Until("beam web to listen", func() bool {
+	h.Until("rimokon web to listen", func() bool {
 		ready, err := w.ready(p)
 		must(t, err)
 		return ready
@@ -120,7 +120,7 @@ func (w *web) ready(p *contract.Process) (bool, error) {
 	if !strings.Contains(out, "Ctrl+C stops it.") {
 		return false, nil
 	}
-	key, err := os.ReadFile(w.Path("state/beam/web-token"))
+	key, err := os.ReadFile(w.Path("state/rimokon/web-token"))
 	if err != nil {
 		return false, err
 	}
@@ -274,7 +274,7 @@ while [ ! -e "$HOME/qr-release" ]; do sleep 0.02; done`)
 	if p.Ended() {
 		t.Fatal("the second process was not held at the QR stand-in")
 	}
-	key, err := os.ReadFile(other.Path("state/beam/web-token"))
+	key, err := os.ReadFile(other.Path("state/rimokon/web-token"))
 	must(t, err)
 	loser := &web{t: t, Home: other, client: w.client, url: w.url, token: strings.TrimSpace(string(key))}
 	if loser.token == "" || loser.token == w.token {

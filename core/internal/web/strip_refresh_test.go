@@ -11,7 +11,7 @@ import (
 
 // One phone starts a scene. Keep the command in flight until the other
 // phone has finished reading the status or sending its link.
-func duringScene(t *testing.T, b *Beam) {
+func duringScene(t *testing.T, b *Rimokon) {
 	t.Helper()
 	b.Scenes = t.TempDir()
 	if err := os.WriteFile(filepath.Join(b.Scenes, "movie"), nil, 0600); err != nil {
@@ -76,7 +76,7 @@ func TestPhoneStripLinkDuringAnotherPhonesScene(t *testing.T) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if got := f.ran[len(f.ran)-1]; got != "beam cast --stdin" {
+	if got := f.ran[len(f.ran)-1]; got != "rimokon cast --stdin" {
 		t.Fatalf("DLNA link ran %q", got)
 	}
 }
@@ -92,7 +92,7 @@ func TestPhoneStripVolumeDuringRepeatedPresses(t *testing.T) {
 			}
 			return true, hdmiStatus
 		}
-		if args[0] == "beam" && args[1] == "vol" {
+		if args[0] == "rimokon" && args[1] == "vol" {
 			return true, ""
 		}
 		return false, ""

@@ -133,7 +133,7 @@ func TestSpeakerJourneyPickSpeaker(t *testing.T) {
 		h.ok(c.args...)
 		vols(25, c.value)
 	}
-	h.With("BEAM_SPEAKER=kitchen").Beam("vol", "26").Want(0, "", "")
+	h.With("RIMOKON_SPEAKER=kitchen").Rimokon("vol", "26").Want(0, "", "")
 	vols(25, 26)
 	h.ok("-s", "kitchen", "mute")
 	want(t, []bool{h.den.State().Muted, h.kitchen.State().Muted}, []bool{false, true})
@@ -151,16 +151,16 @@ func TestSpeakerJourneyPickSpeaker(t *testing.T) {
 	h.ok("vol", "15")
 	h.Until("TV's own volume 15", func() bool { return h.tv.State().Volume == 15 })
 	vols(31, 26)
-	r := h.Beam("-s", "attic", "vol", "20")
+	r := h.Rimokon("-s", "attic", "vol", "20")
 	want(t, r.Code, 2)
 	contains(t, r.Err, "no speaker called 'attic'")
-	r = h.Beam("sonos", "volume")
+	r = h.Rimokon("sonos", "volume")
 	want(t, r.Code, 2)
 	contains(t, r.Err, "which speaker? rimokon -s <name> ... (den, kitchen)")
 	vols(31, 26)
 }
 
-func TestSpeakerJourneyBeamSonosOwnCommands(t *testing.T) {
+func TestSpeakerJourneyRimokonSonosOwnCommands(t *testing.T) {
 	h := newSpeakerJourney(t)
 	before := tvSound(h)
 	must(t, h.den.Set(map[string]any{"clear": true}))
@@ -198,7 +198,7 @@ func TestSpeakerJourneyBeamSonosOwnCommands(t *testing.T) {
 		{[]string{"sonos", "mute", "maybe"}, "usage: rimokon sonos mute [on|off]"},
 	} {
 		before := len(h.den.State().Actions)
-		r := h.Beam(c.args...)
+		r := h.Rimokon(c.args...)
 		if r.Code == 0 {
 			t.Errorf("%v unexpectedly succeeded", c.args)
 		}
@@ -211,9 +211,9 @@ func TestSpeakerJourneyBeamSonosOwnCommands(t *testing.T) {
 }
 
 // The optional soco-cli's actual acceptance checks remain in its opt-in lane.
-// This native test executable exercises Beam's external argv/exit boundary and
+// This native test executable exercises Rimokon's external argv/exit boundary and
 // performs real UPnP calls to the Sonos simulators, with a distinct User-Agent.
-const socoAgent = "beam-e2e-soco"
+const socoAgent = "rimokon-e2e-soco"
 const avtService = "urn:schemas-upnp-org:service:AVTransport:1"
 
 type socoInvocation struct {
@@ -324,7 +324,7 @@ func TestSpeakerJourneySocoPassthrough(t *testing.T) {
 	h.ok("sonos", "stop")
 	want(t, h.den.State().Playback, "STOPPED")
 	contains(t, h.ok("sonos", "track").Out, "Beam test tone")
-	r := h.Beam("sonos", "pause")
+	r := h.Rimokon("sonos", "pause")
 	want(t, r.Code, 1)
 	contains(t, r.Err, "UPnP Error 701")
 	h.ok("-s", "kitchen", "sonos", "pause")
@@ -355,7 +355,7 @@ func TestSpeakerJourneySocoPassthrough(t *testing.T) {
 	}
 	want(t, argv, []socoInvocation{{[]string{h.den.Host(), "start"}, "1"}})
 	must(t, os.Remove(h.Path("bin/sonos")))
-	r = h.Beam("sonos", "start")
+	r = h.Rimokon("sonos", "start")
 	want(t, r.Code, 1)
 	contains(t, r.Err, "rimokon sonos knows volume, relative_volume, mute, playback, state, play, pause, stop and track; for 'start', install soco-cli")
 	h.ok("sonos", "stop")

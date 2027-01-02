@@ -8,7 +8,7 @@ import SwiftUI
 // there count, not how the source is written. core/internal/contract/frontend/mac_app_darwin_test.go
 // builds and runs it.
 
-// These two are in BeamApp.swift, whose own @main can't be here too.
+// These two are in RimokonApp.swift, whose own @main can't be here too.
 func bringForward() {}
 func closePanel() {}
 
@@ -18,7 +18,7 @@ struct AppTests {
     static func main() {
         // Never the user's own rimokon
         let env = ProcessInfo.processInfo.environment
-        guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
+        guard env["RIMOKON_NO_DISCOVERY"] == "1", let home = env["HOME"],
               Shell.which("rimokon") == home + "/bin/rimokon" else { fatalError("isolated rimokon required") }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)

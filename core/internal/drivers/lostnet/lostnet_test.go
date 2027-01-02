@@ -63,7 +63,7 @@ func TestMain(m *testing.M) {
 	for k, v := range homeAt(home) {
 		os.Setenv(k, v)
 	}
-	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "BEAM_FIRETV_HOST", "ROKUTV_HOST", "BEAM_TEST_KEY_WAIT"} {
+	for _, k := range []string{"RIMOKON_TV", "RIMOKON_LG_HOST", "RIMOKON_SAMSUNG_HOST", "RIMOKON_ANDROIDTV_HOST", "RIMOKON_FIRETV_HOST", "RIMOKON_ROKU_HOST", "RIMOKON_TEST_KEY_WAIT"} {
 		os.Unsetenv(k)
 	}
 	testguard.Enable()

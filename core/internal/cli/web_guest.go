@@ -111,7 +111,7 @@ func (l guestLink) String() string {
 	return fmt.Sprintf("%s, volume up to %d, until %s", l.TV, l.Most, l.Expires.Local().Format("Mon 2 Jan 15:04"))
 }
 
-func (b *beam) webGuest(ctx context.Context, host string, port int, o guestOptions, simple bool) int {
+func (b *rimokon) webGuest(ctx context.Context, host string, port int, o guestOptions, simple bool) int {
 	at, own := ownAddress(host)
 	if !own {
 		return b.die("guest links are made on the computer that runs rimokon web")
@@ -153,7 +153,7 @@ func (b *beam) webGuest(ctx context.Context, host string, port int, o guestOptio
 		fmt.Fprintf(b.stdout, "\nA guest's remote for %s.\nOpen this on their phone (on the same Wi-Fi):\n\n  %s\n\n", link, address)
 		b.showQR(ctx, address)
 		fmt.Fprintf(b.stdout, "It's shown only now. Whoever has it can use it until it ends; it also ends when\n"+
-			"`rimokon web` stops. To end it yourself: %s web --guest-revoke %s\n\n", naming.Command(), link.ID)
+			"`rimokon web` stops. To end it yourself: %s web --guest-revoke %s\n\n", naming.New, link.ID)
 	case "list":
 		var links []guestLink
 		if err := askWeb(ctx, "POST", at, body, proof, &links); err != nil {

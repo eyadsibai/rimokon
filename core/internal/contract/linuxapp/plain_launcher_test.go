@@ -85,9 +85,9 @@ func standInQt(args []string) int {
 		answer := ""
 		switch m.Say + " " + m.Function {
 		case "hello ":
-			note("start %s", strings.TrimSpace(filepath.Base(invitation.Page)+" "+m.Env["BEAM_WINDOW"]))
+			note("start %s", strings.TrimSpace(filepath.Base(invitation.Page)+" "+m.Env["RIMOKON_WINDOW"]))
 			if !palette {
-				open = append(open, m.Env["BEAM_WINDOW"])
+				open = append(open, m.Env["RIMOKON_WINDOW"])
 			}
 			say(said{Say: "opened"})
 			if palette {
@@ -159,16 +159,16 @@ func closed(t *testing.T, h *contract.Home) {
 func TestWithoutQuickshellQtOpensTheWindows(t *testing.T) {
 	h := plainHome(t, "")
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n")
-	h.Beam("remote", "--window", "--check").Want(0, "the remote window opens with "+h.Path("bin/qml6")+"\n", "")
+	h.Rimokon("remote", "--window", "--check").Want(0, "the remote window opens with "+h.Path("bin/qml6")+"\n", "")
 	if got := qtCalls(h); got != nil {
 		t.Errorf("--check asked Qt: %q", got)
 	}
-	h.Beam("remote", "--window").Did("", "")
-	h.Beam("remote", "--window").Want(0, "", "")
-	h.Beam("-t", "den", "remote", "--window").Want(0, "the remote is controlling den\n", "")
-	h.Beam("gui").Want(0, "", "")
-	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
-	h.Beam("cast", "--window", "--toggle").Want(0, "", "")
+	h.Rimokon("remote", "--window").Did("", "")
+	h.Rimokon("remote", "--window").Want(0, "", "")
+	h.Rimokon("-t", "den", "remote", "--window").Want(0, "the remote is controlling den\n", "")
+	h.Rimokon("gui").Want(0, "", "")
+	h.Rimokon("remote", "--window", "--toggle").Want(0, "", "")
+	h.Rimokon("cast", "--window", "--toggle").Want(0, "", "")
 	closed(t, h)
 	want := []string{"start shell.qml remote", "open remote", "request remote den", "open cast", "toggle remote", "toggle cast"}
 	if got := qtCalls(h); !slices.Equal(got, want) {
@@ -184,7 +184,7 @@ func TestWithoutQuickshellTwoStartsOpenOneApp(t *testing.T) {
 		both.Add(1)
 		go func() {
 			defer both.Done()
-			h.Beam(window, "--window").Want(0, "", "")
+			h.Rimokon(window, "--window").Want(0, "", "")
 		}()
 	}
 	both.Wait()
@@ -194,14 +194,14 @@ func TestWithoutQuickshellTwoStartsOpenOneApp(t *testing.T) {
 		t.Errorf("Qt was asked %q", calls)
 	}
 	// Each is open: a toggle closes it
-	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
-	h.Beam("cast", "--window", "--toggle").Want(0, "", "")
+	h.Rimokon("remote", "--window", "--toggle").Want(0, "", "")
+	h.Rimokon("cast", "--window", "--toggle").Want(0, "", "")
 	closed(t, h)
 }
 
 func TestWithoutQuickshellThePaletteOpensToo(t *testing.T) {
 	h := plainHome(t, "")
-	h.Beam("palette").Want(0, "", "")
+	h.Rimokon("palette").Want(0, "", "")
 	if got, want := qtCalls(h), []string{"start palette.qml", "ended 0"}; !slices.Equal(got, want) {
 		t.Errorf("Qt was asked %q, not %q", got, want)
 	}
@@ -211,10 +211,10 @@ func TestWithoutQuickshellThePaletteOpensToo(t *testing.T) {
 func TestWithoutQuickshellAMissingPartOfQtIsNamed(t *testing.T) {
 	h := plainHome(t, "no module")
 	why := "the remote window didn't open: Qt's module QtWebSockets isn't installed: " + installhint.QtHint() + "\n"
-	h.Beam("remote", "--window").Want(1, "", "beam: "+why)
+	h.Rimokon("remote", "--window").Want(1, "", "rimokon: "+why)
 
-	h.Beam("cast", "--window").Want(1, "", "beam: "+strings.Replace(why, "remote", "cast", 1))
-	said := h.Beam("palette")
+	h.Rimokon("cast", "--window").Want(1, "", "rimokon: "+strings.Replace(why, "remote", "cast", 1))
+	said := h.Rimokon("palette")
 	if said.Code != 1 || strings.Count(said.Err, "isn't installed") != 1 || !strings.Contains(said.Err, "rimokon: the window didn't open: Qt's module") {
 		t.Errorf("exit %d, %q", said.Code, said.Err)
 	}
@@ -223,7 +223,7 @@ func TestWithoutQuickshellAMissingPartOfQtIsNamed(t *testing.T) {
 // Over ssh there's no desktop, and Qt would only crash.
 func TestWithoutQuickshellAndWithoutADesktop(t *testing.T) {
 	h := plainHome(t, "").Without("QT_QPA_PLATFORM")
-	h.Beam("remote", "--window").Want(1, "", "beam: the remote window didn't open: there's no desktop here to open a window on\n")
+	h.Rimokon("remote", "--window").Want(1, "", "rimokon: the remote window didn't open: there's no desktop here to open a window on\n")
 	if got := qtCalls(h); got != nil {
 		t.Errorf("Qt was started: %q", got)
 	}
@@ -233,8 +233,8 @@ func TestWithoutQuickshellAndWithoutADesktop(t *testing.T) {
 func TestQuickshellComesBeforeQt(t *testing.T) {
 	h := plainHome(t, "")
 	fakeQS(h, true, true)
-	h.Beam("remote", "--window").Want(0, "", "")
-	h.Beam("remote", "--window", "--check").Want(0, "the remote window opens with "+h.Path("bin/qs")+"\n", "")
+	h.Rimokon("remote", "--window").Want(0, "", "")
+	h.Rimokon("remote", "--window", "--check").Want(0, "the remote window opens with "+h.Path("bin/qs")+"\n", "")
 	if got := qtCalls(h); got != nil {
 		t.Errorf("Qt was asked: %q", got)
 	}

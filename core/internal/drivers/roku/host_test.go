@@ -32,18 +32,18 @@ func TestKnownRoku(t *testing.T) {
 	}
 }
 
-// Another Roku at the address is refused in words that setup goes by, and ROKUTV_HOST's isn't looked for.
+// Another Roku at the address is refused in words that setup goes by, and RIMOKON_ROKU_HOST's isn't looked for.
 func TestAnotherRokuIsErrAnother(t *testing.T) {
 	if !errors.Is(errAnother, follow.ErrAnother) {
 		t.Error("it isn't follow.ErrAnother")
 	}
 	d := testDriver(t, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, identifiedTVInfo("aa:bb:cc:dd:ee:fe")) },
 		map[string]string{"mac": "aa:bb:cc:dd:ee:ff"})
-	t.Setenv("ROKUTV_HOST", "192.0.2.1")
+	t.Setenv("RIMOKON_ROKU_HOST", "192.0.2.1")
 	if h, err := d.Host(t.Context()); h != "192.0.2.1" || err != nil || !d.elsewhere() {
 		t.Errorf("%q, %v", h, err)
 	}
-	t.Setenv("ROKUTV_HOST", d.cfg.Host)
+	t.Setenv("RIMOKON_ROKU_HOST", d.cfg.Host)
 	if d.elsewhere() {
 		t.Error("the address saved is taken for another")
 	}
@@ -51,7 +51,7 @@ func TestAnotherRokuIsErrAnother(t *testing.T) {
 
 // A guest's TV is only ever used at its address (device.Config.Pinned): nothing is searched for.
 func TestAPinnedRokuIsntLookedFor(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	for _, pinned := range []bool{false, true} {
 		d := New(device.Config{Kind: "roku", Name: "den", Host: "192.0.2.1", Fields: map[string]string{"mac": "aa:bb:cc:dd:ee:ff"}, Pinned: pinned}).(*Driver)
 		searches := 0
@@ -63,15 +63,15 @@ func TestAPinnedRokuIsntLookedFor(t *testing.T) {
 	}
 }
 
-// The saved Roku isn't woken when the command was for the one ROKUTV_HOST gives.
+// The saved Roku isn't woken when the command was for the one RIMOKON_ROKU_HOST gives.
 func TestWakeLeavesTheSavedRokuAlone(t *testing.T) {
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 	d := testDriver(t, func(w http.ResponseWriter, _ *http.Request) {
 		if conn, _, err := w.(http.Hijacker).Hijack(); err == nil {
 			conn.Close()
 		}
 	}, map[string]string{"mac": "aa:bb:cc:dd:ee:ff"})
-	t.Setenv("ROKUTV_HOST", "localhost")
+	t.Setenv("RIMOKON_ROKU_HOST", "localhost")
 	if msg, err := d.Wake(t.Context()); msg != "" || !errors.Is(err, device.ErrUnreachable) {
 		t.Errorf("%q, %v", msg, err)
 	}

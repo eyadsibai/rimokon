@@ -2,7 +2,7 @@
 
 package logs
 
-// beam logs: the end of the log, one part's lines, or from a level up; and --path and --help.
+// rimokon logs: the end of the log, one part's lines, or from a level up; and --path and --help.
 
 import (
 	"strings"
@@ -14,13 +14,13 @@ func TestRead_TheEndOfBothFiles(t *testing.T) {
 	old, new := lines(0, 30), lines(30, 70)
 	h.put(new, old...)
 	every := append(append([]string{}, old...), new...)
-	h.Beam("logs").Want(0, strings.Join(every[len(every)-50:], ""), "")
+	h.Rimokon("logs").Want(0, strings.Join(every[len(every)-50:], ""), "")
 	for _, c := range []struct {
 		args []string
 		n    int
 	}{{[]string{"-n", "3"}, 3}, {[]string{"-n3"}, 3}, {[]string{"-n", "500"}, 70}, {[]string{"-n", "0"}, 0}} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
-			h.Beam(append([]string{"logs"}, c.args...)...).Want(0, strings.Join(every[len(every)-c.n:], ""), "")
+			h.Rimokon(append([]string{"logs"}, c.args...)...).Want(0, strings.Join(every[len(every)-c.n:], ""), "")
 		})
 	}
 }
@@ -41,7 +41,7 @@ func TestRead_OnePartOrFromALevelUp(t *testing.T) {
 		{[]string{"-c", "cast", "-l", "INFO", "-n", "1"}, []string{c}},
 	} {
 		t.Run(strings.Join(k.args, " "), func(t *testing.T) {
-			h.Beam(append([]string{"logs"}, k.args...)...).Want(0, strings.Join(k.lines, ""), "")
+			h.Rimokon(append([]string{"logs"}, k.args...)...).Want(0, strings.Join(k.lines, ""), "")
 		})
 	}
 }
@@ -49,9 +49,9 @@ func TestRead_OnePartOrFromALevelUp(t *testing.T) {
 func TestRead_NothingLoggedYet(t *testing.T) {
 	h := newHome(t)
 	path := h.Path(log)
-	h.Beam("logs").Want(0, "nothing logged yet ("+path+")\n", "")
-	h.Beam("logs", "--path").Want(0, path+"\n", "")
-	help := h.Beam("logs", "--help")
+	h.Rimokon("logs").Want(0, "nothing logged yet ("+path+")\n", "")
+	h.Rimokon("logs", "--path").Want(0, path+"\n", "")
+	help := h.Rimokon("logs", "--help")
 	if help.Code != 0 || help.Err != "" || !strings.HasPrefix(help.Out, logsUsage+"the log: "+path+" (and rimokon.log.1, the one before)\n") {
 		t.Errorf("logs help: %+v", help)
 	}
@@ -60,7 +60,7 @@ func TestRead_NothingLoggedYet(t *testing.T) {
 			t.Errorf("logs help is missing %q", want)
 		}
 	}
-	h.Beam("help", "logs").Want(0, help.Out, "")
+	h.Rimokon("help", "logs").Want(0, help.Out, "")
 }
 
 func TestRead_WhatsRefused(t *testing.T) {
@@ -69,7 +69,7 @@ func TestRead_WhatsRefused(t *testing.T) {
 	for _, args := range [][]string{{"-n"}, {"-n", "x"}, {"-nx"}, {"--component", "A b"}, {"--component="},
 		{"--level", "LOUD"}, {"--level"}, {"--lines", "3"}, {"cast"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			h.Beam(append([]string{"logs"}, args...)...).Want(2, "", "beam: "+logsUsage)
+			h.Rimokon(append([]string{"logs"}, args...)...).Want(2, "", "rimokon: "+logsUsage)
 		})
 	}
 }
@@ -77,9 +77,9 @@ func TestRead_WhatsRefused(t *testing.T) {
 func TestRead_ReadingTheLogAddsNothingToIt(t *testing.T) {
 	h := newHome(t)
 	h.put([]string{entry(1, "", "", "")})
-	h.Beam("logs")
-	h.Beam("logs", "--lines")
-	h.Beam("logs", "--level", "ERROR")
+	h.Rimokon("logs")
+	h.Rimokon("logs", "--lines")
+	h.Rimokon("logs", "--level", "ERROR")
 	if got := h.read(log); got != entry(1, "", "", "") {
 		t.Errorf("the log is %q after reading it, want it as it was", got)
 	}
@@ -89,7 +89,7 @@ func TestRead_AConfigThatStopsEveryOtherCommandDoesntStopIt(t *testing.T) {
 	h := newHome(t)
 	h.put([]string{entry(1, "", "", "")})
 	h.ConfigTOML("default = 'garage'\nvideo_dirs = [\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.20'\n")
-	h.Beam("logs").Want(0, entry(1, "", "", ""), "")
-	h.Beam("-t", "nobody", "logs").Want(0, entry(1, "", "", ""), "")
-	h.Beam("log", "plugin", "INFO", "still here").Want(0, "", "")
+	h.Rimokon("logs").Want(0, entry(1, "", "", ""), "")
+	h.Rimokon("-t", "nobody", "logs").Want(0, entry(1, "", "", ""), "")
+	h.Rimokon("log", "plugin", "INFO", "still here").Want(0, "", "")
 }

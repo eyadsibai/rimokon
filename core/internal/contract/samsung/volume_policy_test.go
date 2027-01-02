@@ -20,21 +20,21 @@ timezone="UTC"
 [volume_limits.tv.living]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-	h.Beam("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
-	h.Beam("vol", "25").Want(0, "", "")
-	h.Beam("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
-	h.Beam("key", "KEY_VOLUP").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
-	h.Beam("key", "--hold", "300ms", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("vol", "25").Want(0, "", "")
+	h.Rimokon("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("key", "KEY_VOLUP").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("key", "--hold", "300ms", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.wantKeys()
 	if got := h.state().Volume; got != 25 {
 		t.Fatalf("volume = %d", got)
 	}
 	h.sim.Set(to{"volume": 40, "muted": true})
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	if !h.state().Muted {
 		t.Fatal("unmuted above cap")
 	}
-	h.Beam("vol", "down").Want(0, "", "")
+	h.Rimokon("vol", "down").Want(0, "", "")
 	h.wantKeys("KEY_VOLDOWN")
 }
 
@@ -43,23 +43,23 @@ func TestVolumePolicySamsungMuteKeyAboveTheLimit(t *testing.T) {
 	h := newTV(t)
 	h.volumePolicyConfig(reviewCaps)
 	h.sim.Set(to{"volume": 40})
-	h.Beam("key", "MUTE").Want(0, "", "")
+	h.Rimokon("key", "MUTE").Want(0, "", "")
 	if !h.state().Muted {
 		t.Error("it isn't muted")
 	}
-	h.Beam("key", "MUTE").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("key", "MUTE").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	if !h.state().Muted {
 		t.Error("it's loud again")
 	}
 	h.wantKeys()
 
 	h.sim.Set(to{"volume": 20})
-	h.Beam("key", "MUTE").Want(0, "", "")
+	h.Rimokon("key", "MUTE").Want(0, "", "")
 	h.wantKeys("KEY_MUTE")
 	if h.state().Muted {
 		t.Error("it's still muted")
 	}
-	h.Beam("key", "--hold", "300ms", "MUTE").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
+	h.Rimokon("key", "--hold", "300ms", "MUTE").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
 	if h.state().Muted {
 		t.Error("a key that can't be held down has muted it")
 	}
@@ -69,14 +69,14 @@ func TestVolumePolicySamsungInvalidLevel(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"volume": 101, "muted": true})
 	// Preserve the old display projection with no policy.
-	h.Beam("vol").Want(0, "100\n", "")
+	h.Rimokon("vol").Want(0, "100\n", "")
 	h.ConfigTOML("default='living'\n[tv.living]\nkind='samsung'\nhost='" + h.host + "'\n" + `
 [volume_limits]
 timezone="UTC"
 [volume_limits.tv.living]
 quiet_hours=[{from="00:00",to="12:00",max=100},{from="12:00",to="00:00",max=100}]
 `)
-	h.Beam("unmute").WantMatch(1, "^$", ".*without a known level.*\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*without a known level.*\n")
 	if !h.state().Muted {
 		t.Fatal("invalid level allowed unmute")
 	}
@@ -115,7 +115,7 @@ timezone="UTC"
 [volume_limits.tv.living]
 quiet_hours=[{from=%q,to=%q,max=25}]
 `, from, to))
-	h.Beam("key", "--hold", "300ms", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
+	h.Rimokon("key", "--hold", "300ms", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
 	h.wantKeys()
 }
 func TestVolumePolicySamsungTerminalContinues(t *testing.T) {
@@ -145,7 +145,7 @@ timezone="UTC"
 [volume_limits.tv.living]
 quiet_hours=[{from=%q,to=%q,max=25}]
 `, now.Add(time.Hour).Format("15:04"), now.Add(2*time.Hour).Format("15:04")))
-	h.Beam("key", "--hold", "300ms", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
+	h.Rimokon("key", "--hold", "300ms", "VOLUMEUP").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
 	h.wantPrompts(0)
 	h.wantKeys()
 }
@@ -153,14 +153,14 @@ quiet_hours=[{from=%q,to=%q,max=25}]
 func TestVolumePolicySamsungLockUnavailable(t *testing.T) {
 	h := newTV(t)
 	h.volumePolicyConfig(reviewCaps)
-	if err := os.MkdirAll(h.Path("state/beam", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "samsung", Host: h.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
+	if err := os.MkdirAll(h.Path("state/rimokon", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "samsung", Host: h.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
 		t.Fatal(err)
 	}
 	h.sim.Set(to{"volume": 20, "muted": false})
-	h.Beam("vol", "down").Want(0, "", "")
-	h.Beam("mute").Want(0, "", "")
+	h.Rimokon("vol", "down").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
 	for _, args := range [][]string{{"vol", "up"}, {"unmute"}, {"key", "MUTE"}} {
-		h.Beam(args...).WantMatch(1, "^$", ".*volume policy lock.*\n")
+		h.Rimokon(args...).WantMatch(1, "^$", ".*volume policy lock.*\n")
 	}
 	h.wantKeys("KEY_VOLDOWN")
 	if !h.state().Muted {
@@ -227,7 +227,7 @@ func (h *home) saving(how string) {
 	h.t.Helper()
 	h.ConfigTOML("")
 	if how == "missing" {
-		if err := os.Remove(h.Path("config/beam/config.toml")); err != nil {
+		if err := os.Remove(h.Path("config/rimokon/config.toml")); err != nil {
 			h.t.Fatal(err)
 		}
 	}

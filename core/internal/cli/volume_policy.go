@@ -277,7 +277,7 @@ func (c *command) startupTVTarget(ctx context.Context, session device.Session) (
 // A delegated soco-cli command can address a whole group, and a long-running
 // command can cross a quiet-hour boundary. Keep delegation only for a proven
 // read-only shape while any Sonos policy is configured.
-func (b *beam) sonosDelegationAllowed(args []string) bool {
+func (b *rimokon) sonosDelegationAllowed(args []string) bool {
 	if b.settings == nil {
 		return true
 	}

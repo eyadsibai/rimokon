@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
-// Terminal is beam in a pseudo-terminal, as `beam remote` runs in one (Home.Terminal). What
+// Terminal is rimokon in a pseudo-terminal, as `rimokon remote` runs in one (Home.Terminal). What
 // it writes there is read from the start until it ends, as a real terminal does: on macOS a
 // program can wait for that when it ends or changes the terminal's settings.
 type Terminal struct {
@@ -30,32 +30,32 @@ type Terminal struct {
 	leaderChecksSettings bool // the script's leader reports changes before its terminal can disappear
 }
 
-// Terminal starts beam with these arguments in a new terminal.
+// Terminal starts rimokon with these arguments in a new terminal.
 func (h *Home) Terminal(args ...string) *Terminal {
 	h.t.Helper()
-	return h.terminal(true, true, beamArgv(h, args))
+	return h.terminal(true, true, rimokonArgv(h, args))
 }
 
-// UnreadTerminal is Terminal, but nobody reads what beam writes there.
+// UnreadTerminal is Terminal, but nobody reads what rimokon writes there.
 func (h *Home) UnreadTerminal(args ...string) *Terminal {
 	h.t.Helper()
-	return h.terminal(false, true, beamArgv(h, args))
+	return h.terminal(false, true, rimokonArgv(h, args))
 }
 
-// KeysTerminal is Terminal, but beam only reads it: what it writes is in Out and Err.
+// KeysTerminal is Terminal, but rimokon only reads it: what it writes is in Out and Err.
 func (h *Home) KeysTerminal(args ...string) *Terminal {
 	h.t.Helper()
-	return h.terminal(true, false, beamArgv(h, args))
+	return h.terminal(true, false, rimokonArgv(h, args))
 }
 
-// LeadTerminal is Terminal, with beam the leader of the terminal's session, as a program run
+// LeadTerminal is Terminal, with rimokon the leader of the terminal's session, as a program run
 // in a new terminal window is: a Ctrl-C typed reaches it and what it runs, as does
 // SignalGroup. Linux only: on macOS a terminal goes when its session's leader ends, with what's
 // still unread, and its settings can't be looked at.
 func (h *Home) LeadTerminal(args ...string) *Terminal {
 	h.t.Helper()
-	Need(h.t, runtime.GOOS == "linux", "a terminal beam leads is Linux only")
-	cmd := beamArgv(h, args)
+	Need(h.t, runtime.GOOS == "linux", "a terminal rimokon leads is Linux only")
+	cmd := rimokonArgv(h, args)
 	cmd.ctty = true
 	return h.terminal(true, true, cmd)
 }
@@ -89,13 +89,12 @@ type argv struct {
 	separateErr bool // stderr stays in its own pipe
 }
 
-func beamArgv(h *Home, args []string) argv {
-	// (by its new name: as beam it would say so on the terminal first)
-	return argv{what: "beam " + strings.Join(args, " "), args: append([]string{h.Path("install/bin/rimokon")}, args...)}
+func rimokonArgv(h *Home, args []string) argv {
+	return argv{what: "rimokon " + strings.Join(args, " "), args: append([]string{h.Path("install/bin/rimokon")}, args...)}
 }
 
-// terminal starts beam in a terminal: reads is whether what's written there is read, and
-// writes whether beam's output goes there.
+// terminal starts rimokon in a terminal: reads is whether what's written there is read, and
+// writes whether rimokon's output goes there.
 func (h *Home) terminal(reads, writes bool, cmd argv) *Terminal {
 	h.t.Helper()
 	master, tty, err := openPTY()

@@ -41,7 +41,7 @@ func TestStatus_TheScreenAskedInside(t *testing.T) {
 		t.Run(s.name, func(t *testing.T) {
 			h := newHome(t)
 			s.make(h)
-			inside := h.Beam("status", "--json")
+			inside := h.Rimokon("status", "--json")
 			if inside.Code != 0 || !strings.Contains(inside.Out, s.says) {
 				t.Fatalf("exit %d, stderr %q, and no %s in %s", inside.Code, inside.Err, s.says, inside.Out)
 			}

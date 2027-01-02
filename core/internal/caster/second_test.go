@@ -48,7 +48,7 @@ func into(t *testing.T, kind string, fraction float64, apart time.Duration) (k *
 	return k, tv, at, to
 }
 
-// Paused, by beam or on the TV's own remote, status doesn't go back from where it was. Once the
+// Paused, by rimokon or on the TV's own remote, status doesn't go back from where it was. Once the
 // TV itself says it's paused, a look later, its second is final: status goes to it if that's one
 // ahead, and then stands, not moving as the grace ends. What's kept to resume from is the TV's own.
 func TestAPausedStatusStands(t *testing.T) {
@@ -331,7 +331,7 @@ func TestAPlaceBehindIsKeptOnlyAfterTheGrace(t *testing.T) {
 	}
 }
 
-// Taken elsewhere from beam while paused, a TV may still say its old place for a while: what it
+// Taken elsewhere from rimokon while paused, a TV may still say its old place for a while: what it
 // says a second ahead goes only once the grace is over, and then it does.
 func TestASeekWhilePausedIsSettledAfterTheGrace(t *testing.T) {
 	for _, kind := range asOne {
@@ -608,7 +608,7 @@ func TestABroadcastsPausedStatusStands(t *testing.T) {
 					}
 					before := m.pos.at - m.pos.ahead
 					g.paused, g.pauses = false, g.pauses+1
-					m.asked.owes = m.asked.owes || remote // (as catchUp has it, once beam has paused it too)
+					m.asked.owes = m.asked.owes || remote // (as catchUp has it, once rimokon has paused it too)
 					if err := m.catchUp(); err != nil {
 						t.Fatal(err)
 					}
@@ -742,7 +742,7 @@ func TestABroadcastPausedAheadOfTheTVStays(t *testing.T) {
 	}
 }
 
-// Paused from beam, a broadcast's other TVs are taken to where its leader had played on to, however
+// Paused from rimokon, a broadcast's other TVs are taken to where its leader had played on to, however
 // long ago it last said where it is, until it says again: what's kept is by its word all along.
 func TestABroadcastPausedGoesOnFromWhereItPlayedTo(t *testing.T) {
 	for _, tc := range []struct {

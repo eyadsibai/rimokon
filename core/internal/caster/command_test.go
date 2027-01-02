@@ -23,8 +23,8 @@ func TestViaWarnsAboutNativeCastField(t *testing.T) {
 	t.Setenv("HOME", h.dir)
 	t.Setenv("XDG_CONFIG_HOME", h.path("config"))
 	t.Setenv("XDG_STATE_HOME", h.path("state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_TV", "")
 	h.write("config/rimokon/config.toml", "[tv.living]\nkind = 'lg'\nhost = '127.0.0.1'\ncast = 'fixture-id'\n", 0o600)
 	var stderr bytes.Buffer
 	c := &command{stderr: &stderr}
@@ -59,7 +59,7 @@ func TestWords(t *testing.T) {
 	}
 	h.write("state/cast/positions.json", `{"`+h.path("a.mp4")+`": {"pos": 200, "dur": 600, "t": 1}, "`+h.path("b.mp4")+`": {"pos": 590, "dur": 600}}`, 0o600)
 	h.write("videos.json", `[{"path": "`+h.path("a.mp4")+`", "name": "é", "size": 1.5}, {"path": "`+h.path("b.mp4")+`", "subs": null}, {"path": "/gone.mp4", "x": [true, {}]}]`, 0o600)
-	h.write("bin/rimokon", "#!/bin/sh\n[ \"$*\" != 'tv host' ] || [ \"$BEAM_TV\" = attic ] || echo 192.0.2.7\n[ \"$*\" != videos ] || cat '"+h.path("videos.json")+"'\n", 0o755)
+	h.write("bin/rimokon", "#!/bin/sh\n[ \"$*\" != 'tv host' ] || [ \"$RIMOKON_TV\" = attic ] || echo 192.0.2.7\n[ \"$*\" != videos ] || cat '"+h.path("videos.json")+"'\n", 0o755)
 	h.write("bin/ffmpeg", "#!/bin/sh\necho \"$*\" | sed 's/tmp[^/]*jpg$/tmp.jpg/' >> '"+h.path("ffmpeg-ran")+"'\nfor out; do :; done\ncase \"$*\" in *'-ss 30'*) : > \"$out\";; *b.mp4*) ;; *) echo x > \"$out\";; esac\n", 0o755)
 
 	a, b := h.path("a.mp4"), h.path("b.mp4")
@@ -94,8 +94,8 @@ func TestWords(t *testing.T) {
 		check(nil, in, "play", "--stdin")
 		check(nil, in, "add", a, "--stdin")
 	}
-	check([]string{"BEAM_TV=attic"}, "", "play", a)
-	check([]string{"BEAM_TV=attic"}, "", "next")
+	check([]string{"RIMOKON_TV=attic"}, "", "play", a)
+	check([]string{"RIMOKON_TV=attic"}, "", "next")
 	if got := check(nil, "", "videos"); strings.Count(got, `.jpg"`) != 1 || !strings.Contains(got, `"position": 200, "duration": 600`) {
 		t.Error("the videos: ", got)
 	}
@@ -111,7 +111,7 @@ func TestWords(t *testing.T) {
 	}
 }
 
-// The library can be unavailable, as when beam cannot invoke a compatible
+// The library can be unavailable, as when rimokon cannot invoke a compatible
 // core. Its successful empty answer has a different meaning to the UI.
 func TestVideoListingErrors(t *testing.T) {
 	const private = "Private Film Title"
@@ -153,7 +153,7 @@ echo picture > "$out"
 			for _, word := range []string{"videos", "thumbs"} {
 				cmd := h.command(word)
 				errFile := h.path(word + "-why")
-				cmd.Env = append(slices.Clone(h.env), "BEAM_DEBUG=1", "BEAM_ERRFILE="+errFile)
+				cmd.Env = append(slices.Clone(h.env), "RIMOKON_DEBUG=1", "RIMOKON_ERRFILE="+errFile)
 				var stdout, stderr bytes.Buffer
 				cmd.Stdout, cmd.Stderr = &stdout, &stderr
 				code := 0
@@ -244,7 +244,7 @@ func TestWhatIsAskedOfTheService(t *testing.T) {
 		k, v, _ := strings.Cut(e, "=")
 		t.Setenv(k, v)
 	}
-	for _, k := range []string{"BEAM_TV", "CAST_HOST"} {
+	for _, k := range []string{"RIMOKON_TV", "RIMOKON_CAST_HOST"} {
 		t.Setenv(k, "")
 	}
 	if err := os.Mkdir(h.path("show"), 0o700); err != nil {
@@ -272,9 +272,9 @@ func TestWhatIsAskedOfTheService(t *testing.T) {
 		{"play library:jelly:1 --folder", "", "", `"library:jelly:1", "library:jelly:2"`,
 			opts(`"start": 0, "titles": {"library:jelly:1": "One", "library:jelly:2": "Two"}, ` + to)},
 		{"add 1 --library", "", "", `"library:jelly:1"`, opts(`"start": 0, "titles": {"library:jelly:1": "One"}, ` + to)},
-		{"play a.mp4", "", "BEAM_TV=kitchen", path("a.mp4"), opts(`"start": 0, "host": "192.0.2.8", "tv": "kitchen", "via": "chromecast"`)},
-		{"next", "", "BEAM_TV=kitchen", "", `{"host": "192.0.2.8", "tv": "kitchen", "via": "chromecast"}`},
-		{"resume", "", "CAST_HOST=192.0.2.99", "", `{"host": "192.0.2.99", "tv": "living"}`},
+		{"play a.mp4", "", "RIMOKON_TV=kitchen", path("a.mp4"), opts(`"start": 0, "host": "192.0.2.8", "tv": "kitchen", "via": "chromecast"`)},
+		{"next", "", "RIMOKON_TV=kitchen", "", `{"host": "192.0.2.8", "tv": "kitchen", "via": "chromecast"}`},
+		{"resume", "", "RIMOKON_CAST_HOST=192.0.2.99", "", `{"host": "192.0.2.99", "tv": "living"}`},
 		{"jump 2", "", "", `"2"`, `{` + to + `}`},
 		{"seek +30", "", "", `"+30"`, `{}`},
 		{"move 1 2", "", "", `"1", "2"`, `{}`},
@@ -333,26 +333,26 @@ func TestWhereTheTVIs(t *testing.T) {
 	}
 	h.write("config/rimokon/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"192.0.2.9\"\ntv.nest.kind = \"chromecast\"\n", 0o600)
 	const no = "can't find the address of the TV "
-	for _, c := range []struct{ beam, tv, env, host, err string }{
+	for _, c := range []struct{ rimokon, tv, env, host, err string }{
 		{"echo 192.0.2.50", "living", "", "192.0.2.50", ""},
-		{"exit 1", "den", "", "192.0.2.9", ""}, // its line's: beam isn't asked
-		{"exit 1", "den", "ANDROIDTV_HOST=192.0.2.60", "192.0.2.60", ""},
-		{"echo 192.0.2.50", "living", "ANDROIDTV_HOST=192.0.2.60", "192.0.2.50", ""},
-		{"exit 1", "den", "CAST_HOST=192.0.2.70", "192.0.2.70", ""},
+		{"exit 1", "den", "", "192.0.2.9", ""}, // its line's: rimokon isn't asked
+		{"exit 1", "den", "RIMOKON_ANDROIDTV_HOST=192.0.2.60", "192.0.2.60", ""},
+		{"echo 192.0.2.50", "living", "RIMOKON_ANDROIDTV_HOST=192.0.2.60", "192.0.2.50", ""},
+		{"exit 1", "den", "RIMOKON_CAST_HOST=192.0.2.70", "192.0.2.70", ""},
 		{"exit 1", "nest", "", "", no + "'nest'; is it on? (`rimokon tvs` lists them)"},
 		{"echo 'rimokon: no TV' >&2; echo >&2; echo 'rimokon: set one up' >&2; exit 1", "living", "", "", no + "'living': no TV; set one up"},
 		{"", "living", "", "", no + "'living': can't run rimokon (No such file or directory)"},
 		{"exit 1", "", "", "", ""}, // whichever the service has
 	} {
 		path := h.path("bin")
-		if h.write("bin/rimokon", "#!/bin/sh\n"+c.beam+"\n", 0o755); c.beam == "" {
+		if h.write("bin/rimokon", "#!/bin/sh\n"+c.rimokon+"\n", 0o755); c.rimokon == "" {
 			path = h.path("nothing here")
 		}
 		t.Setenv("PATH", path)
-		for _, k := range []string{"CAST_HOST", "ANDROIDTV_HOST"} {
+		for _, k := range []string{"RIMOKON_CAST_HOST", "RIMOKON_ANDROIDTV_HOST"} {
 			t.Setenv(k, "")
 		}
-		t.Setenv("BEAM_TV", c.tv)
+		t.Setenv("RIMOKON_TV", c.tv)
 		if k, v, ok := strings.Cut(c.env, "="); ok {
 			t.Setenv(k, v)
 		}
@@ -389,8 +389,8 @@ func TestPrintStatus(t *testing.T) {
 	}
 }
 
-// TestInBeamsLog: the line beam leaves to cast, or the reason beam reads for its own.
-func TestInBeamsLog(t *testing.T) {
+// TestInRimokonsLog: the line rimokon leaves to cast, or the reason rimokon reads for its own.
+func TestInRimokonsLog(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
 	log := func() string {
@@ -403,29 +403,29 @@ func TestInBeamsLog(t *testing.T) {
 	if l := log(); !strings.Contains(l, " cast ERROR ") || !strings.Contains(l, "no such file") || strings.Contains(l, "secret") {
 		t.Error("by itself: ", l)
 	}
-	h.env = append(h.env, "BEAM_LOG_CMD=cast play", "BEAM_LOG_START=1")
+	h.env = append(h.env, "RIMOKON_LOG_CMD=cast play", "RIMOKON_LOG_START=1")
 	h.cast(gone, "/v/secret.mp4")
 	if l := log(); !strings.Contains(l, " rimokon ERROR ") || !strings.Contains(l, "cast play: exit 1 in ") || strings.Contains(l, "secret") || strings.Contains(l, " cast ERROR ") {
-		t.Error("as beam: ", l)
+		t.Error("as rimokon: ", l)
 	}
-	h.env[len(h.env)-2] = "BEAM_LOG_CMD=cast play; rm /v/secret.mp4"
+	h.env[len(h.env)-2] = "RIMOKON_LOG_CMD=cast play; rm /v/secret.mp4"
 	h.cast("status")
 	if l := log(); l != "" {
-		t.Error("not a command of beam's: ", l)
+		t.Error("not a command of rimokon's: ", l)
 	}
 	errFile := h.path("why")
-	h.env = append(h.env[:len(h.env)-2], "BEAM_ERRFILE="+errFile)
+	h.env = append(h.env[:len(h.env)-2], "RIMOKON_ERRFILE="+errFile)
 	h.cast(gone, "/v/secret.mp4")
 	if l := log(); l != "" {
-		t.Error("under beam: ", l)
+		t.Error("under rimokon: ", l)
 	}
 	if data, _ := os.ReadFile(errFile); !strings.HasPrefix(string(data), "no such file") || strings.Contains(string(data), "secret") {
 		t.Errorf("%q", data)
 	}
-	// The service isn't beam's command: it keeps none of these
+	// The service isn't rimokon's command: it keeps none of these
 	h.ok("", "resync")
-	if env, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(h.pid()), "environ")); err == nil && bytes.Contains(env, []byte("BEAM_ERRFILE")) {
-		t.Error("the service has BEAM_ERRFILE")
+	if env, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(h.pid()), "environ")); err == nil && bytes.Contains(env, []byte("RIMOKON_ERRFILE")) {
+		t.Error("the service has RIMOKON_ERRFILE")
 	}
 }
 

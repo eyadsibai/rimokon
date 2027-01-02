@@ -20,15 +20,15 @@ func TestSoundShareIsAScreenNotAConnection(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"app": soundShare})
 	want := strings.Replace(status, liveTV, soundShare+"\nscreen:  "+soundLabel, 1)
-	h.Beam("status").Want(0, want, "")
-	h.Beam("tv", "status").Want(0, want, "")
-	h.Beam("tv", "foreground").Want(0, soundShare+"\n", "")
-	h.Beam("status", "--json").Want(0, h.statusJSON(`"app": "`+liveTV+`"`, `"app": "`+soundShare+`"`,
+	h.Rimokon("status").Want(0, want, "")
+	h.Rimokon("tv", "status").Want(0, want, "")
+	h.Rimokon("tv", "foreground").Want(0, soundShare+"\n", "")
+	h.Rimokon("status", "--json").Want(0, h.statusJSON(`"app": "`+liveTV+`"`, `"app": "`+soundShare+`"`,
 		`"app_name": "Live TV"`, `"app_name": "`+soundLabel+`"`, `"app_builtin": "liveTv"`, `"app_builtin": "soundShare"`), "")
 	h.baseWantApp(soundShare)
 	h.baseWantLaunches()
 	h.sim.Set(to{"app": "netflix"})
-	h.Beam("status").Want(0, strings.Replace(status, liveTV, "netflix", 1), "")
+	h.Rimokon("status").Want(0, strings.Replace(status, liveTV, "netflix", 1), "")
 }
 
 func TestSoundShareDoesNotStickWhenTheTVStopsAnswering(t *testing.T) {
@@ -36,7 +36,7 @@ func TestSoundShareDoesNotStickWhenTheTVStopsAnswering(t *testing.T) {
 	h.sim.Set(to{"app": soundShare})
 	for _, state := range []to{{}, {"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 insufficient permissions"}}, {"errors": to{}, "power": "Active Standby"}} {
 		h.sim.Set(state)
-		r := h.Beam("status", "--json")
+		r := h.Rimokon("status", "--json")
 		var got struct {
 			TV struct {
 				App   string
@@ -60,30 +60,30 @@ func TestSoundShareDoesNotStickWhenTheTVStopsAnswering(t *testing.T) {
 func TestSoundShareCommandsWhenTheLauncherOmitsTheScreen(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/listLaunchPoints": "401 insufficient permissions"}})
-	h.Beam("tv", "app", "sound", "share").Want(0, "launched Sound Share\n", "")
+	h.Rimokon("tv", "app", "sound", "share").Want(0, "launched Sound Share\n", "")
 	h.baseWantApp(soundShare)
-	h.Beam("tv", "close", soundShare).Want(1, "", pickInput)
+	h.Rimokon("tv", "close", soundShare).Want(1, "", pickInput)
 	h.sim.Set(to{"errors": to{"ssap://system.launcher/launch": "401 not allowed"}})
-	h.Beam("tv", "app", soundShare).Want(1, "", "beam: app failed: 401 not allowed\n")
+	h.Rimokon("tv", "app", soundShare).Want(1, "", "rimokon: app failed: 401 not allowed\n")
 }
 
-const pickInput = "beam: close failed: This TV won't close Sound Share directly. Choose an input with rimokon input.\n"
+const pickInput = "rimokon: close failed: This TV won't close Sound Share directly. Choose an input with rimokon input.\n"
 
 func TestSoundShareCloseDoesNotGuessThePreviousInput(t *testing.T) {
 	h := newTV(t)
-	h.Beam("input", "2").Want(0, "switched to HDMI_2 (PC)\n", "")
-	h.Beam("app", "Sound Share").Want(0, "launched Sound Share\n", "")
+	h.Rimokon("input", "2").Want(0, "switched to HDMI_2 (PC)\n", "")
+	h.Rimokon("app", "Sound Share").Want(0, "launched Sound Share\n", "")
 	h.baseWantApp(soundShare)
 	// The usual twelve-hour note, even a very recent one, can't prove
 	// that the viewer never left and came back while we weren't looking.
-	h.Beam("close", "Sound Share").Want(1, "", pickInput)
-	h.Beam("tv", "close", soundShare).Want(1, "", pickInput)
+	h.Rimokon("close", "Sound Share").Want(1, "", pickInput)
+	h.Rimokon("tv", "close", soundShare).Want(1, "", pickInput)
 	h.baseWantApp(soundShare)
 	if len(h.state().Launches) != 1 {
 		t.Fatal("submission launched another app")
 	}
 	h.sim.Set(to{"app": "netflix", "errors": to{"ssap://system.launcher/close": "500 do not send"}})
-	h.Beam("close", soundShare).Want(0, "Sound Share isn't on screen.\n", "")
+	h.Rimokon("close", soundShare).Want(0, "Sound Share isn't on screen.\n", "")
 	h.baseWantApp("netflix")
 }
 
@@ -101,7 +101,7 @@ func TestSoundShareRefusalGoesBackOnlyWithLiveEvidence(t *testing.T) {
 	h := newTV(t)
 	p := soundOn(t, h)
 	defer p.close()
-	h.Home.Beam("tv", "close", soundShare).Want(0, "Left Sound Share for HDMI 2. Bluetooth connection unknown.\n", "")
+	h.Home.Rimokon("tv", "close", soundShare).Want(0, "Left Sound Share for HDMI 2. Bluetooth connection unknown.\n", "")
 	h.baseWantApp("com.webos.app.hdmi2")
 	p.say(`{"app": "com.webos.app.hdmi2", "grid": ""}`)
 	h.baseWantLaunches()
@@ -117,9 +117,9 @@ func TestSoundShareNoSwitchOnUncertainty(t *testing.T) {
 		{"lost remote", nil, pickInput},
 		{"nothing plugged in", to{"inputs": to{"HDMI_2": to{"connected": false, "hdmiPlugIn": false}}}, pickInput},
 		{"inputs refused", to{"errors": to{"ssap://tv/getExternalInputList": "401 no list"}}, pickInput},
-		{"other refusal", to{"errors": to{"ssap://system.launcher/close": "500 TV busy"}}, "beam: close failed: 500 TV busy\n"},
-		{"refused foreground", to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 denied"}}, "beam: close failed: the TV didn't say what's on screen\n"},
-		{"refused input", to{"errors": to{"ssap://tv/switchInput": "500 TV busy"}}, "beam: close failed: 500 TV busy\n"},
+		{"other refusal", to{"errors": to{"ssap://system.launcher/close": "500 TV busy"}}, "rimokon: close failed: 500 TV busy\n"},
+		{"refused foreground", to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 denied"}}, "rimokon: close failed: the TV didn't say what's on screen\n"},
+		{"refused input", to{"errors": to{"ssap://tv/switchInput": "500 TV busy"}}, "rimokon: close failed: 500 TV busy\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newTV(t)
@@ -136,7 +136,7 @@ func TestSoundShareNoSwitchOnUncertainty(t *testing.T) {
 			if tc.name == "home" {
 				args = append(args, "--home")
 			}
-			h.Home.Beam(args...).Want(1, "", tc.why)
+			h.Home.Rimokon(args...).Want(1, "", tc.why)
 			h.baseWantApp(soundShare)
 			h.baseWantLaunches()
 		})
@@ -151,7 +151,7 @@ func TestSoundShareNoSwitchFromAnOlderVisit(t *testing.T) {
 		h.sim.Set(to{"app": id})
 		p.say(`{"app": "` + id + `", "grid": ""}`)
 	}
-	h.Beam("close", soundShare).Want(1, "", pickInput)
+	h.Rimokon("close", soundShare).Want(1, "", pickInput)
 	h.baseWantApp(soundShare)
 	h.baseWantLaunches()
 }
@@ -161,7 +161,7 @@ func TestSoundShareLeavesAnAppThatWinsTheRaceAlone(t *testing.T) {
 	p := soundOn(t, h)
 	defer p.close()
 	h.sim.Set(to{"leave_once_seen": to{soundShare: "netflix"}})
-	h.Home.Beam("close", "Sound Share").Want(0, "Sound Share isn't on screen.\n", "")
+	h.Home.Rimokon("close", "Sound Share").Want(0, "Sound Share isn't on screen.\n", "")
 	h.baseWantApp("netflix")
 	p.say(`{"app": "netflix", "grid": ""}`)
 	h.baseWantLaunches()
@@ -172,7 +172,7 @@ func TestSoundSharePrefersNormalCloseEvenWhenItCouldSwitch(t *testing.T) {
 	p := soundOn(t, h)
 	defer p.close()
 	h.sim.Set(to{"allow_sound_share_close": true})
-	h.Home.Beam("close", soundShare).Want(0, "Left Sound Share. Bluetooth connection unknown.\n", "")
+	h.Home.Rimokon("close", soundShare).Want(0, "Left Sound Share. Bluetooth connection unknown.\n", "")
 	h.baseWantApp(baseHomeApp)
 	p.say(`{"app": "` + baseHomeApp + `", "grid": ""}`)
 	h.baseWantLaunches()
@@ -186,7 +186,7 @@ func TestSoundShareCannotUseAnOldVisitDuringClose(t *testing.T) {
 	p.say(`{"app": "netflix", "grid": ""}`)
 	h.sim.Set(to{"app": soundShare})
 	p.say(`{"app": "` + soundShare + `", "grid": ""}`)
-	h.Home.Beam("close", "Sound Share").Want(1, "", pickInput)
+	h.Home.Rimokon("close", "Sound Share").Want(1, "", pickInput)
 	h.baseWantApp(soundShare)
 }
 
@@ -202,7 +202,7 @@ func TestSoundShareCannotUseAnExpiredVisit(t *testing.T) {
 	if err := os.Chtimes(files[0], longAgo, longAgo); err != nil {
 		t.Fatal(err)
 	}
-	h.Home.Beam("close", "Sound Share").Want(1, "", pickInput)
+	h.Home.Rimokon("close", "Sound Share").Want(1, "", pickInput)
 	h.baseWantApp(soundShare)
 }
 
@@ -211,7 +211,7 @@ func TestSoundShareNeedsConfirmedDeparture(t *testing.T) {
 	p := soundOn(t, h)
 	defer p.close()
 	h.sim.Set(to{"ignore_sound_share_close": true})
-	h.Home.Beam("close", soundShare).Want(1, "", "beam: close failed: couldn't confirm leaving Sound Share. Check the TV before choosing an input.\n")
+	h.Home.Rimokon("close", soundShare).Want(1, "", "rimokon: close failed: couldn't confirm leaving Sound Share. Check the TV before choosing an input.\n")
 	h.baseWantApp(soundShare)
 	h.baseWantLaunches()
 }
@@ -229,6 +229,6 @@ func TestSoundShareForgetsTheVisitWhenTheRemoteLeaves(t *testing.T) {
 func TestSoundShareForegroundMustBeUnambiguous(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"app": "?"})
-	h.Beam("tv", "close", soundShare).Want(1, "", "beam: close failed: the TV didn't say what's on screen\n")
+	h.Rimokon("tv", "close", soundShare).Want(1, "", "rimokon: close failed: the TV didn't say what's on screen\n")
 	h.baseWantLaunches()
 }

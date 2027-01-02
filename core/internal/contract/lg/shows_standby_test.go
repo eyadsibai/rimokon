@@ -48,7 +48,7 @@ func TestShowOnATVThatsOnAsksOnce(t *testing.T) {
 	h.withMAC()
 	h.appendConfig(twoFilms)
 	before := h.state().Registrations
-	h.with(noWOL).Beam("show", "first").Want(0, "Asked Netflix to open it.\n", "")
+	h.with(noWOL).Rimokon("show", "first").Want(0, "Asked Netflix to open it.\n", "")
 	if s := h.state(); s.Registrations != before+1 || len(s.Launches) != 1 {
 		t.Errorf("registered %d times, opened %+v; want one of each", s.Registrations-before, s.Launches)
 	}
@@ -85,7 +85,7 @@ func TestShowOnATVThatCantBeTurnedOn(t *testing.T) {
 			}{{to{"quick_start": true, "power": "Active Standby"}, c.standby}, {to{"quick_start": false, "power": "off"}, c.off}} {
 				h.sim.Set(tv.how)
 				for _, name := range []string{"first", "news"} {
-					r := h.with(noWOL).Beam("show", name)
+					r := h.with(noWOL).Rimokon("show", name)
 					if l := h.state().Launches; r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, tv.says) || len(l) != 0 {
 						t.Errorf("%v, %s: exit %d, %q %q, opened %+v; want %q", tv.how, name, r.Code, r.Out, r.Err, l, tv.says)
 					}

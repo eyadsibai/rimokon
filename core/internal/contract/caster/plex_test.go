@@ -41,7 +41,7 @@ func (on *fixture) withPlex() *plexCast {
 		plexsim.Item{Key: "31", Type: "episode", Title: "Good News About Hell", Show: "Severance", Season: 1, Number: 1, Length: 57 * time.Minute, Added: 1714566000},
 		plexsim.Item{Key: "32", Type: "episode", Title: "Half Loop", Show: "Severance", Season: 1, Number: 2, Length: 53 * time.Minute, Added: 1714566000})
 	f.cloud.LinkAtOnce(f.cloud.Viewer)
-	if r := f.Beam("plex", "login"); r.Code != 0 {
+	if r := f.Rimokon("plex", "login"); r.Code != 0 {
 		t.Fatalf("plex login: %d %s", r.Code, r.Err)
 	}
 	must(t, os.Symlink(f.Path("own/cast"), f.Path("bin/cast"))) // so that it's noted when Rimokon starts it
@@ -55,7 +55,7 @@ func (on *fixture) withPlex() *plexCast {
 func (f *plexCast) keptPrivate() {
 	everything, err := json.Marshal([]any{f.saved("queue.json"), f.saved("positions.json"), f.saved("history.json"), f.tv.State()})
 	must(f.t, err)
-	open := strings.Join(f.Starts(), "\n") + f.daemonLog() + f.beamText()
+	open := strings.Join(f.Starts(), "\n") + f.daemonLog() + f.rimokonText()
 	for _, secret := range f.cloud.Secrets() {
 		if strings.Contains(string(everything)+open, secret) {
 			f.t.Error("a key of Plex's is in a log, on a command line, in a saved file or in what the TV was sent")
@@ -152,9 +152,9 @@ func TestPlexResume(t *testing.T) {
 	f := newPlexCast(t, "living", "bedroom")
 	f.server.Watched("31", 57*time.Minute-time.Second, time.Now().Add(-2*time.Hour))
 	f.server.Watched("100", 3723*time.Second, time.Now().Add(-time.Hour))
-	f.Beam("plex", "resume", "bedroom", "1").Did("Going on with Dune (2021) on bedroom, at 1:02:03.\n", "")
+	f.Rimokon("plex", "resume", "bedroom", "1").Did("Going on with Dune (2021) on bedroom, at 1:02:03.\n", "")
 	f.until(object{"state": "playing", "title": "Dune (2021)", "tv": "bedroom", "resumed_from": 3723})
-	f.Beam("plex", "resume", "living", "home:31").Did("Going on with Severance · S1E1 · Good News About Hell on living, at 56:59.\n", "")
+	f.Rimokon("plex", "resume", "living", "home:31").Did("Going on with Severance · S1E1 · Good News About Hell on living, at 56:59.\n", "")
 	f.until(object{"state": "playing", "title": "Severance · S1E1 · Good News About Hell", "tv": "living", "resumed_from": 3419})
 	if starts := f.Starts(); !slices.Contains(starts, "cast play --library home:100 --at 3723") {
 		t.Errorf("the cast wasn't started with the film's number and place: %q", starts)
@@ -199,7 +199,7 @@ func TestPlexPlayFromAServerOverHTTPS(t *testing.T) {
 	attic.Add(plexsim.Item{Key: "7", Title: "Arrival", Year: 2016, Length: 116 * time.Minute, Container: "mkv", File: f.Path("dune.mkv"), Subtitles: mediaSRT})
 	f.File("ca.pem", string(ca.PEM()), 0o600)
 	f.Home = f.With("SSL_CERT_FILE="+f.Path("ca.pem"), "no_proxy=127.0.0.1,.plex.direct", "NO_PROXY=127.0.0.1,.plex.direct")
-	if r := f.Beam("plex", "use", "attic"); r.Code != 0 {
+	if r := f.Rimokon("plex", "use", "attic"); r.Code != 0 {
 		t.Fatalf("plex use: %d %s", r.Code, r.Err)
 	}
 	st := f.play("library:attic:7")
@@ -222,7 +222,7 @@ func TestPlexServerIsNamedInNoLog(t *testing.T) {
 	f.ok("next")
 	f.until(object{"state": "error", "message": away})
 	f.fails(away, "play", "library:home:31")
-	logs := f.beamText() + f.daemonLog()
+	logs := f.rimokonText() + f.daemonLog()
 	for _, name := range []string{"Home", "library home"} {
 		if strings.Contains(logs, name) {
 			t.Errorf("%q is in a log:\n%s", name, logs)

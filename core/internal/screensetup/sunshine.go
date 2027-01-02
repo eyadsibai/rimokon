@@ -33,7 +33,7 @@ const (
 
 // ---------- Sunshine's files ----------
 
-// sunshineConf is sunshine.conf's settings: beam screen passes them on to the Sunshine it runs.
+// sunshineConf is sunshine.conf's settings: rimokon screen passes them on to the Sunshine it runs.
 func sunshineConf(dir string) map[string]string {
 	conf := map[string]string{}
 	text, _ := os.ReadFile(filepath.Join(dir, "sunshine.conf"))
@@ -142,7 +142,7 @@ func or(a, b string) string {
 
 // ---------- Sunshine's web API ----------
 
-// Error is why pairing can't go on. Log is what Beam's log says instead, when the message
+// Error is why pairing can't go on. Log is what Rimokon's log says instead, when the message
 // quotes what Sunshine said.
 type Error struct{ Message, Log string }
 
@@ -170,7 +170,7 @@ type api struct {
 	user, password string
 }
 
-// client's certificate check is Beam's own: Sunshine signs its own certificate, so the usual
+// client's certificate check is Rimokon's own: Sunshine signs its own certificate, so the usual
 // checks can't pass. It's compared with the one in Sunshine's folder as the connection is made,
 // before anything is sent, so another program on the port can't pass for Sunshine. No proxy,
 // and no redirect followed: what's sent stays on this computer.

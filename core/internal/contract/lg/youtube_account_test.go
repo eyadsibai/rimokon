@@ -28,7 +28,7 @@ func whoSim(t *testing.T, account string, question to) *home {
 	if account != "" {
 		h.tvs("living", tvSettings("living", "lg", h.host, "youtube_account = "+account))
 	}
-	h.lounged().Beam("youtube", otherVideo).Want(0, "", "") // (nobody is asked yet, and nothing said)
+	h.lounged().Rimokon("youtube", otherVideo).Want(0, "", "") // (nobody is asked yet, and nothing said)
 	h.wantNoKeys()
 	if question["accounts"] == nil {
 		question["accounts"] = 3
@@ -51,7 +51,7 @@ func (h *home) wantChosen(chosen, keys string) {
 // wantLogged checks what the log has of youtube_account: the level and the words of one line, "" for none.
 func (h *home) wantLogged(want string) {
 	h.t.Helper()
-	log, got := h.read("state/beam/beam.log"), ""
+	log, got := h.read("state/rimokon/rimokon.log"), ""
 	for line := range strings.Lines(log) {
 		if before, words, ours := strings.Cut(strings.TrimSuffix(line, "\n"), "lg: youtube_account: "); ours {
 			got += strings.Fields(before)[2] + " " + words
@@ -75,7 +75,7 @@ func TestYouTubeAccount(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := whoSim(t, c.account, c.question)
-			h.input("https://youtu.be/"+baseYTVideo+"\n").lounged().Beam("youtube", "--stdin").Want(0, c.out, "")
+			h.input("https://youtu.be/"+baseYTVideo+"\n").lounged().Rimokon("youtube", "--stdin").Want(0, c.out, "")
 			h.wantChosen(c.chosen, c.keys)
 			if sent := slices.DeleteFunc(h.inLounge().Sent, func(s lgsim.LoungeSent) bool { return s.Command != "setPlaylist" }); len(sent) != 2 {
 				t.Errorf("the app was told %+v, want each video once", sent)
@@ -128,7 +128,7 @@ func TestYouTubeAccount_NotAsked(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", h.host, "youtube_account = 3"))
 	h.sim.Set(to{"youtube_accounts": to{"accounts": 3, "opened": true}})
-	h.lounged().with("RIMOKON_DEBUG=1").Beam("youtube", baseYTVideo).Want(0, "", "")
+	h.lounged().with("RIMOKON_DEBUG=1").Rimokon("youtube", baseYTVideo).Want(0, "", "")
 	h.wantChosen("", "")
 	h.baseWantDIALLog("POST")
 	h.wantLogged("DEBUG YouTube on the TV doesn't ask who's watching, or not in the way that Rimokon knows")
@@ -174,7 +174,7 @@ func TestYouTubeAccount_TwoVideos(t *testing.T) {
 	h := whoSim(t, "3", to{"slow": 0.05})
 	first := h.lounged().start("youtube", otherVideo)
 	h.Until("the first key", func() bool { return len(h.state().Keys) != 0 || first.Ended() })
-	second := h.lounged().Beam("youtube", baseYTVideo)
+	second := h.lounged().Rimokon("youtube", baseYTVideo)
 	if r := first.Wait(); r.Code != 0 && !strings.HasSuffix(r.Err, elseMeanwhile+"\n") {
 		t.Errorf("the first: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
@@ -192,7 +192,7 @@ func TestYouTubeAccount_TwoVideos(t *testing.T) {
 func TestYouTubeAccount_NotOne(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", h.host, "youtube_account = 'Anna'"))
-	r := h.lounged().Beam("youtube", baseYTVideo)
+	r := h.lounged().Rimokon("youtube", baseYTVideo)
 	if r.Code == 0 || !strings.Contains(r.Err, "youtube_account") || strings.Contains(r.Err, "Anna") {
 		t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}

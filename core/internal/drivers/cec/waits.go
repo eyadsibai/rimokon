@@ -52,7 +52,7 @@ const maxSteps = 60
 func waitsNow() waits {
 	w := waits{lock: secs{n: 20}, open: secs{n: 15}, command: secs{n: 10}, active: secs{n: 25}, list: secs{n: 15},
 		poll: secs{n: 15}, stop: secs{n: 5}}
-	f, ok := textfmt.ParseFloat(os.Getenv("BEAM_TEST_CEC_WAIT"))
+	f, ok := textfmt.ParseFloat(os.Getenv("RIMOKON_TEST_CEC_WAIT"))
 	if !ok || !(f > 0) || math.IsInf(f, 1) {
 		return w
 	}

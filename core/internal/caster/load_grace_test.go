@@ -226,7 +226,7 @@ func TestABroadcastsConversionGoesByItsClockInTheLoadGrace(t *testing.T) {
 	}
 }
 
-// A seek or a resume from beam has a grace of its own, long after a load too: what the TV's clock
+// A seek or a resume from rimokon has a grace of its own, long after a load too: what the TV's clock
 // says then is from before it (#719).
 func TestACommandEndsABroadcastsLoadGrace(t *testing.T) {
 	playing := func(t *testing.T) *loadedTV {

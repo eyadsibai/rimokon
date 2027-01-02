@@ -190,7 +190,7 @@ func TestMediaLinksArguments(t *testing.T) {
 	for _, r := range f.toolRuns("") {
 		args = append(args, mediaArgs(t, r))
 	}
-	mediaNoSecret(t, fmt.Sprint(args)+f.daemonLog()+f.beamText(), mediaSecret, "/watch")
+	mediaNoSecret(t, fmt.Sprint(args)+f.daemonLog()+f.rimokonText(), mediaSecret, "/watch")
 }
 func TestMediaLinksSeparateSound(t *testing.T) {
 	f := newMediaLinks(t)
@@ -235,10 +235,10 @@ func TestMediaLinksError(t *testing.T) {
 			t.Errorf("extractor failure %q: got %q, want %q", c.err, got, c.want)
 		}
 	}
-	if !strings.Contains(f.beamText(), "error (url, 1 of 1): the link couldn't be played") {
-		t.Fatal(f.beamText())
+	if !strings.Contains(f.rimokonText(), "error (url, 1 of 1): the link couldn't be played") {
+		t.Fatal(f.rimokonText())
 	}
-	mediaNoSecret(t, f.daemonLog()+f.beamText(), mediaSecret)
+	mediaNoSecret(t, f.daemonLog()+f.rimokonText(), mediaSecret)
 }
 func TestMediaLinksYouTubeStart(t *testing.T) {
 	f := newFixture(t)
@@ -311,8 +311,8 @@ func TestMediaRelaySecretsStayAtOrigin(t *testing.T) {
 		return strings.HasPrefix(text(v), "the link's video leads to port "+u.Port()+" of 127.0.0.1.")
 	}})
 	mediaEqual(t, len(other.requests()), 0)
-	if !strings.Contains(f.beamText(), "the link's video leads to another port at home") {
-		t.Fatal(f.beamText())
+	if !strings.Contains(f.rimokonText(), "the link's video leads to another port at home") {
+		t.Fatal(f.rimokonText())
 	}
 }
 func TestMediaRelayPlaylistAddresses(t *testing.T) {

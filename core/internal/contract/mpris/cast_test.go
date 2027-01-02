@@ -26,7 +26,7 @@ func TestCast_ShowsWhatPlays(t *testing.T) {
 	// The TV's name, once it has been asked
 	d.Until("the TV's name", func() bool { return d.prop(rootIface, "Identity") == simName })
 	props := d.all(playerIface)
-	// 1:00 when beam mpris last heard from the caster, which was after it started; counted on
+	// 1:00 when rimokon mpris last heard from the caster, which was after it started; counted on
 	// from then, as it plays
 	pos, _ := props["Position"].Value.(int64)
 	if since := time.Since(started).Microseconds(); props["Position"].Sig != "x" || pos < 60_000_000 || pos > 60_000_000+since {
@@ -125,7 +125,7 @@ func TestCast_Seek(t *testing.T) {
 	quiet(2 * time.Second)
 	d.waitCastSent("seek 90", "seek 0", "seek 1234")
 
-	// While it plays, from the position it has reached: 1:40 when beam mpris heard it, after
+	// While it plays, from the position it has reached: 1:40 when rimokon mpris heard it, after
 	// it was said, and on from there
 	said := time.Now()
 	d.setCast(casting("playing", "position", 100))
@@ -329,7 +329,7 @@ func TestCast_TheEnd(t *testing.T) {
 	d.waitGone()
 }
 
-// Once the caster's service has ended, by itself say, beam mpris starts none: it follows the next one
+// Once the caster's service has ended, by itself say, rimokon mpris starts none: it follows the next one
 // that somebody starts (#818).
 func TestCast_TheServiceIsntStartedAgain(t *testing.T) {
 	d := newDesk(t, dlnaTV)
@@ -354,7 +354,7 @@ func TestCast_TheServiceIsntStartedAgain(t *testing.T) {
 // what it shows.
 func TestCast_ATVWithNoRemote(t *testing.T) {
 	d := newDesk(t, dlnaTV)
-	d.Home = d.With("BEAM_LOG_DEBUG=1")
+	d.Home = d.With("RIMOKON_LOG_DEBUG=1")
 	d.startCaster(casting("idle"))
 	d.start()
 	quiet(2 * time.Second)
@@ -368,7 +368,7 @@ func TestCast_ATVWithNoRemote(t *testing.T) {
 	}
 	for _, line := range strings.Split(d.logged(), "\n") {
 		if strings.Contains(line, " tv status: exit ") || strings.Contains(line, " rimokon DEBUG ") && strings.Contains(line, " status: exit ") {
-			t.Errorf("beam mpris asked a casting-only TV: %s", line)
+			t.Errorf("rimokon mpris asked a casting-only TV: %s", line)
 		}
 	}
 }

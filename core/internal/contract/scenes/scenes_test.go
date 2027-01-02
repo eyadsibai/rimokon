@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package scenes is beam's contract on scenes: rimokon <scene> runs ~/.config/beam/scenes/<scene>,
-// a beam command a line, and rimokon scenes lists them. What each prints, its exit code, and what
+// Package scenes is rimokon's contract on scenes: rimokon <scene> runs ~/.config/rimokon/scenes/<scene>,
+// a rimokon command a line, and rimokon scenes lists them. What each prints, its exit code, and what
 // its lines ran, checked by a stand-in for cast.
 package scenes
 
@@ -26,7 +26,7 @@ func newHome(t *testing.T) *contract.Home {
 	t.Parallel()
 	h := contract.New(t)
 	h.Stub("cast", `in=; for a; do [ "$a" = --stdin ] && in=$(cat); done; in=${in:+ <$in>}
-echo "cast [$BEAM_TV $BEAM_TV_KIND $BEAM_TV_HOST $BEAM_SPEAKER] $*$in" >>'`+h.Path("runs")+`'
+echo "cast [$RIMOKON_TV $RIMOKON_TV_KIND $RIMOKON_TV_HOST $RIMOKON_SPEAKER] $*$in" >>'`+h.Path("runs")+`'
 echo "out of cast"; echo "err of cast" >&2; exit "${STUB_EXIT:-0}"`)
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n[tv.kitchen]\nkind = 'chromecast'\nhost = '127.0.0.10'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.11'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.12'\n")
 	return h
@@ -35,9 +35,9 @@ echo "out of cast"; echo "err of cast" >&2; exit "${STUB_EXIT:-0}"`)
 // scene writes the scene name; its path.
 func scene(t *testing.T, h *contract.Home, name, text string) string {
 	t.Helper()
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/"+name, text, 0o600)
-	return h.Path("config/beam/scenes", name)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/"+name, text, 0o600)
+	return h.Path("config/rimokon/scenes", name)
 }
 
 // ran is what cast was run with since it was last asked, a line each.
@@ -62,7 +62,7 @@ func wantRan(t *testing.T, h *contract.Home, want ...string) {
 // logLine fails the test unless the log has a line of rimokon's that matches pattern.
 func logLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
-	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	if !regexpMust(`(?m)^\S+ rimokon ` + pattern + `$`).Match(b) {
 		t.Errorf("no line like %q in the log:\n%s", pattern, b)

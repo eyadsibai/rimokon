@@ -15,7 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-func (b *beam) libraryAddDLNA(ctx context.Context, args []string) error {
+func (b *rimokon) libraryAddDLNA(ctx context.Context, args []string) error {
 	const usage = "usage: rimokon library add dlna DESCRIPTION_URL [--name NAME]"
 	if len(args) != 1 && len(args) != 3 {
 		return errors.New(usage)
@@ -56,15 +56,15 @@ func (b *beam) libraryAddDLNA(ctx context.Context, args []string) error {
 	}
 	fmt.Fprintf(b.stdout, "added %s as the library %s (saved in %s); try: rimokon library browse --library %s\n", called, l.Name, where, l.Name)
 	if cleanup != nil {
-		fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), cleanup)
+		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, cleanup)
 	}
 	if previous != nil && previous.SignOutIfUnusedHeld(context.WithoutCancel(ctx)) != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices")
+		fmt.Fprintln(b.stderr, naming.New+": couldn't clean up the previous Jellyfin sign-in; check Dashboard > Devices")
 	}
 	return nil
 }
 
-func (b *beam) libraryDLNABrowse(ctx context.Context, args []string) error {
+func (b *rimokon) libraryDLNABrowse(ctx context.Context, args []string) error {
 	const usage = "usage: rimokon library browse --library NAME [--container ID] [--offset N] [--limit N] [--json]"
 	want, container := "", "0"
 	offset, limit := 0, 50
@@ -130,7 +130,7 @@ func (b *beam) libraryDLNABrowse(ctx context.Context, args []string) error {
 	return nil
 }
 
-func (b *beam) findDLNALibraries(ctx context.Context, args []string) error {
+func (b *rimokon) findDLNALibraries(ctx context.Context, args []string) error {
 	asJSON := len(args) == 2 && args[1] == "--json"
 	if !(asJSON || len(args) == 1) || args[0] != library.DLNAKind {
 		return errors.New("usage: rimokon library discover dlna [--json]")

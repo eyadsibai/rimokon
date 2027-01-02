@@ -3,7 +3,6 @@
 package contract
 
 import (
-	"cmp"
 	"errors"
 	"fmt"
 	"io"
@@ -19,7 +18,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 )
 
@@ -29,10 +27,10 @@ var tools = []string{"awk", "bash", "cat", "chmod", "cmp", "column", "comm", "cp
 	"find", "grep", "head", "jq", "ln", "ls", "mkdir", "mktemp", "mv", "readlink", "rm", "rmdir", "sed", "seq", "sh",
 	"sleep", "sort", "stat", "tail", "timeout", "touch", "tr", "uname", "uniq", "wc"}
 
-// gone are Beam's tools that beam replaced: a test in which anything runs one fails.
+// gone are the commands that there once were for each brand: a test in which anything runs one fails.
 var gone = []string{"androidtv", "cectv", "lgtv", "samsungtv"}
 
-// Home is a scratch home with beam installed in it, for one test. Nothing of yours is in
+// Home is a scratch home with rimokon installed in it, for one test. Nothing of yours is in
 // it, and nothing but plain tools and the test's stand-ins is on its PATH.
 type Home struct {
 	Dir   string // $HOME
@@ -50,9 +48,9 @@ func New(t testing.TB) *Home {
 	t.Helper()
 	for _, tool := range []string{"bash", "jq"} {
 		_, err := exec.LookPath(tool)
-		Need(t, err == nil, "beam needs "+tool)
+		Need(t, err == nil, "rimokon needs "+tool)
 	}
-	beam, err := beamBinary()
+	rimokon, err := rimokonBinary()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,15 +60,12 @@ func New(t testing.TB) *Home {
 		"HOME": dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "LANG": "C.UTF-8",
 		"XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_DATA_HOME": h.Path("share"),
 		"XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"),
-		"BEAM_NO_DISCOVERY": "1",
-		// As if Rimokon itself ran it: until the last of the renaming, the tests write the command beam and its
-		// variables BEAM_X, which it takes from nobody else (Person)
-		startedByRimokon: "1",
+		"RIMOKON_NO_DISCOVERY": "1",
 		// Rimokon runs itself, also as cast: here the PATH's comes first, which a test can stand in for
 		ownfile.OnPathVariable: "1",
 		// A remote drops a key that's a second old (keypress): never here, where a loaded computer may
 		// take that long, but in the tests of that (contract/latekeys)
-		"BEAM_TEST_KEY_WAIT": "3600",
+		"RIMOKON_TEST_KEY_WAIT": "3600",
 		// The stand-ins are this test binary: built with -race, each run would wait a second as
 		// it ends (GORACE's atexit_sleep_ms), and a test that runs adb ten times, ten seconds
 		"GORACE": "atexit_sleep_ms=0",
@@ -88,10 +83,8 @@ func New(t testing.TB) *Home {
 	})
 	t.Cleanup(h.check)
 
-	h.must(installBeam(beam, h.Path("install/bin/rimokon")))
-	h.must(os.Symlink("rimokon", h.asBeam()))
+	h.must(installRimokon(rimokon, h.Path("install/bin/rimokon")))
 	h.must(os.Symlink(h.Path("install/bin/rimokon"), h.Path("bin/rimokon")))
-	h.must(os.Symlink(h.asBeam(), h.Path("bin/beam")))
 	for _, name := range ownTools {
 		h.must(os.Symlink(h.Path("install/bin/rimokon"), h.Path("own", name)))
 	}
@@ -106,18 +99,18 @@ func New(t testing.TB) *Home {
 	return h
 }
 
-// installBeam places the actual executable in the scratch installation. In particular
+// installRimokon places the actual executable in the scratch installation. In particular
 // its executable path resolves in the home, so child commands and server upgrades use
 // this installation. A packaged executable may be on another filesystem.
-func installBeam(src, dst string) error {
+func installRimokon(src, dst string) error {
 	if err := os.Link(src, dst); err == nil {
 		return nil
 	}
-	return copyBeam(src, dst)
+	return copyRimokon(src, dst)
 }
 
-func copyBeam(src, dst string) error {
-	// O_NONBLOCK prevents a malformed packaged artifact (a FIFO called beam)
+func copyRimokon(src, dst string) error {
+	// O_NONBLOCK prevents a malformed packaged artifact (a FIFO called rimokon)
 	// from hanging the suite before it can report the bad file.
 	in, err := os.OpenFile(src, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -136,7 +129,7 @@ func copyBeam(src, dst string) error {
 	}
 	var header [2]byte
 	if n, _ := in.ReadAt(header[:], 0); n == len(header) && string(header[:]) == "#!" {
-		return fmt.Errorf("%s must be the actual beam executable, not a wrapper", src)
+		return fmt.Errorf("%s must be the actual rimokon executable, not a wrapper", src)
 	}
 	// Keep the copy under ForkLock for the same reason as writeFile.
 	syscall.ForkLock.Lock()
@@ -165,30 +158,7 @@ func (h *Home) check() {
 }
 
 // Path is a path in the home.
-func (h *Home) Path(elem ...string) string {
-	path := filepath.Join(elem...)
-	for _, name := range had {
-		path = name.re.ReplaceAllString(path, name.now)
-	}
-	return filepath.Join(h.Dir, path)
-}
-
-// had is what Rimokon's folders, its log and its program were called: most tests still say that, until the last of
-// the renaming. (OldPath is for those about the old names.)
-var had = []struct {
-	re  *regexp.Regexp
-	now string
-}{
-	{regexp.MustCompile(`^(config|state|cache)/beam(/|$)`), "$1/rimokon$2"},
-	{regexp.MustCompile(`^(state/rimokon/)beam\.log`), "${1}rimokon.log"},
-	{regexp.MustCompile(`^install/bin/beam$`), "install/bin/rimokon"},
-}
-
-// OldPath is Path for what has the name it had until v0.13.0.
-func (h *Home) OldPath(elem ...string) string { return filepath.Join(h.Dir, filepath.Join(elem...)) }
-
-// asBeam is the program by the name that most tests still run it as.
-func (h *Home) asBeam() string { return filepath.Join(h.Dir, "install/bin/beam") }
+func (h *Home) Path(elem ...string) string { return filepath.Join(h.Dir, filepath.Join(elem...)) }
 
 // ConfigTOML writes a native configuration fixture, including intentionally
 // invalid TOML for the refusal tests.
@@ -204,7 +174,7 @@ func (h *Home) Stub(name, script string) {
 }
 
 // ForbidTools puts recording, failing stand-ins on the PATH for tools this test must
-// never run. Cleanup fails even if Beam ignores the tool's error. Tests that require
+// never run. Cleanup fails even if Rimokon ignores the tool's error. Tests that require
 // a tool to be absent can leave it off PATH; Stub and Install can explicitly replace
 // a forbidden tool when a test needs it.
 func (h *Home) ForbidTools(names ...string) {
@@ -234,21 +204,6 @@ func (h *Home) With(env ...string) *Home {
 		with.env[k] = v
 	}
 	return &with
-}
-
-const startedByRimokon = "BEAM_STARTED"
-
-// Person is the home as it is for a person, or for a script of theirs: the other runs are told that Rimokon
-// started them. Its variables have their new names, and its command is rimokon alone.
-func (h *Home) Person() *Home {
-	person := *h
-	person.env = map[string]string{}
-	for name, value := range h.env {
-		if name != startedByRimokon {
-			person.env[cmp.Or(naming.NewVariable(name), name)] = value
-		}
-	}
-	return &person
 }
 
 // NotingStarts is the home with each program that's on its PATH now noting its command line as it starts: what any
@@ -288,15 +243,15 @@ func (h *Home) Without(names ...string) *Home {
 	return &without
 }
 
-// Input is the home with this as what Beam's runs read on stdin (nothing, otherwise).
+// Input is the home with this as what Rimokon's runs read on stdin (nothing, otherwise).
 func (h *Home) Input(text string) *Home {
 	with := *h
 	with.input = text
 	return &with
 }
 
-// Beam runs beam with these arguments to its end.
-func (h *Home) Beam(args ...string) *Result {
+// Rimokon runs rimokon with these arguments to its end.
+func (h *Home) Rimokon(args ...string) *Result {
 	h.t.Helper()
 	p := h.Start(args...)
 	p.Write(h.input)

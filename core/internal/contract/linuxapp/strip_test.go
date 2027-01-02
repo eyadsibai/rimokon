@@ -66,7 +66,7 @@ func (s *controls) put(name, text string) {
 	}
 }
 
-// now has beam say this of the TV from here on, and the app ask.
+// now has rimokon say this of the TV from here on, and the app ask.
 func (s *controls) now(status string) {
 	s.t.Helper()
 	s.put("status-living_room.json", status)

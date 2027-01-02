@@ -22,15 +22,15 @@ type starting struct {
 }
 
 // startVideo runs a command that ends once its video plays on tv, or can't.
-func (b *Beam) startVideo(tv string, timeout time.Duration, input string, argv ...string) (ok bool, out string) {
+func (b *Rimokon) startVideo(tv string, timeout time.Duration, input string, argv ...string) (ok bool, out string) {
 	return b.start(&starting{tv: tv}, timeout, input, argv)
 }
 
-func (b *Beam) startScene(name string) (ok bool, out string) {
+func (b *Rimokon) startScene(name string) (ok bool, out string) {
 	return b.start(&starting{scene: true}, sceneTimeout, "", b.argv(b.TV, name))
 }
 
-func (b *Beam) start(s *starting, timeout time.Duration, input string, argv []string) (ok bool, out string) {
+func (b *Rimokon) start(s *starting, timeout time.Duration, input string, argv []string) (ok bool, out string) {
 	appOpens := sync.OnceFunc(b.beginChange())
 	b.mu.Lock()
 	b.starts = append(b.starts, s)
@@ -70,7 +70,7 @@ func (s *starting) hears(line string) bool {
 }
 
 // withStarting adds to a status what the last video that was sent waits for, if any.
-func (b *Beam) withStarting(state object) object {
+func (b *Rimokon) withStarting(state object) object {
 	waits := b.videoWaits()
 	if waits == nil {
 		waits = broadcastWaits(state)
@@ -82,7 +82,7 @@ func (b *Beam) withStarting(state object) object {
 	return state
 }
 
-func (b *Beam) videoWaits() object {
+func (b *Rimokon) videoWaits() object {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	for _, s := range slices.Backward(b.starts) {
@@ -107,7 +107,7 @@ func broadcastWaits(state object) object {
 }
 
 // tvNow is the TV that the page's commands go to, "" while that isn't known.
-func (b *Beam) tvNow() string {
+func (b *Rimokon) tvNow() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.id

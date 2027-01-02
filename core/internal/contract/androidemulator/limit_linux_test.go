@@ -42,7 +42,7 @@ func (e *emulator) limited() *emulator {
 		must(e.t, os.WriteFile(filepath.Join(to, name), data, 0o600))
 	}
 	l := *e
-	l.beamEnv = append(slices.Clone(e.beamEnv), "XDG_CONFIG_HOME="+dir)
+	l.rimokonEnv = append(slices.Clone(e.rimokonEnv), "XDG_CONFIG_HOME="+dir)
 	return &l
 }
 

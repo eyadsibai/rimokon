@@ -52,7 +52,7 @@ Process {
     if (!remote.onTv) return
     waking = true
     wakeGiveUp.restart()
-    remote.run(svc.beam(["tv", "on"]))
+    remote.run(svc.rimokon(["tv", "on"]))
     remote.send("wake")
   }
   // If it isn't up in 40 s (Wake-on-LAN off in the TV's settings, say), stop
@@ -78,7 +78,7 @@ Process {
   readonly property bool notPaired: why === "not_paired" || why === "pairing_refused"
   readonly property Timer reconnect: Timer { interval: 3000; onTriggered: { pipe.retrying = true; if (pipe.live) pipe.running = true } }
 
-  command: remote.svc.beam(["tv", "pipe"])
+  command: remote.svc.rimokon(["tv", "pipe"])
   environment: pipeEnvironment
   running: live
   stdinEnabled: true

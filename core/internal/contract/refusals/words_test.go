@@ -12,16 +12,16 @@ const unknownKind = "TV 'odd' has an unknown kind 'toaster' (lg, samsung, androi
 // scene is a scene called night, whose one line turns the volume to 5.
 func (h *home) scene() {
 	h.t.Helper()
-	must(h.t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/night", "vol 5\n", 0o644)
+	must(h.t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/night", "vol 5\n", 0o644)
 }
 
-// A TV beam can't find is said before any command, a scene's too, and before a speaker that
+// A TV rimokon can't find is said before any command, a scene's too, and before a speaker that
 // isn't there either.
 func TestATVThatIsntThere(t *testing.T) {
 	h := newHome(t)
 	h.scene()
-	said := "beam: no TV called 'nosuch' (" + known + ")\n"
+	said := "rimokon: no TV called 'nosuch' (" + known + ")\n"
 	// Go's line doesn't list the TVs there are, as for any name that's nobody's
 	why := "no TV called '…'"
 	for _, c := range []struct {
@@ -36,17 +36,17 @@ func TestATVThatIsntThere(t *testing.T) {
 	} {
 		h.refused(2, said, c.cmd, why, c.args...)
 	}
-	// (from the environment, as another beam runs it: no line in the log)
-	h.With("BEAM_TV=nosuch").Beam("vol").Want(2, "", said)
+	// (from the environment, as another rimokon runs it: no line in the log)
+	h.With("RIMOKON_TV=nosuch").Rimokon("vol").Want(2, "", said)
 	h.ConfigTOML("default = 'nosuch'\n" + tvs)
 	h.refused(2, said, "mute", why, "mute")
 }
 
-// A speaker beam can't find is said before any command, and Go's line in the log doesn't
+// A speaker rimokon can't find is said before any command, and Go's line in the log doesn't
 // list the speakers there are.
 func TestASpeakerThatIsntThere(t *testing.T) {
 	h := newHome(t)
-	said := "beam: no speaker called 'nosuch' (known: arc)\n"
+	said := "rimokon: no speaker called 'nosuch' (known: arc)\n"
 	why := "no speaker called '…'"
 	for _, c := range []struct {
 		cmd  string
@@ -59,7 +59,7 @@ func TestASpeakerThatIsntThere(t *testing.T) {
 	}
 }
 
-// A TV of a kind beam doesn't know is said before any command, a scene's too: no line of the
+// A TV of a kind rimokon doesn't know is said before any command, a scene's too: no line of the
 // scene runs.
 func TestAKindThereIsnt(t *testing.T) {
 	h := newHome(t)
@@ -73,7 +73,7 @@ func TestAKindThereIsnt(t *testing.T) {
 		{"scene", []string{"night"}}, {"sonos volume", []string{"sonos", "volume"}}, {"tv status", []string{"tv", "status"}},
 		{"devmode", []string{"devmode"}}, {"on", []string{"on"}},
 	} {
-		h.refused(1, "beam: "+unknownKind+"\n", c.cmd, why, append([]string{"-t", "odd"}, c.args...)...)
+		h.refused(1, "rimokon: "+unknownKind+"\n", c.cmd, why, append([]string{"-t", "odd"}, c.args...)...)
 	}
 }
 
@@ -84,26 +84,26 @@ func TestDevmodeIsLGsAlone(t *testing.T) {
 	const what = "can't use LG's Developer Mode"
 	for tv, kind := range map[string]string{"sam": "samsung", "shield": "androidtv", "kitchen": "chromecast", "hdmi": "cec"} {
 		why := "the " + tv + " (" + kind + ") " + what
-		said := "beam: " + why + "\n"
+		said := "rimokon: " + why + "\n"
 		for _, args := range [][]string{{"devmode"}, {"devmode", "status"}, {"devmode", "renew"}} {
 			h.refused(2, said, strings.Join(args, " "), why, append([]string{"-t", tv}, args...)...)
-			h.With("BEAM_TV="+tv).Beam(args...).Want(2, "", said)
+			h.With("RIMOKON_TV="+tv).Rimokon(args...).Want(2, "", said)
 		}
 	}
 	h.ConfigTOML("default = 'box'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-	h.Beam("devmode", "renew").Want(2, "", "beam: the box (dlna) "+what+"\n")
+	h.Rimokon("devmode", "renew").Want(2, "", "rimokon: the box (dlna) "+what+"\n")
 	// an LG TV with a token: renew is its, from any TV
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
-	h.File("config/beam/keys/living.lg-devmode-token", "abcdefgh1\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
+	h.File("config/rimokon/keys/living.lg-devmode-token", "abcdefgh1\n", 0o600)
 	for _, tv := range []string{"box", "sam", "kitchen"} {
 		h.ConfigTOML("default = '" + tv + "'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-		h.Beam("devmode", "renew").WantMatch(1, "", `(?s).*developer\.lge\.com.*`)
+		h.Rimokon("devmode", "renew").WantMatch(1, "", `(?s).*developer\.lge\.com.*`)
 	}
 	// and it's said as the LG TV's, whatever the current TV: a token that isn't one is lgtv's
-	h.File("config/beam/keys/living.lg-devmode-token", "abc\n", 0o600)
+	h.File("config/rimokon/keys/living.lg-devmode-token", "abc\n", 0o600)
 	for _, tv := range []string{"box", "sam", "kitchen"} {
 		h.ConfigTOML("default = '" + tv + "'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-		h.Beam("devmode", "renew").WantMatch(1, "", `beam: living: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
+		h.Rimokon("devmode", "renew").WantMatch(1, "", `rimokon: living: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
 	}
 }
 
@@ -120,7 +120,7 @@ func TestATVThatDoesntListen(t *testing.T) {
 	for tv, kind := range kinds {
 		why := "the " + tv + " (" + kind + ") can't listen to what you say"
 		for cmd, args := range map[string][]string{"voice": {"voice"}, "tv voice": {"tv", "voice"}} {
-			h.refused(2, "beam: "+why+"\n", cmd, why, append([]string{"-t", tv}, args...)...)
+			h.refused(2, "rimokon: "+why+"\n", cmd, why, append([]string{"-t", tv}, args...)...)
 		}
 	}
 }
@@ -132,13 +132,13 @@ func TestANameWithAParenthesisIsntLogged(t *testing.T) {
 	for _, name := range []string{"Private Room (east)", "Bob's Den (west)"} {
 		for _, args := range [][]string{{"-t", name, "vol"}, {"-s", name, "vol"}, {"use", name}} {
 			before := len(h.lines(logFile))
-			if r := h.Beam(args...); r.Code != 2 {
-				t.Errorf("beam %q: exit %d, want 2 (stderr %q)", args, r.Code, r.Err)
+			if r := h.Rimokon(args...); r.Code != 2 {
+				t.Errorf("rimokon %q: exit %d, want 2 (stderr %q)", args, r.Code, r.Err)
 			}
 			for _, l := range h.lines(logFile)[before:] {
 				for _, word := range strings.Fields(strings.NewReplacer("(", " ", ")", " ", "'", " ").Replace(name)) {
 					if len(word) > 2 && strings.Contains(l, word) {
-						t.Errorf("beam %q: the log has %q of the name: %q", args, word, l)
+						t.Errorf("rimokon %q: the log has %q of the name: %q", args, word, l)
 					}
 				}
 			}

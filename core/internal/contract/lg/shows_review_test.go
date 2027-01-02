@@ -12,20 +12,20 @@ const twoFilms = "[show.first]\nservice='Netflix'\nid='movie:111'\n[show.second]
 func TestShowTwoOfOneService(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig(twoFilms)
-	if out := h.Beam("status", "--json").Out; !strings.Contains(out, `"first"`) || !strings.Contains(out, `"second"`) {
+	if out := h.Rimokon("status", "--json").Out; !strings.Contains(out, `"first"`) || !strings.Contains(out, `"second"`) {
 		t.Error("a button is missing")
 	}
-	h.Beam("show", "second").Want(0, "Asked Netflix to open it.\n", "")
-	h.Beam("show", "first").Want(0, "Asked Netflix to open it.\n", "")
+	h.Rimokon("show", "second").Want(0, "Asked Netflix to open it.\n", "")
+	h.Rimokon("show", "first").Want(0, "Asked Netflix to open it.\n", "")
 	l := h.state().Launches
 	if len(l) != 2 || !strings.Contains(l[0].ContentID, "%2F222&") || !strings.Contains(l[1].ContentID, "%2F111&") {
 		t.Errorf("opened %+v", l)
 	}
 	h.sim.Set(to{"power": "off"})
-	if out := h.Beam("status", "--json").Out; !strings.Contains(out, `"first"`) {
+	if out := h.Rimokon("status", "--json").Out; !strings.Contains(out, `"first"`) {
 		t.Errorf("no button while the TV is off: %s", out)
 	}
-	if r := h.Beam("show", "first"); r.Code == 0 || r.Err == "" {
+	if r := h.Rimokon("show", "first"); r.Code == 0 || r.Err == "" {
 		t.Errorf("the TV is off: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }
@@ -34,9 +34,9 @@ func TestShowIsNotInTheLog(t *testing.T) {
 	h := newTV(t)
 	film := "98765432109" // longer than a process's number, which each line of the log has
 	h.appendConfig(strings.Replace(twoFilms, "222", film, 1))
-	h.with("BEAM_LOG_DEBUG=1", "LGTV_DEBUG=1").Beam("show", "second")
-	h.Beam("show", "secret_name")
-	log := h.Beam("logs", "-n", "100").Out
+	h.with("RIMOKON_LOG_DEBUG=1", "RIMOKON_LG_DEBUG=1").Rimokon("show", "second")
+	h.Rimokon("show", "secret_name")
+	log := h.Rimokon("logs", "-n", "100").Out
 	if !strings.Contains(log, "show: exit") {
 		t.Fatal("no log to look at:", log)
 	}
@@ -53,17 +53,17 @@ func TestShowInEverySceneFormIsCheckedFirst(t *testing.T) {
 	h.scene("inner", "show gone\n")
 	for _, line := range []string{"show gone", "-t living show gone", "--tv=living show gone", "inner", "show", "show first second"} {
 		h.scene("evening", "app Netflix\n"+line+"\n")
-		if r := h.Home.Beam("evening"); r.Code == 0 || len(h.state().Launches) != 0 {
+		if r := h.Home.Rimokon("evening"); r.Code == 0 || len(h.state().Launches) != 0 {
 			t.Errorf("%q: exit %d, opened %+v", line, r.Code, h.state().Launches)
 			h.sim.Set(to{"clear": true})
 		}
 	}
 	h.scene("both", "show first\nshow second\n")
-	if r := h.Home.Beam("both"); r.Code != 0 || len(h.state().Launches) != 2 {
+	if r := h.Home.Rimokon("both"); r.Code != 0 || len(h.state().Launches) != 2 {
 		t.Errorf("both: exit %d, %s", r.Code, r.Err)
 	}
 	h.scene("evening", "show first\n")
-	if r := h.Home.Beam("activity", "evening", "--plan"); r.Code == 0 || r.Err == "" {
+	if r := h.Home.Rimokon("activity", "evening", "--plan"); r.Code == 0 || r.Err == "" {
 		t.Errorf("an activity can't check a show: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }
@@ -73,11 +73,11 @@ func TestShowTakesTheNameOfAScene(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig(twoFilms)
 	h.scene("show", "app Netflix\n")
-	if r := h.Beam("scenes"); !strings.Contains(r.Out+r.Err, "command") {
+	if r := h.Rimokon("scenes"); !strings.Contains(r.Out+r.Err, "command") {
 		t.Errorf("rimokon scenes: %q %q", r.Out, r.Err)
 	}
 	h.scene("evening", "-t =living show first\n")
-	if r := h.Home.Beam("schedule", "add", "daily", "20:00", "evening"); r.Code == 0 || r.Err == "" {
+	if r := h.Home.Rimokon("schedule", "add", "daily", "20:00", "evening"); r.Code == 0 || r.Err == "" {
 		t.Errorf("a schedule took a show: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }
@@ -97,7 +97,7 @@ func TestShowSaysThatTheTVIsOff(t *testing.T) {
 	p.CtrlC()
 	p.Wait()
 	h.sim.Set(to{"quick_start": false, "power": "off"})
-	if r := h.with(noWOL).Beam("show", "clip"); r.Code != 1 || !strings.Contains(r.Err, "not reachable") || !strings.Contains(r.Err, "Is it on? Try: rimokon on") {
+	if r := h.with(noWOL).Rimokon("show", "clip"); r.Code != 1 || !strings.Contains(r.Err, "not reachable") || !strings.Contains(r.Err, "Is it on? Try: rimokon on") {
 		t.Errorf("off: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }

@@ -88,7 +88,7 @@ func validReceiverAction(kind string, args []string) bool {
 	return false
 }
 
-func (b *beam) receiverCommand(ctx context.Context, args []string, spk *config.Dict) int {
+func (b *rimokon) receiverCommand(ctx context.Context, args []string, spk *config.Dict) int {
 	if asksGroup(args) {
 		return b.speakerGroup(ctx, args, spk)
 	}
@@ -103,7 +103,7 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, spk *config.D
 	case !ok:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case !device.AboutSpeaker(cfg.Kind).NativeDB:
-		return (&speakerCommand{beam: b, cfg: cfg}).usage("speaker power and input need a configured denon-avr receiver")
+		return (&speakerCommand{rimokon: b, cfg: cfg}).usage("speaker power and input need a configured denon-avr receiver")
 	}
 	if !validReceiverAction(cfg.Kind, args) {
 		return b.usage(receiverUsage)
@@ -160,7 +160,7 @@ func receiverLine(kind string, st device.SpeakerStatus) string {
 }
 
 // linkedReceiverPower uses the exact configured link, never an ambient -s or
-// BEAM_SPEAKER override. It cannot reach a receiver for an implicit TV.
+// RIMOKON_SPEAKER override. It cannot reach a receiver for an implicit TV.
 func (c *command) linkedReceiverPower(ctx context.Context, tv *config.Dict, on bool) int {
 	if !on || tv == nil || tv.Value("speaker_power") != "1" {
 		return 0

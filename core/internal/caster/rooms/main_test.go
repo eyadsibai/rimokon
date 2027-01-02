@@ -20,7 +20,7 @@ func TestMain(m *testing.M) {
 	}
 	port = l.Addr().(*net.TCPAddr).Port
 	l.Close()
-	os.Setenv("BEAM_SONOS_PORT", fmt.Sprint(port))
+	os.Setenv("RIMOKON_SONOS_PORT", fmt.Sprint(port))
 	knownBy, looksAgain = 300*time.Millisecond, 5*time.Millisecond
 	testguard.Main(m)
 }

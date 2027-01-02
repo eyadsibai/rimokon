@@ -20,8 +20,8 @@ func sandbox(t *testing.T) string {
 	t.Helper()
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
-		"XDG_STATE_HOME": filepath.Join(home, "state"), "BEAM_TV": "", "LGTV_HOST": "", "BEAM_DEBUG": "",
-		"BEAM_TV_KIND": "", "BEAM_LOG_DEBUG": "", "BEAM_LOG_MAX": "", "BEAM_NO_DISCOVERY": "1"} {
+		"XDG_STATE_HOME": filepath.Join(home, "state"), "RIMOKON_TV": "", "RIMOKON_LG_HOST": "", "RIMOKON_DEBUG": "",
+		"RIMOKON_TV_KIND": "", "RIMOKON_LOG_DEBUG": "", "RIMOKON_LOG_MAX": "", "RIMOKON_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
 	return home
@@ -102,7 +102,7 @@ func TestExistingLogMadePrivate(t *testing.T) {
 					t.Fatalf("a repeated log entry was appended: %q", got)
 				}
 			case "rotation", "write-only rotation":
-				t.Setenv("BEAM_LOG_MAX", "1")
+				t.Setenv("RIMOKON_LOG_MAX", "1")
 				Log("test", "INFO", "second")
 				if got := read(t, Path()+".1"); got != before {
 					t.Fatalf("rotation changed the existing log: %q", got)
@@ -320,9 +320,9 @@ func TestLastLine(t *testing.T) {
 
 func TestDebugAddsTheKind(t *testing.T) {
 	home := sandbox(t)
-	t.Setenv("BEAM_DEBUG", "1")
-	t.Setenv("BEAM_TV_KIND", "lg")
-	t.Setenv("BEAM_TV", "living")
+	t.Setenv("RIMOKON_DEBUG", "1")
+	t.Setenv("RIMOKON_TV_KIND", "lg")
+	t.Setenv("RIMOKON_TV", "living")
 	Command("status", 0, 0, "", true)
 	if got := read(t, filepath.Join(home, "state", "rimokon", "rimokon.log")); !strings.Contains(got, " rimokon DEBUG [") ||
 		!strings.Contains(got, "] status: exit 0 in 0.00s (tv living, lg)\n") {
@@ -452,16 +452,16 @@ func TestARepeatedEntryLeftOut(t *testing.T) {
 // log.debug = true in the config turns DEBUG lines on, without the environment
 func TestDebugFromTheConfig(t *testing.T) {
 	home := sandbox(t)
-	os.Unsetenv("BEAM_LOG_DEBUG")
-	os.Unsetenv("BEAM_DEBUG")
+	os.Unsetenv("RIMOKON_LOG_DEBUG")
+	os.Unsetenv("RIMOKON_DEBUG")
 	os.MkdirAll(filepath.Join(home, "config", "rimokon"), 0o700)
 	os.WriteFile(filepath.Join(home, "config", "rimokon", "config.toml"), []byte("[log]\ndebug = true\n"), 0o600)
 	if !Debugging() {
 		t.Error("log.debug = true in the config: not debugging")
 	}
-	t.Setenv("BEAM_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
 	if Debugging() {
-		t.Error("BEAM_LOG_DEBUG=0 in the environment wins")
+		t.Error("RIMOKON_LOG_DEBUG=0 in the environment wins")
 	}
 }
 
@@ -560,7 +560,7 @@ func write(t *testing.T, path, text string) {
 	}
 }
 
-// A pairing key or token Beam keeps never reaches the log, whatever it looks like; numbers
+// A pairing key or token Rimokon keeps never reaches the log, whatever it looks like; numbers
 // that aren't secrets stay readable (test_log.py's StoredSecretsStayOut, for Python)
 func TestStoredSamsungTokenRedacted(t *testing.T) {
 	keys := keysDir(t, sandbox(t))
@@ -723,7 +723,7 @@ func TestDiagnosticRedaction(t *testing.T) {
 	}
 }
 
-func TestBundleReportsBeamVersion(t *testing.T) {
+func TestBundleReportsRimokonVersion(t *testing.T) {
 	dir := sandbox(t)
 	path, err := Bundle(filepath.Join(dir, "bundle.txt"), false)
 	if err != nil {

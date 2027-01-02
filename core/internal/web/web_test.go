@@ -28,12 +28,12 @@ import (
 // What the server does for a phone is in core/internal/contract/web. Here is what takes a
 // minute, or a moment that's hard to hit.
 
-// fake answers for beam and cast, and has the clock.
+// fake answers for rimokon and cast, and has the clock.
 type fake struct {
 	mu     sync.Mutex
 	asked  int // how often for the apps
 	ran    []string
-	status string // what beam status --json prints
+	status string // what rimokon status --json prints
 	apps   string
 	hold   chan struct{} // the next answer about the apps waits for this
 	at     time.Time
@@ -67,11 +67,11 @@ func (f *fake) set(tv, more, apps string) {
 	f.apps = apps
 }
 
-func newFake(t *testing.T) (*fake, *Beam) {
+func newFake(t *testing.T) (*fake, *Rimokon) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // no TVs, whatever yours are called
 	f := &fake{at: time.Unix(1000, 0)}
-	return f, &Beam{Path: func() string { return "beam" }, run1: f.run, now: func() time.Time { return f.at }, IsCommand: func(string) bool { return false },
+	return f, &Rimokon{Path: func() string { return "rimokon" }, run1: f.run, now: func() time.Time { return f.at }, IsCommand: func(string) bool { return false },
 		About: func(kind string) Kind { // as cli tells it
 			can := kind != "dlna"
 			return Kind{Pipe: can, Apps: can, YouTube: can}
@@ -79,7 +79,7 @@ func newFake(t *testing.T) (*fake, *Beam) {
 }
 
 // shown is what the page shows for the apps, once nothing is being asked.
-func shown(t *testing.T, b *Beam) string {
+func shown(t *testing.T, b *Rimokon) string {
 	t.Helper()
 	b.forgetStatus()
 	b.status()
@@ -115,7 +115,7 @@ func TestAppsAreAskedForAgain(t *testing.T) {
 	f.set("living", "", listOf("living", "netflix", true))
 	step("at first", "netflix=The netflix", 1)
 	step("the same TV", "netflix=The netflix", 1)
-	f.set("bedroom", "", listOf("living", "netflix", true)) // beam answers for the TV before
+	f.set("bedroom", "", listOf("living", "netflix", true)) // rimokon answers for the TV before
 	step("another TV", "", 2)
 	f.set("bedroom", "", listOf("bedroom", "plex", true))
 	f.at = f.at.Add(appsEvery - time.Second)
@@ -169,7 +169,7 @@ func TestTheAppsDontHoldUpTheStatusNorLandOnAnotherTV(t *testing.T) {
 }
 
 // pipes says whether the pipe sent a line that was made now.
-func pipes(b *Beam, text string) bool {
+func pipes(b *Rimokon, text string) bool {
 	how, _ := b.sendPipe(text, turn{made: time.Now(), queue: newQueue()})
 	return how == sent
 }
@@ -203,9 +203,9 @@ func TestAnUnusedPipeCloses(t *testing.T) {
 // A pipe that has ended is let go of whole: its end of the pipe is closed, not left to the GC.
 func TestAnEndedPipeIsClosed(t *testing.T) {
 	f, b := newFake(t)
-	beam := filepath.Join(t.TempDir(), "beam")
-	b.Path = func() string { return beam }
-	if err := os.WriteFile(beam, []byte("#!/bin/sh\nread line\necho '{\"id\": 1, \"sent\": true}'\n"), 0o755); err != nil { // one line, then it ends
+	rimokon := filepath.Join(t.TempDir(), "rimokon")
+	b.Path = func() string { return rimokon }
+	if err := os.WriteFile(rimokon, []byte("#!/bin/sh\nread line\necho '{\"id\": 1, \"sent\": true}'\n"), 0o755); err != nil { // one line, then it ends
 		t.Fatal(err)
 	}
 	f.set("living", "", "")
@@ -232,9 +232,9 @@ func TestAnEndedPipeIsClosed(t *testing.T) {
 // waits the status is answered and the server can end.
 func TestAStuckPipe(t *testing.T) {
 	f, b := newFake(t)
-	beam := filepath.Join(t.TempDir(), "beam")
-	b.Path = func() string { return beam }
-	if err := os.WriteFile(beam, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
+	rimokon := filepath.Join(t.TempDir(), "rimokon")
+	b.Path = func() string { return rimokon }
+	if err := os.WriteFile(rimokon, []byte("#!/bin/sh\nexec sleep 60\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	f.set("living", "", "")
@@ -303,7 +303,7 @@ func TestALongCommandIsAnswered(t *testing.T) {
 		t.Fatal(err)
 	}
 	ended := make(chan error, 1)
-	s := &Server{Beam: b, Token: token, patience: 100 * time.Millisecond}
+	s := &Server{Rimokon: b, Token: token, patience: 100 * time.Millisecond}
 	go func() { ended <- s.Serve(ctx, l) }()
 	r, _ := http.NewRequest("POST", "http://"+l.Addr().String()+"/api/media", strings.NewReader(`{"cmd": "play"}`))
 	r.Header.Set("Content-Type", "application/json")
@@ -328,9 +328,9 @@ func TestAStopEndsWhatRuns(t *testing.T) {
 	_, b := newFake(t)
 	b.run1 = nil
 	dir := t.TempDir()
-	beam, pidFile := filepath.Join(dir, "beam"), filepath.Join(dir, "pid")
-	b.Path = func() string { return beam }
-	if err := os.WriteFile(beam, []byte("#!/bin/sh\nsleep 60 &\npid=\"${0%/*}/pid\"\necho $$ $! >\"$pid.new\"\nmv \"$pid.new\" \"$pid\"\nwait\n"), 0o755); err != nil {
+	rimokon, pidFile := filepath.Join(dir, "rimokon"), filepath.Join(dir, "pid")
+	b.Path = func() string { return rimokon }
+	if err := os.WriteFile(rimokon, []byte("#!/bin/sh\nsleep 60 &\npid=\"${0%/*}/pid\"\necho $$ $! >\"$pid.new\"\nmv \"$pid.new\" \"$pid\"\nwait\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	token, _ := LoadToken(false)
@@ -338,7 +338,7 @@ func TestAStopEndsWhatRuns(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
 	ended := make(chan error, 1)
-	go func() { ended <- (&Server{Beam: b, Token: token}).Serve(ctx, l) }()
+	go func() { ended <- (&Server{Rimokon: b, Token: token}).Serve(ctx, l) }()
 	go func() {
 		r, _ := http.NewRequest("POST", "http://"+l.Addr().String()+"/api/power", strings.NewReader(`{"on": true}`))
 		r.Header.Set("Content-Type", "application/json")
@@ -347,7 +347,7 @@ func TestAStopEndsWhatRuns(t *testing.T) {
 			a.Body.Close()
 		}
 	}()
-	var pid, child int // beam tv on, and what it started
+	var pid, child int // rimokon tv on, and what it started
 	for began := time.Now(); child == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Since(began) > 10*time.Second {
 			t.Fatal("rimokon tv on never started")
@@ -390,7 +390,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 				t.Errorf("it ended by %v", p)
 			}
 		}()
-		(&Server{Beam: b, Token: token}).handle(httptest.NewRecorder(), r)
+		(&Server{Rimokon: b, Token: token}).handle(httptest.NewRecorder(), r)
 	}()
 	said.Close()
 	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon: web: error: a fault\n") {
@@ -405,7 +405,7 @@ func TestAFaultInARequestIsLoggedWithoutIt(t *testing.T) {
 	l, _ := net.Listen("tcp", "127.0.0.1:0")
 	ctx, stop := context.WithCancel(context.Background())
 	defer stop()
-	go (&Server{Beam: b, Token: token}).Serve(ctx, l)
+	go (&Server{Rimokon: b, Token: token}).Serve(ctx, l)
 	r, _ := http.NewRequest("POST", "http://"+l.Addr().String()+"/api/media?t="+token.Get(), strings.NewReader(`{"cmd": "play"}`))
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("X-Rimokon-Token", token.Get())
@@ -425,12 +425,12 @@ func TestAFaultInARequestIsLoggedWithoutIt(t *testing.T) {
 }
 
 // A request reads the key once: one let in with the key there was gets that key back, never one
-// that beam web --new-token put in its place meanwhile. Here the key changes at every read.
+// that rimokon web --new-token put in its place meanwhile. Here the key changes at every read.
 func TestARequestReadsTheKeyOnce(t *testing.T) {
 	_, b := newFake(t)
 	var reads atomic.Int32
 	keyAt := func(n int32) string { return fmt.Sprintf("key-%d-of-more-than-20-characters", n) }
-	s := &Server{Beam: b, keyNow: func() string { return keyAt(reads.Add(1)) }}
+	s := &Server{Rimokon: b, keyNow: func() string { return keyAt(reads.Add(1)) }}
 	for _, c := range []struct {
 		method, target, how string
 		code                int
@@ -497,7 +497,7 @@ func TestAQueryOnCastAndTVsIsRefused(t *testing.T) {
 		return run(argv, d, in)
 	}
 	const key = "a-key-of-more-than-20-characters"
-	s := &Server{Beam: b, keyNow: func() string { return key }}
+	s := &Server{Rimokon: b, keyNow: func() string { return key }}
 	for _, c := range []struct{ method, path, from, query string }{
 		{"GET", "/tvs", "extension", "?url=https%3A%2F%2Fexample.com%2Fv"},
 		{"GET", "/tvs", "outside a browser", "?x"},
@@ -560,7 +560,7 @@ func TestAnOldKeyIsMadePrivate(t *testing.T) {
 	}
 }
 
-// beam logs --bundle keeps the web's own paths, and no other.
+// rimokon logs --bundle keeps the web's own paths, and no other.
 func TestTheBundleKnowsTheRoutes(t *testing.T) {
 	newFake(t)                 // (folders of its own: no TV's name to replace)
 	t.Setenv("LOGNAME", "pat") // and a user's name that's no word in a path
@@ -633,7 +633,7 @@ func TestShowActionOnlyUsesTheDisplayedNameAndExactTV(t *testing.T) {
 			opened = append(opened, cmd)
 		}
 	}
-	if !slices.Equal(opened, []string{"beam -t =living show movie"}) {
+	if !slices.Equal(opened, []string{"rimokon -t =living show movie"}) {
 		t.Fatalf("sent %q", opened)
 	}
 	if !strings.Contains(string(page), `startVideo("show",`) || !strings.Contains(string(page), `s.shows`) || strings.Contains(string(page), `a.app_only`) {

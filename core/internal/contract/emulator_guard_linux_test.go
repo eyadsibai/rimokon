@@ -115,7 +115,7 @@ func TestEmulatorEnvironmentCannotEnableOrdinaryContractNetwork(t *testing.T) {
 	if err := CheckEmulatorNetwork(); err == nil {
 		t.Fatal("an environment flag and fabricated holder record authorized network")
 	}
-	h := New(t).With("BEAM_NO_DISCOVERY=")
+	h := New(t).With("RIMOKON_NO_DISCOVERY=")
 	if err := sealed(h.Dir, []string{"discover"}, "", h.env, nil); err == nil {
 		t.Fatal("ordinary contract seal was loosened by an emulator environment flag")
 	}

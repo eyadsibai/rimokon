@@ -10,15 +10,15 @@ import (
 
 func TestShowRemoteLinkIsRebuilt(t *testing.T) {
 	h := newTV(t)
-	h.input("https://www.netflix.com/title/81411100?source=evil&token=private#profile\n").Beam("shows", "add", "family", "--kind", "series").Want(0, "saved family\n", "")
-	h.Beam("show", "family").Want(0, "Asked Netflix to open it.\n", "")
+	h.input("https://www.netflix.com/title/81411100?source=evil&token=private#profile\n").Rimokon("shows", "add", "family", "--kind", "series").Want(0, "saved family\n", "")
+	h.Rimokon("show", "family").Want(0, "Asked Netflix to open it.\n", "")
 	h.wantLaunches("https://www.netflix.com/title/81411100?source=30")
 }
 func TestShowADBTargetsOnlyTheTVPackage(t *testing.T) {
 	h := newTV(t)
 	h.withADB(nil)
-	h.input("https://youtu.be/dQw4w9WgXcQ?si=marker\n").Beam("shows", "add", "music").Want(0, "saved music\n", "")
-	h.Beam("show", "music").Want(0, "Asked YouTube to open it.\n", "")
+	h.input("https://youtu.be/dQw4w9WgXcQ?si=marker\n").Rimokon("shows", "add", "music").Want(0, "saved music\n", "")
+	h.Rimokon("show", "music").Want(0, "Asked YouTube to open it.\n", "")
 	h.wantLaunches()
 	h.wantADB(append(h.connectCalls(), h.shell("sh"))...)
 	lines := h.adbLines("script")
@@ -37,10 +37,10 @@ const songs = "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNj
 // A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
 func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	h := newTV(t)
-	h.Beam("app", "YouTube").Want(0, "", "")
+	h.Rimokon("app", "YouTube").Want(0, "", "")
 	app := h.state().Launches
-	h.input(songs).Beam("shows", "add", "songs").Want(0, "saved songs\n", "")
-	h.Beam("show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	h.input(songs).Rimokon("shows", "add", "songs").Want(0, "saved songs\n", "")
+	h.Rimokon("show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 	if len(app) != 1 {
 		t.Fatalf("the app's own launch: %q", app)
 	}
@@ -57,8 +57,8 @@ func TestShowOpensEachServicesOwnApp(t *testing.T) {
 		{"prime", "https://app.primevideo.com/detail?gti=amzn1.dv.gti.1f1322dd-9340-4847-81b9-cb81fb6b5cf0", "Prime Video", "com.amazon.amazonvideo.livingroom"},
 		{"shahid", "https://shahid.mbc.net/ar/player/movies/x/id-49924394247189", "Shahid", "net.mbc.shahidTV"},
 	} {
-		h.input(c.link+"\n").Beam("shows", "add", c.name).Want(0, "saved "+c.name+"\n", "")
-		h.Beam("show", c.name).Want(0, "Opening "+c.service+". Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+		h.input(c.link+"\n").Rimokon("shows", "add", c.name).Want(0, "saved "+c.name+"\n", "")
+		h.Rimokon("show", c.name).Want(0, "Opening "+c.service+". Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 		want = append(want, "market://launch?id="+c.app)
 	}
 	h.wantLaunches(want...)
@@ -68,8 +68,8 @@ func TestShowOpensEachServicesOwnApp(t *testing.T) {
 // gives no list of its apps to go by. One that isn't paired with this computer isn't asked to be.
 func TestShowFromThePalette(t *testing.T) {
 	h := newTV(t)
-	h.input("https://www.netflix.com/title/814111000001\n").Beam("shows", "add", "family").Want(0, "saved family\n", "")
-	h.input("https://watch.plex.tv/show/the-news\n").Beam("shows", "add", "news").Want(0, "saved news\n", "")
+	h.input("https://www.netflix.com/title/814111000001\n").Rimokon("shows", "add", "family").Want(0, "saved family\n", "")
+	h.input("https://watch.plex.tv/show/the-news\n").Rimokon("shows", "add", "news").Want(0, "saved news\n", "")
 	var rows []struct{ ID, Kind, Name, State string }
 	must(t, json.Unmarshal([]byte(h.Run("rimokon", "palette", "--json").Out), &rows))
 	ids := map[string]string{}

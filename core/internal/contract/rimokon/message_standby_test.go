@@ -42,7 +42,7 @@ func (c ourClip) drawn(t *testing.T, h *contract.Home) {
 // end has the command end by what its user does.
 func (c ourClip) end(h *contract.Home, p *contract.Process) *contract.Result {
 	if c.args[0] == "message" {
-		h.Beam("message", "--clear").Want(0, "", "")
+		h.Rimokon("message", "--clear").Want(0, "", "")
 	} else {
 		p.Write("stop\n")
 	}
@@ -106,17 +106,17 @@ func TestOurClipsDontWakeACastTV(t *testing.T) {
 			// Not paired, so its own protocol says nothing
 			{"an Android TV", "androidtv", "the den TV", "To turn it on: rimokon -t den on"},
 			// Another TV than the one set up: neither that one's name nor its on is the one to give
-			{"CAST_HOST", "androidtv", "the TV", byHand},
+			{"RIMOKON_CAST_HOST", "androidtv", "the TV", byHand},
 		} {
 			t.Run(c.args[0]+" on "+tc.name, func(t *testing.T) {
 				h, tv := castMessageHome(t, tc.kind)
-				if tc.name == "CAST_HOST" {
+				if tc.name == "RIMOKON_CAST_HOST" {
 					h.ConfigTOML("default='den'\n[cast]\ndlna_port=0\n[tv.den]\nkind='androidtv'\ncast='yes'\nhost='" + nobody + "'\n")
-					h = h.With("CAST_HOST=" + tv.Host())
+					h = h.With("RIMOKON_CAST_HOST=" + tv.Host())
 				}
 				tv.Set(map[string]any{"standby": true})
 				h.ForbidTools("ffmpeg")
-				r := h.Beam(c.args...)
+				r := h.Rimokon(c.args...)
 				if want := tc.tv + " is off, so " + c.lost + ". " + tc.advice + "\n"; r.Code != c.code || r.Out != "" || !strings.HasSuffix(r.Err, want) {
 					t.Errorf("%+v, not exit %d and %q", r, c.code, want)
 				}
@@ -187,7 +187,7 @@ func TestOurClipsToASilentCastDevice(t *testing.T) {
 			h, tv := castMessageHome(t, "chromecast")
 			tv.Set(map[string]any{"silent": true})
 			h.ForbidTools("ffmpeg")
-			r := h.Beam(c.args...)
+			r := h.Rimokon(c.args...)
 			if r.Code != c.code || r.Out != "" || !strings.HasSuffix(r.Err, "the den TV is off or can't be reached, so "+c.lost+". Turn it on with its own remote.\n") {
 				t.Errorf("%+v", r)
 			}
@@ -281,7 +281,7 @@ func TestNoNextPatternOnATVThatsOff(t *testing.T) {
 			must(t, tv.Set(map[string]any{"power": power}))
 			p.Write("next\n")
 			r := p.Wait()
-			r.Want(1, r.Out, "beam: "+fmt.Sprintf(why, "nothing was shown"))
+			r.Want(1, r.Out, "rimokon: "+fmt.Sprintf(why, "nothing was shown"))
 			leftOff(t, tv, power, 1)
 		})
 	}
@@ -293,7 +293,7 @@ func TestNoNextPatternOnATVThatsOff(t *testing.T) {
 		tv.Set(map[string]any{"standby": true})
 		p.Write("next\n")
 		r := p.Wait()
-		r.Want(1, r.Out, "beam: the den TV is off, so nothing was shown. Turn it on with its own remote.\n")
+		r.Want(1, r.Out, "rimokon: the den TV is off, so nothing was shown. Turn it on with its own remote.\n")
 		if st := seen(tv); !st.Standby || strings.Count(strings.Join(st.touched(), " "), "LOAD") != 1 || st.Media.State != "" {
 			t.Errorf("the TV was sent %q, standby %v, and is %q", st.touched(), st.Standby, st.Media.State)
 		}

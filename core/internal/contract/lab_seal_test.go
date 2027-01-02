@@ -40,16 +40,16 @@ func TestTheLabsRules(t *testing.T) {
 	t.Parallel()
 	lab, failed := &Network{checked: true}, &Network{}
 	config := func(text string) func(h *Home) *Home {
-		return func(h *Home) *Home { h.File("config/beam/config.toml", text, 0o600); return h }
+		return func(h *Home) *Home { h.File("config/rimokon/config.toml", text, 0o600); return h }
 	}
 	env := func(kv string) func(h *Home) *Home { return func(h *Home) *Home { return h.With(kv) } }
 	stdin := func(text string) func(h *Home) *Home { return func(h *Home) *Home { return h.Input(text) } }
 	for name, c := range map[string]sealCase{
-		"the search on": {env("BEAM_NO_DISCOVERY="), nil},
+		"the search on": {env("RIMOKON_NO_DISCOVERY="), nil},
 		"the switch unset": {func(h *Home) *Home {
 			without := *h
 			without.env = maps.Clone(h.env)
-			delete(without.env, "BEAM_NO_DISCOVERY")
+			delete(without.env, "RIMOKON_NO_DISCOVERY")
 			return &without
 		}, nil},
 		"a TEST-NET argument":   {nil, []string{"setup", "192.0.2.50"}},
@@ -62,11 +62,11 @@ func TestTheLabsRules(t *testing.T) {
 		"link-local, written in full":   {nil, []string{"setup", "fe80:0:0:0:0:0:0:2"}},
 		"a TEST-NET TV":                 {config("[tv.living]\nkind = 'lg'\nhost = '192.0.2.10'\n"), nil},
 		"a speaker":                     {config("[speaker.arc]\nkind = 'sonos'\nhost = '192.0.2.16'\n"), nil},
-		"a TV in the environment":       {env("LGTV_HOST=192.0.2.10"), nil},
+		"a TV in the environment":       {env("RIMOKON_LG_HOST=192.0.2.10"), nil},
 		"stdin":                         {stdin("192.0.2.9\n"), nil},
 		"JSON": {func(h *Home) *Home {
-			h.must(os.MkdirAll(h.Path("state/beam"), 0o700))
-			h.File("state/beam/test.json", `{"host": "192.0.2.9"}`, 0o600)
+			h.must(os.MkdirAll(h.Path("state/rimokon"), 0o700))
+			h.File("state/rimokon/test.json", `{"host": "192.0.2.9"}`, 0o600)
 			return h
 		}, nil},
 	} {
@@ -112,7 +112,7 @@ func TestTheLabsRules(t *testing.T) {
 		"the real systemctl":             {real("systemctl"), nil},
 		"the real ufw":                   {real("ufw"), nil},
 		"the real omarchy":               {real("omarchy"), nil},
-		"one this computer hasn't":       {real("beam-contract-no-such-program"), nil},
+		"one this computer hasn't":       {real("rimokon-contract-no-such-program"), nil},
 		"real ones ahead on the PATH":    {path("/usr/bin", "/bin", "BIN"), nil},
 		"real ones behind on the PATH":   {path("BIN", "/usr/bin", "/bin"), nil},
 		"10.x":                           {nil, []string{"setup", "10.0.0.5"}},
@@ -128,7 +128,7 @@ func TestTheLabsRules(t *testing.T) {
 		"unique local, a kind before it": {nil, []string{"-t", "lg:fd00:1::2", "status"}},
 		"global IPv6 after a loopback":   {nil, []string{"setup", "::1:2001:db8::1"}},
 		"IPv4 link-local":                {nil, []string{"setup", "169.254.1.1"}},
-		"the search on, as 0":            {env("BEAM_NO_DISCOVERY=0"), nil},
+		"the search on, as 0":            {env("RIMOKON_NO_DISCOVERY=0"), nil},
 		"a .local name":                  {nil, []string{"setup", "tv.local"}},
 		"a .lan name":                    {nil, []string{"-t", "lg:tv.lan", "status"}},
 		"a name":                         {config("[tv.living]\nkind = 'lg'\nhost = 'tv'\n"), nil},
@@ -138,7 +138,7 @@ func TestTheLabsRules(t *testing.T) {
 		"HOME":                           {env("HOME=" + outside), nil},
 		"a desktop":                      {env("WAYLAND_DISPLAY=wayland-1"), nil},
 		"the session bus":                {env("DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1/bus"), nil},
-		"a config that turns the switch": {func(h *Home) *Home { h.File("config/beam/learned", "BEAM_NO_DISCOVERY=\n", 0o600); return h }, nil},
+		"a config that turns the switch": {func(h *Home) *Home { h.File("config/rimokon/learned", "RIMOKON_NO_DISCOVERY=\n", 0o600); return h }, nil},
 	} {
 		t.Run("refused in a lab too: "+name, func(t *testing.T) {
 			t.Parallel()
@@ -155,23 +155,23 @@ func TestTheLabsRules_OnlyItsOwnRuns(t *testing.T) {
 	t.Parallel()
 	Lab(t)
 	h := New(t)
-	h.File("install/bin/beam", "#!/bin/sh\ntouch \"$HOME/beam-was-run\"\n", 0o755)
+	h.File("install/bin/rimokon", "#!/bin/sh\ntouch \"$HOME/rimokon-was-run\"\n", 0o755)
 	for what, try := range map[string]func(h *Home){
-		"the search":   func(h *Home) { h.With("BEAM_NO_DISCOVERY=").Beam("discover") },
-		"an address":   func(h *Home) { h.Beam("setup", "192.0.2.50") },
-		"a link-local": func(h *Home) { h.Beam("setup", "fe80::1") },
+		"the search":   func(h *Home) { h.With("RIMOKON_NO_DISCOVERY=").Rimokon("discover") },
+		"an address":   func(h *Home) { h.Rimokon("setup", "192.0.2.50") },
+		"a link-local": func(h *Home) { h.Rimokon("setup", "fe80::1") },
 		"a config": func(h *Home) {
 			h.ConfigTOML("[tv.living]\nkind = 'lg'\nhost = '192.0.2.10'\n")
-			defer os.Remove(h.Path("config/beam/config.toml"))
-			h.Beam("status")
+			defer os.Remove(h.Path("config/rimokon/config.toml"))
+			h.Rimokon("status")
 		},
 	} {
 		if said := failures(t, h, try); !strings.Contains(said, "wasn't run") {
 			t.Errorf("%s, in an ordinary home after a lab: %q", what, said)
 		}
 	}
-	if _, err := os.Stat(h.Path("beam-was-run")); err == nil {
-		t.Error("beam ran")
+	if _, err := os.Stat(h.Path("rimokon-was-run")); err == nil {
+		t.Error("rimokon ran")
 	}
 }
 

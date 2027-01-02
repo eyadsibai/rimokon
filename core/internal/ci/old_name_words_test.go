@@ -143,7 +143,7 @@ func oldNameTexts(t *testing.T) map[string]string {
 func TestTheProgramSaysRimokon(t *testing.T) {
 	texts := oldNameTexts(t)
 	for _, file := range []string{"core/internal/cli/cli.go", "core/internal/cli/help-all.txt", "core/internal/web/web.html",
-		"core/internal/mcp/mcp.json", "apps/linux/i18n/ar.json", "extension/popup.html", "macos/Sources/Beam/Store.swift", "site/index.html"} {
+		"core/internal/mcp/mcp.json", "apps/linux/i18n/ar.json", "extension/popup.html", "macos/Sources/Rimokon/Store.swift", "site/index.html"} {
 		if texts[file] == "" {
 			t.Errorf("%s isn't read", file)
 		}
@@ -163,7 +163,7 @@ func TestTheProgramsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 		{"the start of a message", "core/internal/cli/setup.go", "\nvar planted = \"beam: no TV\"\n"},
 		{"the full help", "core/internal/cli/help-all.txt", "\n  beam off   turn the TV off\n"},
 		{"a window", "apps/linux/i18n/en.json", "\n  \"planted\": \"Run beam setup\"\n"},
-		{"the Mac app", "macos/Sources/Beam/Store.swift", "\nlet planted = \"Update Beam to do that\"\n"},
+		{"the Mac app", "macos/Sources/Rimokon/Store.swift", "\nlet planted = \"Update Beam to do that\"\n"},
 		{"the site", "site/index.html", "\n<p>The <code>beam</code> command still works.</p>\n"},
 		{"a completion", ".config/fish/completions/rimokon.fish", "\ncomplete -c rimokon -a planted -d 'What Beam did'\n"},
 		{"beside words that may say it", ".config/omarchy/plugins/eyad.rimokon/manifest.json", "\n    \"beam\",\n    \"a Beam widget\"\n"},

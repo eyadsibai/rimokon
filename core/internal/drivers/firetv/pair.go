@@ -13,7 +13,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/adb"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -54,7 +53,7 @@ const (
 
 // atTheTV is one of these waits, or RIMOKON_TEST_FIRETV_WAIT's seconds: the tests don't wait for somebody that long.
 func atTheTV(wait time.Duration) time.Duration {
-	if s, err := strconv.ParseFloat(os.Getenv(naming.Variable("RIMOKON_TEST_FIRETV_WAIT")), 64); err == nil && s > 0 {
+	if s, err := strconv.ParseFloat(os.Getenv("RIMOKON_TEST_FIRETV_WAIT"), 64); err == nil && s > 0 {
 		return min(wait, time.Duration(s*float64(time.Second)))
 	}
 	return wait

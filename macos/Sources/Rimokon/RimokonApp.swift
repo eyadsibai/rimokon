@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 @MainActor
-struct BeamApp: App {
+struct RimokonApp: App {
     @StateObject private var store: Store
     @StateObject private var caster: Caster
 

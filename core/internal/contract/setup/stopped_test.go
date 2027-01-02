@@ -87,7 +87,7 @@ func interruptSearch() contract.Answer {
 func TestStopped_SearchPromptIncludesNewline(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t).With("RIMOKON_CONTRACT_QUESTION_WAIT=5s")
-	h.File("install/bin/beam", `#!/bin/sh
+	h.File("install/bin/rimokon", `#!/bin/sh
 printf '%s' "$1"
 sleep 1 || exit $?
 printf '\n'
@@ -116,7 +116,7 @@ func TestStopped_WhileItSearches(t *testing.T) {
 func (h *home) hostileNames() []string {
 	mark := h.Path("ran")
 	return []string{"$(touch " + mark + ")", "`touch " + mark + "`", "'; touch " + mark + "; '", `"; touch ` + mark + `; "`,
-		"x\ntouch " + mark + "\n", "x\r\nBEAM_TV=evil", "\x1b]0;evil\x07\x1b[2J\u009b31m", "", strings.Repeat("n", 5000), "--help",
+		"x\ntouch " + mark + "\n", "x\r\nRIMOKON_TV=evil", "\x1b]0;evil\x07\x1b[2J\u009b31m", "", strings.Repeat("n", 5000), "--help",
 		"../../etc/passwd", "‮gnp.exe"}
 }
 

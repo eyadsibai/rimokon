@@ -32,14 +32,14 @@ func newFirewall(t *testing.T) *home {
 	return h
 }
 
-// firewall is beam <args> in the lab, the search off: it ended so, and sudo was asked to run
+// firewall is rimokon <args> in the lab, the search off: it ended so, and sudo was asked to run
 // these (but for reading the rules).
 func (h *home) firewall(args []string, code int, out, err any, sudo ...string) {
 	h.t.Helper()
 	must(h.t, removeFile(h.Path(sudoRuns)))
-	want(h.t, h.lab.Beam(h.Home, nil, args...), code, out, err)
+	want(h.t, h.lab.Rimokon(h.Home, nil, args...), code, out, err)
 	if ran := h.sudo(); !slices.Equal(ran, sudo) {
-		h.t.Errorf("beam %s: sudo ran %q, want %q", strings.Join(args, " "), ran, sudo)
+		h.t.Errorf("rimokon %s: sudo ran %q, want %q", strings.Join(args, " "), ran, sudo)
 	}
 }
 
@@ -60,7 +60,7 @@ func TestFirewall_LettingTheTVInAndOut(t *testing.T) {
 	h.ufw("", false)
 	h.firewall(fw, 0, "adding:   rimokon cast (tcp+udp 8765)\ndone. 192.0.2.9 can now reach this machine for casting.\n", asksFor(shown), add)
 	h.firewall([]string{"firewall", "remove"}, 0, "", asksFor())
-	h.with("DLNA_PORT=8799").firewall(fw, 0, regexp.MustCompile(`\Aadding:   rimokon cast \(tcp\+udp 8799\)\n`),
+	h.with("RIMOKON_DLNA_PORT=8799").firewall(fw, 0, regexp.MustCompile(`\Aadding:   rimokon cast \(tcp\+udp 8799\)\n`),
 		asksFor(strings.ReplaceAll(shown, "8765", "8799")), strings.ReplaceAll(add, "8765", "8799"))
 	h.ufw(rule, false)
 	h.firewall(fw, 0, "ok:       rimokon cast (tcp+udp 8765)\n", asksFor())
@@ -69,17 +69,17 @@ func TestFirewall_LettingTheTVInAndOut(t *testing.T) {
 	h.firewall(fw, 0, "the firewall already allows everything from 192.0.2.9\n", asksFor())
 }
 
-// DLNA_PORT=0 has the caster take any free port as it starts casting, which no rule can
-// follow: beam firewall says so before sudo asks for a password (#625).
+// RIMOKON_DLNA_PORT=0 has the caster take any free port as it starts casting, which no rule can
+// follow: rimokon firewall says so before sudo asks for a password (#625).
 func TestFirewall_APortChosenEachTime(t *testing.T) {
 	h := newFirewall(t)
-	refused := "beam: DLNA_PORT=0 has the caster take any free port as it starts casting, which a firewall rule can't follow: set DLNA_PORT to a port of its own (8765 by default) first\n"
+	refused := "rimokon: RIMOKON_DLNA_PORT=0 has the caster take any free port as it starts casting, which a firewall rule can't follow: set RIMOKON_DLNA_PORT to a port of its own (8765 by default) first\n"
 	h.ufw("", false)
-	h.with("DLNA_PORT=0").firewall([]string{"firewall"}, 1, "", refused)
+	h.with("RIMOKON_DLNA_PORT=0").firewall([]string{"firewall"}, 1, "", refused)
 	h.ufw(rule, false)
-	h.with("DLNA_PORT=0").firewall([]string{"firewall", "remove"}, 1, "", refused)
+	h.with("RIMOKON_DLNA_PORT=0").firewall([]string{"firewall", "remove"}, 1, "", refused)
 	h.services()
-	h.with("DLNA_PORT=0").firewall([]string{"firewall"}, 0, "no firewall service is running that Rimokon knows (ufw, firewalld, nftables, iptables).\n", "")
+	h.with("RIMOKON_DLNA_PORT=0").firewall([]string{"firewall"}, 0, "no firewall service is running that Rimokon knows (ufw, firewalld, nftables, iptables).\n", "")
 }
 
 func TestFirewall_AnotherTVsRuleIsntThisOnes(t *testing.T) {
@@ -126,12 +126,12 @@ func TestFirewall_ForSpeakers(t *testing.T) {
 	h.firewall([]string{"firewall", "--speakers", "kitchen,bath"}, 0, in+bath(in), asksFor(shown, bath(shown)), add, bath(add))
 	h.firewall([]string{"firewall", "--all-speakers"}, 0, in+bath(in), asksFor(shown, bath(shown)), add, bath(add))
 	h.firewall([]string{"firewall", "--speakers=bath"}, 0, bath(in), asksFor(bath(shown)), bath(add))
-	h.firewall([]string{"firewall"}, 1, "", "beam: no TV is set up yet. To let the speakers in, run: rimokon firewall --all-speakers\n")
-	h.firewall([]string{"firewall", "--speakers", "amp"}, 2, "", "beam: Rimokon can't play this on amp: a cast plays on Sonos speakers\n")
-	h.firewall([]string{"firewall", "--speakers", "den"}, 2, "", regexp.MustCompile(`\Abeam: no speaker called 'den'`))
+	h.firewall([]string{"firewall"}, 1, "", "rimokon: no TV is set up yet. To let the speakers in, run: rimokon firewall --all-speakers\n")
+	h.firewall([]string{"firewall", "--speakers", "amp"}, 2, "", "rimokon: Rimokon can't play this on amp: a cast plays on Sonos speakers\n")
+	h.firewall([]string{"firewall", "--speakers", "den"}, 2, "", regexp.MustCompile(`\Arimokon: no speaker called 'den'`))
 	for _, wrong := range [][]string{{"--speakers"}, {"--speakers", "kitchen", "--all-speakers"}, {"--all-speakers", "--yes"}, {"--all-speakers", "bath"},
 		{"--all-speakers", "remove", "remove"}} {
-		h.firewall(append([]string{"firewall"}, wrong...), 2, "", "beam: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n")
+		h.firewall(append([]string{"firewall"}, wrong...), 2, "", "rimokon: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n")
 	}
 
 	h.ufw(rule, false)
@@ -180,10 +180,10 @@ func TestFirewall_AnotherThanUfw(t *testing.T) {
 	h.services("firewalld")
 	h.firewall([]string{"firewall"}, 0, firewalld+"there, let 192.0.2.9 reach TCP and UDP 8765 for casting"+sunshine+".\n", "")
 	h.firewall([]string{"-t", "kitchen", "firewall"}, 0, firewalld+"there, let 192.0.2.9 reach TCP and UDP 8765 for casting.\n", "")
-	h.with("DLNA_PORT=8799").firewall([]string{"-t", "kitchen", "firewall"}, 0, firewalld+"there, let 192.0.2.9 reach TCP and UDP 8799 for casting.\n", "")
-	h.with("DLNA_PORT=0").firewall([]string{"-t", "kitchen", "firewall"}, 0,
+	h.with("RIMOKON_DLNA_PORT=8799").firewall([]string{"-t", "kitchen", "firewall"}, 0, firewalld+"there, let 192.0.2.9 reach TCP and UDP 8799 for casting.\n", "")
+	h.with("RIMOKON_DLNA_PORT=0").firewall([]string{"-t", "kitchen", "firewall"}, 0,
 		firewalld+"casting picks a free port each time, which no rule can follow (set cast.dlna_port).\n", "")
-	h.with("DLNA_PORT=0").firewall([]string{"firewall"}, 0, firewalld+"casting picks a free port each time, which no rule can follow (set cast.dlna_port); "+
+	h.with("RIMOKON_DLNA_PORT=0").firewall([]string{"firewall"}, 0, firewalld+"casting picks a free port each time, which no rule can follow (set cast.dlna_port); "+
 		"there, let 192.0.2.9 reach TCP 47984, 47989, 48010 and UDP 47998 to 48000 for the wireless screen.\n", "")
 	h.firewall([]string{"firewall", "remove"}, 0, firewalld+"remove there what you let in for the TV.\n", "")
 	h.write("default = 'living'\n[tv.living]\nkind = 'lg'\n")
@@ -213,12 +213,12 @@ func TestFirewall_AUFWThatFailsIsSaid(t *testing.T) {
 	h.ufw("", false)
 	h.Stub("sudo", notes+`[ "$1" = cat ] || exit 1`)
 	h.firewall([]string{"firewall"}, 1, "adding:   rimokon cast (tcp+udp 8765)\n",
-		asksFor(shown)+"beam: ufw didn't add it, so the TV still can't reach this machine\n", add)
+		asksFor(shown)+"rimokon: ufw didn't add it, so the TV still can't reach this machine\n", add)
 	h.ufw(rule, false)
 	h.Stub("sudo", notes+`[ "$1" = cat ] || exit 1`+"\ncat '"+h.rules()+"'")
-	h.firewall([]string{"firewall", "remove"}, 1, "removing: rimokon cast (tcp+udp 8765)\n", asksFor(deleted)+"beam: ufw didn't remove it\n", deleted)
+	h.firewall([]string{"firewall", "remove"}, 1, "removing: rimokon cast (tcp+udp 8765)\n", asksFor(deleted)+"rimokon: ufw didn't remove it\n", deleted)
 	h.Stub("sudo", "exit 1")
-	h.firewall([]string{"firewall"}, 1, "", asksFor()+"beam: can't read /etc/ufw/user.rules to check the rules\n")
+	h.firewall([]string{"firewall"}, 1, "", asksFor()+"rimokon: can't read /etc/ufw/user.rules to check the rules\n")
 }
 
 // Only an address in numbers goes to sudo: cli's TestFirewallOnlyAnAddressInNumbers, as the
@@ -226,11 +226,11 @@ func TestFirewall_AUFWThatFailsIsSaid(t *testing.T) {
 
 func TestFirewall_Usage(t *testing.T) {
 	h := newFirewall(t)
-	h.firewall([]string{"firewall", "open"}, 2, "", "beam: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n")
+	h.firewall([]string{"firewall", "open"}, 2, "", "rimokon: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n")
 }
 
 // The first command somebody runs, without the lab, so on macOS too: the simulated LG TV is
-// on this computer's own loopback address, which setup asks even with BEAM_NO_DISCOVERY=1.
+// on this computer's own loopback address, which setup asks even with RIMOKON_NO_DISCOVERY=1.
 
 // lgHome is a home whose TV, living, is a simulated LG TV of its own, already paired.
 type lgHome struct {
@@ -249,8 +249,8 @@ func newLGHome(t *testing.T) *lgHome {
 	h.host = h.sim.Host()
 	h.home = h.with("no_proxy="+h.host, "NO_PROXY="+h.host)
 	h.write("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + h.host + "'\n")
-	if r := h.Beam("tv", "status"); r.Code != 0 { // pairs
-		t.Fatalf("beam tv status: exit %d, stderr %q", r.Code, r.Err)
+	if r := h.Rimokon("tv", "status"); r.Code != 0 { // pairs
+		t.Fatalf("rimokon tv status: exit %d, stderr %q", r.Code, r.Err)
 	}
 	must(t, removeFile(h.Path(logFile)))
 	return h
@@ -270,7 +270,7 @@ func TestOnThisComputer_AFirstTVAndASecondRunThatsStopped(t *testing.T) {
 		t.Errorf("the config is %q", conf)
 	}
 	was := h.read(key)
-	h.Beam("wait-tv", "5").Want(0, "waiting for the TV (up to 5s)...\n", "")
+	h.Rimokon("wait-tv", "5").Want(0, "waiting for the TV (up to 5s)...\n", "")
 	// The TV forgets this computer, and takes its time to ask again
 	h.sim.Set(to{"forget": true, "stall_handshakes": 3})
 	r = h.OnATerminal([]contract.Answer{asked("accept it)...", "\x03")}, "setup", h.host)
@@ -320,7 +320,7 @@ func TestWaitTV_ATVThatComesUp(t *testing.T) {
 	up := time.AfterFunc(3*time.Second, func() { h.sim.Set(to{"power": "Active"}) })
 	defer up.Stop()
 	start := time.Now()
-	h.Beam("wait-tv", "40").Want(0, "waiting for the TV (up to 40s)...\n", "")
+	h.Rimokon("wait-tv", "40").Want(0, "waiting for the TV (up to 40s)...\n", "")
 	if took := time.Since(start); took < 3*time.Second { // not before it was up
 		t.Errorf("it took %v", took)
 	}
@@ -330,7 +330,7 @@ func TestWaitTV_OneThatDoesnt(t *testing.T) {
 	h := newLGHome(t)
 	h.sim.Set(to{"power": "off"})
 	start := time.Now()
-	h.Beam("wait-tv", "1").Want(1, "waiting for the TV (up to 1s)...\n", "beam: TV didn't come up within 1s\n")
+	h.Rimokon("wait-tv", "1").Want(1, "waiting for the TV (up to 1s)...\n", "rimokon: TV didn't come up within 1s\n")
 	if took := time.Since(start); took >= 18*time.Second { // 1 s, and the last time it asked the TV
 		t.Errorf("it took %v", took)
 	}
@@ -339,7 +339,7 @@ func TestWaitTV_OneThatDoesnt(t *testing.T) {
 func TestWaitTV_Usage(t *testing.T) {
 	h := newLGHome(t)
 	for _, word := range []string{"soon", "-1", ""} { // 1.5, which the seal reads as 1.0.0.5: cli's TestFirewallWithoutUfw
-		h.Beam("wait-tv", word).Want(2, "", "beam: usage: rimokon wait-tv [seconds]\n")
+		h.Rimokon("wait-tv", word).Want(2, "", "rimokon: usage: rimokon wait-tv [seconds]\n")
 	}
 }
 
@@ -355,7 +355,7 @@ func TestWaitTV_AsLongAsItSays(t *testing.T) {
 		h.sim.Set(c.changes)
 		start := time.Now()
 		n := strconv.Itoa(c.secs)
-		h.Beam("wait-tv", n).Want(1, "waiting for the TV (up to "+n+"s)...\n", "beam: TV didn't come up within "+n+"s\n")
+		h.Rimokon("wait-tv", n).Want(1, "waiting for the TV (up to "+n+"s)...\n", "rimokon: TV didn't come up within "+n+"s\n")
 		if took := time.Since(start); took < time.Duration(c.secs)*time.Second || took >= time.Duration(c.mostSecs)*time.Second {
 			t.Errorf("%v: it took %v", c.changes, took)
 		}
@@ -370,7 +370,7 @@ func TestWaitTV_ATVWithNoAddress(t *testing.T) {
 		h.write("default = 'den'\n[tv.den]\nkind = '" + kind + "'\n")
 		must(t, removeFile(h.Path(logFile)))
 		start := time.Now()
-		h.Beam("wait-tv").Want(1, "", "beam: set the TV's host in "+h.Path(config)+" (or run: rimokon setup)\n")
+		h.Rimokon("wait-tv").Want(1, "", "rimokon: set the TV's host in "+h.Path(config)+" (or run: rimokon setup)\n")
 		if took := time.Since(start); took >= 5*time.Second {
 			t.Errorf("%s: it took %v", kind, took)
 		}
@@ -379,5 +379,5 @@ func TestWaitTV_ATVWithNoAddress(t *testing.T) {
 
 func TestWaitTV_HowLongByDefault(t *testing.T) {
 	h := newLGHome(t)
-	h.Beam("wait-tv").Want(0, "waiting for the TV (up to 40s)...\n", "")
+	h.Rimokon("wait-tv").Want(0, "waiting for the TV (up to 40s)...\n", "")
 }

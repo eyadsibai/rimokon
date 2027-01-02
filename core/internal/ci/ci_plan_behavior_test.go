@@ -119,12 +119,12 @@ func TestCIPlanClassification(t *testing.T) {
 	})
 	t.Run("draft_gets_checks_unit_and_go", func(t *testing.T) {
 		for _, tc := range []struct{ change, base string }{
-			{"M\t.local/bin/beam", "main"}, {"M\tdocs/install.md", "main"},
+			{"M\t.local/bin/rimokon", "main"}, {"M\tdocs/install.md", "main"},
 			{"M\tflake.nix", "main"}, {"M\tmacos/Package.swift", "main"},
 		} {
 			check(t, "pull_request", tc.base, "true", ciPlanDraft, tc.change)
 		}
-		check(t, "pull_request", "main", "false", ciPlanPR, "M\t.local/bin/beam")
+		check(t, "pull_request", "main", "false", ciPlanPR, "M\t.local/bin/rimokon")
 		check(t, "pull_request", "other", "false", ciPlanAll, "M\tREADME.md")
 		check(t, "pull_request", "main", "true", withRaycast(ciPlanDraft))
 		check(t, "pull_request", "other", "true", withRaycast(ciPlanDraft), "M\tREADME.md")
@@ -133,12 +133,12 @@ func TestCIPlanClassification(t *testing.T) {
 	})
 	t.Run("unknown_draft_state", func(t *testing.T) {
 		for _, draft := range []string{"", "True", "null", "1", "draft"} {
-			check(t, "pull_request", "main", draft, ciPlanPR, "M\t.local/bin/beam")
+			check(t, "pull_request", "main", draft, ciPlanPR, "M\t.local/bin/rimokon")
 			check(t, "pull_request", "main", draft, ciPlanMac, "M\tmacos/Package.swift")
 		}
 	})
 	t.Run("mac_paths", func(t *testing.T) {
-		for _, change := range []string{"M\tmacos/Sources/Beam/Shell.swift", "A\tmacos/README.md", "D\tmacos/test-shell.sh", "M\tcore/internal/shared/term/term_darwin.go",
+		for _, change := range []string{"M\tmacos/Sources/Rimokon/Shell.swift", "A\tmacos/README.md", "D\tmacos/test-shell.sh", "M\tcore/internal/shared/term/term_darwin.go",
 			"A\tcore/internal/contract/cec/offlinux_darwin_test.go", "M\tdocs/macOS.sh", "M\tapps/Panel.swift"} {
 			pr(t, ciPlanMac, change)
 			pr(t, ciPlanMac, "M\tREADME.md", change, "M\tcore/internal/cli/cli.go")
@@ -162,9 +162,9 @@ func TestCIPlanClassification(t *testing.T) {
 	t.Run("package_paths", func(t *testing.T) {
 		for _, change := range []string{"M\tflake.nix", "M\tflake.lock", "M\tinstall.sh", "M\t.stow-local-ignore", "M\tdocs/install.md", "M\tscripts/distro-check", "A\tnix/module.nix",
 			"M\tpackaging/aur/beam-tv/PKGBUILD", "M\tpackaging/aur/install-files.sh", "M\tpackaging/aur/beam-tv-bin/PKGBUILD", "M\tpackaging/aur/rimokon/PKGBUILD", "M\tpackaging/aur/rimokon-bin/PKGBUILD", "A\tpackaging/aur/check-arm64.sh", "M\tcore/go.mod", "M\tcore/go.sum",
-			"M\ttests/own-network.sh", "M\t.github/apt-install.sh", "A\t.local/bin/newtool", "D\t.local/share/beam/tvcommon.py",
-			"A\t.config/fish/completions/x.fish", "D\t.config/omarchy/plugins/eyad.beam/Old.qml", "A\texamples/scenes/movie", "A\tskills/beam/extra.md", "T\t.local/bin/cast",
-			":100644 100755 1a2b 3c4d M\t.local/share/beam/tvcommon.py", ":100755 100644 1a2b 3c4d M\t.local/bin/beam"} {
+			"M\ttests/own-network.sh", "M\t.github/apt-install.sh", "A\t.local/bin/newtool", "D\t.local/share/rimokon/tvcommon.py",
+			"A\t.config/fish/completions/x.fish", "D\t.config/omarchy/plugins/eyad.beam/Old.qml", "A\texamples/scenes/movie", "A\tskills/rimokon/extra.md", "T\t.local/bin/cast",
+			":100644 100755 1a2b 3c4d M\t.local/share/rimokon/tvcommon.py", ":100755 100644 1a2b 3c4d M\t.local/bin/rimokon"} {
 			pr(t, ciPlanPackage, change)
 			pr(t, ciPlanPackage, "M\tREADME.md", change, "M\tcore/internal/cli/cli.go")
 			check(t, "pull_request", "main", "true", ciPlanDraft, change)
@@ -185,15 +185,15 @@ func TestCIPlanClassification(t *testing.T) {
 		pr(t, ciPlanChecks, "M\tdocs/release.md")
 	})
 	t.Run("contents_of_package_files", func(t *testing.T) {
-		for _, change := range []string{"M\t.local/share/beam/tvcommon.py", "X\t.local/bin/beam", "M\t.config/fish/completions/beam.fish", "M\t.config/omarchy/plugins/eyad.beam/Service.qml",
-			"M\texamples/config.toml", "M\tskills/beam/SKILL.md", "M\tcore/internal/cli/cli.go", "A\tcore/x.go", "M\ttests/test_beam.py", "M\tscripts/tv-emulator", "M\trequirements-dev.txt",
+		for _, change := range []string{"M\t.local/share/rimokon/tvcommon.py", "X\t.local/bin/rimokon", "M\t.config/fish/completions/rimokon.fish", "M\t.config/omarchy/plugins/eyad.beam/Service.qml",
+			"M\texamples/config.toml", "M\tskills/rimokon/SKILL.md", "M\tcore/internal/cli/cli.go", "A\tcore/x.go", "M\ttests/test_rimokon.py", "M\tscripts/tv-emulator", "M\trequirements-dev.txt",
 			"M\t.github/test-shards.py", "M\t.github/workflows/emulators.yml", "M\tLICENSE"} {
 			pr(t, ciPlanPR, change)
 		}
 	})
 	t.Run("marking_ready", func(t *testing.T) {
 		for _, tc := range []struct{ change, want string }{
-			{"M\tcore/internal/cli/cli.go", ciPlanPR}, {"M\tinstall.sh", ciPlanPackage}, {"M\tmacos/Sources/Beam/Shell.swift", ciPlanMac}, {"M\t.github/workflows/ci.yml", ciPlanEverything}, {"M\t.github/workflows/release.yml", ciPlanRelease},
+			{"M\tcore/internal/cli/cli.go", ciPlanPR}, {"M\tinstall.sh", ciPlanPackage}, {"M\tmacos/Sources/Rimokon/Shell.swift", ciPlanMac}, {"M\t.github/workflows/ci.yml", ciPlanEverything}, {"M\t.github/workflows/release.yml", ciPlanRelease},
 		} {
 			draft := ciPlanDraft
 			if tc.want == ciPlanEverything {
@@ -210,12 +210,12 @@ func TestCIPlanClassification(t *testing.T) {
 		}
 	})
 	t.Run("other_base", func(t *testing.T) {
-		for _, base := range []string{"go-beam-2e", "master", "main2", ""} {
+		for _, base := range []string{"go-rimokon-2e", "master", "main2", ""} {
 			check(t, "pull_request", base, unset, ciPlanAll, "M\tdocs/go-redesign.md")
 		}
 	})
 	t.Run("other_changes_get_linux", func(t *testing.T) {
-		for _, change := range []string{"M\tcore/internal/cli/cli.go", "M\t.local/bin/beam", "M\trequirements-dev.txt", "M\tLICENSE", "M\tskills/beam/SKILL.md", "M\ttests/README.md", "M\tdocs/x.sh",
+		for _, change := range []string{"M\tcore/internal/cli/cli.go", "M\t.local/bin/rimokon", "M\trequirements-dev.txt", "M\tLICENSE", "M\tskills/rimokon/SKILL.md", "M\ttests/README.md", "M\tdocs/x.sh",
 			"M\tdocs/md", "D\tREADME.md", "D\tdocs/configuration.md", "T\tREADME.md", ":000000 120000 0000 3c4d A\tdocs/link.md", ":000000 160000 0000 3c4d A\tdocs/module.md",
 			":100644 100755 1a2b 3c4d M\tREADME.md", ":100755 100644 1a2b 3c4d M\tREADME.md"} {
 			pr(t, ciPlanPR, change)

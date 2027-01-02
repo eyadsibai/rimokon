@@ -22,11 +22,11 @@ func TestAway_On(t *testing.T) {
 				h.noMAC()
 			}
 			h.Away()
-			h.Beam("on").Want(0, "already on\n", "")
+			h.Rimokon("on").Want(0, "already on\n", "")
 			h.sim.Set(to{"power": "standby"})
-			h.Beam("on").WantMatch(1, "", relay)
+			h.Rimokon("on").WantMatch(1, "", relay)
 			h.sim.Close()
-			h.Beam("on").WantMatch(1, "", relay)
+			h.Rimokon("on").WantMatch(1, "", relay)
 		})
 	}
 }
@@ -36,9 +36,9 @@ func TestAway_Off(t *testing.T) {
 	h := newTV(t)
 	h.Away()
 	h.sim.Set(to{"power": "standby"})
-	h.Beam("off").Want(0, "already off\n", "")
+	h.Rimokon("off").Want(0, "already off\n", "")
 	h.sim.Close()
-	h.Beam("off").Want(1, "", strings.TrimSuffix(notReachable, "\n")+
+	h.Rimokon("off").Want(1, "", strings.TrimSuffix(notReachable, "\n")+
 		". If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n")
 }
 
@@ -47,8 +47,8 @@ func TestAway_Off(t *testing.T) {
 func TestAway_Pair(t *testing.T) {
 	h := newTV(t)
 	h.Away()
-	h.Beam("pair").Want(0, prompt+"paired.\n", contract.SomebodyThere)
-	h.Beam("pair", h.host).WantMatch(0, `(?s).*\n`, contract.SomebodyThere)
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", contract.SomebodyThere)
+	h.Rimokon("pair", h.host).WantMatch(0, `(?s).*\n`, contract.SomebodyThere)
 }
 
 // An answer that comes too late from a TV at home, which has 3 s, is waited for from one that isn't.
@@ -61,15 +61,15 @@ func TestAway_ALongWay(t *testing.T) {
 		if away {
 			h.Away()
 		}
-		answer := h.Beam("tv", "status")
+		answer := h.Rimokon("tv", "status")
 		if away {
 			far.Late(late)
-			h.Beam("tv", "status").Want(answer.Code, answer.Out, answer.Err)
+			h.Rimokon("tv", "status").Want(answer.Code, answer.Out, answer.Err)
 			return
 		}
 		answer.WantMatch(1, `(?s).*power:   on\n`, `(?s).*`)
 		far.Late(late)
-		contract.Within(t, late, func() { h.Beam("tv", "status").Want(1, "", notReachable) })
+		contract.Within(t, late, func() { h.Rimokon("tv", "status").Want(1, "", notReachable) })
 	})
 }
 
@@ -82,14 +82,14 @@ func TestAway_WithoutItsVolume(t *testing.T) {
 		h.tv(contract.Far(t, h.host, samsung.Ports...).Host)
 		if away {
 			h.Away()
-			h.Beam("status").WantMatch(0, `tv: .*\npower:   on\n`, "")
-			h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": true,\n    "power": "on",.*"on": true,.*"volume": null,.*`, "")
-			h.Beam("wait-tv", "5").WantMatch(0, `.*\n`, "")
-			h.Beam("vol", "up").Want(0, "", "")
-			h.Beam("vol", "20").WantMatch(1, "", `.*its answer may not get through the remote route\..*\n`)
+			h.Rimokon("status").WantMatch(0, `tv: .*\npower:   on\n`, "")
+			h.Rimokon("status", "--json").WantMatch(0, `(?s).*"reachable": true,\n    "power": "on",.*"on": true,.*"volume": null,.*`, "")
+			h.Rimokon("wait-tv", "5").WantMatch(0, `.*\n`, "")
+			h.Rimokon("vol", "up").Want(0, "", "")
+			h.Rimokon("vol", "20").WantMatch(1, "", `.*its answer may not get through the remote route\..*\n`)
 			return
 		}
-		h.Beam("status").WantMatch(0, `tv: .*\npower:   on\n`, `(?s).*rimokon firewall\n`)
-		h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": false,\n    "power": "on",.*`, "")
+		h.Rimokon("status").WantMatch(0, `tv: .*\npower:   on\n`, `(?s).*rimokon firewall\n`)
+		h.Rimokon("status", "--json").WantMatch(0, `(?s).*"reachable": false,\n    "power": "on",.*`, "")
 	})
 }

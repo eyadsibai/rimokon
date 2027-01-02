@@ -40,7 +40,7 @@ func alertForm(words []string) ([]string, bool) {
 
 // alertWords recognizes an alert invocation, including an exact positional
 // TV selector. Neither an empty nor a conflicting selector may use a default.
-func (b *beam) alertWords(words []string, scene func(string) bool) ([]string, bool, error) {
+func (b *rimokon) alertWords(words []string, scene func(string) bool) ([]string, bool, error) {
 	if args, ok := alertForm(words); ok {
 		return args, true, nil
 	}
@@ -151,13 +151,13 @@ func alertLabel(msg string) string {
 
 // alertTarget selects the same exact configured record for display and
 // offline explanation. Learned words must not replace its actual name.
-func (b *beam) alertTarget(s *config.Dict, stdin bool) (*config.Dict, error) {
+func (b *rimokon) alertTarget(s *config.Dict, stdin bool) (*config.Dict, error) {
 	names, tvs := config.TVs(s)
 	selector := b.wantTV
 	if b.explicitTVSet {
 		selector = b.explicitTV
 	} else if selector == "" {
-		selector = s.Value("BEAM_TV")
+		selector = s.Value("RIMOKON_TV")
 	}
 	name := strings.TrimPrefix(selector, "=")
 	if !b.explicitTVSet && selector == "" && len(names) != 0 {
@@ -175,24 +175,24 @@ func (b *beam) alertTarget(s *config.Dict, stdin bool) (*config.Dict, error) {
 	return tv, nil
 }
 
-func (b *beam) alert(ctx context.Context, args []string, snapshot config.DispatchSettings) int {
+func (b *rimokon) alert(ctx context.Context, args []string, snapshot config.DispatchSettings) int {
 	a, err := parseAlert(args)
 	if err != nil {
 		return b.usage(err.Error())
 	}
 	tv, err := b.alertTarget(snapshot.Values, a.stdin)
 	if err != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": "+err.Error())
+		fmt.Fprintln(b.stderr, naming.New+": "+err.Error())
 		return 2
 	}
 	kind := tv.Value("kind")
 	if !device.About(kind).Alerts {
-		fmt.Fprintf(b.stderr, "%s: the %s (%s) can't show an alert; that works on an LG only\n", naming.Command(), tv.Value("name"), kind)
+		fmt.Fprintf(b.stderr, "%s: the %s (%s) can't show an alert; that works on an LG only\n", naming.New, tv.Value("name"), kind)
 		return 2
 	}
 	msg, err := alertMessage(a, os.Stdin)
 	if err != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": "+err.Error())
+		fmt.Fprintln(b.stderr, naming.New+": "+err.Error())
 		return 1
 	}
 	b.exportSnapshot(snapshot.Environment, tv)
@@ -204,7 +204,7 @@ func (b *beam) alert(ctx context.Context, args []string, snapshot config.Dispatc
 	if err != nil {
 		return b.failed(err, b.calledTV(cfg.Name, cfg.Kind))
 	}
-	c := &command{beam: b, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	c := &command{rimokon: b, drv: drv, tv: cfg.Name, kind: cfg.Kind}
 	alert, ok := drv.(device.Alerter)
 	if !ok {
 		return c.die("this TV can't show an alert")
@@ -227,8 +227,8 @@ func (b *beam) alert(ctx context.Context, args []string, snapshot config.Dispatc
 
 // explainAlert uses the alert's exact selection rather than the normal
 // prefix and kind resolver. It never reads stdin, a pairing key's file, or the TV.
-func (b *beam) explainAlert(args []string, positional string, snapshot config.DispatchSettings) (planning.Plan, int, bool) {
-	var inner beam
+func (b *rimokon) explainAlert(args []string, positional string, snapshot config.DispatchSettings) (planning.Plan, int, bool) {
+	var inner rimokon
 	var outer []string
 	if b.explicitTVSet {
 		outer = append(outer, "-t", b.explicitTV)

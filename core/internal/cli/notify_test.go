@@ -67,7 +67,7 @@ func TestNotShownExitCode(t *testing.T) {
 		{"not paired", "living", device.Errorf(device.ErrNotPaired, "not paired"), 1},
 		{"stopped", "living", device.Wrap(device.ErrUnreachable, "gone", context.Canceled), 130},
 	} {
-		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}, kind: "lg", tv: tc.tv}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}, kind: "lg", tv: tc.tv}
 		if code := c.notShown("notify", tc.err); code != tc.code {
 			t.Errorf("%s: exit %d, want %d", tc.name, code, tc.code)
 		}

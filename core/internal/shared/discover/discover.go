@@ -45,16 +45,16 @@ func output(ctx context.Context, timeout time.Duration, name string, args ...str
 	return string(out), true
 }
 
-// Disabled is the person's own choice, [discovery] disabled or BEAM_NO_DISCOVERY: Rimokon looks
+// Disabled is the person's own choice, [discovery] disabled or RIMOKON_NO_DISCOVERY: Rimokon looks
 // for no device it wasn't given the address of, and broadcasts nothing past loopback (no mDNS,
 // and Wake-on-LAN only to loopback). Any value but empty or "0" turns it on. Every test run
-// sets it; in a Go test binary it's on unless a test sets BEAM_NO_DISCOVERY=0 itself (unset or
+// sets it; in a Go test binary it's on unless a test sets RIMOKON_NO_DISCOVERY=0 itself (unset or
 // empty keep it on), so no go test can reach the network by mistake.
 func Disabled() bool {
 	if demomode.Active() != nil {
 		return true
 	}
-	v := os.Getenv("BEAM_NO_DISCOVERY")
+	v := os.Getenv("RIMOKON_NO_DISCOVERY")
 	if testing.Testing() {
 		return v != "0"
 	}

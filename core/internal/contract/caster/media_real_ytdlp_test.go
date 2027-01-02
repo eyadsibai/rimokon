@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// TestMediaRealYtDlpLink: the real yt-dlp takes the arguments Beam gives it, and Beam reads
+// TestMediaRealYtDlpLink: the real yt-dlp takes the arguments Rimokon gives it, and Rimokon reads
 // what it really answers. The link is a file on a loopback site of the test's own, which
 // yt-dlp's generic extractor reads as it is: nothing leaves this computer.
 func TestMediaRealYtDlpLink(t *testing.T) {
@@ -31,7 +31,7 @@ func TestMediaRealYtDlpLink(t *testing.T) {
 	}
 	film := f.makeMedia(dir, "a.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart")
 	site := newMediaSite(t, map[string]mediaPage{"/a.mp4": {kind: "video/mp4", data: mediaFileBytes(t, film)}})
-	// Its arguments, as Beam gave them, beside the real one's run. The site is loopback, past
+	// Its arguments, as Rimokon gave them, beside the real one's run. The site is loopback, past
 	// the home's dead proxy; yt-dlp's cache is the scratch home's.
 	f.Stub("yt-dlp", `printf '%s\n' "$*" >>"$HOME/yt-dlp-args"
 PATH="$PATH"`+interpreter+` NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 exec `+py.ShellQuote(path)+` "$@"`)

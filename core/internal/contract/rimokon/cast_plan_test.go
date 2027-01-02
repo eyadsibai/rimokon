@@ -68,7 +68,7 @@ done
 [ "$protocol" = file ] && [ "$format" = mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,mpegts,mpeg,avi,asf,flv ] && [ "$last" = /dev/fd/3 ] || exit 99
 printf '%s\n' '`+tc.probe+`'`)
 			before := explainFiles(t, h)
-			p := readCastPlan(t, h.Beam("cast", "--plan", "--json", "--to", "den,box", h.Path("movie.mp4")), 0)
+			p := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", "--to", "den,box", h.Path("movie.mp4")), 0)
 			if len(p.Targets) != 2 || p.Targets[0].Name != "den" || p.Targets[0].Mode != tc.den || p.Targets[1].Name != "box" || p.Targets[1].Mode != tc.box || p.HDR != tc.hdr || p.Complete || p.Targets[0].Reason == "" || p.Targets[1].Reason == "" {
 				t.Fatalf("wrong plan: %+v", p)
 			}
@@ -95,7 +95,7 @@ func TestCastPlanNeverFetchesOrLeaks(t *testing.T) {
 		{"--library", secret},
 		{"--to", secret, h.Path("movie.mp4")},
 	} {
-		r := h.Beam(append([]string{"cast", "--plan", "--json"}, args...)...)
+		r := h.Rimokon(append([]string{"cast", "--plan", "--json"}, args...)...)
 		code := 0
 		if args[0] == "--to" {
 			code = 1
@@ -113,18 +113,18 @@ func TestCastPlanNeverFetchesOrLeaks(t *testing.T) {
 func TestCastPlanUsesCasterHostPrecedenceAndGroupNames(t *testing.T) {
 	h := newCastPlan(t)
 	h.Stub("ffprobe", `printf '%s\n' '{"format":{"format_name":"mov,mp4"},"streams":[{"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p"}]}'`)
-	// Explicit CAST_HOST takes precedence over LGTV_HOST even if the selected
-	// TV's configured host is the same as CAST_HOST.
-	h = h.With("CAST_HOST=127.0.0.9", "LGTV_HOST=127.0.0.6")
-	p := readCastPlan(t, h.Beam("-t", "=den", "cast", "--plan", "--json", h.Path("movie.mp4")), 0)
-	if len(p.Targets) != 1 || p.Targets[0].Name != "den" || p.Targets[0].AddressSource != "CAST_HOST" || !p.Complete {
+	// Explicit RIMOKON_CAST_HOST takes precedence over RIMOKON_LG_HOST even if the selected
+	// TV's configured host is the same as RIMOKON_CAST_HOST.
+	h = h.With("RIMOKON_CAST_HOST=127.0.0.9", "RIMOKON_LG_HOST=127.0.0.6")
+	p := readCastPlan(t, h.Rimokon("-t", "=den", "cast", "--plan", "--json", h.Path("movie.mp4")), 0)
+	if len(p.Targets) != 1 || p.Targets[0].Name != "den" || p.Targets[0].AddressSource != "RIMOKON_CAST_HOST" || !p.Complete {
 		t.Fatalf("host precedence: %+v", p)
 	}
-	p = readCastPlan(t, h.Beam("cast", "--plan", "--json", "--all", h.Path("movie.mp4")), 0)
+	p = readCastPlan(t, h.Rimokon("cast", "--plan", "--json", "--all", h.Path("movie.mp4")), 0)
 	if len(p.Targets) != 4 || p.Targets[0].Name != "den" || p.Targets[0].AddressSource != "configured" || p.Targets[3].Mode != "skipped" {
 		t.Fatalf("group selection: %+v", p)
 	}
-	p = readCastPlan(t, h.Beam("cast", "--plan", "--json", "--to", "=den,=den", "--transcode", h.Path("movie.mp4")), 0)
+	p = readCastPlan(t, h.Rimokon("cast", "--plan", "--json", "--to", "=den,=den", "--transcode", h.Path("movie.mp4")), 0)
 	if len(p.Targets) != 1 || p.Targets[0].Mode != "convert" || len(p.Targets[0].ForcedBy) != 0 {
 		t.Fatalf("explicit conversion: %+v", p)
 	}
@@ -134,13 +134,13 @@ func TestCastPlanRefusesUntrustedBroadcastRecordName(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default='living'\n")
 	const secret = "fixture-secret-field"
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\n", 0o600)
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\n", 0o600)
 	h.File("movie.mp4", "fixture", 0o600)
 	h.ForbidTools("cast", "ffmpeg")
 	forbidOfflineProbe(h)
 	before := explainFiles(t, h)
-	r := h.Beam("cast", "--plan", "--json", "--to", "living", h.Path("movie.mp4"))
+	r := h.Rimokon("cast", "--plan", "--json", "--to", "living", h.Path("movie.mp4"))
 	if !reflect.DeepEqual(before, explainFiles(t, h)) {
 		t.Fatal("refused plan wrote state")
 	}
@@ -156,7 +156,7 @@ func TestCastPlanRefusesUntrustedBroadcastRecordName(t *testing.T) {
 func TestCastPlanIncompleteMediaMetadata(t *testing.T) {
 	h := newCastPlan(t)
 	h.Stub("ffprobe", `printf '%s\n' '{"format":{},"streams":[{"codec_type":"video"}]}'`)
-	p := readCastPlan(t, h.Beam("cast", "--plan", "--json", h.Path("movie.mp4")), 0)
+	p := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", h.Path("movie.mp4")), 0)
 	if p.Complete || len(p.Targets) != 1 || p.Targets[0].Mode != "unknown" {
 		t.Fatalf("partial probe was treated as a complete decision: %+v", p)
 	}

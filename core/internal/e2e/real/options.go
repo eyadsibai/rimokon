@@ -2,7 +2,7 @@
 
 // Package real is the explicitly directed native LG acceptance runner.
 // Its executable is a development tool and requires the exact hardware
-// opt-ins before it can read a saved profile or run the staged Beam.
+// opt-ins before it can read a saved profile or run the staged Rimokon.
 package real
 
 import (
@@ -133,15 +133,15 @@ func ParseIntent(get Lookup) (Intent, error) {
 			return Intent{}, errors.New("set RIMOKON_E2E_HOST to the selected LG's literal address, or leave it unset for the first LG in the config")
 		}
 	}
-	artifact := get("RIMOKON_E2E_BEAM")
+	artifact := get("RIMOKON_E2E_BIN")
 	if !filepath.IsAbs(artifact) || (wake == "1" && host != "" && !address.Is4()) {
 		if speaker != "" {
-			return Intent{}, errors.New("set an absolute RIMOKON_E2E_BEAM path for the selected LG and Sonos")
+			return Intent{}, errors.New("set an absolute RIMOKON_E2E_BIN path for the selected LG and Sonos")
 		}
 		if wake != "1" {
-			return Intent{}, errors.New("set an absolute RIMOKON_E2E_BEAM path for the selected LG")
+			return Intent{}, errors.New("set an absolute RIMOKON_E2E_BIN path for the selected LG")
 		}
-		return Intent{}, errors.New("set the selected LG's IPv4 address and an absolute RIMOKON_E2E_BEAM path")
+		return Intent{}, errors.New("set the selected LG's IPv4 address and an absolute RIMOKON_E2E_BIN path")
 	}
 	if _, ok := literalUnicast(host); host != "" && !ok {
 		if wake == "1" {
@@ -196,7 +196,7 @@ func SourcePaths(get Lookup) (Sources, error) {
 
 var errNoLG = errors.New("no LG TV in the config")
 
-// firstLG is the address of the first saved LG, in the order beam tvs lists
+// firstLG is the address of the first saved LG, in the order rimokon tvs lists
 // them: what a run without RIMOKON_E2E_HOST tests. It is the literal address in
 // the saved profile, never one looked for on the network.
 func firstLG(profiles acceptance.Profiles, wake bool) (string, error) {

@@ -14,7 +14,7 @@ func TestShowsTakeOnePrivatePasteWithoutATV(t *testing.T) {
 	const link = "https://www.netflix.com/title/81411100?profile=SECRET&sessionId=private#extra"
 	h.ConfigTOML("# do not lose this\napps=['Prime Video']\n")
 	h.Input(link+"\n").Run("rimokon", "shows", "add", "movie", "--kind", "movie").Want(0, "saved movie\n", "")
-	file := h.Path("config", "beam", "config.toml")
+	file := h.Path("config", "rimokon", "config.toml")
 	raw, err := os.ReadFile(file)
 	if err != nil || !strings.Contains(string(raw), "[show.movie]") || !strings.Contains(string(raw), "movie:81411100") || !strings.Contains(string(raw), "# do not lose this") {
 		t.Fatalf("the movie or existing settings are missing, err=%v", err)
@@ -44,7 +44,7 @@ func TestShowsNeverAcceptALinkOnTheCommandLineOrDiscloseRejectedInput(t *testing
 			t.Errorf("unsafe input, exit %d or private diagnostic", attempt.Code)
 		}
 	}
-	if _, err := os.Stat(h.Path("config", "beam", "config.toml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("config", "rimokon", "config.toml")); !os.IsNotExist(err) {
 		t.Error("unsafe paste wrote settings")
 	}
 }

@@ -23,7 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 )
 
-// adbDriver is a driver that does everything itself, with no session of beam's, as Android
+// adbDriver is a driver that does everything itself, with no session of rimokon's, as Android
 // TV's does: it notes what it's asked.
 type adbDriver struct {
 	did    *[]string
@@ -149,7 +149,7 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 			var out, errOut bytes.Buffer
 			d := c.d
 			d.did = &did
-			code := c.run(&command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "androidtv", drv: &d})
+			code := c.run(&command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "androidtv", drv: &d})
 			if code != c.code || out.String() != c.out || errOut.String() != c.err || strings.Join(did, ",") != c.did {
 				t.Errorf("exit %d, %q, stderr %q, did %v", code, out.String(), errOut.String(), did)
 			}
@@ -163,7 +163,7 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir+"/config")
 	t.Setenv("XDG_PICTURES_DIR", "")
 	var out bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
 	if code := c.shot(ctx, nil); code != 0 || !strings.HasPrefix(out.String(), dir) || filepath.Ext(strings.TrimSpace(out.String())) != ".png" {
 		t.Errorf("%d %q", code, out.String())
 	}
@@ -174,7 +174,7 @@ func TestPeekOnADriver(t *testing.T) {
 	run := func(d *adbDriver) (int, string) {
 		var errOut bytes.Buffer
 		d.did = new([]string)
-		code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(context.Background(), nil)
+		code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(context.Background(), nil)
 		return code, errOut.String()
 	}
 	d := &adbDriver{}
@@ -186,9 +186,9 @@ func TestPeekOnADriver(t *testing.T) {
 	if code, said := run(d); code != 1 || said != "rimokon: no adb\n" || !reflect.DeepEqual(*d.did, []string{"check"}) {
 		t.Errorf("no adb: %d %q %v", code, said, *d.did)
 	}
-	// A signal while adb is asked (which then fails, killed) ends beam: nothing is said
+	// A signal while adb is asked (which then fails, killed) ends rimokon: nothing is said
 	takeSignals(t)
-	c := &command{beam: &beam{stdout: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string),
+	c := &command{rimokon: &rimokon{stdout: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string),
 		err: device.Errorf(device.ErrCantDo, "adb was killed"), check: func(ctx context.Context) {
 			syscall.Kill(os.Getpid(), syscall.SIGHUP)
 			select {
@@ -274,7 +274,7 @@ func TestADriverSaysWhatTheTVReports(t *testing.T) {
 	} {
 		var errOut bytes.Buffer
 		d := &promptedDriver{adbDriver: adbDriver{did: new([]string)}, to: io.Discard}
-		c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}
 		if code := run(c); code != 0 || errOut.String() != "said\n" {
 			t.Errorf("%s: %d %q", name, code, errOut.String())
 		}
@@ -288,7 +288,7 @@ func (noStdout) Write([]byte) (int, error) { return 0, errors.New("gone") }
 
 func TestAShotThatCantBeWritten(t *testing.T) {
 	var errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: noStdout{}, stderr: &errOut}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
+	c := &command{rimokon: &rimokon{stdout: noStdout{}, stderr: &errOut}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
 	if code := c.shot(context.Background(), []string{"-"}); code != 1 {
 		t.Errorf("to a closed stdout: %d %q", code, errOut.String())
 	}
@@ -315,7 +315,7 @@ func TestTypeFromStdin(t *testing.T) {
 		os.Stdin = r
 		d := &adbDriver{did: new([]string)}
 		var errOut bytes.Buffer
-		code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).typeText(context.Background(), []string{"--stdin", "--enter"})
+		code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).typeText(context.Background(), []string{"--stdin", "--enter"})
 		os.Stdin = old
 		r.Close()
 		if got := strings.Join(*d.did, ","); got != want || (code != 0) != (want == "") || (errOut.Len() != 0) != (want == "") {
@@ -400,7 +400,7 @@ func TestPeekFrames(t *testing.T) {
 					mpv.wantFrame(t, n, data)
 					verified = n
 				}}
-			code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"0"})
+			code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"0"})
 			if verified != len(d.sent) {
 				t.Errorf("verified %d of %d successful frames", verified, len(d.sent))
 			}
@@ -416,13 +416,13 @@ func TestPeekFrames(t *testing.T) {
 	defer cancel()
 	var errOut bytes.Buffer
 	d := &adbDriver{did: new([]string)}
-	code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"soon"})
+	code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"soon"})
 	if code == 0 || !strings.Contains(errOut.String(), "usage: ") || len(*d.did) != 0 {
 		t.Errorf("not a number: %d %q %v", code, errOut.String(), *d.did)
 	}
 }
 
-// What a driver doesn't do is said, whichever way it's asked, never handed back: beam on too,
+// What a driver doesn't do is said, whichever way it's asked, never handed back: rimokon on too,
 // for a driver that can't wake its TV and whose kind has no words for one that's off.
 func TestWhatOtherDriversCantDo(t *testing.T) {
 	for name, run := range map[string]func(*command) int{
@@ -430,7 +430,7 @@ func TestWhatOtherDriversCantDo(t *testing.T) {
 		"seek":    func(c *command) int { return c.seek(context.Background(), []string{"5"}) },
 	} {
 		var errOut bytes.Buffer
-		c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "roku", drv: fakeDriver{}}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "roku", drv: fakeDriver{}}
 		if code := run(c); code == 0 || code == 127 || !strings.Contains(errOut.String(), "can't") {
 			t.Errorf("%s: %d %q", name, code, errOut.String())
 		}

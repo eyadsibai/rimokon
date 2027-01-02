@@ -14,14 +14,14 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-// The driver beam opened is for another TV: living, at an address nothing answers on.
+// The driver rimokon opened is for another TV: living, at an address nothing answers on.
 const elsewhere = "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\ntv.living.mac = \"02:00:00:00:00:09\"\n"
 
-// beam pair <address> pairs the TV there, not the one the driver is for: added under a name
+// rimokon pair <address> pairs the TV there, not the one the driver is for: added under a name
 // of its own, made the current one, with its token and MAC; living is as it was.
 func TestPairAt(t *testing.T) {
 	fresh(t, elsewhere)
-	t.Setenv("BEAM_TV", "living")
+	t.Setenv("RIMOKON_TV", "living")
 	tv := newFakeTV(t)
 	config.WritePrivate(filepath.Join(config.KeysDir(), "living.samsung-token"), []byte("87654321"))
 	d := tv.driver()
@@ -52,7 +52,7 @@ func TestPairAt(t *testing.T) {
 func TestPairAtOfTwoAtOneAddress(t *testing.T) {
 	for _, c := range []struct{ named, want string }{{"living", "living"}, {"elsewhere", "hall"}} {
 		fresh(t, "tv.cast.kind = \"chromecast\"\ntv.cast.host = \"127.0.0.1\"\ntv.hall.kind = \"samsung\"\ntv.hall.host = \"127.0.0.1\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.1\"\n")
-		t.Setenv("BEAM_TV", "")
+		t.Setenv("RIMOKON_TV", "")
 		d := newFakeTV(t).driver()
 		d.name = c.named
 		if _, err := d.PairAt(context.Background(), "127.0.0.1", &bytes.Buffer{}); err != nil {
@@ -61,13 +61,13 @@ func TestPairAtOfTwoAtOneAddress(t *testing.T) {
 		if names := keysDir(t); len(names) != 1 || names[0] != c.want+".samsung-token" {
 			t.Errorf("for %s: keys %v", c.named, names)
 		}
-		if s, _ := config.ReadSettings(config.ConfigFile()); s.Value("BEAM_TV") != c.want || s.Value("BEAM_TV_cast") != "chromecast 127.0.0.1" {
-			t.Errorf("for %s: %s current", c.named, s.Value("BEAM_TV"))
+		if s, _ := config.ReadSettings(config.ConfigFile()); s.Value("RIMOKON_TV") != c.want || s.Value("RIMOKON_TV_cast") != "chromecast 127.0.0.1" {
+			t.Errorf("for %s: %s current", c.named, s.Value("RIMOKON_TV"))
 		}
 	}
 }
 
-// A pairing that fails, or that can't start (standby, not a TV's answer, SAMSUNGTV_HOST
+// A pairing that fails, or that can't start (standby, not a TV's answer, RIMOKON_SAMSUNG_HOST
 // naming another TV), changes neither the config nor the keys.
 func TestPairAtFailing(t *testing.T) {
 	const notOn = "no Samsung TV that's on answers at the address"
@@ -81,13 +81,13 @@ func TestPairAtFailing(t *testing.T) {
 		{"not JSON", "", notOn, func(tv *fakeTV) { tv.info = "text" }, false},
 		{"denied", "", "pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}",
 			func(tv *fakeTV) { tv.deny = "ms.channel.unauthorized" }, true},
-		{"an override", "127.0.0.1", "SAMSUNGTV_HOST and an address to pair both name a TV; " +
-			"unset SAMSUNGTV_HOST, or run rimokon pair without an address", func(*fakeTV) {}, false},
+		{"an override", "127.0.0.1", "RIMOKON_SAMSUNG_HOST and an address to pair both name a TV; " +
+			"unset RIMOKON_SAMSUNG_HOST, or run rimokon pair without an address", func(*fakeTV) {}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			fresh(t, elsewhere)
-			t.Setenv("BEAM_TV", "living")
-			t.Setenv("SAMSUNGTV_HOST", c.override)
+			t.Setenv("RIMOKON_TV", "living")
+			t.Setenv("RIMOKON_SAMSUNG_HOST", c.override)
 			tv := newFakeTV(t)
 			tv.set(func() { c.set(tv) })
 			d := tv.driver()
@@ -109,8 +109,8 @@ func TestPairAtFailing(t *testing.T) {
 	}
 }
 
-// Settings that can't be written (the config and what Beam learned both read-only) are said
-// so: the TV paired, but Beam didn't keep it.
+// Settings that can't be written (the config and what Rimokon learned both read-only) are said
+// so: the TV paired, but Rimokon didn't keep it.
 func TestPairAtThatCantBeSaved(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root writes to a read-only folder")
@@ -144,7 +144,7 @@ func TestPairAtThatCantBeSaved(t *testing.T) {
 	}
 }
 
-// A read-only config that sets BEAM_TV itself still picks that TV: the pairing says so.
+// A read-only config that sets RIMOKON_TV itself still picks that TV: the pairing says so.
 func TestPairAtWithAReadOnlyConfig(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root writes to a read-only file")
@@ -152,10 +152,10 @@ func TestPairAtWithAReadOnlyConfig(t *testing.T) {
 	for conf, more := range map[string]string{
 		elsewhere: "\nyour config (CONFIG) is read-only and still picks living: set default = \"samsung\" in that file, or name the TV " +
 			"(rimokon -t samsung ...)",
-		strings.TrimPrefix(elsewhere, "default = \"living\"\n"): "", // it picks none: what Beam learned does
+		strings.TrimPrefix(elsewhere, "default = \"living\"\n"): "", // it picks none: what Rimokon learned does
 	} {
 		fresh(t, conf)
-		t.Setenv("BEAM_TV", "living")
+		t.Setenv("RIMOKON_TV", "living")
 		os.Chmod(config.ConfigFile(), 0o400)
 		line, err := newFakeTV(t).driver().PairAt(context.Background(), "127.0.0.1", &bytes.Buffer{})
 		if want := "paired." + strings.ReplaceAll(more, "CONFIG", config.ConfigFile()); err != nil || line != want {
@@ -244,7 +244,7 @@ func TestTokensAreNoted(t *testing.T) {
 	}
 }
 
-// With no address, the app list is an error, not the IDs Beam knows; so is an app to open.
+// With no address, the app list is an error, not the IDs Rimokon knows; so is an app to open.
 func TestAppsWithNoAddress(t *testing.T) {
 	fresh(t, living)
 	d := newFakeTV(t).driver()
@@ -255,18 +255,18 @@ func TestAppsWithNoAddress(t *testing.T) {
 	}
 }
 
-// beam tv host is the address a command would use.
+// rimokon tv host is the address a command would use.
 func TestHost(t *testing.T) {
 	fresh(t, living)
 	d := newFakeTV(t).driver()
 	if h, err := d.Host(context.Background()); err != nil || h != "127.0.0.1" {
 		t.Errorf("%q %v", h, err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.7")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.7")
 	if h, _ := d.Host(context.Background()); h != "127.0.0.7" {
 		t.Errorf("with an override: %q", h)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	d.host = ""
 	if _, err := d.Host(context.Background()); err == nil || err.Error() != device.NoAddress().Error() {
 		t.Errorf("none set up: %v", err)

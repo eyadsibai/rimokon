@@ -174,7 +174,7 @@ func TestDecide_TheTV(t *testing.T) {
 	if !reflect.DeepEqual(v, want) {
 		t.Errorf("got  %+v\nwant %+v", v, want)
 	}
-	if v := decide(nil, tvNetflix, true, "Playing", true); v.hasVol { // a speaker: beam vol is the speaker's
+	if v := decide(nil, tvNetflix, true, "Playing", true); v.hasVol { // a speaker: rimokon vol is the speaker's
 		t.Errorf("a speaker, and volume: %+v", v)
 	}
 	noVolume := tvNetflix
@@ -458,7 +458,7 @@ func TestClean(t *testing.T) {
 			t.Errorf("clean(%q) = %q, want %q", in, got, want)
 		}
 	}
-	// What beam tv status said, as it came, reaches the bus cleaned
+	// What rimokon tv status said, as it came, reaches the bus cleaned
 	st := parseTVStatus("tv: Den\xff\x00TV\napp: com.example.b\xe4d\x00\n", 0)
 	v := decide(nil, st, true, "Playing", false)
 	for _, f := range metadataFields(v) {
@@ -493,7 +493,7 @@ func TestSeekTo(t *testing.T) {
 	}
 }
 
-// Once closed (beam mpris is ending), the name is neither asked for nor given up: giving it up
+// Once closed (rimokon mpris is ending), the name is neither asked for nor given up: giving it up
 // then fails ("couldn't release"), with the bus going too. Run closes it before it stops the rest.
 func TestName_NothingAfterClose(t *testing.T) {
 	nt := newNameTest(t)

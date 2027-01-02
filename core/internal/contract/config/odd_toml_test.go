@@ -53,9 +53,9 @@ func TestAValueAsWritten(t *testing.T) {
 		t.Run(c.line, func(t *testing.T) {
 			h := newSameHome(t)
 			seen := h.Path("seen")
-			h.Stub("sonos", `printf '%s\n' "$BEAM_VIDEO_DIRS" >'`+seen+`'; echo 20`)
+			h.Stub("sonos", `printf '%s\n' "$RIMOKON_VIDEO_DIRS" >'`+seen+`'; echo 20`)
 			settle(t, h, c.line+"\n"+sonosSettings, nil)
-			h.Beam("sonos", "list_queue").Want(0, "20\n", "")
+			h.Rimokon("sonos", "list_queue").Want(0, "20\n", "")
 			if got := read(t, h, "seen"); got != c.want+"\n" {
 				t.Errorf("sonos had %q, want %q", got, c.want)
 			}
@@ -65,23 +65,23 @@ func TestAValueAsWritten(t *testing.T) {
 
 type check struct{ Group, Title, Status, Detail, Fix string }
 
-// doctorSaid is beam doctor's check of that group and title.
+// doctorSaid is rimokon doctor's check of that group and title.
 func doctorSaid(t *testing.T, h *contract.Home, group, title string) check {
 	t.Helper()
-	r := h.Beam("doctor", "--json")
+	r := h.Rimokon("doctor", "--json")
 	if r.Code != 1 || r.Err != "" {
-		t.Fatalf("beam doctor --json: exit %d, stderr %q; want exit 1 and empty stderr", r.Code, r.Err)
+		t.Fatalf("rimokon doctor --json: exit %d, stderr %q; want exit 1 and empty stderr", r.Code, r.Err)
 	}
 	var said struct{ Checks []check }
 	if err := json.Unmarshal([]byte(r.Out), &said); err != nil {
-		t.Fatalf("beam doctor --json: %v: %q, %q", err, r.Out, r.Err)
+		t.Fatalf("rimokon doctor --json: %v: %q, %q", err, r.Out, r.Err)
 	}
 	for _, c := range said.Checks {
 		if c.Group == group && c.Title == title {
 			return c
 		}
 	}
-	t.Fatalf("beam doctor has no %s: %s in %q", group, title, r.Out)
+	t.Fatalf("rimokon doctor has no %s: %s in %q", group, title, r.Out)
 	return check{}
 }
 

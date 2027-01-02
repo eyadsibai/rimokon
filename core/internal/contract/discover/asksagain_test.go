@@ -96,7 +96,7 @@ func TestAsksAgain_AnAnswerThatComesVeryLate(t *testing.T) {
 
 func TestAsksAgain_TheFirstAnswerCounts(t *testing.T) {
 	h := newHome(t)
-	// The sweep's own test checks when Beam reads, against the next request.
+	// The sweep's own test checks when Rimokon reads, against the next request.
 	// Here the devices answer early and don't answer retries.
 	once := func(d *contract.Device) { d.Late, d.Once = 150*ms, true }
 	got, _ := h.discover(with(bravia, once), with(chromecast, once))

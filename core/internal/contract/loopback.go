@@ -47,7 +47,7 @@ func turnsLock(root string, ownNetwork bool) string {
 	if ownNetwork {
 		return filepath.Join(root, "turns.lock")
 	}
-	return filepath.Join(filepath.Dir(root), fmt.Sprintf("beam-contract-%d.lock", os.Getuid()))
+	return filepath.Join(filepath.Dir(root), fmt.Sprintf("rimokon-contract-%d.lock", os.Getuid()))
 }
 
 // loopback is Loopback, with the turns taken on the lock file at lockPath when one.

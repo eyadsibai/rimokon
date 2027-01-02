@@ -1,4 +1,4 @@
-// Package previous remembers what was on a TV's screen before Beam opened an app on it,
+// Package previous remembers what was on a TV's screen before Rimokon opened an app on it,
 // so closing that app can go back there. The records are per TV, in
 // ~/.local/state/rimokon/<kind>-previous.json, readable only by you:
 //

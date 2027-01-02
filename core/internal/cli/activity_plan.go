@@ -14,7 +14,7 @@ import (
 
 // Compile the existing scene grammar into a small, typed subset before
 // contacting either output. Never pass a scene line back to a shell.
-func (b *beam) selectedActivity(name string) ([]activityStep, error) {
+func (b *rimokon) selectedActivity(name string) ([]activityStep, error) {
 	if !isActivityName(name) || !isScene(name) || name == "status" || name == "stop" || name == "forget" {
 		return nil, exitcode.Wrong("activity needs a saved scene; see: rimokon scenes")
 	}

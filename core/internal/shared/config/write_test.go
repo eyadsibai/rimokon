@@ -54,7 +54,7 @@ func TestSaveTVConfMatchesPython(t *testing.T) {
 			t.Setenv("HOME", goRoot)
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(goRoot, "config"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(goRoot, "state"))
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			name := "living"
 			if c.name == "no TV yet" {
 				name = ""
@@ -90,7 +90,7 @@ func TestAdoptASamsungMatchesPython(t *testing.T) {
 			t.Setenv("HOME", root)
 			t.Setenv("XDG_CONFIG_HOME", conf)
 			t.Setenv("XDG_STATE_HOME", state)
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			name, err := AdoptTV("samsung", "192.0.2.5", "")
 			if err != nil {
 				t.Fatal(err)

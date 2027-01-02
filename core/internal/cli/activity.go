@@ -42,7 +42,7 @@ var (
 	errActivityWords = exitcode.Wrong("an activity takes other words; see: rimokon activity --help")
 )
 
-func (b *beam) activity(ctx context.Context, r *request) int {
+func (b *rimokon) activity(ctx context.Context, r *request) int {
 	b.logAs = "-"
 	if err := b.runActivity(ctx, r); err != nil {
 		say(b.stderr, err, b.calledFor(r))
@@ -53,7 +53,7 @@ func (b *beam) activity(ctx context.Context, r *request) int {
 
 // runActivity resolves both endpoints once. Status and forget must remain
 // available without opening a device or accepting any new pairing.
-func (b *beam) runActivity(ctx context.Context, r *request) error {
+func (b *rimokon) runActivity(ctx context.Context, r *request) error {
 	if r.tv == nil || r.tv.Value("name") == "" || r.tv.Value("host") == "" {
 		return exitcode.Wrong("pick one saved TV with -t =NAME")
 	}
@@ -272,9 +272,9 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 
 // wakeForActivity turns the TV on as the plain scene would, and waits for it as its wait-tv says. The
 // record leaves that out: stopping leaves the power as it is.
-func (b *beam) wakeForActivity(ctx context.Context, saved *config.Dict, tv device.Driver, plan []activityStep) error {
+func (b *rimokon) wakeForActivity(ctx context.Context, saved *config.Dict, tv device.Driver, plan []activityStep) error {
 	name := saved.Value("name")
-	c := &command{beam: b, drv: tv, tv: name, kind: saved.Value("kind")}
+	c := &command{rimokon: b, drv: tv, tv: name, kind: saved.Value("kind")}
 	code, asked := c.byRelay(ctx, saved)
 	if !asked {
 		code = c.on(ctx)
@@ -294,7 +294,7 @@ func (b *beam) wakeForActivity(ctx context.Context, saved *config.Dict, tv devic
 
 // localActivity works even when a speaker was unlinked, the TV is asleep,
 // or the device won't answer after a command with an uncertain result.
-func (b *beam) localActivity(ctx context.Context, name string, store journalFile, id string, keep bool) error {
+func (b *rimokon) localActivity(ctx context.Context, name string, store journalFile, id string, keep bool) error {
 	if id != "" {
 		wait, cancel := context.WithTimeout(ctx, 2*time.Second)
 		defer cancel()
@@ -336,7 +336,7 @@ func (b *beam) localActivity(ctx context.Context, name string, store journalFile
 	return nil
 }
 
-func (b *beam) reviewActivity(name, speaker string, plan []activityStep, flag string) error {
+func (b *rimokon) reviewActivity(name, speaker string, plan []activityStep, flag string) error {
 	if speaker == "" {
 		used := map[string]bool{}
 		for _, step := range plan {
@@ -374,10 +374,10 @@ func (j activityLog) print(out io.Writer) {
 	}
 	if j.pending() {
 		fmt.Fprintln(out, "A step got no clear answer. Check the TV and speaker. Rimokon leaves that step alone.")
-		fmt.Fprintf(out, "To leave everything as it is and clear the record: %s -t =%s activity forget %s\n", naming.Command(), j.TV, j.ID)
+		fmt.Fprintf(out, "To leave everything as it is and clear the record: %s -t =%s activity forget %s\n", naming.New, j.TV, j.ID)
 	}
 	if slices.ContainsFunc(j.Steps, activityStep.owned) {
-		fmt.Fprintln(out, "Put back what still matches: "+naming.Command()+" -t ="+j.TV+" activity stop")
+		fmt.Fprintln(out, "Put back what still matches: "+naming.New+" -t ="+j.TV+" activity stop")
 	}
 }
 

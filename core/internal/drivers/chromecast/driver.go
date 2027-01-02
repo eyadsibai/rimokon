@@ -3,7 +3,7 @@
 // shared/castv2. It's a port of chromecast.py (pychromecast), which is gone, and of the
 // bash beam's function for it: status, on, vol, mute, play, pause, stop, youtube and host,
 // said as they said them; everything else a Cast device can't do (device.Unsupported),
-// which beam words as that function did (the chromecast voice in cli).
+// which rimokon words as that function did (the chromecast voice in cli).
 //
 // Where chromecast.py did something on the device that wasn't asked for, this doesn't
 // (#180): status and play, pause or stop with no media app on the device don't launch the
@@ -39,11 +39,11 @@ func init() {
 type Driver struct {
 	name, host string
 	known      *follow.Known // nil for an address given in place of the one saved
-	given      bool          // CAST_HOST gives the address saved, or it's pinned: it's never left for another
+	given      bool          // RIMOKON_CAST_HOST gives the address saved, or it's pinned: it's never left for another
 }
 
-// New is the driver for a Cast device set up as BEAM_TV_<name>="chromecast <host>".
-// CAST_HOST, when set, is its address instead (as the bash beam took it).
+// New is the driver for a Cast device set up as RIMOKON_TV_<name>="chromecast <host>".
+// RIMOKON_CAST_HOST, when set, is its address instead (as the bash beam took it).
 func New(c device.Config) device.Driver {
 	other := config.OtherAddress("chromecast")
 	d := &Driver{name: c.Name, host: cmp.Or(other, c.Host), given: other != "" || c.Pinned}
@@ -99,7 +99,7 @@ func (d *Driver) where(ctx context.Context, look bool) (string, error) {
 	return d.known.Where(ctx, look && !d.given)
 }
 
-// Info says which device it drives; Host is the address it reaches (CAST_HOST's, if set).
+// Info says which device it drives; Host is the address it reaches (RIMOKON_CAST_HOST's, if set).
 func (d *Driver) Info() device.Info {
 	return device.Info{Kind: "chromecast", Name: d.name, Host: d.host}
 }
@@ -294,7 +294,7 @@ func why(request string, err error) string {
 	case errors.Is(err, castv2.ErrNoSession):
 		return fmt.Sprintf("Failed to execute %s.", request)
 	case errors.As(err, &re):
-		return re.Error() // Beam's words: the device's reason is its own text (DRIVERS.md)
+		return re.Error() // Rimokon's words: the device's reason is its own text (DRIVERS.md)
 	case errors.Is(err, castv2.ErrClosed):
 		return "the connection to it was lost"
 	}

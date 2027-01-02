@@ -37,13 +37,13 @@ func TestMessageDurationAndClearUsage(t *testing.T) {
 	h.ConfigTOML("[broken")
 	h.ForbidTools("ffmpeg")
 	for _, args := range [][]string{{"--for", "4s", "text"}, {"--for", "601s", "text"}, {"--for", "0", "text"}, {"--for", "bad", "text"}, {"--clear", "text"}, {"--over", "--clear"}, {"--stdin", "--clear"}, {"--size", "large", "--clear"}, {"--stdin", "text"}, {}} {
-		r := h.Beam(append([]string{"message"}, args...)...)
+		r := h.Rimokon(append([]string{"message"}, args...)...)
 		if r.Code != 2 || strings.Contains(r.Err, "TOML") {
 			t.Errorf("%v returned %+v", args, r)
 		}
 	}
 	for _, args := range [][]string{{"message", "--help"}, {"help", "message"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		for _, part := range []string{"--save", "--clear", "--over", "--for", "15s", "5s", "10m", "--stdin", "exit 3"} {
 			if r.Code != 0 || !strings.Contains(r.Out, part) {
 				t.Errorf("missing %s in %v", part, args)
@@ -55,7 +55,7 @@ func TestMessageDurationAndClearUsage(t *testing.T) {
 func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	h, tv := screenHome(t)
 	messageRenderer(t, h)
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	if len(tv.State().DLNA.Actions) != 0 {
 		t.Fatal("idle clear contacted the TV")
 	}
@@ -72,14 +72,14 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if st.Notice != "" {
 		t.Errorf("the TV writes %q over the message", st.Notice)
 	}
-	h.Beam("-t", "other", "message", "--clear").Want(0, "", "")
+	h.Rimokon("-t", "other", "message", "--clear").Want(0, "", "")
 	if p.Ended() || tv.State().DLNA.State != "PLAYING" {
 		t.Fatal("clear on a different TV ended this message")
 	}
-	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || !strings.HasSuffix(r.Err, "a message is already on the living TV. To end it: rimokon -t living message --clear\n") {
+	if r := h.Rimokon("-t", "other", "message", "second"); r.Code != 1 || !strings.HasSuffix(r.Err, "a message is already on the living TV. To end it: rimokon -t living message --clear\n") {
 		t.Fatalf("replaced the first message: %+v", r)
 	}
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	r := p.Wait()
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("show: %+v", r)
@@ -88,7 +88,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if last.DLNA.State != "STOPPED" || last.App != "com.webos.app.hdmi1" || len(last.Launches) != 1 {
 		t.Fatalf("stop and restore: %s, %s, %v", last.DLNA.State, last.App, last.Launches)
 	}
-	for _, file := range []string{"render-args", "state/beam/beam.log", "state/rimokon/beam.log"} {
+	for _, file := range []string{"render-args", "state/rimokon/rimokon.log"} {
 		b, _ := os.ReadFile(h.Path(file))
 		if strings.Contains(string(b)+r.Out+r.Err+st.URI, "Private dinner") {
 			t.Fatal("exposed the message")
@@ -101,7 +101,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if files, _ := filepath.Glob(h.Path("run/cast/message-*")); len(files) != 0 {
 		t.Fatal("left message files behind")
 	}
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	if len(tv.State().Launches) != 1 {
 		t.Fatal("second clear restored twice")
 	}
@@ -129,7 +129,7 @@ func TestOurClipsStayOnTheScreen(t *testing.T) {
 }
 
 // A TV may refuse our clip just after it stopped another, and take it a moment later. What it answered is said
-// when it never does, and with CAST_DEBUG what it answered to Play is in the log.
+// when it never does, and with RIMOKON_CAST_DEBUG what it answered to Play is in the log.
 func TestOurClipsOnAnLGThatRefusesThem(t *testing.T) {
 	for _, c := range []struct {
 		name, shows, refused string
@@ -143,7 +143,7 @@ func TestOurClipsOnAnLGThatRefusesThem(t *testing.T) {
 			if c.args[0] == "message" {
 				messageRenderer(t, h)
 			}
-			h = h.With("CAST_DEBUG=1")
+			h = h.With("RIMOKON_CAST_DEBUG=1")
 			tv.FailLoads(2, lg.PlayRefused)
 			p := h.Start(c.args...)
 			waitScreen(t, h, p, c.shows)
@@ -165,7 +165,7 @@ func TestOurClipsOnAnLGThatRefusesThem(t *testing.T) {
 				t.Errorf("what the TV answered isn't in the log:\n%s", log)
 			}
 			tv.FailLoads(99, lg.PlayRefused)
-			r := h.Beam(c.args...)
+			r := h.Rimokon(c.args...)
 			if r.Code != 1 || !strings.Contains(r.Err, c.refused) || strings.Contains(r.Out, "nother") {
 				t.Errorf("one that's refused each time: %+v", r)
 			}
@@ -216,7 +216,7 @@ func TestOurClipsOnAnLGThatHoldsPlay(t *testing.T) {
 				if loads != 1+c.hangs || st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
 					t.Errorf("%d loads; it left the TV %s, with %s", loads, st.DLNA.State, st.App)
 				}
-				log, _ := os.ReadFile(h.Path("state/beam/beam.log"))
+				log, _ := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 				if said := strings.Contains(string(log), " WARN ") && strings.Contains(string(log), "giving it once more"); said != (c.hangs > 0) {
 					t.Errorf("the log:\n%s", log)
 				}
@@ -265,7 +265,7 @@ func TestMessageCastOwnership(t *testing.T) {
 			if takeover {
 				tv.Set(map[string]any{"foreign": "load"})
 			}
-			h.Beam("message", "--clear").Want(0, "", "")
+			h.Rimokon("message", "--clear").Want(0, "", "")
 			if r := p.Wait(); r.Code != 0 {
 				t.Fatalf("cast: %+v", r)
 			}
@@ -338,7 +338,7 @@ func TestMessageDoesNotWakeLG(t *testing.T) {
 			h, tv := screenHome(t)
 			must(t, tv.Set(map[string]any{"power": power}))
 			h.ForbidTools("ffmpeg")
-			h.Beam("message", "Dinner").Want(3, "", "beam: the living TV "+why+"\n")
+			h.Rimokon("message", "Dinner").Want(3, "", "rimokon: the living TV "+why+"\n")
 			st := tv.State()
 			if st.Power != power || len(st.Launches) != 0 || slices.Contains(st.DLNA.Actions, "SetAVTransportURI") {
 				t.Fatalf("tried to show a message when power was %q", st.Power)
@@ -355,7 +355,7 @@ func TestMessageSamsungStandby(t *testing.T) {
 	h.ConfigTOML("default='den'\n[tv.den]\nkind='samsung'\nhost=" + contract.TOMLString(tv.Host()) + "\n")
 	tv.Set(map[string]any{"power": "standby"})
 	h.ForbidTools("ffmpeg")
-	h.Beam("message", "Dinner").Want(3, "", "beam: the den TV is off, so the message wasn't shown. To turn it on: rimokon -t den on\n")
+	h.Rimokon("message", "Dinner").Want(3, "", "rimokon: the den TV is off, so the message wasn't shown. To turn it on: rimokon -t den on\n")
 }
 
 const nobody = "127.0.0.9" // a loopback address nothing answers on
@@ -364,8 +364,8 @@ func TestMessageCastHostWinsOverDriverAddress(t *testing.T) {
 	h, tv := screenHome(t)
 	must(t, tv.Set(map[string]any{"power": "Screen Off"}))
 	h.ForbidTools("ffmpeg")
-	h.With("CAST_HOST="+tv.Host(), "LGTV_HOST="+nobody).Beam("message", "Dinner").
-		Want(3, "", "beam: the living TV has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on\n")
+	h.With("RIMOKON_CAST_HOST="+tv.Host(), "RIMOKON_LG_HOST="+nobody).Rimokon("message", "Dinner").
+		Want(3, "", "rimokon: the living TV has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on\n")
 }
 
 func TestMessageDoesNotRetryARejectedKey(t *testing.T) {
@@ -373,7 +373,7 @@ func TestMessageDoesNotRetryARejectedKey(t *testing.T) {
 	before := tv.State().Registrations
 	must(t, tv.Set(map[string]any{"forget": true, "pairing": "deny"}))
 	h.ForbidTools("ffmpeg")
-	r := h.Beam("message", "Dinner")
+	r := h.Rimokon("message", "Dinner")
 	st := tv.State()
 	if r.Code != 1 || !strings.Contains(r.Err, "pair") || st.Registrations != before+1 || st.Paired != 0 || len(st.DLNA.Actions) != 0 {
 		t.Fatalf("forgotten key: %+v, registrations %d, paired %d", r, st.Registrations-before, st.Paired)
@@ -381,7 +381,7 @@ func TestMessageDoesNotRetryARejectedKey(t *testing.T) {
 }
 
 func TestMessageRefusesAnotherLGAtTheSavedAddress(t *testing.T) {
-	for _, via := range []string{"saved", "CAST_HOST", "LGTV_HOST", "both", "different LG override", "no key"} {
+	for _, via := range []string{"saved", "RIMOKON_CAST_HOST", "RIMOKON_LG_HOST", "both", "different LG override", "no key"} {
 		t.Run(via, func(t *testing.T) {
 			h, tv := screenHome(t)
 			h.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost=" + contract.TOMLString(tv.Host()) + "\nmac='aa:bb:cc:dd:ee:ff'\n")
@@ -389,19 +389,19 @@ func TestMessageRefusesAnotherLGAtTheSavedAddress(t *testing.T) {
 			h.ForbidTools("ffmpeg")
 			before := tv.State()
 			switch via {
-			case "CAST_HOST", "LGTV_HOST":
+			case "RIMOKON_CAST_HOST", "RIMOKON_LG_HOST":
 				h = h.With(via + "=" + tv.Host())
 			case "both":
-				h = h.With("CAST_HOST="+tv.Host(), "LGTV_HOST="+tv.Host())
+				h = h.With("RIMOKON_CAST_HOST="+tv.Host(), "RIMOKON_LG_HOST="+tv.Host())
 			case "different LG override":
-				h = h.With("CAST_HOST="+tv.Host(), "LGTV_HOST="+nobody)
+				h = h.With("RIMOKON_CAST_HOST="+tv.Host(), "RIMOKON_LG_HOST="+nobody)
 			case "no key":
-				must(t, os.Remove(h.Path("config/beam/keys/living.lg-client-key")))
-				h = h.With("CAST_HOST=" + tv.Host())
+				must(t, os.Remove(h.Path("config/rimokon/keys/living.lg-client-key")))
+				h = h.With("RIMOKON_CAST_HOST=" + tv.Host())
 			}
-			r := h.Beam("message", "Dinner")
+			r := h.Rimokon("message", "Dinner")
 			st := tv.State()
-			if r.Code != 1 || r.Err != "beam: message failed: another device answers at the TV's address. Run rimokon setup to confirm the TV\n" ||
+			if r.Code != 1 || r.Err != "rimokon: message failed: another device answers at the TV's address. Run rimokon setup to confirm the TV\n" ||
 				st.Registrations != before.Registrations || len(st.Launches) != 0 || len(st.DLNA.Actions) != 0 {
 				t.Fatalf("wrong receiver: %d extra registrations, actions %v, %+v", st.Registrations-before.Registrations, st.DLNA.Actions, r)
 			}
@@ -421,7 +421,7 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			h.ConfigTOML("default='den'\n[cast]\ndlna_port=0\n[tv.den]\nkind='" + kind + "'\nhost=" + contract.TOMLString(host) + "\n")
 			messageRenderer(t, h)
 			if phase != "refused load" {
-				r := h.Beam("message", "Dinner")
+				r := h.Rimokon("message", "Dinner")
 				if r.Code != 3 || !strings.HasSuffix(r.Err, "the den TV is off or can't be reached, so the message wasn't shown. Turn it on with its own remote.\n") {
 					t.Fatalf("before sending: %+v", r)
 				}
@@ -431,7 +431,7 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 				return castsim.Start(castsim.Options{Host: host})
 			})
 			tv.Set(map[string]any{"refuse_load": true})
-			r := h.Beam("message", "Dinner")
+			r := h.Rimokon("message", "Dinner")
 			var st struct{ Messages []struct{ Type string } }
 			tv.State(&st)
 			if r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
@@ -507,7 +507,7 @@ func TestMessageIsShownByAnyOfTheLGsPlayers(t *testing.T) {
 		h.Within(15*time.Second, "receiver loading", func() bool { return p.Ended() || tv.State().DLNA.State == "PLAYING" })
 		must(t, tv.Set(map[string]any{"app": player}))
 		waitScreen(t, h, p, "Showing message")
-		h.Beam("message", "--clear").Want(0, "", "")
+		h.Rimokon("message", "--clear").Want(0, "", "")
 		r := p.Wait()
 		if st := tv.State(); r.Code != 0 || r.Err != "" || st.App != "com.webos.app.hdmi1" || len(st.Launches) != before+1 {
 			t.Fatalf("%s: %+v, then %s, %v", player, r, st.App, st.Launches)

@@ -27,7 +27,7 @@ func TestReviewReceiverCECTargetIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, tvs := config.TVs(settings)
-	cmd := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}}
+	cmd := &command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}}
 	tv := tvs["den"]
 	if code := cmd.linkedReceiverPower(context.Background(), tv, true); code != 0 || !sim.State().Power {
 		t.Fatalf("initial receiver wake failed (%d)", code)
@@ -61,7 +61,7 @@ func TestReceiverAmbiguousTVIdentityMakesNoReceiverRequest(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, tvs := config.TVs(settings)
-			cmd := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}}
+			cmd := &command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}}
 			if code := cmd.linkedReceiverPower(context.Background(), tvs["den"], true); code == 0 || len(sim.State().Calls) != 0 {
 				t.Fatalf("ambiguous TV target was allowed to direct AVR power: %d, %v", code, sim.State().Calls)
 			}

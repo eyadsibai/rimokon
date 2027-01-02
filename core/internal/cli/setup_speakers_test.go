@@ -16,7 +16,7 @@ import (
 // lookups has the names in known, and nothing else, looked up while a test runs. asked is what was.
 func lookups(t *testing.T, known map[string]string) (asked func() []string) {
 	t.Helper()
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	var mu sync.Mutex
 	var names []string
 	was := lookUpHost
@@ -60,14 +60,14 @@ func TestSetupKnowsASavedSpeaker(t *testing.T) {
 			conf := "[speaker.den]\n" + c.conf
 			setupBox(t, conf, c.found)
 			asked := lookups(t, map[string]string{"den.local": "192.0.2.17"})
-			code, out, errs, _ := runBeam(t, "setup")
+			code, out, errs, _ := runRimokon(t, "setup")
 			if code != 0 || strings.Contains(out, "wasn't found") || configNow(t) != conf {
 				t.Errorf("exit %d, the config:\n%s\n%s%s", code, configNow(t), out, errs)
 			}
 			if got := strings.Join(asked(), " "); got != c.asked {
 				t.Errorf("looked up %q, want %q", got, c.asked)
 			}
-			if _, out, _, _ := runBeam(t, "discover"); !strings.Contains(out, "(set up as den") {
+			if _, out, _, _ := runRimokon(t, "discover"); !strings.Contains(out, "(set up as den") {
 				t.Errorf("discover: %s", out)
 			}
 		})
@@ -87,7 +87,7 @@ func TestSetupStillMissesASavedSpeaker(t *testing.T) {
 			conf := "[speaker.attic]\n" + c.conf
 			setupBox(t, conf, found)
 			asked := lookups(t, map[string]string{"den.local": "192.0.2.17", "attic.local": "192.0.2.99"})
-			_, out, _, _ := runBeam(t, "setup")
+			_, out, _, _ := runRimokon(t, "setup")
 			if !strings.Contains(out, "saved speaker 'attic' wasn't found; keeping it\n") ||
 				configNow(t) != conf+"[speaker.den]\nkind = 'sonos'\nhost = '192.0.2.17'\n" {
 				t.Errorf("the config:\n%s\n%s", configNow(t), out)
@@ -103,9 +103,9 @@ func TestSetupStillMissesASavedSpeaker(t *testing.T) {
 func TestSpeakerNamesArentLookedUpWithDiscoveryOff(t *testing.T) {
 	setupBox(t, "[speaker.den]\nkind = 'sonos'\nhost = 'den.local'\n", discover.Device{IP: "192.0.2.17", Kind: "sonos", Name: "Den"})
 	asked := lookups(t, nil)
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
-	runBeam(t, "setup")
-	runBeam(t, "discover")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
+	runRimokon(t, "setup")
+	runRimokon(t, "discover")
 	if got := asked(); len(got) != 0 {
 		t.Errorf("looked up %q", got)
 	}
@@ -139,7 +139,7 @@ func TestSpeakerNamesAreLookedUpTogether(t *testing.T) {
 		}
 		return nil, errors.New("no such host")
 	}
-	runBeam(t, "discover")
+	runRimokon(t, "discover")
 	if len(deadlines) != 3 {
 		t.Fatalf("%d lookups, want 3", len(deadlines))
 	}
@@ -175,7 +175,7 @@ func TestSetupNamesGroupedRooms(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setupBox(t, c.conf, c.found)
-			code, out, errs, _ := runBeam(t, "setup")
+			code, out, errs, _ := runRimokon(t, "setup")
 			if code != 0 || c.says != "" && strings.Count(out, c.says) != 1 || c.says == "" && strings.Contains(out, "also found") {
 				t.Errorf("exit %d\n%s%s", code, out, errs)
 			}
@@ -192,10 +192,10 @@ func TestDiscoverNamesGroupedRooms(t *testing.T) {
 	const want = "192.0.2.16  sonos  Living Room  Sonos Arc  (set up as arc) (grouped with Kitchen 192.0.2.17, Office 192.0.2.18)\n" +
 		"192.0.2.21  heos   Den          HEOS 1     (grouped with Hall 192.0.2.22)\n" +
 		"192.0.2.23  sonos  Bath         Sonos One\n"
-	if _, out, _, _ := runBeam(t, "discover"); out != want {
+	if _, out, _, _ := runRimokon(t, "discover"); out != want {
 		t.Errorf("%s", out)
 	}
-	if _, out, _, _ := runBeam(t, "discover", "--json"); strings.Contains(out, "Kitchen") || strings.Contains(out, "192.0.2.17") {
+	if _, out, _, _ := runRimokon(t, "discover", "--json"); strings.Contains(out, "Kitchen") || strings.Contains(out, "192.0.2.17") {
 		t.Errorf("the JSON changed: %s", out)
 	}
 }
@@ -205,10 +205,10 @@ func TestAGroupIsKnownByItsLeadersName(t *testing.T) {
 	setupBox(t, "[speaker.kitchen]\nkind = 'sonos'\nhost = '192.0.2.17'\n[speaker.living]\nkind = 'sonos'\nhost = 'living.local'\n",
 		discover.Device{IP: "192.0.2.16", Kind: "sonos", Name: "Living Room", Members: []discover.Member{{IP: "192.0.2.17", Name: "Kitchen"}}})
 	lookups(t, map[string]string{"living.local": "192.0.2.16"})
-	if _, out, _, _ := runBeam(t, "discover"); !strings.Contains(out, "(set up as living)") {
+	if _, out, _, _ := runRimokon(t, "discover"); !strings.Contains(out, "(set up as living)") {
 		t.Errorf("%s", out)
 	}
-	if _, out, _, _ := runBeam(t, "setup"); strings.Contains(out, "also found") || strings.Contains(out, "wasn't found") {
+	if _, out, _, _ := runRimokon(t, "setup"); strings.Contains(out, "also found") || strings.Contains(out, "wasn't found") {
 		t.Errorf("%s", out)
 	}
 }

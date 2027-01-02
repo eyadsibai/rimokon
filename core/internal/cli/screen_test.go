@@ -77,7 +77,7 @@ func (t *screenTV) Shot(ctx context.Context) (*image.Shot, error) { return t.sho
 func runOn(t *testing.T, s device.Session, f func(c *command) int) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, drv: fakeDriver{s: s}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, drv: fakeDriver{s: s}}
 	code = f(c)
 	return code, out.String(), errOut.String()
 }
@@ -233,13 +233,13 @@ func TestPeekUsage(t *testing.T) {
 func TestPairAsksAgain(t *testing.T) {
 	var modes []device.PairMode
 	var out bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &bytes.Buffer{}}, drv: fakeDriver{s: bareTV{}, modes: &modes}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &bytes.Buffer{}}, drv: fakeDriver{s: bareTV{}, modes: &modes}}
 	if code := c.pair(context.Background(), nil); code != 0 || out.String() != "paired.\n" || len(modes) != 1 || modes[0] != device.PairAgain {
 		t.Errorf("exit %d, %q, modes %v", code, out.String(), modes)
 	}
 }
 
-// beam devmode renew with no TV named renews every LG TV with a token saved; named, or
+// rimokon devmode renew with no TV named renews every LG TV with a token saved; named, or
 // with another subcommand, only that one. LG's server is a stand-in here.
 func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 	home := sandbox(t, "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.7'\n[tv.attic]\nkind = 'lg'\nhost = '127.0.0.6'\n")
@@ -261,21 +261,21 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 		fmt.Fprint(w, `{"result": "success", "errorMsg": "512:00:00"}`)
 	}))
 	defer srv.Close()
-	t.Setenv("LGTV_DEVMODE_URL", srv.URL)
-	t.Setenv("LGTV_DEVMODE_TOKEN", "")
+	t.Setenv("RIMOKON_LG_DEVMODE_URL", srv.URL)
+	t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", "")
 
-	// beam exports the settings and the TV picked, as the bash beam does for what it runs:
-	// put back after the test, and BEAM_TV cleared before each run, as a new process has it
-	for _, k := range []string{"BEAM_TV_living", "BEAM_TV_box", "BEAM_TV_den", "BEAM_TV_attic", "BEAM_TV_KIND", "BEAM_TV_HOST"} {
+	// rimokon exports the settings and the TV picked, as the bash beam does for what it runs:
+	// put back after the test, and RIMOKON_TV cleared before each run, as a new process has it
+	for _, k := range []string{"RIMOKON_TV_living", "RIMOKON_TV_box", "RIMOKON_TV_den", "RIMOKON_TV_attic", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST"} {
 		t.Setenv(k, "")
 	}
-	runBeam := func(args ...string) (int, string, string) {
-		os.Setenv("BEAM_TV", "")
+	runRimokon := func(args ...string) (int, string, string) {
+		os.Setenv("RIMOKON_TV", "")
 		var out, errOut bytes.Buffer
-		b := &beam{stdout: &out, stderr: &errOut}
+		b := &rimokon{stdout: &out, stderr: &errOut}
 		return b.run(context.Background(), args), out.String(), errOut.String()
 	}
-	code, out, errOut := runBeam("devmode", "renew")
+	code, out, errOut := runRimokon("devmode", "renew")
 	if code != 1 || out != "Developer Mode session renewed (512:00:00 remaining)\n" ||
 		errOut != "rimokon: den: LG refused the Developer Mode token (Invalid session token)\n" {
 		t.Errorf("renew: exit %d, %q, %q", code, out, errOut)
@@ -285,10 +285,10 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 		t.Errorf("asked %s", got)
 	}
 	seen = nil
-	if code, out, errOut := runBeam("living", "devmode", "status"); code != 0 || out != "Developer Mode session: 512:00:00 remaining\n" || errOut != "" {
+	if code, out, errOut := runRimokon("living", "devmode", "status"); code != 0 || out != "Developer Mode session: 512:00:00 remaining\n" || errOut != "" {
 		t.Errorf("status: exit %d, %q, %q", code, out, errOut)
 	}
-	if code, _, _ := runBeam("-t", "living", "devmode", "renew"); code != 0 {
+	if code, _, _ := runRimokon("-t", "living", "devmode", "renew"); code != 0 {
 		t.Errorf("renew, the TV named: exit %d", code)
 	}
 	if got := strings.Join(seen, "|"); got != "CheckDevModeSession.dev livingToken1|ResetDevModeSession.dev livingToken1|CheckDevModeSession.dev livingToken1" {
@@ -298,13 +298,13 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 	for _, name := range []string{"living", "den"} {
 		os.Remove(filepath.Join(keys, name+".lg-devmode-token"))
 	}
-	if code, _, errOut := runBeam("devmode", "renew"); code != 1 || !strings.HasPrefix(errOut, "rimokon: living: no Developer Mode token saved") {
+	if code, _, errOut := runRimokon("devmode", "renew"); code != 1 || !strings.HasPrefix(errOut, "rimokon: living: no Developer Mode token saved") {
 		t.Errorf("no token: exit %d, %q", code, errOut)
 	}
-	if code, out, errOut := runBeam("devmode", "renew", "--quiet"); code != 0 || out != "" || errOut != "" {
+	if code, out, errOut := runRimokon("devmode", "renew", "--quiet"); code != 0 || out != "" || errOut != "" {
 		t.Errorf("no token, quiet: exit %d, %q, %q", code, out, errOut)
 	}
-	if code, _, errOut := runBeam("devmode", "frob"); code != 2 ||
+	if code, _, errOut := runRimokon("devmode", "frob"); code != 2 ||
 		errOut != "rimokon: living: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n" {
 		t.Errorf("frob: exit %d, %q", code, errOut)
 	}
@@ -314,7 +314,7 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 }
 
 // A scene's line devmode renew, the scene told no TV, renews every LG TV's session, though the
-// current TV, which the line is run for, is a Samsung: as beam devmode renew on its own.
+// current TV, which the line is run for, is a Samsung: as rimokon devmode renew on its own.
 func TestSceneDevmodeRenewWithAnotherKindCurrent(t *testing.T) {
 	home := sandbox(t, "default = 'box'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
 	keys := filepath.Join(home, "config", "rimokon", "keys")
@@ -333,15 +333,15 @@ func TestSceneDevmodeRenewWithAnotherKindCurrent(t *testing.T) {
 		fmt.Fprint(w, `{"result": "success", "errorMsg": "512:00:00"}`)
 	}))
 	defer srv.Close()
-	t.Setenv("LGTV_DEVMODE_URL", srv.URL)
-	t.Setenv("LGTV_DEVMODE_TOKEN", "")
-	for _, k := range []string{"BEAM_TV_box", "BEAM_TV_living", "BEAM_TV_KIND", "BEAM_TV_HOST"} {
+	t.Setenv("RIMOKON_LG_DEVMODE_URL", srv.URL)
+	t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", "")
+	for _, k := range []string{"RIMOKON_TV_box", "RIMOKON_TV_living", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST"} {
 		t.Setenv(k, "")
 	}
-	// What sceneLine gives the line: BEAM_TV, the scene's TV, and BEAM_SCENE_TV, none
-	t.Setenv("BEAM_TV", "box")
+	// What sceneLine gives the line: RIMOKON_TV, the scene's TV, and RIMOKON_SCENE_TV, none
+	t.Setenv("RIMOKON_TV", "box")
 	var out, errOut bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errOut, inScene: true}
+	b := &rimokon{stdout: &out, stderr: &errOut, inScene: true}
 	if code := b.run(context.Background(), []string{"devmode", "renew"}); code != 0 ||
 		out.String() != "Developer Mode session renewed (512:00:00 remaining)\n" || errOut.String() != "" {
 		t.Errorf("exit %d, %q, %q", code, out.String(), errOut.String())
@@ -362,14 +362,14 @@ func (s *countedScreen) Shot(ctx context.Context) (*image.Shot, error) {
 	return s.screenTV.Shot(ctx)
 }
 
-// An mpv that stops reading its socket can't hold beam up: once stopped, peek returns
+// An mpv that stops reading its socket can't hold rimokon up: once stopped, peek returns
 // even with a frame's write blocked on the full socket.
 func TestPeekStopsWithMpvNotReading(t *testing.T) {
 	mpv := newMPVStandIn(t, "block")
 	ctx, cancel := context.WithCancel(context.Background())
 	tv := &countedScreen{screenTV: &screenTV{shot: &image.Shot{Data: bytes.Repeat([]byte{1}, 64), W: 1, H: 1, RGB: []byte{9, 9, 9}}}}
-	// io.Discard: mpv's output and beam's are written from two goroutines
-	c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}, drv: fakeDriver{s: tv}}
+	// io.Discard: mpv's output and rimokon's are written from two goroutines
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}, drv: fakeDriver{s: tv}}
 	done := make(chan struct{})
 	var code int
 	var peekErr error
@@ -449,7 +449,7 @@ func TestWaitUnless(t *testing.T) {
 	}
 }
 
-// xdg-user-dir leaving a child holding its stdout can't hold beam shot up.
+// xdg-user-dir leaving a child holding its stdout can't hold rimokon shot up.
 func TestRunOutputBounded(t *testing.T) {
 	dir := t.TempDir()
 	write := func(script string) {

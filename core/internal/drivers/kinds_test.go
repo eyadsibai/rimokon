@@ -28,7 +28,7 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 	for _, v := range []string{"XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
 		t.Setenv(v, t.TempDir())
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	for _, kind := range config.OwnKinds {
 		t.Setenv(config.AddressVariable(kind), "") // the guard's address
 		about := device.About(kind)
@@ -179,7 +179,7 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 func TestWhatAKindSaysOfItsSession(t *testing.T) {
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": home + "/config", "XDG_STATE_HOME": home + "/state",
-		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "BEAM_TEST_NO_WOL": "1", "BEAM_NO_DISCOVERY": "1"} {
+		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "RIMOKON_TEST_NO_WOL": "1", "RIMOKON_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
 	must(t, os.MkdirAll(home+"/run", 0o700))
@@ -311,7 +311,7 @@ func TestPaired(t *testing.T) {
 	}
 }
 
-// Which kinds can't be the TV that's saved as another: Beam controls both, each in its own way.
+// Which kinds can't be the TV that's saved as another: Rimokon controls both, each in its own way.
 func TestOtherTVByKind(t *testing.T) {
 	kinds := []string{"", "lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "toaster"}
 	controlled := map[string]bool{"lg": true, "samsung": true, "androidtv": true, "firetv": true, "roku": true}

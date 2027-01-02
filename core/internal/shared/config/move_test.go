@@ -162,18 +162,15 @@ func TestMoveFoldersFollowsLinksWithin(t *testing.T) {
 	}
 }
 
-func TestEnvironmentTableTakesTheNewNames(t *testing.T) {
+func TestEnvironmentTable(t *testing.T) {
 	d, err := parseTOML("config.toml", "[environment]\nRIMOKON_DEBUG = \"new\"\nRIMOKON_SONOS_PORT = \"1\"\nRIMOKON_LG_DEBUG = \"2\"\nDEBUG = \"mine\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"BEAM_DEBUG": "new", "BEAM_SONOS_PORT": "1", "LGTV_DEBUG": "2", "DEBUG": "mine"} {
+	for key, want := range map[string]string{"RIMOKON_DEBUG": "new", "RIMOKON_SONOS_PORT": "1", "RIMOKON_LG_DEBUG": "2", "DEBUG": "mine"} {
 		if got := d.Value(key); got != want {
 			t.Errorf("%s is %q, want %q", key, got, want)
 		}
-	}
-	if d.Has("RIMOKON_DEBUG") {
-		t.Error("RIMOKON_DEBUG is kept too: it would win in the programs rimokon runs")
 	}
 	for _, key := range []string{"RIMOKON_SCENES", "RIMOKON_TV", "RIMOKON_TEST_X", "BEAM_SCENES", "BEAM_DEBUG", "BEAM_WHATEVER", "LGTV_DEBUG"} {
 		if _, err := parseTOML("config.toml", "[environment]\n"+key+" = \"x\"\n"); err == nil {
@@ -430,7 +427,7 @@ func TestMoveFoldersRenamesWhatsLearned(t *testing.T) {
 		if err := Plain(); err != nil || FoldersToMove() {
 			t.Errorf("%s: after the move: %v, more to do %t", folder, err, FoldersToMove())
 		}
-		if v, err := Setting("BEAM_TV", ""); err != nil || v != "den" {
+		if v, err := Setting("RIMOKON_TV", ""); err != nil || v != "den" {
 			t.Errorf("%s: the TV is %q, %v", folder, v, err)
 		}
 	}

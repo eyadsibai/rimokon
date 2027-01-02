@@ -20,10 +20,10 @@ func TestThePageGoesToARememberedAddress(t *testing.T) {
 	t.Cleanup(func() { must(t, sim.Close()) })
 	conf := func(host string) string { return "default='living'\n[tv.living]\nkind='lg'\nhost='" + host + "'\n" }
 	w.ConfigTOML(conf(sim.Host()))
-	w.Beam("tv", "pair")
+	w.Rimokon("tv", "pair")
 	const old = "127.0.0.77"
 	w.ConfigTOML(conf(old))
-	w.File("state/beam/learned", "RIMOKON_MOVED_TV_living='lg "+old+" "+sim.Host()+"'\n", 0o600)
+	w.File("state/rimokon/learned", "RIMOKON_MOVED_TV_living='lg "+old+" "+sim.Host()+"'\n", 0o600)
 	w.Install("cast")
 	w.Stub("tv-screen", "exit 1")
 	w.start(startWeb{})

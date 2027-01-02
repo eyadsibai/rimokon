@@ -83,7 +83,7 @@ func (s *session) requireFreshMutePolicy(ctx context.Context, fresh bool) error 
 }
 
 // A separate, already-open Android connection can still have the old
-// report after another Beam command has completed. Obtain a new report on
+// report after another Rimokon command has completed. Obtain a new report on
 // the exact same target under the shared lock before trusting a mute toggle,
 // or a level that's to go up within a limit.
 func (s *session) withFreshSession(ctx context.Context, run func(context.Context, *session, bool) error) error {

@@ -57,7 +57,7 @@ func TestDryRunRealConfigUsesFirstLGAndCopiesOnlySelection(t *testing.T) {
 	} {
 		includes(t, out.String(), want)
 	}
-	for _, forbidden := range []string{"speaker =", "BEAM_SPEAKER", "kitchen", "192.0.2.22", "secret", ".lg-devmode-token"} {
+	for _, forbidden := range []string{"speaker =", "RIMOKON_SPEAKER", "kitchen", "192.0.2.22", "secret", ".lg-devmode-token"} {
 		if strings.Contains(out.String(), forbidden) {
 			t.Fatalf("dry-run exposed an excluded profile or key: %q", forbidden)
 		}
@@ -79,7 +79,7 @@ func TestDryRunRealConfigUsesFirstLGAndCopiesOnlySelection(t *testing.T) {
 	if run() == 0 {
 		t.Fatal("dry-run of an explicitly selected real TV without the staged artifact succeeded")
 	}
-	includes(t, diag.String(), "hardware mode needs RIMOKON_E2E_BEAM=/path/to/staged/beam")
+	includes(t, diag.String(), "hardware mode needs RIMOKON_E2E_BIN=/path/to/staged/rimokon")
 	delete(settings, "RIMOKON_E2E_REAL")
 	settings["RIMOKON_E2E_HOST"] = "unknown.local"
 	if run() == 0 {
@@ -123,7 +123,7 @@ func TestDryProfileHelperRejectsDeviceCommandsAndOutsideScratch(t *testing.T) {
 
 func TestDryRunRealConfigUsesStagedArtifact(t *testing.T) {
 	f := setupFake(t)
-	settings := map[string]string{"RIMOKON_E2E_REAL": "1", "RIMOKON_E2E_BEAM": f.intent.artifact, "RIMOKON_E2E_HOST": f.tv.Host()}
+	settings := map[string]string{"RIMOKON_E2E_REAL": "1", "RIMOKON_E2E_BIN": f.intent.artifact, "RIMOKON_E2E_HOST": f.tv.Host()}
 	var output bytes.Buffer
 	before := f.tv.State()
 	check(t, dryRun(context.Background(), lookup(settings), f.sources, f.parent, &output))

@@ -15,7 +15,7 @@ import (
 func TestPaths(t *testing.T) {
 	t.Setenv("HOME", "/home/u")
 	for in, want := range map[string]string{"tv.jpg": "tv.jpg", "./a//b.png": "a/b.png", "~/x.png": "/home/u/x.png",
-		"/a/./b/": "/a/b", "": ".", "~": "/home/u", "~no-such-user-beam/x.png": "~no-such-user-beam/x.png",
+		"/a/./b/": "/a/b", "": ".", "~": "/home/u", "~no-such-user-rimokon/x.png": "~no-such-user-rimokon/x.png",
 		"//net/x": "//net/x"} {
 		if got := PathStr(ExpandUser(in)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
@@ -57,7 +57,7 @@ func TestPaths(t *testing.T) {
 	}
 }
 
-// type --stdin: the text as it came, spaces and all (beam web types "dune " then "part
+// type --stdin: the text as it came, spaces and all (rimokon web types "dune " then "part
 // two"); a link or search (exact false) is trimmed.
 func TestStdinLine(t *testing.T) {
 	cases := []struct {

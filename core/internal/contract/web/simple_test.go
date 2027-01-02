@@ -38,7 +38,7 @@ func TestTheSimpleLayoutsOwnLink(t *testing.T) {
 func TestTheSimpleLayoutsLinkIsPrinted(t *testing.T) {
 	w := running(t)
 	w.restore() // (rimokon itself, and not the stand-in that the page calls)
-	p := w.Beam("web", "--host", "127.0.0.1", "--port", w.port(), "--simple")
+	p := w.Rimokon("web", "--host", "127.0.0.1", "--port", w.port(), "--simple")
 	equals(t, p.Code, 0)
 	equals(t, p.Err, "")
 	if link := regexp.MustCompile(`http://\S+`).FindString(p.Out); link != "http://"+w.address+"/simple?t="+w.token {
@@ -49,7 +49,7 @@ func TestTheSimpleLayoutsLinkIsPrinted(t *testing.T) {
 // A guest's link opens it with --simple, at an address of its own: the same page, with a guest's keys only.
 func TestAGuestsLinkToTheSimpleLayout(t *testing.T) {
 	w, sim := living(t, "")
-	made := w.Beam("web", "--host", "127.0.0.1", "--port", w.port(), "--guest", "--tv", "living", "--expires", "3h", "--max-vol", "40", "--simple")
+	made := w.Rimokon("web", "--host", "127.0.0.1", "--port", w.port(), "--guest", "--tv", "living", "--expires", "3h", "--max-vol", "40", "--simple")
 	equals(t, made.Code, 0)
 	link := regexp.MustCompile(`http://` + regexp.QuoteMeta(w.address) + `(/guest/simple\?t=([\w-]+))\n`).FindStringSubmatch(made.Out)
 	if link == nil {

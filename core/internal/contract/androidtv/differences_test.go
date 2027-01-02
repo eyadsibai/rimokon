@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	beamconfig "github.com/eyadsibai/rimokon/core/internal/shared/config"
+	rimokonconfig "github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 )
 
@@ -22,7 +22,7 @@ import (
 // cant checks that unsupported commands exit 2 without contacting the TV or adb.
 func (h *home) cant(what string, args ...string) {
 	h.t.Helper()
-	h.Beam(args...).Want(2, "", "beam: the living (androidtv) can't "+what+"\n")
+	h.Rimokon(args...).Want(2, "", "rimokon: the living (androidtv) can't "+what+"\n")
 	if c := h.state().Connections; c != 0 {
 		h.t.Errorf("%d connections to the TV", c)
 	}
@@ -44,20 +44,20 @@ func TestCant_Gridtype(t *testing.T) {
 }
 
 func TestCant_Unknown(t *testing.T) {
-	newTV(t).Beam("tv", "nonsense").Want(2, "", errf("unknown command 'nonsense'; see: rimokon tv --help"))
+	newTV(t).Rimokon("tv", "nonsense").Want(2, "", errf("unknown command 'nonsense'; see: rimokon tv --help"))
 }
 
 // ---------- what the TV reports as an error ----------
 //
 // Links can carry tokens. Report only the field names in a refused request (#100).
 
-const refusedText = "beam: the TV reported an error (it refused remote_ime_batch_edit)\n"
+const refusedText = "rimokon: the TV reported an error (it refused remote_ime_batch_edit)\n"
 
 func TestLeaks_AKeyTheTVRefuses(t *testing.T) {
 	// A refusal can arrive after the key was sent.
 	h := newTV(t)
 	h.sim.Set(to{"refuse_keys": true})
-	h.Beam("key", "up").Want(0, "", errf("the TV reported an error (it refused remote_key_inject)"))
+	h.Rimokon("key", "up").Want(0, "", errf("the TV reported an error (it refused remote_key_inject)"))
 	h.wantKeys("DPAD_UP")
 }
 
@@ -66,7 +66,7 @@ func TestLeaks_ALinkTheTVRefusesTwice(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"slow": "1"})
 	h.sim.Set(to{"refuse_link": 2, "refuse_gap": 0.3})
-	h.Beam("app", "com.example.app").Want(0, "", errf("the TV reported an error (it refused remote_app_link_launch_request)"))
+	h.Rimokon("app", "com.example.app").Want(0, "", errf("the TV reported an error (it refused remote_app_link_launch_request)"))
 	h.wantLaunches(market + "com.example.app")
 }
 
@@ -74,7 +74,7 @@ func TestLeaks_ARefusedLinkIsntQuoted(t *testing.T) {
 	// A link can contain a token. The error may name the app but must keep the link private.
 	h := newTV(t)
 	h.sim.Set(to{"refuse_link": 1})
-	h.Beam("app", tokenLink).Want(1, "", errf("the TV couldn't open the link"))
+	h.Rimokon("app", tokenLink).Want(1, "", errf("the TV couldn't open the link"))
 	h.wantLaunches(tokenLink)
 }
 
@@ -83,27 +83,27 @@ func TestLeaks_ARefusedLinkWithNoSlashes(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"refuse_link": 1})
 	link := "spotify:track:s3cr3t"
-	h.Beam("app", link).Want(1, "", errf("the TV couldn't open the link"+playStoreHint))
+	h.Rimokon("app", link).Want(1, "", errf("the TV couldn't open the link"+playStoreHint))
 	h.wantLaunches(link)
 }
 
 func TestLeaks_OnAndAKeyTheTVRefuses(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "standby", "refuse_keys": true})
-	h.Beam("on").Want(0, "on\n", errf("the TV reported an error (it refused remote_key_inject)"))
+	h.Rimokon("on").Want(0, "on\n", errf("the TV reported an error (it refused remote_key_inject)"))
 }
 
 func TestLeaks_TextTheTVRefuses(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"refuse_text": true})
-	h.Beam("type", "my secret words").Want(0, "", refusedText)
+	h.Rimokon("type", "my secret words").Want(0, "", refusedText)
 }
 
 func TestLeaks_TextTheTVRefusesInThePipe(t *testing.T) {
 	// The pipe says each one as it comes
 	h := newTV(t)
 	h.sim.Set(to{"refuse_text": true})
-	h.input("text my secret words\n").Beam("tv", "pipe").WantMatch(0, `(?s).*`, regexp.QuoteMeta(refusedText))
+	h.input("text my secret words\n").Rimokon("tv", "pipe").WantMatch(0, `(?s).*`, regexp.QuoteMeta(refusedText))
 }
 
 // Device identity and pairing
@@ -114,14 +114,14 @@ func TestDifferences_ADifferentDeviceAtTheAddress(t *testing.T) {
 	// A second TV may have taken the same address. Check its MAC against the one saved at pairing (#100).
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
-	h.Beam("key", "up").Want(1, "", anotherDevice("living"))
+	h.Rimokon("key", "up").Want(1, "", anotherDevice("living"))
 	h.wantKeys()
 }
 
-// settings is the native config projected onto Beam's existing record interface.
+// settings is the native config projected onto Rimokon's existing record interface.
 func (h *home) settings() map[string]string {
 	h.t.Helper()
-	parsed, err := beamconfig.ReadSettings(h.Path(config))
+	parsed, err := rimokonconfig.ReadSettings(h.Path(config))
 	must(h.t, err)
 	got := map[string]string{}
 	for _, k := range parsed.Keys() {
@@ -139,8 +139,8 @@ func TestDifferences_PairingASecondTV(t *testing.T) {
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 		}
-		want := map[string]string{"BEAM_TV": "androidtv", "BEAM_TV_living": h.line(line{}),
-			"BEAM_TV_androidtv": "androidtv " + other.Host() + " mac=" + otherMAC}
+		want := map[string]string{"RIMOKON_TV": "androidtv", "RIMOKON_TV_living": h.line(line{}),
+			"RIMOKON_TV_androidtv": "androidtv " + other.Host() + " mac=" + otherMAC}
 		if got := h.settings(); !equalMaps(got, want) {
 			t.Errorf("the config is %q, want %q", got, want)
 		}
@@ -161,13 +161,13 @@ func equalMaps(a, b map[string]string) bool {
 	return true
 }
 
-// wantKeyUpOn checks beam <tv> key up reaches that TV.
+// wantKeyUpOn checks rimokon <tv> key up reaches that TV.
 func (h *home) wantKeyUpOn(tv string, sim *contract.Sim) {
 	h.t.Helper()
 	before := len(state(h.t, sim).Keys)
-	h.Beam(tv, "key", "up").Want(0, "", "")
+	h.Rimokon(tv, "key", "up").Want(0, "", "")
 	if ks := state(h.t, sim).Keys; len(ks) != before+1 || keycodes()[ks[len(ks)-1].Code] != "DPAD_UP" {
-		h.t.Errorf("beam %s key up: the TV got %+v", tv, ks[before:])
+		h.t.Errorf("rimokon %s key up: the TV got %+v", tv, ks[before:])
 	}
 }
 
@@ -179,16 +179,16 @@ func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.ConfigTOML("default = 'androidtv'\n" + h.table("living", line{mac: "02:00:00:00:00:41"}) + h.table("androidtv", line{sim: other, noMAC: true, noPorts: true}))
-	r := h.Beam("living", "key", "up")
-	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: living: a different device answers at the TV's address than ") {
+	r := h.Rimokon("living", "key", "up")
+	if r.Code != 1 || !strings.HasPrefix(r.Err, "rimokon: living: a different device answers at the TV's address than ") {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.wantKeys()
 	_, fix, _ := strings.Cut(strings.TrimSpace(r.Err), "pair it again with: rimokon ")
 	if r := h.pair(nil, nil, strings.Fields(fix)...); r.Code != 0 || r.Err != "" {
-		t.Fatalf("beam %s: exit %d, stderr %q", fix, r.Code, r.Err)
+		t.Fatalf("rimokon %s: exit %d, stderr %q", fix, r.Code, r.Err)
 	}
-	if h.settings()["BEAM_TV_living"] != h.line(line{}) {
+	if h.settings()["RIMOKON_TV_living"] != h.line(line{}) {
 		t.Errorf("the config is %q", h.read(config))
 	}
 	h.wantKeyUpOn("living", h.sim)
@@ -199,7 +199,7 @@ func TestDifferences_AMACAReadOnlyConfigSets(t *testing.T) {
 	// The MAC in the settings overrides the learned one. A read-only file needs instructions for a manual fix.
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
-	folder := h.Path("config/beam")
+	folder := h.Path("config/rimokon")
 	must(t, os.Chmod(h.Path(config), 0o444))
 	must(t, os.Chmod(folder, 0o500))
 	writable := func() {
@@ -215,7 +215,7 @@ func TestDifferences_AMACAReadOnlyConfigSets(t *testing.T) {
 		"(e.g. managed by home-manager) and sets mac = '%s' on [tv.living]; set mac = '%s' there", h.Path(config), otherMAC, mac))
 	writable()
 	h.tv(line{}) // as told
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 }
 
 func TestDifferences_PairingABoxThatsAChromecastToo(t *testing.T) {
@@ -234,45 +234,45 @@ func TestDifferences_PairingABoxThatsAChromecastToo(t *testing.T) {
 			if r := h.pair(nil, nil, args...); r.Code != 0 || r.Err != "" {
 				t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 			}
-			want := map[string]string{"BEAM_TV": "living", "BEAM_TV_cast": cast, "BEAM_TV_living": h.line(line{})}
+			want := map[string]string{"RIMOKON_TV": "living", "RIMOKON_TV_cast": cast, "RIMOKON_TV_living": h.line(line{})}
 			if got := h.settings(); !equalMaps(got, want) {
 				t.Errorf("the config is %q, want %q", got, want)
 			}
 			if !strings.Contains(h.read(config), castTable) {
 				t.Errorf("pairing changed the unrelated Chromecast table: %q", h.read(config))
 			}
-			h.Beam("living", "key", "up").Want(0, "", "")
+			h.Rimokon("living", "key", "up").Want(0, "", "")
 		})
 	}
 }
 
 func TestDifferences_TheCommandToPairAgainWithAndroidTVHost(t *testing.T) {
-	// ANDROIDTV_HOST at the TV set up: the command given works with it still set
+	// RIMOKON_ANDROIDTV_HOST at the TV set up: the command given works with it still set
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
-	at := h.with("ANDROIDTV_HOST=" + h.host)
-	at.Beam("key", "up").Want(1, "", anotherDevice("living"))
+	at := h.with("RIMOKON_ANDROIDTV_HOST=" + h.host)
+	at.Rimokon("key", "up").Want(1, "", anotherDevice("living"))
 	if r := at.pair(nil, nil, "-t", "living", "pair"); r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
-	if h.settings()["BEAM_TV_living"] != h.line(line{}) {
+	if h.settings()["RIMOKON_TV_living"] != h.line(line{}) {
 		t.Errorf("the config is %q", h.read(config))
 	}
-	at.Beam("key", "up").Want(0, "", "")
+	at.Rimokon("key", "up").Want(0, "", "")
 }
 
 func TestDifferences_TheCommandToPairAgainATVNamedLikeACommand(t *testing.T) {
-	// -t in the command given: beam open pair would open "pair"
+	// -t in the command given: rimokon open pair would open "pair"
 	h := newTV(t)
 	h.ConfigTOML("default = 'open'\n" + h.table("open", line{mac: otherMAC}))
-	h.Beam("key", "up").Want(1, "", anotherDevice("open"))
+	h.Rimokon("key", "up").Want(1, "", anotherDevice("open"))
 	if r := h.pair(nil, nil, "-t", "open", "pair"); r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
-	if h.settings()["BEAM_TV_open"] != h.line(line{}) {
+	if h.settings()["RIMOKON_TV_open"] != h.line(line{}) {
 		t.Errorf("the config is %q", h.read(config))
 	}
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 }
 
 func TestDifferences_TheConnectionLostPartway(t *testing.T) {
@@ -296,7 +296,7 @@ func TestDifferences_AKeyThatIsText(t *testing.T) {
 	// Never echo the text in a refused key. It could contain a password.
 	h := newTV(t)
 	for _, key := range []string{"text:my secret", " text:my secret", "KEYCODE_text:my secret"} {
-		h.Beam("key", key).Want(2, "", errf("unknown key 'text:...'"))
+		h.Rimokon("key", key).Want(2, "", errf("unknown key 'text:...'"))
 	}
 	h.wantEdits()
 }
@@ -305,9 +305,9 @@ func TestDifferences_NoMACSavedIsntADifferentDevice(t *testing.T) {
 	// The check can only refuse: with no MAC saved (or none in the certificate), it lets be
 	h := newTV(t)
 	h.tv(line{noMAC: true})
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.tv(line{mac: "02-00-00-00-00-40"}) // the same MAC, written another way
-	h.Beam("key", "down").Want(0, "", "")
+	h.Rimokon("key", "down").Want(0, "", "")
 	h.wantKeys("DPAD_UP", "DPAD_DOWN")
 }
 
@@ -315,7 +315,7 @@ func TestDifferences_ACertificateWithoutItsKey(t *testing.T) {
 	// A certificate without its private key is an incomplete pairing.
 	h := newTV(t)
 	must(t, os.Remove(h.Path(keys, "androidtv-key.pem")))
-	h.Beam("key", "up").Want(1, "", errf("not paired yet. Run: rimokon -t living pair"))
+	h.Rimokon("key", "up").Want(1, "", errf("not paired yet. Run: rimokon -t living pair"))
 	if c := h.state().Connections; c != 0 {
 		t.Errorf("%d connections to the TV", c)
 	}
@@ -324,7 +324,7 @@ func TestDifferences_ACertificateWithoutItsKey(t *testing.T) {
 func TestDifferences_AppParams(t *testing.T) {
 	// Refuse unsupported options before sending an app name to the TV.
 	h := newTV(t)
-	h.Beam("app", "netflix", "--params", `{"a": 1}`).Want(2, "", "beam: the living (androidtv) can't open an app with --params\n")
+	h.Rimokon("app", "netflix", "--params", `{"a": 1}`).Want(2, "", "rimokon: the living (androidtv) can't open an app with --params\n")
 	if c := h.state().Connections; c != 0 {
 		t.Errorf("%d connections to the TV", c)
 	}
@@ -334,8 +334,8 @@ func TestDifferences_AVolumeAbove100(t *testing.T) {
 	// The volume is 0 to 100 on every TV, also on one that goes further
 	h := newTV(t)
 	h.sim.Set(to{"volume": 99, "max": 150})
-	h.Beam("vol", "102").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
-	h.Beam("vol", "100").Want(0, "100\n", "")
+	h.Rimokon("vol", "102").Want(2, "", "rimokon: the volume is a number from 0 to 100, up or down\n")
+	h.Rimokon("vol", "100").Want(0, "100\n", "")
 	if v := h.state().Volume; v == nil || *v != 100 {
 		t.Errorf("the TV's volume is %v", v)
 	}
@@ -345,7 +345,7 @@ func TestDifferences_AnInputWithAZeroBeforeIt(t *testing.T) {
 	// 04 is 4, and ١ is 1
 	h := newTV(t)
 	for _, n := range []string{"04", "١"} {
-		h.Beam("input", n).Want(0, "", "")
+		h.Rimokon("input", n).Want(0, "", "")
 	}
 	h.wantKeys("TV_INPUT_HDMI_4", "TV_INPUT_HDMI_1")
 }
@@ -354,18 +354,18 @@ func TestDifferences_OffInAWhile(t *testing.T) {
 	// A sleep timer must leave the TV on until it expires.
 	h := newTV(t)
 	for _, args := range [][]string{{"off", "--in", "5m"}, {"tv", "off", "--in", "5m"}} {
-		r := h.Home.Beam(args...)
+		r := h.Home.Rimokon(args...)
 		if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "living turns off in 5 min") {
-			t.Errorf("beam %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
+			t.Errorf("rimokon %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
 		}
-		h.Home.Beam("tv", "off", "--cancel")
+		h.Home.Rimokon("tv", "off", "--cancel")
 	}
 	h.wantKeys()
 }
 
 func TestDifferences_AMoveInThePipeWithOneValue(t *testing.T) {
-	newTV(t).input("move x\n").Beam("tv", "pipe").WantMatch(0, `(?s).*`,
-		regexp.QuoteMeta("beam: pipe: move: not enough values to unpack (expected 2, got 1)\n"))
+	newTV(t).input("move x\n").Rimokon("tv", "pipe").WantMatch(0, `(?s).*`,
+		regexp.QuoteMeta("rimokon: pipe: move: not enough values to unpack (expected 2, got 1)\n"))
 }
 
 func TestDifferences_CtrlC(t *testing.T) {
@@ -382,8 +382,8 @@ func TestDifferences_CtrlC(t *testing.T) {
 
 func TestLog_NothingSecretIsLogged(t *testing.T) {
 	// Neither the log nor stderr has the pairing code, this machine's certificate or key, the
-	// TV's MAC address, a link or a video id, even with BEAM_LOG_DEBUG=1, from pairing on.
-	newTV(t).with("BEAM_LOG_DEBUG=1").nothingSecretIsLogged()
+	// TV's MAC address, a link or a video id, even with RIMOKON_LOG_DEBUG=1, from pairing on.
+	newTV(t).with("RIMOKON_LOG_DEBUG=1").nothingSecretIsLogged()
 }
 
 // Any program on this computer can read another's command line, so what Rimokon starts has neither the code for the remote
@@ -396,12 +396,12 @@ func TestPairingCodesAreOnNoCommandLine(t *testing.T) {
 	if r := h.pair(nil, []func(string) string{note}, "pair"); r.Code != 0 {
 		t.Fatalf("pair: exit %d, %q", r.Code, r.Err)
 	}
-	if r := h.Beam("tv", "adb", "pair", "37099", "123456"); !strings.HasPrefix(r.Out, "paired.\n") {
+	if r := h.Rimokon("tv", "adb", "pair", "37099", "123456"); !strings.HasPrefix(r.Out, "paired.\n") {
 		t.Errorf("adb pair: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 	h.withADB(nil)
 	for _, args := range [][]string{{"tv", "adb", "connect"}, {"status"}, {"vol", "20"}, {"key", "up"}, {"app", "netflix"}, {"tv", "apps"}, {"doctor"}} {
-		h.Beam(args...)
+		h.Rimokon(args...)
 	}
 	starts := h.Starts()
 	if !slices.ContainsFunc(starts, func(l string) bool { return strings.HasPrefix(l, "adb pair "+h.host+":37099") }) {
@@ -436,21 +436,21 @@ func (h *home) nothingSecretIsLogged() {
 		if args[len(args)-1] == "pipe" {
 			run = h.input("text my secret words\nkey text:my secret\n")
 		}
-		r := run.Home.Beam(args...)
+		r := run.Home.Rimokon(args...)
 		if r.Code != 0 {
-			t.Errorf("beam %s: exit %d, stderr %q", strings.Join(args, " "), r.Code, r.Err)
+			t.Errorf("rimokon %s: exit %d, stderr %q", strings.Join(args, " "), r.Code, r.Err)
 		}
 		stderr += r.Err
 	}
 	h.sim.Set(to{"refuse_link": 1})
-	stderr += h.Home.Beam("open", tokenLink).Err
-	stderr += h.Home.Beam("app", "spotify:track:s3cr3t-t0ken").Err
+	stderr += h.Home.Rimokon("open", tokenLink).Err
+	stderr += h.Home.Rimokon("app", "spotify:track:s3cr3t-t0ken").Err
 	for _, key := range []string{"text:my secret words", " text:my secret words", "KEYCODE_text:my secret words"} {
-		stderr += h.Home.Beam("key", key).Err
+		stderr += h.Home.Rimokon("key", key).Err
 	}
 	h.sim.Set(to{"forget_client": true})
-	stderr += h.Home.Beam("key", "up").Err
-	log := h.read("state/beam/beam.log")
+	stderr += h.Home.Rimokon("key", "up").Err
+	log := h.read("state/rimokon/rimokon.log")
 	if !strings.Contains(log, "androidtv") {
 		t.Errorf("nothing was logged: %q", log)
 	}

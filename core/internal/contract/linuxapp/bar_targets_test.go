@@ -110,7 +110,7 @@ func runNode(t *testing.T, script string) {
 	}
 }
 
-func TestBarPickingATVIsNotBeamUse(t *testing.T) {
+func TestBarPickingATVIsNotRimokonUse(t *testing.T) {
 	runNode(t, barScript(t, `
 want("starts on the default", root.target, "den");
 want("nothing to make default", root.canMakeDefault, false);

@@ -18,9 +18,9 @@ func names(t *testing.T, local bool) {
 		r.set("STOPPED", "21")
 		h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '" + host + "'\n")
 		return []contract.CommandWords{
-			contract.Words(h.Beam("vol", "7")),
-			contract.Words(h.Beam("vol")),
-			contract.Words(h.Beam("tv", "status")),
+			contract.Words(h.Rimokon("vol", "7")),
+			contract.Words(h.Rimokon("vol")),
+			contract.Words(h.Rimokon("tv", "status")),
 		}, struct{}{}
 	})
 }

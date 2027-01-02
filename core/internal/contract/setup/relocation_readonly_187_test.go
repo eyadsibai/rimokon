@@ -125,7 +125,7 @@ func TestRelocation187BesideAConfigThatCantBeChanged(t *testing.T) {
 			h.Stub("tv-screen", "exit 1")
 			run := func(words []string, devices ...contract.Device) (r *contract.LabResult, searched bool) {
 				t.Helper()
-				r = h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), append(devices, hears), words...)
+				r = h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), append(devices, hears), words...)
 				heard := r.Heard[hears.IP]
 				return r, len(heard.SSDP)+len(heard.MDNS) > 0
 			}
@@ -197,7 +197,7 @@ func TestRelocation187CastingBesideAConfigThatCantBeChanged(t *testing.T) {
 		must(t, os.Remove(h.Path("bin/cast")))                                                   // the stand-in: this is the real one
 		h.Stub("add", `"$1" cast add "$2"; code=$?; "$1" cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
 		for i, searches := range []bool{true, false} {
-			r := h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{k.device(knownNew, k.id), hears},
+			r := h.lab.Run(h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_TV=den"), []contract.Device{k.device(knownNew, k.id), hears},
 				"add", h.Path("install/bin/rimokon"), "http://192.0.2.30/film.mp4")
 			heard := r.Heard[hears.IP]
 			if searched := len(heard.SSDP)+len(heard.MDNS) > 0; searched != searches || strings.Contains(r.Err, "another device") || h.conf() != conf {
@@ -212,7 +212,7 @@ func TestRelocation187SetupSaysTheAddressToPutIntoAManagedConfig(t *testing.T) {
 	k := knownKinds[0]
 	h, conf := knownHome(t, k, "")
 	h.readOnly(conf)
-	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id)}, k.says("vol", "30")...), 0, "", "")
+	want(t, h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id)}, k.says("vol", "30")...), 0, "", "")
 	r := h.setup([]contract.Device{k.device(knownNew, k.id)}, nil)
 	if _, add, _ := strings.Cut(r.Out, "merge these fields into any existing tables:\n"); !strings.Contains(add, "\n  [tv.den]\n  kind = '"+k.kind+"'\n  host = '"+knownNew+"'\n") || h.conf() != conf {
 		t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
@@ -231,7 +231,7 @@ func TestRelocation187SetupWithACurrentTVInAManagedConfig(t *testing.T) {
 	if !strings.Contains(r.Out, k.moved()) || !strings.Contains(r.Out, "\n  host = '"+knownNew+"'\n") || h.conf() != conf {
 		t.Errorf("setup said %q, %q; the config is %q", r.Out, r.Err, h.conf())
 	}
-	again := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id), hears}, "vol", "30")
+	again := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id), hears}, "vol", "30")
 	want(t, again, 0, "", "")
 	if heard := again.Heard[hears.IP]; len(heard.SSDP)+len(heard.MDNS) > 0 {
 		t.Error("the next command searched the network")
@@ -253,7 +253,7 @@ func TestRelocation187SetupOfAnLGByTheNameItHas(t *testing.T) {
 			if strings.Contains(r.Out, "Accept the pairing prompt") {
 				t.Errorf("it was paired anew: %q", r.Out)
 			}
-			tvs := h.lab.Beam(h.Home, nil, "tvs")
+			tvs := h.lab.Rimokon(h.Home, nil, "tvs")
 			want(t, tvs, 0, "* den            lg         "+k.is+"       mac="+k.mac+"\n", "")
 		})
 	}

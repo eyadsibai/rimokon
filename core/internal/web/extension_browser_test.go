@@ -59,15 +59,15 @@ async function says(id, wanted) {
 // twoTVs is rimokon web in a home with two of them, and the key to it.
 func twoTVs(t *testing.T) (*fake, *Server, string) {
 	t.Helper()
-	f, beam := newFake(t)
-	beam.run1 = func(argv []string, limit time.Duration, input string) (bool, string) {
+	f, rimokon := newFake(t)
+	rimokon.run1 = func(argv []string, limit time.Duration, input string) (bool, string) {
 		if slices.Equal(argv[len(argv)-2:], []string{"tvs", "--json"}) {
 			return true, `[{"name": "living_room", "kind": "lg", "current": true}, {"name": "bed_room", "kind": "samsung"}]`
 		}
 		return f.run(argv, limit, input)
 	}
 	key := strings.Repeat("k", 24)
-	return f, &Server{Beam: beam, keyNow: func() string { return key }}, key
+	return f, &Server{Rimokon: rimokon, keyNow: func() string { return key }}, key
 }
 
 // A TV is called living room in the extension too, as on the phone page and in the windows, and bed_room where it's sent.

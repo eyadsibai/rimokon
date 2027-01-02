@@ -10,8 +10,8 @@ import (
 // A TV that's paired and on has nothing to fix, as the checks for volunteers want (#82).
 func TestDoctor_ATVThatWorks(t *testing.T) {
 	h := newTV(t)
-	h.Beam("status").Want(0, status, "")
-	r := h.Beam("doctor", "--json")
+	h.Rimokon("status").Want(0, status, "")
+	r := h.Rimokon("doctor", "--json")
 	var got struct {
 		OK     bool
 		Checks []struct{ Group, Status, Title, Detail string }

@@ -1,11 +1,11 @@
-// Package library is the Jellyfin and Plex servers Beam plays from: which are set up (a line
+// Package library is the Jellyfin and Plex servers Rimokon plays from: which are set up (a line
 // in the config and a token in a file of its own), what's on them, and what the caster needs
-// to play an item. beam library is in the cli package; it and the caster share this.
+// to play an item. rimokon library is in the cli package; it and the caster share this.
 //
 // It answers as the Python library.py did: internal/contract/library holds the command to
 // that, and tests/library_corpus.json what the caster asks.
 //
-// The libraries are read from the settings' text. The beam library command validates the
+// The libraries are read from the settings' text. The rimokon library command validates the
 // plain settings and exports them before calling this package, including proxy settings.
 //
 // A token goes to the address it was saved for and nowhere else. It's in no error: an error
@@ -79,7 +79,7 @@ func LogText(err error) string {
 type Library struct {
 	Name, Kind, URL string
 	User            string // Jellyfin's id of the user it's for, "" for none
-	Server          string // the server's own id, "" for one saved before Beam knew them
+	Server          string // the server's own id, "" for one saved before Rimokon knew them
 }
 
 // DLNAKind is a ContentDirectory library, independent of the playback device.
@@ -206,7 +206,7 @@ func CheckURL(given string) (string, error) {
 
 // ---------- the token ----------
 
-// TokenFile isn't beside the TVs' keys: beam forget NAME removes keys/NAME.*, and a TV and a
+// TokenFile isn't beside the TVs' keys: rimokon forget NAME removes keys/NAME.*, and a TV and a
 // library may share a name.
 func TokenFile(name string) string {
 	return config.SecretFile(filepath.Join("library", name+".token"))
@@ -384,7 +384,7 @@ func LockMutation(ctx context.Context) (func(), error) {
 
 // SaveHeld sets the library up, in place of one of that name: its token, then its line in the
 // config; where is the file that's in. When the line can't be saved the token goes back to what
-// it was. session: Beam signed in with a password to get the token. An old password session
+// it was. session: Rimokon signed in with a password to get the token. An old password session
 // is returned for cleanup only after both the token and the settings have been saved.
 // The caller holds LockMutation.
 func (s *Server) SaveHeld(session bool) (where string, replaced *Server, err error) {

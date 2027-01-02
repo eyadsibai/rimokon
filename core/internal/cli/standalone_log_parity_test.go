@@ -43,7 +43,7 @@ func runLogCLI(t *testing.T, input string, args ...string) logCLIResult {
 	os.Stdin, os.Stdout, os.Stderr = files[0], files[1], files[2]
 	defer func() { os.Stdin, os.Stdout, os.Stderr = stdin, stdout, stderr }()
 	// Main exports settings for the command's children. Each call here is like
-	// a new invocation of Beam, with the same scratch home and original env.
+	// a new invocation of Rimokon, with the same scratch home and original env.
 	env := os.Environ()
 	defer func() {
 		os.Clearenv()
@@ -82,8 +82,8 @@ func logCLIStub(t *testing.T, dir, name, script string) {
 func TestStandaloneStatusToleratesUnreachableDevicesWithoutErrorLog(t *testing.T) {
 	refuseLocalPorts(t, "::1", 3001)
 	home := sandbox(t, "[tv.living]\nspeaker = 'den'\nkind = 'lg'\nhost = '::1'\n[speaker.den]\nport = 9\nkind = 'heos'\nhost = '127.0.0.1'\n")
-	t.Setenv("BEAM_LOG_DEBUG", "1")
-	t.Setenv("BEAM_ERRFILE", "")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_ERRFILE", "")
 	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{{"status"}, {"status", "--json"}} {
 		r := runLogCLI(t, "", args...)
@@ -131,7 +131,7 @@ func TestStandaloneTVLogsNeverNamePrivateInputs(t *testing.T) {
 	const video = "dQw4w9WgXcQ"
 	const link = "https://www.youtube.com/watch?v=" + video + "&token=" + secret
 	for _, debug := range []string{"0", "1"} {
-		t.Setenv("BEAM_DEBUG", debug)
+		t.Setenv("RIMOKON_DEBUG", debug)
 		runLogCLI(t, link+"\n", "tv", "youtube", "--stdin")
 		runLogCLI(t, "cats "+secret+"\n", "tv", "ytsearch", "--stdin")
 		for _, r := range []logCLIResult{
@@ -173,8 +173,8 @@ func TestStandaloneTVLogsNeverNamePrivateInputs(t *testing.T) {
 
 func TestStandaloneQuietReadAndUnknownWordLogging(t *testing.T) {
 	sandbox(t, "")
-	t.Setenv("BEAM_LOG_DEBUG", "0")
-	t.Setenv("BEAM_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_DEBUG", "0")
 	const private = "frobnicate-s3cretT0ken"
 	first := runLogCLI(t, "", private)
 	if first.code != 2 || first.out != "" || first.errs != "rimokon: unknown command or scene '"+private+"' (rimokon --help, rimokon scenes)\n" {
@@ -192,8 +192,8 @@ func TestStandaloneQuietReadAndUnknownWordLogging(t *testing.T) {
 
 func TestStandaloneDebugSwitchAppliesToLogAndQuietCommands(t *testing.T) {
 	sandbox(t, "")
-	t.Setenv("BEAM_DEBUG", "")
-	t.Setenv("BEAM_LOG_DEBUG", "")
+	t.Setenv("RIMOKON_DEBUG", "")
+	t.Setenv("RIMOKON_LOG_DEBUG", "")
 	for _, args := range [][]string{{"log", "plugin", "DEBUG", "hidden"}, {"tvs"}} {
 		if r := runLogCLI(t, "", args...); r.code != 0 {
 			t.Errorf("%v exited %d", args, r.code)
@@ -225,8 +225,8 @@ func TestStandaloneDebugSwitchAppliesToLogAndQuietCommands(t *testing.T) {
 // A caster that can't be started has one line in the log, without what it was to play.
 func TestACasterThatCantStartHasOneLogLine(t *testing.T) {
 	sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
-	t.Setenv("BEAM_LOG_DEBUG", "0")
-	t.Setenv("BEAM_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_DEBUG", "0")
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	const marker = "s3cretT0ken"
@@ -245,8 +245,8 @@ func TestACasterThatCantStartHasOneLogLine(t *testing.T) {
 
 func TestStandaloneExternalChildExitBySignalIsLogged(t *testing.T) {
 	sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
-	t.Setenv("BEAM_LOG_DEBUG", "0")
-	t.Setenv("BEAM_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_DEBUG", "0")
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	for _, signum := range []syscall.Signal{syscall.SIGKILL, syscall.SIGABRT} {
@@ -284,8 +284,8 @@ func TestStoppableChildGetsUsualSIGPIPEHandling(t *testing.T) {
 
 func TestStandaloneDebugLogRedactsTheSamePrivateInputs(t *testing.T) {
 	home := sandbox(t, "")
-	t.Setenv("BEAM_DEBUG", "")
-	t.Setenv("BEAM_LOG_DEBUG", "")
+	t.Setenv("RIMOKON_DEBUG", "")
+	t.Setenv("RIMOKON_LOG_DEBUG", "")
 	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	const secret = "s3cretT0ken"
 	const link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=" + secret
@@ -313,8 +313,8 @@ func TestStandaloneDebugLogRedactsTheSamePrivateInputs(t *testing.T) {
 
 func TestStandaloneTVUnknownVerbIsNotNamedInLog(t *testing.T) {
 	sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
-	t.Setenv("BEAM_DEBUG", "0")
-	t.Setenv("BEAM_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
 	const secret = "s3cretT0ken"
 	if r := runLogCLI(t, "", "tv", "cats"+secret); r.code == 0 {
 		t.Fatal("an unknown TV command succeeded")
@@ -325,11 +325,11 @@ func TestStandaloneTVUnknownVerbIsNotNamedInLog(t *testing.T) {
 	}
 }
 
-// Standalone Beam's option errors now pass through the Go command logger.
+// Standalone Rimokon's option errors now pass through the Go command logger.
 func TestStandaloneMissingTVOptionValueGetsACommandLog(t *testing.T) {
 	sandbox(t, "")
-	t.Setenv("BEAM_DEBUG", "0")
-	t.Setenv("BEAM_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
 	r := runLogCLI(t, "", "-t")
 	if r.code != 2 || r.out != "" || r.errs != "rimokon: -t needs a TV name\n" {
 		t.Errorf("missing -t value: exit %d, stdout %q, stderr %q", r.code, r.out, r.errs)

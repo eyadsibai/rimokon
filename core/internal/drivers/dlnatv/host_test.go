@@ -9,10 +9,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// A guest's TV is only ever used at its address (device.Config.Pinned), and so is one that CAST_HOST gives:
-// nothing is searched for. Another address in CAST_HOST isn't the saved TV's, so nobody is asked who is there.
+// A guest's TV is only ever used at its address (device.Config.Pinned), and so is one that RIMOKON_CAST_HOST gives:
+// nothing is searched for. Another address in RIMOKON_CAST_HOST isn't the saved TV's, so nobody is asked who is there.
 func TestAPinnedTVIsntLookedFor(t *testing.T) {
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	if err := config.WritePrivate(filepath.Join(config.StateDir(), "known", "dlna.den.json"),
 		[]byte(`{"host":"192.0.2.1","mac":"02:00:00:00:00:51","id":"uuid:its-id"}`)); err != nil {
@@ -31,7 +31,7 @@ func TestAPinnedTVIsntLookedFor(t *testing.T) {
 		"another given, while pinned": {pinned: true, other: "192.0.2.2", host: "192.0.2.2"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("CAST_HOST", tc.other)
+			t.Setenv("RIMOKON_CAST_HOST", tc.other)
 			d := New(device.Config{Kind: "dlna", Name: "den", Host: "192.0.2.1", Pinned: tc.pinned}).(*Driver)
 			searches := 0
 			if d.known != nil {

@@ -126,11 +126,11 @@ func (l look) readable(t *testing.T, text float64) {
 }
 
 // simplePage serves the owner's page, and returns where its simple layout is.
-func simplePage(t *testing.T, b *Beam) string {
+func simplePage(t *testing.T, b *Rimokon) string {
 	t.Helper()
 	shown(t, b) // the apps come with the second answer
 	b.forgetStatus()
-	return serving(t, &Server{Beam: b, keyNow: func() string { return "key" }}) + "/simple?t=key"
+	return serving(t, &Server{Rimokon: b, keyNow: func() string { return "key" }}) + "/simple?t=key"
 }
 
 // Chrome on Android gives a page the phone's text size only if the page asks for it, and then as the size of its root, which
@@ -273,14 +273,14 @@ func (b *browser) tap(key string) {
 
 // A finger on a large key runs its command, once.
 func TestAFingerOnALargeKey(t *testing.T) {
-	f, beam := newFake(t)
+	f, rimokon := newFake(t)
 	f.status = `{"tv": {"id": "den", "backend": "lg", "reachable": true, "on": true, "volume": 12, "muted": false}}`
 	f.apps = listOf("den", "netflix", true)
-	beam.About = func(string) Kind { return Kind{Apps: true} } // and no pipe, so that each press is a command of its own
+	rimokon.About = func(string) Kind { return Kind{Apps: true} } // and no pipe, so that each press is a command of its own
 	b := startBrowser(t)
 	b.as(phone{width: 320, text: 2})
 	b.call("Emulation.setTouchEmulationEnabled", object{"enabled": true}, nil)
-	b.open(simplePage(t, beam))
+	b.open(simplePage(t, rimokon))
 	b.run(lookAtIt, new(look)) // (once the TV has answered)
 	ran := func() (commands []string) {
 		f.mu.Lock()
@@ -295,7 +295,7 @@ func TestAFingerOnALargeKey(t *testing.T) {
 	var want []string
 	for _, c := range [][2]string{{"Louder", "vol up"}, {"Quieter", "vol down"}, {"Mute", "mute"}, {"Up", "tv key UP"}, {"Left", "tv key LEFT"}, {"OK", "tv key ENTER"},
 		{"Back", "tv key BACK"}, {"Home", "tv key HOME"}, {"Play", "tv play"}, {"Pause", "tv pause"}, {"The netflix", "tv app netflix"}, {"Turn off", "tv off"}} {
-		want = append(want, "beam "+c[1])
+		want = append(want, "rimokon "+c[1])
 		b.tap(c[0])
 		for end := time.Now().Add(10 * time.Second); len(ran()) < len(want) && time.Now().Before(end); {
 			time.Sleep(10 * time.Millisecond)

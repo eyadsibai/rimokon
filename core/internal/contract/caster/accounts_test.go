@@ -28,7 +28,7 @@ func newAskingLG(t *testing.T, pace string) askingLG {
 		"RIMOKON_TEST_YOUTUBE_PACE="+pace)
 	f.configure(tvConfig{"living", "lg", tv.Host()})
 	t.Cleanup(f.end)
-	if r := f.Beam("vol"); r.Code != 0 {
+	if r := f.Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("to pair: %+v", r)
 	}
 	f.setPlan(youtubePlan())

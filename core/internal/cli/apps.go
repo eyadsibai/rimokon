@@ -54,7 +54,7 @@ func label(s device.Session, id string, apps []device.App) string {
 	return textfmt.Printable(id)
 }
 
-// listApps is beam app with no name: the TV's apps by name, as lgtv apps listed them.
+// listApps is rimokon app with no name: the TV's apps by name, as lgtv apps listed them.
 // With guess, a TV that didn't list them lists the ones Rimokon knows instead (appsOrKnown).
 func (c *command) listApps(ctx context.Context, s device.Session, name string, guess bool) int {
 	var apps []device.App
@@ -102,7 +102,7 @@ func (c *command) sayKnown(why error) {
 	}
 }
 
-// allApps says whether beam apps' arguments ask for every app on the TV: --all, with
+// allApps says whether rimokon apps' arguments ask for every app on the TV: --all, with
 // --json or not, and nothing else. The dispatcher reports invalid combinations.
 func allApps(args []string) bool {
 	all := false
@@ -118,7 +118,7 @@ func allApps(args []string) bool {
 	return all
 }
 
-// appsAll is beam apps --all: every app on the TV, as beam app with no name lists them,
+// appsAll is rimokon apps --all: every app on the TV, as rimokon app with no name lists them,
 // or with --json as [{"id", "title"}], as jq prints it.
 func (c *command) appsAll(ctx context.Context, asJSON bool) int {
 	print := func(apps []device.App) {
@@ -191,7 +191,7 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 
 // appParams takes --params JSON out of args: the object to open the app with (nil when
 // it's empty), and ok false when it isn't JSON. lgtv sent any JSON that wasn't empty; an
-// app takes an object, so beam refuses anything else, with lgtv's own words for it.
+// app takes an object, so rimokon refuses anything else, with lgtv's own words for it.
 func appParams(args []string) (rest []string, params device.Params, ok bool) {
 	for i, a := range args {
 		if a != "--params" {
@@ -221,7 +221,7 @@ func appParams(args []string) (rest []string, params device.Params, ok bool) {
 	return args, nil, true
 }
 
-// app is beam app <name|id> [--params JSON]: open an app (with no name, list them).
+// app is rimokon app <name|id> [--params JSON]: open an app (with no name, list them).
 func (c *command) app(ctx context.Context, args []string) int {
 	return c.launchApp(ctx, args, "")
 }
@@ -308,7 +308,7 @@ func (c *command) startApp(ctx context.Context, s device.Session, a device.App, 
 	return 0
 }
 
-// openApp is beam app <name|package|link> on a TV whose driver finds the app and opens it
+// openApp is rimokon app <name|package|link> on a TV whose driver finds the app and opens it
 // itself (device.AppOpener, Android TV). --params is refused before anything else (none of
 // these TVs opens an app with parameters). Nothing is printed once it opens.
 func (c *command) openApp(ctx context.Context, o device.AppOpener, args []string) int {
@@ -349,8 +349,8 @@ func onScreen(ctx context.Context, host string, s device.Session) (string, error
 	return a.ID, err
 }
 
-// closeApp is beam close [--home] <name|id>: close an app, and when it was on screen, go
-// back to what was on before beam opened it (--home: stay on the Home screen).
+// closeApp is rimokon close [--home] <name|id>: close an app, and when it was on screen, go
+// back to what was on before rimokon opened it (--home: stay on the Home screen).
 func (c *command) closeApp(ctx context.Context, args []string) int {
 	home := false
 	words := slices.DeleteFunc(slices.Clone(args), func(a string) bool {
@@ -443,7 +443,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 // isOption says whether a word is written as an option: no app or input has a name like that.
 func isOption(word string) bool { return strings.HasPrefix(word, "--") }
 
-// input is beam input [<n|name>]: list the inputs, or switch to one (a number is HDMI n).
+// input is rimokon input [<n|name>]: list the inputs, or switch to one (a number is HDMI n).
 // A TV that can only be switched to this computer (device.ActiveSourcer) is switched to it.
 func (c *command) input(ctx context.Context, args []string) int {
 	listJSON := len(args) == 1 && args[0] == "--json"
@@ -538,7 +538,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 	return 0
 }
 
-// inputUnlisted is beam input on a TV that can't list its inputs (cant says so): with no
+// inputUnlisted is rimokon input on a TV that can't list its inputs (cant says so): with no
 // argument, its own menu of them, if it has one (device.InputMenu); with a number, HDMI
 // that number, quietly, as samsungtv input did; anything else is the usage.
 func (c *command) inputUnlisted(ctx context.Context, s device.Session, args []string, cant error) int {
@@ -613,7 +613,7 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	if !ok {
 		return c.say(device.Unsupported("hold a remote key"))
 	}
-	if k, ok := c.drv.(device.KeyChecker); ok { // as beam key: a key the TV hasn't is never pressed
+	if k, ok := c.drv.(device.KeyChecker); ok { // as rimokon key: a key the TV hasn't is never pressed
 		if err := k.CheckKeys([]device.Key{device.Key(args[1])}); err != nil {
 			return c.usage(err.Error())
 		}
@@ -621,8 +621,8 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	// The first signal ends the hold, and the next ones wait until the key is up: a key left
 	// pressed keeps repeating on the TV. One Ctrl-C can come twice (from the terminal's process
 	// group and from a parent that passes it on), and the second, at SIGINT's default, used to
-	// end beam before the release (#413). The release is a message or two, each with its own limit,
-	// and closing waits a second at most; beam still ends by the signal then.
+	// end rimokon before the release (#413). The release is a message or two, each with its own limit,
+	// and closing waits a second at most; rimokon still ends by the signal then.
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	err = holder.HoldKey(ctx, device.Key(args[1]), duration)

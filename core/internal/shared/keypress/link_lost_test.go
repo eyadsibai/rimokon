@@ -64,7 +64,7 @@ func TestArrived(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	l, p := open(t), New(func(string) {})
 	if err := l.key(p, "UP"); err != nil {
 		t.Fatal(err)

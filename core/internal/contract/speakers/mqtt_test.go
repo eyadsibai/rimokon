@@ -22,7 +22,7 @@ func TestMQTTOnlyAdvertisesTheSelectedSimulator(t *testing.T) {
 	defer broker.Close()
 	// Review is offline. Only start listening for a connection after it returns.
 	h.File("config/rimokon/mqtt.json", fmt.Sprintf(`{"broker":"mqtt://%s","local_plaintext":true,"username":"owner","password":"do-not-print","export":[{"kind":"speaker","name":"arc"}]}`, broker.Addr()), 0600)
-	h.Beam("mqtt", "review").DidMatch("(?s).*approved speaker arc.*", "")
+	h.Rimokon("mqtt", "review").DidMatch("(?s).*approved speaker arc.*", "")
 	go broker.Serve()
 	child := h.Start("mqtt")
 	timeout := time.NewTimer(15 * time.Second)
@@ -59,7 +59,7 @@ func TestMQTTOnlyAdvertisesTheSelectedSimulator(t *testing.T) {
 					t.Fatal("online without discovery and observed speaker level")
 				}
 				child.Signal(syscall.SIGTERM)
-				child.Wait().WantMatch(0, "", "(rimokon|beam): mqtt: connected, sharing arc\n")
+				child.Wait().WantMatch(0, "", "rimokon: mqtt: connected, sharing arc\n")
 				must(t, <-broker.Done)
 				if h.sonos.State().Volume != 25 {
 					t.Fatal("poll changed volume")
@@ -75,7 +75,7 @@ func TestMQTTSaysWhatIsWrongWithItsFile(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
 	const path = "config/rimokon/mqtt.json"
-	h.Beam("mqtt", "review").WantMatch(2, "", "(rimokon|beam): mqtt: there's no mqtt.json beside config.toml yet.*\n")
+	h.Rimokon("mqtt", "review").WantMatch(2, "", "rimokon: mqtt: there's no mqtt.json beside config.toml yet.*\n")
 	file := func(export string) string {
 		return `{"broker":"mqtt://127.0.0.1:1883","local_plaintext":true,"username":"owner","password":"do-not-print","export":[` + export + `]}`
 	}
@@ -91,10 +91,10 @@ func TestMQTTSaysWhatIsWrongWithItsFile(t *testing.T) {
 	} {
 		h.File(path, row.text, os.FileMode(row.mode))
 		must(t, os.Chmod(h.Path(path), os.FileMode(row.mode)))
-		got := h.Beam("mqtt", "review")
+		got := h.Rimokon("mqtt", "review")
 		if strings.Contains(got.Err, "do-not-print") {
 			t.Fatal("printed the password")
 		}
-		got.WantMatch(2, "", "(rimokon|beam): mqtt: "+row.says+"\n")
+		got.WantMatch(2, "", "rimokon: mqtt: "+row.says+"\n")
 	}
 }

@@ -39,7 +39,7 @@ func (d *Doctor) checkCasting(ctx context.Context, r *Report, h house, answered 
 	if !d.linux || len(h.tvs) > 0 && !slices.ContainsFunc(h.tvs, func(tv *config.Dict) bool { return !device.About(tv.Value("kind")).ControlOnly }) {
 		return
 	}
-	port := cmp.Or(h.settings.Value("DLNA_PORT"), os.Getenv("DLNA_PORT"), "8765") // the config wins, as for every command
+	port := cmp.Or(h.settings.Value("RIMOKON_DLNA_PORT"), os.Getenv("RIMOKON_DLNA_PORT"), "8765") // the config wins, as for every command
 	others, err := d.others(ctx)
 	if !d.ufwIsOn(ctx) {
 		switch {
@@ -61,7 +61,7 @@ func (d *Doctor) checkCasting(ctx context.Context, r *Report, h house, answered 
 				continue
 			}
 			r.add("casting", Warn, "firewall", "ufw is running. A firewall rule can't follow a randomly selected casting port. Firewall reachability was not assessed",
-				"set cast.dlna_port in config.toml (or DLNA_PORT if it is unset there) to a fixed port such as 8765")
+				"set cast.dlna_port in config.toml (or RIMOKON_DLNA_PORT if it is unset there) to a fixed port such as 8765")
 			break
 		}
 		return

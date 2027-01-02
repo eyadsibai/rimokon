@@ -10,7 +10,7 @@ import (
 
 func TestVolumePolicyMPRIS(t *testing.T) {
 	d := newDesk(t, showing(netflix))
-	config, err := os.ReadFile(d.Path("config/beam/config.toml"))
+	config, err := os.ReadFile(d.Path("config/rimokon/config.toml"))
 	must(t, err)
 	d.ConfigTOML(string(config) + `
 [volume_limits]

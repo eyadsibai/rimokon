@@ -35,12 +35,12 @@ import (
 
 const scheduleUsage = "usage: rimokon schedule add daily|weekdays|weekends HH:MM [--zone ZONE] [-t =TV|-s =SPEAKER] ACTION\n       rimokon schedule list [--json]\n       rimokon schedule disable|remove ID"
 
-func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
+func (b *rimokon) scheduleCommand(ctx context.Context, args []string) int {
 	// Arguments and device replies from a scheduled operation are never logged.
 	b.logAs = "-"
 	store := schedule.UserStore()
 	timer := schedule.UserTimer(store.Dir, b.launcher(), false)
-	bad := func(err error) int { fmt.Fprintln(b.stderr, naming.Command()+": "+err.Error()); return 2 }
+	bad := func(err error) int { fmt.Fprintln(b.stderr, naming.New+": "+err.Error()); return 2 }
 	if len(args) == 0 {
 		return bad(errors.New(scheduleUsage))
 	}
@@ -105,8 +105,8 @@ func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
 }
 
 // scheduleWorker runs only through the private timer protocol so a rollback
-// to an older Beam cannot dispatch a scene with the worker's name.
-func (b *beam) scheduleWorker(ctx context.Context) int {
+// to an older Rimokon cannot dispatch a scene with the worker's name.
+func (b *rimokon) scheduleWorker(ctx context.Context) int {
 	b.logAs = "-"
 	store := schedule.UserStore()
 	timer := schedule.UserTimer(store.Dir, b.launcher(), true)
@@ -162,7 +162,7 @@ type scheduleView struct {
 	LastResult string               `json:"last_result,omitempty"`
 }
 
-func (b *beam) showSchedules(rows []schedule.Record, asJSON bool) int {
+func (b *rimokon) showSchedules(rows []schedule.Record, asJSON bool) int {
 	views := make([]scheduleView, 0, len(rows))
 	now := time.Now()
 	settings, err := config.Settings()
@@ -597,10 +597,10 @@ func currentSchedule(s *config.Dict, plan schedule.Plan) (schedule.Plan, error) 
 	return schedule.Plan{Actions: []schedule.Action{fresh}}, nil
 }
 
-// ownDiscovery is BEAM_NO_DISCOVERY as the person has it for every command: in the environment (own), or else in the
+// ownDiscovery is RIMOKON_NO_DISCOVERY as the person has it for every command: in the environment (own), or else in the
 // settings (exportEnvironment). It holds back a wake packet too.
 func ownDiscovery(own string, s *config.Dict) string {
-	if saved := s.Value("BEAM_NO_DISCOVERY"); saved != "" && (own == "" || own == "0") {
+	if saved := s.Value("RIMOKON_NO_DISCOVERY"); saved != "" && (own == "" || own == "0") {
 		return saved
 	}
 	return own
@@ -610,18 +610,18 @@ func ownDiscovery(own string, s *config.Dict) string {
 // never follows a process/global address override. Keep secrets in their usual
 // pairing files. This runs only in a process that does one thing at a time.
 func onlyScheduledEnv(s, d *config.Dict, typ string) (func(), error) {
-	values := map[string]string{"BEAM_NO_DISCOVERY": ownDiscovery(os.Getenv("BEAM_NO_DISCOVERY"), s), "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
+	values := map[string]string{"RIMOKON_NO_DISCOVERY": ownDiscovery(os.Getenv("RIMOKON_NO_DISCOVERY"), s), "RIMOKON_TV": "", "RIMOKON_TV_KIND": "", "RIMOKON_TV_HOST": "", "RIMOKON_SPEAKER": "", "RIMOKON_SONOS_PORT": "", "RIMOKON_LG_DEBUG": "0", "RIMOKON_DEBUG": "0", "RIMOKON_LOG_DEBUG": "0"}
 	for _, key := range config.AddressVariables() {
 		values[key] = ""
 	}
 	kind, host := d.Value("kind"), d.Value("host")
 	if typ == "tv" {
-		values["BEAM_TV"], values["BEAM_TV_KIND"], values["BEAM_TV_HOST"] = d.Value("name"), kind, host
+		values["RIMOKON_TV"], values["RIMOKON_TV_KIND"], values["RIMOKON_TV_HOST"] = d.Value("name"), kind, host
 		if key := config.AddressVariable(kind); key != "" {
 			values[key] = host
 		}
 	} else {
-		values["BEAM_SPEAKER"] = d.Value("name")
+		values["RIMOKON_SPEAKER"] = d.Value("name")
 	}
 	old := map[string]*string{}
 	for k := range values {
@@ -784,7 +784,7 @@ func runBoundAction(ctx context.Context, d *config.Dict, a schedule.Action) erro
 		return waitScheduledTV(ctx, drv, time.Duration(a.Level)*time.Second)
 	}
 	if a.Command == "message" {
-		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
 		to, err := c.messageTo(ctx, cfg, screenUsesCast(cfg.Kind, d))
 		if err == nil {
 			err = c.sendMessage(ctx, to, false, messageLasts, message.Options{Text: a.Text})

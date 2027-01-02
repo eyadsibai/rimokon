@@ -1,15 +1,15 @@
-// Package sleeptimer turns a TV off later (beam tv off --in 45m), after the terminal has closed.
+// Package sleeptimer turns a TV off later (rimokon tv off --in 45m), after the terminal has closed.
 //
 // Where there's a systemd user manager the timer is a transient systemd timer (systemd-run
 // --user), set for a time by the clock, so one whose time came while the computer slept goes
-// off when it wakes. Elsewhere (macOS, a container) it's a process of Beam's own that waits,
+// off when it wakes. Elsewhere (macOS, a container) it's a process of Rimokon's own that waits,
 // holding a lock on its pidfile. Either way there's a record in a private folder under
 // $XDG_RUNTIME_DIR, which names the TV the timer is for and has a token of its own: a timer
 // that goes off does nothing unless the record still has its token, so one that was cancelled
 // or replaced never turns a TV off, whatever became of its unit or its process.
 //
 // The record also has what tells that TV from another (TV): the program a timer runs to turn it
-// off (beam --sleep-timer off) sends nothing when no TV has exactly that name any more, or
+// off (rimokon --sleep-timer off) sends nothing when no TV has exactly that name any more, or
 // another one has it now.
 package sleeptimer
 
@@ -48,7 +48,7 @@ const (
 	// The TV is asked to turn off this many times: just after the computer wakes, the
 	// network may not be back yet.
 	tries = 3
-	// tryFor is how long beam tv off may take.
+	// tryFor is how long rimokon tv off may take.
 	tryFor = 180 * time.Second
 	// systemdFor is how long systemd-run or systemctl may take.
 	systemdFor = 15 * time.Second
@@ -58,12 +58,12 @@ const (
 	lookFor   = 2 * time.Second
 )
 
-// Hidden is the command a timer runs: beam --sleep-timer fire|wait <tv> <token>, and then
+// Hidden is the command a timer runs: rimokon --sleep-timer fire|wait <tv> <token>, and then
 // off <tv> <token>, which turns the TV off when it's still the one the timer was set for.
 const Hidden = "--sleep-timer"
 
-// Self is this program and what comes before beam's arguments: what waits where there's no
-// systemd. Only beam's main sets it, and without it no timer is started, with systemd or
+// Self is this program and what comes before rimokon's arguments: what waits where there's no
+// systemd. Only rimokon's main sets it, and without it no timer is started, with systemd or
 // without: in a test os.Executable() is the test, which would run its whole suite again, timers
 // and all.
 var Self []string
@@ -74,9 +74,9 @@ var (
 	between = 30 * time.Second
 )
 
-// inTimer is set for whatever a timer runs, and a beam that has it starts no timer: one can't
+// inTimer is set for whatever a timer runs, and a rimokon that has it starts no timer: one can't
 // lead to another, whatever the program that's run turns out to be.
-const inTimer = "BEAM_IN_SLEEP_TIMER"
+const inTimer = "RIMOKON_IN_SLEEP_TIMER"
 
 // maySet says why no timer may be started here, or nil.
 func maySet() error {
@@ -93,7 +93,7 @@ func maySet() error {
 // before the update finds no record, and turns nothing off.)
 const sleepName = "rimokon-sleep"
 
-// passed is what the timer's beam needs of the environment to run as the one that set it:
+// passed is what the timer's rimokon needs of the environment to run as the one that set it:
 // systemd's user manager has its own, without ~/.local/bin on PATH or the XDG folders a user
 // may have moved.
 var passed = []string{"PATH", "HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
@@ -360,7 +360,7 @@ func (h held) startSystemd(r *record) string {
 	return unit
 }
 
-// startProcess starts a process of Beam's own that waits, in a session of its own. Its pidfile's
+// startProcess starts a process of Rimokon's own that waits, in a session of its own. Its pidfile's
 // lock is taken here and handed down, so the timer counts as running from the start.
 func (h held) startProcess(r *record) error {
 	f, err := os.OpenFile(pidFile(h.dir, r), os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0o600)
@@ -373,15 +373,15 @@ func (h held) startProcess(r *record) error {
 	}
 	cmd := exec.Command(Self[0], append(Self[1:len(Self):len(Self)], Hidden, "wait", r.TV, r.Token)...)
 	cmd.Dir = "/"
-	for _, kv := range os.Environ() { // but what may not be so by then (the TVs, what beam offers), or is this command's own
-		if !strings.HasPrefix(kv, "BEAM_TV") && !strings.HasPrefix(kv, "BEAM_ERRFILE=") {
+	for _, kv := range os.Environ() { // but what may not be so by then (the TVs, what rimokon offers), or is this command's own
+		if !strings.HasPrefix(kv, "RIMOKON_TV") && !strings.HasPrefix(kv, "RIMOKON_ERRFILE=") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
 	cmd.Env = append(cmd.Env, inTimer+"=1")
 	cmd.ExtraFiles = []*os.File{f} // lockFD
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
-	// Nor does it keep open what this beam's caller left open to it (a lock, a pipe)
+	// Nor does it keep open what this rimokon's caller left open to it (a lock, a pipe)
 	fds, _ := os.ReadDir("/dev/fd")
 	for _, e := range fds {
 		if fd, err := strconv.Atoi(e.Name()); err == nil && fd > 2 {
@@ -590,7 +590,7 @@ func Current(tv, token string) (TV, bool) {
 	return *r.Is, true
 }
 
-// Fire is a timer going off: it has Beam turn tv off, unless the timer with this token was
+// Fire is a timer going off: it has Rimokon turn tv off, unless the timer with this token was
 // cancelled or replaced. It's the exit code.
 func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 	var r *record
@@ -604,7 +604,7 @@ func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 		return nil
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "%s: %s\n", naming.Command(), err)
+		fmt.Fprintf(stderr, "%s: %s\n", naming.New, err)
 		rimokonlog.LogSafe("sleep", "ERROR", "the sleep timer couldn't turn the TV off", err.Error())
 		return 1
 	}
@@ -638,8 +638,8 @@ func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 	return code
 }
 
-// turnOff runs beam --sleep-timer off <tv> <token>. What went wrong it says on stderr, which is systemd's
-// journal or nowhere, and in Beam's log, without a path.
+// turnOff runs rimokon --sleep-timer off <tv> <token>. What went wrong it says on stderr, which is systemd's
+// journal or nowhere, and in Rimokon's log, without a path.
 func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(ctx, tryFor)
 	defer cancel()
@@ -663,7 +663,7 @@ func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 	default:
 		why = "couldn't run rimokon to turn the TV off"
 	}
-	fmt.Fprintf(stderr, "%s: couldn't turn %s off: %s (%s)\n", naming.Command(), r.TV, why, r.Program)
+	fmt.Fprintf(stderr, "%s: couldn't turn %s off: %s (%s)\n", naming.New, r.TV, why, r.Program)
 	rimokonlog.LogSafe("sleep", "ERROR", why, "")
 	return 1
 }
@@ -671,7 +671,7 @@ func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 // Wait is the process that waits where there's no systemd: until the record's time by the
 // clock, so one that came while the computer slept goes off when it wakes, then Fire.
 func Wait(ctx context.Context, tv, token string, stderr io.Writer) int {
-	syscall.CloseOnExec(lockFD) // held by this process alone, not by the beam it runs
+	syscall.CloseOnExec(lockFD) // held by this process alone, not by the rimokon it runs
 	signal.Ignore(syscall.SIGHUP)
 	dir, err := folder(false)
 	if err != nil || dir == "" {

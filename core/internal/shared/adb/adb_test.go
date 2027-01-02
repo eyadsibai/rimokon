@@ -480,7 +480,7 @@ func TestAPressWaitsForATVThatAnswers(t *testing.T) {
 func TestAKeyThatWaitedForAWrite(t *testing.T) {
 	tv := start(t, map[string]any{"prompt": firetv.Allowed})
 	c := connected(t, tv)
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	presses := keypress.New(func(string) {})
 	defer presses.End()
 	press := presses.At("up", time.Now())

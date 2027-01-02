@@ -61,7 +61,7 @@ func beginChange() (*change, error) {
 		return nil, err
 	}
 	for _, file := range c.files {
-		// A read-only config can resolve into a large external store. Beam
+		// A read-only config can resolve into a large external store. Rimokon
 		// never writes there, so do not enumerate it to find our temp files.
 		if file != c.sources[LearnedFile()] && !ConfigWritable() {
 			continue
@@ -195,7 +195,7 @@ func (f *changed) set(key, value string) {
 		at = len(f.lines)
 		f.lines = append(f.lines, line{})
 	}
-	f.lines[at].text = inFile(key) + "=" + py.ShellQuote(value)
+	f.lines[at].text = key + "=" + py.ShellQuote(value)
 	f.keep(key, at)
 	f.dirty = true
 }

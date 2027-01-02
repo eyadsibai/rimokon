@@ -40,6 +40,6 @@ const rokuHelp = `rimokon tv — Roku over its local External Control Protocol (
   rimokon tv pipe                   stdin: key NAME, text TEXT, del [N], enter, wake
 
 Enable Settings > System > Advanced system settings > Control by mobile apps on the Roku.
-Roku does not support Rimokon's DLNA casting. ROKUTV_HOST overrides the address and the
+Roku does not support Rimokon's DLNA casting. RIMOKON_ROKU_HOST overrides the address and the
 TV table's api_port sets ECP's port (8060 by default).
 `

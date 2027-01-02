@@ -404,7 +404,7 @@ func (m *member) opensInApp() (opened bool, err error) {
 func (m *member) opensLink(tv appTV) bool {
 	g, about := m.g, device.About(m.kind)
 	if m.tv.screen == nil {
-		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, kind: m.kind, beam: g.finder.beam,
+		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, kind: m.kind, rimokon: g.finder.rimokon,
 			ours: func() bool { return m.oursInFront(tv) }, log: g.log})
 	}
 	m.tv.screen.load(handed{})
@@ -456,7 +456,7 @@ func (m *member) wakesForApp(tv appTV) woke {
 		return wasOn
 	}
 	m.heldUp(youtube.Waking)
-	if f.beam(g.ctx, m.name, "", appWakeWait, "tv", "on") {
+	if f.rimokon(g.ctx, m.name, "", appWakeWait, "tv", "on") {
 		ctx, cancel := context.WithTimeout(g.ctx, cmp.Or(f.wakeWait, time.Minute))
 		defer cancel()
 		for pause(ctx, g.pace.look) {
@@ -812,7 +812,7 @@ func (m *member) steersApp(jump bool, to float64, paused bool) {
 	}
 	m.asked.owes = false
 	m.app.told()
-	took := ownApp{name: m.name, beam: m.g.finder.beam}.tell(m.g.ctx, word)
+	took := ownApp{name: m.name, rimokon: m.g.finder.rimokon}.tell(m.g.ctx, word)
 	m.app.told()
 	if !took { // it goes on as it was
 		return
@@ -851,7 +851,7 @@ func (m *member) jumpsInApp(to float64) {
 // ownApp is a TV's own YouTube app, which rimokon's commands for that TV open and steer.
 type ownApp struct {
 	name, kind string
-	beam       func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool
+	rimokon    func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool
 	ours       func() bool // what's in front there is our video, as far as the TV says
 	log        func(level, line string)
 }
@@ -860,7 +860,7 @@ func (a ownApp) tell(ctx context.Context, words ...string) bool {
 	if ctx.Err() != nil { // the broadcast may have ended during a jump
 		return false
 	}
-	return a.beam(ctx, a.name, "", 20*time.Second, append([]string{"tv"}, words...)...)
+	return a.rimokon(ctx, a.name, "", 20*time.Second, append([]string{"tv"}, words...)...)
 }
 
 // stop ends the video. A TV of a kind without a stop (a Roku) leaves the app for it.

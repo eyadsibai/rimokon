@@ -16,7 +16,7 @@
 # A pull request into main gets Linux's jobs, and the macOS ones only when it changes something of
 # macOS's own (for_macs): there are few Macs, and what only they find is rare. The nightly run on
 # main has them, and no release goes out without them (CONTRIBUTING.md, "CI"). The packages are
-# built (nix, the distros) only when it changes how Beam is packaged or installed (packaging).
+# built (nix, the distros) only when it changes how Rimokon is packaged or installed (packaging).
 # When all it does is add to or change documentation, the long tests do not run.
 # (Into another branch, its changes aren't all that it would bring to main, and its checks would
 # still count if it was then pointed at main, as GitHub doesn't run them again: so there it gets
@@ -70,7 +70,7 @@ for_release() {
   return 1
 }
 
-# The change ($1, the line up to its tab) to the file ($2) has to do with how Beam is packaged or
+# The change ($1, the line up to its tab) to the file ($2) has to do with how Rimokon is packaged or
 # installed: the Nix flake, the AUR and Homebrew packages, install.sh and the install guide the
 # distros job runs, the Go toolchain and modules they build rimokon with (go.sum is in Nix's
 # vendor hash), what the Nix build runs its tests in, and the jobs themselves. Of what the

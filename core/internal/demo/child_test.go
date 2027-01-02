@@ -39,7 +39,7 @@ func TestDemoChildHelper(t *testing.T) {
 	if !demomode.Active().AllowsTCP(demomode.Active().Endpoints().LGTLS.String()) {
 		t.Fatal("owned endpoint refused")
 	}
-	if os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+	if os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 		t.Fatal("child can discover")
 	}
 	<-child.Context().Done()
@@ -96,7 +96,7 @@ func TestChildRejectsAmbientProfileBeforeActivation(t *testing.T) {
 	}
 	defer link.Close()
 	cmd := exec.CommandContext(t.Context(), os.Args[0], childTestRun)
-	cmd.Env = append(s.profile.environment(os.Environ()), "HOME="+t.TempDir(), "LGTV_HOST=192.0.2.1")
+	cmd.Env = append(s.profile.environment(os.Environ()), "HOME="+t.TempDir(), "RIMOKON_LG_HOST=192.0.2.1")
 	cmd.ExtraFiles = []*os.File{fd}
 	var output strings.Builder
 	cmd.Stdout, cmd.Stderr = &output, &output

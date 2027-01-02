@@ -15,10 +15,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-// The media keys, pairing and LG's Developer Mode: beam play|pause|stop|ff|rew, beam pair
-// and beam devmode.
+// The media keys, pairing and LG's Developer Mode: rimokon play|pause|stop|ff|rew, rimokon pair
+// and rimokon devmode.
 
-// media is beam play, pause, stop, ff or rew: the TV's media controls.
+// media is rimokon play, pause, stop, ff or rew: the TV's media controls.
 func (c *command) media(ctx context.Context, action string) int {
 	c.pressed(action)
 	s, code := c.connect(ctx, c.stderr)
@@ -36,7 +36,7 @@ func (c *command) media(ctx context.Context, action string) int {
 	return 0
 }
 
-// pair is beam pair: pair with the TV again, even with a key it takes (the TV asks). A
+// pair is rimokon pair: pair with the TV again, even with a key it takes (the TV asks). A
 // driver with its own pairing (Pairer) pairs its way; with an address, it pairs the TV
 // there and adds it to the config (AddressPairer). A kind that can't refuses the address,
 // rather than pair with the current TV instead.
@@ -54,7 +54,7 @@ func (c *command) pair(ctx context.Context, args []string) int {
 		if there := c.tvAt(args[0]); there != "" {
 			how = fmt.Sprintf("the TV at %s is the %s: rimokon -t %s pair", args[0], there, there)
 		}
-		fmt.Fprintf(c.stderr, "%s: rimokon pair takes no address for the %s (%s); %s\n", naming.Command(), name, c.drv.Info().Kind, how)
+		fmt.Fprintf(c.stderr, "%s: rimokon pair takes no address for the %s (%s); %s\n", naming.New, name, c.drv.Info().Kind, how)
 		return 2
 	}
 	if p, ok := c.drv.(device.Pairer); ok {
@@ -64,10 +64,10 @@ func (c *command) pair(ctx context.Context, args []string) int {
 			pair = func(ctx context.Context, out io.Writer) (string, error) { return a.PairAt(ctx, address, out) }
 		}
 		// Ctrl-C, a SIGTERM or a SIGHUP ends the pairing, so its own clean-up runs (the
-		// file it pairs into, which may hold the new token), then beam. The next signals wait
+		// file it pairs into, which may hold the new token), then rimokon. The next signals wait
 		// for that clean-up: one Ctrl-C can come twice (from the process group, and from the
 		// bash beam's supervisor passing it on), and the second at SIGINT's default used to end
-		// beam before it (#391)
+		// rimokon before it (#391)
 		ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		defer catching.stop()
 		c.somebodyThere(address)
@@ -117,9 +117,9 @@ func (c *command) tvAt(address string) string {
 	return ""
 }
 
-// pairWithCode is beam pair [address] on a TV that shows a code to type (device.
-// CodePairer): the code is read from stdin. Ctrl-C, a SIGTERM or a SIGHUP ends it, then beam by the
-// signal, so that beam setup and a script's loop around it don't go on as if the TV were paired.
+// pairWithCode is rimokon pair [address] on a TV that shows a code to type (device.
+// CodePairer): the code is read from stdin. Ctrl-C, a SIGTERM or a SIGHUP ends it, then rimokon by the
+// signal, so that rimokon setup and a script's loop around it don't go on as if the TV were paired.
 func (c *command) pairWithCode(ctx context.Context, p device.CodePairer, args []string) int {
 	ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
@@ -140,8 +140,8 @@ func (c *command) pairWithCode(ctx context.Context, p device.CodePairer, args []
 	return 0
 }
 
-// devmode is beam devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]: LG
-// Developer Mode's session. beam devmode renew with no TV named (the weekly timer's)
+// devmode is rimokon devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]: LG
+// Developer Mode's session. rimokon devmode renew with no TV named (the weekly timer's)
 // renews every LG TV with a token saved, and the current TV when none has one.
 func (c *command) devmode(ctx context.Context, args []string) int {
 	if len(args) > 0 && args[0] == "renew" && c.wantTV == "" {
@@ -162,7 +162,7 @@ func (c *command) devmode(ctx context.Context, args []string) int {
 				cfg.Fields[k] = tv.Value(k)
 			}
 			// Said as this TV's, whatever the current one is
-			its := &command{beam: c.beam, tv: name, kind: kind, spk: c.spk}
+			its := &command{rimokon: c.rimokon, tv: name, kind: kind, spk: c.spk}
 			drv, err := device.Open(cfg)
 			if err != nil {
 				code = max(code, its.say(err))

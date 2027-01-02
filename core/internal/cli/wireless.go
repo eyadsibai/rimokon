@@ -26,13 +26,13 @@ import (
 // rimokon screen and rimokon headless: internal/screen, with the settings, the signals and the TV's end of
 // the connection.
 
-// screenForm says whether the words are beam screen or beam headless.
+// screenForm says whether the words are rimokon screen or rimokon headless.
 func screenForm(words []string) bool {
 	return len(words) > 0 && (words[0] == "screen" || words[0] == "headless")
 }
 
-// screenOn is beam screen <args>, or beam headless <args>: the settings are exported.
-func (b *beam) screenOn(ctx context.Context, words []string, tv *config.Dict) int {
+// screenOn is rimokon screen <args>, or rimokon headless <args>: the settings are exported.
+func (b *rimokon) screenOn(ctx context.Context, words []string, tv *config.Dict) int {
 	args := words[1:]
 	if len(args) == 2 && args[0] == "status" {
 		switch args[1] {
@@ -48,13 +48,13 @@ func (b *beam) screenOn(ctx context.Context, words []string, tv *config.Dict) in
 
 func screenHere() bool { return runtime.GOOS == "linux" }
 
-func (b *beam) screenDie(err error) int {
+func (b *rimokon) screenDie(err error) int {
 	b.logErr = err.Error()
 	return b.die(err.Error())
 }
 
-// screen runs beam screen <args> with the TV.
-func (b *beam) screen(ctx context.Context, args []string, tv *config.Dict) int {
+// screen runs rimokon screen <args> with the TV.
+func (b *rimokon) screen(ctx context.Context, args []string, tv *config.Dict) int {
 	if (len(args) == 0 || !slices.Contains([]string{"status", "off", "stop", "help", "-h", "--help"}, args[0])) && remoteTV(tv) {
 		b.logErr = route.ErrMedia.Error()
 		return b.failed(route.ErrMedia, b.calledTV(tv.Value("name"), tv.Value("kind")))
@@ -74,7 +74,7 @@ func (b *beam) screen(ctx context.Context, args []string, tv *config.Dict) int {
 }
 
 // endedBy is code, unless it's a signal that ended the command.
-func (b *beam) endedBy(sig syscall.Signal, code int) int {
+func (b *rimokon) endedBy(sig syscall.Signal, code int) int {
 	if sig == syscall.SIGQUIT { // (ending by it would have Go print where it was)
 		b.logErr = "stopped by a signal"
 		return 128 + int(sig)
@@ -86,7 +86,7 @@ func (b *beam) endedBy(sig syscall.Signal, code int) int {
 
 // runScreen is screen for what internal/screen does, with dir its runtime folder: its exit
 // code, and the signal that ended it, if one did. pairing is an on to pair the TV.
-func (b *beam) runScreen(ctx context.Context, args []string, dir string, tv *config.Dict, pairing bool) (int, syscall.Signal) {
+func (b *rimokon) runScreen(ctx context.Context, args []string, dir string, tv *config.Dict, pairing bool) (int, syscall.Signal) {
 	s := newScreen(dir, os.Getenv)
 	s.TV, s.Web, s.Pairing, s.Out, s.Err = b.screenTV(tv), screen.OpenPage, pairing, b.stdout, b.stderr
 	s.InTheWay = func(ctx context.Context) (why []string) {
@@ -97,7 +97,7 @@ func (b *beam) runScreen(ctx context.Context, args []string, dir string, tv *con
 		}
 		return why
 	}
-	s.Pace, _ = strconv.ParseFloat(os.Getenv("BEAM_TEST_SCREEN_PACE"), 64) // the tests' waits are shorter
+	s.Pace, _ = strconv.ParseFloat(os.Getenv("RIMOKON_TEST_SCREEN_PACE"), 64) // the tests' waits are shorter
 	ctx, caught := untilAnySignal(ctx, s.Nudged)
 	code := s.Run(ctx, args)
 	b.logErr = s.Reason
@@ -110,11 +110,11 @@ func newScreen(dir string, setting func(string) string) *screen.Screen {
 	return &screen.Screen{
 		Hypr: &screen.Hyprctl{}, Units: screen.Systemd{}, Sun: screen.SunshineUnit{}, Sound: screen.Pactl{},
 		Defaults: screen.Options{
-			Mode:   or(setting("TV_SCREEN_MODE"), "3840x2160@60"),
-			Pos:    or(setting("TV_SCREEN_POS"), "auto-right"),
-			Scale:  or(setting("TV_SCREEN_SCALE"), "2"),
-			Audio:  or(setting("TV_SCREEN_AUDIO"), "tv"),
-			Layout: or(setting("TV_SCREEN_LAYOUT"), "extend"),
+			Mode:   or(setting("RIMOKON_SCREEN_MODE"), "3840x2160@60"),
+			Pos:    or(setting("RIMOKON_SCREEN_POS"), "auto-right"),
+			Scale:  or(setting("RIMOKON_SCREEN_SCALE"), "2"),
+			Audio:  or(setting("RIMOKON_SCREEN_AUDIO"), "tv"),
+			Layout: or(setting("RIMOKON_SCREEN_LAYOUT"), "extend"),
 		},
 		ConfDir: filepath.Dir(config.ConfigDir()), Runtime: dir, Out: io.Discard, Err: io.Discard,
 	}
@@ -128,15 +128,15 @@ func guided(args []string) bool {
 
 // screenTarget returns the resolved name, even for a prefix or positional
 // selector. Without a selector screen uses the default TV.
-func (b *beam) screenTarget(name string) string {
+func (b *rimokon) screenTarget(name string) string {
 	if b.wantTV != "" {
 		return name
 	}
 	return ""
 }
 
-// screenSetup is beam screen setup, or beam screen pair (internal/screensetup).
-func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dict) int {
+// screenSetup is rimokon screen setup, or rimokon screen pair (internal/screensetup).
+func (b *rimokon) screenSetup(ctx context.Context, what, dir string, tv *config.Dict) int {
 	if what == "pair" {
 		if why := b.cantPair(tv); why != "" {
 			b.logErr = why
@@ -147,10 +147,10 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 	ctx, caught := untilAnySignal(ctx, func() {})
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	var inner syscall.Signal // one that ended beam screen on or off
+	var inner syscall.Signal // one that ended rimokon screen on or off
 	s := &screensetup.Setup{
 		TV: tv, Sunshine: filepath.Join(filepath.Dir(config.ConfigDir()), "sunshine"),
-		Units: filepath.Join(filepath.Dir(b.beamPath()), "..", "..", "examples", "systemd"), // in a checkout
+		Units: filepath.Join(filepath.Dir(b.rimokonPath()), "..", "..", "examples", "systemd"), // in a checkout
 		In:    os.Stdin, Out: b.stdout, DevMode: b.devModeStatus, Apps: b.appIDs, AskedWho: askedWho,
 		Screen: func(ctx context.Context, word string) bool {
 			if word == "off" {
@@ -200,7 +200,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 }
 
 // cantPair is why this TV can't be paired, "" when it can.
-func (b *beam) cantPair(tv *config.Dict) string {
+func (b *rimokon) cantPair(tv *config.Dict) string {
 	if tv == nil {
 		return "no TV set up yet; run: rimokon setup"
 	}
@@ -211,8 +211,8 @@ func (b *beam) cantPair(tv *config.Dict) string {
 	return ""
 }
 
-// appIDs are the ids of the TV's apps (beam tv apps --json), or what that said when it failed.
-func (b *beam) appIDs(ctx context.Context, tv *config.Dict) (ids []string, said string, ok bool) {
+// appIDs are the ids of the TV's apps (rimokon tv apps --json), or what that said when it failed.
+func (b *rimokon) appIDs(ctx context.Context, tv *config.Dict) (ids []string, said string, ok bool) {
 	said, ok = b.tvSays(ctx, tv, func(c *command) int { return c.tvApps(ctx, []string{"--json"}) })
 	var apps []struct{ ID string }
 	for _, line := range strings.Split(said, "\n") { // (what it has to say of the TV is in there too)
@@ -226,9 +226,9 @@ func (b *beam) appIDs(ctx context.Context, tv *config.Dict) (ids []string, said 
 	return nil, said, false
 }
 
-// screenTV is the TV's end of it, nil for a TV Beam can't wake or open Moonlight on. (None
+// screenTV is the TV's end of it, nil for a TV Rimokon can't wake or open Moonlight on. (None
 // set up is an LG TV, as it is for every command.)
-func (b *beam) screenTV(tv *config.Dict) screen.TV {
+func (b *rimokon) screenTV(tv *config.Dict) screen.TV {
 	cfg := device.Config{Kind: config.DefaultKind}
 	if tv != nil {
 		cfg = device.Config{Name: tv.Value("name"), Kind: tv.Value("kind"), Host: tv.Value("host"), Fields: map[string]string{}}
@@ -239,7 +239,7 @@ func (b *beam) screenTV(tv *config.Dict) screen.TV {
 	if _, err := device.Open(cfg); err != nil {
 		return nil
 	}
-	quiet := *b // what it has to say of the TV, beam screen says its own way
+	quiet := *b // what it has to say of the TV, rimokon screen says its own way
 	quiet.stdout, quiet.stderr = io.Discard, io.Discard
 	tvScreen := drivenTV{quiet, cfg}
 	switch cfg.Kind {
@@ -251,11 +251,11 @@ func (b *beam) screenTV(tv *config.Dict) screen.TV {
 	return nil
 }
 
-// drivenTV is what beam screen asks of an LG and an Android TV alike, through its driver.
+// drivenTV is what rimokon screen asks of an LG and an Android TV alike, through its driver.
 // Each thing asked is a connection of its own: there may be a minute between two, and the TV
 // may have been off.
 type drivenTV struct {
-	b   beam
+	b   rimokon
 	cfg device.Config
 }
 
@@ -272,7 +272,7 @@ func asked[T any](ctx context.Context, t drivenTV, ask func(c *command) T) (answ
 	if p, ok := drv.(device.Prompter); ok {
 		p.PromptTo(io.Discard)
 	}
-	c := &command{beam: &t.b, drv: drv, tv: t.cfg.Name, kind: t.cfg.Kind} // (its own: one let be may still be at it)
+	c := &command{rimokon: &t.b, drv: drv, tv: t.cfg.Name, kind: t.cfg.Kind} // (its own: one let be may still be at it)
 	done := make(chan T, 1)
 	go func() { done <- ask(c) }()
 	select {
@@ -341,7 +341,7 @@ func (t lgScreen) Close(ctx context.Context) error {
 	return t.with(ctx, func(s device.Session) error {
 		err := s.Quit(ctx, a)
 		if r, ok := s.(device.Recaller); ok {
-			r.Recall(a) // what it was opened over, beam screen keeps itself
+			r.Recall(a) // what it was opened over, rimokon screen keeps itself
 		}
 		return err
 	})
@@ -372,7 +372,7 @@ func (t lgScreen) Open(ctx context.Context, host string, app int) (open, into bo
 }
 
 // androidScreen is an Android TV, with Moonlight from Google Play. With network debugging
-// Beam can close Moonlight and open it straight into the stream; without, it opens, and the
+// Rimokon can close Moonlight and open it straight into the stream; without, it opens, and the
 // user picks the computer.
 type androidScreen struct {
 	drivenTV

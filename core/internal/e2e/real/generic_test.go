@@ -28,7 +28,7 @@ func genericIntentEnv(host, artifact string) map[string]string {
 }
 
 func TestGenericModeNeedsExplicitAuthorization(t *testing.T) {
-	values := genericIntentEnv("127.80.1.20", "/staged/beam")
+	values := genericIntentEnv("127.80.1.20", "/staged/rimokon")
 	if _, err := ParseIntent(lookup(values)); err != nil {
 		t.Fatalf("already-on generic mode was refused: %v", err)
 	}
@@ -279,12 +279,12 @@ func TestGenericPublicVideoExactCommandsAndRestorableApp(t *testing.T) {
 	}
 	f = &publicVideoFixture{initial: "com.webos.app.livetv", failArgs: "tv youtube jNQXAC9IVRw"}
 	if err := playPublicVideo(ctx, f); err == nil {
-		t.Fatal("a failed beam tv youtube wasn't a failure")
+		t.Fatal("a failed rimokon tv youtube wasn't a failure")
 	}
 }
 
 func TestGenericExternalProxyExceptionIsCommandLocal(t *testing.T) {
-	values := genericIntentEnv("127.80.1.20", "/staged/beam")
+	values := genericIntentEnv("127.80.1.20", "/staged/rimokon")
 	for _, flag := range []string{"RIMOKON_E2E_PUBLIC_YOUTUBE", "RIMOKON_E2E_DEVMODE"} {
 		values[flag] = "1"
 	}
@@ -310,7 +310,7 @@ func TestGenericExternalProxyExceptionIsCommandLocal(t *testing.T) {
 	}
 }
 
-// On a real LAN, every successful LG connection makes Beam save the MAC it
+// On a real LAN, every successful LG connection makes Rimokon save the MAC it
 // finds in the neighbour table into the scratch profile. The generic run
 // without wake permission withholds the MAC, so it must take that learned
 // MAC out again rather than refuse every command after the first (#611).
@@ -485,7 +485,7 @@ func TestKeyFocusPutsTheFocusBack(t *testing.T) {
 	same(t, k.keys, []string{right})
 }
 
-// foreignMAC writes the scratch profile Beam would save on learning another
+// foreignMAC writes the scratch profile Rimokon would save on learning another
 // device's MAC at the selected LG's address; cleanMAC, the one without it.
 func foreignMAC(r *runner, host string) error {
 	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
@@ -535,7 +535,7 @@ func TestDifferentMACRefusesEveryLaterCommand(t *testing.T) {
 			return err
 		}
 		later = r.Run(ctx, "vol", "43")
-		// As Beam left it: the other MAC in the profile.
+		// As Rimokon left it: the other MAC in the profile.
 		if err = foreignMAC(r, f.tv.Host()); err != nil {
 			return err
 		}
@@ -621,7 +621,7 @@ func differentMACLearnedByTheCleanUp(t *testing.T, at int) {
 	f.verify(t, before)
 }
 
-// unreadableMAC is a profile Beam saved, with another MAC, that beam tvs
+// unreadableMAC is a profile Rimokon saved, with another MAC, that rimokon tvs
 // can't read back (exit 2).
 func unreadableMAC(r *runner, host string) error {
 	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),

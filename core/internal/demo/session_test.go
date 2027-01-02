@@ -53,7 +53,7 @@ func TestSessionPrivateProfileAndEnvironment(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	env := s.profile.environment([]string{"HOME=" + realHome, "XDG_CONFIG_HOME=" + realHome, "BEAM_TV=real", "LGTV_HOST=192.0.2.1", "CAST_HOST=192.0.2.1", "BEAM_NO_DISCOVERY=0", "HTTP_PROXY=http://192.0.2.1", "http_proxy=http://192.0.2.1", "BEAM_TEST_HELPER=1", "PATH=/untrusted", "TERM=xterm", "LANG=C.UTF-8"})
+	env := s.profile.environment([]string{"HOME=" + realHome, "XDG_CONFIG_HOME=" + realHome, "RIMOKON_TV=real", "RIMOKON_LG_HOST=192.0.2.1", "RIMOKON_CAST_HOST=192.0.2.1", "RIMOKON_NO_DISCOVERY=0", "HTTP_PROXY=http://192.0.2.1", "http_proxy=http://192.0.2.1", "RIMOKON_TEST_HELPER=1", "PATH=/untrusted", "TERM=xterm", "LANG=C.UTF-8"})
 	values := map[string]string{}
 	for _, kv := range env {
 		key, value, _ := strings.Cut(kv, "=")
@@ -67,12 +67,12 @@ func TestSessionPrivateProfileAndEnvironment(t *testing.T) {
 			t.Errorf("unsafe %s", key)
 		}
 	}
-	for _, key := range []string{"BEAM_TV", "LGTV_HOST", "CAST_HOST", "HTTP_PROXY", "http_proxy", "BEAM_TEST_HELPER"} {
+	for _, key := range []string{"RIMOKON_TV", "RIMOKON_LG_HOST", "RIMOKON_CAST_HOST", "HTTP_PROXY", "http_proxy", "RIMOKON_TEST_HELPER"} {
 		if _, ok := values[key]; ok {
 			t.Errorf("inherited %s", key)
 		}
 	}
-	if values["BEAM_NO_DISCOVERY"] != "1" || values["TERM"] != "xterm" || values["LANG"] != "C.UTF-8" {
+	if values["RIMOKON_NO_DISCOVERY"] != "1" || values["TERM"] != "xterm" || values["LANG"] != "C.UTF-8" {
 		t.Fatal("discovery guard or presentation environment wrong")
 	}
 	content, err := os.ReadFile(filepath.Join(values["XDG_CONFIG_HOME"], "rimokon", "config.toml"))

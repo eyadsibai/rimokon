@@ -152,7 +152,7 @@ func TestASpeakersPauseIsAPress(t *testing.T) {
 			s.write("status.json", speakerStatus("kitchen", "PLAYING", false, "kitchen"), 0600)
 			s.write("speaker-kitchen.json", speakerStatus("kitchen", "PLAYING", false, "kitchen"), 0600)
 			s.write("late-default", keypress.ErrLate.Error(), 0600)
-			s.start("remote", "BEAM_TV=", "LANGUAGE="+lang)
+			s.start("remote", "RIMOKON_TV=", "LANGUAGE="+lang)
 			state, silent := words["service.speaker"].(string), strings.Replace(words["service.speakerNoAnswer"].(string), "%1", "Sonos", 1)
 			place := slices.Index(s.onSpeaker("kitchen", state).Texts, state)
 			said := func(press string) {

@@ -10,7 +10,7 @@ import (
 
 func TestAndroidEnhancedTerminalDropsLatePress(t *testing.T) {
 	h := newTV(t)
-	tm := h.With("RIMOKON_REMOTE_KEY_EVENTS=1", "BEAM_TEST_KEY_WAIT=0").Terminal("remote")
+	tm := h.With("RIMOKON_REMOTE_KEY_EVENTS=1", "RIMOKON_TEST_KEY_WAIT=0").Terminal("remote")
 	tm.WaitRaw()
 	tm.Type("\x1b[13;1:1u\x1b[13;1:2u\x1b[13;1:3u\x1b[104;1:1u\x1b[104;1:3u\x1b[109;1:1u")
 	tm.Type("q")
@@ -76,7 +76,7 @@ func TestAndroidEnhancedTerminalCancelsBeforeTypingAndQuit(t *testing.T) {
 func TestAndroidRemoteHelpExplainsKeyUp(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"help", "remote"}, {"remote", "--help"}, {"help", "all"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		for _, want := range []string{"Android TV", "RIMOKON_REMOTE_KEY_EVENTS=1", "Kitty", "key-up", "taps"} {
 			if r.Code != 0 || !strings.Contains(r.Out, want) {
 				t.Errorf("%q exit %d, missing %q", args, r.Code, want)

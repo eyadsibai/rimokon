@@ -23,25 +23,25 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-// The services Beam uses.
+// The services Rimokon uses.
 const (
 	AVT = "urn:schemas-upnp-org:service:AVTransport:1"
 	RC  = "urn:schemas-upnp-org:service:RenderingControl:1"
 )
 
-// Port is $DLNA_PORT or the setting, 8765 by default: the TCP port the TV fetches
+// Port is $RIMOKON_DLNA_PORT or the setting, 8765 by default: the TCP port the TV fetches
 // from and the UDP port discovery replies come back to.
 func Port() (int, error) {
-	v, err := config.Setting("DLNA_PORT", "8765")
+	v, err := config.Setting("RIMOKON_DLNA_PORT", "8765")
 	if err != nil {
 		return 0, err
 	}
 	n, ok := parseInt(v)
 	if !ok {
-		return 0, fmt.Errorf("DLNA_PORT isn't a number: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", py.Repr(v))
 	}
 	if n < 0 || n > 65535 {
-		return 0, fmt.Errorf("DLNA_PORT must be 0-65535, not %d", n)
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT must be 0-65535, not %d", n)
 	}
 	return int(n), nil
 }

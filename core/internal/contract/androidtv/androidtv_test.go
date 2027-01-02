@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-// Package androidtv is beam's contract on an Android TV: what every command prints, its exit
+// Package androidtv is rimokon's contract on an Android TV: what every command prints, its exit
 // code, what the TV got (a simulated one, internal/sim/atvremote, of each test's own) and
 // what adb was run with (a stand-in, contract/adb).
 //
@@ -46,16 +46,16 @@ const (
 	status   = "tv:      Sony BRAVIA 4K VH2\npower:   Active\napp:     " + launcher + "\nvolume:  25\n"
 	standby  = "tv:      Sony BRAVIA 4K VH2\npower:   Standby\napp:     ?\nvolume:  25\n"
 	market   = "market://launch?id="
-	// A link with a secret in it, which beam must never print
+	// A link with a secret in it, which rimokon must never print
 	tokenLink = "https://example.com/watch?token=s3cr3t-t0ken"
-	config    = "config/beam/config.toml"
-	keys      = "config/beam/keys"
+	config    = "config/rimokon/config.toml"
+	keys      = "config/rimokon/keys"
 )
 
 // to is changes to the simulator (atvremote.Sim.Set says what there is).
 type to = map[string]any
 
-// identity is a client's certificate and key, as beam makes one when it pairs: one for the
+// identity is a client's certificate and key, as rimokon makes one when it pairs: one for the
 // run, which every test's TV knows from its start (so a test needn't pair first).
 var identity = sync.OnceValues(func() (pems [2][]byte, err error) {
 	pems[0], pems[1], err = remotev2.MakeIdentity("Beam")
@@ -126,7 +126,7 @@ func (h *home) newSim(opts atvremote.Options) *contract.Sim {
 	})
 }
 
-// usualPorts is another TV, on a TV's own ports (6466 and 6467), as beam pair <address> and
+// usualPorts is another TV, on a TV's own ports (6466 and 6467), as rimokon pair <address> and
 // setup find one, started with these options.
 func (h *home) usualPorts(opts atvremote.Options) *contract.Sim {
 	h.t.Helper()
@@ -293,7 +293,7 @@ func (h *home) wantLaunches(links ...string) {
 	}
 }
 
-// pair runs beam with these arguments, a pairing, typing the code the simulator (sim, nil:
+// pair runs rimokon with these arguments, a pairing, typing the code the simulator (sim, nil:
 // the home's) shows when it shows it. codes: what to type for each code shown, a function of
 // the code (none: the code itself, once).
 func (h *home) pair(sim *contract.Sim, codes []func(string) string, args ...string) *contract.Result {
@@ -363,7 +363,7 @@ func (h *home) adb(files map[string]string) {
 	}
 }
 
-// serial is the TV's, as beam connects adb to it.
+// serial is the TV's, as rimokon connects adb to it.
 func (h *home) serial() string { return h.host + ":5555" }
 
 // connectCalls are a first adb call: not connected yet, so connect, then check it's listed.
@@ -437,7 +437,7 @@ func TestADBCalls_ALineStillBeingWritten(t *testing.T) {
 	}
 }
 
-// wantADB checks every adb run, and that each had ADB_MDNS=0 (under BEAM_NO_DISCOVERY).
+// wantADB checks every adb run, and that each had ADB_MDNS=0 (under RIMOKON_NO_DISCOVERY).
 func (h *home) wantADB(calls ...[]string) {
 	h.t.Helper()
 	if calls == nil {
@@ -448,7 +448,7 @@ func (h *home) wantADB(calls ...[]string) {
 	}
 	for _, l := range h.adbLines("env") {
 		if l != "ADB_MDNS=0" {
-			h.t.Errorf("adb ran with %s, want ADB_MDNS=0 under BEAM_NO_DISCOVERY", l)
+			h.t.Errorf("adb ran with %s, want ADB_MDNS=0 under RIMOKON_NO_DISCOVERY", l)
 		}
 	}
 }
@@ -469,16 +469,16 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// ---------- words beam says in more than one test ----------
+// ---------- words rimokon says in more than one test ----------
 
-func errf(format string, a ...any) string { return "beam: " + fmt.Sprintf(format, a...) + "\n" }
+func errf(format string, a ...any) string { return "rimokon: " + fmt.Sprintf(format, a...) + "\n" }
 
 func needsADB(what string) string {
 	return errf("%s needs network debugging (ADB) on the TV. Set it up once with: rimokon -t living tv adb setup", what)
 }
 
 // notReachable is a pattern: the reason is the OS's.
-const notReachable = `beam: TV not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
+const notReachable = `rimokon: TV not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
 
 func anotherDevice(tv string) string {
 	return errf("a different device answers at the TV's address than the one saved. If it's the right TV, pair it again "+

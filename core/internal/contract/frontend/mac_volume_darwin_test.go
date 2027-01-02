@@ -25,7 +25,7 @@ func TestMacPipeVolumeSimulator(t *testing.T) {
 	h, sim := macAudioFixture(t)
 	// Hold an actual sampled status result, and the mute commands until the
 	// Swift test has observed the competing volume event. Every write then
-	// reaches the simulator through the installed beam. The app runs rimokon when it is there.
+	// reaches the simulator through the installed rimokon. The app runs rimokon when it is there.
 	h.Stub("rimokon", `wait_for() {
   i=0
   while [ ! -f "$1" ] && [ "$i" -lt 500 ]; do sleep 0.02; i=$((i+1)); done
@@ -36,16 +36,16 @@ case "$*" in
   *'status --json --target --remote-controls')
     if [ -f "$HOME/alternate-status" ] || [ -f "$HOME/hold-alternate-remote" ]; then
       rm -f "$HOME/alternate-status"
-      "$HOME/install/bin/beam" "$@" | sed -E 's/"endpoint": "[^"]+"/"endpoint": "receiver-b:3001"/; s/"volume": [0-9]+/"volume": 88/; s/"muted": true/"muted": false/'
+      "$HOME/install/bin/rimokon" "$@" | sed -E 's/"endpoint": "[^"]+"/"endpoint": "receiver-b:3001"/; s/"volume": [0-9]+/"volume": 88/; s/"muted": true/"muted": false/'
       exit $?
     fi
     if [ -f "$HOME/legacy-status" ]; then
       rm "$HOME/legacy-status"
-      exec "$HOME/install/bin/beam" status --json
+      exec "$HOME/install/bin/rimokon" status --json
     fi
     if [ -f "$HOME/hold-reconcile" ]; then
       rm "$HOME/hold-reconcile"
-      "$HOME/install/bin/beam" "$@" > "$HOME/reconcile-snapshot" || exit $?
+      "$HOME/install/bin/rimokon" "$@" > "$HOME/reconcile-snapshot" || exit $?
       touch "$HOME/reconcile-sampled"
       wait_for "$HOME/release-reconcile" || exit 124
       cat "$HOME/reconcile-snapshot"
@@ -70,7 +70,7 @@ case "$*" in
     fi
     if [ -f "$HOME/watch-new-unmute" ]; then
       rm "$HOME/watch-new-unmute"
-      env -u RIMOKON_PRESS "$HOME/install/bin/beam" "$@" || exit $? # however long it had to wait
+      env -u RIMOKON_PRESS "$HOME/install/bin/rimokon" "$@" || exit $? # however long it had to wait
       touch "$HOME/new-unmute-done"
       exit 0
     fi
@@ -78,7 +78,7 @@ case "$*" in
 esac
 if [ "$*" = 'status --json --target --remote-controls' ] && [ -f "$HOME/hold-status" ]; then
   rm "$HOME/hold-status"
-  "$HOME/install/bin/beam" "$@" > "$HOME/status-snapshot" || exit $?
+  "$HOME/install/bin/rimokon" "$@" > "$HOME/status-snapshot" || exit $?
   touch "$HOME/status-sampled"
   wait_for "$HOME/release-status" || exit 124
   cat "$HOME/status-snapshot"
@@ -89,7 +89,7 @@ else
       wait_for "$HOME/release-$3" || exit 124
       ;;
   esac
-  exec "$HOME/install/bin/beam" "$@"
+  exec "$HOME/install/bin/rimokon" "$@"
 fi`)
 
 	compiler, err := exec.LookPath("swiftc")
@@ -97,8 +97,8 @@ fi`)
 		t.Fatal(err)
 	}
 	args := []string{"-parse-as-library", "-o", h.Path("bin", "volume-pipe-test")}
-	for _, file := range []string{"Shell.swift", "Child.swift", "LineProcess.swift", "BeamLog.swift", "Pin.swift", "ActionError.swift", "SpeakerOutput.swift", "ComingUp.swift", "TVStrip.swift", "Store.swift", "RemoteSession.swift"} {
-		args = append(args, contract.Repo("macos", "Sources", "Beam", file))
+	for _, file := range []string{"Shell.swift", "Child.swift", "LineProcess.swift", "RimokonLog.swift", "Pin.swift", "ActionError.swift", "SpeakerOutput.swift", "ComingUp.swift", "TVStrip.swift", "Store.swift", "RemoteSession.swift"} {
+		args = append(args, contract.Repo("macos", "Sources", "Rimokon", file))
 	}
 	args = append(args, contract.Repo("macos", "Tests", "VolumePipeTests", "VolumePipeTests.swift"))
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)

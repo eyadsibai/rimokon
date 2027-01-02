@@ -65,7 +65,7 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) 
 	event := func(k string) (term.RemoteKeyEvent, bool) {
 		return term.RemoteKeyEvent{Key: k, Phase: term.KeyLegacyTap}, true
 	}
-	if os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1" {
+	if os.Getenv("RIMOKON_REMOTE_KEY_EVENTS") == "1" {
 		restore, err := term.EnableRemoteKeyEvents(out)
 		if err != nil {
 			return device.Errorf(device.ErrCantDo, "can't write to the terminal: "+osText(err))

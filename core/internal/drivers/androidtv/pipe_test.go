@@ -182,7 +182,7 @@ func TestPipeClickEndsAMove(t *testing.T) {
 	}
 }
 
-// logged is beam's log (a new one for each aTV).
+// logged is rimokon's log (a new one for each aTV).
 func logged() string {
 	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	return string(b)
@@ -225,7 +225,7 @@ func TestPipeEnds(t *testing.T) {
 	eventually(t, "a few", func() bool { return len(pressed(sim)) > 2 })
 	sim.Close()
 	says(t, p.ends(), device.ErrUnreachable, "the connection to the TV closed; what you typed last wasn't sent")
-	if got := p.errs.String(); got != "" { // beam says how it ended
+	if got := p.errs.String(); got != "" { // rimokon says how it ended
 		t.Errorf("said %q", got)
 	}
 	// closed while adb is still trying: nothing said about that
@@ -320,7 +320,7 @@ func TestPipeWithNoAdbAnswer(t *testing.T) {
 	}
 }
 
-// An error that names no request Beam knows is said without one.
+// An error that names no request Rimokon knows is said without one.
 func TestAnErrorWithNoName(t *testing.T) {
 	_, d := aTV(t, nil)
 	var said text

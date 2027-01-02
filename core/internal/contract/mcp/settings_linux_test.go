@@ -9,14 +9,14 @@ import (
 	"testing"
 )
 
-// The bare MCP server delegates settings to its beam children. Protocol-only
+// The bare MCP server delegates settings to its rimokon children. Protocol-only
 // requests must not read settings, even in a long-lived server.
 func TestProtocolRequestsDoNotRereadSettings(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	f.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	c := f.client()
-	path := f.Path("config/beam/config.toml")
+	path := f.Path("config/rimokon/config.toml")
 	fd, err := syscall.InotifyInit1(syscall.IN_NONBLOCK | syscall.IN_CLOEXEC)
 	must(t, err)
 	t.Cleanup(func() { must(t, syscall.Close(fd)) })

@@ -22,7 +22,7 @@ func TestStatus_JSONSpotifyAtAnHourAndThenNothing(t *testing.T) {
 	h.withADB(map[string]string{"dump": uptime + dump})
 	playing := func() any {
 		t.Helper()
-		r := h.Beam("status", "--json")
+		r := h.Rimokon("status", "--json")
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("status --json: exit %d, stderr %q", r.Code, r.Err)
 		}

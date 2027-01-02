@@ -102,12 +102,12 @@ test("Run Scene explains which TV a line goes to, and where a cast goes", async 
   for (const text of [line, description, await read("src/run-scene.tsx")]) {
     assert.match(text, /selected TV.*lines that don't name a TV/i);
     assert.match(text, /cast controls.*current player/i);
-    assert.match(text, /CAST_HOST.*play/i);
+    assert.match(text, /RIMOKON_CAST_HOST.*play/i);
   }
 });
 
 test("Cast File explains that a saved address for casting comes first", async () => {
   assert.ok(addressVariables.includes("RIMOKON_CAST_HOST"));
   const readme = await read("README.md");
-  assert.match(readme, /Cast File.*saved.*CAST_HOST.*decides/i);
+  assert.match(readme, /Cast File.*saved.*RIMOKON_CAST_HOST.*decides/i);
 });

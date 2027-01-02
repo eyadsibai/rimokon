@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package dlna is beam's contract on a TV set up for casting only (kind dlna): what each
-// command prints, its exit code, and what the TV was sent. This covers beam status, vol, mute,
+// Package dlna is rimokon's contract on a TV set up for casting only (kind dlna): what each
+// command prints, its exit code, and what the TV was sent. This covers rimokon status, vol, mute,
 // unmute, host, and what such a TV can't do.
 // The caster service is covered by core/internal/contract/caster.
 //
@@ -264,7 +264,7 @@ func newHome(t *testing.T, host string) *contract.Home {
 // logLine fails the test unless the log has a line that matches pattern, after the time.
 func logLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
-	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	if !regexp.MustCompile(`(?m)^\S+ ` + pattern + `$`).Match(b) {
 		t.Errorf("no line like %q in the log:\n%s", pattern, b)

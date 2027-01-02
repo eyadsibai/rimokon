@@ -19,7 +19,7 @@ func TestTheWindowsAreCalledRimokon(t *testing.T) {
 esac
 printf '%s' "${QS_APP_ID:-}" > "$HOME/called"
 : > "$HOME/qs-up"`)
-		h.Beam(line...).Want(0, "", "")
+		h.Rimokon(line...).Want(0, "", "")
 		if got, err := os.ReadFile(h.Path("called")); err != nil || string(got) != "rimokon" {
 			t.Errorf("%q: its windows are called %q (%v)", line, got, err)
 		}

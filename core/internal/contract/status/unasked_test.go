@@ -83,7 +83,7 @@ func TestARemoteThatConnectsAgainHasTheTVAskOnce(t *testing.T) {
 			h, asked := unpaired(t, kind)
 			refused(t, h, denied)
 			for range 3 {
-				refused(t, h.With("BEAM_NO_PAIRING=1"), pairIt)
+				refused(t, h.With("RIMOKON_NO_PAIRING=1"), pairIt)
 			}
 			if n := asked(); n != 1 {
 				t.Errorf("the TV asked %d times", n)
@@ -94,7 +94,7 @@ func TestARemoteThatConnectsAgainHasTheTVAskOnce(t *testing.T) {
 			f := forgets(t, kind, to{})
 			before := f.asked()
 			for range 4 {
-				refused(t, f.With("BEAM_NO_PAIRING=1"), pairIt)
+				refused(t, f.With("RIMOKON_NO_PAIRING=1"), pairIt)
 			}
 			if n := f.asked() - before; n != 1 {
 				t.Errorf("the TV asked %d times", n)
@@ -119,7 +119,7 @@ func TestASleepTimerDoesntPair(t *testing.T) {
 		return s.Prompts
 	}
 	before := asked()
-	r := h.Beam("--sleep-timer", "off", "living")
+	r := h.Rimokon("--sleep-timer", "off", "living")
 	if n := asked() - before; n != 0 || r.Code == 0 {
 		t.Errorf("the TV asked %d times; exit %d %q", n, r.Code, r.Err)
 	}

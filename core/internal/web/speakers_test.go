@@ -20,13 +20,13 @@ func TestALinkOnSpeakers(t *testing.T) {
 		refused    string
 	}{
 		{name: "two", body: `{"url":"https://x.example/a.mp3?token=t","speakers":["kitchen","guest_bath"]}`,
-			ran: "beam cast play --speakers =kitchen,=guest_bath --stdin --json < https://x.example/a.mp3?token=t", want: answer{ok: true, msg: "ok"}},
+			ran: "rimokon cast play --speakers =kitchen,=guest_bath --stdin --json < https://x.example/a.mp3?token=t", want: answer{ok: true, msg: "ok"}},
 		{name: "a question", body: `{"url":"https://x.example/a.mp3","speakers":["kitchen","guest_bath"]}`, fails: question,
-			ran: "beam cast play --speakers =kitchen,=guest_bath --stdin --json < https://x.example/a.mp3", want: answer{ok: true, data: "0123456789ab"}},
+			ran: "rimokon cast play --speakers =kitchen,=guest_bath --stdin --json < https://x.example/a.mp3", want: answer{ok: true, data: "0123456789ab"}},
 		{name: "a yes", body: `{"url":"https://x.example/a.mp3","speakers":["kitchen"],"yes":"0123456789ab"}`,
-			ran: "beam cast play --speakers =kitchen --stdin --json --yes=0123456789ab < https://x.example/a.mp3", want: answer{ok: true, msg: "ok"}},
+			ran: "rimokon cast play --speakers =kitchen --stdin --json --yes=0123456789ab < https://x.example/a.mp3", want: answer{ok: true, msg: "ok"}},
 		{name: "a failure", body: `{"url":"https://x.example/a.mp3","speakers":["office"]}`, fails: "Rimokon can't play this on office",
-			ran: "beam cast play --speakers =office --stdin --json < https://x.example/a.mp3", want: answer{msg: "Rimokon can't play this on office"}},
+			ran: "rimokon cast play --speakers =office --stdin --json < https://x.example/a.mp3", want: answer{msg: "Rimokon can't play this on office"}},
 		{name: "no video", body: `{"url":"https://www.youtube.com/playlist?list=PL1","speakers":["kitchen"]}`, want: answer{msg: youtube.NoVideoText["playlist"]}},
 		{name: "no speaker", body: `{"url":"https://x.example/a.mp3","speakers":[]}`, refused: "speakers must be a list of names"},
 		{name: "no list", body: `{"url":"https://x.example/a.mp3","speakers":"kitchen"}`, refused: "speakers must be a list of names"},

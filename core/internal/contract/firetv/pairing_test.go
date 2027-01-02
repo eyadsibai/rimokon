@@ -209,7 +209,7 @@ func TestAnotherAddressForOneCommand(t *testing.T) {
 // The folder of keys can't be written: nothing is asked at the TV, as the answer couldn't be kept.
 func TestNoPlaceForTheKey(t *testing.T) {
 	h := unpaired(t, map[string]any{"prompt": sim.Allowed})
-	h.File("config/beam/keys", "", 0o600)
+	h.File("config/rimokon/keys", "", 0o600)
 	h.Run("rimokon", "pair").WantMatch(1, "", `rimokon: .*can't save this computer's key for the Fire TV: .*\n`)
 	h.prompts(0)
 }

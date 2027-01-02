@@ -23,7 +23,7 @@ func TestNoDiscovery_OutputAndAliases(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'samsung'\nhost = '192.0.2.30'\n")
 	h.Stub("avahi-resolve", `echo called >>"$HOME/lookup"; exit 99`)
-	const notice = searching + "beam: not searching the network (BEAM_NO_DISCOVERY is set)\n"
+	const notice = searching + "rimokon: not searching the network (RIMOKON_NO_DISCOVERY is set)\n"
 	for _, tc := range []struct {
 		args []string
 		out  string
@@ -31,10 +31,10 @@ func TestNoDiscovery_OutputAndAliases(t *testing.T) {
 		{[]string{"discover", "--json"}, "[]\n"},
 		{[]string{"discover"}, "nothing found (see: rimokon setup --help)\n"},
 	} {
-		r := lab.Beam(h, nil, tc.args...)
+		r := lab.Rimokon(h, nil, tc.args...)
 		r.Want(0, tc.out, notice)
 		if r.UDPSent != 0 {
-			t.Errorf("beam %v sent %d UDP packets with discovery off", tc.args, r.UDPSent)
+			t.Errorf("rimokon %v sent %d UDP packets with discovery off", tc.args, r.UDPSent)
 		}
 	}
 	if _, err := os.Stat(h.Path("lookup")); !os.IsNotExist(err) {
@@ -62,20 +62,20 @@ func TestNoDiscovery_NoAddressAsksNoOne(t *testing.T) {
 			if tc.kind == "lg" && tc.args[0] != "vol" {
 				// DIAL can discover the TV without mDNS. Isolate both command aliases.
 				lab := contract.Lab(t)
-				got := lab.Beam(h, nil, tc.args...)
+				got := lab.Rimokon(h, nil, tc.args...)
 				if got.UDPSent != 0 {
-					t.Errorf("beam %v sent %d UDP packets with discovery off", tc.args, got.UDPSent)
+					t.Errorf("rimokon %v sent %d UDP packets with discovery off", tc.args, got.UDPSent)
 				}
 				r = got.Result
 			} else {
-				r = h.Beam(tc.args...)
+				r = h.Rimokon(tc.args...)
 			}
 			if tc.kind == "samsung" {
-				r.Want(1, "", "beam: set the TV's host in "+h.Path("config/beam/config.toml")+" (or run: rimokon setup)\n")
+				r.Want(1, "", "rimokon: set the TV's host in "+h.Path("config/rimokon/config.toml")+" (or run: rimokon setup)\n")
 			} else if tc.args[0] == "vol" {
-				r.Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
-			} else if r.Code == 0 || !strings.Contains(r.Err, "can't find the TV (LGwebOSTV.local); set LGTV_HOST") {
-				t.Errorf("beam %v: exit %d, stdout %q, stderr %q", tc.args, r.Code, r.Out, r.Err)
+				r.Want(1, "", "rimokon: can't find the TV (LGwebOSTV.local); set RIMOKON_LG_HOST\n")
+			} else if r.Code == 0 || !strings.Contains(r.Err, "can't find the TV (LGwebOSTV.local); set RIMOKON_LG_HOST") {
+				t.Errorf("rimokon %v: exit %d, stdout %q, stderr %q", tc.args, r.Code, r.Out, r.Err)
 			}
 			if _, err := os.Stat(h.Path("lookup")); !os.IsNotExist(err) {
 				t.Errorf("a command tried mDNS: %v", err)
@@ -96,13 +96,13 @@ func TestNoDiscovery_GuardWouldCatchALookup(t *testing.T) {
 	t.Parallel()
 	lab := contract.Lab(t)
 	h := lookupHome(t, "lg")
-	lab.Beam(h, nil, "vol").Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
+	lab.Rimokon(h, nil, "vol").Want(1, "", "rimokon: can't find the TV (LGwebOSTV.local); set RIMOKON_LG_HOST\n")
 	if _, err := os.Stat(h.Path("lookup")); !os.IsNotExist(err) {
 		t.Errorf("with no discovery, mDNS was invoked: %v", err)
 	}
 	on := lookupHome(t, "lg")
 	// An empty value enables discovery. The test allows it only inside the lab.
-	lab.Beam(on.With("BEAM_NO_DISCOVERY="), nil, "vol").Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
+	lab.Rimokon(on.With("RIMOKON_NO_DISCOVERY="), nil, "vol").Want(1, "", "rimokon: can't find the TV (LGwebOSTV.local); set RIMOKON_LG_HOST\n")
 	got, err := os.ReadFile(on.Path("lookup"))
 	if err != nil || string(got) != "-4 -n LGwebOSTV.local\n" {
 		t.Errorf("with discovery on, lookup = %q, %v", got, err)
@@ -115,18 +115,18 @@ func TestNoDiscovery_RefusesWakeOutsideLoopback(t *testing.T) {
 	h := contract.New(t)
 	for _, c := range []struct{ kind, host string }{{"lg", "192.0.2.20"}, {"samsung", "192.0.2.30"}} {
 		h.ConfigTOML("default = 'den'\n[tv.den]\nmac = 'aa:bb:cc:dd:ee:0f'\nkind = '" + (c.kind) + "'\nhost = '" + (c.host) + "'\n")
-		r := lab.Beam(h, nil, "tv", "on")
-		r.Want(1, "", "beam: not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too\n")
+		r := lab.Rimokon(h, nil, "tv", "on")
+		r.Want(1, "", "rimokon: not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too\n")
 		if r.UDPSent != 0 {
 			t.Errorf("%s sent %d UDP packets with discovery off", c.kind, r.UDPSent)
 		}
 	}
 }
 
-// wakeListener runs inside LoopbackLab before starting Beam. It binds only the
+// wakeListener runs inside LoopbackLab before starting Rimokon. It binds only the
 // local broadcast address and verifies the real magic packet on both ports.
 func wakeListener(args []string) int {
-	if len(args) != 1 || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+	if len(args) != 1 || os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 		fmt.Fprintln(os.Stderr, "wake-listener requires the installed Rimokon path and discovery off")
 		return 2
 	}
@@ -176,15 +176,15 @@ func TestNoDiscovery_WakePacketStaysOnLoopback(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'den'\n[tv.den]\nmac = 'aa:bb:cc:dd:ee:0f'\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	h.Install("wake-listener")
-	r := lab.Run(h, nil, "wake-listener", h.Path("install/bin/beam"))
+	r := lab.Run(h, nil, "wake-listener", h.Path("install/bin/rimokon"))
 	r.Want(0,
 		"wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)\n"+
 			"magic packet on port 9\nmagic packet on port 7\n", "")
 	if r.UDPSent != 2 {
 		t.Errorf("sent %d UDP packets, want two loopback packets", r.UDPSent)
 	}
-	// With discovery enabled, Beam additionally attempts the broad broadcast.
+	// With discovery enabled, Rimokon additionally attempts the broad broadcast.
 	// This namespace only routes loopback: the broad broadcast must fail.
-	lab.Beam(h.With("BEAM_NO_DISCOVERY="), nil, "tv", "on").
-		Want(1, "", "beam: can't send the wake packet: [Errno 101] Network is unreachable\n")
+	lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), nil, "tv", "on").
+		Want(1, "", "rimokon: can't send the wake packet: [Errno 101] Network is unreachable\n")
 }

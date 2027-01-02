@@ -28,7 +28,7 @@ type home struct {
 	tv *sim.Sim
 }
 
-const keyFile = "config/beam/keys/den.firetv-adb-key"
+const keyFile = "config/rimokon/keys/den.firetv-adb-key"
 
 // theKey is a key that this computer made earlier. Making one takes a while, so the tests share it.
 var theKey = sync.OnceValues(adb.NewKey)

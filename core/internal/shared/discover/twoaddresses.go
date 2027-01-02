@@ -14,7 +14,7 @@ import (
 
 // A TV on cable and Wi-Fi has two addresses on one network, and may answer a search from one
 // while it names its description at the other (#246). Its description is fetched only from the
-// address that answered, so that no device can send Beam to another; so such a TV is found at
+// address that answered, so that no device can send Rimokon to another; so such a TV is found at
 // the other address only once that's shown to be the same device:
 //
 //  1. the address is a plain IPv4 address on the network the answer came from, and not this

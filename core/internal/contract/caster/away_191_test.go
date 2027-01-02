@@ -39,7 +39,7 @@ func (f *mediaLinks) wantOnlyTheTV() {
 	if f.listening() {
 		f.t.Error("this computer serves something")
 	}
-	mediaNoSecret(f.t, f.daemonLog()+f.beamText(), mediaSecret)
+	mediaNoSecret(f.t, f.daemonLog()+f.rimokonText(), mediaSecret)
 }
 
 func TestAwayLinkIsHandedToTheTV(t *testing.T) {
@@ -116,7 +116,7 @@ func TestAwayLinkThatNeedsThisComputer(t *testing.T) {
 	}
 	link := f.web.URL + "/media.mp4"
 	for _, words := range [][]string{{"play", "--transcode", link}, {"play", "--audio", link}, {"add", f.video("a.mp4", nil, nil)}, {"play", youtubeLink}} {
-		f.beamCast(words...).WantMatch(1, "", `beam: this TV uses a remote route\. Run Rimokon at home to serve files, .*\n`)
+		f.rimokonCast(words...).WantMatch(1, "", `rimokon: this TV uses a remote route\. Run Rimokon at home to serve files, .*\n`)
 	}
 	if got := f.actions(); slices.Contains(got, "SetAVTransportURI") {
 		t.Errorf("the TV was told %q", got)
@@ -132,13 +132,13 @@ func TestAwayPlan(t *testing.T) {
 	movie := f.Path("movie.mkv")
 	must(t, os.WriteFile(movie, nil, 0o600))
 	const refused = `cast\n  tv living \(lg\); .*; unsupported\n    skipped: (this TV uses a remote route.*)\n`
-	f.Beam("cast", "--plan", movie).WantMatch(0, `(?s)cast\n  tv living \(lg\); .*; supported\n.*`, "")
+	f.Rimokon("cast", "--plan", movie).WantMatch(0, `(?s)cast\n  tv living \(lg\); .*; supported\n.*`, "")
 	f.Away()
 	for _, words := range [][]string{{movie}, {"--audio", "https://films.example/a.mp4"}, {"--library", "jf:1"}, {"--library", "--stdin"}, {youtubeLink}} {
-		f.Beam(append([]string{"cast", "--plan"}, words...)...).WantMatch(1, `(?s)`+refused+`.*Plan incomplete\.\n`, "")
+		f.Rimokon(append([]string{"cast", "--plan"}, words...)...).WantMatch(1, `(?s)`+refused+`.*Plan incomplete\.\n`, "")
 	}
-	f.Beam("cast", "--plan", "https://films.example/a.mp4").WantMatch(0, `(?s)cast\n  tv living \(lg\); .*; supported\n    unknown: .*`, "")
-	f.Beam("cast", "--plan", "--stdin").WantMatch(0, `(?s)cast\n  tv living \(lg\); .*; supported\n.*Plan incomplete\.\n`, "") // what it will be isn't known yet
+	f.Rimokon("cast", "--plan", "https://films.example/a.mp4").WantMatch(0, `(?s)cast\n  tv living \(lg\); .*; supported\n    unknown: .*`, "")
+	f.Rimokon("cast", "--plan", "--stdin").WantMatch(0, `(?s)cast\n  tv living \(lg\); .*; supported\n.*Plan incomplete\.\n`, "") // what it will be isn't known yet
 }
 
 // A TV that doesn't take the link, or can't play it, says so: and then what that means there is said too.

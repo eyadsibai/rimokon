@@ -133,9 +133,9 @@ func ParseSpeaker(value string) *Dict {
 	return spk
 }
 
-// Speakers are every speaker, by name, each with "name" first: BEAM_SONOS_<name>=<address>
-// (a Sonos) and BEAM_SPEAKER_<name>="<kind> <address> ...". When both name the same
-// speaker, BEAM_SPEAKER_ wins, in the place the first one took.
+// Speakers are every speaker, by name, each with "name" first: RIMOKON_SONOS_<name>=<address>
+// (a Sonos) and RIMOKON_SPEAKER_<name>="<kind> <address> ...". When both name the same
+// speaker, RIMOKON_SPEAKER_ wins, in the place the first one took.
 func Speakers(s *Dict) (names []string, spk map[string]*Dict) {
 	spk = map[string]*Dict{}
 	for _, prefix := range []string{SonosPrefix, SpeakerPrefix} {
@@ -308,16 +308,16 @@ func TVNamed(word string, s *Dict) (string, bool) {
 	return name, err == nil
 }
 
-// ResolveTV is the TV to use: want, else $BEAM_TV, else the config's BEAM_TV, else the
+// ResolveTV is the TV to use: want, else $RIMOKON_TV, else the config's RIMOKON_TV, else the
 // first. nil when none is set up. A kind picks the only TV of that kind.
 // An =name always requires a configured exact name.
 func ResolveTV(want string, s *Dict) (*Dict, error) {
 	names, tvs := TVs(s)
 	if want == "" {
-		want = os.Getenv("BEAM_TV")
+		want = os.Getenv("RIMOKON_TV")
 	}
 	if want == "" {
-		want = s.Value("BEAM_TV")
+		want = s.Value("RIMOKON_TV")
 	}
 	if name, exact := strings.CutPrefix(want, "="); exact {
 		return exactDevice(name, names, tvs, "TV")
@@ -347,14 +347,14 @@ func ResolveTV(want string, s *Dict) (*Dict, error) {
 }
 
 // ResolveSpeaker is the speaker to use: want (a name, an address, or kind:address such
-// as heos:192.168.1.41), else $BEAM_SPEAKER, else the one the TV is linked to, else with
+// as heos:192.168.1.41), else $RIMOKON_SPEAKER, else the one the TV is linked to, else with
 // onlyIfOne the only one. nil for none. An address that isn't set up
 // is taken as a Sonos unless its kind is given; its "name" is then "".
 // An =name always requires a configured exact name.
 func ResolveSpeaker(want string, tv *Dict, s *Dict, onlyIfOne bool) (*Dict, error) {
 	names, spk := Speakers(s)
 	if want == "" {
-		want = os.Getenv("BEAM_SPEAKER")
+		want = os.Getenv("RIMOKON_SPEAKER")
 	}
 	if name, exact := strings.CutPrefix(want, "="); exact {
 		return exactDevice(name, names, spk, "speaker")

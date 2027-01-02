@@ -190,9 +190,9 @@ func TestPlays(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			t.Setenv("BEAM_TEST_LOUNGE_URL", srv.URL)
-			t.Setenv("BEAM_NO_DISCOVERY", "1")
-			t.Setenv("BEAM_TEST_YOUTUBE_PACE", "0.1")
+			t.Setenv("RIMOKON_TEST_LOUNGE_URL", srv.URL)
+			t.Setenv("RIMOKON_NO_DISCOVERY", "1")
+			t.Setenv("RIMOKON_TEST_YOUTUBE_PACE", "0.1")
 			var opening []Event
 			if c.opening != "" && c.opening != "gone" {
 				Events(LinesOf("1\n[[2,"+c.opening+"]]\n"), func(e Event) bool { opening = append(opening, e); return true })

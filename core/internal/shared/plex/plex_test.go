@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	sim "github.com/eyadsibai/rimokon/core/internal/sim/plex"
 )
 
@@ -26,7 +25,7 @@ func atHome(t *testing.T) *sim.Cloud {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	cloud := sim.StartCloud(t)
-	t.Setenv(naming.Variable("RIMOKON_TEST_PLEX_URL"), cloud.URL())
+	t.Setenv("RIMOKON_TEST_PLEX_URL", cloud.URL())
 	return cloud
 }
 
@@ -431,13 +430,13 @@ func TestAPlexDirectName(t *testing.T) {
 // Only a test may have another plex.tv, and only on this computer.
 func TestAnotherPlexTV(t *testing.T) {
 	for address, off := range map[string]string{"http://192.0.2.1:80": "1", "http://plex.example.com": "1", "http://127.0.0.1:1": ""} {
-		t.Setenv(naming.Variable("RIMOKON_TEST_PLEX_URL"), address)
-		t.Setenv(naming.Variable("RIMOKON_NO_DISCOVERY"), off)
+		t.Setenv("RIMOKON_TEST_PLEX_URL", address)
+		t.Setenv("RIMOKON_NO_DISCOVERY", off)
 		if _, err := Begin(t.Context()); err == nil || !strings.Contains(err.Error(), "own tests") {
 			t.Errorf("%s with RIMOKON_NO_DISCOVERY=%s: %v", address, off, err)
 		}
 	}
-	t.Setenv(naming.Variable("RIMOKON_TEST_PLEX_URL"), "")
+	t.Setenv("RIMOKON_TEST_PLEX_URL", "")
 	if s, err := where(); err != nil || s != (service{"https://clients.plex.tv", "https://plex.tv"}) {
 		t.Errorf("plex.tv is at %v, %v", s, err)
 	}

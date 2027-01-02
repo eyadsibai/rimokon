@@ -1,4 +1,4 @@
-// Package webserve is what Beam's own HTTP servers for a TV share: a file with Range seeking
+// Package webserve is what Rimokon's own HTTP servers for a TV share: a file with Range seeking
 // and the DLNA headers, and errors as Python's http.server wrote them.
 package webserve
 

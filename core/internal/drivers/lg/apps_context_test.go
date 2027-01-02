@@ -59,7 +59,7 @@ func TestAppListRespectsTheContext(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("LGTV_HOST", host)
+			t.Setenv("RIMOKON_LG_HOST", host)
 			d := &Driver{conf: tvConf{name: "deadline-test", host: host}, port: port, Stderr: io.Discard}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
