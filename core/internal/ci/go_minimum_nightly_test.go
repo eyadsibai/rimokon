@@ -70,7 +70,7 @@ func TestNightlyRunsTheReleaseArm64Contracts(t *testing.T) {
 	// Compare the remaining work whole (env, blank lines and all) but for the
 	// names and the TAG they stamp in; checkout and setup-go by their first line
 	// (TestCIAndReleaseUseOnePinnedGo pins the Go). The job env is not compared:
-	// ARCH is checked above, and BEAM_NO_DISCOVERY comes from ci.yml's top level.
+	// ARCH is checked above, and RIMOKON_NO_DISCOVERY comes from ci.yml's top level.
 	const archiveSetup = "      - uses: ./.github/actions/apt-media-cache\n        id: media-archives\n"
 	const archiveEnv = "        timeout-minutes: 12\n        env:\n          APT_ARCHIVE_CACHE: ${{ steps.media-archives.outputs.path }}\n"
 	uncachedJob := strings.Replace(strings.Replace(job, archiveSetup, "", 1), archiveEnv, "", 1)
@@ -85,7 +85,7 @@ func TestNightlyRunsTheReleaseArm64Contracts(t *testing.T) {
 			t.Errorf("release-arm64's step %d differs from the release's:\n%s\nwant:\n%s", i+1, got[i], want[i])
 		}
 	}
-	for _, command := range []string{"command -v yt-dlp", "go -C core test"} {
+	for _, command := range []string{"command -v yt-dlp", releaseContractRun} {
 		proofStep(t, releaseSteps, command)
 	}
 	ciWorkflowExcludes(t, "release-arm64", job, "continue-on-error", "|| true", "gh release", "upload-artifact")

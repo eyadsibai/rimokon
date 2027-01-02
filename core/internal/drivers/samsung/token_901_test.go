@@ -475,3 +475,25 @@ func (tv *fakeTV) tokensShown() []string {
 	defer tv.mu.Unlock()
 	return slices.Clone(tv.shown)
 }
+
+// A TV on a cable wakes by the cable's MAC address, and the one saved is its Wi-Fi's.
+func TestWhereAWakePacketGoes(t *testing.T) {
+	fresh(t, savedAt("127.0.0.1", tvMAC))
+	tv := newFakeTV(t)
+	at := func(saved string, want ...string) {
+		t.Helper()
+		if got := tv.at("127.0.0.1", saved).wakeAt(); !slices.Equal(got, want) {
+			t.Errorf("saved as %q: %q, want %q", saved, got, want)
+		}
+	}
+	token(t, "12345678")
+	at("")
+	at(tvMAC, tvMAC)
+	took(t, "12345678", tvMAC)
+	took(t, "12345678", cableMAC)
+	at(tvMAC, tvMAC, "020000000033")
+	at("02-00-00-00-00-30", "02-00-00-00-00-30", "020000000033")
+	at("", "020000000030", "020000000033")
+	token(t, "87654321") // paired anew: what took the old one may be another
+	at(tvMAC, tvMAC)
+}

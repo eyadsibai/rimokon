@@ -34,7 +34,7 @@ func sampleProfiles() (Profile, Profiles) {
 func TestWakeOnlyTheSelectedLG(t *testing.T) {
 	tv, profiles := sampleProfiles()
 	argv := []string{"/staged/beam", "on"}
-	env := map[string]string{"BEAM_NO_DISCOVERY": "1"}
+	env := map[string]string{"RIMOKON_NO_DISCOVERY": "1"}
 	calls := 0
 	command, wakeEnv, err := WakeCommand(argv, env, tv, func(beam string, gotEnv map[string]string) (Profiles, error) {
 		calls++
@@ -44,8 +44,8 @@ func TestWakeOnlyTheSelectedLG(t *testing.T) {
 	})
 	check(t, err)
 	same(t, command, []string{"/staged/beam", "-t", "living", "on"})
-	same(t, wakeEnv, map[string]string{"BEAM_NO_DISCOVERY": "0", "LGTV_HOST": tv.Host})
-	same(t, env, map[string]string{"BEAM_NO_DISCOVERY": "1"})
+	same(t, wakeEnv, map[string]string{"RIMOKON_NO_DISCOVERY": "0", "RIMOKON_LG_HOST": tv.Host})
+	same(t, env, map[string]string{"RIMOKON_NO_DISCOVERY": "1"})
 	same(t, calls, 1)
 }
 
@@ -54,7 +54,7 @@ func TestWakeRefusesOtherCommandsOrTargets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tv, profiles := sampleProfiles()
 			argv := []string{"/staged/beam", "on"}
-			env := map[string]string{"BEAM_NO_DISCOVERY": "1"}
+			env := map[string]string{"RIMOKON_NO_DISCOVERY": "1"}
 			switch name {
 			case "command":
 				argv[1] = "discover"
@@ -79,7 +79,7 @@ func TestWakeRefusesOtherCommandsOrTargets(t *testing.T) {
 			case "zero MAC":
 				tv.MAC = "00:00:00:00:00:00"
 			case "unguarded":
-				env["BEAM_NO_DISCOVERY"] = "0"
+				env["RIMOKON_NO_DISCOVERY"] = "0"
 			}
 			command, wakeEnv, err := WakeCommand(argv, env, tv, func(string, map[string]string) (Profiles, error) { return profiles, nil })
 			if err == nil || command != nil || wakeEnv != nil {
@@ -139,28 +139,6 @@ func TestRealConfigCopiesOnlyTheSelectedProfileAndNonemptyKey(t *testing.T) {
 	same(t, stat.Mode().Perm(), os.FileMode(0o600))
 }
 
-func TestProfileCopyRefusesLegacyOnlyConfig(t *testing.T) {
-	root := t.TempDir()
-	legacy := filepath.Join(root, "config")
-	original := []byte("BEAM_TV_living='lg 192.0.2.20'\n")
-	check(t, os.WriteFile(legacy, original, 0o600))
-	active := filepath.Join(root, "config.toml")
-	_, err := ReadProfileFiles(root, active, "", func(string) error { return nil },
-		func(string) (Profiles, error) {
-			t.Error("the profile reader was called for an old-only source")
-			return Profiles{}, nil
-		})
-	if err == nil || !strings.Contains(err.Error(), "rimokon settings migrate (or: rimokon settings migrate --print)") {
-		t.Fatalf("want the migration instructions: %v", err)
-	}
-	got, err := os.ReadFile(legacy)
-	check(t, err)
-	same(t, got, original)
-	if _, err := os.Stat(active); !os.IsNotExist(err) {
-		t.Errorf("converter was entered implicitly: %v", err)
-	}
-}
-
 func TestProfileCopyRefusesDanglingConfigLink(t *testing.T) {
 	root := t.TempDir()
 	active := filepath.Join(root, "config.toml")
@@ -191,10 +169,10 @@ func TestProfileCopyIsPrivateAndRegisteredBeforeRead(t *testing.T) {
 		return nil
 	}, func(scratch string) (Profiles, error) {
 		same(t, registered, []string{scratch})
-		if _, err := os.Lstat(filepath.Join(scratch, "config", "beam", "config")); !os.IsNotExist(err) {
+		if _, err := os.Lstat(filepath.Join(scratch, "config", "rimokon", "config")); !os.IsNotExist(err) {
 			t.Fatalf("old backup was copied into the scratch profile: %v", err)
 		}
-		for _, file := range []struct{ original, copied string }{{config, "config/beam/config.toml"}, {learned, "state/beam/learned"}} {
+		for _, file := range []struct{ original, copied string }{{config, "config/rimokon/config.toml"}, {learned, "state/rimokon/learned"}} {
 			dst := filepath.Join(scratch, file.copied)
 			original, err := os.ReadFile(file.original)
 			check(t, err)

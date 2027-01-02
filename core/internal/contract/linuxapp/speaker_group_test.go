@@ -82,7 +82,7 @@ func TestRemoteGroupsSpeakers(t *testing.T) {
 			return slices.Equal(got, want)
 		})
 	}
-	const ask = "beam -s =kitchen speaker group --json"
+	const ask = "rimokon -s =kitchen speaker group --json"
 
 	// Where the kind has no groups, or there's no other speaker to play along
 	says(nil, true)
@@ -121,7 +121,7 @@ func TestRemoteGroupsSpeakers(t *testing.T) {
 	if l := shown("both along", []string{"den", "guest room"}, takeOut); slices.ContainsFunc(l.Texts, func(w string) bool { return strings.HasPrefix(w, "Also playing") }) {
 		t.Errorf("nobody else plays along, and it says %q", l.Texts)
 	}
-	since(mark, "beam -s =guest_room speaker join =kitchen", ask)
+	since(mark, "rimokon -s =guest_room speaker join =kitchen", ask)
 
 	// One leaves, then the speaker itself
 	put("group-after.json", denAlong)
@@ -131,16 +131,16 @@ func TestRemoteGroupsSpeakers(t *testing.T) {
 	put("group-after.json", nobody)
 	s.one("testPress", "remote", takeOut)
 	shown("nobody along", nil, "den", "guest room")
-	since(mark, "beam -s =guest_room speaker leave", ask, "beam -s =kitchen speaker leave", ask)
+	since(mark, "rimokon -s =guest_room speaker leave", ask, "rimokon -s =kitchen speaker leave", ask)
 
 	// A change that fails has its own words shown, and the speakers are asked what came of it
 	put("refuse-change", "")
 	put("group-kitchen.json", denAlong)
 	mark = len(s.calls())
 	s.one("testPress", "remote", "den")
-	s.sees("remote", "the refusal", func(l looked) bool { return l.text("beam: den said yes, and it still isn't done") })
+	s.sees("remote", "the refusal", func(l looked) bool { return l.text("rimokon: den said yes, and it still isn't done") })
 	shown("what came of it", []string{"den"}, "guest room", takeOut)
-	since(mark, "beam -s =den speaker join =kitchen", ask)
+	since(mark, "rimokon -s =den speaker join =kitchen", ask)
 	s.remove("refuse-change")
 
 	// Pressed again the list goes, and a late answer doesn't bring it back; nor does one for a speaker that
@@ -167,7 +167,7 @@ func TestRemoteGroupsSpeakers(t *testing.T) {
 	shown("no list", nil)
 	put("refuse-group", "")
 	s.one("testPress", "remote", "Group")
-	s.sees("remote", "its own words", func(l looked) bool { return l.text("beam: kitchen didn't say who plays along") })
+	s.sees("remote", "its own words", func(l looked) bool { return l.text("rimokon: kitchen didn't say who plays along") })
 	shown("no list", nil)
 	s.nothingForATV()
 	s.quit()
@@ -207,7 +207,7 @@ func TestRemoteGroupGoesWithTheSpeaker(t *testing.T) {
 	if l := s.sees("remote", "the office's group", func(l looked) bool { return slices.Contains(l.Chosen, "study") }); slices.Contains(l.Buttons, "den") {
 		t.Errorf("the kitchen's late answer is there: %q", l.Buttons)
 	}
-	requireCalls(t, s.smoke, "beam -s =office speaker group --json")
+	requireCalls(t, s.smoke, "rimokon -s =office speaker group --json")
 	s.quit()
 }
 
@@ -225,8 +225,8 @@ func TestRemoteGroupsRealSpeakers(t *testing.T) {
 	table := func(name, pid string) string {
 		return fmt.Sprintf("[speaker.%s]\nkind = 'heos'\nhost = '127.0.0.1'\nport = %d\npid = '%s'\n", name, sim.Port(), pid)
 	}
-	s.write("config/beam/config.toml", table("den", "-1234")+table("kitchen", "77"), 0600)
-	s.realBeam()
+	s.write("config/rimokon/config.toml", table("den", "-1234")+table("kitchen", "77"), 0600)
+	s.realRimokon()
 	s.start("remote", "BEAM_TV=")
 	s.sees("remote", "the Group button", func(l looked) bool { return slices.Contains(l.Buttons, "Group") })
 	s.one("testPress", "remote", "Group")
@@ -273,8 +273,7 @@ func TestTheGroupIsTheSameInTheBar(t *testing.T) {
 		if asks == "" || process == "" {
 			t.Fatal("no group in the Service")
 		}
-		// Whatever either calls the program
-		return strings.ReplaceAll(asks+all.String()+process, `["beam", `, `["rimokon", `)
+		return asks + all.String() + process
 	}
 	app, bar := parts(readSource(t, "apps", "linux", "Service.qml")), parts(barService(t))
 	if app != bar {

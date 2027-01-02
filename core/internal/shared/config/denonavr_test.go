@@ -24,7 +24,7 @@ func TestReceiverRelinkDisablesPowerOptIn(t *testing.T) {
 
 func TestReceiverNewAddressDisablesPowerOptIn(t *testing.T) {
 	tomlHome(t)
-	write(t, LearnedFile(), "BEAM_TV_desk='lg 127.0.0.9 speaker=avr speaker_power=1 speaker_input=TV'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_desk='lg 127.0.0.9 speaker=avr speaker_power=1 speaker_input=TV'\n")
 	write(t, ConfigFile(), "[tv.desk]\nkind = 'lg'\nhost = '127.0.0.9'\nspeaker = 'avr'\n[speaker.avr]\nkind = 'denon-avr'\nhost = '127.0.0.10'\n")
 	if err := testSetup.AddTV("desk", "lg", "127.0.0.11"); err != nil {
 		t.Fatal(err)
@@ -44,7 +44,7 @@ func TestReceiverManagedOptInCannotMoveToNewTV(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write this file")
 	}
-	write(t, LearnedFile(), "BEAM_TV_desk='lg 127.0.0.9 speaker=avr'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_desk='lg 127.0.0.9 speaker=avr'\n")
 	managed := filepath.Join(t.TempDir(), "managed.toml")
 	write(t, managed, "[tv.desk]\nkind = 'lg'\nspeaker_power = true\nspeaker_input = 'TV'\n[speaker.avr]\nkind = 'denon-avr'\nhost = '127.0.0.10'\n")
 	if err := os.Chmod(managed, 0o400); err != nil {

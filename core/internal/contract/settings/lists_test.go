@@ -91,7 +91,7 @@ func TestLists_AConfigThatIsntTextIsSaid(t *testing.T) {
 func TestLists_WhatWasLearnedIsUnderTheConfig(t *testing.T) {
 	h := newHome(t)
 	h.write("[tv.living]\nkind = 'lg'\nhost = '127.0.0.20'\n",
-		ptr(`BEAM_TV_living="lg 127.0.0.77 mac=aa:bb:cc:dd:ee:ff"`+"\n"+`BEAM_TV_den="dlna 127.0.0.50"`+"\nBEAM_TV=den\n"))
+		ptr(`RIMOKON_TV_living="lg 127.0.0.77 mac=aa:bb:cc:dd:ee:ff"`+"\n"+`RIMOKON_TV_den="dlna 127.0.0.50"`+"\nRIMOKON_TV=den\n"))
 	h.Beam("tvs").Want(0, "  living         lg         127.0.0.20       mac=aa:bb:cc:dd:ee:ff\n"+
 		"* den            dlna       127.0.0.50\n", "")
 }

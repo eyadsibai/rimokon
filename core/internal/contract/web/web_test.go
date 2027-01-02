@@ -195,7 +195,7 @@ type remote struct {
 func newRemote(t *testing.T) *remote {
 	t.Helper()
 	h := contract.New(t).With("BEAM_DEBUG=1")
-	h.ForbidTools("adb", "avahi-resolve", "cast", "cec-client", "dlna", "sonos", "soco", "tv-screen", "uv")
+	h.ForbidTools("adb", "avahi-resolve", "cast", "cec-client", "sonos", "soco", "uv")
 	h.File("config/beam/config.toml", config, 0o600)
 	must(t, os.MkdirAll(h.Path("stand-in"), 0o700))
 	transport := &http.Transport{DisableKeepAlives: true}
@@ -281,13 +281,10 @@ func (w *remote) standIn() {
 	must(w.t, os.Rename(w.Path("install/bin/.beam-web"), w.Path(launcher)))
 }
 
-// ownPrograms has the home's cast and tv-screen be Rimokon again, which newRemote forbids.
+// ownPrograms has the home's cast be Rimokon again, which newRemote forbids.
 func (w *remote) ownPrograms() {
 	w.t.Helper()
-	for _, name := range []string{"cast", "tv-screen"} {
-		must(w.t, os.Remove(w.Path("bin", name)))
-		must(w.t, os.Symlink(w.Path("install/bin", name), w.Path("bin", name)))
-	}
+	must(w.t, os.Remove(w.Path("bin/cast")))
 }
 
 func (w *remote) restore() {
@@ -550,7 +547,7 @@ func (w *remote) cookie() headers {
 }
 
 func (w *remote) extensionHeaders() headers {
-	return plus(jsonHeader, headers{"Origin": extension, "X-Beam-Token": w.token})
+	return plus(jsonHeader, headers{"Origin": extension, "X-Rimokon-Token": w.token})
 }
 
 func (w *remote) api(action string, body object) object {

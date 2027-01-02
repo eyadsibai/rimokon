@@ -153,15 +153,15 @@ func (c *command) show(ctx context.Context, args []string) int {
 }
 
 // openBound opens the app or the saved show of a reviewed plan on exactly this saved TV, as its button does.
-// Nobody is at a terminal: it says nothing, and the TV never asks whether to let Rimokon in. settings has the
-// apps' startup volumes (nil: none is set).
-func openBound(ctx context.Context, settings, tv *config.Dict, a schedule.Action) error {
+// Nobody is at a terminal: it says nothing, but to warn that a startup volume couldn't be set, and the TV never
+// asks whether to let Rimokon in. settings has the apps' startup volumes (nil: none is set).
+func openBound(ctx context.Context, settings, tv *config.Dict, a schedule.Action, warn io.Writer) error {
 	cfg := tvConfig(tv.Value("name"), tv)
 	drv, err := boundTV(cfg)
 	if err != nil {
 		return err
 	}
-	c := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	c := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard, warn: warn, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
 	ctx = pair.ByItself(ctx)
 	code := 0
 	if a.Command == "show" {

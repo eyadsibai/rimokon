@@ -41,7 +41,8 @@ import (
 func init() {
 	device.Register("samsung", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true, Ports: []int{8002, 8001}, InfoPort: 8001,
 		Name: "Samsung", SetupWords: "Samsung: full control", Key: tokenKey,
-		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, OpensLinks: true, QuickPipe: true, YouTube: true, InputNumbers: true})
+		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, OpensLinks: true, QuickPipe: true, YouTube: true, InputNumbers: true,
+		TellsPlay: "in YouTube, and not in its other apps, which are left alone"})
 }
 
 // appID is an app's ID on Tizen: a number, or the package's and the app's names.
@@ -139,7 +140,7 @@ func (d *Driver) remember(dev *jsonv.Object) {
 		mac = ""
 	}
 	if err := config.LearnTV(d.opened(), d.host, mac); err != nil && !rimokonlog.NotSaved("samsung", err) {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
+		rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
 	}
 }
 
@@ -168,13 +169,13 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if in, ok := d.deviceInfo(ctx, h, 2*time.Second); ok && in.dev.Get("PowerState") == "on" && !d.anotherAt(h, in) {
 		return "already on", nil
 	}
-	if err := d.sendWake(h); err != nil {
+	if err := d.sendWake(ctx, h); err != nil {
 		return "", err
 	}
 	return wakeNote, nil
 }
 
-func (d *Driver) sendWake(h string) error {
+func (d *Driver) sendWake(ctx context.Context, h string) error {
 	if d.elsewhere() {
 		return device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s isn't on, and Wake-on-LAN needs its MAC "+
 			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)", h))
@@ -182,11 +183,14 @@ func (d *Driver) sendWake(h string) error {
 	if route.Remote(h) {
 		return route.ErrWake
 	}
-	if d.mac == "" {
+	macs := d.wakeAt()
+	if len(macs) == 0 {
 		return device.Errorf(device.ErrCantDo, "no MAC address saved yet; run rimokon status once while the TV is on")
 	}
-	if err := wol.Send(d.mac, h); err != nil {
-		return device.Wrap(device.ErrCantDo, err.Error(), err)
+	for _, mac := range macs {
+		if err := wol.Send(ctx, mac, h); err != nil {
+			return device.Wrap(device.ErrCantDo, err.Error(), err)
+		}
 	}
 	return nil
 }

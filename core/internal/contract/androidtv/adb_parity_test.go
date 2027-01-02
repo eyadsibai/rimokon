@@ -84,7 +84,7 @@ func adbCases() map[string]adbCase {
 			[][]string{shell("cmd package query-activities --components -a x"),
 				shell("cat /proc/uptime; dumpsys media_session"), {"mdns", "services"}}},
 		"too few words": {map[string]string{"devstate": "device"}, nil,
-			[][]string{{}, {"-s"}, {"-s", tv}, {"-s", tv, "shell"}, {"connect"}, {"pair", tv}, {"mdns"}}},
+			[][]string{{}, {"-s"}, {"-s", tv}, {"-s", tv, "shell"}, {"connect"}, {"pair"}, {"mdns"}}},
 		"too few words, no device": {nil, nil, [][]string{{"-s"}}},
 		"too few words, offline":   {map[string]string{"devstate": "offline"}, nil, [][]string{{"-s"}}},
 		"words of every kind": {map[string]string{"devstate": "device"}, []string{"ADB_MDNS=1"},
@@ -145,6 +145,17 @@ func TestADB_FrozenStubContract(t *testing.T) {
 			}
 		})
 	}
+}
+
+// adb asks for the pairing code that it isn't given as an argument, and reads it from its stdin. The question has no line of
+// its own, and the answer follows it (platform-tools' client/commandline.cpp, and adb 37 in a run of its own).
+func TestADB_TheStubAsksForThePairingCode(t *testing.T) {
+	h := newTV(t)
+	tv := h.host + ":37099"
+	const asks = "Enter pairing code: "
+	h.input("123456\n").Run("adb", "pair", tv).Want(0, asks+"Successfully paired to "+tv+" [guid=adb-ABC]\n", "")
+	h.input("654321\n").Run("adb", "pair", tv).Want(0, asks+"Failed: Wrong password or connection was dropped.\n", "")
+	h.Run("adb", "pair", tv).Want(1, asks, "adb: No pairing code provided\n")
 }
 
 type adbRun struct {

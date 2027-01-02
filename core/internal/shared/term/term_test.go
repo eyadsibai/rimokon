@@ -81,3 +81,24 @@ func TestInterruptible(t *testing.T) {
 		t.Error("nil reader")
 	}
 }
+
+func TestReadLineLeavesTheNextAnswer(t *testing.T) {
+	in, out, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	if _, err := io.WriteString(out, " a \r\nb"); err != nil {
+		t.Fatal(err)
+	}
+	out.Close()
+	for _, want := range []struct {
+		line string
+		err  error
+	}{{" a \r", nil}, {"b", io.EOF}, {"", io.EOF}} {
+		line, err := ReadLine(t.Context(), in)
+		if line != want.line || err != want.err {
+			t.Fatalf("got %q, %v, want %q, %v", line, err, want.line, want.err)
+		}
+	}
+}

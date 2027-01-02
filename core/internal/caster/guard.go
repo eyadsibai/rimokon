@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -179,7 +180,7 @@ func errProxyOnly(host string, madeUp bool) *Error {
 	if madeUp {
 		why = "Rimokon got a made-up address for " + host + ": your proxy app answers made-up addresses, and finds the real one itself, so Rimokon can't tell where it would take it. "
 	}
-	return &Error{why + "If your proxy looks names up itself (a proxy app, a company's proxy, or split DNS), set proxy_dns = true in [cast] in Rimokon's config.toml, then run: cast quit",
+	return &Error{why + "If your proxy looks names up itself (a proxy app, a company's proxy, or split DNS), set proxy_dns = true in [cast] in Rimokon's config.toml, then run: rimokon cast quit",
 		"a proxied cast's name has no address but the proxy's"}
 }
 
@@ -202,7 +203,7 @@ func asASCII(name string) string {
 	if ascii, ok := netdial.ASCII(name); ok {
 		name = ascii
 	}
-	return asciiLower(name)
+	return textfmt.ASCIILower(name)
 }
 
 // mayBe says whether an address may be the page's own server at home by another name, or by its
@@ -414,7 +415,7 @@ func (p *Page) whyKept(asked *url.URL, to netip.AddrPort) *Error {
 			"a DNS blocker may be blocking the link's video"}
 	case isMadeUp(ip):
 		return &Error{"the link's video leads to " + ip.String() + ". VPN and proxy apps make up such addresses for every site, those at home too, " +
-			"so Rimokon can't tell where it goes. Turn off the app's fake IP setting, or set the app as http_proxy and https_proxy, then run: cast quit",
+			"so Rimokon can't tell where it goes. Turn off the app's fake IP setting, or set the app as http_proxy and https_proxy, then run: rimokon cast quit",
 			"the link's video leads to an address that a VPN or proxy app made up"}
 	case p != nil && p.missed && p.owns(asked):
 		return &Error{"the link's server, " + ip.String() + ", didn't answer when Rimokon first tried it, so Rimokon couldn't tell that it's the link's own; try again",
@@ -441,7 +442,7 @@ func (p *Page) whyKept(asked *url.URL, to netip.AddrPort) *Error {
 func errProxyDNS(host string) *Error {
 	return &Error{"the DNS lookup for " + host + " failed, so Rimokon can't tell where the proxy would take it. " +
 		"Check your local DNS. If your proxy looks names up itself (a proxy app, a company's proxy, or split DNS), " +
-		"set proxy_dns = true in [cast] in Rimokon's config.toml, then run: cast quit. If the host is reachable directly, you can add it to NO_PROXY",
+		"set proxy_dns = true in [cast] in Rimokon's config.toml, then run: rimokon cast quit. If the host is reachable directly, you can add it to NO_PROXY",
 		"a DNS lookup failed while checking a proxied cast"}
 }
 

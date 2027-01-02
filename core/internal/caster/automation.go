@@ -24,7 +24,10 @@ type Playback struct {
 	handle             string
 }
 
-var noPlayback = errors.New("cast changed or unavailable")
+var (
+	noPlayback = errors.New("cast changed or unavailable")
+	noService  = errors.New(noPlayback.Error()) // nobody is there to ask: nothing is cast
+)
 
 func WatchCast(ctx context.Context, tv, host string) (Playback, bool) {
 	if tv == "" || host == "" {
@@ -46,17 +49,24 @@ func (p Playback) Control(ctx context.Context, action string) error {
 }
 
 func localControl(ctx context.Context, cmd string, opts *py.Object) (*py.Object, error) {
+	return controlWithin(ctx, cmd, opts, time.Second, time.Second)
+}
+
+// controlWithin has the service begin with it in the first of these times or not at all, and waits the second
+// for its answer.
+func controlWithin(ctx context.Context, cmd string, opts *py.Object, begin, wait time.Duration) (*py.Object, error) {
 	dir, err := runtime.Find("cast")
 	if err != nil || dir == "" || ctx.Err() != nil { // "" is no folder yet, and not this one
-		return nil, noPlayback
+		return nil, noService
 	}
-	deadline := time.Now().Add(time.Second)
+	now := time.Now()
+	deadline := now.Add(wait)
 	if end, ok := ctx.Deadline(); ok && end.Before(deadline) {
 		deadline = end
 	}
 	c, err := (&net.Dialer{Deadline: deadline}).DialContext(ctx, "unix", socketIn(dir))
 	if err != nil {
-		return nil, noPlayback
+		return nil, noService
 	}
 	defer c.Close()
 	stop := context.AfterFunc(ctx, func() { c.Close() })
@@ -64,7 +74,11 @@ func localControl(ctx context.Context, cmd string, opts *py.Object) (*py.Object,
 	if err := c.SetDeadline(deadline); err != nil {
 		return nil, noPlayback
 	}
-	opts.Set("expires", int(deadline.UnixMilli()))
+	latest := now.Add(begin)
+	if deadline.Before(latest) {
+		latest = deadline
+	}
+	opts.Set("expires", int(latest.UnixMilli()))
 	reply, err := ask(c.(*net.UnixConn), request(cmd, nil, opts))
 	if err != nil || reply == nil || reply.Get("ok") != true {
 		return nil, noPlayback
@@ -72,25 +86,42 @@ func localControl(ctx context.Context, cmd string, opts *py.Object) (*py.Object,
 	return reply, nil
 }
 
+// underway says whether something plays or is paused now, which a handle stands for: on one TV, or on a group.
+func underway(st *status) bool {
+	return st != nil && (st.doing() == "playing" || st.doing() == "paused") && !py.Truthy(st.State.Get("waiting"))
+}
+
+// controllable is what's underway on one TV that is known: automation controls nothing else.
 func controllable(st *status) bool {
-	return st != nil && (st.doing() == "playing" || st.doing() == "paused") && st.Host != "" && st.TV != "" && !py.Truthy(st.State.Get("group")) && !py.Truthy(st.State.Get("waiting"))
+	return underway(st) && st.Host != "" && st.TV != "" && !py.Truthy(st.State.Get("group"))
 }
 
 // Mark a replacement inside the service loop. This includes a new
 // playback attempt of the same file at the same queue index.
 func (s *Service) markPlayback(st *status) {
-	if !controllable(st) {
+	if !underway(st) {
 		return
 	}
-	old := s.last.Load()
-	if controllable(old) && old.TV == st.TV && old.Host == st.Host && old.attempt == st.attempt && number(old.State.Get("index")) == number(st.State.Get("index")) && text(old.State.Get("src")) == text(st.State.Get("src")) {
+	if old := s.last.Load(); underway(old) && samePlayback(old, st) {
 		st.handle = old.handle
 	} else {
 		st.handle = rand.Text()
 	}
 }
 
+// samePlayback says whether two looks saw the same one: one try of one video, on one TV or on one group.
+func samePlayback(a, b *status) bool {
+	if a.group != nil || b.group != nil {
+		return a.group == b.group
+	}
+	return a.TV == b.TV && a.Host == b.Host && a.attempt == b.attempt && number(a.State.Get("index")) == number(b.State.Get("index")) &&
+		text(a.State.Get("src")) == text(b.State.Get("src"))
+}
+
 func playbackSummary(st *status, opts *py.Object) *py.Object {
+	if opts != nil && opts.Get(whatever) == true {
+		return castSummary(st)
+	}
 	out := py.NewObject()
 	if opts == nil || !controllable(st) || opts.Get("tv") != st.TV || opts.Get("host") != st.Host {
 		return out.Set("ok", false)
@@ -109,7 +140,13 @@ func (s *Service) controlObserved(opts *py.Object) error {
 	st := s.last.Load()
 	verb := text(opts.Get("verb"))
 	until := number(opts.Get("expires"))
-	if !controllable(st) || s.film != nil || st.handle == "" || text(opts.Get("handle")) != st.handle || !permittedPlayerAction(verb, st.doing()) || until <= float64(time.Now().UnixMilli()) {
+	may, handle := controllable(st), st.handle
+	if opts.Get(whatever) == true {
+		may, handle = underway(st), callsHandle(st)
+	} else {
+		s.told++
+	}
+	if !may || s.film != nil || st.handle == "" || text(opts.Get("handle")) != handle || !permittedPlayerAction(verb, st.doing()) || until <= float64(time.Now().UnixMilli()) {
 		return refusal(noPlayback.Error())
 	}
 	return s.do(verb, nil, py.NewObject())

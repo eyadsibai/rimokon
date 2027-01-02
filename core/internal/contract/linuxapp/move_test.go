@@ -63,7 +63,7 @@ func TestRemoteMovesToAnotherTV(t *testing.T) {
 			t.Errorf("%s: the keys moved from\n%v to\n%v", what, before.Keys, now.Keys)
 		}
 	}
-	requireCalls(t, s.smoke, "beam -t =living_room move =guest_room")
+	requireCalls(t, s.smoke, "rimokon -t =living_room move =guest_room")
 	if err := os.Remove(filepath.Join(s.home, "hold-move")); err != nil {
 		t.Fatal(err)
 	}

@@ -13,7 +13,7 @@ import (
 
 // pastedFrom are the documents people paste from. Those about the project's past and plans aren't.
 var (
-	pastedFrom = regexp.MustCompile(`^(README\.md$|docs/|extension/|skills/)`)
+	pastedFrom = regexp.MustCompile(`^(README\.md$|docs/|extension/|skills/|packaging/omarchy-plugin/)`)
 	notPasted  = regexp.MustCompile(`^docs/(design|release-notes)/|^docs/(design|dependency-audit|go-redesign)\.md$`)
 )
 

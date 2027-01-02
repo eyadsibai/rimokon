@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // yt-dlp serializes the cookies for a selected format as consecutive
@@ -65,8 +66,8 @@ func cookieFields(raw string) []string {
 }
 
 func cookieDomain(domain, host string) bool {
-	domain = asciiLower(strings.TrimPrefix(domain, "."))
-	host = asciiLower(host)
+	domain = textfmt.ASCIILower(strings.TrimPrefix(domain, "."))
+	host = textfmt.ASCIILower(host)
 	if domain == "" {
 		return false
 	}
@@ -196,7 +197,7 @@ func linkCookies(raw any, media string) extractedCookies {
 			continue
 		}
 		name, value, hasValue := strings.Cut(field, "=")
-		name = asciiLower(strings.TrimSpace(name))
+		name = textfmt.ASCIILower(strings.TrimSpace(name))
 		if !cookieAttribute(name) {
 			if !hasValue {
 				// A bare token cannot start a new cookie. Treat an

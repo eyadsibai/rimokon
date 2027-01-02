@@ -27,7 +27,7 @@ func TestStatusSaysWhatIsCast(t *testing.T) {
 	if now := cast(); now != nil || len(f.services()) != 0 {
 		t.Fatalf("with nothing cast: %v, services %v", now, f.services())
 	}
-	f.play(f.video("Holiday.mp4", nil, nil), f.video("Garden.mp4", nil, nil))
+	f.play(f.video("Holiday.mp4", nil, nil), f.video("Garden.mp4", nil, nil), f.video("1.mp3", nil, song("mp3", "mp3", itsTags)))
 	if now := cast("--remote-controls"); now != nil {
 		t.Errorf("for a remote's window: %v", now)
 	}
@@ -36,7 +36,7 @@ func TestStatusSaysWhatIsCast(t *testing.T) {
 		t.Errorf("position %v", now["position"])
 	}
 	delete(now, "position")
-	if want := (object{"state": "playing", "title": "Holiday.mp4", "tv": "living", "duration": now["duration"], "index": 0.0, "count": 2.0, "live": false}); !jsonEqual(now, want) || num(now["duration"]) <= 0 {
+	if want := (object{"state": "playing", "title": "Holiday.mp4", "tv": "living", "duration": now["duration"], "index": 0.0, "count": 3.0, "live": false}); !jsonEqual(now, want) || num(now["duration"]) <= 0 {
 		t.Errorf("playing: %v\nwant %v", now, want)
 	}
 	f.ok("pause")
@@ -47,6 +47,11 @@ func TestStatusSaysWhatIsCast(t *testing.T) {
 	f.until(object{"state": "playing", "index": 1})
 	if now := cast(); now["title"] != "Garden.mp4" || num(now["index"]) != 1 {
 		t.Errorf("the next one: %v", now)
+	}
+	f.ok("next")
+	f.until(object{"state": "playing", "index": 2})
+	if now := cast(); now["title"] != itsTags["title"] || now["artist"] != itsTags["artist"] {
+		t.Errorf("a song: %v", now)
 	}
 	f.ok("stop")
 	if now := cast(); now != nil {

@@ -16,8 +16,8 @@ import (
 // A secret is looked for in what the log says, not in its times and process ids: the PIN
 // (7294) was "found" in a line from process 57294.
 func TestTheLogsWords_APidOrTimeThatHoldsThePIN(t *testing.T) {
-	log := "2026-12-15T11:22:12.510+0000 beam INFO [5" + pin + "] screen pair: exit 0 in 6.54s\n" +
-		"2026-12-15T" + pin[:2] + ":" + pin[2:] + ":00.000+0000 beam INFO [1] screen pair: started\n"
+	log := "2026-12-15T11:22:12.510+0000 rimokon INFO [5" + pin + "] screen pair: exit 0 in 6.54s\n" +
+		"2026-12-15T" + pin[:2] + ":" + pin[2:] + ":00.000+0000 rimokon INFO [1] screen pair: started\n"
 	if strings.Contains(said(log), pin) {
 		t.Errorf("found in %q", said(log))
 	}
@@ -142,7 +142,7 @@ func TestChecks_TheRenewalTimer(t *testing.T) {
 	h.timer("is-enabled", "not-found\n", "", 4)
 	r := h.Beam("screen", "setup")
 	for _, part := range []string{"  ! renewal timer: " + timer + " isn't installed, " + goneAfter + "  → mkdir -p " +
-		"~/.config/systemd/user && cp ", "examples/systemd/lgtv-devmode-renew.* ~/.config/systemd/user/ && systemctl " +
+		"~/.config/systemd/user && cp ", "examples/systemd/rimokon-devmode-renew.* ~/.config/systemd/user/ && systemctl " +
 		"--user daemon-reload && " + enable + "\n"} {
 		if !strings.Contains(r.Out, part) {
 			t.Errorf("no %q in %q", part, r.Out)

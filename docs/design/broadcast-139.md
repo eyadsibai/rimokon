@@ -1,6 +1,6 @@
 # Broadcast to TVs and speakers (#139)
 
-**Proposed, not approved**
+**Built in part.** One video plays on several TVs: [the guide](../using-beam.md#one-video-on-several-tvs) says how. For sound on several speakers, it was decided on 2 January 2027 to begin with Sonos rooms: Rimokon groups the rooms that are named, plays, and puts the old groups back. Not for now: playing on HEOS or MusicCast speakers or on Google's speaker groups, speakers of different makes together, TVs and speakers together, `--sync`, OwnTone, and folders or films from a library on several TVs. What follows is the plan as it was written in December 2026.
 
 Inventory of main at `274a6148`. No product changes with this document.
 

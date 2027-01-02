@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The rest of beam web's way in is in core/internal/contract/web.
@@ -16,11 +17,14 @@ func TestParseWeb(t *testing.T) {
 		err  string
 	}{
 		{"", webOptions{}, ""},
-		{"--host ::1 --port=80 --new-token", webOptions{host: "::1", port: 80, newToken: true}, ""},
+		{"--host ::1 --port=80 --new-token --simple", webOptions{host: "::1", port: 80, newToken: true, simple: true}, ""},
 		{"--port 99999 --help", webOptions{port: 99999}, "argument --port: must be 1 to 65535, not 99999"},
 		{"--port 0", webOptions{}, "argument --port: must be 1 to 65535, not 0"},
 		{"--new-token -h nonsense", webOptions{help: true}, ""},
 		{"--new-token=1", webOptions{}, "unrecognized arguments: --new-token=1"},
+		{"--simple=1", webOptions{}, "unrecognized arguments: --simple=1"},
+		{"--guest --tv living --expires 3h --max-vol 40 --simple", webOptions{simple: true, guest: guestOptions{do: "create", tv: "living", lasts: 3 * time.Hour, most: 40, limited: true}}, ""},
+		{"--simple --guest-revoke x", webOptions{}, "--simple is for a link that's made: add it to --guest, or to rimokon web itself"},
 		{"--host --port 80", webOptions{}, "argument --host: expected one argument"},
 		{"--nope x", webOptions{}, "unrecognized arguments: --nope x"},
 	} {
@@ -44,9 +48,12 @@ func TestWebLink(t *testing.T) {
 		"0.0.0.0": "http://" + lan + ":8770/?t=k", "::": "http://" + lan + ":8770/?t=k",
 		"192.0.2.7": "http://192.0.2.7:8770/?t=k", "2001:db8::5": "http://[2001:db8::5]:8770/?t=k",
 	} {
-		if got := webLink(host, 8770, "k"); got != want {
+		if got := webLink(host, 8770, "/", "k"); got != want {
 			t.Errorf("webLink(%s) = %s, want %s", host, got, want)
 		}
+	}
+	if got := webLink("192.0.2.7", 8770, "/guest/simple", "k"); got != "http://192.0.2.7:8770/guest/simple?t=k" {
+		t.Errorf("a guest's link to the simple layout is %s", got)
 	}
 }
 

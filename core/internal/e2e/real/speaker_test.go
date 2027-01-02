@@ -280,14 +280,14 @@ func TestDirectedSpeakerFailureRestoresAndRefusesChangedTarget(t *testing.T) {
 		}
 		// A selector override must not turn an authorized TV restoration
 		// volume into an unauthorized speaker volume.
-		if _, err := r.beamResult(ctx, 30*time.Second, map[string]string{"BEAM_SPEAKER": "den"},
+		if _, err := r.beamResult(ctx, 30*time.Second, map[string]string{"RIMOKON_SPEAKER": "den"},
 			"vol", strconv.Itoa(*r.savedTV.Volume)); err == nil {
 			return errors.New("unlinked speaker override bypassed the speaker volume bound")
 		}
 		if err := r.setSpeakerLink("den"); err != nil {
 			return err
 		}
-		path := filepath.Join(r.root, "config", "beam", "config.toml")
+		path := filepath.Join(r.root, "config", "rimokon", "config.toml")
 		text := testProfile("living", f.tv.Host(), lg.DefaultMAC, "den") + testSonos("den", f.otherSonos.Host())
 		if err := config.WritePrivate(path, []byte(text)); err != nil {
 			return err

@@ -145,7 +145,7 @@ func TestSound_WhileOffItsForTheNextOn(t *testing.T) {
 	h.Screen("off").Want(0, off, "")
 	status(t, h, "screen:  off", offStatus) // only that one
 	h.Screen("audio", "local").Want(0, "audio routed to local speakers\n", "")
-	h.Screen("audio", "tv").Want(0, "audio default set to TV for next 'tv-screen on'\n", "")
+	h.Screen("audio", "tv").Want(0, "audio default set to TV, for the next rimokon screen on\n", "")
 	h.With("TV_SCREEN_AUDIO=local").Screen("on").Want(0, extended, "")
 	h.Screen("off").Want(0, off, "")
 	h.Screen("audio", "local").Want(0, "audio routed to local speakers\n", "")
@@ -213,7 +213,7 @@ func TestSound_NoSinkAtAll(t *testing.T) {
 	h.Screen("on").Want(0, extended, "")
 	h.Screen("audio", "tv").Want(0, "audio set to TV (switches once Moonlight connects)\n", "")
 	h.Screen("off").Want(0, off, "")
-	h.Screen("audio", "tv").Want(0, "audio default set to TV for next 'tv-screen on'\n", "")
+	h.Screen("audio", "tv").Want(0, "audio default set to TV, for the next rimokon screen on\n", "")
 }
 
 func TestSound_WhileOffTheConfigSaysWhere(t *testing.T) {

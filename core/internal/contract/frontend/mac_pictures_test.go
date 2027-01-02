@@ -14,7 +14,7 @@ import (
 // pictures still come out, of an app that's looking for its TV.
 func TestMacPicturesStandIn(t *testing.T) {
 	h := contract.New(t)
-	h.File("bin/stand-in", read(t, "macos", "ci-stub", "beam"), 0o755)
+	h.File("bin/stand-in", read(t, "macos", "ci-stub", "rimokon"), 0o755)
 	r := h.Run("stand-in", "status", "--json", "--target")
 	var status struct {
 		TV struct {
@@ -49,12 +49,16 @@ func TestMacPicturesStandIn(t *testing.T) {
 	if !strings.Contains(r.Out, `"ready":true`) || !strings.Contains(r.Out, `"endpoint":"`+status.TV.Endpoint+`"`) {
 		t.Errorf("the pipe says %q", r.Out)
 	}
+	var videos []struct{ Path, Name, Thumb string }
+	if r = h.Run("stand-in", "cast", "videos"); json.Unmarshal([]byte(r.Out), &videos) != nil || len(videos) != 4 || videos[0].Thumb == "" {
+		t.Errorf("the caster has no videos to show: %q", r.Out)
+	}
 }
 
 // With the file speakers among the pictures it's a home without a TV, whose speaker has a group to show.
 func TestMacPicturesOfSpeakers(t *testing.T) {
 	h := contract.New(t)
-	h.File("bin/stand-in", read(t, "macos", "ci-stub", "beam"), 0o755)
+	h.File("bin/stand-in", read(t, "macos", "ci-stub", "rimokon"), 0o755)
 	h.File("speakers", "", 0o600)
 	h = h.With("SHOTS=" + h.Path())
 	var status struct {

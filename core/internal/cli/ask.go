@@ -41,24 +41,15 @@ func (b *beam) yes(ctx context.Context, question string, def bool) (bool, error)
 // runs (a pairing, sudo) asks its own questions on the same terminal.
 func (b *beam) ask(ctx context.Context, question string) (string, error) {
 	fmt.Fprint(b.stderr, question)
-	in, release := term.Interruptible(os.Stdin)
-	defer context.AfterFunc(ctx, release)()
-	defer release()
-	var line []byte
-	for c := []byte{0}; ; {
-		n, err := in.Read(c)
+	line, err := term.ReadLine(ctx, os.Stdin)
+	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
-		if n == 0 || err != nil {
-			fmt.Fprintln(b.stderr)
-			return "", exitCode(b.die(errNobody.Error()))
-		}
-		if c[0] == '\n' {
-			return strings.Trim(string(line), " \t\r"), nil
-		}
-		line = append(line, c[0])
+		fmt.Fprintln(b.stderr)
+		return "", exitCode(b.die(errNobody.Error()))
 	}
+	return strings.Trim(line, " \t\r"), nil
 }
 
 // choice is which of n the answer picks, from 0; -1 for none.

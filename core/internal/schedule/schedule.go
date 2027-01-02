@@ -191,6 +191,11 @@ const tvOffResult = "TV off"
 // ErrTVOff is a message for a TV that was off, or couldn't be reached: nothing was shown.
 var ErrTVOff = errors.New(tvOffResult)
 
+const discoveryOffResult = "TV not woken: discovery is off"
+
+// ErrDiscoveryOff is an `on` for a TV that needs a wake packet, which the person has held back.
+var ErrDiscoveryOff = errors.New(discoveryOffResult)
+
 // expired reports whether an occurrence already observed by this worker is
 // past its grace period. A backwards wall-clock step cannot expire it.
 func (r Rule) expired(date string, now time.Time) bool {

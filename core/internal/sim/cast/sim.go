@@ -80,6 +80,7 @@ type Sim struct {
 	slowLaunch, slowPause, slowStop                                                       float64 // seconds from taking a LAUNCH, PAUSE or STOP to doing it
 	refuseLoads                                                                           int     // it refuses so many more videos (refuseLoad: every one)
 	standbyAfter                                                                          int     // its TV goes to standby once it has said its status so often (0: never)
+	stuckStandby                                                                          bool    // it says that its TV is in standby, whether it is or not
 	noCEC                                                                                 bool    // its TV says nothing over HDMI-CEC, so it says neither isActiveInput nor isStandBy
 }
 
@@ -266,7 +267,7 @@ func (s *Sim) resetLocked() {
 	s.name, s.model, s.level, s.muted = Name, Model, 0.3, false
 	s.app, s.media, s.lastIdle = nil, nil, nil
 	s.duration, s.speed = 600, 1
-	s.standby, s.inactiveInput = false, false
+	s.standby, s.inactiveInput, s.stuckStandby = false, false, false
 	s.refuse, s.silent, s.noEureka, s.noHTTPS, s.eureka403 = false, false, false, false, false
 	s.refuseLoad, s.refuseVolume, s.noMDX, s.noPong, s.dropAfter = false, false, false, false, 0
 	s.refuseMedia = ""

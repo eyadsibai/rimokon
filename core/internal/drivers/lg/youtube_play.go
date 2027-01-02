@@ -134,7 +134,7 @@ func (w *youtubeWait) tell(ctx context.Context, screen, vid string, start int) (
 	if w.tried.IsZero() {
 		w.tried = time.Now()
 	}
-	q, opening, err := youtube.Bind(ctx, screen, "lgtv", "que,dsdtr,atp", "")
+	q, opening, err := youtube.Bind(ctx, screen, "que,dsdtr,atp", "")
 	switch {
 	case ctx.Err() != nil:
 		return false, ctx.Err()

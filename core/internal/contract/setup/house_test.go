@@ -39,6 +39,22 @@ func TestSetup_AnLGTVIsPaired(t *testing.T) {
 	}
 }
 
+// netCast is an LG of 2013, from before webOS, as the player of a real one describes itself:
+// https://forum.serviio.org/viewtopic.php?f=12&t=13444
+var netCast = upnp("192.0.2.30", renderer, page(describe("[TV][LG]47LA620V-ZA", "LG Electronics.", "LG TV",
+	"<modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", "AVTransport", "RenderingControl")))
+
+// It has nothing to pair with: setup saves it as a TV to cast to.
+func TestSetup_AnLGFromBeforeWebOSIsForCasting(t *testing.T) {
+	h := newHome(t)
+	want(t, h.setup([]contract.Device{netCast}, nil), 0,
+		search+"\n  1) TV [LG]47LA620V-ZA — 192.0.2.30  (casting only)\n\n\n* dlna           dlna       192.0.2.30\n\ndone. Try: rimokon status\n",
+		"setting up TV [LG]47LA620V-ZA (192.0.2.30) as dlna\nTV [LG]47LA620V-ZA can be cast to (rimokon cast <file|url>) but not controlled\n")
+	if got := h.conf(); got != "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.30'\n" {
+		t.Errorf("the config is %q", got)
+	}
+}
+
 func TestSetup_ATVThatRefusesIsForgotten(t *testing.T) {
 	h := newHome(t)
 	before := "default = 'box'\n[tv.den]\nkind = 'dlna'\nhost = '192.0.2.41'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.40'\n"
@@ -339,45 +355,56 @@ func TestSetup_AFirewallThatCantBeChanged(t *testing.T) {
 	}
 }
 
-const pluginRepo = "https://github.com/eyadsibai/omarchy-rimokon-plugin"
+const (
+	pluginRepo = "https://github.com/eyadsibai/omarchy-rimokon-plugin"
+	deskAsk    = "Add all of it? [Y/n, or the ones you want: widget menu] "
+	deskMenu   = ".config/omarchy/extensions/omarchy-menu.jsonc"
+)
 
-func TestSetup_TheBarWidgetIsOffered(t *testing.T) {
+// onOmarchy is a home on an Omarchy desktop whose shell has these plugins; omarchy's other commands do this.
+func (h *home) onOmarchy(plugins, does string) {
+	h.Stub("omarchy", `echo "$*" >> '`+h.Path("omarchy-runs")+"'\n"+`if [ "$1 $2" = "plugin list" ]; then `+plugins+`; else `+does+`; fi`)
+}
+
+// What Rimokon can add to an Omarchy desktop is offered at the end, to somebody who can answer.
+func TestSetup_TheDesktopIsOffered(t *testing.T) {
 	h := newHome(t)
-	h.Stub("omarchy", `echo "$*" >> '`+h.Path("omarchy-runs")+"'\n"+`[ "$1 $2" = "plugin list" ] && echo "[]"`+"\nexit 0")
-	ask := "add Rimokon's widget to the Omarchy bar? (omarchy plugin add " + pluginRepo + " --enable) [Y/n] "
+	h.onOmarchy("echo '[]'", "exit 0")
 	h.setup([]contract.Device{bravia}, nil) // nobody to ask
 	if ran := h.lines("omarchy-runs"); len(ran) > 0 {
 		t.Errorf("with nobody to ask, omarchy ran %q", ran)
 	}
-	h.setup([]contract.Device{bravia}, []contract.Answer{asked(ask, "n")})
-	if ran := h.lines("omarchy-runs"); !slices.Equal(ran, []string{"plugin list --json"}) {
-		t.Errorf("after no, omarchy ran %q", ran)
+	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked(deskAsk, "n")})
+	if ran := h.lines("omarchy-runs"); !slices.Equal(ran, []string{"plugin list --json"}) || h.has(deskMenu) {
+		t.Errorf("after no, omarchy ran %q, and there's a menu: %t", ran, h.has(deskMenu))
 	}
-	h.setup([]contract.Device{bravia}, []contract.Answer{asked(ask, "")})
-	if ran := h.lines("omarchy-runs"); len(ran) < 1 || !slices.Equal(ran[1:], []string{"plugin list --json", "plugin add " + pluginRepo + " --enable"}) {
-		t.Errorf("after Enter, omarchy ran %q", ran)
+	if !strings.Contains(r.Out, "\n\nRimokon can add to this Omarchy desktop:\n  widget   ") || !strings.Contains(r.Out, "runs omarchy plugin add "+pluginRepo+" --enable\n  menu     ") {
+		t.Errorf("the terminal shows %q", r.Out)
+	}
+	h.setup([]contract.Device{bravia}, []contract.Answer{asked(deskAsk, "")})
+	if ran := h.lines("omarchy-runs"); len(ran) < 1 || !slices.Equal(ran[1:], []string{"plugin list --json", "plugin add " + pluginRepo + " --enable"}) || !h.has(deskMenu) {
+		t.Errorf("after Enter, omarchy ran %q, and there's a menu: %t", ran, h.has(deskMenu))
 	}
 }
 
 func TestSetup_ABarWidgetThatsThereButOff(t *testing.T) {
 	h := newHome(t)
-	runs := h.Path("omarchy-runs")
-	h.Stub("omarchy", `echo "$*" >> '`+runs+"'\n"+`[ "$1 $2" = "plugin list" ] || exit 1`+"\n"+
-		`echo '[{"id": "eyad.rimokon", "enabled": false}]'`)
-	ask := "put Rimokon's widget on the Omarchy bar? (omarchy plugin enable eyad.rimokon) [Y/n] "
-	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked(ask, "Y")})
+	h.onOmarchy(`echo '[{"id": "eyad.rimokon", "enabled": false}]'`, "exit 1")
+	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked(deskAsk, "widget")})
 	ended(t, r)
-	if ran := h.lines("omarchy-runs"); !slices.Equal(ran, []string{"plugin list --json", "plugin enable eyad.rimokon"}) {
-		t.Errorf("omarchy ran %q", ran)
+	if ran := h.lines("omarchy-runs"); !slices.Equal(ran, []string{"plugin list --json", "plugin enable eyad.rimokon"}) || h.has(deskMenu) {
+		t.Errorf("omarchy ran %q, and there's a menu: %t", ran, h.has(deskMenu))
 	}
-	if !strings.Contains(r.Out, "rimokon: that didn't work; try: omarchy plugin enable eyad.rimokon\n") {
+	if !strings.Contains(r.Out, "rimokon: widget: that didn't work; try: omarchy plugin enable eyad.rimokon\n") {
 		t.Errorf("the terminal shows %q", r.Out)
 	}
-	h.Stub("omarchy", `echo "$*" >> '`+runs+"'\n"+`echo '[{"id": "eyad.beam", "enabled": true}]'`)
-	if r := h.setup([]contract.Device{bravia}, none); strings.Contains(r.Out, "widget") {
-		t.Errorf("with it on, the terminal shows %q", r.Out)
+	// On the bar now: the menu alone is left. And then nothing is asked
+	h.onOmarchy(`echo '[{"id": "eyad.rimokon", "enabled": true}]'`, "exit 1")
+	h.setup([]contract.Device{bravia}, []contract.Answer{asked("Add it? [Y/n] ", "")})
+	if r := h.setup([]contract.Device{bravia}, none); strings.Contains(r.Out, "Omarchy") || !h.has(deskMenu) {
+		t.Errorf("with all of it there, the terminal shows %q; there's a menu: %t", r.Out, h.has(deskMenu))
 	}
-	must(t, removeFile(runs))
+	must(t, removeFile(h.Path("omarchy-runs")))
 	// Its output in a file: there's nobody to see the question
 	r = h.lab.RunOnATerminal(h.With("BEAM_NO_DISCOVERY="), []contract.Device{bravia}, none,
 		"sh", "-c", `exec "$@" >'`+h.Path("out")+`'`, "sh", h.Path("install/bin/beam"), "setup")
@@ -388,22 +415,23 @@ func TestSetup_ABarWidgetThatsThereButOff(t *testing.T) {
 
 func TestSetup_ABarWidgetThatCantBeAdded(t *testing.T) {
 	h := newHome(t)
-	h.Stub("omarchy", `[ "$1 $2" = "plugin list" ] && echo "[]" || { echo "no network" >&2; exit 1; }`)
-	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked("add Rimokon's widget to the Omarchy bar?", "y")})
-	ended(t, r) // the TV is set up all the same
-	if !strings.Contains(r.Out, "\nno network\nrimokon: that didn't work; try: omarchy plugin add "+pluginRepo+" --enable\n") {
-		t.Errorf("the terminal shows %q", r.Out)
+	h.onOmarchy("echo '[]'", `echo "no network" >&2; exit 1`)
+	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked(deskAsk, "y")})
+	ended(t, r) // the TV is set up all the same, and the menu has its rows
+	if !strings.Contains(r.Out, "\nno network\nrimokon: widget: that didn't work; try: omarchy plugin add "+pluginRepo+" --enable\n") || !h.has(deskMenu) {
+		t.Errorf("there's a menu: %t; the terminal shows %q", h.has(deskMenu), r.Out)
 	}
 }
 
+// Omarchy's shell doesn't say which plugins it has: the widget isn't offered, and the rest still is.
 func TestSetup_NoOmarchyShellToAsk(t *testing.T) {
 	h := newHome(t)
 	for _, says := range []string{"exit 1", "echo not json", "echo '{}'", "echo null"} {
 		h.write("")
 		removeFile(h.Path("omarchy-runs"))
-		h.Stub("omarchy", `echo "$*" >> '`+h.Path("omarchy-runs")+"'\n"+says)
-		r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", "")})
-		if ran := h.lines("omarchy-runs"); r.Code != 0 || !slices.Equal(ran, []string{"plugin list --json"}) {
+		h.onOmarchy(says, "exit 1")
+		r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked("Add it? [Y/n] ", "n")})
+		if ran := h.lines("omarchy-runs"); r.Code != 0 || !slices.Equal(ran, []string{"plugin list --json"}) || strings.Contains(r.Out, "widget") {
 			t.Errorf("%s: exit %d, omarchy ran %q; the terminal shows %q", says, r.Code, ran, r.Out)
 		}
 	}
@@ -414,27 +442,5 @@ func TestSetup_HelpSearchesNothing(t *testing.T) {
 	want(t, h.setup([]contract.Device{bravia}, nil, "--help"), 0, regexp.MustCompile(`\Arimokon setup \[ip\] `), "")
 	if heard := h.heard["192.0.2.9"].SSDP; len(heard) > 0 {
 		t.Errorf("Bravia heard %v", heard)
-	}
-}
-
-// The old widget is archived: one that's switched off is never offered again, the new one is.
-func TestSetup_AnArchivedWidgetThatsOffIsNotOffered(t *testing.T) {
-	for _, tc := range []struct{ name, list, ask, run string }{
-		{"only the old one", `[{"id":"eyad.beam","enabled":false}]`,
-			"add Rimokon's widget to the Omarchy bar? (omarchy plugin add " + pluginRepo + " --enable) [Y/n] ",
-			"plugin add " + pluginRepo + " --enable"},
-		{"the new one is there too", `[{"id":"eyad.beam","enabled":false},{"id":"eyad.rimokon","enabled":false}]`,
-			"put Rimokon's widget on the Omarchy bar? (omarchy plugin enable eyad.rimokon) [Y/n] ",
-			"plugin enable eyad.rimokon"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newHome(t)
-			h.Stub("omarchy", `echo "$*" >> '`+h.Path("omarchy-runs")+"'\n"+
-				`if [ "$1 $2" = "plugin list" ]; then echo '`+tc.list+`'; fi`)
-			ended(t, h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked(tc.ask, "y")}))
-			if ran := h.lines("omarchy-runs"); !slices.Equal(ran, []string{"plugin list --json", tc.run}) {
-				t.Errorf("omarchy ran %q", ran)
-			}
-		})
 	}
 }

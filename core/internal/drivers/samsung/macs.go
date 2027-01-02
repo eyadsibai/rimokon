@@ -148,3 +148,13 @@ func (d *Driver) SameCard(host string) (bool, bool) {
 	mac := macOf(host)
 	return discover.SameMAC(mac, d.mac) || d.tookAt(mac), known(mac)
 }
+
+// wakeAt are the MAC addresses at which the TV may hear a wake packet: the saved one, which is often its Wi-Fi's, and
+// those at which it took its token. On a cable it wakes by the cable's.
+func (d *Driver) wakeAt() []string {
+	known := pair.MACs(d.kept())
+	if d.mac == "" {
+		return known
+	}
+	return append([]string{d.mac}, slices.DeleteFunc(known, func(mac string) bool { return discover.SameMAC(mac, d.mac) })...)
+}
