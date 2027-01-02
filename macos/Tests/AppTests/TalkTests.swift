@@ -38,6 +38,8 @@ extension AppTests {
         let (shown, session) = try await remote(pipe: listens)
         defer { shown.close() }
         guard let key = shown.key("VOICE") else { throw failure("no key to talk with among \(shown.keys())") }
+        let tip = RemoteSession.Talk.help + " (v)"
+        try await until("what the key is for", in: shown) { shown.takes(tip) == true }
         let middle = key.convert(NSPoint(x: key.bounds.midX, y: key.bounds.midY), to: nil)
         let mouse = { (kind: NSEvent.EventType) -> NSEvent in
             NSEvent.mouseEvent(with: kind, location: middle, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -51,7 +53,7 @@ extension AppTests {
         let ways: [(String, () -> Void, () -> Void)] = [
             ("the key", { key.mouseDown(with: mouse(.leftMouseDown)) }, { key.mouseUp(with: mouse(.leftMouseUp)) }),
             ("v", { v(.keyDown, false); v(.keyDown, true) }, { v(.keyUp, false) }),
-            ("VoiceOver", { session.toggleTalk() }, { session.toggleTalk() }),
+            ("VoiceOver", { _ = shown.press(tip) }, { _ = shown.press(tip) }),
         ]
         for (what, begin, end) in ways {
             let before = Fake.sent().count
@@ -61,6 +63,7 @@ extension AppTests {
             }
             try pipe.says("listening")
             try await until("the TV to listen, with " + what) { session.talk == .listening }
+            try await until("that it's said, with " + what, in: shown) { shown.says(RemoteSession.Talk.listening.text) }
             end()
             try await until("the end, with " + what) { Fake.sent().dropFirst(before) == ["hold VOICE", "release VOICE"] }
             try check(session.talk == nil, "after \(what), \(shows(session))")
