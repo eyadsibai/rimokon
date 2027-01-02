@@ -13,8 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
-// The former tvcommon slug command was an internal entry point. Keep its test
-// vectors against the implementation now used by beam setup.
+// slug uses the same fallback as setup unless the caller supplies a name.
 func slug(args ...string) string {
 	fallback := "tv"
 	if len(args) > 1 {
@@ -67,7 +66,7 @@ func TestLookup_OldUnfoldedAndFoldedNames(t *testing.T) {
 	t.Parallel()
 
 	// TVs and speakers saved before accent folding (k_che for Küche, salon_d_t for Salon d'été,
-	// caf for Café) still resolve by their original accented names, both in Go and in Python.
+	// caf for Café) still resolve by their original accented names.
 	t.Run("OldUnfoldedSlugs", func(t *testing.T) {
 		t.Parallel()
 		h := contract.New(t)

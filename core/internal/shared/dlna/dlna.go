@@ -46,8 +46,8 @@ func Port() (int, error) {
 	return int(n), nil
 }
 
-// pyInt is int(s) for a str: whitespace around it, a sign, decimal digits (any script),
-// single underscores between digits. ok is false where Python raises ValueError.
+// pyInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
+// A single underscore may separate two digits. Invalid input gives ok=false.
 func pyInt(s string) (int64, bool) {
 	s = py.Strip(s)
 	neg := false
@@ -75,7 +75,7 @@ func pyInt(s string) (int64, bool) {
 	return n, true
 }
 
-// digitsValue is int() of a string of decimal digits, saturating far beyond any use.
+// digitsValue reads decimal digits and caps the result to avoid overflow.
 func digitsValue(s string) int64 {
 	n, _ := pyInt(s)
 	return n
@@ -120,7 +120,7 @@ func tvURL(url string, addrs map[string]bool) string {
 	return ""
 }
 
-// location finds re.search(r"(?im)^location:\s*(\S+)", data).
+// location returns the first word of a Location header, ignoring case.
 func location(data string) (string, bool) {
 	rs := []rune(data)
 	word := []rune("location:")
@@ -157,8 +157,8 @@ func location(data string) (string, bool) {
 	return "", false
 }
 
-// between finds every non-overlapping open...close, shortest first (re's (.*?), with
-// re.S unless sameLine).
+// between pairs each opening marker with the next closing marker without overlap.
+// If sameLine is set, a match may not cross a line break.
 func between(s, open, close string, sameLine bool, all bool) []string {
 	var out []string
 	for i := 0; i < len(s); {
@@ -358,8 +358,8 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 
 type arg struct{ k, v string }
 
-// soap sends one UPnP action and returns the reply. err is what the Python one's die()
-// would say: "TV rejected X: <body>" or "TV didn't answer X: <why>".
+// soap sends one UPnP action. Errors distinguish a rejection with a reply body from a
+// request that got no reply.
 func soap(ctx context.Context, ctrl, service, action string, args []arg, timeout time.Duration) (string, error) {
 	var body strings.Builder
 	for _, a := range args {
@@ -399,8 +399,8 @@ var (
 	durationRE = lazy.Pattern(`<TrackDuration>([^<]*)</TrackDuration>`)
 )
 
-// firstMatch is re.search(open + "(" + class + "+)" + close): the first open...close whose
-// inside is one or more characters that pass ok.
+// firstMatch returns the first nonempty text between open and close for which every
+// character passes ok.
 func firstMatch(re *lazy.Regexp, s string, ok func(rune) bool) (string, bool) {
 	for _, m := range re.FindAllStringSubmatch(s, -1) {
 		if m[1] == "" {

@@ -26,7 +26,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// The golden bytes, made with androidtvremote2 (tests/fixtures/atvremote/make.py)
+// The fixtures hold sample messages encoded by androidtvremote2.
 var fixtures = filepath.Join("..", "..", "..", "..", "tests", "fixtures", "atvremote")
 
 func golden(t *testing.T, name string) []byte {

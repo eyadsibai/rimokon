@@ -6,10 +6,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pbwire"
 )
 
-// The fields used here of polo.proto (pairing, proto2) and remotemessage.proto (the
-// remote, proto3), as androidtvremote2 0.3.3 has them. Fields are written in the order
-// the protos number them, as protobuf's own encoders do, so the bytes are the library's:
-// tests/fixtures/atvremote holds what it sends.
+// Fields from polo.proto for pairing and remotemessage.proto for the remote. Write them in field
+// number order to match the bytes recorded in tests/fixtures/atvremote.
 
 // OuterMessage (polo.proto)
 const (
@@ -87,9 +85,8 @@ const (
 	FeatureVolume  = 1 << 6
 	FeatureAppLink = 1 << 9
 
-	// ClientFeatures is what this client asks for: androidtvremote2's set with the IME on
-	// and voice off, as the Python androidtv runs it (615). Voice is for Client.Voice: with it
-	// the SEARCH key has the TV listen, and no longer opens its search page.
+	// ClientFeatures enables text input but leaves voice to Client.Voice. With voice enabled,
+	// SEARCH starts listening instead of opening the search page (#615).
 	ClientFeatures = FeaturePing | FeatureKey | FeaturePower | FeatureVolume | FeatureAppLink | FeatureIME
 )
 
@@ -133,8 +130,7 @@ func secretMessage(secret []byte) []byte {
 
 func remote(field int, body []byte) []byte { return pbwire.AppendBytes(nil, field, body) }
 
-// configureReply answers the TV's remote_configure: the features both sides have, and
-// the device info androidtvremote2 gives.
+// configureReply reports the features both sides support and identifies this client to the TV.
 func configureReply(features int) []byte {
 	info := pbwire.AppendUint3(nil, 3, 1)             // unknown1
 	info = pbwire.AppendString3(info, 4, "1")         // unknown2
@@ -163,8 +159,8 @@ func appLinkLaunch(link string) []byte {
 	return remote(rmAppLinkLaunch, pbwire.AppendString3(nil, 1, link))
 }
 
-// imeBatchEdit puts text in the focused field with the cursor after it. Its start and end
-// count code points, as Python's len does.
+// imeBatchEdit puts text in the focused field and leaves the cursor at the end. The offsets count
+// Unicode code points.
 func imeBatchEdit(imeCounter, fieldCounter int32, text string) []byte {
 	n := int64(utf8.RuneCountInString(text))
 	obj := pbwire.AppendInt3(nil, 1, n)      // start

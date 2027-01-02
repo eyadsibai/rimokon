@@ -73,13 +73,9 @@ func pythonPathProblems(paths []string) []string {
 	return problems
 }
 
-// Check only the active workflow, package, and entry point sources below, not
-// historical documentation, archived protocol records or compatibility data.
-// Match command/dependency tokens (including quoted package names), and the
-// retired tooling paths. Package release dependency discovery from a selected
-// historical tag is still allowed; it must not install Python unconditionally.
-// Plain unset and env -u continuation arguments scrub legacy variables
-// before a child starts. Do not exempt compound commands or assignments.
+// Check commands and dependency names in active workflows, packages and launchers. A release may
+// inspect a historical tag for its dependencies. Allow a command to remove old variables before it
+// starts a child. Check compound commands and assignments in full.
 var envUnsetOnly = regexp.MustCompile(`^(?:unset(?:[[:blank:]]+[A-Z_][A-Z_0-9]*)+|(?:-u[[:blank:]]+[A-Z_][A-Z_0-9]*[[:blank:]]*)+)$`)
 
 // Shell operators can abut commands, and env -S accepts an attached argument.
@@ -247,8 +243,7 @@ func TestRepositoryHasNoPython(t *testing.T) {
 	for _, problem := range problems {
 		t.Error(problem)
 	}
-	// These are explicit former ordinary harness mechanisms, not a search
-	// through Go compatibility tests for historical Python vocabulary.
+	// Check the runner commands themselves. A test may mention a command it rejects.
 	for _, check := range []struct{ path, token string }{
 		{"core/internal/contract/home.go", `"python3"`},
 		{"core/internal/contract/home.go", `"PYTHONDONTWRITEBYTECODE"`},

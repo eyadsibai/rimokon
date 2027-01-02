@@ -37,7 +37,7 @@ func TestPlainLine(t *testing.T) {
 	}
 }
 
-// TestPlainLinesAsBash: whatever plainLine takes, bash reads the same from it.
+// TestPlainLinesAsBash checks that Bash reads every accepted line the same way.
 func TestPlainLinesAsBash(t *testing.T) {
 	bash, err := exec.LookPath("bash")
 	if err != nil {
