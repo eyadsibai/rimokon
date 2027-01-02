@@ -143,7 +143,7 @@ var pages = []page{
 		Title:  "Samsung TV: control it from Linux or a Mac",
 		About:  "What Rimokon does with a Samsung Tizen TV from Linux or a Mac: which models, what to switch on, how to pair it, and what it can't do.",
 		Works:  "Samsung TVs with Tizen, from 2016 or newer. An older one gets no remote, but it may still take casts, like [other TVs with DLNA](page:dlna).",
-		Tested: "Tested with a simulator of Samsung's remote control, not yet on a real TV.",
+		Tested: "Tested with a simulator of Samsung's remote control, not yet on a real TV. [What to try on yours](docs:testing-on-a-real-tv.md#a-samsung-tv)",
 		Switch: []say{{"Power On with Mobile", "In General > Network > Expert Settings. Rimokon needs it to turn the TV on."}},
 		Pair:   []string{sameNetwork, runSetup, "The TV asks whether to allow “Beam”, Rimokon's old name. Allow it within 45 seconds.", tryIt},
 		Paired: "Rimokon keeps the TV's token on your computer, so the TV asks only once.",

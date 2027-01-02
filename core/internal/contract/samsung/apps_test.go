@@ -5,6 +5,7 @@ package samsung
 // Apps and links.
 
 import (
+	"cmp"
 	"net"
 	"os"
 	"runtime"
@@ -319,11 +320,14 @@ func TestApps_InterruptWhileWakingDoesNotLaunch(t *testing.T) {
 func inSDB(t *testing.T, at string) *home {
 	t.Helper()
 	h := newTV(t)
-	if at == "" {
-		at = h.host
-	}
-	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + at + "'\n")
+	h.withSDB(cmp.Or(at, h.host))
 	h.sim.Set(unlisted)
+	return h
+}
+
+func (h *home) withSDB(at string) {
+	h.t.Helper()
+	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + at + "'\n")
 	h.Stub("sdb", `echo run >>"$HOME/sdb-runs"
 [ "$*" = "-s `+h.host+`:26101 shell 0 vd_applist" ] || exit 2
 cat <<'LIST'
@@ -339,7 +343,6 @@ apps count: 2
 --------------app_tizen_id =ExampleTwo.SideLoad-------------
 ------------------------------------
 LIST`)
-	return h
 }
 
 func (h *home) wantSDBRuns(n int) {
