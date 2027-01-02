@@ -267,14 +267,16 @@ A remote that stays open:
 | `RIMOKON_DEBUG=1 rimokon remote`, press the right arrow, then `q`. Then `rimokon logs -n 20 \| grep pings` | A line that ends in `the TV answers pings`. Record it if there's none: then a key that you press while the TV hangs may reach it late | Nothing |
 | Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing. Rimokon makes about one short connection a second to the TV meanwhile. Record it if a message shows, or if the TV gets slow | Close the window |
 
-The TV's certificate. Another device that has the TV's address and says that it's your TV [gets the pairing token](using-beam.md#when-a-tv-changes-address). Rimokon could remember the TV's certificate and refuse any other. That only works if the TV keeps its certificate for good, and nobody has checked that yet ([#270](https://github.com/eyadsibai/rimokon/issues/270)). This reads it from a TV that's on, and changes nothing:
+The TV's certificate. A device that has taken both your TV's address and its MAC address [gets the pairing token](using-beam.md#when-a-tv-changes-address), as nothing tells it from your TV. Rimokon could remember the TV's certificate, or the key in it, and refuse any other. That only works if the TV keeps one of them for good, and nobody has checked that yet ([#270](https://github.com/eyadsibai/rimokon/issues/270)). This reads the certificate from a TV that's on, and changes nothing:
 
 ```sh
 TV="$(rimokon tv host)"
-openssl s_client -connect "$TV:8002" </dev/null 2>/dev/null | openssl x509 -noout -fingerprint -sha256 -dates
+CERT="$(openssl s_client -connect "$TV:8002" </dev/null 2>/dev/null)"
+printf '%s\n' "$CERT" | openssl x509 -noout -fingerprint -sha256 -dates
+printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256
 ```
 
-It prints a fingerprint and two dates. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. If you have two Samsung TVs, compare theirs: the same certificate on both couldn't tell them apart. Send only what this prints, as the certificate itself may have the TV's ID in it.
+It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. Send only what this prints, as the certificate itself may have the TV's ID in it.
 
 ### The Omarchy bar and the remote
 

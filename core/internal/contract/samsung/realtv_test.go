@@ -140,9 +140,11 @@ func TestChecksForARealTV(t *testing.T) {
 		c, err := tls.Dial("tcp", net.JoinHostPort(g.host, "8002"), &tls.Config{InsecureSkipVerify: true})
 		must(t, err)
 		defer c.Close()
-		sum := strings.ReplaceAll(fmt.Sprintf("% X", sha256.Sum256(c.ConnectionState().PeerCertificates[0].Raw)), " ", ":")
-		if !regexp.MustCompile(`^(?i:sha256 fingerprint)=` + sum + `\nnotBefore=.+\nnotAfter=.+\n$`).Match(out) {
-			t.Errorf("the certificate is %s, and the guide's commands said %q", sum, out)
+		cert := c.ConnectionState().PeerCertificates[0]
+		sum := strings.ReplaceAll(fmt.Sprintf("% X", sha256.Sum256(cert.Raw)), " ", ":")
+		key := fmt.Sprintf("%x", sha256.Sum256(cert.RawSubjectPublicKeyInfo))
+		if !regexp.MustCompile(`^(?i:sha256 fingerprint)=` + sum + `\nnotBefore=.+\nnotAfter=.+\n\S*= ` + key + `\n$`).Match(out) {
+			t.Errorf("the certificate is %s and its key %s, and the guide's commands said %q", sum, key, out)
 		}
 	}
 
