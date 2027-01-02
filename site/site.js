@@ -192,6 +192,20 @@ function choices() {
   reveal();
 }
 
+// An option stays in one piece: a browser would break --simple after its dashes
+function options() {
+  const option = /^--?[a-z]/;
+  for (const code of document.querySelectorAll('code, pre')) {
+    const texts = [], walk = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) texts.push(walk.currentNode);
+    for (const text of texts) {
+      const words = text.data.split(/(\s+)/);
+      if (!words.some(word => option.test(word))) continue;
+      text.replaceWith(...words.map(word => option.test(word) ? Object.assign(document.createElement('span'), { className: 'keep', textContent: word }) : word));
+    }
+  }
+}
+
 function clipboard() {
   for (const button of document.querySelectorAll('[data-copy]')) {
     const code = document.getElementById(button.dataset.copy);
@@ -236,5 +250,6 @@ function compatibility() {
 demoRemote();
 navigation();
 choices();
+options();
 clipboard();
 compatibility();

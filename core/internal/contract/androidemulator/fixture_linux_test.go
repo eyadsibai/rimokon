@@ -638,22 +638,30 @@ func (e *emulator) ui() []uiNode {
 	return nil
 }
 
-// openSearchField opens the home screen's search, with its text field in focus.
+// openSearchField opens the home screen's search, with its text field in focus. Once no field came right after Settings was
+// closed (2027-01-02), and the log didn't say what was there instead. So the key is pressed a second time, and a failure
+// says what's on the screen.
 func (e *emulator) openSearchField() {
 	e.t.Helper()
-	e.goHome()
-	e.shell("input keyevent KEYCODE_SEARCH")
 	var field uiNode
-	if !waitUntil(10*time.Second, func() bool {
-		for _, n := range e.ui() {
-			if n.Class == "android.widget.EditText" {
-				field = n
-				return true
+	var shows []string
+	opened := func() bool {
+		e.goHome()
+		e.shell("input keyevent KEYCODE_SEARCH")
+		return waitUntil(10*time.Second, func() bool {
+			shows = nil
+			for _, n := range e.ui() {
+				if n.Class == "android.widget.EditText" {
+					field = n
+					return true
+				}
+				shows = append(shows, n.Class+" "+n.Resource+" "+strconv.Quote(n.Text))
 			}
-		}
-		return false
-	}) {
-		e.t.Fatal("no text field after SEARCH")
+			return false
+		})
+	}
+	if !opened() && !opened() {
+		e.t.Fatalf("no text field after SEARCH, pressed twice: %s is in front, with\n%s", e.front(), strings.Join(shows, "\n"))
 	}
 	e.tap(field)
 	e.wait("search editor to have focus", 20*time.Second, func() bool {

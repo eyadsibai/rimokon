@@ -11,7 +11,7 @@ import (
 // VolumeLimits is immutable after parsing. It belongs to the typed settings
 // snapshot, not the legacy environment projection or the learned file.
 type VolumeLimits struct {
-	zone    *time.Location
+	zone    *time.Location // for the quiet hours: only without them can it be nil
 	outputs map[string]map[string]volumeRules
 	source  map[string]any
 }
@@ -31,7 +31,7 @@ func (d *Dict) VolumeLimits() *VolumeLimits { return d.volumeLimits }
 // Cap returns the lowest maximum in effect for an output at the given instant.
 // A nil policy or a gap between quiet windows has no cap.
 func (p *VolumeLimits) Cap(output, name string, when time.Time) (int, bool) {
-	if p == nil {
+	if p == nil || p.zone == nil {
 		return 0, false
 	}
 	local := when.In(p.zone)
@@ -113,21 +113,24 @@ func startupLevels(value any) (map[string]int, bool) {
 	return levels, true
 }
 
-// parseVolumeLimits returns the path of an invalid setting, never its value.
-func parseVolumeLimits(value any, order map[string]int) (*VolumeLimits, []string) {
+const noTimezone = aMissing + `'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`
+
+// parseVolumeLimits returns the path of an invalid setting, never its value. For one that needs another, which isn't
+// there, it says what's missing.
+func parseVolumeLimits(value any, order map[string]int) (policy *VolumeLimits, invalid []string, missing string) {
 	fields, ok := value.(map[string]any)
 	if !ok {
-		return nil, []string{"volume_limits"}
+		return nil, []string{"volume_limits"}, ""
 	}
-	zone, ok := fields["timezone"].(string)
-	if !ok || zone == "" || zone == "Local" {
-		return nil, []string{"volume_limits", "timezone"}
+	policy = &VolumeLimits{outputs: map[string]map[string]volumeRules{}, source: fields}
+	if value, given := fields["timezone"]; given {
+		zone, _ := value.(string)
+		location, err := time.LoadLocation(zone)
+		if err != nil || zone == "" || zone == "Local" {
+			return nil, []string{"volume_limits", "timezone"}, ""
+		}
+		policy.zone = location
 	}
-	location, err := time.LoadLocation(zone)
-	if err != nil {
-		return nil, []string{"volume_limits", "timezone"}
-	}
-	policy := &VolumeLimits{zone: location, outputs: map[string]map[string]volumeRules{}, source: fields}
 	for _, output := range orderedKeys(fields, order, "volume_limits") {
 		if output == "timezone" {
 			continue
@@ -135,14 +138,14 @@ func parseVolumeLimits(value any, order map[string]int) (*VolumeLimits, []string
 		path := []string{"volume_limits", output}
 		records, ok := fields[output].(map[string]any)
 		if !ok || (output != "tv" && output != "speaker") {
-			return nil, path
+			return nil, path, ""
 		}
 		policy.outputs[output] = make(map[string]volumeRules, len(records))
 		for _, name := range orderedKeys(records, order, path...) {
 			recordPath := []string{"volume_limits", output, name}
 			record, ok := records[name].(map[string]any)
 			if !ok || !isName(name) {
-				return nil, recordPath
+				return nil, recordPath, ""
 			}
 			rules := volumeRules{}
 			for _, field := range orderedKeys(record, order, recordPath...) {
@@ -155,13 +158,16 @@ func parseVolumeLimits(value any, order map[string]int) (*VolumeLimits, []string
 					ok = false
 				}
 				if !ok {
-					return nil, append(recordPath, field)
+					return nil, append(recordPath, field), ""
+				}
+				if len(rules.quiet) > 0 && policy.zone == nil {
+					return nil, append(recordPath, field), noTimezone
 				}
 			}
 			policy.outputs[output][name] = rules
 		}
 	}
-	return policy, nil
+	return policy, nil, ""
 }
 
 // StartupApps are the apps with a startup volume on a TV, sorted, as the settings name them.

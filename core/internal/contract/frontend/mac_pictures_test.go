@@ -51,8 +51,11 @@ type macStatus struct {
 		KindName string `json:"kind_name"`
 		CanGroup bool   `json:"can_group"`
 	}
-	Speakers []struct{ ID string }
-	Scenes   []struct{ Name string }
+	Speakers []struct {
+		ID      string
+		CanCast bool `json:"can_cast"`
+	}
+	Scenes []struct{ Name string }
 }
 
 func standInStatus(t *testing.T, h *contract.Home) (status macStatus) {
@@ -76,8 +79,8 @@ func TestMacPicturesStandIn(t *testing.T) {
 	if c := status.Contextual; status.TV.AppName != "Netflix" || c.Mode != "basic" || c.Target != status.TV.ID || len(c.Controls) != 0 {
 		t.Errorf("%s has the remote's keys %+v", status.TV.AppName, c)
 	}
-	// The current speaker is one of the speakers, or it isn't in the app's choice of devices
-	if len(status.Speakers) != 1 || status.Speakers[0].ID != status.Speaker.ID || status.Speaker.KindName == "" {
+	// The current speaker is one of the speakers, or it isn't in the app's choice of devices. The Cast window offers a Sonos
+	if len(status.Speakers) != 1 || status.Speakers[0].ID != status.Speaker.ID || !status.Speakers[0].CanCast || status.Speaker.KindName == "" {
 		t.Errorf("the speaker is %+v, of %+v", status.Speaker, status.Speakers)
 	}
 	// The button of a scene with a command's name runs the command

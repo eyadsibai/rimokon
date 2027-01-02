@@ -254,6 +254,7 @@ func (s *session) learn(ctx context.Context) {
 const (
 	android9  = 28 // Fire OS 7
 	android11 = 30 // Fire OS 8 (its first had Android 10)
+	android14 = 34 // Fire OS 14
 )
 
 // level is the TV's API level, 0 when it doesn't say.
