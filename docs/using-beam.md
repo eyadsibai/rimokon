@@ -1145,7 +1145,7 @@ rimokon web --simple
 
 The link it prints opens that layout, and so does a home-screen app made from it. It works for [a guest's link](#a-link-for-a-guest) too.
 
-- The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. If the phone asks for more contrast, the page is black and white.
+- The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. If the phone asks for more contrast, all but the power button is black and white.
 - It shows the buttons that the TV takes. A TV for casting only has no power button and no arrows, and a speaker on its own has just its volume and playback.
 - The Arabic layout has everything that the page says by itself in Arabic. What a TV or the computer reports, such as an error, stays in English.
 
