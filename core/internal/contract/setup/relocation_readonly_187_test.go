@@ -194,6 +194,7 @@ func TestRelocation187CastingBesideAConfigThatCantBeChanged(t *testing.T) {
 		}
 		h, conf := knownHome(t, k, "")
 		h.readOnly(conf)
+		must(t, os.Remove(h.Path("bin/cast")))                                                   // the stand-in: this is the real one
 		h.Stub("add", `"$1" cast add "$2"; code=$?; "$1" cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
 		for i, searches := range []bool{true, false} {
 			r := h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{k.device(knownNew, k.id), hears},
