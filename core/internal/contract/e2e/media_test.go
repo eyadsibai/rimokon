@@ -253,7 +253,7 @@ printf 'fixture version\n'
 	}
 	want(t, got.Out, "fixture version\n")
 	// The optional pinned SoCo launcher uses the same scoped environment.
-	h.Stub("sonos", pythonBackedToolCommand(h.Path("fixture-media", "yt-dlp")))
+	h.Stub("sonos", withoutBytecode(h.Path("fixture-media", "yt-dlp")))
 	got = h.Run("sonos", "--version")
 	want(t, got.Code, 0)
 	want(t, got.Out, "fixture version\n")

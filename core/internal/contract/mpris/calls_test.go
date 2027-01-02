@@ -145,20 +145,26 @@ func TestCall_OnlyTheAppsOfTheSettings(t *testing.T) {
 	d.waitTold("pause")
 }
 
-// Where the TV can't say whether something plays, and where nothing does, it's left alone.
+// Where the TV can't say whether something plays, and where nothing does, it's left alone. So is one that's away
+// from home: whoever watches there isn't on this call.
 func TestCall_LeavesTheTVAlone(t *testing.T) {
 	for name, c := range map[string]struct {
-		o   lg.Options
-		set map[string]any
+		o    lg.Options
+		set  map[string]any
+		says string // of the TV, in the settings
 	}{
 		"an LG before webOS 7":   {},
-		"a film that's paused":   {lg.Options{SaysPlaying: true}, map[string]any{"playing": map[string]any{"app": "netflix", "state": "paused", "id": "_1"}}},
-		"a list of films":        {lg.Options{SaysPlaying: true}, map[string]any{"playing": nil}},
-		"a TV that's off":        {lg.Options{SaysPlaying: true}, map[string]any{"power": "off"}},
-		"this computer's screen": {lg.Options{SaysPlaying: true}, map[string]any{"app": "com.limelight.webos", "playing": map[string]any{"app": "com.limelight.webos", "state": "playing", "id": "_1"}}},
+		"a film that's paused":   {o: lg.Options{SaysPlaying: true}, set: map[string]any{"playing": map[string]any{"app": "netflix", "state": "paused", "id": "_1"}}},
+		"a list of films":        {o: lg.Options{SaysPlaying: true}, set: map[string]any{"playing": nil}},
+		"a TV that's off":        {o: lg.Options{SaysPlaying: true}, set: map[string]any{"power": "off"}},
+		"this computer's screen": {o: lg.Options{SaysPlaying: true}, set: map[string]any{"app": "com.limelight.webos", "playing": map[string]any{"app": "com.limelight.webos", "state": "playing", "id": "_1"}}},
+		"a TV away from home":    {o: lg.Options{SaysPlaying: true}, says: "remote = true\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := newCallDesk(t, callsOn, c.o)
+			if d.tvs += c.says; c.says != "" {
+				d.calls(callsOn)
+			}
 			if c.set != nil {
 				d.lg.Set(c.set)
 			}

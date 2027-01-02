@@ -16,8 +16,8 @@ const threeTVs = `{"tv":{"id":"living_room","backend":"lg","reachable":true,"on"
 	{"id":"den","kind":"dlna","host":"127.250.250.251","can_cast":true},
 	{"id":"kitchen","kind":"roku","host":"127.250.250.252","can_cast":false,"can_cast_youtube":true}]}`
 
-// The Cast window's own buttons send a link to several TVs, each by its whole name, and it says that they won't be in
-// step. A TV that takes no video is offered for a YouTube link alone. What's picked follows what's typed.
+// The Cast window's own buttons send a link to several TVs, each by its whole name. It names them, and says that they won't
+// be in step. A TV that takes no video is offered for a YouTube link alone. What's picked follows what's typed.
 func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 	for _, lang := range []string{"en", "ar"} {
 		t.Run(lang, func(t *testing.T) {
@@ -37,6 +37,14 @@ func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 				})
 			}
 			press := func(button string) { t.Helper(); s.one("testPress", "cast", button) }
+			names := func(tvs ...string) {
+				t.Helper()
+				want := strings.Join(tvs, ", ")
+				if lang == "ar" {
+					want = "\u2068" + strings.Join(tvs, "\u2069، \u2068") + "\u2069"
+				}
+				s.sees("cast", "the names "+want, func(l looked) bool { return l.text(want) })
+			}
 			played := func(link string, args ...string) {
 				t.Helper()
 				press(word("cast.play"))
@@ -48,6 +56,7 @@ func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 			offers(false, "living room", "den")
 			press(word("cast.to.all"))
 			offers(true, "living room", "den")
+			names("living room", "den")
 			s.pastes(aFilm)
 			played(aFilm, "--to", "=living_room,=den")
 			// All TVs are one more for a YouTube link, and they're two again for what comes after it
@@ -61,6 +70,7 @@ func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 			s.pastes(aVideo)
 			offers(true, "living room", "den", "kitchen")
 			press("den")
+			names("living room", "kitchen")
 			s.pastes(aFilm)
 			offers(false, "living room", "den")
 			played(aFilm, "--to", "=living_room")
@@ -71,6 +81,29 @@ func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 			s.quit()
 		})
 	}
+}
+
+// A library's films play on one TV. With a library chosen, "This TV" is marked, also when several were picked before it, in
+// a home whose speakers keep these buttons there. They're picked again for what isn't from a library.
+func TestALibrarysFilmPlaysOnThisTV(t *testing.T) {
+	en := appWords(t, "en")
+	word := func(key string) string { return en[key].(string) }
+	home := strings.Replace(threeTVs, `"speaker":{}`, `"speaker":{},"speakers":[{"id":"bath","kind":"sonos","kind_name":"Sonos","host":"127.250.250.253","can_cast":true}]`, 1)
+	s := newPerson(t, home)
+	s.at = "cast"
+	s.rimokonIs(`"library list --json") echo '[]'`, `"library list --json") echo '[{"name":"films","kind":"jellyfin"}]'`)
+	s.opens()
+	s.sees("cast", "the library", func(l looked) bool { return slices.Contains(l.Buttons, "films") })
+	chosen := func(pressed string, want ...string) {
+		t.Helper()
+		s.one("testPress", "cast", pressed)
+		s.sees("cast", fmt.Sprintf("%q chosen", want), func(l looked) bool { return slices.Equal(l.Chosen, want) })
+	}
+	files, all := word("cast.source.files"), word("cast.to.all")
+	chosen(all, files, "living room", "den", all)
+	chosen("films", "films", word("cast.to.thisTv"))
+	chosen(files, files, "living room", "den", all)
+	s.quit()
 }
 
 // Re-sync asks the caster to line the TVs up. It's there while a broadcast goes on, and only then.

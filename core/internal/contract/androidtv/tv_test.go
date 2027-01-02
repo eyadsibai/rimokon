@@ -223,7 +223,7 @@ func TestSetup_APairingThatFails(t *testing.T) {
 // MAC address and debugging port intact.
 
 // Keep a copy of the saved files so each test can check them byte for byte.
-func fromPython(t *testing.T, kind string) (*home, map[string]string) {
+func savedPairing(t *testing.T, kind string) (*home, map[string]string) {
 	t.Helper()
 	h := newPairedTV(t, atvremote.Options{APIPort: 6466, PairPort: 6467})
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
@@ -234,7 +234,7 @@ func fromPython(t *testing.T, kind string) (*home, map[string]string) {
 			"'\nmac = '" + mac + "'\nadb = true\nadbport = 37123\n"
 	} else {
 		files[config] = "default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '" + h.host + "'\n"
-		b, err := os.ReadFile(contract.Repo("tests/fixtures/androidtv-python", kind, "learned"))
+		b, err := os.ReadFile(contract.Repo("tests/fixtures/androidtv-pairing", kind, "learned"))
 		must(t, err)
 		files["state/beam/learned"] = strings.ReplaceAll(string(b), "{host}", h.host)
 		h.File("state/beam/learned", files["state/beam/learned"], 0o644)
@@ -258,14 +258,14 @@ func (h *home) wantFiles(files map[string]string) {
 	}
 }
 
-var pythonKinds = map[string]string{"config-writable": "androidtv", "config-read-only": "living"} // and the TV's name
+var savedPairings = map[string]string{"config-writable": "androidtv", "config-read-only": "living"} // and the TV's name
 
-func TestFromPython_NothingIsSetUpAgain(t *testing.T) {
+func TestSavedPairing_NothingIsSetUpAgain(t *testing.T) {
 	t.Parallel()
 	shot := pngOf(4, 2, color.NRGBA{10, 20, 30, 255})
-	for kind, name := range pythonKinds {
+	for kind, name := range savedPairings {
 		t.Run(kind, func(t *testing.T) {
-			h, files := fromPython(t, kind)
+			h, files := savedPairing(t, kind)
 			h.adbFresh()
 			h.adb(map[string]string{"screen.png": shot})
 			h.sim.Set(to{"clear": true})
@@ -288,18 +288,18 @@ func TestFromPython_NothingIsSetUpAgain(t *testing.T) {
 	}
 }
 
-func TestFromPython_ADifferentDeviceIsRefusedByTheMACItSaved(t *testing.T) {
-	h, _ := fromPython(t, "config-writable")
+func TestSavedPairing_ADifferentDeviceIsRefusedByTheMACItSaved(t *testing.T) {
+	h, _ := savedPairing(t, "config-writable")
 	h.File(config, strings.ReplaceAll(h.read(config), mac, otherMAC), 0o644)
 	h.Beam("key", "up").Want(1, "", anotherDevice("androidtv"))
 }
 
-func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
+func TestSavedPairing_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
 	// Pairing again must repair a MAC saved against the wrong TV.
 	t.Parallel()
-	for kind, name := range pythonKinds {
+	for kind, name := range savedPairings {
 		t.Run(kind, func(t *testing.T) {
-			h, _ := fromPython(t, kind)
+			h, _ := savedPairing(t, kind)
 			file := config
 			if kind == "config-read-only" {
 				file = "state/beam/learned"
@@ -322,9 +322,9 @@ func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
 	}
 }
 
-func TestFromPython_PairingAnotherTVKeepsTheCertificate(t *testing.T) {
+func TestSavedPairing_PairingAnotherTVKeepsTheCertificate(t *testing.T) {
 	// Every TV knows this machine by the one certificate: a new one would unpair them all
-	h, files := fromPython(t, "config-writable")
+	h, files := savedPairing(t, "config-writable")
 	h.sim.Set(to{"forget_client": true})
 	if r := h.pair(nil, nil, "pair"); r.Code != 0 || r.Err != "" {
 		t.Fatalf("pair: exit %d, stderr %q", r.Code, r.Err)

@@ -48,7 +48,7 @@ func (c *command) valueArg(args []string, usage string) (string, int) {
 
 // open is beam open <url> | --stdin: a link in the TV's web browser.
 func (c *command) open(ctx context.Context, args []string) int {
-	target, code := c.valueArg(args, c.voice().usage("open"))
+	target, code := c.valueArg(args, c.wording().usage("open"))
 	if code != 0 {
 		return code
 	}
@@ -97,7 +97,7 @@ func (c *command) typeText(ctx context.Context, args []string) int {
 		return code
 	}
 	if text == "" && !enter {
-		return c.usage(c.voice().usage("type"))
+		return c.usage(c.wording().usage("type"))
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -130,7 +130,7 @@ func (c *command) textArg(words, literal []string) (string, int) {
 		return strings.Join(append(words, literal...), " "), 0
 	}
 	if len(words) != 1 || len(literal) != 0 {
-		return "", c.usage(c.voice().usage("type"))
+		return "", c.usage(c.wording().usage("type"))
 	}
 	text, err := py.StdinLine(os.Stdin, true)
 	if err != nil {
@@ -160,7 +160,7 @@ func (c *command) driverType(ctx context.Context, t device.TextTyper, args []str
 		return code
 	}
 	if text == "" {
-		return c.usage(c.voice().usage("type"))
+		return c.usage(c.wording().usage("type"))
 	}
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
@@ -175,7 +175,7 @@ func (c *command) driverType(ctx context.Context, t device.TextTyper, args []str
 // screen (Plex, Prime Video, Shahid), its search open; --replace clears the box first.
 func (c *command) gridType(ctx context.Context, args []string) int {
 	if len(args) == 0 {
-		return c.usage(c.voice().usage("gridtype"))
+		return c.usage(c.wording().usage("gridtype"))
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -285,7 +285,7 @@ func isJPEG(data []byte) bool {
 // stdout.
 func (c *command) shot(ctx context.Context, args []string) int {
 	if len(args) > 1 {
-		return c.usage(c.voice().usage("shot"))
+		return c.usage(c.wording().usage("shot"))
 	}
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverShot(ctx, sh, args)
@@ -409,7 +409,7 @@ func (c *command) driverPeek(ctx context.Context, sh device.Screenshotter, args 
 	if len(args) > 0 {
 		f, ok := py.ParseFloat(args[0])
 		if !ok {
-			return c.usage(c.voice().usage("peek"))
+			return c.usage(c.wording().usage("peek"))
 		}
 		every = peekEvery(f)
 	}
@@ -451,7 +451,7 @@ func peekViewer(sock, title string) []string {
 // SIGTERM (beam ends by it), and closes mpv either way.
 func (c *command) peek(ctx context.Context, args []string) int {
 	if len(args) > 1 {
-		return c.usage(c.voice().usage("peek"))
+		return c.usage(c.wording().usage("peek"))
 	}
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverPeek(ctx, sh, args)
@@ -460,7 +460,7 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	if len(args) > 0 {
 		f, ok := py.ParseFloat(args[0])
 		if !ok {
-			return c.usage(c.voice().usage("peek"))
+			return c.usage(c.wording().usage("peek"))
 		}
 		every = peekEvery(f)
 	}

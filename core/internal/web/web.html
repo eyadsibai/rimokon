@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="text-scale" content="scale">
 <meta name="theme-color" content="#bcdccb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#240a23" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -578,8 +579,13 @@ function rebuild(id, items, key, make) {
 // A saved name as a person writes it
 const plain = (name) => name.replace(/_/g, " ");
 
-// Whether a cast plays on this TV. The computer's own sound on a Bluetooth speaker is on none.
-const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && (c.tv ? c.tv === tv.id : !c.bluetooth && !c.speakers?.length);
+const casts = (c) => ["playing", "paused"].includes(c.state);
+// This TV's part in a cast on several
+const part = (c, tv) => c.group?.find((t) => t.name === tv.id);
+// Whether a cast plays on this TV. One on several TVs is on each of them until it's over there. The computer's own sound on a
+// Bluetooth speaker is on none.
+const castOn = (c, tv) => casts(c) && (c.group?.length ? ["connecting", "starting", "playing", "paused"].includes(part(c, tv)?.state) :
+  c.tv ? c.tv === tv.id : !c.bluetooth && !c.speakers?.length);
 // A TV may take no jump while it's paused. Its position is where the video goes on from, then: of a cast, or of one of its TVs
 const goesOn = (c) => c?.state === "paused" && c.jump_waits ? inWords("Goes on from %1 when it plays again", clock(c.position)) : "";
 
@@ -718,7 +724,7 @@ let moving = "";  // the TV it's going to: said in the list, so that the keys be
 function stays(s) {
   const tv = s.tv || {}, c = s.cast || {};
   if (s.present) return true;
-  if (castOn(c, tv)) return !!(c.live || c.waiting || c.group?.length);
+  if (castOn(c, tv) || casts(c) && part(c, tv)) return !!(c.live || c.waiting || c.group?.length);
   return !tv.on || !!tv.app_builtin || s.contextual?.mode === "hdmi" || ["Home", "Idle"].includes(tv.app_name) || tv.can_keys === false && !tv.can_youtube;
 }
 function showMove(s) {
@@ -961,7 +967,7 @@ function render(s) {
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
-  const its = speaker || !here || !on ? null : c.group?.length ? c.group.find((t) => t.name === tv.id) : c;
+  const its = speaker || !here || !on ? null : part(c, tv) || c;
   renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, more: () => goesOn(its), speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),

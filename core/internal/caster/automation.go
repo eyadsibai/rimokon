@@ -142,7 +142,7 @@ func (s *Service) controlObserved(opts *py.Object) error {
 	until := number(opts.Get("expires"))
 	may, handle := controllable(st), st.handle
 	if opts.Get(whatever) == true {
-		may, handle = underway(st), callsHandle(st)
+		may, handle = underway(st) && !st.leftAloneOnCall(), callsHandle(st)
 	} else {
 		s.told++
 	}

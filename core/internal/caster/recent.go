@@ -43,7 +43,12 @@ func confirmRecent(session *recent.Session, tv tv) {
 }
 
 // The list and recording controls are local, even if no service is running.
-func (c *command) recentItems(args []string) error {
+func (c *command) recentItems(args []string) (err error) {
+	defer func() {
+		if errors.Is(err, recent.ErrDamaged) {
+			err = fmt.Errorf("%w. To empty the list, run: rimokon cast recent clear", err)
+		}
+	}()
 	store := recent.New(c.stateDir)
 	ctx := context.Background()
 	switch {

@@ -70,6 +70,7 @@ var casterTimings = []casterTiming{
 	{"TestCastDeviceTurnedOffDuringAQueue", 13, 13}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceUnreachable", 1, 1},
 	{"TestCastDeviceYouTubeFallback", 2, 2},
+	{"TestCastKeepsNoJumpForATVThatsGone", 3, 3},
 	{"TestCastOfflinePlanOfSound", 2, 2},
 	{"TestCastOfflinePlanProbesRealMediaWithoutFetching", 1, 1},
 	{"TestCastToAnLGInStandbyTurnsItOnFirst", 23, 25}, // twice the 4 s in which it would get the video in standby, and 3 s until its player has settled
@@ -179,6 +180,7 @@ var casterTimings = []casterTiming{
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
 	{"TestMessageWhileAFilmWaits", 10, 10},
 	{"TestMovePlaybackCarriesAJumpThatWaits", 4, 1},
+	{"TestMovePlaybackCarriesAJumpThatWaitsIntoAConversion", 5, 1},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},
@@ -215,7 +217,7 @@ var casterTimings = []casterTiming{
 	{"TestNextWithAMessageOverTheLastFilm", 7, 7},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
-	{"TestPauseWhileItStarts", 12, 17}, // half of a real LG's load, and six looks at the TV
+	{"TestPauseWhileItStarts", 12, 19}, // half of a real LG's load, and six looks at the TV
 	{"TestPlayAtAPlaceOnlyTheFirst", 4, 4},
 	{"TestPlayerConvertedSeekRestarts", 3, 3},
 	{"TestPlayerEndStartsNext", 15, 15}, // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
@@ -253,7 +255,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIAPageThatCannotBeDrawn", 5, 5},
 	{"TestPresentCLIARealPDF", 4, 5},
 	{"TestPresentCLIAfterOneThatWasKilled", 3, 3},
-	{"TestPresentCLICastProtectsForeignMedia", 4, 4},
+	{"TestPresentCLICastProtectsForeignMedia", 2, 2},
 	{"TestPresentCLICastRefusedNextCleansItsPage", 3, 4},
 	{"TestPresentCLICastSameURLIsNotSameSession", 2, 2},
 	{"TestPresentCLICastSessionAndCancellation", 5, 6},
@@ -279,6 +281,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentOnAnLGThatsOff", 3, 3},
 	{"TestPresentOnAnLGWithNothingWrittenOverIt", 6, 7},
 	{"TestPresentedPagesStayOnTheScreen", 11, 11}, // twice 3 s on the screen, where the screen saver comes after 2
+	{"TestPreviousWithAMessageOverAFilm", 15, 10}, // twice a film, a message over it, and the film again
 	{"TestPrivateNamesAndLinks", 2, 2},
 	{"TestPrivateStdinLinkNotInProcessArguments", 1, 1},
 	{"TestQueueAdd", 3, 3},
@@ -366,6 +369,7 @@ var casterTimings = []casterTiming{
 	{"TestSpeakersThatSomebodyChanged", 2, 1},
 	{"TestSpeakersThatSomebodyTookOver", 9, 1},
 	{"TestSpeakersThenATV", 4, 1},
+	{"TestSpeakersThenSeveralTVs", 4, 1},
 	{"TestSpeakersVolume", 2, 1},
 	{"TestStatusSaysWhatIsCast", 3, 3},
 	{"TestStopInATVsOwnApp", 15, 14}, // four casts on each of three TVs, and an Android TV takes a second or more to say what's in front

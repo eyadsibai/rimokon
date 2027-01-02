@@ -294,6 +294,9 @@ const sound = { state: "playing", stop_only: true, bluetooth: { name: "JBL Go 3"
 show("dlna, this computer's sound on a speaker", { tv: dlna, cast: sound });
 show("dlna, this computer's sound over Bluetooth", { tv: dlna, cast: { ...sound, tv: "box" } });
 show("dlna, a cast on speakers", { tv: dlna, cast: { state: "playing", speakers: ["kitchen"] } });
+const two = (...names) => ({ state: "playing", group: names.map((name) => ({ name, state: "playing" })) });
+show("dlna, a cast on it and another TV", { tv: dlna, cast: two("den", "box") });
+show("dlna, a cast on two other TVs", { tv: dlna, cast: two("den", "bedroom") });
 show("chromecast, casting", { tv: google, cast: { state: "paused", tv: "box" } });
 show("lg, off", { tv: box({ ...kinds[0].tv, on: false, volume: null }) });
 assert(!$("s-level").hidden, "the place of its level goes with it");
@@ -335,6 +338,7 @@ console.log(JSON.stringify(out));
 		"chromecast": volume + " play pause", "dlna": volume, "invented": volume,
 		"dlna, its cast is playing": volume + " cast pause", "dlna, its cast is paused": volume + " cast resume", "dlna, its cast is loading": volume,
 		"dlna, a cast on another TV": volume, "dlna, a cast on speakers": volume, "chromecast, casting": volume + " play pause",
+		"dlna, a cast on it and another TV": volume + " cast pause", "dlna, a cast on two other TVs": volume,
 		// The caster only lets it be stopped
 		"dlna, this computer's sound on a speaker": volume, "dlna, this computer's sound over Bluetooth": volume,
 		"lg, off": "power " + volume + " arrows", "chromecast, away": volume + " play pause",

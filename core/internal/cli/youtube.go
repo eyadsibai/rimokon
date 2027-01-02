@@ -23,7 +23,7 @@ import (
 // youtube is rimokon youtube <url|id> | --stdin: the video in the TV's YouTube app. The link is
 // checked before the TV is looked for.
 func (c *command) youtube(ctx context.Context, args []string) int {
-	link, code := c.valueArg(args, c.voice().usage("youtube"))
+	link, code := c.valueArg(args, c.wording().usage("youtube"))
 	if code != 0 {
 		return code
 	}
@@ -167,7 +167,7 @@ func (c *command) searchOnTV(ctx context.Context, query string) int {
 	ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	if a, ok := c.drv.(device.AwaitOner); ok {
-		if err := a.AwaitOn(ctx, func(msg string) { fmt.Fprintln(c.stdout, msg) }); err != nil {
+		if err := a.AwaitOn(ctx, c.turningOn); err != nil {
 			catching.last()
 			if ctx.Err() != nil {
 				return c.stopped(ctx)
@@ -219,7 +219,7 @@ func (c *command) searchOn(ctx context.Context, catching *catching, s device.Ses
 	}
 	done := make(chan searched, 1)
 	go func() {
-		line, err := y.SearchYouTube(ctx, query, func(msg string) { fmt.Fprintln(c.stdout, msg) })
+		line, err := y.SearchYouTube(ctx, query, c.turningOn)
 		done <- searched{line, err}
 	}()
 	var r searched

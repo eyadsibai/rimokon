@@ -51,7 +51,7 @@ type SpeakerAudioOutput interface {
 // request of its own: there's no session to open or close.
 //
 // Errors are *Error values whose Msg is the whole sentence to tell the user, in the kind's
-// voice (cli's speaker voices). That sentence may quote the speaker (a refusal's text, a
+// words. That sentence may quote the speaker (a refusal's text, a
 // reply that isn't what was asked), so it goes to stderr only: beam's log gets Beam's own
 // words for what kind of failure it was, from the Error's Kind:
 //

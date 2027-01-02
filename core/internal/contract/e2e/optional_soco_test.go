@@ -44,7 +44,7 @@ func TestOptionalActualSocoCLI(t *testing.T) {
 	if realpath, err := exec.LookPath("realpath"); err == nil {
 		h.Stub("realpath", "exec "+py.ShellQuote(realpath)+` "$@"`)
 	}
-	h.Stub("sonos", pythonBackedToolCommand(path))
+	h.Stub("sonos", withoutBytecode(path))
 	version := h.Run("sonos", "--version")
 	if version.Code != 0 || !regexp.MustCompile(`\b0\.4\.82\b`).MatchString(version.Out) {
 		t.Fatalf("the optional SoCo witness requires pinned 0.4.82: exit %d %q %q", version.Code, version.Out, version.Err)

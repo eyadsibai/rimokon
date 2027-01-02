@@ -464,8 +464,9 @@ FloatingWindow {
           Layout.fillWidth: true
           Text {
             textFormat: Text.PlainText
-            // Where a new cast plays: the TV that the app controls, or the speakers picked
-            text: win.toSpeakers ? win.svc.speakerNames(win.castOn) : win.svc && win.svc.targetLabel ? win.svc.targetLabel : strings.t("cast.title")
+            // Where a new cast plays: the TV that the app controls, or the TVs or the speakers picked
+            text: win.toSpeakers ? win.svc.speakerNames(win.castOn) : win.broadcasting ? win.svc.tvNames(win.castTo)
+              : win.svc && win.svc.targetLabel ? win.svc.targetLabel : strings.t("cast.title")
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.title
@@ -572,7 +573,7 @@ FloatingWindow {
               text: strings.t("cast.to.thisTv")
               iconText: "󰔂"
               tooltipText: onTvs.several.length > 0 ? strings.t("cast.to.tooltip") : ""
-              selected: win.castTo.length === 0 && !win.toSpeakers
+              selected: !win.broadcasting && !win.toSpeakers
               foreground: win.foreground
               fontFamily: win.fontFamily
               onClicked: { win.castTo = []; win.castOn = [] }

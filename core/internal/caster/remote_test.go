@@ -192,3 +192,20 @@ func TestAMoveToARemoteTVIsRefusedAtOnce(t *testing.T) {
 		t.Errorf("one at home: %v", err)
 	}
 }
+
+// A call on this computer pauses what it casts at home, and not what somebody watches elsewhere.
+func TestACallLeavesATVAwayFromHomeAlone(t *testing.T) {
+	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=false\n[tv.hall]\nkind='lg'\nhost='127.0.0.2'\nremote=true\n")
+	for _, c := range []struct{ tv, host, want string }{{"den", "127.0.0.1", "playing"}, {"hall", "127.0.0.2", forTheCall}} {
+		for _, state := range []string{"playing", "starting"} {
+			st := &status{handle: "h", TV: c.tv, Host: c.host, State: py.NewObject().Set("state", state)}
+			want := c.want
+			if state == "starting" && c.want != forTheCall {
+				want = "starting"
+			}
+			if got := castSummary(st); got.Get("playing") != want || (got.Get("handle") != nil) != (want == "playing") {
+				t.Errorf("%s, %s: %v", c.tv, state, got)
+			}
+		}
+	}
+}

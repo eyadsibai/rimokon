@@ -430,3 +430,21 @@ func TestNoJumpWaitsForSpeakers(t *testing.T) {
 		t.Errorf("the jump: %v, and it waits: %t", err, k.asked.jumps)
 	}
 }
+
+// On a TV that has the video converted, as the one it was moved to before the jump was made, a jump is another
+// conversion, from there: in the one that it has, 3:20 is 3:20 after its start.
+func TestAJumpThatWaitsIsMadeInAConversion(t *testing.T) {
+	k := newTable(t)
+	tv := k.plays(on("192.0.2.1"), k.film("old.mp4"))
+	k.asked = queueAsked{pending: 200, jumps: true}
+	k.waits("playing", 200, true)
+	k.after(time.Second)
+	k.told(tv, "load")
+	k.is("starting", "Jumping…")
+	if !strings.Contains(tv.last.url, "?t=200&") {
+		t.Errorf("the TV was given %q", tv.last.url)
+	}
+	tv.say = looked{state: "PLAYING"}
+	k.after(time.Second)
+	k.waits("playing", 200, false)
+}

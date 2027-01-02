@@ -1,8 +1,10 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -129,6 +131,18 @@ func simplePage(t *testing.T, b *Beam) string {
 	shown(t, b) // the apps come with the second answer
 	b.forgetStatus()
 	return serving(t, &Server{Beam: b, keyNow: func() string { return "key" }}) + "/simple?t=key"
+}
+
+// Chrome on Android gives a page the phone's text size only if the page asks for it, and then as the size of its root, which
+// has to have none of its own. (An iPhone's is asked for in simple.html.)
+func TestThePagesAskForThePhonesTextSize(t *testing.T) {
+	sized := regexp.MustCompile(`(?m)^(?:html|:root)[^{]*\{(?:[^}]*[;\s])?font(?:-size)?:`)
+	for name, text := range map[string][]byte{"web.html": withSimple(page), "guest.html": withSimple(guestPage)} {
+		head, _, _ := bytes.Cut(text, []byte("</head>"))
+		if !bytes.Contains(head, []byte(`<meta name="text-scale" content="scale">`)) || sized.Match(text) {
+			t.Errorf("%s doesn't grow with the text of a phone with Android: %q", name, sized.Find(text))
+		}
+	}
 }
 
 // simplePages are the pages that a phone may have in the simple layout, each at its address.

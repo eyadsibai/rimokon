@@ -146,7 +146,7 @@ func (m *member) firstPlays(l looked, at float64, known bool) {
 	g := m.g
 	var from time.Time // when it said PLAYING, its clock standing at 0:00 since (#636)
 	said, waits, jumps := "", m.asked.pending > 0, false
-	if waits && m.takesHeldJump(m.asked.pending) {
+	if waits && m.takesHeldJump(m.asked.pending, true) {
 		jumps = true
 		m.jumped(m.asked.pending)
 		m.do(func() { // its old place is its start, not the place it was to be
@@ -191,19 +191,22 @@ func (m *member) firstPlays(l looked, at float64, known bool) {
 // makesJump is as the queue's player's: a TV that plays again goes where it was told to while it was paused.
 func (m *member) makesJump() {
 	to := m.order.there
-	if m.takesHeldJump(to) {
+	if m.takesHeldJump(to, false) {
 		m.jumped(to)
-	} else if m.tv.screen.look().state != "PAUSED_PLAYBACK" { // (again, before it took it: it goes on waiting)
+	} else if !keepsJump(m.tv.screen, false) { // (paused again, before it took it: it goes on waiting)
 		m.g.log("WARN", "broadcast: "+m.name+noJump+" to "+clock(to)+": it goes on from where it was")
 		m.do(func() { m.order.waits, m.message = false, heldJump+clock(to) })
 	}
 }
 
 // takesHeldJump is as the queue's player's.
-func (m *member) takesHeldJump(to float64) bool {
+func (m *member) takesHeldJump(to float64, starts bool) bool {
 	for range 3 {
 		if m.tv.screen.seek(to) {
 			return true
+		}
+		if !starts && silent(m.tv.screen) {
+			break
 		}
 		pause(m.g.ctx, m.g.pace.look)
 	}
