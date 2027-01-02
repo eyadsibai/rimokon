@@ -1578,7 +1578,7 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
-- On a phone in Arabic, its messages are in Arabic: why the TV can't be controlled, or what a video waits for. The names of its buttons are in English. The [large buttons](#large-buttons) come in both languages.
+- On a phone in Arabic the page is in Arabic too, from right to left, and so is [a guest's](#a-link-for-a-guest). The arrows, the volume and the playback keys stay where they are. A button at the bottom changes the page to English and back, and the phone remembers it. What a TV or the computer reports, such as an error, stays in English.
 - Typing and YouTube search need an LG, an Android TV, a Fire TV or a Roku; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons. A TV for casting only has no power button and no arrows: a Google Cast device has volume, play and pause, and a DLNA TV just its volume. What you cast to either has its own buttons.
 
 #### Large buttons
@@ -1596,7 +1596,7 @@ The link it prints opens that layout, and so does a home-screen app made from it
 - The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. An iPhone with iOS 15 or older can't do that: its buttons stay side by side, and the words grow less.
 - If the phone asks for more contrast, the page is black and white. Only the power button and the messages keep their colours.
 - It shows the buttons that the TV takes. A TV for casting only has no power button and no arrows, and a speaker on its own has just its volume and playback.
-- The Arabic layout has everything that the page says by itself in Arabic. What a TV or the computer reports, such as an error, stays in English.
+- The button for Arabic is there on every phone. It changes the page with all buttons as well.
 
 #### A link for a guest
 
