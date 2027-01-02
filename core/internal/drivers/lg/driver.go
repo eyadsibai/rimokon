@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
@@ -192,6 +193,31 @@ func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Sess
 		return err
 	})
 	return session, err
+}
+
+// ConnectOn is Connect with the TV on (device.OnConnector). One that answers nothing and can't be woken is left to
+// Connect, which says so.
+func (d *Driver) ConnectOn(ctx context.Context, mode device.PairMode, say func(string)) (device.Session, error) {
+	host, err := d.conf.findHost()
+	if err != nil {
+		return nil, err
+	}
+	wakes := d.conf.mac != "" && !d.conf.elsewhere() && !route.Remote(host)
+	if wakes && !discover.Knock(host, d.port, 700*time.Millisecond) {
+		up := func(ctx context.Context) (bool, error) { return d.wokenUp(ctx, host, false), nil }
+		if err := wakeForYoutube(ctx, d.conf, host, say, up); err != nil {
+			return nil, err
+		}
+	}
+	tv, err := d.Connect(ctx, mode)
+	if err != nil {
+		return nil, err
+	}
+	if err := tv.(*session).wakeFromStandby(ctx, say); err != nil {
+		tv.Close()
+		return nil, err
+	}
+	return tv, nil
 }
 
 func (d *Driver) connectAt(ctx context.Context, host string, mode device.PairMode) (device.Session, error) {

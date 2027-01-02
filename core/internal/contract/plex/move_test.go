@@ -256,7 +256,11 @@ func TestMoveTheFilmFails(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			p := newPair(t)
 			c.how(p)
-			p.move("--off").Want(1, moving, program+c.want+"; living goes on\n")
+			instead := ". To cast the film to bedroom instead: rimokon plex resume bedroom"
+			if c.ends != "stopped" { // somebody else uses that TV
+				instead = ""
+			}
+			p.move("--off").Want(1, moving, program+c.want+"; living goes on"+instead+"\n")
 			p.living.is("playing", "100")
 			p.living.told("pause", "play")
 			if got, _, _, _ := p.bedroom.player.State(); got != c.ends {
@@ -485,6 +489,11 @@ func TestMoveTheFilmToARoku(t *testing.T) {
 	if state, _, key, _ := app.State(); state != "playing" || key != "100" || den.State().App != plexOnRoku {
 		t.Errorf("den's app is %s with %q, and the TV shows %q", state, key, den.State().App)
 	}
+	app.SignIn(p.cloud.Viewer) // it reaches none of the servers any more, and no cast is an other way to this TV
+	app.Close()
+	app.Opens()
+	living.player.Plays(p.servers[0], "100", 3723*time.Second)
+	p.run("-t", "=living", "move", "=den").Want(1, toDen, program+"den didn't take the film: its Plex app refused: Did not find a server!; living goes on\n")
 }
 
 // Plex opens on the second TV although its startup volume can't be set there (#789), and a line says so: also when the film goes on

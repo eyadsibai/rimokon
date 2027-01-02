@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	rokusim "github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -39,6 +40,26 @@ func rokuTV(t *testing.T) *rokusim.Sim {
 
 func rokuTable(name string, sim *rokusim.Sim) string {
 	return table(name, "roku", sim.Host(), fmt.Sprintf("api_port = %d", sim.Port()))
+}
+
+// fireTV is a simulated Fire TV that has allowed this computer, and its table in the settings.
+func (f *fixture) fireTV(name string) (*firetv.Sim, string) {
+	f.t.Helper()
+	sim, err := firetv.Start(firetv.Options{Host: contract.Loopback(f.t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+		TV: object{"prompt": firetv.Allowed}})
+	must(f.t, err)
+	f.t.Cleanup(func() { sim.Close() })
+	line := table(name, "firetv", sim.Host(), fmt.Sprintf("api_port = %d", sim.Port()))
+	f.ConfigTOML(line)
+	if r := f.Run("rimokon", "-t", name, "pair"); r.Code != 0 {
+		f.t.Fatalf("pair: exit %d %q", r.Code, r.Err)
+	}
+	return sim, line
+}
+
+// fireTVPlays is what its YouTube app says once it has the video, this many seconds in.
+func fireTVPlays(at int) object {
+	return object{"playing": object{"package": firetv.YouTube, "title": "A video", "state": 3, "position": at, "jump": 10}}
 }
 
 // androidTV is a simulated Android TV that knows this computer, and its table in the settings. It's on any address when
@@ -205,6 +226,33 @@ func TestBroadcastWakesARokuForItsOwnApp(t *testing.T) {
 	f.until(object{"state": "stopped"})
 }
 
+// A Fire TV says what its apps play over the same debugging that Rimokon controls it with. So a broadcast follows the video
+// there, and can take it to another place.
+func TestBroadcastWakesAFireTVForItsOwnApp(t *testing.T) {
+	f := bareFixture(t)
+	f.runsItself()
+	den, line := f.fireTV("den")
+	must(t, den.Set(object{"power": "Asleep"}))
+	f.ConfigTOML("default = 'den'\n" + line)
+	t.Cleanup(f.end)
+	f.ok("play", "--all", youtubeLink+"&t=30s")
+	f.Until("the TV to have the link", func() bool { return den.State().VideoURL != "" })
+	if st := den.State(); st.Power != "Awake" || st.VideoURL != youtubeLink+"&t=30s" {
+		t.Errorf("the TV is %s, and opened %s", st.Power, st.VideoURL)
+	}
+	must(t, den.Set(fireTVPlays(30)))
+	f.until(object{"state": "playing", "leader": "den"}) // it's known by then where the video is
+	f.says("den", inItsApp)
+	f.ok("seek", "60")
+	st := den.State()
+	if p := st.Playing; p == nil || p.Position < 54 || p.Position > 90 {
+		t.Errorf("after the jump it plays %+v", p)
+	}
+	if len(st.Unknown) > 0 {
+		t.Errorf("the TV doesn't know %q", st.Unknown)
+	}
+}
+
 // The command that opens a Samsung's app wakes it. Until it's on nothing else is tried, as it would be for a TV that is cast to.
 func TestBroadcastOnASamsungThatsOff(t *testing.T) {
 	f := bareFixture(t)
@@ -259,6 +307,13 @@ func (f *fixture) ownAppTV(kind string) (tv ownAppTV) {
 			den.State(&st)
 			return len(slices.DeleteFunc(st.Keys, func(k atvremote.Key) bool { return k.Code != mediaStop }))
 		}
+	case "firetv":
+		den, line := f.fireTV("den")
+		tv.line, tv.youtube = line, func() { must(f.t, den.Set(fireTVPlays(5))) }
+		tv.netflix = func() { must(f.t, den.Set(object{"app": "com.netflix.ninja", "playing": nil})) }
+		tv.told = func() int {
+			return len(slices.DeleteFunc(den.State().Keys, func(code int) bool { return code != mediaStop }))
+		}
 	case "roku":
 		den := rokuTV(f.t)
 		tv.line, tv.youtube = rokuTable("den", den), func() {}
@@ -271,7 +326,7 @@ func (f *fixture) ownAppTV(kind string) (tv ownAppTV) {
 // A person's stop goes to a TV in its own app, whatever is in front there by then. A caster that ends by itself asks the TV
 // first, and leaves another app alone (#824).
 func TestStopInATVsOwnApp(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "roku"} {
+	for _, kind := range []string{"lg", "androidtv", "firetv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			f := bareFixture(t)
 			f.runsItself()

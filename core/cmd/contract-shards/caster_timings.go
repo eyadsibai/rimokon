@@ -48,6 +48,7 @@ var casterTimings = []casterTiming{
 	{"TestBroadcastStoppedWhileTheTVAsks", 10, 10},
 	{"TestBroadcastToACastDevice", 2, 1},
 	{"TestBroadcastToWithNoTVsSetUp", 1, 1},
+	{"TestBroadcastWakesAFireTVForItsOwnApp", 7, 7},
 	{"TestBroadcastWakesARokuForItsOwnApp", 14, 14},      // as the Samsung
 	{"TestBroadcastWakesAnAndroidTVForItsOwnApp", 14, 1}, // the other TV plays for 7 s first; then as the Samsung
 	{"TestBroadcastWakesAnLGThatsOff", 4, 4},
@@ -235,7 +236,7 @@ var casterTimings = []casterTiming{
 	{"TestPlexMoveCastStopped", 2, 1},
 	{"TestPlexMoveCastStoppedWhileAsked", 2, 1},
 	{"TestPlexMoveCasts", 5, 1},
-	{"TestPlexMoveWhileCasting", 6, 1},
+	{"TestPlexMoveWhileCasting", 7, 1},
 	{"TestPlexPlaceTheLaterWins", 3, 3},
 	{"TestPlexPlay", 2, 2},
 	{"TestPlexPlayAtAPlace", 5, 5},
