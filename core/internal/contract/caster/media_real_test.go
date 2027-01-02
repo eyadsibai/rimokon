@@ -16,6 +16,13 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
+// shortPiece has FFmpeg encode 20 s of a page's clip, where it encodes five minutes: that took most of the time of a
+// test that shows a page for a moment. The clip lasts an hour all the same, as the piece is repeated. The five
+// minutes are made in shared/still's own test.
+const shortPiece = `for last; do :; done
+case $last in piece-*) for a; do shift; [ "$was" != -t ] || a=20; set -- "$@" "$a"; was=$a; done ;; esac
+`
+
 func (f *fixture) realMediaTools(tools ...string) {
 	f.t.Helper()
 	for _, tool := range tools {
@@ -26,7 +33,11 @@ func (f *fixture) realMediaTools(tools ...string) {
 		contract.Need(f.t, err == nil, fmt.Sprintf("no %s here: %v", tool, err))
 		// A deliberate test-only wrapper for the local media binaries. The
 		// scratch home still has its dead proxy and only loopback sources.
-		f.Stub(tool, "exec "+py.ShellQuote(path)+` "$@"`)
+		script := "exec " + py.ShellQuote(path) + ` "$@"`
+		if tool == "ffmpeg" {
+			script = shortPiece + script
+		}
+		f.Stub(tool, script)
 	}
 }
 

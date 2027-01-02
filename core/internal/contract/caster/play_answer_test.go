@@ -19,6 +19,7 @@ import (
 func TestTheAnswerToPlayIsLogged(t *testing.T) {
 	for _, debug := range []bool{true, false} {
 		t.Run(map[bool]string{true: "CAST_DEBUG=1", false: "without it"}[debug], func(t *testing.T) {
+			atOnce(t)
 			f := bareFixture(t)
 			sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: lg.Load{Held: 3 * time.Second}})
 			must(t, err)

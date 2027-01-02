@@ -50,6 +50,7 @@ done. Try: rimokon status
 
 - **Accept the prompt on the TV** the first time. An Android TV shows a code to type instead.
 - Setup gives each TV a short name (you can pick your own, like `living_room`; names are `a-z`, `0-9` and `_`, and accented letters become plain ones), saves every speaker under its room name (folding accents there too), and asks which speaker plays each TV's sound.
+- An LG without webOS, such as one of 2013 or older, is set up as a TV to cast to (`dlna`). Rimokon has [no remote for it yet](../CONTRIBUTING.md#a-tv-that-rimokon-cant-control-yet).
 - It writes it all to `~/.config/rimokon/config.toml` ([Configuration](configuration.md#configuration)).
 - It works with a host firewall on, and it is safe to run again, to add another TV, say.
 - Nothing found? See [Troubleshooting](troubleshooting.md#troubleshooting); you can also give the TV's address: `rimokon setup 192.0.2.20`. `rimokon discover` just lists what's on the network.

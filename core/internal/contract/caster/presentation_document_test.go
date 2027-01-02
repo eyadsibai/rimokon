@@ -55,6 +55,7 @@ func (f *fixture) toolsRan() []string {
 func TestPresentCLIDocuments(t *testing.T) {
 	for _, name := range []string{"talk.pdf", "talk.pptx"} {
 		t.Run(name, func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t)
 			f.realMediaTools("ffmpeg", "ffprobe")
 			f.documentTools(300)
@@ -68,6 +69,7 @@ func TestPresentCLIDocuments(t *testing.T) {
 			assertPhotoColor(t, f, shownClip(t, f), false)
 			p.Write("300\n")
 			presentPage(t, f, p, "Page 300/300")
+			assertPhotoColor(t, f, shownClip(t, f), false) // not page 3, which was made ahead
 			for _, there := range []string{"0\n", "301\n"} {
 				p.Write(there)
 			}

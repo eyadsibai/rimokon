@@ -228,10 +228,12 @@ func (r rules) sealedFiles(home string) error {
 		if os.IsNotExist(err) || os.IsPermission(err) {
 			return nil
 		}
-		if err == nil && !isPicture(b) {
+		name := filepath.Base(path)
+		sourced := name == "config" || name == "learned" // by bash
+		if err == nil && (sourced || !isPicture(b)) {
 			err = r.safeFile(string(b))
 		}
-		if name := filepath.Base(path); err == nil && (name == "config" || name == "learned") { // bash sources them
+		if err == nil && sourced {
 			if found := changes.FindString(string(b)); found != "" {
 				err = fmt.Errorf("%q changes what is checked here: use With", found)
 			} else {
