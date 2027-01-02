@@ -100,9 +100,10 @@ func rendererID(data []byte, loc, ctrl string) string {
 }
 
 type playerResult struct {
-	ctrl string
-	hint rendererHint
-	err  error
+	ctrl    string
+	manager string // its ConnectionManager's, "" for none
+	hint    rendererHint
+	err     error
 }
 
 func readPlayer(ctx context.Context, host, loc string, addrs map[string]bool) playerResult {
@@ -110,8 +111,9 @@ func readPlayer(ctx context.Context, host, loc string, addrs map[string]bool) pl
 	if err != nil {
 		return playerResult{err: err}
 	}
+	manager, _ := controlURL(data, host, connectionManager, loc, addrs) // it only says what the TV plays
 	id := rendererID(data, loc, ctrl)
-	return playerResult{ctrl: ctrl, hint: rendererHint{Location: loc, Identity: id}}
+	return playerResult{ctrl: ctrl, manager: manager, hint: rendererHint{Location: loc, Identity: id}}
 }
 
 // directWait is how long a read of the known address may take (a var for tests).
@@ -120,7 +122,7 @@ var directWait = time.Second
 // Keep the usual SSDP budget even when the old HTTP port accepts connections
 // but never replies. The winner cancels the other request. A failed hint
 // never hides the normal search's more useful diagnostic.
-func playerControl(ctx context.Context, host string, port int) (string, error) {
+func playerControl(ctx context.Context, host string, port int) (*Player, error) {
 	addrs := hostAddresses(ctx, host)
 	path := hintPath(host)
 	old := loadRendererHint(path, addrs)
@@ -163,10 +165,10 @@ func playerControl(ctx context.Context, host string, port int) (string, error) {
 		}
 		select {
 		case <-ctx.Done():
-			return "", ctx.Err()
+			return nil, ctx.Err()
 		case hit := <-direct:
 			if hit.err == nil && hit.hint == old {
-				return hit.ctrl, nil
+				return &Player{hit.ctrl, hit.manager}, nil
 			}
 			if hit.err == nil { // something else is there now
 				left = 0
@@ -186,10 +188,10 @@ func playerControl(ctx context.Context, host string, port int) (string, error) {
 			if found.hint != old {
 				found.hint.save(path, addrs)
 			}
-			return found.ctrl, nil
+			return &Player{found.ctrl, found.manager}, nil
 		}
 	}
-	return "", why
+	return nil, why
 }
 
 // Caching is optional. Never let missing permissions prevent a cast.

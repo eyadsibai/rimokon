@@ -129,12 +129,14 @@ type Conversion struct {
 	Live           bool     // it can't be started further in
 	MP4            bool     // in fragments, for a Cast device; else Matroska
 	ToneMap        string   // toneMapFilter's, in Video or Fallback or both, for an HDR picture
-	Music          bool     // only the audio track, in an MP3 stream
+	Music          bool     // only the audio track, in an MP3 stream or a WAV one
+	WAV            bool     // or that in a WAV one
 	Pre            []string // the encoder's device, before the inputs
 	Video          []string
 	Fallback       []string // Video on the CPU, for when the graphics card's encoder fails; nil when there's no other way
 	Audio          []string
-	warnOnFallback bool // only the CPU would have needed the missing HDR filters
+	length         float64 // of a WAV stream's sound, from its start; 0 when it isn't known
+	warnOnFallback bool    // only the CPU would have needed the missing HDR filters
 }
 
 // relayOnly is what ffmpeg may read a link by: HTTP, which only the relay answers (ffmpegEnv), and
@@ -142,6 +144,9 @@ type Conversion struct {
 var relayOnly = []string{"-protocol_whitelist", "http,tcp,crypto,data"}
 
 func (c *Conversion) mime() string {
+	if c.WAV {
+		return wavTypes[0]
+	}
 	if c.Music {
 		return "audio/mpeg"
 	}
@@ -175,7 +180,11 @@ func (c *Conversion) Args(at float64, onCPU bool) []string {
 		if c.Live { // each bit goes out as it's made
 			args = append(args, "-flush_packets", "1")
 		}
-		return slices.Concat(args, []string{"-map", "0:a:0", "-vn"}, c.Audio, []string{"-f", "mp3", "pipe:1"})
+		format := "mp3"
+		if c.WAV { // without a header: ffmpeg can't say the length in one here, so that's wavOut's
+			format = "s16le"
+		}
+		return slices.Concat(args, []string{"-map", "0:a:0", "-vn"}, c.Audio, []string{"-f", format, "pipe:1"})
 	}
 	sound := "0:a:0?"
 	if len(c.Inputs) > 1 {
