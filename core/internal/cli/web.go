@@ -127,7 +127,7 @@ func port(s string) (int, error) {
 func (b *beam) webFirst(args []string) (code int, done bool) {
 	o, err := parseWeb(args)
 	if err != nil {
-		fmt.Fprintf(b.stderr, "%s%s web: error: %s\n", webUsage, naming.Command(), err)
+		say(b.stderr, err.Error()+"; see: rimokon web --help")
 		b.logErr = "wrong options"
 		return 2, true
 	}
@@ -161,7 +161,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 	}
 	l, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(o.port)))
 	if err != nil && !webRunsAt(host, o.port) {
-		fmt.Fprintf(b.stderr, "%s web: can't listen on %s:%d (%s); try --port\n", naming.Command(), host, o.port, proc.Why(err))
+		fmt.Fprintf(b.stderr, "%scan't listen on %s:%d (%s); try --port\n", naming.Front("web"), host, o.port, proc.Why(err))
 		b.logErr = "can't listen: " + proc.Why(err)
 		return 1
 	}

@@ -74,7 +74,7 @@ func (s *talker) says(how string) { s.t.Helper(); s.eyes.says("tv", `{"talk":"`+
 // fails has the pipe say what went wrong, and is what the remote makes of it.
 func (s *talker) fails(why string) string {
 	s.t.Helper()
-	s.eyes.says("why", "rimokon pipe: voice: "+why)
+	s.eyes.says("why", "rimokon: pipe: voice: "+why)
 	return strings.Replace(s.word("remote.talk.failed"), "%1", why, 1)
 }
 
@@ -234,7 +234,7 @@ func TestWhatComesLateOfTalking(t *testing.T) {
 func TestAnotherKeysTroubleIsNotOfTalking(t *testing.T) {
 	t.Parallel()
 	s := newTalker(t, listens, "en")
-	s.eyes.says("why", "rimokon pipe: key: the TV refused that key")
+	s.eyes.says("why", "rimokon: pipe: key: the TV refused that key")
 	if l := s.eyes.sees("remote", "the trouble", func(l looked) bool { return l.text("the TV refused that key") }); s.talk(l) != "" {
 		t.Errorf("the remote shows %q of talking", s.talk(l))
 	}

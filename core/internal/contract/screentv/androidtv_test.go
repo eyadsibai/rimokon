@@ -553,7 +553,7 @@ func TestAndroidTV_ATVThatNeverAnswers(t *testing.T) {
 	h.Reset("default = 'living'", "tv.living.kind = 'androidtv'", "tv.living.host = '127.250.250.250'")
 	h.paired()
 	r := h.Screen("on")
-	if r.Code != 0 || r.Err != noAnswerYet || !strings.HasPrefix(r.Out, extended+waiting+"beam: TV at ") ||
+	if r.Code != 0 || r.Err != noAnswerYet || !strings.HasPrefix(r.Out, extended+waiting+"beam: TV not reachable (") ||
 		contains(r.Out, "Install") {
 		t.Errorf("on: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}

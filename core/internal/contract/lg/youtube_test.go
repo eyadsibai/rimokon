@@ -195,8 +195,8 @@ func TestYouTubeSearch_QuickStartStandbyGivenByLgtvHostIsntWoken(t *testing.T) {
 	h.tvs("living", tvSettings("living", "lg", nowhere, "mac = '"+mac+"'"))
 	h.sim.Set(to{"quick_start": true, "power": "Active Standby"})
 	h.yt().with(noWOL, "LGTV_HOST="+h.host).Beam("youtube", "search", "--on-tv", "rain").Want(1, "",
-		prompt+"beam: Wake-on-LAN needs the MAC address of the TV at "+h.host+
-			", which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
+		prompt+"beam: Wake-on-LAN needs the TV's MAC address, "+
+			"which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
 	if got := h.state().Launches; len(got) != 0 {
 		t.Errorf("launched %v", got)
 	}

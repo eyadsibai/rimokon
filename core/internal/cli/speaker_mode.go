@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 )
 
 // modeWords are what follows sound-mode: the mode's name ("": list them), and whether --json is
@@ -49,8 +50,8 @@ func tvModeMessage(o op, kind string) string {
 }
 
 // Sound follows the linked speaker unless the command starts with tv.
-// Picture always belongs to the TV.
-func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *config.Dict) int {
+// Picture always belongs to the TV, which messages call tv.
+func (b *beam) mode(ctx context.Context, o op, args []string, tv, kind string, spk *config.Dict) int {
 	name, json, ok := modeWords(args)
 	if !ok {
 		command := "sound-mode"
@@ -63,16 +64,18 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 		if b.explicitSpSet {
 			return b.usage("A picture mode needs a TV, so leave out -s.")
 		}
-		return b.usage(tvModeMessage(o, kind))
+		say(b.stderr, tvModeMessage(o, kind), tv)
+		return exitcode.Mistake
 	}
 	cfg, ok := speakerOf(spk)
 	switch {
 	case !ok && spk != nil:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case !ok:
-		return b.usage(tvModeMessage(o, kind))
+		say(b.stderr, tvModeMessage(o, kind), tv)
+		return exitcode.Mistake
 	case !canMode(cfg.Kind, name):
-		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, cfg.Host) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
+		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, thisSpeaker) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {

@@ -147,7 +147,7 @@ func TestPairFailing(t *testing.T) {
 	out.Reset()
 	_, before, _, prompts, _ := tv.state()
 	_ = before
-	if _, err := tv.driver().Pair(ctx, &out); err == nil || err.Error() != "127.0.0.1 doesn't look like a Samsung TV that's on" ||
+	if _, err := tv.driver().Pair(ctx, &out); err == nil || err.Error() != "no Samsung TV that's on answers at the address" ||
 		out.Len() != 0 {
 		t.Errorf("not a TV: %v, %q", err, out.String())
 	}

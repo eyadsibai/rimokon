@@ -27,6 +27,7 @@ import (
 	"os"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -81,6 +82,7 @@ type Driver struct {
 	info   device.Info
 	host   string            // its address as set up
 	pinned bool              // device.Config.Pinned
+	called string            // device.Config.Called
 	fields map[string]string // its line's k=v fields
 	stderr io.Writer         // where what the TV reported goes (Prompter); nil: nowhere
 	dbg    *adbTV            // the TV over adb, once it has answered (adbDevice)
@@ -93,7 +95,7 @@ func New(c device.Config) device.Driver {
 	for k, v := range c.Fields {
 		f[k] = v
 	}
-	return &Driver{info: device.Info{Kind: "androidtv", Name: c.Name, Host: c.Host}, host: c.Host, fields: f, pinned: c.Pinned}
+	return &Driver{info: device.Info{Kind: "androidtv", Name: c.Name, Host: c.Host}, host: c.Host, fields: f, pinned: c.Pinned, called: c.Called}
 }
 
 // Info says which TV this is.
@@ -214,20 +216,21 @@ func unreachable(h, why string, err error) error {
 		why = "no answer"
 	}
 	return device.Wrap(device.ErrUnreachable,
-		route.Lost(h, fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why)), err)
+		route.Lost(h, fmt.Sprintf("TV not reachable (%s). Is it on? Try: rimokon on", why)), err)
 }
 
-// why is what a failed connection says, in androidtvremote2's words where the Python tool
-// showed them: nothing for a TV that didn't answer in time.
-func why(h string, port int, err error) string {
+// why is what a failed connection says: nothing for a TV that didn't answer in time.
+func why(err error) string {
 	var ne net.Error
 	switch {
 	case errors.As(err, &ne) && ne.Timeout(): // (context.DeadlineExceeded too)
 		return ""
 	case errors.Is(err, remotev2.ErrClosed):
 		return "Connection closed"
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "connection refused"
 	}
-	return fmt.Sprintf("Couldn't connect to %s", net.JoinHostPort(h, strconv.Itoa(port)))
+	return "couldn't connect"
 }
 
 // Connect opens a session: the remote connection, once the TV has said it started.
@@ -297,7 +300,7 @@ func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time
 		if ctx.Err() != nil { // the command's own end (Ctrl-C), not the TV's silence
 			return nil, ctx.Err()
 		}
-		return nil, unreachable(h, why(h, api, err), err)
+		return nil, unreachable(h, why(err), err)
 	}
 	s.r = r
 	d.learn(ctx, h, r.Peer().Key)

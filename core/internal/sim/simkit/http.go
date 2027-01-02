@@ -11,7 +11,9 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,6 +171,34 @@ type Server struct {
 // program that another test is starting, so it waits a little for a port that's taken.
 func Listen(host string, port int) (net.Listener, error) {
 	return whenFree(func() (net.Listener, error) { return ListenTCP("tcp4", net.JoinHostPort(host, strconv.Itoa(port))) })
+}
+
+// Reserve has a TCP port that nobody listens on, as a TV's that has it closed: who connects is refused, and who
+// asks for any free port isn't given this one until it's closed. Port 0 is one that's free itself.
+func Reserve(host string, port int) (shut io.Closer, at int, err error) {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return nil, 0, err
+	}
+	syscall.ForkLock.RLock()
+	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(fd)
+	}
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		return nil, 0, os.NewSyscallError("socket", err)
+	}
+	shut = os.NewFile(uintptr(fd), "a closed port")
+	// Connections that have ended don't hold the port, as with net.Listen
+	err = errors.Join(syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1),
+		syscall.Bind(fd, &syscall.SockaddrInet4{Port: port, Addr: addr.As4()}))
+	is, nameErr := syscall.Getsockname(fd)
+	if err = errors.Join(err, nameErr); err != nil {
+		shut.Close()
+		return nil, 0, os.NewSyscallError("bind", err)
+	}
+	return shut, is.(*syscall.SockaddrInet4).Port, nil
 }
 
 // ListenPacket takes a UDP port, and waits for it in the same way.

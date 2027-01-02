@@ -40,7 +40,7 @@ func DisplayTitle(src Source) string {
 	title := discover.Clean(src.Title)
 	switch src.Kind {
 	case "file":
-		fallback = "Local video"
+		fallback = "Local file" // a video, or a song
 		title = discover.Clean(filepath.Base(src.Ref))
 	case "url":
 		if echoesURL(title, src.Ref) {

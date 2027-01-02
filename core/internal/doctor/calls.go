@@ -84,6 +84,8 @@ func (d *Doctor) saysPlaying(add func(status Status, title, detail, fix string),
 		casts = "; what Rimokon casts is paused"
 	}
 	switch {
+	case d.path(tv.Value("host"), tv.Value("remote")).Remote():
+		add(OK, name, "is away from home, so a call leaves it alone", "")
 	case about.TellsPlay == "":
 		add(Warn, name, "doesn't say whether its own apps play, so they're left alone"+casts, "")
 	case about.NetworkDebugging && !config.FlagOn(tv.Value("adb")):

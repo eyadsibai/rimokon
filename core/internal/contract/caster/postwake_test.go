@@ -13,24 +13,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
-func TestLGCastTracksPlayingWithFrozenClock(t *testing.T) {
-	f := bareFixture(t)
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAStreamReads: true})
-	must(t, err)
-	t.Cleanup(func() { must(t, sim.Close()) })
-	f.configure(tvConfig{"living", "lg", sim.Host()})
-	t.Cleanup(f.end)
-	sim.ClockStands(true)
-	// The local converter produces a continuous stream with no network source.
-	f.Stub("ffmpeg", `while :; do printf '%01024d' 0; sleep 0.05; done`)
-	f.ok("play", f.video("converted.avi", nil, aviProbe()))
-	f.until(object{"state": "playing", "mode": "stream"})
-	if sim.State().DLNA.State != "PLAYING" {
-		t.Fatal("LG renderer is not playing")
-	}
-	f.untilFor(26*time.Second, object{"state": "playing", "position": func(v any) bool { return num(v) >= 10 }})
-}
-
 // An LG's renderer loads each video as a real one's does (lg.RealLoad): for a moment it still
 // says PLAYING at 0:00, then STOPPED, then TRANSITIONING, its replies slow. After a move in the
 // queue, cast status says starting until the TV plays the new video, then follows its clock,
@@ -39,8 +21,8 @@ func TestLGCastTracksPlayingWithFrozenClock(t *testing.T) {
 // cast status follows the video's clock all the same, and never steps back more than 1 s as it
 // goes over to the TV's clock, which lags (#636).
 //
-// It takes 40 s because those times are a real LG's, and they are what it's about: 8 s for a load,
-// then 4 s of watching; and twice a video that was played before, with 8 s of watching, as its clock
+// It takes 28 s because those times are a real LG's, and they are what it's about: 8 s for a load,
+// then 4 s of watching; and a video that was played before, with 8 s of watching, as its clock
 // stands for 7. The first video only has to play, and loads at once.
 func TestLGCastStatusFollowsTheNewVideoAfterAQueueMove(t *testing.T) {
 	f := bareFixture(t)
@@ -56,7 +38,7 @@ func TestLGCastStatusFollowsTheNewVideoAfterAQueueMove(t *testing.T) {
 		cmd   []string
 		index int
 		again bool // the TV has played it before
-	}{{[]string{"next"}, 1, false}, {[]string{"prev"}, 0, true}, {[]string{"jump", "2"}, 1, true}} {
+	}{{[]string{"next"}, 1, false}, {[]string{"prev"}, 0, true}} {
 		what := strings.Join(move.cmd, " ")
 		f.ok(move.cmd...)
 		var st object

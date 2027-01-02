@@ -257,8 +257,7 @@ func (b *beam) inventory(ctx context.Context, words []string, environment *confi
 				continue
 			}
 		}
-		fmt.Fprintln(b.stderr, "usage: "+naming.Command()+" status [--all] [--json]")
-		return 2
+		return b.usage("usage: rimokon status [--all] [--json]")
 	}
 	// Export the validated environment once, without selecting any device. The
 	// inventory probes use explicit configured addresses, never the selection.

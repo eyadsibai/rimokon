@@ -56,8 +56,7 @@ func TestPower_OnUnreachableOnThisMachine(t *testing.T) {
 	// Wake-on-LAN for a TV at a loopback address would leave this machine: refused
 	h := newTV(t)
 	h.tv(line{host: nowhere})
-	h.Beam("on").Want(1, "", errf("the TV at %s doesn't answer; it's on this machine, so there's nothing to wake "+
-		"over the network", nowhere))
+	h.Beam("on").Want(1, "", errf("the TV doesn't answer; it's on this machine, so there's nothing to wake over the network"))
 }
 
 func TestPower_OnUnreachableNoMAC(t *testing.T) {
@@ -68,14 +67,14 @@ func TestPower_OnUnreachableNoMAC(t *testing.T) {
 
 func TestPower_OnUnreachableElsewhere(t *testing.T) {
 	h := newTV(t)
-	h.with("ANDROIDTV_HOST="+nowhere).Beam("on").Want(1, "", errf("the TV at %s doesn't answer, and Wake-on-LAN "+
-		"needs its MAC address, which is only saved for the configured TV (ANDROIDTV_HOST points elsewhere)", nowhere))
+	h.with("ANDROIDTV_HOST="+nowhere).Beam("on").Want(1, "", errf("the TV doesn't answer, and Wake-on-LAN "+
+		"needs its MAC address, which is only saved for the configured TV (ANDROIDTV_HOST points elsewhere)"))
 }
 
 func TestPower_OffUnreachable(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{host: nowhere})
-	h.Beam("off").WantMatch(1, "", notReachable(nowhere))
+	h.Beam("off").WantMatch(1, "", notReachable)
 }
 
 // ---------- volume ----------
@@ -245,7 +244,7 @@ func TestVolume_MuteWhenTheTVDoesntSay(t *testing.T) {
 func TestVolume_Unreachable(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{host: nowhere})
-	h.Beam("vol").WantMatch(1, "", notReachable(nowhere))
+	h.Beam("vol").WantMatch(1, "", notReachable)
 }
 
 // ---------- keys and inputs ----------

@@ -146,7 +146,8 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 		name = ""
 	}
 	gone := func(err error) error {
-		return device.Wrap(device.ErrUnreachable, route.Lost(host, device.MessageUnreachable(d, name, err).Error()), err)
+		said := device.MessageUnreachable(d, name, err)
+		return &device.Error{Kind: device.ErrUnreachable, Msg: route.Lost(host, said.Error()), Err: err, Named: device.Named(said)}
 	}
 	tv := &TV{conf: d.conf, host: host, port: d.port, say: io.Discard}
 	if direct {

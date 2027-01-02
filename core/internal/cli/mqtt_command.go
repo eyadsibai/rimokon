@@ -27,15 +27,18 @@ Use a private mqtt.json beside config.toml. See docs/using-beam.md for
 broker setup, access rules and the difference between stop and withdraw.
 `
 
+const mqttUsage = "usage: rimokon mqtt [review | withdraw | install | remove]"
+
 func (b *beam) mqttCommand(ctx context.Context, args []string) int {
 	b.logAs = "-"
-	bad := func(err error) int { fmt.Fprintln(b.stderr, naming.Command()+" mqtt: "+err.Error()); return 2 }
+	note := func(line string) { fmt.Fprintln(b.stderr, naming.Front("mqtt")+line) }
+	bad := func(err error) int { note(err.Error()); return 2 }
 	mode := "serve"
 	if len(args) == 1 {
 		mode = args[0]
 	}
 	if len(args) > 1 {
-		return bad(errors.New("see rimokon mqtt --help"))
+		return b.usage(mqttUsage)
 	}
 	switch mode {
 	case "help", "--help", "-h":
@@ -64,7 +67,7 @@ func (b *beam) mqttCommand(ctx context.Context, args []string) int {
 	case "review", "withdraw":
 	default:
 		if len(args) > 0 {
-			return bad(errors.New("see rimokon mqtt --help"))
+			return b.usage(mqttUsage)
 		}
 	}
 
@@ -76,7 +79,7 @@ func (b *beam) mqttCommand(ctx context.Context, args []string) int {
 		return bad(fmt.Errorf("mqtt.json: %w", err))
 	}
 	if mode == "review" && p.UnencryptedNetworkLogin() {
-		fmt.Fprintln(b.stderr, "Warning: your MQTT login crosses the home network unencrypted.")
+		note("warning: your MQTT login crosses the home network unencrypted")
 	}
 	var targets []mqtt.Target
 	if mode != "withdraw" {
@@ -94,7 +97,7 @@ func (b *beam) mqttCommand(ctx context.Context, args []string) int {
 	}
 	ctx, cancel := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	err = mqtt.Run(ctx, mqtt.Paho{}, filepath.Join(config.StateDir(), "mqtt"), p, targets, mode, func(line string) { fmt.Fprintln(b.stderr, naming.Command()+" mqtt: "+line) })
+	err = mqtt.Run(ctx, mqtt.Paho{}, filepath.Join(config.StateDir(), "mqtt"), p, targets, mode, note)
 	if err != nil {
 		if errors.Is(err, mqtt.ErrReview) {
 			return bad(mqtt.ErrReview)

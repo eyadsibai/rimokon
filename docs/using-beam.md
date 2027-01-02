@@ -41,10 +41,21 @@ searching the network for TVs and speakers...
   1) LG webOS TV OLED83C1PVA — 192.0.2.20  (LG webOS: full control)
   2) BRAVIA 4K VH2 — 192.0.2.31  (Android/Google TV: full control)
 
-Which TV? [1-2] 1
+Which TV? [1-2, or a for all] 1
+name for LG webOS TV OLED83C1PVA (192.0.2.20)? (one word, like living_room) [lg] living_room
+setting up LG webOS TV OLED83C1PVA (192.0.2.20) as living_room
 connecting (if the TV asks whether to allow this machine, accept it)...
-use the Sonos Arc Ultra at 192.0.2.40 for volume? [Y/n]
+Accept the pairing prompt on the TV...
+save the speakers found (Living Room 192.0.2.40)? [Y/n]
+send living_room's volume and mute to the speaker living_room? [Y/n]
 your firewall (ufw) would block casting; allow the TV to reach this machine? (asks for sudo) [Y/n]
+running:  sudo cat /etc/ufw/user.rules
+adding:   rimokon cast (tcp+udp 8765)
+running:  sudo ufw allow from 192.0.2.20 to any port 8765 comment 'rimokon: rimokon cast (tcp+udp 8765)'
+done. 192.0.2.20 can now reach this machine for casting.
+
+* living_room    lg         192.0.2.20       speaker=living_room
+
 done. Try: rimokon status
 ```
 
@@ -281,11 +292,11 @@ Casting files, switching inputs, messages on the screen and holding a key don't 
 
 | Rimokon says | What to do |
 |---|---|
-| `ADB debugging is off on the Fire TV at …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
+| `ADB debugging is off on the Fire TV …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
 | `the Fire TV hasn't allowed this computer yet` | Run `rimokon pair` and choose OK on the TV. |
 | `nobody allowed this computer on the Fire TV` | Nobody chose OK within 2 minutes, or somebody chose Cancel: the TV doesn't say which. Run `rimokon pair` again. |
 | `the Fire TV refused this computer` | The TV ended the connection while it asked. Run `rimokon pair` again and choose OK. |
-| `the Fire TV at … didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
+| `the Fire TV didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
 
 If the TV asks each time, *Always allow from this computer* wasn't ticked: run `rimokon pair` once more. With Fire OS 8 and 14 the TV may also ask again after 7 days in which this computer didn't connect, as Android does.
 
@@ -1243,7 +1254,7 @@ The [media keys](#media-keys) do it, so `rimokon mpris` has to run on that compu
 - **What pauses** is what the media keys go to: what Rimokon casts, or else the app on the TV's screen. Nothing happens when it doesn't play, or when the TV doesn't say whether it does.
 - **It plays on** only if it's the same video, still paused at the same place. What you do with it during the call counts: press Play, Pause or Stop with the media keys or another remote, or choose something else, and Rimokon leaves it to you. One thing it can't see is a Pause from the TV's own remote or from another computer while the TV is paused already.
 - **If the TV doesn't take the Play** at the end, Rimokon doesn't try again. [The log](#the-log) says so.
-- **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), and this computer's own sound or screen on the TV. If the computer slept during the call, the TV stays paused.
+- **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), this computer's own sound or screen on the TV, and a TV [away from home](#away-from-home), where somebody else may be watching. If the computer slept during the call, the TV stays paused.
 
 What Rimokon casts pauses on any TV, and on [Sonos speakers](#one-song-on-several-speakers). What the TV's own apps play pauses where the TV says whether they do:
 
@@ -1954,7 +1965,23 @@ Each command ends with a number, its exit code, that says what became of it:
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as neither Quickshell nor Qt 6's `qml` command is installed (4), or as this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 
-What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+What you asked for goes to the standard output. What went wrong goes to the standard error, always in the same form:
+
+```text
+rimokon: the volume is a number from 0 to 100, up or down
+rimokon: bedroom: the Roku didn't answer
+rimokon: living: pipe: key: unknown key 'OKAY'
+rimokon: web: can't listen on 127.0.0.1:8770 (Address already in use); try --port
+```
+
+- It starts with `rimokon:`.
+- Next comes the name of the TV that it's about, when more than one TV is set up. A message about a speaker has the speaker's name, when more than one speaker is set up.
+- Next comes the part of Rimokon that says it, for what goes on running: `web`, `mcp`, `mqtt`, `mpris` and `pipe`. A command that you typed doesn't repeat which one it was.
+- Then comes the reason, and what you can do about it. With `warning:` in front, the command did its work, and there's something to know about it.
+
+When a TV or speaker doesn't answer, the message doesn't say its address: `rimokon tvs` and `rimokon speakers` show the addresses. Commands that ask you something or take a while, such as `rimokon setup`, `rimokon pair`, `rimokon library add`, `rimokon discover` and `rimokon firewall`, also talk on the standard error, without `rimokon:` in front.
+
+`rimokon vol` prints the level and nothing else, so a script can put it back:
 
 ```sh
 before=$(rimokon vol)
@@ -2015,9 +2042,9 @@ On an Android TV [that listens](#talking-to-an-android-tv), `VOICE` is among the
 Every part of Rimokon writes one log, `~/.local/state/rimokon/rimokon.log` (under `$XDG_STATE_HOME` when it's set; the same path on a Mac), readable only by you. Past 1 MB it moves to `rimokon.log.1`, and one older file is kept. Each line is one event:
 
 ```text
-2026-12-11T15:48:11.120+0300 rimokon INFO [4242] tv youtube: exit 0 in 3.02s
-2026-12-11T15:49:02.513+0300 rimokon ERROR [4310] tv volume: exit 1 in 4.10s: the TV doesn't answer; is it on?
-2026-12-11T15:49:02.400+0300 plugin WARN [2210] rimokon tv volume: exit 1: rimokon: the TV doesn't answer; is it on?
+2026-12-11T15:48:11.120+0300 rimokon INFO [4242] youtube: exit 0 in 3.02s
+2026-12-11T15:49:02.513+0300 rimokon ERROR [4310] vol: exit 1 in 14.06s: TV not reachable (no answer in 14 s). Is it on? Try: rimokon on
+2026-12-11T15:49:02.525+0300 plugin WARN [4322] rimokon vol …: exit 1: rimokon: TV not reachable (no answer in 14 s). Is it on? Try: rimokon on
 2026-12-11T15:50:10.004+0300 cast INFO [5120] playing (url, 1 of 3)
 2026-12-11T15:51:00.871+0300 web INFO [6001] POST /api/key 200 in 0.31s from 192.0.2.50
 ```

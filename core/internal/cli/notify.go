@@ -120,7 +120,7 @@ func (c *command) notify(ctx context.Context, args []string) int {
 		if errors.Is(err, errNotifyUsage) {
 			return c.usage(c.voice().usage("notify"))
 		}
-		return c.die(err.Error())
+		return c.beam.die(err.Error())
 	}
 	direct := notificationFromStdin(args)
 	if wake {

@@ -515,7 +515,7 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 		return err
 	}
 	if c.elsewhere() {
-		return wakeOverrideError(host)
+		return errWakeOverride
 	}
 	if route.Remote(host) {
 		return route.ErrWake

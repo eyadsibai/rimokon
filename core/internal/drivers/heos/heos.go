@@ -99,7 +99,7 @@ func (s *Speaker) listPlayers(c *conn) (players []*jsonv.Object, err error) {
 	}
 	list, ok := payload.([]any)
 	if !ok {
-		return nil, speaker.Fail(device.ErrBadReply, s.host+" answered get_players with no list of players", nil)
+		return nil, speaker.Fail(device.ErrBadReply, "the HEOS speaker answered get_players with no list of players", nil)
 	}
 	for _, v := range list {
 		if p := jsonv.AsObject(v); pidPattern.MatchString(pidOf(p)) {
@@ -122,14 +122,14 @@ func (s *Speaker) playerOf(c *conn, players []*jsonv.Object) (string, error) {
 	case len(players) == 1:
 		return pidOf(players[0]), nil
 	case len(players) == 0:
-		return "", speaker.Fail(device.ErrBadReply, s.host+" has no HEOS players", nil)
+		return "", speaker.Fail(device.ErrBadReply, "the HEOS speaker has no players", nil)
 	}
 	names := make([]string, len(players))
 	for i, p := range players {
 		names[i] = fmt.Sprintf("%s (pid=%s)", nameOf(p), pidOf(p))
 	}
-	return "", speaker.Fail(device.ErrCantDo, fmt.Sprintf("several HEOS players and none at %s: %s; set pid = \"<id>\" in its [speaker.<name>] table",
-		s.host, strings.Join(names, ", ")), nil)
+	return "", speaker.Fail(device.ErrCantDo, fmt.Sprintf("several HEOS players and none at this address: %s; set pid = \"<id>\" in its [speaker.<name>] table",
+		strings.Join(names, ", ")), nil)
 }
 
 // Volume is get_volume.
@@ -149,10 +149,10 @@ func (s *Speaker) level(c *conn, pid string) (device.Volume, error) {
 	}
 	n, ok := textfmt.Int(fields["level"]) // ("" when it isn't there)
 	if !ok {
-		return device.Volume{}, speaker.Fail(device.ErrBadReply, s.host+" answered get_volume without a volume", nil)
+		return device.Volume{}, speaker.Fail(device.ErrBadReply, "the HEOS speaker answered get_volume without a volume", nil)
 	}
 	if n.Sign() < 0 || n.Cmp(big.NewInt(100)) > 0 {
-		return device.Volume{}, speaker.Fail(device.ErrBadReply, s.host+" answered a volume out of range: "+n.String(), nil)
+		return device.Volume{}, speaker.Fail(device.ErrBadReply, "the HEOS speaker answered a volume out of range: "+n.String(), nil)
 	}
 	return device.Volume{Level: int(n.Int64()), Known: true}, nil
 }
@@ -262,7 +262,7 @@ func (s *Speaker) muted(c *conn, pid string) (bool, error) {
 		return false, err
 	}
 	if mute["state"] != "on" && mute["state"] != "off" {
-		return false, speaker.Fail(device.ErrBadReply, s.host+" answered get_mute without on or off", nil)
+		return false, speaker.Fail(device.ErrBadReply, "the HEOS speaker answered get_mute without on or off", nil)
 	}
 	return mute["state"] == "on", nil
 }

@@ -178,7 +178,7 @@ func (s *session) request(ctx context.Context, method, path string, query url.Va
 		}
 		// A transport error can contain the full URL (literal text or video
 		// IDs) or part of a malformed device reply. Keep the safe failure kind.
-		return device.Wrap(device.ErrUnreachable, route.Lost(s.host, "the Roku at "+s.host+" didn't answer"), keypress.ErrLost)
+		return device.Wrap(device.ErrUnreachable, route.Lost(s.host, "the Roku didn't answer"), keypress.ErrLost)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden {

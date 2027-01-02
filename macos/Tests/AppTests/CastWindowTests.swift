@@ -18,15 +18,17 @@ extension AppTests {
     }
 
     /// A paused film has a bar to jump in, and buttons for 10 seconds. The caster refuses a jump in a queue that only waits,
-    /// which is paused too (#819), and in a live cast: the window offers none there.
+    /// which is paused too (#819), and in a live cast: the window offers none there. Nor is there a next one after the last.
     @MainActor
     static func jumpsOffered() async throws {
         let (shown, caster) = try await castWindow()
         defer { shown.close() }
         let kinds: [(String, [String: Any])] = [("a paused film", [:]), ("a queue that waits", ["waiting": true]), ("a live cast", ["live": true])]
+        let film: [String: Any] = ["state": "paused", "title": "Ferries", "position": 60, "duration": 600,
+                                   "queue": [["title": "Ferries"], ["title": "Boats"]], "index": 0]   // Next needs one to go on to
         for (what, more) in kinds {
             let jumps = more.isEmpty
-            Fake.cast(["state": "paused", "title": "Ferries", "position": 60, "duration": 600].merging(more) { $1 })
+            Fake.cast(film.merging(more) { $1 })
             try await until(what) { caster.active && caster.status.waiting == more.bool("waiting") && caster.status.live == more.bool("live") }
             try await until("the bar of " + what) { shown.all(NSSlider.self).count == (jumps ? 1 : 0) }
             Fake.clear()
@@ -40,6 +42,8 @@ extension AppTests {
             try await until("the next one in the queue") { Fake.actions().last == "cast next" }
             try check(Fake.actions() == wanted, "in \(what) it ran \(Fake.actions())")
         }
+        Fake.cast(film.merging(["title": "Boats", "index": 1]) { $1 })
+        try await until("the last film", in: shown) { caster.index == 1 && shown.takes("Next") == false }
     }
 
     /// Why a cast failed is in the window, also before there's a title, and so is what the TV doesn't do while it plays. Each of

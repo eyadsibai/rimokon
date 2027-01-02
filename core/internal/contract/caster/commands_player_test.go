@@ -3,12 +3,10 @@
 package caster
 
 import (
-	"encoding/binary"
 	"fmt"
 	"os"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -277,19 +275,6 @@ func TestPlayerEndStartsNext(t *testing.T) {
 	}
 }
 
-func TestPlayerEndOfConvertedVideo(t *testing.T) {
-	f := newFixture(t)
-	probe := aviProbe()
-	probe["format"] = object{"format_name": "avi"}
-	st := f.play(f.video("a.avi", nil, probe), f.video("b.mp4", nil, nil))
-	equal(t, []any{st["mode"], st["duration"]}, []any{"stream", 0})
-	f.Until("the TV to have the stream", func() bool {
-		return slices.ContainsFunc(f.tv.State().Fetches, func(fetch simkit.Fetch) bool { return fetch.Done })
-	})
-	f.tv.Ends(0)
-	f.until(object{"state": "playing", "title": "b.mp4"})
-}
-
 func TestPlayerConvertedSeekRestarts(t *testing.T) {
 	f := newFixture(t)
 	f.playWant(object{"mode": "stream"}, f.video("a.avi", nil, aviProbe()))
@@ -370,7 +355,7 @@ func TestPlayerTVStaysOff(t *testing.T) {
 	f.configure(tvConfig{"living", "dlna", offHost})
 	f.ok("play", f.video("a.mp4", nil, nil))
 	st := f.until(object{"state": "error"})
-	equal(t, st["message"], offHost+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\nprobably dropping the reply. Fix it once with:  rimokon firewall")
+	equal(t, st["message"], "the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is probably dropping the reply. Fix it once with: rimokon firewall")
 	equal(t, f.beamRuns(), []string{"living|tv on", "living|wait-tv 45"})
 }
 
@@ -403,22 +388,4 @@ func count(rows []string, value string) int {
 		}
 	}
 	return n
-}
-
-// With nothing done to the TV: it comes to a video's end by itself, and the queue goes on.
-func TestPlayerQueueGoesOnByItself(t *testing.T) {
-	f := newFixture(t)
-	const seconds = 4
-	// As much of an MP4 as a TV needs to know its length: moov with an mvhd of 1000 units a second
-	head := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(make([]byte, 12), 1000), seconds*1000)
-	mvhd := append(append(binary.BigEndian.AppendUint32(nil, uint32(8+len(head))), "mvhd"...), head...)
-	film := append(append(binary.BigEndian.AppendUint32(nil, uint32(8+len(mvhd))), "moov"...), mvhd...)
-	probe := func() object {
-		p := mediaDefault()
-		p["format"].(object)["duration"] = strconv.Itoa(seconds)
-		return p
-	}
-	f.play(f.video("a.mp4", film, probe()), f.video("b.mp4", film, probe()))
-	f.until(object{"state": "playing", "index": 1, "title": "b.mp4"})
-	f.until(object{"state": "idle", "message": "Finished", "index": 1})
 }

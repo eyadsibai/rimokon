@@ -20,7 +20,7 @@ func TestTheSimpleLayoutsOwnLink(t *testing.T) {
 	r := w.req("GET", "/simple?t="+w.token, nil, nil)
 	equals(t, r.code, 303)
 	equals(t, r.head.Get("Location"), "/simple")
-	if r.head.Get("Set-Cookie") != "beam_web="+w.token+"; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict" {
+	if r.head.Get("Set-Cookie") != "beam_web="+w.token+"; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax" {
 		t.Fatal("unexpected sign-in cookie")
 	}
 	page, simple := w.req("GET", "/", nil, w.cookie()), w.req("GET", "/simple", nil, w.cookie())

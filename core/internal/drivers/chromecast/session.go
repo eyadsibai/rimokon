@@ -50,7 +50,7 @@ func Connect(ctx context.Context, host string) (*Session, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New(route.Lost(host, "can't reach the Cast device at "+host))
+		return nil, errors.New(route.Lost(host, "can't reach the Cast device"))
 	}
 	if who.Model == "Unknown model name" {
 		who.Model = ""

@@ -79,7 +79,7 @@ func TestLGTVPower_CommandsWhileOff(t *testing.T) {
 		if args[0] == "pipe" {
 			out = "{\"power\": \"off\"}\n"
 		}
-		h.Beam(append([]string{"tv"}, args...)...).WantMatch(1, out, unreachable(h.host))
+		h.Beam(append([]string{"tv"}, args...)...).WantMatch(1, out, unreachable)
 	}
 }
 

@@ -302,7 +302,7 @@ func TestStatus(t *testing.T) {
 	}
 	tv.set(func() { tv.info = "text" })
 	_, err = connect(t, tv.driver()).Status(ctx)
-	if !errors.Is(err, device.ErrUnreachable) || err.Error() != "TV at 127.0.0.1 not reachable. Is it on? Try: rimokon on" {
+	if !errors.Is(err, device.ErrUnreachable) || err.Error() != "TV not reachable. Is it on? Try: rimokon on" {
 		t.Errorf("not JSON: %v", err)
 	}
 	// the volume is asked for over DLNA: its failure is said as it is
@@ -458,7 +458,7 @@ func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	} {
 		tv.set(func() { tv.deny, tv.extra = event, "31415926 https://example.com/private" })
 		err := connect(t, tv.driver()).Key(context.Background(), "up")
-		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
+		want := "the TV didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
 		if !errors.Is(err, device.ErrNotPaired) || err == nil || err.Error() != want {
 			t.Errorf("%s: %v", event, err)
 		}
@@ -534,7 +534,7 @@ func TestRefusedKeyDiagnosticUsesPlatformErrno(t *testing.T) {
 		{"unrelated error", "Connection timed out", 61, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := fmt.Errorf("TV at 127.0.0.1 didn't take the key press (%s). Is it on and paired?", tc.reason)
+			err := fmt.Errorf("the TV didn't take the key press (%s). Is it on and paired?", tc.reason)
 			if got := refusedKeyDiagnostic(err, token, tc.errno); got != tc.want {
 				t.Errorf("refusal match = %v, want %v", got, tc.want)
 			}

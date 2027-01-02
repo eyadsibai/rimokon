@@ -51,7 +51,7 @@ func TestPairSaysWhy(t *testing.T) {
 	t.Run("in standby", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"power": "standby"})
-		h.Beam("pair", h.host).Want(1, "", doesntLookOn(h.host)+"The TV is in standby.\nTry: turn it on and run it again.\n")
+		h.Beam("pair", h.host).Want(1, "", notOn+"The TV is in standby.\nTry: turn it on and run it again.\n")
 	})
 	t.Run("its port refuses", func(t *testing.T) {
 		t.Parallel()

@@ -242,7 +242,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if p != http.ErrAbortHandler {
 			// Not the request: its address may carry the key
-			fmt.Fprintf(os.Stderr, "%s web: error: %v\n%s", naming.Command(), p, debug.Stack())
+			fmt.Fprintf(os.Stderr, "%serror: %v\n%s", naming.Front("web"), p, debug.Stack())
 			rimokonlog.LogSafe("web", "ERROR", "error in a request", fmt.Sprint(p))
 		}
 		panic(http.ErrAbortHandler) // the connection ends here
@@ -479,8 +479,10 @@ func (q *request) home() {
 		if q.s.demo != nil {
 			lifetime = ""
 		}
+		// Lax, as a guest's: the link is opened from a chat or by a phone's camera, and a browser wouldn't send a
+		// Strict cookie on from there. It doesn't go with what another site sends here or loads from here
 		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path,
-			"Set-Cookie", q.cookieName()+"="+current+"; Path=/"+lifetime+"; HttpOnly; SameSite=Strict")
+			"Set-Cookie", q.cookieName()+"="+current+"; Path=/"+lifetime+"; HttpOnly; SameSite=Lax")
 		return
 	}
 	if !q.authorized() {

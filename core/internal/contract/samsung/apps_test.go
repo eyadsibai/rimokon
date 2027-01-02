@@ -218,8 +218,8 @@ func TestApps_ATVThatIsntThereWithAMAC(t *testing.T) {
 			at := host(t)
 			h.tv(at)
 			began := time.Now()
-			h.with(noWOL).Beam("app", "netflix").Want(1, "the TV is off: turning it on\n", "beam: the TV at "+at+
-				" didn't answer, even after Wake-on-LAN; check its address, and that it's on the network\n")
+			h.with(noWOL).Beam("app", "netflix").Want(1, "the TV is off: turning it on\n", "beam: the TV "+
+				"didn't answer, even after Wake-on-LAN; check its address, and that it's on the network\n")
 			if took := time.Since(began); took > 30*time.Second {
 				t.Errorf("it took %v to give up", took)
 			}
@@ -513,28 +513,26 @@ func TestLinks_YouTubeWakesTheTV(t *testing.T) {
 // apps. The apps that Rimokon knows are still listed for who has to type a name, with the reason under them.
 func TestApps_WhyTheTVGaveNoList(t *testing.T) {
 	t.Parallel()
-	const guesses = "(these are the apps that Rimokon knows, not the TV's own list)\n"
-	didnt := func(h *home, why string) string {
-		return "(?s).*beam: TV at " + regexp.QuoteMeta(h.host) + " didn't list its apps" + why
-	}
+	const guesses = "beam: these are the apps that Rimokon knows, not the TV's own list\n"
+	didnt := func(why string) string { return "(?s).*beam: the TV didn't list its apps" + why }
 	listed := func(h *home, why, asJSON string) {
-		h.Beam("app").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(h, why)+regexp.QuoteMeta(guesses))
-		h.Beam("tv", "apps").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(h, why)+regexp.QuoteMeta(guesses))
-		h.Beam("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), didnt(h, asJSON)+regexp.QuoteMeta(guesses))
+		h.Beam("app").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(why)+regexp.QuoteMeta(guesses))
+		h.Beam("tv", "apps").WantMatch(0, regexp.QuoteMeta(table(known)), didnt(why)+regexp.QuoteMeta(guesses))
+		h.Beam("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), didnt(asJSON)+regexp.QuoteMeta(guesses))
 	}
 	t.Run("in standby", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"power": "standby"})
 		const why = ` \([^)]+\)\. Is it on and paired\?\n`
-		h.Beam("apps", "--all").WantMatch(1, "", didnt(h, why))
-		h.Beam("apps", "--all", "--json").WantMatch(1, "", didnt(h, why))
+		h.Beam("apps", "--all").WantMatch(1, "", didnt(why))
+		h.Beam("apps", "--all", "--json").WantMatch(1, "", didnt(why))
 		listed(h, why, why)
 	})
 	t.Run("refusing this computer", func(t *testing.T) {
 		h := newTV(t)
 		must(t, os.Remove(h.Path(token("living"))))
 		h.sim.Set(to{"pairing": "deny"})
-		h.Beam("apps", "--all").WantMatch(1, "", didnt(h, regexp.QuoteMeta(refuses)))
+		h.Beam("apps", "--all").WantMatch(1, "", didnt(regexp.QuoteMeta(refuses)))
 		// what a program asks for never has the TV ask
 		h.Beam("apps", "--all", "--json").Want(1, "", "beam: The TV isn't paired. On the computer, run: rimokon pair\n")
 		listed(h, regexp.QuoteMeta(refuses), ` \(not paired\)\. Is it on and paired\?\n`)

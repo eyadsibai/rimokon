@@ -164,7 +164,7 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
 	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+deniedHelp)
-	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+refuses)
+	h.Beam("key", "up").Want(1, "", "beam: the TV didn't take the key press"+refuses)
 	h.wantTokens(before)
 }
 
@@ -172,9 +172,9 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 func TestPairing_ARefusalSaysWhereToUndoIt(t *testing.T) {
 	t.Parallel()
 	for what, commands := range map[string][][]string{
-		"didn't take the key press":     {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
-		"can't open the remote control": {{"pipe"}},
-		"TV didn't accept it":           {{"youtube", video}, {"open", "https://example.com/"}},
+		"didn't take the key press":          {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
+		"can't open the TV's remote control": {{"pipe"}},
+		"TV didn't accept it":                {{"youtube", video}, {"open", "https://example.com/"}},
 	} {
 		for _, args := range commands {
 			t.Run(name(args), func(t *testing.T) {
@@ -194,7 +194,7 @@ func TestPairing_APromptNobodyAnswers(t *testing.T) {
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "timeout"})
 	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+unansweredHelp)
-	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+unasked)
+	h.Beam("key", "up").Want(1, "", "beam: the TV didn't take the key press"+unasked)
 	h.wantTokens(before)
 }
 
@@ -289,14 +289,12 @@ func TestPairing_ATVThatIssuesNoToken(t *testing.T) {
 	h.wantKeys("KEY_UP")
 }
 
-func doesntLookOn(host string) string {
-	return "beam: " + host + " doesn't look like a Samsung TV that's on\n"
-}
+const notOn = "beam: no Samsung TV that's on answers at the address\n"
 
 func TestPairing_NotATV(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("pair").Want(1, "", doesntLookOn(nowhere))
+	h.Beam("pair").Want(1, "", notOn)
 }
 
 func TestPairing_PairSavesTheMAC(t *testing.T) {
@@ -337,7 +335,7 @@ func (h *home) wantUnchanged(fails func()) {
 func TestPairing_PairWithAnAddressWhereNoTVAnswers(t *testing.T) {
 	// Nothing is added, and the TV beam picked isn't paired instead
 	h := newTV(t)
-	h.wantUnchanged(func() { h.Beam("tv", "pair", nowhere).Want(1, "", doesntLookOn(nowhere)) })
+	h.wantUnchanged(func() { h.Beam("tv", "pair", nowhere).Want(1, "", notOn) })
 	h.wantPrompts(0)
 }
 
@@ -359,9 +357,9 @@ func TestPairing_PairWithAnAddressChangesNothingWhenItFails(t *testing.T) {
 			h.sim.Set(c.changes)
 			switch c.err {
 			case "":
-				c.err = doesntLookOn(h.host)
+				c.err = notOn
 			case "standby":
-				c.err = doesntLookOn(h.host) + "The TV is in standby.\nTry: turn it on and run it again.\n"
+				c.err = notOn + "The TV is in standby.\nTry: turn it on and run it again.\n"
 			}
 			h.wantUnchanged(func() { h.Beam("tv", "pair", h.host).Want(1, c.out, c.err) })
 		})

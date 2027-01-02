@@ -150,7 +150,7 @@ func TestDebuggingIsOff(t *testing.T) {
 	h.Run("rimokon", "pair").WantMatch(1, `(?s)ADB debugging is off on this Fire TV.*Developer Options.*7 times.*Vega OS.*`,
 		`(?s)rimokon: .*turn on ADB Debugging on the TV, then run it again\n.*`)
 	for _, args := range [][]string{{"tv", "status"}, {"key", "up"}, {"app", "netflix"}} {
-		h.Run("rimokon", args...).WantMatch(1, `(?s).*`, `(?s)rimokon: .*ADB debugging is off on the Fire TV at .*Settings > My Fire TV > Developer Options > ADB Debugging.*`)
+		h.Run("rimokon", args...).WantMatch(1, `(?s).*`, `(?s)rimokon: .*ADB debugging is off on the Fire TV \(.*Settings > My Fire TV > Developer Options > ADB Debugging.*`)
 	}
 }
 

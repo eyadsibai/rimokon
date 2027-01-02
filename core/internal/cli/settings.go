@@ -130,8 +130,7 @@ func (b *beam) settingsMove(args []string) int {
 		return 0
 	}
 	if len(args) > 0 {
-		fmt.Fprint(b.stderr, settingsMoveUsage)
-		return 2
+		return b.usage("usage: rimokon settings move")
 	}
 	const nothing = "nothing to move: no folder has the old name"
 	if !config.FoldersToMove() { // looked at first: nothing is made for a move that isn't
@@ -172,8 +171,7 @@ func (b *beam) settingsCommandLine(args []string) int {
 		fmt.Fprint(b.stdout, settingsMoveUsage)
 		return 0
 	case args[0] != "move":
-		fmt.Fprint(b.stderr, settingsMoveUsage)
-		return 2
+		return b.usage("usage: rimokon settings move")
 	}
 	return b.settingsMove(args[1:])
 }
@@ -335,18 +333,18 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 
 // failed says why a change or a list couldn't be made. What's wrong with the word given or
 // the config is exit 2, as tvcommon's LookupError and ValueError, and other failures are 1.
-func (b *beam) failed(err error) int {
+func (b *beam) failed(err error, about ...string) int {
 	var code stopped
 	if errors.As(err, &code) {
 		return int(code)
 	}
 	var notPlain config.NotPlain
 	if errors.As(err, &notPlain) { // (what it says of the line, the log has none of)
-		fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
+		fmt.Fprintf(b.stderr, "%s%s\n", naming.Front(about...), err)
 		b.logErr = notPlain.ForLog()
 		return 2
 	}
-	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), config.Describe(err))
+	fmt.Fprintf(b.stderr, "%s%s\n", naming.Front(about...), config.Describe(err))
 	var lookup config.LookupError
 	var readOnly config.ReadOnlyConfig
 	var notText config.NotUTF8

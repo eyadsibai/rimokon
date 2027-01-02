@@ -25,15 +25,13 @@ import (
 // anything is a pattern for any output.
 const anything = `(?s).*`
 
-// sonosUnreachable is what beam says when the Sonos at host can't be had, a pattern: why, in
+// sonosUnreachable is what beam says when the Sonos can't be had, a pattern: why, in
 // the parentheses, is the system's or the library's words.
-func sonosUnreachable(host string) string {
-	return `beam: no answer from the Sonos at ` + regexp.QuoteMeta(host) + ` \(.+\)\n`
-}
+const sonosUnreachable = `beam: no answer from the Sonos \(.+\)\n`
 
 // refused gives the system error number for a refused connection.
 func refused() string {
-	return fmt.Sprintf("beam: no answer from the Sonos at 127.0.0.1 (<urlopen error [Errno %d] Connection refused>)\n",
+	return fmt.Sprintf("beam: no answer from the Sonos (<urlopen error [Errno %d] Connection refused>)\n",
 		int(syscall.ECONNREFUSED))
 }
 
@@ -106,7 +104,7 @@ func TestSonos_Set(t *testing.T) {
 
 func TestSonos_SetPast100IsRefused(t *testing.T) {
 	h := newHome(t)
-	h.failsWith(2, badVolume, "vol", "150")
+	h.failsWith(2, named("arc", badVolume), "vol", "150")
 	want(t, "actions", actions(h.sonos), []string{})
 }
 
@@ -115,7 +113,7 @@ func TestSonos_AVolumeThatIsntANumber(t *testing.T) {
 	// (.5 and 1.5e0 for a decimal: the seal reads 1.5 as the address 1.0.0.5, and runs nothing with
 	// one past loopback.)
 	for _, n := range []string{"-5", "abc", ".5", "1.5e0"} {
-		h.failsWith(2, badVolume, "vol", n)
+		h.failsWith(2, named("arc", badVolume), "vol", n)
 	}
 	want(t, "actions", actions(h.sonos), []string{})
 	h.tvUntouched()
@@ -156,33 +154,33 @@ func TestSonos_MuteAndUnmute(t *testing.T) {
 func TestSonos_TheSpeakerRefuses(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"errors": to{"GetVolume": 501, "SetVolume": 402, "SetRelativeVolume": 701, "SetMute": 800}})
-	h.fails("beam: the speaker refused GetVolume (UPnP error 501)\n", "vol")
-	h.fails("beam: the speaker refused SetVolume (UPnP error 402)\n", "vol", "30")
-	h.fails("beam: the speaker refused SetRelativeVolume (UPnP error 701)\n", "vol", "up")
-	h.fails("beam: the speaker refused SetMute (UPnP error 800)\n", "mute")
-	h.fails("beam: the speaker refused SetMute (UPnP error 800)\n", "unmute")
+	h.fails("beam: arc: the speaker refused GetVolume (UPnP error 501)\n", "vol")
+	h.fails("beam: arc: the speaker refused SetVolume (UPnP error 402)\n", "vol", "30")
+	h.fails("beam: arc: the speaker refused SetRelativeVolume (UPnP error 701)\n", "vol", "up")
+	h.fails("beam: arc: the speaker refused SetMute (UPnP error 800)\n", "mute")
+	h.fails("beam: arc: the speaker refused SetMute (UPnP error 800)\n", "unmute")
 	h.tvUntouched()
 }
 
 func TestSonos_AnHTTPErrorWithoutAUPnPFault(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "http503", "SetMute": "http503"}})
-	h.fails("beam: the speaker refused GetVolume (HTTP 503)\n", "vol")
-	h.fails("beam: the speaker refused SetMute (HTTP 503)\n", "mute")
+	h.fails("beam: arc: the speaker refused GetVolume (HTTP 503)\n", "vol")
+	h.fails("beam: arc: the speaker refused SetMute (HTTP 503)\n", "mute")
 }
 
 func TestSonos_AReplyThatIsntSOAP(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "junk", "SetRelativeVolume": "junk"}})
-	h.fails("beam: the speaker's reply had no CurrentVolume\n", "vol")
-	h.fails("beam: the speaker's reply had no NewVolume\n", "vol", "up")
+	h.fails("beam: arc: the speaker's reply had no CurrentVolume\n", "vol")
+	h.fails("beam: arc: the speaker's reply had no NewVolume\n", "vol", "up")
 }
 
 func TestSonos_AnOversizedReplyIsCutOff(t *testing.T) {
 	// The answer comes after 128 KiB of padding; no more than 64 KiB of a reply is read
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "huge"}})
-	h.fails("beam: the speaker's reply had no CurrentVolume\n", "vol")
+	h.fails("beam: arc: the speaker's reply had no CurrentVolume\n", "vol")
 }
 
 func TestSonos_AReplyThatIsntHTTP(t *testing.T) {
@@ -190,7 +188,7 @@ func TestSonos_AReplyThatIsntHTTP(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badstatus"}})
 	r := h.Beam("vol")
-	r.WantMatch(1, "", sonosUnreachable(loopback))
+	r.WantMatch(1, "", named("arc", sonosUnreachable))
 	if strings.Contains(r.Err, "\x1b") {
 		t.Errorf("an escape reached the terminal: %q", r.Err)
 	}
@@ -200,7 +198,7 @@ func TestSonos_AStatusLineThatsNotAStatus(t *testing.T) {
 	// Keep the unrecognized status line in the diagnostic.
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badversion"}})
-	h.fails("beam: no answer from the Sonos at 127.0.0.1 (HTTP/1.1 abc OK)\n", "vol")
+	h.fails("beam: arc: no answer from the Sonos (HTTP/1.1 abc OK)\n", "vol")
 }
 
 func TestSonos_Silence(t *testing.T) {
@@ -208,7 +206,7 @@ func TestSonos_Silence(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"silent": []string{"GetVolume"}})
 	start := time.Now()
-	h.fails("beam: no answer from the Sonos at 127.0.0.1 (timed out)\n", "vol")
+	h.fails("beam: arc: no answer from the Sonos (timed out)\n", "vol")
 	if took := time.Since(start); took >= 30*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -217,14 +215,14 @@ func TestSonos_Silence(t *testing.T) {
 func TestSonos_HangingUp(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "hangup"}})
-	h.fails("beam: no answer from the Sonos at 127.0.0.1 (Remote end closed connection without response)\n", "vol")
+	h.fails("beam: arc: no answer from the Sonos (Remote end closed connection without response)\n", "vol")
 }
 
 func TestSonos_NothingAtTheAddress(t *testing.T) {
 	h := newHome(t)
 	off := h.with("BEAM_SONOS_PORT=" + strconv.Itoa(closedPort(t)))
-	off.fails(refused(), "vol")
-	off.fails(refused(), "mute")
+	off.fails(named("arc", refused()), "vol")
+	off.fails(named("arc", refused()), "mute")
 	h.tvUntouched()
 }
 

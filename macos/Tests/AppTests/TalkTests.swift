@@ -226,7 +226,7 @@ final class Later {
     func says(_ how: String) throws { try write("tv", "{\"talk\": \"\(how)\"}") }
 
     /// Why a command failed.
-    func refuses(_ command: String, _ why: String) throws { try write("why", "rimokon pipe: \(command): \(why)") }
+    func refuses(_ command: String, _ why: String) throws { try write("why", "rimokon: pipe: \(command): \(why)") }
 
     /// The remote has taken in all that the pipe said so far: it has, once it has this video too.
     func heard(by session: RemoteSession) async throws {
