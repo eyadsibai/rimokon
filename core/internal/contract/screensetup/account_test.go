@@ -43,4 +43,11 @@ func TestAsks_TheAccount(t *testing.T) {
 		t.Errorf("the settings are (%v)\n%s", err, b)
 	}
 	h.setupSays(0, says(map[line]string{accounts: set})+allSet) // it isn't asked again
+
+	h.ConfigTOML(strings.Join(h.config, "\n") + "\n")
+	code, out = h.typed([]answer{a(ask, "y"), a(which, "+02"), a(try, "n")}, "setup")
+	if b, err := os.ReadFile(h.Path("config/beam/config.toml")); code != 0 || !strings.Contains(out, "Rimokon chooses account 2\n") ||
+		err != nil || !strings.Contains(string(b), "youtube_account = 2\n") {
+		t.Errorf("after +02: exit %d, the terminal shows\n%s\nand the settings are (%v)\n%s", code, out, err, b)
+	}
 }
