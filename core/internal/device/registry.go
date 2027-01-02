@@ -128,13 +128,22 @@ type Kind struct {
 
 	// What it can do. Its driver, or the session, has the interface named, or doesn't refuse the call.
 	Remote           bool                   // its keys (Session.Key): it's more than something to cast to
-	MediaKeys        bool                   // MediaKeys
+	MediaKeys        bool                   // MediaKeys: play and pause
+	Stops            bool                   // MediaKeys: stop too
+	Winds            bool                   // MediaKeys: ff and rew too
+	Skips            bool                   // MediaKeys: next and prev too
 	TitleLink        func(shows.Title) bool // A saved title this TV can ask the app to open, besides YouTube.
 	OpensApps        bool                   // Session.Launch
 	AppID            *lazy.Regexp           // what the ID of an app there looks like, for OpensApps: anything else isn't one
 	ListsApps        bool                   // Session.Apps: it's asked which apps it has, not taken to have those Rimokon knows
+	ClosesApps       bool                   // Session.Quit, or AppCloser
 	SaysApp          bool                   // Session.Foreground
+	Seeks            bool                   // Seeker: what plays in its own apps
+	OpensLinks       bool                   // Opener
 	TypesText        bool                   // TextTyper or Typer
+	GridTypes        bool                   // GridTyper
+	Screenshots      bool                   // Screenshotter
+	Blanks           bool                   // Blanker
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
@@ -143,9 +152,15 @@ type Kind struct {
 	DevMode          bool                   // DevModer
 	NetworkDebugging bool                   // Android's, which its adb field turns on
 
+	// Commands are the words of rimokon tv that are this kind's own, which its driver does (OwnCommander).
+	Commands []string
+
 	// NoLevel is a TV that only takes steps, up and down, and says a level only when a soundbar or a
 	// receiver has the sound (HDMI-CEC), or never does (Roku).
 	NoLevel bool
+
+	// InputNumbers is a TV whose inputs are numbers alone, HDMI 1 and on: it can't say which it has (Session.Inputs).
+	InputNumbers bool
 
 	// Cast is how it's sent a video.
 	Cast CastBy

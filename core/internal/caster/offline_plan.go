@@ -63,7 +63,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 				continue
 			}
 			plan.Targets = append(plan.Targets, t)
-			targets = append(targets, offlineTarget(d))
+			targets = append(targets, offlineTarget(d, kind))
 		}
 	} else {
 		kind := config.DefaultKind
@@ -120,7 +120,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			plan.Incomplete("the receiver address or identity needs runtime resolution")
 		}
 		plan.Targets = append(plan.Targets, t)
-		targets = append(targets, offlineTarget(tv))
+		targets = append(targets, offlineTarget(tv, kind))
 	}
 	if !slices.ContainsFunc(plan.Targets, func(t planning.Target) bool { return t.Mode != "skipped" }) {
 		plan.Refuse("none of the selected TVs can take a video")
@@ -142,7 +142,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			plan.Refuse(errMacSound.Error())
 			return plan, 1
 		}
-		goesAs(&plan, "convert", asMP3Stream)
+		convertsSound(&plan, targets, false)
 		return plan, 0
 	}
 	// Recognize DASH manifests without opening them, including signed URL queries.
@@ -199,7 +199,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 		case music && !flags["--transcode"] && info.directMusic(source):
 			goesAs(&plan, "direct", "the TV plays this sound as it is")
 		default:
-			goesAs(&plan, "convert", asMP3Stream)
+			convertsSound(&plan, targets, music && !flags["--transcode"] && info.mayBeListed(source))
 		}
 		return plan, 0
 	}
@@ -238,14 +238,34 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 	return plan, 0
 }
 
-func offlineTarget(tv *config.Dict) Target {
+func offlineTarget(tv *config.Dict, kind string) Target {
 	if usesCast(tv) {
 		return CastTarget("", tv.Value("kind"))
 	}
-	return Target{}
+	return Target{WAV: device.About(kind).LatePlayer}
 }
 
-const asMP3Stream = "the sound goes out as an MP3 stream"
+// convertsSound is how sound goes to each TV that it's converted for. mayBeListed is for music that a DLNA
+// TV gets as it is if it says that it plays it: nobody asks it here.
+func convertsSound(plan *planning.Plan, targets []Target, mayBeListed bool) {
+	asks := false
+	for i, t := range targets {
+		tv := &plan.Targets[i]
+		switch {
+		case tv.Mode == "skipped":
+		case mayBeListed && !t.Cast:
+			asks = true
+			tv.Mode, tv.Reason = "unknown", "the TV is asked at execution if it plays this sound as it is"
+		case t.WAV:
+			tv.Mode, tv.Reason = "convert", "the sound goes out as a WAV stream"
+		default:
+			tv.Mode, tv.Reason = "convert", "the sound goes out as an MP3 stream"
+		}
+	}
+	if asks {
+		plan.Incomplete("whether a DLNA TV plays this sound as it is, is only known at execution")
+	}
+}
 
 // goesAs is how sound goes, the same to every TV.
 func goesAs(plan *planning.Plan, mode, reason string) {

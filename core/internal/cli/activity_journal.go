@@ -199,21 +199,50 @@ type activityIO struct {
 	compare    func(ctx context.Context, property, seen, prior string) (bool, error)
 }
 
+// confirmWithin is how long a TV has to show what a step asked for (the tests are in more of a hurry). A real LG
+// answers a launch, and names the app that it opens 0.2 to 0.7 s after that.
+var confirmWithin = 5 * time.Second
+
 // Use the volume writer lock for one audio step only. An activity still
 // reserves the room against another activity, but an arrow, app, input
 // or a person changing the volume during a wait must get through.
 func (a activityIO) guard(ctx context.Context, field string, run func(context.Context) error) error {
-	switch field {
-	case "mute", "volume", "tv.mute", "tv.volume":
-		if len(a.outputs) > 0 {
-			target := a.outputs[0]
-			if len(a.outputs) > 1 && !strings.HasPrefix(field, "tv.") {
-				target = a.outputs[1]
-			}
-			return target.WithVolumePolicy(ctx, run)
+	if isSound(field) && len(a.outputs) > 0 {
+		target := a.outputs[0]
+		if len(a.outputs) > 1 && !strings.HasPrefix(field, "tv.") {
+			target = a.outputs[1]
 		}
+		return target.WithVolumePolicy(ctx, run)
 	}
 	return run(ctx)
+}
+
+func isSound(field string) bool {
+	switch strings.TrimPrefix(field, "tv.") {
+	case "mute", "volume":
+		return true
+	}
+	return false
+}
+
+// shows reads a field that was just written until it says want, for confirmWithin at most. Sound is read
+// once: nobody else can change it meanwhile (guard).
+func (a activityIO) shows(ctx context.Context, field, want string) (bool, error) {
+	until := time.Now().Add(confirmWithin)
+	for {
+		got, err := a.read(ctx, field)
+		if err != nil || got == want {
+			return err == nil, err
+		}
+		if isSound(field) || time.Now().After(until) {
+			return false, nil
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 func (s journalFile) apply(ctx context.Context, j *activityLog, a activityIO) error {
@@ -291,13 +320,13 @@ func (s journalFile) applyStep(ctx context.Context, j *activityLog, step *activi
 		err = errors.New("the activity output changed while confirming the write")
 	}
 	if err == nil {
-		observed, e := a.read(ctx, step.Field)
+		ok, e := a.shows(ctx, step.Field, step.Wanted)
 		if e != nil {
 			err = e
-		} else if observed != step.Wanted {
+		} else if !ok {
 			err = fmt.Errorf("could not confirm %s", step.Field)
 		} else {
-			step.Applied = observed
+			step.Applied = step.Wanted
 			step.Outcome = "confirmed"
 		}
 	}
@@ -377,9 +406,8 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 					step.Outcome = "changed by someone else"
 				}
 				if err == nil && ok {
-					var after string
-					after, err = a.read(ctx, step.Field)
-					if err == nil && after == step.Before {
+					ok, err = a.shows(ctx, step.Field, step.Before)
+					if ok {
 						step.Outcome = "restored"
 					} else if err == nil {
 						err = errors.New("restore was not confirmed")

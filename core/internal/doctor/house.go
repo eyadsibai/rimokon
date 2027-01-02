@@ -138,7 +138,7 @@ func (d *Doctor) checkConfig(r *Report) house {
 			if d.TV != "" {
 				fix += "; BEAM_TV is set in the environment or by -t"
 			}
-			r.add("config", Fail, "commands go to", strings.Trim(err.Error(), "'"), fix)
+			r.add("config", Fail, "commands go to", err.Error(), fix)
 		}
 	}
 	for _, tv := range h.tvs {

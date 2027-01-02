@@ -245,7 +245,7 @@ func TestYouTubeDeepLinksAndTypingEscapes(t *testing.T) {
 		t.Fatal("missing launch")
 	}
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "youtube", "https://example.com/not-a-video").WantMatch(1, "", `rimokon: .*YouTube.*\n`)
+	h.Run("rimokon", "youtube", "https://example.com/not-a-video").Want(2, "", "rimokon: can't find a YouTube video id in the link\n")
 	h.wantNoEffects()
 	const text = "hé llo&1/?#%+"
 	h.Run("rimokon", "type", text).Want(0, "", "")
@@ -307,7 +307,7 @@ func TestHoldReleasesTheKey(t *testing.T) {
 
 func TestPairNeedsNoKey(t *testing.T) {
 	h := newTV(t)
-	h.Run("rimokon", "pair").Want(0, "Roku needs no pairing\n", "")
+	h.Run("rimokon", "pair").Want(2, "", "rimokon: the living (roku) can't pair; it works without\n")
 	h.wantNoEffects()
 }
 

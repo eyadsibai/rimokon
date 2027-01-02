@@ -27,7 +27,7 @@ func TestTVYouTubeVideoReadsTheOriginalLinkFromStdin(t *testing.T) {
 	// with no screen ID, Beam never reaches YouTube's real lounge service.
 	h.sim.Set(to{"dial_screens": false})
 	h.with(noWOL, "LGTV_YT_DIAL=3").input(standaloneStdinLink+"\nnot a video\n").
-		Beam("tv", "youtube", "--stdin").Want(1, "", "lgtv: the TV's YouTube app didn't give a screen id\n")
+		Beam("tv", "youtube", "--stdin").Want(1, "", "beam: the TV's YouTube app didn't give a screen id\n")
 	h.baseWantDIALLog("POST")
 	if got := h.read("state/beam/beam.log"); strings.Contains(got, "s3cret-t0ken") {
 		t.Error("the input link's token was logged")
@@ -43,7 +43,7 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 		"cat > \"$HOME/yt-query\"\n"+
 		"printf '%s\\n' '{\"entries\": [{\"id\": \"dQw4w9WgXcQ\", \"title\": \"found\"}]}'\n")
 	got := h.input(standaloneStdinLink+"\n").Beam("tv", "ytsearch", "--stdin")
-	got.Want(1, "", "lgtv: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+	got.Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
 	if _, err := os.Stat(h.Path("yt-argv")); !os.IsNotExist(err) {
 		t.Errorf("a pasted link invoked yt-dlp: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 	h.input(strings.Repeat("x", py.StdinLineMax+10)).Beam("youtube", "search", "--stdin").
 		Want(2, "", "beam: the line on stdin is longer than 16 KB\n")
 	h.input(" HTTPS://youtu.be/dQw4w9WgXcQ?si=s3cret-t0ken \n").Beam("tv", "ytsearch", "--stdin").
-		Want(1, "", "lgtv: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+		Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
 	if _, err := os.Stat(h.Path("yt-argv")); !os.IsNotExist(err) {
 		t.Errorf("invalid input invoked yt-dlp: %v", err)
 	}

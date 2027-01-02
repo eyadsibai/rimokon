@@ -57,6 +57,8 @@ type couch struct {
 	looks     int       // it has been looked at so often
 	unknown   bool      // it doesn't say where it is
 	noSeeks   bool      // it refuses every jump
+	said      toPlay    // to Play
+	lists     []string  // the types that it says it plays
 }
 
 func (c *couch) tell(what string, change func()) {
@@ -93,7 +95,10 @@ func (c *couch) stopOurs()          { c.stop() }
 func (c *couch) others() bool       { return false }
 func (c *couch) pause()             { c.tell("pause", func() { c.say.state = "PAUSED_PLAYBACK" }) }
 func (c *couch) play(time.Duration) { c.tell("play", func() { c.say.state = "PLAYING" }) }
-func (c *couch) played() toPlay     { return toPlay{} }
+func (c *couch) played() toPlay     { return c.said }
+func (c *couch) plays(context.Context) []string {
+	return c.lists
+}
 func (c *couch) seek(to float64) bool {
 	if c.slow != nil {
 		<-c.slow

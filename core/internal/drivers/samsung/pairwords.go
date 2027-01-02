@@ -17,6 +17,25 @@ var pairWords = device.PairWords{
 	device.PairStandby:    {Seen: "The TV is in standby.", Try: "turn it on and run it again."},
 	device.PairPortShut: {Seen: "The TV's address answers, but refuses the remote's port.",
 		Likely: "the TV is still starting.", Try: "wait a minute and run it again."},
+	device.PairSlow: {Seen: "The TV took the connection, but its remote control didn't answer in time.",
+		Likely: "the TV is still starting.", Try: "wait a minute and run it again."},
+}
+
+// toDo is what to do when the TV didn't take something, because of err.
+func (d *Driver) toDo(err error) string {
+	pair := "run: rimokon pair"
+	if d.name != "" {
+		pair = "run: rimokon -t " + d.name + " pair"
+	}
+	switch device.PairCauseOf(err) {
+	case device.PairDenied:
+		return "It refuses this computer: " + offTheList + ", then " + pair
+	case device.PairUnanswered:
+		return "Try again and accept the prompt on the TV. If it shows none, " + offTheList + ", then " + pair
+	case device.PairNoWord: // it hangs, or has forgotten this computer and asks again, for which pair gives it longer
+		return "Is it on and paired? If it asks whether to allow this computer, " + pair
+	}
+	return "Is it on and paired?"
 }
 
 // The kinds of a remoteErr that also say why (device.PairCauseOf).
@@ -24,6 +43,7 @@ var (
 	errDenied   = errors.Join(device.ErrNotPaired, device.ErrPairDenied)
 	errPortShut = errors.Join(device.ErrUnreachable, syscall.ECONNREFUSED)
 	errNoWord   = errors.Join(device.ErrNoAnswer, device.ErrPairNoWord)
+	errSlow     = errors.Join(device.ErrNoAnswer, device.ErrPairSlow)
 )
 
 // standby is ErrOff for a TV that says it's in standby, else nil: an answer without a power

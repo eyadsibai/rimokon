@@ -33,6 +33,8 @@ type screen interface {
 	play(wait time.Duration)
 	// played is what it has answered to the last Play.
 	played() toPlay
+	// plays are the types that a DLNA TV says it plays, nil when it doesn't say.
+	plays(ctx context.Context) []string
 	// seek says whether the TV took it.
 	seek(to float64) bool
 	look() looked
@@ -472,6 +474,8 @@ func (s *dlnaScreen) played() toPlay {
 	return toPlay{}
 }
 
+func (s *dlnaScreen) plays(ctx context.Context) []string { return s.p.Plays(ctx) }
+
 // logAnswer has the log say what a TV answered to a command (an error, "" for none), and how long it
 // took. log is nil without CAST_DEBUG.
 func logAnswer(log func(level, line string), command, why string, asked time.Time) {
@@ -562,6 +566,8 @@ func (c *castScreen) close()                       { c.s.Close() }
 
 // played is nothing here: a load plays the video, and has its answer.
 func (c *castScreen) played() toPlay { return toPlay{} }
+
+func (c *castScreen) plays(context.Context) []string { return nil }
 
 // play is waited for here: the session does one thing at a time.
 func (c *castScreen) play(wait time.Duration) { c.ask(min(wait, castWait), "play") }
