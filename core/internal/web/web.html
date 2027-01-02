@@ -858,7 +858,7 @@ function showAbilities(s, speaker, apps) {
   syncTextButtons();
   $("apps-card").hidden = speaker || !(apps.length || (s.shows || []).length);
   $("type-card").hidden = speaker || tv.can_cast === false && !canType;   // it's for links too
-  $("foot").textContent = tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name} TV; a YouTube link opens in its own app.` :
+  $("foot").textContent = tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name.replace(/ TV$/, "")} TV; a YouTube link opens in its own app.` :
     tv.can_cast === false ? `This TV is controlled over ${tv.kind_name}: power, volume and the keys it accepts.` :
     tv.can_keys === false ? "This TV takes casting only." :
     tv.can_type === false ? `Typing and search aren't available on ${tv.kind_name} TVs.` : "";

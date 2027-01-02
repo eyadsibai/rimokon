@@ -55,7 +55,7 @@ func TestParseTVStatus(t *testing.T) {
 func TestApps(t *testing.T) {
 	for id, want := range map[string]string{"youtube.leanback.v4": "YouTube", "com.webos.app.hdmi2": "HDMI 2",
 		"com.example.coolStream": "CoolStream", "?": "", "": "", " netflix ": "Netflix", "plain": "Plain",
-		"com.example.élan": "Élan"} {
+		"com.example.élan": "Élan", "com.amazon.firetv.youtube": "YouTube", "com.amazon.firebat": "Prime Video"} {
 		if got := prettyApp(id); got != want {
 			t.Errorf("prettyApp(%q) = %q, want %q", id, got, want)
 		}

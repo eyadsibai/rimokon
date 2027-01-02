@@ -7,6 +7,7 @@
 package latekeys
 
 import (
+	"cmp"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cecclient"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
@@ -182,15 +184,10 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 		h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
 		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n%s",
 			sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC(), more))
-		names := map[int]string{3: "HOME", 4: "BACK", 19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 24: "VOLUMEUP", 66: "ENTER"}
 		d.got = func() (g got) {
 			s := sim.State()
 			for _, k := range s.Keys {
-				n, ok := names[k.Code]
-				if !ok {
-					n = fmt.Sprint(k.Code)
-				}
-				g.keys = append(g.keys, n)
+				g.keys = append(g.keys, androidKey(k.Code))
 			}
 			for _, e := range s.Edits {
 				g.text += e.Text
@@ -198,9 +195,40 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return g
 		}
 		d.did = func() []string { return d.got().keys } // its volume and mute are keys too
+	case "firetv":
+		var sim *firetv.Sim
+		contract.NewSim(t, func() (contract.Simulator, error) {
+			var err error
+			sim, err = firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+				Gate: g, TV: map[string]any{"prompt": firetv.Allowed}})
+			return sim, err
+		})
+		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n%s", sim.Host(), sim.Port(), more))
+		if r := h.Beam("tv", "pair"); r.Code != 0 {
+			t.Fatalf("pairing: %q", r.Err)
+		}
+		must(t, sim.Set(map[string]any{"clear": true}))
+		d.got = func() (g got) {
+			s := sim.State()
+			for _, code := range s.Keys {
+				g.keys = append(g.keys, androidKey(code))
+			}
+			g.text = s.Text
+			return g
+		}
+		d.did = func() []string {
+			s := sim.State()
+			return append(d.got().keys, changed(s.Volume != 10, s.Muted, s.Power != "Awake")...)
+		}
 	}
 	t.Cleanup(g.Release) // before the simulator ends, which waits for what it says
 	return d
+}
+
+// androidKey is the name of a key of Android's.
+func androidKey(code int) string {
+	names := map[int]string{3: "HOME", 4: "BACK", 19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 24: "VOLUMEUP", 66: "ENTER"}
+	return cmp.Or(names[code], fmt.Sprint(code))
 }
 
 var identity = func() func(t *testing.T) (cert, key []byte) {

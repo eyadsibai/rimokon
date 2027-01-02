@@ -94,6 +94,18 @@ func (b *beam) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Di
 	return names, nil
 }
 
+// withoutShut leaves out the TVs of a model that can't be controlled, and says why.
+func (b *beam) withoutShut(tvs []discover.Device) (rest []discover.Device) {
+	for _, d := range tvs {
+		if why := d.Shut(); why != "" {
+			fmt.Fprintf(b.stderr, "%s (%s): %s\n", d.Name, d.IP, why)
+		} else {
+			rest = append(rest, d)
+		}
+	}
+	return rest
+}
+
 // savedHere says whether name is a TV of d's kind saved at d's address.
 func savedHere(s *config.Dict, name string, d discover.Device) bool {
 	_, all := config.TVs(s)

@@ -25,6 +25,11 @@ func RokuAgain(ctx context.Context, is func(ctx context.Context, host string) bo
 	return ssdpAgain(ctx, "roku:ecp", is)
 }
 
+// FireTVAgain is SamsungAgain for a Fire TV.
+func FireTVAgain(ctx context.Context, is func(ctx context.Context, host string) bool) string {
+	return ssdpAgain(ctx, dialTarget, is)
+}
+
 // AndroidTVAgain is SamsungAgain for an Android TV, by mDNS.
 func AndroidTVAgain(ctx context.Context, is func(ctx context.Context, host string) bool) string {
 	return mdnsAgain(ctx, AndroidTVService, is)

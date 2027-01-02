@@ -139,6 +139,7 @@ type description struct {
 	plays              bool // it has AVTransport: a video can be cast to it
 	heos, musicCast    bool
 	roku               bool // verified ECP at the answering address
+	fireTV             bool // by DIAL's description, or an Android device of which nothing but its ADB debugging is known
 }
 
 var (

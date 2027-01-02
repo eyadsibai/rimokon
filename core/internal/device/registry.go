@@ -103,6 +103,10 @@ type Kind struct {
 	// for a TV without such a port.
 	InfoPort int
 
+	// ShutModel says why a model can't be controlled, by the model that discovery tells: "" when it can, or nobody
+	// knows. nil: all of the kind can.
+	ShutModel func(model string) string
+
 	// Name is what people call it. SetupWords say what Rimokon can do with one, in setup's list: ""
 	// for casting only.
 	Name, SetupWords string
@@ -158,11 +162,13 @@ type Kind struct {
 	Commands []string
 
 	// NoLevel is a TV that only takes steps, up and down, and says a level only when a soundbar or a
-	// receiver has the sound (HDMI-CEC), or never does (Roku).
+	// receiver has the sound (HDMI-CEC), when it plays the sound itself (Fire TV), or never (Roku).
 	NoLevel bool
 
 	// InputNumbers is a TV whose inputs are numbers alone, HDMI 1 and on: it can't say which it has (Session.Inputs).
 	InputNumbers bool
+	// NoInputs is a TV with keys whose inputs can't be switched from here.
+	NoInputs bool
 
 	// Cast is how it's sent a video.
 	Cast CastBy

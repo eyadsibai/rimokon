@@ -103,6 +103,8 @@ function __beam_tv_tool
             echo __beam_samsung
         case androidtv
             echo __beam_androidtv
+        case firetv
+            echo __beam_firetv
         case roku
             echo __beam_roku
         case dlna
@@ -313,6 +315,35 @@ complete -c __beam_androidtv -n __fish_use_subcommand -a playing -d 'What\'s pla
 complete -c __beam_androidtv -n __fish_use_subcommand -a seek -d 'Jump in what\'s playing (ADB)'
 complete -c __beam_androidtv -n __fish_use_subcommand -a close -d 'Stop an app (ADB)'
 complete -c __beam_androidtv -n __fish_use_subcommand -a moonlight -d 'Open Moonlight (rimokon screen uses it)'
+complete -c __beam_firetv -n __fish_use_subcommand -a pair -d 'Allow this computer on the TV'
+complete -c __beam_firetv -n __fish_use_subcommand -a status -d 'Power, app on screen, what\'s playing'
+complete -c __beam_firetv -n __fish_use_subcommand -a host -d 'The TV\'s address'
+complete -c __beam_firetv -n __fish_use_subcommand -a on -d 'Turn the TV on'
+complete -c __beam_firetv -n __fish_use_subcommand -a off -d 'Standby'
+complete -c __beam_firetv -n __fish_use_subcommand -a vol -d 'Step, show or set the volume'
+complete -c __beam_firetv -n __fish_use_subcommand -a mute -d 'Mute'
+complete -c __beam_firetv -n __fish_use_subcommand -a unmute -d 'Unmute'
+complete -c __beam_firetv -n __fish_use_subcommand -a play -d 'Play'
+complete -c __beam_firetv -n __fish_use_subcommand -a pause -d 'Pause'
+complete -c __beam_firetv -n __fish_use_subcommand -a stop -d 'Stop'
+complete -c __beam_firetv -n __fish_use_subcommand -a ff -d 'Fast forward'
+complete -c __beam_firetv -n __fish_use_subcommand -a rew -d 'Rewind'
+complete -c __beam_firetv -n __fish_use_subcommand -a next -d 'Next'
+complete -c __beam_firetv -n __fish_use_subcommand -a prev -d 'Previous'
+complete -c __beam_firetv -n __fish_use_subcommand -a playing -d 'What\'s playing and where'
+complete -c __beam_firetv -n __fish_use_subcommand -a seek -d 'Jump in what\'s playing'
+complete -c __beam_firetv -n __fish_use_subcommand -a apps -d 'The apps installed'
+complete -c __beam_firetv -n __fish_use_subcommand -a app -d 'Launch an app'
+complete -c __beam_firetv -n __fish_use_subcommand -a close -d 'Stop an app'
+complete -c __beam_firetv -n __fish_use_subcommand -a foreground -d 'The app on screen'
+complete -c __beam_firetv -n __fish_use_subcommand -a youtube -d 'Play a YouTube video'
+complete -c __beam_firetv -n __fish_use_subcommand -a ytsearch -d 'Search YouTube'
+complete -c __beam_firetv -n __fish_use_subcommand -a key -d 'Press remote keys'
+complete -c __beam_firetv -n __fish_use_subcommand -a type -d 'Type into the text field on screen'
+complete -c __beam_firetv -n __fish_use_subcommand -a shot -d 'Save a screenshot of the TV'
+complete -c __beam_firetv -n __fish_use_subcommand -a peek -d 'Watch the TV\'s screen in a window'
+complete -c __beam_firetv -n __fish_use_subcommand -a remote -d 'Interactive remote in this terminal'
+complete -c __beam_firetv -n __fish_use_subcommand -a pipe -d 'Drive one connection from stdin'
 complete -c __beam_cec -n __fish_use_subcommand -a status -d 'Power state and volume'
 complete -c __beam_cec -n __fish_use_subcommand -a on -d 'Turn the TV on'
 complete -c __beam_cec -n __fish_use_subcommand -a off -d 'Standby'
@@ -370,6 +401,16 @@ complete -c __beam_cec -f
 complete -c __beam_cec -n '__fish_seen_subcommand_from key' -a 'UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO INPUT POWER VOLUMEUP VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN GUIDE RED GREEN YELLOW BLUE'
 complete -c __beam_cec -n '__fish_seen_subcommand_from vol' -a 'up down'
 complete -c __beam_cec -n '__fish_seen_subcommand_from find' -l json -d 'As JSON'
+
+# An Amazon Fire TV's
+complete -c __beam_firetv -f
+
+complete -c __beam_firetv -n '__fish_seen_subcommand_from key' -a 'UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE'
+complete -c __beam_firetv -n '__fish_seen_subcommand_from vol' -a 'up down'
+complete -c __beam_firetv -n '__fish_seen_subcommand_from type' -l enter -d 'Press Enter after typing'
+complete -c __beam_firetv -n '__fish_seen_subcommand_from type youtube ytsearch' -l stdin -d 'Read it from stdin'
+complete -c __beam_firetv -n '__fish_seen_subcommand_from apps playing' -l json -d 'As JSON'
+complete -c __beam_firetv -n '__fish_seen_subcommand_from shot' -F
 
 # Roku ECP, selected through beam tv (there is no separate executable).
 complete -c __beam_roku -f

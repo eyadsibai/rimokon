@@ -11,7 +11,7 @@ import (
 func TestWhatHasNoAddress(t *testing.T) {
 	variables := config.AddressVariables()
 	for kind, itsOwn := range map[string]string{"samsung": "SAMSUNGTV_HOST", "androidtv": "ANDROIDTV_HOST",
-		"roku": "ROKUTV_HOST", "chromecast": "CAST_HOST", "dlna": "CAST_HOST", "lg": "", "cec": ""} {
+		"firetv": "FIRETV_HOST", "roku": "ROKUTV_HOST", "chromecast": "CAST_HOST", "dlna": "CAST_HOST", "lg": "", "cec": ""} {
 		t.Run(kind, func(t *testing.T) {
 			sandbox(t, "[tv.den]\nkind = '"+kind+"'\n[tv.attic]\nkind = '"+kind+"'\nhost = '127.250.250.250'\n")
 			for _, v := range variables {

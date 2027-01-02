@@ -20,7 +20,7 @@ func TestShowRequestOrAppOnlyByServiceAndTV(t *testing.T) {
 		{"Netflix", "814111000001", []string{"androidtv"}},
 		{"Disney+", "movie:8e06a8b7-d667-4e31-939d-f40a6dd78a88", []string{"roku"}},
 		{"Disney+", "8e06a8b7-d667-4e31-939d-f40a6dd78a88", nil},
-		{"YouTube", "dQw4w9WgXcQ", []string{"lg", "samsung", "roku", "androidtv"}},
+		{"YouTube", "dQw4w9WgXcQ", []string{"lg", "samsung", "roku", "androidtv", "firetv"}},
 		{"Shahid", "series-123", nil},
 		{"Prime Video", "B000000001", nil},
 		{"Plex", "the_film", nil},
@@ -30,7 +30,7 @@ func TestShowRequestOrAppOnlyByServiceAndTV(t *testing.T) {
 		if !s.Valid() {
 			t.Fatal("bad route fixture", s.Service)
 		}
-		for _, kind := range []string{"lg", "samsung", "roku", "androidtv"} {
+		for _, kind := range []string{"lg", "samsung", "roku", "androidtv", "firetv"} {
 			msg := whyOnlyApp(s, kind)
 			if (msg == "") != slices.Contains(row.direct, kind) {
 				t.Errorf("%s %s: %q", kind, s.Service, msg)

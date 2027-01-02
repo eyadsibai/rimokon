@@ -17,6 +17,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/roku"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
@@ -80,7 +81,7 @@ var features = []feature{
 		if k.YouTubeSearch {
 			return Partly
 		}
-		return when(k.NetworkDebugging)
+		return when(k.Seeks)
 	}, say{"rimokon tv playing", "See what plays and where it is, and jump in it with `rimokon tv seek`."}, say{Text: "Say what's playing in the TV's own apps."}},
 	{"message", "Messages", "message", func(k device.Kind) Answer { return when(k.Messages) },
 		say{"rimokon notify 'Dinner is ready'", "Show a message on the TV for a moment. `rimokon alert` shows one with an OK button."}, say{Text: "Show a short message over what's on."}},
@@ -160,7 +161,7 @@ var pages = []page{
 	{Kind: "androidtv", Name: "Android TV and Google TV",
 		Title:  "Android TV and Google TV: control them from Linux or a Mac",
 		About:  "What Rimokon does with an Android TV or Google TV from Linux or a Mac: which makes, how to pair it, what network debugging adds, and common fixes.",
-		Works:  "TVs and boxes with Android TV or Google TV: Sony, Philips, TCL, Hisense, Nvidia Shield and others. Fire TV isn't supported yet.",
+		Works:  "TVs and boxes with Android TV or Google TV: Sony, Philips, TCL, Hisense, Nvidia Shield and others. Amazon's have [a page of their own](page:firetv).",
 		Tested: "Tested with Google's own Google TV emulator, not yet on a real TV.",
 		Switch: []say{
 			{"Network standby, or Wake-on-LAN", "Rimokon needs it to turn the TV on."},
@@ -180,6 +181,30 @@ var pages = []page{
 			{"A cast doesn't play", "Most Google TVs take Google Cast and not DLNA. Run `rimokon setup` again with the TV on, so that Rimokon notes which. The firewall has to let the TV in too: `rimokon doctor` says whether it does."},
 			{"“the TV couldn't open …”", "Apps open through the Play Store, so it has to be on the TV and know the app. With network debugging, others open too."},
 			{"“a different device answers at …”", "Another Android TV has the address now. Turn yours on and try again, or run `rimokon setup`."}}},
+
+	{Kind: "firetv", Name: "Fire TV",
+		Title:  "Amazon Fire TV: control it from Linux or a Mac",
+		About:  "What Rimokon does with an Amazon Fire TV stick, cube or TV set from Linux or a Mac: which models can't work, how to turn on ADB debugging, and how to pair it.",
+		Works:  "Fire TV sticks, boxes, cubes and TV sets with Fire OS. The newest sticks run Vega OS instead, and can't be controlled: the Fire TV Stick 4K Select (2025), the Fire TV Stick HD (2026) and the Fire TV Stick 4K (3rd generation, 2026). On the TV, Settings > My Fire TV > About shows the version: one that starts with 1 or 2 is Vega OS.",
+		Tested: "Tested on a simulator only, not yet on a real Fire TV. [What to try on yours](docs:testing-on-a-real-tv.md#an-amazon-fire-tv)",
+		Switch: []say{
+			{"ADB Debugging", "In Settings > My Fire TV > Developer Options. Rimokon can't control a Fire TV without it."},
+			{"Developer Options, if it isn't there", "Open Settings > My Fire TV > About, and press the select button 7 times on the TV's name, the first line. Then go back one screen."}},
+		Pair:   []string{sameNetwork, runSetup, "Turn on ADB Debugging on the TV, if it's off. Setup says where, and waits for it.", "The TV asks whether to allow USB debugging. Tick “Always allow from this computer”, then choose OK.", tryIt},
+		Paired: "Rimokon keeps the key that the TV knows your computer by. ADB isn't encrypted: whoever can read your network's traffic sees what you type on the TV. Use it on a network you trust.",
+		says: map[string]say{
+			"power":   {"rimokon on", "Wake it up, and put it to sleep with `rimokon off`. `rimokon off --in 45m` is a sleep timer. Whether the TV that a stick is plugged into follows is up to HDMI-CEC."},
+			"volume":  {"rimokon vol up", "Up and down a step at a time, and mute. `rimokon vol 20` works on a TV set with Fire OS: a stick doesn't know how loud the TV is that it's plugged into."},
+			"apps":    {"rimokon app netflix", "Open an app by its name. `rimokon apps --all` lists the ones it has."},
+			"type":    {"rimokon type 'the big race'", "Type into a search box that's open on the TV: unaccented letters, digits and signs."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the focus."},
+			"cast":    {Text: "Play your files or web links on it. Rimokon casts to another TV instead."},
+			"playing": {"rimokon tv playing", "See what plays and where it is, in an app that says so, and jump in it with `rimokon tv seek`."}},
+		Problems: []say{
+			{"“ADB debugging is off on the Fire TV …”", "Turn it on, as above. If it's on, the TV may have another address now: run `rimokon setup`."},
+			{"The TV asks each time", "Tick “Always allow from this computer” before you choose OK. Run `rimokon pair` to be asked again. Fire OS 8 and 14 may also ask again after 7 days without a connection."},
+			{"“nobody allowed this computer on the Fire TV”", "Rimokon waits 2 minutes for an answer at the TV. You see this after Cancel too, as the TV doesn't say that somebody chose it. Run `rimokon pair` and choose OK."},
+			{"The TV doesn't turn on", "`rimokon on` works while the Fire TV sleeps with its network on. A stick needs its own power supply for that: one that gets its power from the TV's USB port may go off with the TV."}}},
 
 	{Kind: "roku", Name: "Roku",
 		Title:  "Roku: control it from Linux or a Mac",
@@ -226,7 +251,7 @@ var pages = []page{
 	{Kind: "dlna", Name: "Other TVs with DLNA",
 		Title:  "Other TVs with DLNA: cast from Linux or a Mac",
 		About:  "What Rimokon does with a smart TV that it has no remote for: cast files and links over DLNA, set the volume while they play, and fix a cast that won't start.",
-		Works:  "Most smart TVs that play videos from your network, which is often called DLNA. If yours is an [LG](page:lg), a [Samsung](page:samsung), an [Android TV](page:androidtv) or a [Roku](page:roku), its own page has more.",
+		Works:  "Most smart TVs that play videos from your network, which is often called DLNA. If yours is an [LG](page:lg), a [Samsung](page:samsung), an [Android TV](page:androidtv), a [Fire TV](page:firetv) or a [Roku](page:roku), its own page has more.",
 		Tested: "Tested with a DLNA player program and with a simulator. A report from a real TV helps.",
 		Switch: []say{{"Nothing special", "The TV only has to be on, and on your network."}},
 		Pair:   []string{sameNetwork, runSetup, "Try a cast: `rimokon cast movie.mkv`."},

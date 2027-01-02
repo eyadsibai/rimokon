@@ -15,15 +15,20 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-// What's asked for by SSDP (UPnP discovery): anything that plays video, and four makers' own.
-// Denon's "HEOS CLI Protocol Specification" (2, Connection) and Roku ECP give the last two.
+// What's asked for by SSDP (UPnP discovery): anything that plays video, four makers' own, and DIAL. Denon's
+// "HEOS CLI Protocol Specification" (2, Connection), Roku ECP and Amazon's page about DIAL on a Fire TV, which
+// answers nothing else, give the last three.
 var searchTargets = []string{
 	"urn:schemas-upnp-org:device:MediaRenderer:1",
 	"urn:lge-com:service:webos-second-screen:1",
 	"urn:samsung.com:device:RemoteControlReceiver:1",
 	"urn:schemas-denon-com:device:ACT-Denon:1",
 	"roku:ecp",
+	dialTarget,
 }
+
+// dialTarget is what a TV answers to whose apps a phone can open (DIAL): a Fire TV, and many others.
+const dialTarget = "urn:dial-multiscreen-org:service:dial:1"
 
 // ssdpSweep asks as often, and listens as long, as mdnsSweep. A device may take a second to
 // answer (MX), and some take longer.
@@ -44,6 +49,7 @@ type heard struct {
 	webOS, samsung, act bool   // it answered to LG's, Samsung's or Denon's search
 	roku                bool
 	rokuLocation        string // LOCATION from its own Roku advertisement
+	dial                string // LOCATION from its answer to DIAL's search, whose description says less than another's
 }
 
 var (
@@ -64,6 +70,10 @@ func (h *heard) add(data []byte) {
 	}
 	st := first(stRe)
 	low := py.Lower(st)
+	if low == dialTarget {
+		h.dial = first(locationRe)
+		return
+	}
 	h.webOS = h.webOS || strings.Contains(low, "webos-second-screen")
 	h.samsung = h.samsung || strings.Contains(low, "samsung.com")
 	h.act = h.act || strings.Contains(low, "urn:schemas-denon-com:device:act-denon:1")

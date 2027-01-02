@@ -9,6 +9,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/adb"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -20,13 +21,14 @@ const (
 	sonosPort     = 1400
 	heosPort      = 1255
 	musicCastPort = 80
+	adbPort       = adb.Port
 )
 
 const (
 	// Long enough for a lost first request: TCP sends it again after a second
 	knockWait = 1300 * time.Millisecond
-	// The knocks begin this many at a time, knockPause apart: those of a whole batch, seven for
-	// each address, in 0.7 s
+	// The knocks begin this many at a time, knockPause apart: those of a whole batch, eight for
+	// each address, in 0.8 s
 	knockBurst = 16
 	knockPause = 3 * time.Millisecond
 	// catchUp is how many pauses are left out to make up for a delay. After a long stop, nine

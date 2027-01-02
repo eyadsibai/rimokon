@@ -4,13 +4,17 @@ import (
 	"cmp"
 	"context"
 	"maps"
+	"net"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	drivers "github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/adb"
 )
 
 // Identifying: each address that answered is asked who it is. What it said in the search is a claim.
@@ -55,6 +59,11 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 	if !had && h.location != "" && ctx.Err() == nil {
 		desc = describe(ask(ctx, h.location, ip))
 	}
+	if h.dial != "" && !h.roku && !h.webOS && !h.samsung && !h.act {
+		if d := describe(ask(ctx, h.dial, ip)); isFireTV(d) { // an app there may play videos for others, but it's this TV
+			desc, desc.fireTV = d, true
+		}
+	}
 	advert, isCast := c.casts[ip]
 	var cast *Cast
 	if isCast {
@@ -87,6 +96,10 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 		}
 	}
 	var name, model string
+	if kind == "" && c.open[ip][adbPort] && hasADB(ctx, ip) { // pairing finds out whether it is one
+		desc = description{name: "Android device with ADB debugging", fireTV: true}
+		kind = kindOf(h, ports, desc, cast)
+	}
 	answered := false
 	if ctx.Err() == nil && kind == "samsung" && desc.name == "" && !(cast != nil && cast.Video && cast.Name != "") {
 		name, model, answered = samsungInfo(ask(ctx, "http://"+ip.String()+":8001/api/v2/", ip))
@@ -100,6 +113,23 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 	}
 	return dev, group
 }
+
+// isFireTV says whether a description that DIAL led to is a Fire TV's. Its model is one of Amazon's, which all
+// start so, also where another company made the TV.
+// https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html
+func isFireTV(d description) bool { return strings.HasPrefix(d.model, "AFT") }
+
+// hasADB says whether an address has Android's network debugging at its port. Nothing is asked at its screen.
+func hasADB(ctx context.Context, ip netip.Addr) bool {
+	if !Allowed(ip.String()) {
+		return false
+	}
+	greeting, err := adb.Greet(ctx, net.JoinHostPort(ip.String(), strconv.Itoa(adbPort)), adbWait)
+	return err == nil && !greeting.Wireless
+}
+
+// adbWait is how long it has to answer.
+const adbWait = 3 * time.Second
 
 // receiverProtocol checks the description without opening another socket.
 func receiverProtocol(maker string) (string, drivers.SpeakerKind, bool) {
@@ -122,6 +152,8 @@ func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
 	switch {
 	case d.roku:
 		return "roku"
+	case d.fireTV:
+		return "firetv"
 	case h.webOS, open[lgPort] && (strings.Contains(maker, "lg") || strings.Contains(h.server, "webos")),
 		strings.Contains(maker, "lg electronics") && d.plays:
 		return "lg"
@@ -162,16 +194,18 @@ func deviceOf(ip netip.Addr, kind string, d description, c *Cast) Device {
 		d.name, d.maker = "LG webOS TV", "LG"
 	case kind == "androidtv":
 		d.name = "Android/Google TV"
+	case d.fireTV:
+		d.name = "Fire TV"
 	}
 	dev := Device{IP: ip.String(), Kind: kind, Name: d.name, Maker: d.maker, Model: d.model}
 	// The id goes on an Android TV's line (cast=), so beam cast uses Google Cast for it
 	if screen && (kind == "androidtv" || kind == "chromecast") {
 		dev.Cast = cmp.Or(c.ID, "yes")
 	}
-	dev.CanControl = kind == "lg" || kind == "samsung" || kind == "androidtv" || d.roku
+	dev.CanControl = kind == "lg" || kind == "samsung" || kind == "androidtv" || d.roku || d.fireTV && dev.Shut() == ""
 	// A sender may advertise both an audio endpoint and a renderer.
 	// Follow the registered receiver policy without losing that renderer.
-	controlOnly := d.roku || slices.Contains(drivers.SpeakerKinds(), kind) && drivers.AboutSpeaker(kind).ControlOnly
+	controlOnly := d.roku || d.fireTV || slices.Contains(drivers.SpeakerKinds(), kind) && drivers.AboutSpeaker(kind).ControlOnly
 	dev.CanCast = !controlOnly && (d.plays || dev.Cast != "" || kind == "lg" || kind == "samsung")
 	return dev
 }

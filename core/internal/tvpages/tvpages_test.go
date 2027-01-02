@@ -170,7 +170,7 @@ var rows = []struct {
 
 // The website's table, the README's and the pages can't disagree.
 func TestTheTablesSayTheSame(t *testing.T) {
-	kinds := []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec"} // the columns
+	kinds := []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec"} // the columns
 	compare := func(where, row string, cells []Answer) {
 		t.Helper()
 		for _, r := range rows {
@@ -198,7 +198,7 @@ func TestTheTablesSayTheSame(t *testing.T) {
 		}
 	}
 
-	cellRE := regexp.MustCompile(`<td class="(?:lg|ss|atv|rk|cc|dlna|cec) ([ypn])"`)
+	cellRE := regexp.MustCompile(`<td class="(?:lg|ss|atv|ftv|rk|cc|dlna|cec) ([ypn])"`)
 	for _, row := range regexp.MustCompile(`(?s)<tr><th scope="row">.*?</tr>`).FindAllString(read(t, "site/index.html"), -1) {
 		var cells []Answer
 		for _, m := range cellRE.FindAllStringSubmatch(row, -1) {

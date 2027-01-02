@@ -27,14 +27,15 @@ _beam_speakers() { command beam --complete speakers 2>/dev/null </dev/null | awk
 _beam_libraries() { command beam --complete libraries 2>/dev/null </dev/null; }
 
 # The command for the TV `beam tv` talks to (by name, prefix or kind; or the current one),
-# given the -t value: lgtv, samsungtv, cectv or androidtv (an LG, Samsung, HDMI-CEC
-# or Android TV: beam tv), or beam_dlna / beam_chromecast for a TV set up for casting only
+# given the -t value: lgtv, samsungtv, cectv, androidtv or firetv (an LG, Samsung, HDMI-CEC,
+# Android or Fire TV: beam tv), or beam_dlna / beam_chromecast for a TV set up for casting only
 _beam_tv_tool() {
   local kind=$(command beam ${1:+-t} ${1:+"$1"} --complete tvs 2>/dev/null </dev/null | awk '$1 == "*" { print $3; exit }')   # the one marked
   case $kind in
     lg|'') print lgtv ;;
     samsung) print samsungtv ;;
     androidtv) print androidtv ;;
+    firetv) print firetv ;;
     roku) print rokutv ;;
     dlna) print beam_dlna ;;
     chromecast) print beam_chromecast ;;
@@ -290,6 +291,37 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'close:stop an app (ADB)'
       'moonlight:open Moonlight (rimokon screen uses it)'
     ) ;;
+    firetv) cmds=(
+      'pair:allow this computer on the TV'
+      'status:power, app on screen, what is playing'
+      'host:the TV'\''s address'
+      'on:turn the TV on'
+      'off:standby'
+      'vol:step, show or set the volume'
+      'mute'
+      'unmute'
+      'play:play'
+      'pause:pause'
+      'stop:stop'
+      'ff:fast forward'
+      'rew:rewind'
+      'next:next'
+      'prev:previous'
+      'playing:what is playing and where'
+      'seek:jump in what is playing'
+      'apps:the apps installed'
+      'app:launch an app'
+      'close:stop an app'
+      'foreground:the app on screen'
+      'youtube:play a YouTube video'
+      'ytsearch:search YouTube'
+      'key:press remote keys'
+      'type:type into the text field on screen'
+      'shot:save a screenshot of the TV'
+      'peek:watch the TV'\''s screen in a window'
+      'remote:interactive remote in this terminal'
+      'pipe:drive one connection from stdin'
+    ) ;;
     rokutv) cmds=(
       'find:find Roku receivers'
       'status:power and app or input'
@@ -376,6 +408,9 @@ _beam_tool() {
       keys=(UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE INPUT POWER VOLUMEUP
         VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN
         YELLOW BLUE) ;;
+    firetv)
+      keys=(UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP VOLUMEDOWN
+        MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE) ;;
     rokutv)
       keys=(UP DOWN LEFT RIGHT OK ENTER SELECT BACK HOME INFO SEARCH BACKSPACE InstantReplay
         VOLUMEUP VOLUMEDOWN MUTE PLAY FF REW POWERON POWEROFF CHANNELUP CHANNELDOWN
@@ -402,22 +437,22 @@ _beam_tool() {
 
   local sub=$words[2] n=$(( CURRENT - 2 ))
   case $tool:$sub in
-    lgtv:key|samsungtv:key|androidtv:key|cectv:key|rokutv:key) _describe -t keys 'remote key' keys ;;
-    lgtv:vol|samsungtv:vol|androidtv:vol|cectv:vol|rokutv:vol) (( n == 1 )) && compadd up down ;;
+    lgtv:key|samsungtv:key|androidtv:key|firetv:key|cectv:key|rokutv:key) _describe -t keys 'remote key' keys ;;
+    lgtv:vol|samsungtv:vol|androidtv:vol|firetv:vol|cectv:vol|rokutv:vol) (( n == 1 )) && compadd up down ;;
     rokutv:input) (( n == 1 )) && compadd 1 2 3 4 tuner av ;;
-    rokutv:type) compadd -- --enter --stdin ;;
+    firetv:type|rokutv:type) compadd -- --enter --stdin ;;
     rokutv:apps|rokutv:find) (( n == 1 )) && compadd -- --json ;;
     cectv:find) (( n == 1 )) && compadd -- --json ;;
-    lgtv:cast|samsungtv:cast|androidtv:cast|lgtv:shot|androidtv:shot) _files ;;
+    lgtv:cast|samsungtv:cast|androidtv:cast|lgtv:shot|androidtv:shot|firetv:shot) _files ;;
     lgtv:screen) (( n == 1 )) && compadd off on ;;
     lgtv:type) compadd -- --enter ;;
     androidtv:type) compadd -- --enter --adb ;;
     lgtv:ytsearch) (( n <= 2 )) && [[ $PREFIX == -* ]] && compadd -- --stdin --on-tv ;;
     lgtv:alert) [[ $PREFIX == -* ]] && compadd -- --stdin --for ;;
-    lgtv:notify|lgtv:open|lgtv:youtube|samsungtv:open|samsungtv:youtube|androidtv:open|androidtv:youtube|androidtv:ytsearch)
+    lgtv:notify|lgtv:open|lgtv:youtube|samsungtv:open|samsungtv:youtube|androidtv:open|androidtv:youtube|androidtv:ytsearch|firetv:youtube|firetv:ytsearch)
       (( n == 1 )) && [[ $PREFIX == -* ]] && compadd -- --stdin ;;
     androidtv:adb) (( n == 1 )) && compadd status setup pair connect off ;;
-    androidtv:apps|androidtv:playing) compadd -- --json ;;
+    androidtv:apps|androidtv:playing|firetv:apps|firetv:playing) compadd -- --json ;;
     lgtv:gridtype) (( n == 1 )) && compadd -- --replace ;;
     lgtv:devmode) if (( n == 1 )); then compadd renew status fetch set gui install; elif (( n == 2 )) && [[ $words[CURRENT-1] == install ]]; then compadd moonlight; fi ;;
     cast:(play|add))

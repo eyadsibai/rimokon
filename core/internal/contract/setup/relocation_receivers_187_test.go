@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	saved "github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// A Roku and a Denon or Marantz receiver are known by their MAC address: a Roku by the one in its settings, which
-// it gives itself too, a receiver by the neighbour table alone, as it gives no id.
+// A Roku, a Fire TV and a Denon or Marantz receiver are known by their MAC address: the TVs by the one in their
+// settings, which they give themselves too, a receiver by the neighbour table alone, as it gives no id.
 
 // receiverKind is a kind known by its MAC address, set up as den.
 type receiverKind struct {
@@ -25,7 +26,12 @@ var receiverKinds = []receiverKind{
 		[]string{"key", "home"}, []string{"Living Room Roku TV", `"reachable": true`}},
 	{knownKind{kind: "denon-avr", table: "speaker", search: "urn:schemas-upnp-org:device:MediaRenderer:1", port: 2323, what: "speaker"},
 		[]string{"vol", "-30.5dB"}, []string{"-34.5", `"reachable": true`}},
+	{knownKind{kind: "firetv", table: "tv", id: knownMAC, other: knownOther, search: "urn:dial-multiscreen-org:service:dial:1", port: 5555, what: "Fire TV"},
+		[]string{"key", "home"}, []string{"Fire TV (", `"reachable": true`}},
 }
+
+// receiverTVs are those that are TVs.
+var receiverTVs = []receiverKind{receiverKinds[0], receiverKinds[2]}
 
 func (k receiverKind) device(ip, id string) contract.Device {
 	if k.kind == "denon-avr" { // found by its description
@@ -33,8 +39,11 @@ func (k receiverKind) device(ip, id string) contract.Device {
 		d.Run, d.Ready = []string{"sim", k.kind, ip, "id="}, "ready"
 		return d
 	}
-	return contract.Device{IP: ip, Run: []string{"sim", k.kind, ip, "id=" + id}, Ready: "ready",
-		SSDP: []contract.SSDP{{ST: k.search, Location: "http://" + ip + ":8060/", Server: "Roku/14.1.4 UPnP/1.0 Roku/14.1.4"}}}
+	answer := contract.SSDP{ST: k.search, Location: "http://" + ip + ":8060/", Server: "Roku/14.1.4 UPnP/1.0 Roku/14.1.4"}
+	if k.kind == "firetv" {
+		answer.Location, answer.Server = "http://"+ip+":60000/dd.xml", "Linux/2.6 UPnP/1.1 quick_ssdp/1.1"
+	}
+	return contract.Device{IP: ip, Run: []string{"sim", k.kind, ip, "id=" + id}, Ready: "ready", SSDP: []contract.SSDP{answer}}
 }
 
 func (k receiverKind) conf(host string) string {
@@ -59,7 +68,11 @@ func (k receiverKind) home(t *testing.T, more string) (h *home, before string) {
 }
 
 func eachReceiver(t *testing.T, test func(t *testing.T, k receiverKind)) {
-	for _, k := range receiverKinds {
+	eachOf(t, receiverKinds, test)
+}
+
+func eachOf(t *testing.T, kinds []receiverKind, test func(t *testing.T, k receiverKind)) {
+	for _, k := range kinds {
 		t.Run(k.kind, func(t *testing.T) { test(t, k) })
 	}
 }
@@ -119,6 +132,9 @@ func TestRelocation187FollowsAReceiver(t *testing.T) {
 func TestRelocation187AnotherReceiverIsSentNothing(t *testing.T) {
 	const info = "/query/device-info"
 	eachReceiver(t, func(t *testing.T, k receiverKind) {
+		if k.kind == "firetv" {
+			t.Skip("what it's sent isn't HTTP: for that see the driver's TestAnotherFireTVIsOnlyAskedWhoItIs")
+		}
 		h, before := k.home(t, "")
 		there := contract.Device{IP: knownOld, TCP: []int{k.port}}
 		if k.kind == "roku" {
@@ -184,8 +200,9 @@ func TestRelocation187StatusLeavesAReceiver(t *testing.T) {
 }
 
 // Setup looks for a receiver on port 23 alone: for that see cli's TestSetupKnowsAReceiverByItsMACAddress.
-func TestRelocation187SetupKnowsARoku(t *testing.T) {
-	k := receiverKinds[0]
+func TestRelocation187SetupKnowsATV(t *testing.T) { eachOf(t, receiverTVs, setupKnowsATV) }
+
+func setupKnowsATV(t *testing.T, k receiverKind) {
 	t.Run("new", func(t *testing.T) { // setup has saved who it is
 		h := newHome(t)
 		h.macs(knownOld, knownMAC)
@@ -214,7 +231,7 @@ func TestRelocation187SetupKnowsARoku(t *testing.T) {
 	for _, answer := range []string{"y", "n"} {
 		t.Run("another at its address, "+answer, func(t *testing.T) {
 			h, _ := k.home(t, "")
-			name := asked("[roku] ", "den")
+			name := asked("["+k.kind+"] ", "den")
 			answers := []contract.Answer{name, asked("Replace it with this one? [y/N] ", answer)}
 			if answer == "n" {
 				answers = append(answers, asked(name.After, "\x04"))
@@ -228,9 +245,10 @@ func TestRelocation187SetupKnowsARoku(t *testing.T) {
 	}
 }
 
-// A Roku gives its MAC address to anybody, so one that isn't on this computer's own word is asked about.
-func TestRelocation187SetupAsksAboutARoku(t *testing.T) {
-	k := receiverKinds[0]
+// A TV can say any MAC address, so one that isn't on this computer's own word is asked about.
+func TestRelocation187SetupAsksAboutATV(t *testing.T) { eachOf(t, receiverTVs, setupAsksAboutATV) }
+
+func setupAsksAboutATV(t *testing.T, k receiverKind) {
 	for _, answer := range []string{"y", "", "no terminal"} {
 		t.Run("answer "+answer, func(t *testing.T) {
 			h, before := k.home(t, "")
@@ -269,8 +287,9 @@ func TestRelocation187AnAddressGivenForAReceiverIsUsedAsItIs(t *testing.T) {
 			return r
 		}
 		if k.table == "tv" {
-			want(t, run("ROKUTV_HOST="+knownOld, k.doIt()...), 1, "", k.gone())
-			want(t, run("ROKUTV_HOST="+knownNew, k.doIt()...), 0, "", "")
+			given := saved.AddressVariable(k.kind) + "="
+			want(t, run(given+knownOld, k.doIt()...), 1, "", k.gone())
+			want(t, run(given+knownNew, k.doIt()...), 0, "", "")
 			return
 		}
 		// Its kind isn't known from an address, so there's none to give: only the saved one's name
