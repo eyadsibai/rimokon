@@ -11,6 +11,7 @@
 //
 //	devstate      "", device, unauthorized, offline, gone; "offline>device": offline once, then device
 //	serial        the serial `adb devices` lists (default 192.0.2.31:5555); connect sets it
+//	pair          nothing to set: 123456 is the code. It asks for a code that it isn't given, and reads it from its stdin
 //	connect       what `adb connect` says (default "connected to <serial>")
 //	after_connect the devstate a connect leaves (default device)
 //	mdns          the lines of `adb mdns services`
@@ -30,6 +31,7 @@
 package adb
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"math"
@@ -106,7 +108,18 @@ func Main(args []string) (code int) {
 		}
 		return 0 // adb exits 0 even when connect fails
 	case len(args) > 0 && args[0] == "pair":
-		if args[2] == "123456" {
+		var code string
+		if len(args) == 2 { // as adb does: its question has no line of its own, and the answer follows it
+			fmt.Print("Enter pairing code: ")
+			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			if code = strings.TrimSuffix(line, "\n"); code == "" {
+				fmt.Fprintln(os.Stderr, "adb: No pairing code provided")
+				return 1
+			}
+		} else {
+			code = args[2]
+		}
+		if code == "123456" {
 			fmt.Println("Successfully paired to " + args[1] + " [guid=adb-ABC]")
 		} else {
 			fmt.Println("Failed: Wrong password or connection was dropped.")

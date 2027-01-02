@@ -142,7 +142,7 @@ func TestADB_PairWithoutATerminal(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "adb", "pair", "37099", "123456").Want(1, "paired.\n",
 		errf(`now connect with the port under "IP address & Port": rimokon -t living tv adb connect <port>`))
-	h.wantADB([]string{"pair", h.host + ":37099", "123456"})
+	h.wantADB([]string{"pair", h.host + ":37099"})
 }
 
 func TestADB_PairWrongCode(t *testing.T) {

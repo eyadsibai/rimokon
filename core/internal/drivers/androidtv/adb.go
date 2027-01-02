@@ -383,7 +383,11 @@ func (t *adbTV) privateShell(ctx context.Context, words ...string) error {
 	return err
 }
 
-// adbPair pairs with Android 11+ wireless debugging, by the code the TV shows.
+// adbAsks is adb's question for the pairing code. Its answer follows on the same line.
+const adbAsks = "Enter pairing code: "
+
+// adbPair pairs with Android 11+ wireless debugging, by the code the TV shows. adb gets the code on its stdin, as it asks
+// for one that isn't among its arguments: any program here can read those.
 func adbPair(ctx context.Context, host string, port int, code string) (ok bool, msg string, err error) {
 	code = textfmt.Strip(code)
 	if len([]rune(code)) != 6 || !textfmt.IsDigits(code) {
@@ -392,11 +396,11 @@ func adbPair(ctx context.Context, host string, port int, code string) (ok bool, 
 	if err := checkAdbHost(host); err != nil {
 		return false, "", err
 	}
-	o, err := runAdb(ctx, adbPairWait, "pair", host+":"+strconv.Itoa(port), code)
+	o, err := runAdbWith(ctx, adbPairWait, code+"\n", "pair", host+":"+strconv.Itoa(port))
 	if err != nil {
 		return false, "", err
 	}
-	ok, msg = parsePair(o.both())
+	ok, msg = parsePair(strings.TrimPrefix(o.both(), adbAsks))
 	return ok, msg, nil
 }
 

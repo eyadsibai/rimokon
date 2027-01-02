@@ -282,6 +282,14 @@ Tested on an LG webOS TV with an Intel Arc laptop on Omarchy. The Android TV sup
 
 </details>
 
+### How it's built
+
+The program is written in Go, with the [MIT license](LICENSE). Your TVs, speakers and settings are in one text file that you can read and edit, `~/.config/rimokon/config.toml`.
+
+- **Tested as a whole.** Every change to the program is tested with a simulated TV of each kind. The tests run Rimokon itself, and check what it prints and what reaches the TV.
+- **Tried on two real devices.** They are an LG TV and a Sonos speaker. Everything else has only been tried with programs that play its part, such as simulators and Google's own TV emulator.
+- **Keys stay private.** Pairing keys are in files that only you can read. Rimokon keeps them and the pairing codes out of its log, and off the command lines of the programs it starts, which other programs can read.
+
 ## Privacy
 
 There's no account to make, no cloud service of ours and no analytics, and it never looks for updates by itself. It talks to your TVs and speakers over your home network. These are the only things it sends further:

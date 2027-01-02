@@ -304,6 +304,13 @@ host = "&lt;ip&gt;"</pre><p>For a TV on a private route, <code>rimokon setup --r
   </div>
   <h3 id="tv-pages">One page for each</h3>
   <ul class="pages"><li><a href="tv/lg.html">LG</a></li><li><a href="tv/samsung.html">Samsung</a></li><li><a href="tv/androidtv.html">Android TV and Google TV</a></li><li><a href="tv/roku.html">Roku</a></li><li><a href="tv/chromecast.html">Chromecast</a></li><li><a href="tv/dlna.html">Other TVs with DLNA</a></li><li><a href="tv/cec.html">HDMI-CEC</a></li></ul>
+  <h3 id="built" class="apart">How it’s built</h3>
+  <p class="apart">The program is written in Go, with the <a href="https://github.com/eyadsibai/rimokon/blob/main/LICENSE">MIT license</a>. Your TVs, speakers and settings are in one text file that you can read and edit, <code>~/.config/rimokon/config.toml</code>.</p>
+  <dl class="does">
+   <div><dt>Tested as a whole</dt><dd>Every change to the program is tested with a simulated TV of each kind. The tests run Rimokon itself, and check what it prints and what reaches the TV.</dd></div>
+   <div><dt>Tried on two real devices</dt><dd>They are an LG TV and a Sonos speaker. Everything else has only been tried with programs that play its part, such as simulators and Google’s own TV emulator.</dd></div>
+   <div><dt>Keys stay private</dt><dd>Pairing keys are in files that only you can read. Rimokon keeps them and the pairing codes out of its log, and off the command lines of the programs it starts, which other programs can read.</dd></div>
+  </dl>
   <details><summary>Model limitations and hardware testing</summary>
    <p>Rimokon is developed on an LG webOS TV with an Intel Arc laptop on Omarchy. Android TV support has been tested on the Google TV emulator. Google Cast support is new, and the HEOS and MusicCast speakers haven’t been tried on real hardware yet. Reports from real TVs help fill in the gaps.</p>
    <ul class="nots">

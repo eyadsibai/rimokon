@@ -37,7 +37,7 @@ type adbSays struct {
 var sleepPath string // sleep's, found before the tests' PATH has nothing (TestMain)
 
 // script is a shell script (with no programs but sleep) that notes its arguments in dir/log, with the line that
-// the TV's shell was given after a <
+// the TV's shell was given, or the code that pair asks for, after a <
 // and answers as says has them, by the arguments joined with spaces ("*": any others).
 // After breakAfter runs (0: never) it empties itself, and can't be run any more.
 func script(dir string, says map[string][]adbSays, breakAfter int) string {
@@ -50,7 +50,8 @@ func script(dir string, says map[string][]adbSays, breakAfter int) string {
 		return b.String()
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "#!/bin/sh\ncd %s\ngiven=\ncase \"$*\" in *' shell sh') read -r given; given=\" < $given\" ;; esac\n"+
+	fmt.Fprintf(&b, "#!/bin/sh\ncd %s\ngiven=\ncase \"$*\" in\n*' shell sh') read -r given; given=\" < $given\" ;;\n"+
+		"'pair '*) printf 'Enter pairing code: '; read -r given; given=\" < $given\" ;;\nesac\n"+
 		"printf '%%s%%s\\tADB_MDNS=%%s\\n' \"$*\" \"$given\" \"$ADB_MDNS\" >> log\n"+
 		"t=0; [ -e runs ] && read -r t < runs; t=$((t+1)); echo $t > runs\ncase \"$*\" in\n", quote(dir))
 	keys := slices.Sorted(maps.Keys(says))
@@ -768,7 +769,7 @@ func TestAdbCommand(t *testing.T) {
 	ok := func(port string) map[string][]adbSays {
 		s := "127.0.0.9:" + port
 		return map[string][]adbSays{"devices": {{}, {Out: s + "\tunauthorized\n"}, {Out: s + "\tdevice\n"}}, "connect " + s: {{Out: "connected to " + s}},
-			"pair 127.0.0.9:37099 123456": {{Out: "Successfully paired to x"}}}
+			"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}}}
 	}
 	done := func(port string) string {
 		return "network debugging is set up (127.0.0.9:" + port + "). Now: rimokon -t den tv shot, peek, apps, playing, seek\n"
@@ -808,7 +809,7 @@ func TestAdbCommand(t *testing.T) {
 	if out, err := run("Yes\n127.0.0.9:37099\n123456\n41000\n", off, "setup"); err != nil || !strings.HasSuffix(out, "debugging screen: "+allow+done("41000")) {
 		t.Errorf("setup, wireless: %q %v", out, err)
 	}
-	a.set(map[string][]adbSays{"pair 127.0.0.9:37099 123456": {{Out: "Failed: Wrong password"}}})
+	a.set(map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Failed: Wrong password"}}})
 	says(t, second(run("y\n37099\n123456\n", off, "setup")), device.ErrCantDo, "pairing didn't work: Failed: Wrong password; run rimokon -t den tv adb setup again")
 	says(t, second(run("y\n", off, "setup")), device.ErrCantDo, "no answer given")
 	says(t, second(run("y\nx\n", off, "setup")), device.ErrNoAnswer, "not a port: 'x'")
@@ -990,7 +991,7 @@ func TestAdbCommandMistakes(t *testing.T) {
 	oldIn, oldTerm := adbStdin, isTerminal
 	isTerminal = func() bool { return terminal }
 	t.Cleanup(func() { adbStdin, isTerminal = oldIn, oldTerm })
-	pairs := map[string][]adbSays{"pair 127.0.0.9:37099 123456": {{Out: "Successfully paired to x"}}}
+	pairs := map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}}}
 	for _, c := range []struct {
 		answers, args, want string
 		kind                error
@@ -1041,7 +1042,7 @@ func TestAdbCommandMistakes(t *testing.T) {
 
 	// the connection's port, as adb found it
 	t.Setenv("BEAM_NO_DISCOVERY", "0")
-	found := map[string][]adbSays{"pair 127.0.0.9:37099 123456": {{Out: "Successfully paired to x"}},
+	found := map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}},
 		"mdns services":           {{Out: "x\t_adb-tls-connect._tcp\t127.0.0.9:41111\n"}},
 		"connect 127.0.0.9:41111": {{Out: "connected to 127.0.0.9:41111"}},
 		"devices":                 {{}, {Out: "127.0.0.9:41111\tdevice\n"}}}
@@ -1212,17 +1213,20 @@ func TestAdbCommandAsPeopleTypeIt(t *testing.T) {
 	if n := len(a.calls()); n != 0 {
 		t.Errorf("adb ran %d times: %v", n, a.calls())
 	}
-	a.set(map[string][]adbSays{"pair 127.0.0.9:37099 123456": {{Out: "Successfully paired to x"}},
+	a.set(map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}},
 		"connect 127.0.0.9:41000": {{Out: "connected to 127.0.0.9:41000"}}, "devices": {{}, {Out: "127.0.0.9:41000\tdevice\n"}}})
 	if out, err := run("41000\n", "pair", ":37099", "123456"); err != nil || !strings.HasPrefix(out, "paired.\n") {
 		t.Errorf("a port with its colon: %q %v", out, err)
 	}
-	a.set(map[string][]adbSays{"pair 127.0.0.9:37099 123456": {{Out: "Successfully paired to x"}},
+	if got := a.calls(); got[0] != "pair 127.0.0.9:37099 < 123456" { // the code isn't among the arguments, which any program can read
+		t.Errorf("adb was told %q", got[0])
+	}
+	a.set(map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}},
 		"connect 127.0.0.9:41000": {{Out: "connected to 127.0.0.9:41000"}}, "devices": {{}, {Out: "127.0.0.9:41000\tdevice\n"}}})
 	if out, err := run("  Yes \n 127.0.0.9:37099 \n 123456 \n 41000 \n", "setup"); err != nil {
 		t.Errorf("answers with spaces: %q %v", out, err)
 	}
-	a.set(map[string][]adbSays{"pair 127.0.0.9:37099 123456": {{Code: 1}}})
+	a.set(map[string][]adbSays{"pair 127.0.0.9:37099": {{Code: 1}}})
 	says(t, second(run("", "pair", "37099", "123456")), device.ErrCantDo, "pairing didn't work: no answer (the code changes each time the TV shows it)")
 
 	// what's missing is said first, whatever the command

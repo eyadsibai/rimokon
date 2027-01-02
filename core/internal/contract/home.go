@@ -210,6 +210,32 @@ func (h *Home) With(env ...string) *Home {
 	return &with
 }
 
+// NotingStarts is the home with each program that's on its PATH now noting its command line as it starts: what any
+// program on a real computer could read of it. Starts has the notes.
+func (h *Home) NotingStarts() *Home {
+	h.t.Helper()
+	programs, err := os.ReadDir(h.Path("bin"))
+	h.must(err)
+	h.must(os.MkdirAll(h.Path("noting"), 0o700))
+	for _, p := range programs {
+		h.File(filepath.Join("noting", p.Name()), fmt.Sprintf("#!/bin/sh\nprintf '%%s\\n' \"%s $*\" >>'%s'\nexec '%s' \"$@\"\n",
+			p.Name(), h.Path("starts"), h.Path("bin", p.Name())), 0o755)
+	}
+	return h.With("PATH=" + h.Path("noting"))
+}
+
+// Starts are the command lines noted so far (NotingStarts), without the path of the home in them: its random name may
+// have the digits that a test looks for.
+func (h *Home) Starts() []string {
+	h.t.Helper()
+	noted, err := os.ReadFile(h.Path("starts"))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	h.must(err)
+	return strings.Split(strings.TrimSuffix(strings.ReplaceAll(string(noted), h.Dir, "~"), "\n"), "\n")
+}
+
 // Without is the home with these variables unset, for the runs made through it: what a run
 // over ssh hasn't got, say.
 func (h *Home) Without(names ...string) *Home {
