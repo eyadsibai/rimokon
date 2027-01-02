@@ -161,8 +161,11 @@ Item {
       jumpWaits: casting.state === "paused" && casting.jump_waits === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
-    if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
-      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: typeof tv.playing.duration === "number" ? tv.playing.duration : null, several: false }
+    if (tvOn && nowTitle) {
+      let state = tv.playing.state, ad = state === "ad", at = function(n) { return typeof n === "number" && !ad ? n : null }   // an ad's place isn't the video's
+      return { from: "tv", title: String(tv.playing.title), paused: ["playing", "buffering", "ad"].indexOf(state) < 0, loading: state === "buffering", ad: ad,
+        position: at(tv.playing.position), duration: at(tv.playing.duration), several: false }
+    }
     return null
   }
   // A video is called by its name, without what kind of file it is
@@ -170,7 +173,7 @@ Item {
   // Where it is now: on from where the last status had it, unless it's paused
   readonly property int trackAt: {
     if (!track || track.position === null) return -1
-    var at = track.position + (track.paused || track.starting ? 0 : Math.max(0, now - statusAt) / 1000)
+    var at = track.position + (track.paused || track.starting || track.loading ? 0 : Math.max(0, now - statusAt) / 1000)
     return Math.floor(track.duration > 0 ? Math.min(at, track.duration) : at)
   }
   function timeText(seconds) {
@@ -180,7 +183,8 @@ Item {
   }
   // How it is, and how far along. A TV may take no jump while it's paused: then that's where it goes on from
   readonly property var trackState: !track || track.unsure ? []
-      : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : "service.on.playing"),
+      : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : track.loading ? "service.on.loading"
+         : track.ad ? "service.on.ad" : "service.on.playing"),
          track.jumpWaits ? strings.t("service.on.jumpWaits").arg(timeText(trackAt))
            : trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
   // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
@@ -892,6 +896,9 @@ Item {
     errorHold.restart()
     notify(text)
   }
+  // What a saved show printed, without what it waited for: that's over once it's open (youtube.WithoutWaits)
+  function withoutWaits(text) { return String(text || "").split("\n").filter(function(it) { return !/: turning it on$|, pick an account$/.test(it) }).join("\n").trim() }
+
   // What a command that did its work warns of (an app is open, but without its startup volume), a
   // line for each. It's said where a failure is, and as long
   function warnings(text) { return (String(text || "").match(/: warning: .+/g) || []).map(function(it) { return it.slice(11) }).join("\n") }
@@ -1215,7 +1222,7 @@ Item {
         root.actionStatus = ""
       } else if (code === 0) {
         root.holdWarning(warned)
-        root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
+        root.actionStatus = root.actionKind === "show" ? root.withoutWaits(actionOut.text) : ""
         if (root.actionStatus) statusClear.restart()
       } else {
         root.holdError(root.reason(root.lastLine(actionErr.text), root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))

@@ -15,8 +15,13 @@ final class Converter {
     /// nil for a format that it can't convert.
     init?(from: AVAudioFormat, to: AVAudioFormat = Converter.wanted) {
         guard from.sampleRate > 0, let converter = AVAudioConverter(from: from, to: to) else { return nil }
-        // One channel is made of both of a stereo microphone. Of more than two it's the first: the others may be anything
+        // One channel is made of both of a stereo microphone. Of more than two it's the first ones: the others may be
+        // anything. That has to be said, as by their layouts none of a device's numbered channels is a left one, or the only
+        // one, and everything would be silent
         converter.downmix = to.channelCount == 1 && from.channelCount == 2
+        if from.channelCount > 2 { converter.channelMap = (0..<Int(to.channelCount)).map { NSNumber(value: $0) } }
+        // At its usual quality macOS takes a quarter off a voice of 440 Hz when it makes 8 kHz of 96
+        converter.sampleRateConverterQuality = AVAudioQuality.max.rawValue
         self.from = from
         self.to = to
         self.converter = converter

@@ -264,6 +264,28 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 	}
 }
 
+// A TV that was on when it got the link, or came on for it, and doesn't answer from that moment on is lost too.
+func TestATVThatFallsSilentAsItsAppOpens(t *testing.T) {
+	for _, power := range []string{"Active", "Suspend"} {
+		t.Run(power, func(t *testing.T) {
+			w, to := newWall(t, "den lg")
+			r, beam := w.rooms("den")["den"], w.finder.beam
+			r.power, r.comesOn = power, func() { w.put(func() { r.power = "Active" }) }
+			w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+				if slices.Contains(args, "youtube") {
+					defer w.put(func() { r.gone, r.quiet = true, true })
+				}
+				return beam(ctx, name, stdin, wait, args...)
+			}
+			w.do("play", to, aYouTubeLink)
+			w.states("den error")
+			if said := w.message("den"); said != "Lost the TV" {
+				t.Errorf("it says %q", said)
+			}
+		})
+	}
+}
+
 // What looks like an end and isn't one.
 func TestWhatDoesntEndATVInItsOwnApp(t *testing.T) {
 	for what, c := range map[string]struct {
@@ -309,6 +331,7 @@ func TestAnotherAppOverAPausedVideo(t *testing.T) {
 		{"lg", "youtube.leanback.v4", "com.webos.app.hdmi1"},
 		{"lg", "youtube.leanback.v4", "com.webos.app.livetv"},
 		{"androidtv", "com.google.android.youtube.tv", "com.netflix.ninja"},
+		{"firetv", "com.amazon.firetv.youtube", "com.netflix.ninja"},
 		{"roku", "837", "12"},
 	} {
 		t.Run(c.kind+" "+c.other, func(t *testing.T) {
@@ -493,6 +516,26 @@ func TestJumpsInTheTVsOwnApps(t *testing.T) {
 	jumped("lg 5:00", "den 5:00", "sam ")
 }
 
+// rimokon cast --at and --from-start go before the link's own time in the TVs' own apps too.
+func TestOwnAppsStartWhereTheCommandSays(t *testing.T) {
+	for option, want := range map[string]string{"": "&t=30s", "at": "&t=90s", "from_start": ""} {
+		w, to := newWall(t, "a lg")
+		w.rooms("a")
+		switch option {
+		case "at":
+			to.Set("at", 90)
+		case "from_start":
+			to.Set("from_start", true)
+		}
+		w.plays(to, aYouTubeLink+"&t=30s")
+		w.put(func() {
+			if want = "a|tv youtube --stdin|https://www.youtube.com/watch?v=" + ourVideo + want + "\n"; !slices.Contains(w.ran, want) {
+				t.Errorf("%q: beam was told %q, not %q", option, w.ran, want)
+			}
+		})
+	}
+}
+
 // A broadcast in the TVs' own apps, and no more, is taken where it's asked, and kept there for the next time.
 func TestOnlyTVsInTheirOwnApps(t *testing.T) {
 	w, to := newWall(t, "a lg", "b lg")
@@ -554,6 +597,7 @@ func TestATVThatsOffIsWokenForItsOwnApp(t *testing.T) {
 	}{
 		{"lg", "Suspend", false, "&t=30s", inApp},
 		{"androidtv", "", false, "&t=30s", inApp}, // it doesn't answer at all
+		{"firetv", "Standby", false, "&t=30s", inApp},
 		{"roku", "standby", false, "", inApp + ", from the beginning"},
 		{"samsung", "standby", true, "", inApp},
 	} {
@@ -623,6 +667,7 @@ func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
 	tvs := []tv{
 		{"lg", "youtube.leanback.v4", "netflix", "stop", true},
 		{"androidtv", "com.google.android.youtube.tv", "com.netflix.ninja", "stop", false},
+		{"firetv", "com.amazon.firetv.youtube", "com.netflix.ninja", "stop", true},
 		{"roku", "837", "12", "key home", false},
 	}
 	type change struct {

@@ -4,7 +4,10 @@ package plugin
 
 import (
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 const familyNight = `"shows":[{"name":"family_night","service":"Netflix","app_only":false}],`
@@ -22,6 +25,21 @@ func TestPanelsShowHasNoMarkWhenOnlyItsAppOpens(t *testing.T) {
 	plain := home(denOn, denOnly, familyNight, noSpeaker)
 	looks, _ := useDesk(t, map[string]string{"": plain, "-marked": with(plain, `"app_only":false`, `"app_only":true`)}, []string{"open", "see family night", "home marked"}, "family night")
 	equal(t, "the panel's words", looks[3].Texts, looks[2].Texts)
+}
+
+// A clip on YouTube may wait for the TV, and for somebody who chooses an account there. Once it plays that's over, and the
+// panel doesn't say it any more.
+func TestPanelSaysNothingOfAWaitThatsOver(t *testing.T) {
+	waited := youtube.Waking + "\n" + youtube.Waiting + "\n"
+	for prints, left := range map[string]string{waited: "family night", waited + "It plays from the start.\n": "It plays from the start."} {
+		looks, _ := useDesk(t, map[string]string{"": home(denOn, denOnly, familyNight, noSpeaker), "-prints": prints},
+			[]string{"open", "press show:family_night", "asked -t =den show family_night", "idle"}, left)
+		for _, text := range looks[len(looks)-1].Texts {
+			if strings.Contains(text, "waiting for") || strings.Contains(text, "turning it on") {
+				t.Errorf("of %q it says %q", prints, text)
+			}
+		}
+	}
 }
 
 // Another TV may not have the app. Until its status comes, the buttons of the TV before are gone, as

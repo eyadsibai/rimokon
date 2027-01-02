@@ -63,6 +63,7 @@ type Player struct {
 	deaf       bool          // it says yes to a film, and plays nothing
 	cant       bool          // the same, and then it says that it couldn't
 	slow       time.Duration // until a film plays
+	lags       time.Duration // until it says anything of a film that it was told to play: it says what it said before
 	plays      string        // another film than it's told ("": that one)
 	pausesLate time.Duration // until a pause counts
 	stuck      bool          // its clock stands still, though it says that it plays
@@ -120,7 +121,7 @@ func (p *Player) Opens() {
 	if p.opts.Silent {
 		return
 	}
-	if p.search, err = net.ListenPacket("udp4", net.JoinHostPort(p.opts.Host, strconv.Itoa(SearchPort))); err != nil {
+	if p.search, err = simkit.ListenPacket(p.opts.Host, SearchPort); err != nil {
 		p.t.Error(err)
 		return
 	}
@@ -229,6 +230,16 @@ func (p *Player) PlaysInstead(key string) { p.set(func() { p.plays = key }) }
 
 // TakesToStart is how long it loads a film.
 func (p *Player) TakesToStart(d time.Duration) { p.set(func() { p.slow = d }) }
+
+// SaysItLate has it say yes to a film at once, and go on saying what it said before until it has loaded it. That an app may is an
+// ASSUMPTION: the remote control's page says neither that, nor that an app says "buffering" from the start.
+func (p *Player) SaysItLate(d time.Duration) { p.set(func() { p.lags = d }) }
+
+// Failed is a film that somebody couldn't play on the TV, which its app still says.
+func (p *Player) Failed(s *Server, key string) {
+	p.Plays(s, key, 0)
+	p.toState("error")
+}
 
 // PausesLate has a pause count only after a while.
 func (p *Player) PausesLate(d time.Duration) { p.set(func() { p.pausesLate = d }) }
@@ -523,7 +534,12 @@ func (p *Player) playMedia(q url.Values) (refused string) {
 	if p.ignores {
 		at = 0
 	}
-	starts := time.Now().Add(p.slow)
-	p.now = &film{server: s, item: it, state: "playing", at: at, since: starts, starts: starts, queue: id}
+	starts := time.Now().Add(p.slow + p.lags)
+	next := &film{server: s, item: it, state: "playing", at: at, since: starts, starts: starts, queue: id}
+	if p.lags > 0 {
+		time.AfterFunc(p.lags, func() { p.set(func() { p.now = next }) })
+		return ""
+	}
+	p.now = next
 	return ""
 }

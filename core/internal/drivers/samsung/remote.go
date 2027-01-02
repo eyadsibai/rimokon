@@ -360,7 +360,7 @@ func (s *session) handshake(ctx context.Context, c *channel, wait time.Duration)
 		}
 		msg, ok := v.(*jsonv.Object)
 		if !ok {
-			return "", &remoteErr{device.ErrRefused, fmt.Sprintf("'%s' object has no attribute 'get'", pyType(v))}
+			return "", &remoteErr{device.ErrRefused, fmt.Sprintf("'%s' object has no attribute 'get'", jsonKind(v))}
 		}
 		event := any("*")
 		if msg.Has("event") {
@@ -421,8 +421,8 @@ func said(msg *jsonv.Object) string {
 	return jsonv.Repr(o)
 }
 
-// pyType names the type of a JSON value in error messages.
-func pyType(v any) string {
+// jsonKind names the type of a JSON value in error messages.
+func jsonKind(v any) string {
 	switch v.(type) {
 	case []any:
 		return "list"

@@ -70,9 +70,10 @@ func TestPipe(t *testing.T) {
 		p.Write("key UP\ntext hi there\nenter\ndel 2\nmove 200 0\nmove 0 -100\nclick\nscroll 3\nkey INFO\n")
 		h.pressed(12)
 		p.ends("")
-		if s := h.tv.State(); s.Text != "hi the" || s.Open != 0 {
-			t.Errorf("typed %q; %d connections are open", s.Text, s.Open)
+		if s := h.tv.State(); s.Text != "hi the" {
+			t.Errorf("typed %q", s.Text)
 		}
+		h.Until("the connection to end", func() bool { return h.tv.State().Open == 0 })
 		h.keys(19, 66, 67, 67, 22, 22, 19, 23, 20, 20, 20, 82)
 	})
 }

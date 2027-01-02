@@ -767,6 +767,7 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 				}
 			})
 		}
+		p.putsBack(true)
 	case cmd == "restart": // its place is forgotten once it's stopped, which remembers it
 		p.endBroadcast(p.pace.command)
 		p.kept(p.positions.Forget(g.item.Src))
@@ -791,18 +792,7 @@ func (p *queuePlayer) startBroadcast(args []any, opts *py.Object) error {
 	if !slices.ContainsFunc(listed(opts.Get("group")), func(x any) bool { return text(py.AsObject(x).Get("host")) != "" }) {
 		return refusal("none of those TVs can take a video")
 	}
-	p.endBroadcast(p.pace.command)
-	p.savePosition()
-	p.halt()
-	if p.state = "idle"; len(p.items) > 0 { // the queue stays, for later
-		p.state = "stopped"
-	}
-	p.rests()
-	p.message = ""
-	if p.asked.waits { // no longer: it's as one that was stopped
-		p.asked.waits = false
-		p.saveQueue()
-	}
+	p.stopQueue()
 	it := p.newItem(src, opts)
 	it.startsAt(opts)
 	p.group = p.newBroadcast(it, opts, false)

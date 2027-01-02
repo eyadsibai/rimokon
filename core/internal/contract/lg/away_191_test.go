@@ -13,8 +13,9 @@ import (
 )
 
 // A TV away from home (#191) is asked first: it may be on. A wake packet only reaches the TVs of this
-// computer's own network, so none goes, and the way out is said instead.
-const relay = `\w+: .*a wake packet only works on the TV's own network\. .*wake_relay.*using-beam\.md#turn-a-tv-on-from-away\n`
+// computer's own network, so none goes, and the way out is said instead. That holds with a wake_relay too, which only
+// "on" asks.
+const relay = `\w+: .*a wake packet only works on the TV's own network\. rimokon on can .*, once .* is wake_relay .*using-beam\.md#turn-a-tv-on-from-away\n`
 
 func TestAway_On(t *testing.T) {
 	for _, mac := range []string{"", "mac = '" + mac + "'"} { // one set up away from home has none saved
@@ -77,7 +78,7 @@ func TestAway_OnWithoutAKeyAsksNothing(t *testing.T) {
 // Nor does one go with what else turns a TV on, which then doesn't say that it does.
 func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h := newTV(t)
-	h.Away("mac = '" + mac + "'")
+	h.Away("mac = '"+mac+"'", "wake_relay = 'home-box'")
 	h.sim.Set(to{"power": "off"})
 	h.Beam("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
 	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)

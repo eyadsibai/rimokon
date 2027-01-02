@@ -12,6 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/bluez"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	sonossim "github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 	"github.com/eyadsibai/rimokon/core/internal/sim/soundserver"
 )
 
@@ -195,6 +196,58 @@ func TestWithAQueue(t *testing.T) {
 	d.cast("stop").Want(0, "", "")
 	d.cast("resume").Want(0, "", "")
 	d.until("the song to go on", song)
+	d.asItWas()
+}
+
+// The speakers that a song was on play with whom they did before, as soon as the sound goes to Bluetooth (#139).
+func TestAfterSpeakers(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	d := newDesk(t, speaker(paired))
+	var rooms []*sonossim.Sim
+	var settings string
+	port := sonossim.FreePort
+	for _, name := range []string{"Bath", "Den"} {
+		var taken []int
+		if port != sonossim.FreePort {
+			taken = append(taken, port)
+		}
+		room, err := sonossim.Start(sonossim.Options{Host: contract.Loopback(t, taken...), Port: port, Name: name})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { room.Close() })
+		port = room.Port()
+		rooms = append(rooms, room)
+		settings += fmt.Sprintf("[speaker.%s]\nkind = 'sonos'\nhost = %s\n", strings.ToLower(name), contract.TOMLString(room.Host()))
+	}
+	house := sonossim.House(rooms...)
+	d.Home = d.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", port))
+	d.ConfigTOML(settings)
+	d.File("song.mp3", "music", 0o600)
+
+	d.cast("--speakers", "den,bath", "--yes", d.Path("song.mp3")).Want(0, "", "")
+	d.until("the song to play in both rooms", func(st object) bool { return st["state"] == "playing" })
+	if got := house.Groups(); got != "Den+Bath" {
+		t.Errorf("the rooms play as %s", got)
+	}
+	d.plays(over("JBL Go 3")...)
+	d.Until("each room to be on its own again", func() bool { return house.Groups() == "Bath, Den" })
+	stays := func() {
+		t.Helper()
+		if now := d.sound.State().Default; now != onJBL {
+			t.Errorf("the sound goes to %s", now)
+		}
+	}
+	stays()
+	d.cast("vol", "20").Want(1, "", "rimokon: the sound goes over Bluetooth now: this computer's volume keys turn it up and down\n")
+
+	// Both rooms' next song ends that. It's asked about first, and until somebody has said yes the sound goes on
+	d.cast("add", "--speakers", "den,bath", d.Path("song.mp3")).Want(3, "", "rimokon: den and bath play together until this is over. To go on, add --yes\n")
+	stays()
+	d.cast("add", "--speakers", "den,bath", "--yes", d.Path("song.mp3")).Want(0, "", "")
+	d.until("the song to play in both rooms again", func(st object) bool { return st["state"] == "playing" && st["speakers"] != nil })
 	d.asItWas()
 }
 

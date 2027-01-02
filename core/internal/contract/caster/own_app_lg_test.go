@@ -129,6 +129,9 @@ func (l *lounge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.does(s.video, s.state, number("newTime"))
 	case "pause", "play":
 		s.does(s.video, map[string]string{"pause": "2", "play": "1"}[command], s.place())
+	case "getNowPlaying": // a question, which Rimokon asks after a minute: it says it again
+		s.does(s.video, s.state, s.place())
+		return
 	}
 	s.told = append(s.told, command)
 }

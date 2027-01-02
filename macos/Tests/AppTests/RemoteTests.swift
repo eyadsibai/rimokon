@@ -11,7 +11,7 @@ extension AppTests {
     static func keysListed() async throws {
         let menu = try await opened()
         for info in [true, false] {
-            Fake.pipeSays(["ready": true, "info": info])
+            Fake.pipeSays(["ready": true, "info": info, "hold_keys": info ? ["VOICE"] : [String]()])
             let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
             defer { shown.close() }
             let session = try await connected(shown)
@@ -20,6 +20,7 @@ extension AppTests {
                 if round { try await press("Keyboard shortcuts (?)", in: shown) } else { shown.keyboard("?", 44) }
                 try await until("the list", in: shown) { shown.says("Touchpad without holding a button") }
                 try check(shown.says("TV info") == info, "of a TV \(info ? "with" : "without") Info it lists \(shown.said())")
+                try check(shown.has("v") == info, "of a TV that \(info ? "listens" : "doesn't listen") it lists \(shown.said())")
                 shown.keyboard("\u{1B}", 53)
                 try await until("the list to close", in: shown) { !shown.says("Touchpad without holding a button") }
             }
@@ -99,13 +100,7 @@ extension AppTests {
     /// A Roku takes its volume in steps and has no level to show. Nothing is cast to it, and its screen can't be seen from here.
     @MainActor
     static func volumeInSteps() async throws {
-        let roku = try Fake.kind("roku"), lg = try Fake.kind("lg")
-        let tvs: [[String: Any]] = [("living", roku.row), ("den", lg.row), ("attic", lg.row)].map { id, row in
-            row.merging(["id": id, "host": id, "current": id == "living"]) { $1 }
-        }
-        let tv = roku.tv.merging(["id": "living", "reachable": true, "on": true, "volume": NSNull(), "muted": false]) { $1 }
-        Fake.write("status.json", ["setup": ["configured": true], "tv": tv, "speaker": [String: Any](), "tvs": tvs,
-                                   "speakers": [String](), "scenes": [String]()] as [String: Any])
+        try Fake.withARoku()
         let menu = try await opened()
         let store = try await opened(polls: false)
         let caster = Caster(store: menu)
@@ -222,5 +217,16 @@ extension Fake {
             if let says = JSON.object(String(line)), says.obj("tv").str("backend") == kind { return (says.obj("tv"), says.obj("row")) }
         }
         throw AppTests.failure("rimokon knows no kind of TV called \(kind)")
+    }
+
+    /// A home with a Roku, the current TV, and two LGs.
+    static func withARoku() throws {
+        let roku = try kind("roku"), lg = try kind("lg")
+        let tvs: [[String: Any]] = [("living", roku.row), ("den", lg.row), ("attic", lg.row)].map { id, row in
+            row.merging(["id": id, "host": id, "current": id == "living"]) { $1 }
+        }
+        let tv = roku.tv.merging(["id": "living", "reachable": true, "on": true, "volume": NSNull(), "muted": false]) { $1 }
+        write("status.json", ["setup": ["configured": true], "tv": tv, "speaker": [String: Any](), "tvs": tvs,
+                              "speakers": [String](), "scenes": [String]()] as [String: Any])
     }
 }

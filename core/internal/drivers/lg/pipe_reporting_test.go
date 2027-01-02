@@ -23,8 +23,8 @@ func TestPipeIntRejectsOverflowWithoutTruncating(t *testing.T) {
 		{"\u2003+١_२३\u2003", 123}, {"-０_９", -9},
 		{strings.Repeat("0", 100) + "7", 7},
 	} {
-		if got, ok := pyInt(tc.arg); !ok || got != tc.want {
-			t.Errorf("pyInt(%q) = %d, %t; want %d, true", tc.arg, got, ok, tc.want)
+		if got, ok := parseInt(tc.arg); !ok || got != tc.want {
+			t.Errorf("parseInt(%q) = %d, %t; want %d, true", tc.arg, got, ok, tc.want)
 		}
 	}
 	for _, arg := range []string{
@@ -32,8 +32,8 @@ func TestPipeIntRejectsOverflowWithoutTruncating(t *testing.T) {
 		"-" + strconv.FormatUint(uint64(math.MaxInt)+2, 10),
 		strings.Repeat("9", 100), "0000+1", "1__2", "+_2", "2_", "²",
 	} {
-		if got, ok := pyInt(arg); ok {
-			t.Errorf("pyInt(%q) accepted %d", arg, got)
+		if got, ok := parseInt(arg); ok {
+			t.Errorf("parseInt(%q) accepted %d", arg, got)
 		}
 	}
 }

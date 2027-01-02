@@ -13,7 +13,7 @@ func TestPage_PlaysALinkOnSpeakers(t *testing.T) {
 		t.Skip("needs node to run the page")
 	}
 	text := pageText(t)
-	code := pageCard + pageSection(t, text, "function el(tag", "let switching") + pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do") +
+	code := inWords(t) + pageCard + pageSection(t, text, "function el(tag", "let switching") + pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do") +
 		pageSection(t, text, "function clearText(", `$("do-link").addEventListener`) +
 		pageSection(t, text, "// ---- a link's sound on speakers", "// ---- end of speakers")
 	const setup = `

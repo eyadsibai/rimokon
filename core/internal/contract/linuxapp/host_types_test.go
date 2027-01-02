@@ -175,6 +175,29 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
       Qt.callLater(Qt.exit, 0)
     }
   }`, []string{"at once, null", "here", "null"}},
+		// A closed window was the garbage collector's as well, and Qt 6.4 crashed if that came while it went, or went on
+		// with its parts if it came just before
+		{"a window goes while the garbage is collected", `
+  LazyLoader {
+    id: page
+    FloatingWindow {
+      property string said: words.text + label.text
+      QtObject { id: words; property string text: "one" }
+      Text { id: label; text: words.text + " two"; Component.onDestruction: { say("its end"); gc() } }
+    }
+  }
+  Timer {
+    property int times: 0
+    interval: 20
+    running: true
+    repeat: true
+    onTriggered: {
+      if (++times === 5) { Qt.exit(0); return }
+      if (page.active) say(page.item.said)
+      if (times === 4) Qt.callLater(gc)   // after this function, and before the window has gone
+      page.active = !page.active
+    }
+  }`, []string{"oneone two", "its end", "oneone two", "its end"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSmoke(t)
@@ -208,7 +231,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 					said = append(said, strings.TrimSpace(text))
 				}
 			}
-			if err != nil || !slices.Equal(said, tc.want) {
+			if err != nil || !slices.Equal(said, tc.want) || strings.Contains(string(out), "TypeError") {
 				t.Errorf("%v\nsaid %q\nwant %q\n%s", err, said, tc.want, out)
 			}
 		})

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
@@ -21,9 +22,10 @@ import (
 // castRooms are a home with Sonos rooms in one system, each at an address of its own, and no TV. Nothing plays there.
 type castRooms struct {
 	*fixture
-	sim   map[string]*sonos.Sim
-	house *sonos.Household
-	read  map[string]int // how many of a room's actions told has had
+	sim    map[string]*sonos.Sim
+	house  *sonos.Household
+	tables string         // of the speakers, in the settings
+	read   map[string]int // how many of a room's actions told has had
 }
 
 func newCastRooms(t *testing.T, names ...string) *castRooms {
@@ -34,19 +36,35 @@ func newCastRooms(t *testing.T, names ...string) *castRooms {
 	}
 	r := &castRooms{fixture: bareFixture(t), sim: map[string]*sonos.Sim{}, read: map[string]int{}}
 	var all []*sonos.Sim
-	var tables string
 	port := sonos.FreePort
 	for _, name := range names {
 		s := newRoom(t, titled(name), port)
 		port = s.Port()
 		r.sim[name], all = s, append(all, s)
-		tables += r.table(name)
+		r.tables += r.table(name)
 	}
 	r.house = sonos.House(all...)
 	r.Home = r.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", port))
-	r.ConfigTOML(tables)
+	r.ConfigTOML(r.tables)
 	t.Cleanup(r.end) // before the rooms and the home go away
 	return r
+}
+
+// withTVs adds TVs to the home.
+func (r *castRooms) withTVs(names ...string) map[string]*dlnasim.Sim {
+	r.t.Helper()
+	tvs, tables := map[string]*dlnasim.Sim{}, r.tables
+	for _, name := range names {
+		tv, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(r.t, 1900), Name: name + " TV"})
+		must(r.t, err)
+		r.t.Cleanup(func() { tv.Close() })
+		tvs[name] = tv
+		tables += fmt.Sprintf("[tv.%s]\nkind = 'dlna'\nhost = '%s'\n", name, tv.Host())
+		r.File("tv-hosts/"+name, tv.Host()+"\n", 0o600)
+	}
+	r.ConfigTOML(tables)
+	r.t.Cleanup(r.end)
+	return tvs
 }
 
 // newRoom is a Sonos that plays nothing, at an address of its own.
@@ -165,8 +183,8 @@ func (r *castRooms) whole(name string, bytes int64) sonos.Fetch {
 // A home with one speaker, and no TV.
 func TestSpeakersOne(t *testing.T) {
 	r := newCastRooms(t, "kitchen")
-	size := int64(5000 * len("song.mp3 "))
-	r.beamCast("--speakers", "kitchen", r.song("song.mp3")).Want(0, "", "")
+	song, size := r.song("song.mp3"), int64(5000*len("song.mp3 "))
+	r.beamCast("--speakers", "kitchen", song).Want(0, "", "")
 	st := r.playing(nil)
 	mediaEqual(t, []any{st["speakers"], st["via"], st["mode"], st["duration"], st["tv"], st["message"]},
 		[]any{[]any{"kitchen"}, "speakers", "direct", 600, nil, ""})
@@ -197,6 +215,10 @@ func TestSpeakersOne(t *testing.T) {
 	r.beamCast("stop").Want(0, "", "")
 	mediaEqual(t, r.status()["state"], "stopped")
 	r.tells("kitchen", "pause", "play", "seek 0:05:00", "stop") // and never its volume, or its group
+
+	r.beamCast("--speakers", "kitchen", "--at", "1:00", song).Want(0, "", "") // and not where it was stopped
+	r.until(object{"state": "playing", "position": func(v any) bool { return inRange(v, 60, 90) }})
+	r.tells("kitchen", "have song.mp3", "play", "seek 0:01:00")
 }
 
 func TestSpeakersSeveral(t *testing.T) {
@@ -224,9 +246,11 @@ func TestSpeakersSeveral(t *testing.T) {
 	if out := r.beamCast("status").Out; !strings.HasPrefix(out, "playing on bath and kitchen  ") {
 		t.Errorf("the status is %q", out)
 	}
-	for _, name := range []string{"office", "den"} { // nobody named them
-		if a := r.sim[name].State().Actions; len(a) > 0 {
-			t.Errorf("%s was asked for something: %v", name, a)
+	for _, name := range []string{"office", "den"} { // nobody named them: all that's asked is who plays with whom
+		for _, a := range r.sim[name].State().Actions {
+			if a.Action != "GetZoneGroupState" {
+				t.Errorf("%s was asked for something: %v", name, a)
+			}
 		}
 	}
 	r.beamCast("stop").Want(0, "", "")

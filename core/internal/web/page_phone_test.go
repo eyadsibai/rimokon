@@ -25,7 +25,7 @@ func script(page []byte) string {
 func inWords(t *testing.T) string {
 	t.Helper()
 	return `globalThis.navigator ??= { language: "en" };
-const location = { pathname: "/" };
+const location = { pathname: "/" }, localStorage = { getItem: () => null }; // (Node has one of its own, and prints a warning when it is used)
 ` + pageSection(t, string(simpleLayout), "// What the pages say by themselves.", "function setLayout()")
 }
 

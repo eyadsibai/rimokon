@@ -411,11 +411,11 @@ for (const [name, answer, words, presses] of [
   assert.deepEqual([says(), does()], [words, presses], name);
   render(gone);
   assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and then an answer without it");
-  // The usual page shows such an answer as it always did. Who changes to the large keys then has the same there
+  // The usual page keeps what it knew too. Who changes to the large keys then has the same there
   $("s-full").click();
   render(gone);
   $("to-simple").click();
-  assert.deepEqual([says(), does()], unknown, name + ", and an answer without it on the usual page");
+  assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and an answer without it on the usual page");
 }
 `
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
