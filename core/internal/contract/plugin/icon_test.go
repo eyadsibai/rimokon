@@ -3,7 +3,9 @@
 package plugin
 
 import (
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -99,20 +101,79 @@ func TestTheBarIconAtAVolumeLimit(t *testing.T) {
 	}
 }
 
-// A step without a level is told when its key was pressed, so that rimokon lets it go when the TV takes too long: one
-// that came late would be louder long after. A level is right whenever it comes, and waits as long as it takes.
-func TestAVolumeStepSaysWhenItWasPressed(t *testing.T) {
+// What's pressed is told to its command, with how long ago, so that rimokon lets it go when the TV takes too long: a step
+// that came late would be louder long after. A level is no press: it's right whenever it comes, and waits as long as it takes.
+func TestAPressSaysWhenItWas(t *testing.T) {
+	lg := with(home(denOn, denOnly, noSpeaker), `"volume":12`, `"volume":12,"playing":{"title":"Holiday","state":"playing"}`)
 	cable := with(home(denOn, denOnly, noSpeaker), `"can_level":true`, `"can_level":false`, `"volume":12`, `"volume":null`)
-	_, calls := useDesk(t, map[string]string{"": cable, "-slow": "0.4"}, []string{"open", "see den", "key + -", "idle"}, "")
-	_, steps, _ := strings.Cut(calls, "-t =den vol up\n")
-	first, rest, _ := strings.Cut(steps, "\n")
-	_, second, _ := strings.Cut(rest, "-t =den vol down\n")
-	if first != "pressed 0 ms ago" || !strings.HasPrefix(second, "pressed ") || strings.HasPrefix(second, "pressed 0 ") {
-		t.Errorf("the first step is %q and the one that waited for it %q; rimokon was asked\n%s", first, second, calls)
+	for name, c := range map[string]struct {
+		statuses map[string]string
+		keys     []string
+		want     []string
+	}{
+		"steps, one after the other":    {map[string]string{"": cable, "-slow": "0.4"}, []string{"key + m"}, []string{"-t =den vol up", "-t =den mute"}},
+		"a level, mute and pause":       {map[string]string{"": lg}, []string{"key +", "idle", "key m", "idle", "key Space"}, []string{"-t =den mute", "-t =den pause"}},
+		"a speaker's pause":             {map[string]string{"": home(noTV, kitchen, bothSpeakers)}, []string{"key Space"}, []string{"-s =kitchen sonos pause"}},
+		"this computer's own, a cast's": {map[string]string{"": home(denOn, denOnly, cast("playing", 1, 1, 4), noSpeaker)}, []string{"key Space"}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			_, calls := useDesk(t, c.statuses, append(append([]string{"open", "see " + firstWord(c.statuses[""])}, c.keys...), "idle"), "")
+			var got []string
+			for _, press := range regexp.MustCompile(`(?m)^(.+)\npressed (\d+)x1 ms ago$`).FindAllStringSubmatch(calls, -1) {
+				ago, err := strconv.Atoi(press[2])
+				if waited := len(got) > 0 && c.statuses["-slow"] != ""; err != nil || waited && ago < 400 || !waited && ago >= 400 {
+					t.Errorf("%s is told to be from %s ms ago", press[1], press[2])
+				}
+				got = append(got, press[1])
+			}
+			if !slices.Equal(got, c.want) || strings.Count(calls, "pressed ") != len(got) {
+				t.Errorf("told of a press: %q, want %q, in\n%s", got, c.want, calls)
+			}
+		})
 	}
-	_, calls = useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker)}, []string{"open", "see den", "key +", "idle", "key m", "idle"}, "")
-	if strings.Contains(calls, "pressed") {
-		t.Errorf("a level and mute are told of a press:\n%s", calls)
+}
+
+// One that came too late, and so did nothing, is said in the desktop's language.
+func TestAPressThatCameTooLate(t *testing.T) {
+	lg := with(home(denOn, denOnly, noSpeaker), `"volume":12`, `"volume":12,"playing":{"title":"Holiday","state":"playing"}`)
+	for key, command := range map[string]string{"m": "mute", "Space": "pause"} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			useDesk(t, map[string]string{"": lg, "-late": "-t =den " + command, "-language": "ar"}, []string{"open", "see den", "key " + key}, "لم يُرسَل، التلفاز يتأخر في الاستجابة")
+		})
+	}
+}
+
+// What's asked for while a volume command is on its way goes after it, in the order it was asked for: a level and a mute
+// that wait don't take each other's place, and a mute doesn't pass a step, which would turn the sound on again.
+func TestTheVolumeKeepsItsOrder(t *testing.T) {
+	lg := home(denOn, denBedroom, noSpeaker)
+	bedroom := with(lg, `"id":"den","backend"`, `"id":"bedroom","backend"`, `"volume":12`, `"volume":30`)
+	cable := with(home(denOn, denOnly, noSpeaker), `"can_level":true`, `"can_level":false`, `"volume":12`, `"volume":null`)
+	for name, c := range map[string]struct {
+		status string
+		steps  []string
+		want   []string
+	}{
+		"a level, then a mute":                     {lg, []string{"key +", "rest", "key +", "rest", "key m"}, []string{"-t =den vol 17", "-t =den vol 22", "-t =den mute"}},
+		"the last level, asked for after the mute": {lg, []string{"key +", "rest", "key +", "rest", "key m +", "rest"}, []string{"-t =den vol 17", "-t =den mute", "-t =den vol 27"}},
+		"another TV's level": {lg, []string{"key +", "rest", "key +", "rest", "press device", "press device:tv:bedroom", "see 30", "key +", "rest"},
+			[]string{"-t =den vol 17", "-t =den vol 22", "-t =bedroom vol 35"}},
+		"steps, then a mute":       {cable, []string{"key + + m"}, []string{"-t =den vol up", "-t =den vol up", "-t =den mute"}},
+		"a mute between two steps": {cable, []string{"key + m -"}, []string{"-t =den vol up", "-t =den mute", "-t =den vol down"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			statuses := map[string]string{"": c.status, "-tv-bedroom": bedroom}
+			if c.status != cable { // a step that waits for long is dropped
+				statuses["-held"], c.steps = "", append(c.steps, "free")
+			}
+			_, calls := useDesk(t, statuses, append(append([]string{"open", "see den"}, c.steps...), "idle"), "")
+			if got := asked(calls); !slices.Equal(got, c.want) {
+				t.Errorf("rimokon was asked %q, want %q", got, c.want)
+			}
+		})
 	}
 }
 

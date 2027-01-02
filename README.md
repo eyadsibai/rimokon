@@ -323,7 +323,7 @@ nix profile install github:eyadsibai/rimokon
 rimokon setup
 ```
 
-To try it without installing: `nix run github:eyadsibai/rimokon -- setup`. In your own flake, `overlays.default` adds `pkgs.rimokon`.
+To update it: `nix profile upgrade rimokon`. To try it without installing: `nix run github:eyadsibai/rimokon -- setup`. In your own flake, `overlays.default` adds `pkgs.rimokon`.
 
 The flake (x86_64 and aarch64, Linux and macOS) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `tv-screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
 

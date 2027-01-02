@@ -521,7 +521,7 @@ Item {
     if (volumeLevel && volumeKnown) setVolume(volume + delta)
     // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
-    else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
+    else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
     else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
   // The next of what was asked for while a command was on its way, in that order. A step that has waited over
@@ -531,7 +531,7 @@ Item {
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
     let step = _steps[late], other = _waiting[0]
-    if (step && other && other.made < step.at) step = undefined
+    if (step && other && other.turn < step.turn) step = undefined
     _steps = _steps.slice(step ? late + 1 : late)
     if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
     else if (other) {
@@ -541,8 +541,9 @@ Item {
     if (late > 0 && !failed) holdError(dropped(hasSonos))
     return step !== undefined || other !== undefined
   }
-  property var _steps: []     // { up, at }, when there's no level to set; another TV gets none of them
-  property var _waiting: []   // { args, target, speaker, made }: levels, mute and unmute
+  property int _turn: 0       // the next one's place in that order: two may come in one moment
+  property var _steps: []     // { up, at, turn }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
     var next = !muted
@@ -608,7 +609,7 @@ Item {
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     if (volumeAccepted || volumeProcess.running) {
-      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made }
+      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made, turn: _turn++ }
       _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
       return
     }

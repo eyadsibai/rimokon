@@ -78,7 +78,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	}()
 	go func() {
 		defer wg.Done()
-		cast = castNow(ctx)
+		if !withControls { // the windows and the phone page, which ask for the remote's controls, follow the caster by themselves
+			cast = castNow(ctx)
+		}
 	}()
 	wg.Wait()
 	answers := answersOf(tvStatus)
