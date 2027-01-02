@@ -215,9 +215,17 @@ test("scene names are checked against the installed CLI's commands and rechecked
 });
 
 test("a scene's name can have the letters of any script", async (t) => {
-  // (the third has its accents apart, as some Mac programs write them)
-  const names = ["فيلم_2", "Été", "E\u0301te\u0301", "映画"];
-  const others = ["-فيلم", "فيلم ليلي", "a.b", "\u202efilm", "\u0301a"];
+  // (the third has its accents apart, as some Mac programs write them, and the last
+  // a joiner inside a word, as Persian has it)
+  const names = ["فيلم_2", "Été", "E\u0301te\u0301", "映画", "فیلم\u200cها"];
+  const others = [
+    "-فيلم",
+    "فيلم ليلي",
+    "a.b",
+    "\u202efilm",
+    "\u0301a",
+    "\u200ca",
+  ];
   const fake = await fakeClient(t, {
     scenes: { out: [...names, ...others, ""].join("\n") },
   });

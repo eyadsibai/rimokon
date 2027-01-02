@@ -25,7 +25,8 @@ export class RimokonError extends Error {
 export class NotInstalled extends RimokonError {}
 
 const tvName = /^[a-z0-9_]+$/;
-const sceneName = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}_-]*$/u;
+// (with the joiners that Persian and Hindi have inside a word)
+const sceneName = /^[\p{L}\p{N}_][\p{L}\p{M}\p{N}\p{Join_Control}_-]*$/u;
 export const binDirectories = (home: string) => [
   join(home, ".local/bin"),
   "/opt/homebrew/bin",
