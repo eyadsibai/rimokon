@@ -114,17 +114,6 @@ func environmentKey(key string) bool {
 	return !slices.Contains([]string{"BEAM_BIN", "BEAM_IMPL", "BEAM_CAST_IMPL", "BEAM_CEC_VIVID", "BEAM_NO_CORE", "BEAM_WEB_NO_CORE", "BEAM_SCENES", "BEAM_SCENE_TV", "BEAM_SCENE_WORDS", "BEAM_SLEEP_FIRING", "BEAM_IN_SLEEP_TIMER", "BEAM_STARTED"}, key)
 }
 
-// Guest is youtube_account's word for no account.
-const Guest = "guest"
-
-// AccountWords is a youtube_account as a person is told it.
-func AccountWords(account string) string {
-	if account == Guest {
-		return `"Watch as guest"`
-	}
-	return "account " + account
-}
-
 // IsUsersVariable says whether an environment variable is one that people set, not one of a
 // process's own or the tests'.
 func IsUsersVariable(name string) bool { return environmentKey(name) }

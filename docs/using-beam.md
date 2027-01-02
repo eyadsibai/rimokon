@@ -827,7 +827,7 @@ Some LGs refuse with 403. In that case Rimokon can return to HDMI only if a remo
 
 Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to a running YouTube app, it can stop and reopen the app. If YouTube quits on its own just before that stop, Rimokon goes ahead and opens it again within the original time limit.
 
-If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing. It says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half. Rimokon can also [choose the account for you](#youtube-asks-whos-watching).
+If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing. It says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
 
 While a video waits, every open [phone page](#from-your-phone) says what for, and the arrows and OK there can choose the account. An AI app that uses [`rimokon mcp`](#any-mcp-app-rimokon-mcp) is told after about ten seconds, so that it can ask you to choose one. The video goes on waiting then. When you run a scene from the phone page or an AI app, and a video in it waits for an account, they say so too. `rimokon move` says what it waits for on the second TV.
 

@@ -75,7 +75,6 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 			}
 		}
 		_, video := drv.(device.YouTubePlayer)
-		_, account := drv.(device.AccountChooser)
 		_, message := drv.(device.Notifier)
 		_, alert := drv.(device.Alerter)
 		_, devMode := drv.(device.DevModer)
@@ -83,8 +82,7 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		_, seeks := drv.(device.Seeker)
 		commander, own := drv.(device.OwnCommander)
 		for what, is := range map[string][2]bool{
-			"YouTube": {about.YouTube, video}, "YouTubeAccounts": {about.YouTubeAccounts, account},
-			"Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
+			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
 			"DevMode": {about.DevMode, devMode}, "NetworkDebugging": {about.NetworkDebugging, debugged},
 			"Seeks": {about.Seeks, seeks}, "Commands": {len(about.Commands) > 0, own},
 		} {
@@ -104,6 +102,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		}
 		if (len(about.Players) > 0) != (about.SaysApp && !about.ControlOnly) {
 			t.Errorf("%s: SaysApp %t, and the apps that show a cast: %q", kind, about.SaysApp, about.Players)
+		}
+		if _, chooses := drv.(device.AccountChooser); about.YouTubeAccounts != chooses {
+			t.Errorf("%s: YouTubeAccounts %t, and its driver: %t", kind, about.YouTubeAccounts, chooses)
 		}
 		if len(about.HDMIApps) > 0 && !about.SaysApp {
 			t.Errorf("%s doesn't say which app is on, and those of its HDMI inputs are %q", kind, about.HDMIApps)
