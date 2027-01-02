@@ -377,8 +377,7 @@ func (q *request) guest() {
 			q.refusePage(why)
 			return
 		}
-		// Lax, not Strict: the link is opened from a chat or a mail, and a browser wouldn't send a
-		// Strict cookie on from there. It takes no part in what another site sends here: that's a POST
+		// Lax, not Strict: the link is opened from a chat or a mail (home)
 		c := http.Cookie{Name: guestCookie, Value: key, Path: "/guest", Expires: p.expires, HttpOnly: true, SameSite: http.SameSiteLaxMode}
 		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path, "Set-Cookie", c.String())
 		return
