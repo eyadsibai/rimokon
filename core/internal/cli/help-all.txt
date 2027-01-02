@@ -155,7 +155,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon speaker group [--json]  list the speakers that could play along; * marks those that do
                               (Sonos, HEOS)
   rimokon speaker join <speaker>  play what that one plays, along with it: rimokon -s kitchen speaker join den
-  rimokon speaker leave          play on its own again
+  rimokon speaker leave       play on its own again
   rimokon speaker power on|off   turn a Denon/Marantz IP Control receiver on or off
   rimokon speaker input <name>   select a receiver input (TV, CD, GAME, BD, DVD, ...)
 
