@@ -17,7 +17,8 @@ Process {
   // What it said last on stderr while it went on (a key the TV refused), for a while
   property string keyError: ""
   property string pipeErrors: ""   // all it said there, for when it ends
-  readonly property Timer keyErrorClear: Timer { interval: 5000; onTriggered: pipe.keyError = "" }
+  // Long enough to read it
+  readonly property Timer keyErrorClear: Timer { interval: Math.max(5000, 70 * pipe.keyError.length); onTriggered: pipe.keyError = "" }
   property string error: ""
 
   // The TV-specific Info command is available on i only if the pipe reports support.
