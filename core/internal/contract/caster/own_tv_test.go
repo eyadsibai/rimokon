@@ -22,15 +22,16 @@ func TestEachTVKeepsItsOwnAddress(t *testing.T) {
 	if contract.OneLoopback() {
 		t.Skip(contract.TwoSimulators)
 	}
-	for kind, start := range map[string]func() (contract.Simulator, error){
-		"lg": func() (contract.Simulator, error) {
+	for kind, start := range map[string]func(*testing.T) (contract.Simulator, error){
+		"lg": func(t *testing.T) (contract.Simulator, error) {
 			return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true})
 		},
-		"samsung": func() (contract.Simulator, error) {
+		"samsung": func(t *testing.T) (contract.Simulator, error) {
 			return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
 		},
 	} {
 		t.Run(kind, func(t *testing.T) {
+			atOnce(t)
 			f := bareFixture(t)
 			f.Home = f.With("BEAM_SELF=") // the service's own commands are real ones
 			t.Cleanup(f.end)
@@ -38,7 +39,7 @@ func TestEachTVKeepsItsOwnAddress(t *testing.T) {
 			hosts := map[string]string{}
 			var rows []tvConfig
 			for _, name := range []string{"living", "bed"} {
-				hosts[name] = contract.NewSim(t, start).Host()
+				hosts[name] = contract.NewSim(t, func() (contract.Simulator, error) { return start(t) }).Host()
 				rows = append(rows, tvConfig{name, kind, hosts[name]})
 			}
 			f.configure(rows...)
@@ -80,7 +81,7 @@ func TestEachTVKeepsItsOwnAddress(t *testing.T) {
 					runs("present", "stop")()
 					p.Wait()
 				},
-				"a message on bed": runs("-t", "bed", "message", "hello", "--for", "5s"),
+				"a message on bed": runs("-t", "bed", "message", "--for", "5s", "hello"),
 			}
 			if kind == "lg" {
 				cases["activities on both"] = func() {
@@ -117,6 +118,7 @@ func TestATVRemovedWhileItPairsLeavesTheOthersAlone(t *testing.T) {
 	} {
 		for _, command := range []string{"tv pair", "status"} {
 			t.Run(kind+" "+command, func(t *testing.T) {
+				atOnce(t)
 				h := contract.New(t)
 				sim := contract.NewSim(t, func() (contract.Simulator, error) { return start(t) })
 				den := "default = 'den'\n\n[tv.den]\nkind = '" + kind + "'\nhost = '127.0.0.9'\n"

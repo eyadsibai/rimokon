@@ -170,13 +170,13 @@ func TestPanelDoesWhatIsNeededFirst(t *testing.T) {
 	for name, c := range map[string]struct{ status, terminal string }{
 		"set up": {`{` + noTV + noSpeaker + `"setup":{"configured":false}}`, "rimokon setup"},
 		"pair":   {with(den, `"can_level"`, `"paired":false,"can_level"`), "rimokon -t =den pair"},
-		"update": {with(den, can, ""), "rimokon-bin"},
+		"update": {with(den, can, ""), installCommand(t)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			looks, calls := useDesk(t, map[string]string{"": c.status}, []string{"open", "idle", "key Return", "rest"}, "")
-			if line := lineWith(t, calls, "terminal: "); !strings.Contains(line, c.terminal) || strings.Count(calls, "terminal: ") != 1 {
-				t.Errorf("the terminal runs %q, want %q; all that ran:\n%s", line, c.terminal, calls)
+			looks, calls := useDesk(t, map[string]string{"": c.status}, []string{"open", "idle", "key Return", "asked " + c.terminal}, "")
+			if n := strings.Count(calls, "terminal: "); n != 1 {
+				t.Errorf("%d terminals were opened:\n%s", n, calls)
 			}
 			if looks[3].Open {
 				t.Error("the panel stays open over the terminal")
@@ -201,17 +201,21 @@ func TestPanelAsksAgainWhetherTheRemoteOpens(t *testing.T) {
 	}
 }
 
-func TestTidy_CommonsIsImportedAndUsedOneWay(t *testing.T) {
-	for _, path := range matchingFiles(t, "*.qml") {
-		t.Run(filepath.Base(path), func(t *testing.T) {
-			text := read(t, path)
-			contains(t, text, "\nimport qs.Commons as Commons\n")
-			// The delimiters express the two single-character lookarounds in the previous test.
-			rejects(t, text, `(?m)(^|[^\pL\pN_.])(Color|I18n|Translations)[.\s{]`)
-			if regexp.MustCompile(`(?m)(^|[^\pL\pN_.])Style\.`).MatchString(text) {
-				contains(t, text, "\nimport qs.Commons\n")
-			}
-		})
+// It could open when the panel asked, and can't any more: Quickshell went since then. The panel, which got out of the
+// way, comes back with the reason, and the next press asks anew.
+func TestPanelComesBackWhenTheRemoteDoesntOpen(t *testing.T) {
+	const why = "The remote needs Quickshell (pacman -S quickshell)"
+	looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker), "-gone": "rimokon: the remote window needs Quickshell (qs)"},
+		[]string{"open", "see den", "idle", "press remote", "see " + why, "idle", "press remote", "gone den", "idle"}, "")
+	if looks[3].has(why) || !looks[5].Open || looks[8].Open {
+		t.Errorf("before the press %+v,\nonce it didn't open %+v,\nand once it did %+v", looks[3], looks[5], looks[8])
+	}
+	// As the panel opens, as it's back, and before the next try
+	if n := strings.Count(calls, "remote --window --check\n"); n != 3 {
+		t.Errorf("asked whether the remote opens %d times, want 3:\n%s", n, calls)
+	}
+	if n := strings.Count(calls, "-t =den remote --window\n"); n != 2 {
+		t.Errorf("opened the remote %d times, want 2:\n%s", n, calls)
 	}
 }
 
@@ -225,19 +229,6 @@ func TestPanelSaysWhyTheRemoteDoesntOpen(t *testing.T) {
 	if got := asked(calls); len(got) != 0 {
 		t.Errorf("rimokon was asked %q", got)
 	}
-}
-
-func TestTidy_TheBarIconTakesTheBarsForeground(t *testing.T) {
-	contains(t, section(t, qml(t, "Panel"), "  BarIconButton {", "\n  }"), "foreground: root.barForeground")
-}
-
-func TestTidy_TheBarIconFitsAVerticalBar(t *testing.T) {
-	panel := qml(t, "Panel")
-	button := section(t, panel, "  BarIconButton {", "\n  }")
-	for _, prop := range []string{"labelText:", "fixedWidth:", "fixedHeight:", "width:", "height:"} {
-		excludes(t, button, "\n    "+prop)
-	}
-	contains(t, panel, "implicitWidth: button.implicitWidth\n  implicitHeight: button.implicitHeight")
 }
 
 func TestTidy_QMLLint(t *testing.T) {

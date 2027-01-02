@@ -212,8 +212,9 @@ want("a TV no longer set up: back to the default", root.selected, "");
 `))
 }
 
+// One way to call a TV: the bar's and the app's are the same function. That the windows and the panel
+// are headed with it is seen in them (TestTheWindowsSayWhatTheyreFor, and the widget's tests of its panel).
 func TestTVNamesShowTheSameEverywhere(t *testing.T) {
-	// One way to call a TV: the bar's and the app's are the same function
 	app := qmlBlock(t, readSource(t, "apps", "linux", "Service.qml"), "  function tvLabel(", "  ")
 	if bar := qmlBlock(t, barService(t), "  function tvLabel(", "  "); bar != app {
 		t.Errorf("the bar and the app call TVs differently:\n%s\n%s", bar, app)
@@ -224,15 +225,6 @@ want("none", root.tvLabel(""), "");
 root.selected = "den";
 want("the heading", root.targetLabel, "den");
 `))
-	// The windows are headed with it, not with a fixed room (the bar's panel: contract/plugin)
-	for _, c := range []struct{ file, snippet string }{
-		{"apps/linux/RemoteHeader.qml", "text: remote.speakerMode ? remote.svc.speakerLabel(remote.svc.pickedSpeaker) : remote.svc.targetLabel || "},
-		{"apps/linux/CastWindow.qml", "text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
-	} {
-		if !strings.Contains(readSource(t, strings.Split(c.file, "/")...), c.snippet) {
-			t.Errorf("%s isn't headed with the TV's name (%q)", c.file, c.snippet)
-		}
-	}
 }
 
 // A partial broadcast selection stays the same named rooms even if a saved

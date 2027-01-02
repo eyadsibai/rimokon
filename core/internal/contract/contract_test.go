@@ -419,6 +419,7 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		"discovery no longer off":                {config("A=1; unset A BEAM_NO_DISCOVERY\n"), false},
 		"discovery not exported":                 {config("export -n BEAM_NO_DISCOVERY\n"), false},
 		"another PATH, learned":                  {file("state/beam/learned", "export PATH=/usr/bin\n"), false},
+		"an address after a video's bytes":       {file("state/beam/learned", "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\nBEAM_SPEAKER_den=arc\n"), false},
 		"after a comment's \\":                   {config("#\\\nBEAM_SPEAKER_den=arc\n"), false},
 		"auto, which isn't a host":               {config("BEAM_TV_den=\"lg auto\"\n"), false},
 		"a device for an LG":                     {env("LGTV_HOST=/dev/cec0"), false},

@@ -157,8 +157,26 @@ func TestRunPassesExactlyItsPackagesToUncachedStrictGoTest(t *testing.T) {
 	}
 }
 
-// Native #640 run 50873060794 (three macOS contract shards). Use the
-// measured workload, including the extra job-specific steps, to catch
+// A package that has no weight yet counts as newPackageSeconds: that's fine for a few, until the Mac has run them.
+func TestMacPackagesAreMeasured(t *testing.T) {
+	var unmeasured []string
+	gone := maps.Clone(seconds)
+	for _, pkg := range darwinPackages(t) {
+		name := shortName(pkg)
+		if _, ok := seconds[name]; !ok {
+			unmeasured = append(unmeasured, name)
+		}
+		delete(gone, name)
+	}
+	if len(unmeasured) > 3 {
+		t.Errorf("%d packages have no weight: %q. Take their times from the logs of the Mac's contract jobs", len(unmeasured), unmeasured)
+	}
+	if len(gone) > 0 {
+		t.Errorf("these have a weight, and the Mac has no such package: %q", slices.Sorted(maps.Keys(gone)))
+	}
+}
+
+// Use the measured workload, including the extra job-specific steps, to catch
 // nominally balanced contract assignments that leave a real job much longer.
 func TestPlanBalancesMeasuredMacJobs(t *testing.T) {
 	packages := darwinPackages(t)
@@ -172,15 +190,7 @@ func TestPlanBalancesMeasuredMacJobs(t *testing.T) {
 	}
 	for i, shard := range shards {
 		for _, pkg := range shard {
-			name := strings.TrimPrefix(pkg, rootPackage+"/")
-			if pkg == rootPackage {
-				name = "."
-			}
-			elapsed, measured := seconds[name]
-			if !measured {
-				elapsed = newPackageSeconds
-			}
-			loads[i] += elapsed
+			loads[i] += weight(pkg)
 		}
 	}
 	if spread := slices.Max(loads[:]) - slices.Min(loads[:]); spread > 60 {
