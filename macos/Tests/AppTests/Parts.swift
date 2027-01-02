@@ -34,6 +34,9 @@ extension Shown {
     /// Whether a name, a text or a tip in the window has these words.
     func says(_ words: String) -> Bool { parts().contains { Shown.words(of: $0).contains { $0.contains(words) } } }
 
+    /// Whether one of them has just these words.
+    func has(_ words: String) -> Bool { parts().contains { Shown.words(of: $0).contains(words) } }
+
     private func button(called name: String) -> NSObject? {
         parts().first { Shown.ask($0, "accessibilityRole") as? String == "AXButton" && Shown.words(of: $0).contains(name) }
     }
