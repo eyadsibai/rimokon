@@ -178,7 +178,7 @@ func TestKeyCodes(t *testing.T) {
 func TestAddressAndPorts(t *testing.T) {
 	d := New(device.Config{Kind: "androidtv"}).(*Driver)
 	_, err := d.address()
-	says(t, err, device.ErrCantDo, "no TV set up yet. Run: rimokon setup")
+	says(t, err, device.ErrCantDo, device.NoAddress().Error())
 	if _, err := d.Connect(bg, device.PairIfNeeded); err == nil || !errors.Is(err, device.ErrCantDo) {
 		t.Errorf("connecting with no TV: %v", err)
 	}
@@ -571,10 +571,9 @@ func TestKeysAndInputs(t *testing.T) {
 			t.Errorf("input %s: %v", n, err)
 		}
 	}
-	for _, bad := range []string{"HDMI_0", "HDMI_5", "HDMI_x", "3", "HDMI_18446744073709551619"} {
+	for _, bad := range []string{"HDMI_0", "HDMI_5", "HDMI_x", "HDMI_02", "3", "HDMI_18446744073709551619"} {
 		says(t, s.SetInput(bg, device.Input{ID: bad}), device.ErrCantDo, "usage: rimokon tv input [1-4]")
 	}
-	says(t, s.SetInput(bg, device.Input{ID: "HDMI_02"}), device.ErrCantDo, "unknown key 'TV_INPUT_HDMI_02'")
 	time.Sleep(50 * time.Millisecond)
 	want := codes(t, "DPAD_UP", "MEDIA_FAST_FORWARD", "TV_INPUT", "TV_INPUT_HDMI_1", "TV_INPUT_HDMI_4")
 	if k := pressed(sim); !reflect.DeepEqual(k, want) {
@@ -631,7 +630,7 @@ func TestClose(t *testing.T) {
 	if got := took(s); got < closeAfter {
 		t.Errorf("after a key, closing took %v", got)
 	}
-	if said.String() != "androidtv: the TV reported an error (it refused remote_key_inject)\n" {
+	if said.String() != "rimokon: the TV reported an error (it refused remote_key_inject)\n" {
 		t.Errorf("said %q", said.String())
 	}
 	d.PromptTo(nil)
@@ -1287,8 +1286,8 @@ func TestATVWithoutAFeature(t *testing.T) {
 	d.PromptTo(&said)
 	const storage = " Try clearing the storage of the Android TV Remote Service system app. On the Android TV device, go to " +
 		"Settings > Apps > See all apps > Show system apps. Then, select Android TV Remote Service > Storage > Clear data/storage.\n"
-	const keys = "androidtv: the TV reported an error: Device doesn't support sending keys." + storage
-	const links = "androidtv: the TV reported an error: Device doesn't support sending app links." + storage
+	const keys = "rimokon: the TV reported an error: Device doesn't support sending keys." + storage
+	const links = "rimokon: the TV reported an error: Device doesn't support sending app links." + storage
 	all := remotev2.ClientFeatures
 	for features, want := range map[int]string{all: "", all &^ remotev2.FeatureKey: keys, all &^ remotev2.FeatureAppLink: links,
 		all &^ remotev2.FeatureKey &^ remotev2.FeatureAppLink: keys + links} {

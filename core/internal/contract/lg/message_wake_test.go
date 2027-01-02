@@ -83,7 +83,7 @@ func TestAMessageWithWakeToATVThatsOn(t *testing.T) {
 	if s := h.shown(); !slices.Equal(s, []string{"hello", "--wake", "--wake"}) {
 		t.Errorf("shown: %q", s)
 	}
-	h.Beam("notify", "--wake").Want(1, "", notifyUsage)
+	h.Beam("notify", "--wake").Want(2, "", notifyUsage)
 	h.Beam("alert", "--wake").WantMatch(1, "", "beam: alert text must be one non-blank line .*\n")
 	h.Beam("alert", "hello", "--wake").WantMatch(1, "", "beam: usage: rimokon alert .*\n") // as --stdin there
 	h.wantNoWake()
@@ -101,7 +101,7 @@ func (h *home) wantNoWake() {
 func TestAMessageWithWakeThatCantBeShown(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	const noMAC = "lgtv: the living TV is off or can't be reached, so the message wasn't shown. It can't be turned on: " +
+	const noMAC = "beam: the living TV is off or can't be reached, so the message wasn't shown. It can't be turned on: " +
 		"no MAC address saved yet; run any rimokon command once while the TV is on\n"
 	for _, cmd := range []string{"notify", "alert"} {
 		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(3, "", noMAC)

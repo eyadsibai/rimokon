@@ -336,7 +336,7 @@ func TestGoOnly_TheLogSaysWhyWithoutALibrarysName(t *testing.T) {
 	l := newLibraries(t)
 	l.write(l.configPath(), "[library.kids_films]\nkind = 'plex'\nurl = 'http://127.0.0.1:1'\n")
 	l.beam(l.h, "recent").WantMatch(1, "", `.*no token for the library kids_films.*\n`)
-	l.beam(l.h, "recent", "--library", "x").Want(1, "", "beam: no library called 'x' (known: kids_films)\n")
+	l.beam(l.h, "recent", "--library", "x").Want(2, "", "beam: no library called 'x' (known: kids_films)\n")
 	l.putOnly("px")
 	l.px.say("/library/sections", reply{status: 500})
 	l.beam(l.h, "recent").Want(1, "", "beam: px: "+l.px.URL+" answered HTTP 500\n")

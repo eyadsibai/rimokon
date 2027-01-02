@@ -624,18 +624,18 @@ func TestAnAppTheRemoteCantOpen(t *testing.T) {
 		"opened Moonlight; on the TV, pick this computer, then Desktop\n": {"01234567", "1"}} {
 		d.dbg = nil
 		var got bytes.Buffer
-		if err := d.ToolCommand(bg, "moonlight", args, &got); err != nil || got.String() != out {
+		if err := d.OwnCommand(bg, "moonlight", args, &got); err != nil || got.String() != out {
 			t.Errorf("moonlight %v: %q %v", args, got.String(), err)
 		}
 	}
 	// one that adb says is installed opens there too, with no host to go to
 	a.set(map[string][]adbSays{"devices": {{Out: serial + "\tdevice\n"}}, "-s " + serial + " shell pm path com.limelight": {{Out: "package:x"}}})
 	var got bytes.Buffer
-	if err := d.ToolCommand(bg, "moonlight", nil, &got); err != nil || got.String() != "opened Moonlight\n" || len(a.calls()) != 2 {
+	if err := d.OwnCommand(bg, "moonlight", nil, &got); err != nil || got.String() != "opened Moonlight\n" || len(a.calls()) != 2 {
 		t.Errorf("moonlight, installed: %q %v %v", got.String(), err, a.calls())
 	}
 	set(t, sim, map[string]any{"refuse_link": 1})
-	if err := d.ToolCommand(bg, "moonlight", nil, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "the TV couldn't open Moonlight") {
+	if err := d.OwnCommand(bg, "moonlight", nil, io.Discard); err == nil || !strings.HasPrefix(err.Error(), "the TV couldn't open Moonlight") {
 		t.Errorf("refused: %v", err)
 	}
 }
@@ -729,7 +729,7 @@ func TestMoonlight(t *testing.T) {
 	a := withAdb(t, also(map[string][]adbSays{"pm path com.limelight": {{Out: "package:/x\n"}}}))
 	run := func(args ...string) (string, error) {
 		var out bytes.Buffer
-		err := adbDriver(nil).ToolCommand(bg, "moonlight", args, &out)
+		err := adbDriver(nil).OwnCommand(bg, "moonlight", args, &out)
 		return out.String(), err
 	}
 	if out, err := run("01234567-ab", "5"); err != nil || out != "opened Moonlight into the stream\n" {
@@ -742,10 +742,10 @@ func TestMoonlight(t *testing.T) {
 	}
 	a.set(connected)
 	says(t, second(run()), device.ErrCantDo, "Moonlight isn't installed on the TV; install it from Google Play (Moonlight Game Streaming)")
-	if _, ok := any(adbDriver(nil)).(device.ToolCommander); !ok {
-		t.Error("not a ToolCommander")
+	if _, ok := any(adbDriver(nil)).(device.OwnCommander); !ok {
+		t.Error("not a OwnCommander")
 	}
-	says(t, adbDriver(nil).ToolCommand(bg, "dance", nil, io.Discard), device.ErrUnsupported, "can't dance")
+	says(t, adbDriver(nil).OwnCommand(bg, "dance", nil, io.Discard), device.ErrUnsupported, "can't dance")
 }
 
 // ---------- beam tv adb ----------
@@ -761,7 +761,7 @@ func TestAdbCommand(t *testing.T) {
 		t.Helper()
 		adbStdin = strings.NewReader(answers)
 		var out bytes.Buffer
-		err := adbDriver(fields).ToolCommand(bg, "adb", args, &out)
+		err := adbDriver(fields).OwnCommand(bg, "adb", args, &out)
 		return out.String(), err
 	}
 	off := map[string]string{"adb": ""}
@@ -831,7 +831,7 @@ func TestAdbCommand(t *testing.T) {
 	allowWait = time.Minute
 	waiting, stop := context.WithCancel(bg)
 	time.AfterFunc(200*time.Millisecond, stop)
-	if err := adbDriver(off).ToolCommand(waiting, "adb", []string{"connect"}, io.Discard); !errors.Is(err, context.Canceled) {
+	if err := adbDriver(off).OwnCommand(waiting, "adb", []string{"connect"}, io.Discard); !errors.Is(err, context.Canceled) {
 		t.Errorf("stopped waiting: %v", err)
 	}
 
@@ -858,7 +858,7 @@ func TestAdbCommand(t *testing.T) {
 		t.Errorf("help: %v", err)
 	}
 	none := New(device.Config{Kind: "androidtv"}).(*Driver)
-	says(t, none.ToolCommand(bg, "adb", []string{"connect"}, io.Discard), device.ErrCantDo, "no Android TV set up yet. Run: rimokon setup")
+	says(t, none.OwnCommand(bg, "adb", []string{"connect"}, io.Discard), device.ErrCantDo, "no Android TV set up yet. Run: rimokon setup")
 	t.Setenv("PATH", t.TempDir())
 	says(t, second(run("", off, "connect")), device.ErrCantDo, adbInstallHint())
 	if out, err := run("", nil); out != "adb:      not installed: "+adbComesWith()+"\nset up:   yes, 127.0.0.9:5555\n" || !errors.Is(err, device.ErrSaid) {
@@ -876,7 +876,7 @@ func TestAdbWithAReadOnlyConfig(t *testing.T) {
 	os.Chmod(config.ConfigFile(), 0o400)
 	os.Chmod(config.ConfigDir(), 0o500)
 	t.Cleanup(func() { os.Chmod(config.ConfigDir(), 0o700) })
-	err := adbDriver(nil).ToolCommand(bg, "adb", []string{"off"}, io.Discard)
+	err := adbDriver(nil).OwnCommand(bg, "adb", []string{"off"}, io.Discard)
 	says(t, err, device.ErrCantDo, "your config ("+config.ConfigFile()+") is read-only (e.g. managed by home-manager) and sets adb = true on [tv.den]; edit it there")
 }
 
@@ -899,12 +899,12 @@ func TestAdbFailingPartway(t *testing.T) {
 		"closing":                    {two, func() error { return second(pages().CloseApp(bg, []string{"tool"})) }},
 		"listing":                    {two, func() error { _, _, err := pages().ListApps(bg, true); return err }},
 		"typing":                     {two, func() error { return tv.inputText(bg, "a%sb") }},
-		"Moonlight":                  {two, func() error { return pages().ToolCommand(bg, "moonlight", []string{"01234567", "1"}, io.Discard) }},
+		"Moonlight":                  {two, func() error { return pages().OwnCommand(bg, "moonlight", []string{"01234567", "1"}, io.Discard) }},
 		"playing":                    {two, func() error { return second(pages().Playing(bg)) }},
 		"seeking":                    {two, func() error { return second(pages().Seek(bg, 50*time.Second, true)) }},
 		"a media key":                {map[string][]adbSays{"*": {{Out: "No shell command implementation."}}}, func() error { return tv.mediaKey(bg, "rewind") }},
-		"the status":                 {two, func() error { return pages().ToolCommand(bg, "adb", nil, io.Discard) }},
-		"setting up":                 {two, func() error { return pages().ToolCommand(bg, "adb", []string{"connect"}, io.Discard) }},
+		"the status":                 {two, func() error { return pages().OwnCommand(bg, "adb", nil, io.Discard) }},
+		"setting up":                 {two, func() error { return pages().OwnCommand(bg, "adb", []string{"connect"}, io.Discard) }},
 		"a picture": {map[string][]adbSays{"devices": connected["devices"], "-s " + tvSerial + " exec-out screencap -p": {{Out: string(pngMagic) + "x"}}},
 			func() error { return picture(pages()) }},
 		"peek's check": {two, func() error { return pages().CheckPeek(bg) }},
@@ -1011,17 +1011,17 @@ func TestAdbCommandMistakes(t *testing.T) {
 	} {
 		a.set(pairs)
 		adbStdin = strings.NewReader(c.answers)
-		says(t, adbDriver(nil).ToolCommand(bg, "adb", strings.Fields(c.args), io.Discard), c.kind, c.want)
+		says(t, adbDriver(nil).OwnCommand(bg, "adb", strings.Fields(c.args), io.Discard), c.kind, c.want)
 		if n := len(a.calls()); n != c.calls {
 			t.Errorf("%s: adb ran %d times: %v", c.args, n, a.calls())
 		}
 	}
 	terminal = false
 	a.set(pairs)
-	says(t, adbDriver(nil).ToolCommand(bg, "adb", []string{"pair", "37099", "123456"}, io.Discard), device.ErrCantDo,
+	says(t, adbDriver(nil).OwnCommand(bg, "adb", []string{"pair", "37099", "123456"}, io.Discard), device.ErrCantDo,
 		`now connect with the port under "IP address & Port": rimokon -t den tv adb connect <port>`)
 	a.set(map[string][]adbSays{"*": {{Out: "Failed: Wrong password"}}})
-	says(t, adbDriver(nil).ToolCommand(bg, "adb", []string{"pair", "37099", "123456"}, io.Discard), device.ErrCantDo,
+	says(t, adbDriver(nil).OwnCommand(bg, "adb", []string{"pair", "37099", "123456"}, io.Discard), device.ErrCantDo,
 		"pairing didn't work: Failed: Wrong password (the code changes each time the TV shows it)")
 
 	// stopped at a question
@@ -1029,13 +1029,13 @@ func TestAdbCommandMistakes(t *testing.T) {
 	stopped, cancel := context.WithCancel(bg)
 	cancel()
 	adbStdin = strings.NewReader("y\n")
-	if err := adbDriver(nil).ToolCommand(stopped, "adb", []string{"setup"}, io.Discard); !errors.Is(err, context.Canceled) {
+	if err := adbDriver(nil).OwnCommand(stopped, "adb", []string{"setup"}, io.Discard); !errors.Is(err, context.Canceled) {
 		t.Errorf("stopped: %v", err)
 	}
 
 	// an address from ANDROIDTV_HOST isn't the configured TV
 	t.Setenv("ANDROIDTV_HOST", "127.0.0.8")
-	says(t, adbDriver(nil).ToolCommand(bg, "adb", []string{"connect"}, io.Discard), device.ErrCantDo,
+	says(t, adbDriver(nil).OwnCommand(bg, "adb", []string{"connect"}, io.Discard), device.ErrCantDo,
 		"network debugging is set up for the configured TV; pick it with rimokon -t <name>, not ANDROIDTV_HOST")
 	t.Setenv("ANDROIDTV_HOST", "")
 
@@ -1049,7 +1049,7 @@ func TestAdbCommandMistakes(t *testing.T) {
 		scratchConfig(t, "default = \"den\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"127.0.0.9\"\n")
 		a.set(found)
 		adbStdin = strings.NewReader(answers)
-		if err := adbDriver(nil).ToolCommand(bg, "adb", strings.Fields(args), io.Discard); err != nil || !(strings.Contains(configText(t), "adb = true") && strings.Contains(configText(t), "adbport = 41111")) {
+		if err := adbDriver(nil).OwnCommand(bg, "adb", strings.Fields(args), io.Discard); err != nil || !(strings.Contains(configText(t), "adb = true") && strings.Contains(configText(t), "adbport = 41111")) {
 			t.Errorf("%s: %v, saved %s", args, err, configText(t))
 		}
 	}
@@ -1058,7 +1058,7 @@ func TestAdbCommandMistakes(t *testing.T) {
 	scratchConfig(t, "default = \"den\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"127.0.0.9\"\ntv.den.adb = true\ntv.den.adbport = 40000\n")
 	a.set(found)
 	var out bytes.Buffer
-	if err := adbDriver(map[string]string{"adbport": "40000"}).ToolCommand(bg, "adb", nil, &out); err != nil || !strings.HasSuffix(out.String(), "answers (now on port 41111)\n") {
+	if err := adbDriver(map[string]string{"adbport": "40000"}).OwnCommand(bg, "adb", nil, &out); err != nil || !strings.HasSuffix(out.String(), "answers (now on port 41111)\n") {
 		t.Errorf("status: %q %v", out.String(), err)
 	}
 }
@@ -1199,7 +1199,7 @@ func TestAdbCommandAsPeopleTypeIt(t *testing.T) {
 	run := func(answers string, args ...string) (string, error) {
 		adbStdin = strings.NewReader(answers)
 		var out bytes.Buffer
-		err := adbDriver(map[string]string{"adb": ""}).ToolCommand(bg, "adb", args, &out)
+		err := adbDriver(map[string]string{"adb": ""}).OwnCommand(bg, "adb", args, &out)
 		return out.String(), err
 	}
 	for _, ask := range []string{"-h", "--help", "help"} {

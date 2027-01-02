@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
 
@@ -87,12 +88,12 @@ func changeShow(name string, s *shows.Title) error {
 		}
 		if s == nil {
 			if !d.Has(key) {
-				return errors.New("no such saved show; see rimokon shows")
+				return exitcode.Wrong("no such saved show; see rimokon shows")
 			}
 			f.unset(key)
 		} else {
 			if d.Has(key) {
-				return errors.New("a show already has that name; choose another or remove it first")
+				return exitcode.Wrong("a show already has that name; choose another or remove it first")
 			}
 			record := NewDict()
 			record.Set("service", s.Service)

@@ -22,14 +22,16 @@ import (
 const hurry = 30
 
 // What a cast does when the TV refuses Play, holds it, loses it, or takes it and plays nothing: it's
-// loaded and played once, and is given up after its minute with what the TV did (#770). An LG that
-// answers an error 30 s after Play, or loads for 40 s, plays, and isn't given up.
+// loaded and played once, and is given up after its minute with what the TV did (#770); or within
+// seconds if it answered an error and says that it's stopped. An LG that answers an error 30 s after
+// Play, or loads for 40 s, plays, and isn't given up.
 func TestACastWhosePlayGoesWrong(t *testing.T) {
 	const never = time.Hour
 	for _, c := range []struct {
 		name  string
 		load  lg.Load // in the caster's time
 		fault string
+		soon  bool   // it's given up at once
 		why   string // "" for one that plays
 	}{
 		{name: "held for 30 s, then an error, and it plays", load: lg.Load{Held: 30 * time.Second, Unknown: 15 * time.Second}},
@@ -42,7 +44,7 @@ func TestACastWhosePlayGoesWrong(t *testing.T) {
 			why: "The TV fetched the start of the video but didn't play it"},
 		{name: "stopped by itself a moment later", load: lg.Load{Unknown: never}, fault: lg.PlayStops,
 			why: "The TV fetched the start of the video but didn't play it"},
-		{name: "refused", fault: lg.PlayRefused,
+		{name: "refused", fault: lg.PlayRefused, soon: true,
 			why: "The TV didn't start playing: it answered Play with HTTP 500, UPnP error 701. If it never fetched the video, run: rimokon firewall"},
 		{name: "lost", fault: lg.PlayLost,
 			why: "The TV didn't start playing, and never answered Play. If it never fetched the video, run: rimokon firewall"},
@@ -92,7 +94,11 @@ func TestACastWhosePlayGoesWrong(t *testing.T) {
 				if want := map[bool]string{true: "playing", false: "error"}[c.why == ""]; state != want || message != c.why {
 					t.Errorf("it's %s (%s), not %s (%s)", state, message, want, c.why)
 				}
-				if took := k.now().Sub(k.clock); c.why != "" && (took < startWait || took > 2*startWait) {
+				least, most := startWait, 2*startWait
+				if c.soon {
+					least, most = refusedFor, 4*refusedFor
+				}
+				if took := k.now().Sub(k.clock); c.why != "" && (took < least || took > most) {
 					t.Errorf("it was given up after %s", took)
 				}
 				sent := slices.DeleteFunc(sim.State().DLNA.Actions, func(a string) bool { return a != "SetAVTransportURI" && a != "Play" })
