@@ -473,7 +473,7 @@ If LibreOffice shows your slides with other fonts than you're used to, save them
 
 Each page is made into a silent video, and only the chosen TV can fetch it. The video plays for an hour, as many TVs put a screen saver over a paused one, and a page that's on for longer is loaded again. The copies are removed at the end, your video queue and saved positions stay as they are, and you choose the TV's app or input again yourself.
 
-This has been tried with simulated DLNA and Google Cast devices only. How a real TV shows the pages, and how long it holds one, still has to be checked.
+On a real LG (an OLED C1), photos and PDF pages came out upright, whole and in their right colours. The first page took 7 to 10 seconds, the next ones 3 to 5, and going back to one 6 to 9. Other TVs and Google Cast devices have only been simulated, and no real TV has held one page for long yet.
 
 ### One video on several TVs
 
