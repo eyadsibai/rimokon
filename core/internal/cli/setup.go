@@ -246,7 +246,7 @@ func (b *beam) summary(names, asked []string) error {
 	fmt.Fprintln(b.stdout)
 	switch {
 	case len(names) > 1:
-		fmt.Fprintf(b.stdout, "done. Commands go to %s; pick another with: rimokon -t <name> ..., or: rimokon use <name>\n", names[0])
+		fmt.Fprintf(b.stdout, "done. Commands go to %s; pick another with: rimokon -t <name> ..., or: rimokon use <name>\n", s.Value("BEAM_TV"))
 	case len(asked) == 0:
 		fmt.Fprintln(b.stdout, "done. No TV is set up yet to send its volume to a speaker: turn it on, then rimokon setup again")
 	default:
