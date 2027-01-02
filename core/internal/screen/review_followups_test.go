@@ -12,6 +12,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const testTVSink = "sink-sunshine-stereo"
@@ -196,7 +198,7 @@ func TestOffDoesNotCloseWithoutRestoreNote(t *testing.T) {
 	if err := os.Remove(s.closedFile()); err != nil {
 		t.Fatal(err)
 	}
-	if code := again(s).Run(ctx, []string{"off"}); code != 0 || w.app != "netflix" || exists(s.appFile()) || exists(s.closedFile()) {
+	if code := again(s).Run(ctx, []string{"off"}); code != 0 || w.app != "netflix" || textfmt.Exists(s.appFile()) || textfmt.Exists(s.closedFile()) {
 		t.Errorf("off after marker repair: exit %d, app %q, output %q", code, w.app, out)
 	}
 }
@@ -207,7 +209,7 @@ func TestAudioPreferenceWriteFailureLeavesNoSinkNote(t *testing.T) {
 	if err := os.Mkdir(s.audioFile(), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if code := s.Run(context.Background(), []string{"audio", "tv"}); code != 1 || exists(s.sinkFile()) || w.def != "speakers" {
+	if code := s.Run(context.Background(), []string{"audio", "tv"}); code != 1 || textfmt.Exists(s.sinkFile()) || w.def != "speakers" {
 		t.Errorf("failed audio preference: exit %d, sink note %q, default %q, output %q", code, noted(s.sinkFile()), w.def, out)
 	}
 }
@@ -276,7 +278,7 @@ func TestAudioTVSignalBeforeRoutingPreservesNotes(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	s.Sound = cancelledSinkLookup{s.Sound, cancel}
-	if code := s.Run(ctx, []string{"audio", "tv"}); code != 1 || noted(s.audioFile()) != "local" || exists(s.sinkFile()) {
+	if code := s.Run(ctx, []string{"audio", "tv"}); code != 1 || noted(s.audioFile()) != "local" || textfmt.Exists(s.sinkFile()) {
 		t.Errorf("cancelled sink lookup: exit %d, preference %q, sink note %q, output %q", code, noted(s.audioFile()), noted(s.sinkFile()), out)
 	}
 }

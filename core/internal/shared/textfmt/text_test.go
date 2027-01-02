@@ -87,3 +87,9 @@ func TestPrintableLinesKeepsLinesAndSpaces(t *testing.T) {
 		t.Errorf("%q, want %q", got, want)
 	}
 }
+
+func TestASCIILowerPreservesOtherBytes(t *testing.T) {
+	if got := ASCIILower("AİΣZ\xff"); got != "aİΣz\xff" {
+		t.Fatalf("got %q", got)
+	}
+}

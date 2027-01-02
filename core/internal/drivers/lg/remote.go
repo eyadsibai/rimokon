@@ -180,52 +180,9 @@ func (r *remote) keys(ctx context.Context, read term.Read) (quit bool, err error
 		if k == "\x03" || k == "\x04" {
 			return true, nil
 		}
-		var err error
-		switch {
-		case r.mouse:
-			switch k {
-			case "\x1b[5~":
-				err = button(func() error { return scroll(r.sock, -3) })
-			case "\x1b[6~":
-				err = button(func() error { return scroll(r.sock, 3) })
-			case "\r", "\n", " ":
-				err = button(func() error { return click(r.sock) })
-			case "\x7f", "\x08":
-				err = button(func() error { return press(r.sock, "BACK") })
-			case "\x1b", "c":
-				r.mouse = false
-				r.modeLine()
-			case "h":
-				err = button(func() error { return press(r.sock, "HOME") })
-			}
-		case k == "\t":
-			r.typing = !r.typing
-			r.modeLine()
-		case r.typing:
-			switch k {
-			case "\x1b":
-				r.typing = false
-				r.modeLine()
-			case "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D":
-				err = button(func() error { return press(r.sock, remoteKeys[k]) })
-			case "\r", "\n":
-				err = r.typed(ctx, "ssap://com.webos.service.ime/sendEnterKey", nil)
-			case "\x7f", "\x08":
-				err = r.typed(ctx, "ssap://com.webos.service.ime/deleteCharacters", map[string]any{"count": 1})
-			}
-		case k == "q":
-			return true, nil
-		case k == "c":
-			r.mouse = true
-			r.modeLine()
-			err = move(r.sock, 0, 0) // wakes the pointer so it shows up
-		case remoteKeys[k] != "":
-			audio := &session{tv: r.tv}
-			err = pressed(func(ctx context.Context) error {
-				return audio.policyKey(ctx, remoteKeys[k], nil, func() error {
-					return r.button(ctx, func() error { return press(r.sock, remoteKeys[k]) })
-				})
-			})
+		quit, err = r.key(ctx, k, pressed, button)
+		if quit {
+			return true, err
 		}
 		if errors.Is(err, keypress.ErrLate) {
 			continue // said already
@@ -246,6 +203,57 @@ func (r *remote) keys(ctx context.Context, read term.Read) (quit bool, err error
 		}
 	}
 	return false, flush()
+}
+
+func (r *remote) key(ctx context.Context, k string, pressed func(func(context.Context) error) error, button func(func() error) error) (bool, error) {
+	var err error
+	switch {
+	case r.mouse:
+		switch k {
+		case "\x1b[5~":
+			err = button(func() error { return scroll(r.sock, -3) })
+		case "\x1b[6~":
+			err = button(func() error { return scroll(r.sock, 3) })
+		case "\r", "\n", " ":
+			err = button(func() error { return click(r.sock) })
+		case "\x7f", "\x08":
+			err = button(func() error { return press(r.sock, "BACK") })
+		case "\x1b", "c":
+			r.mouse = false
+			r.modeLine()
+		case "h":
+			err = button(func() error { return press(r.sock, "HOME") })
+		}
+	case k == "\t":
+		r.typing = !r.typing
+		r.modeLine()
+	case r.typing:
+		switch k {
+		case "\x1b":
+			r.typing = false
+			r.modeLine()
+		case "\x1b[A", "\x1b[B", "\x1b[C", "\x1b[D":
+			err = button(func() error { return press(r.sock, remoteKeys[k]) })
+		case "\r", "\n":
+			err = r.typed(ctx, "ssap://com.webos.service.ime/sendEnterKey", nil)
+		case "\x7f", "\x08":
+			err = r.typed(ctx, "ssap://com.webos.service.ime/deleteCharacters", map[string]any{"count": 1})
+		}
+	case k == "q":
+		return true, nil
+	case k == "c":
+		r.mouse = true
+		r.modeLine()
+		err = move(r.sock, 0, 0) // wakes the pointer so it shows up
+	case remoteKeys[k] != "":
+		audio := &session{tv: r.tv}
+		err = pressed(func(ctx context.Context) error {
+			return audio.policyKey(ctx, remoteKeys[k], nil, func() error {
+				return r.button(ctx, func() error { return press(r.sock, remoteKeys[k]) })
+			})
+		})
+	}
+	return false, err
 }
 
 // gone is the error for a connection to the TV that has ended: "lost the connection to

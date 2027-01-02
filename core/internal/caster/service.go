@@ -408,23 +408,7 @@ func (s *Service) loop() {
 			}
 			s.publish()
 			if a.reply != nil {
-				r := py.NewObject()
-				if err != nil {
-					message := err.Error()
-					if a.what == resumeForAdd || a.what == addAfterResume {
-						// The daemon may have noted secrets this client hasn't seen.
-						message = rimokonlog.HideSecrets(message)
-					}
-					r.Set("error", message)
-				} else {
-					r.Set("ok", true)
-				}
-				if p, ok := s.player.(interface{ Note() string }); ok {
-					if note := p.Note(); note != "" {
-						r.Set("note", note)
-					}
-				}
-				a.reply <- r
+				a.reply <- s.actionReply(a.what, err)
 			}
 			idleSince = time.Now()
 			continue
@@ -483,6 +467,26 @@ func (s *Service) loop() {
 		s.end()
 		return
 	}
+}
+
+func (s *Service) actionReply(what string, err error) *py.Object {
+	r := py.NewObject()
+	if err != nil {
+		message := err.Error()
+		if what == resumeForAdd || what == addAfterResume {
+			// The daemon may have noted secrets this client hasn't seen.
+			message = rimokonlog.HideSecrets(message)
+		}
+		r.Set("error", message)
+	} else {
+		r.Set("ok", true)
+	}
+	if p, ok := s.player.(interface{ Note() string }); ok {
+		if note := p.Note(); note != "" {
+			r.Set("note", note)
+		}
+	}
+	return r
 }
 
 func (s *Service) end() {

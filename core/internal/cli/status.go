@@ -30,6 +30,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // statusJSON is beam status --json, for the bar, the Mac app and the web remote: the TV,
@@ -113,7 +114,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		Set("id", c.tv).Set("backend", or(c.kind, config.DefaultKind)).Set("reachable", reachable).
 		Set("power", power).Set("app", app).Set("name", oneLine(answers.name)).
 		Set("app_name", appName).Set("app_builtin", appBuiltin).
-		Set("on", reachable && powerOn(power)).Set("screen_off", reachable && asciiLower(power) == "screen off").
+		Set("on", reachable && powerOn(power)).Set("screen_off", reachable && textfmt.ASCIILower(power) == "screen off").
 		Set("volume", level).Set("muted", muted).
 		Set("sleep_at", sleepOf(c.tv, "sleep_at")).Set("sleep_in", sleepOf(c.tv, "sleep_in")).
 		Set("playing", playing)
@@ -310,19 +311,8 @@ var offWords = lazy.Pattern(`standby|suspend|off$`)
 // TV in Screen Off is on, playing sound with the panel dark (#131). off$ is for "Power
 // Off"; with Quick Start+ an off LG TV says "Active Standby" (#91, and the simulator).
 func powerOn(power string) bool {
-	p := asciiLower(power)
+	p := textfmt.ASCIILower(power)
 	return p == "screen off" || !offWords.MatchString(p)
-}
-
-// asciiLower is jq's ascii_downcase.
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 32
-		}
-	}
-	return string(b)
 }
 
 // valueOrNull is a field of a TV or speaker as jq reads it from tvcommon's JSON: null

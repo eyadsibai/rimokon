@@ -9,6 +9,8 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func write(t *testing.T, path, text string) {
@@ -161,7 +163,7 @@ func TestAFileThatCantBeMovedIntoPlace(t *testing.T) {
 			t.Errorf("%v; left %q and %q", err, read(t, ConfigFile()), read(t, LearnedFile()))
 		}
 		rename = os.Rename
-		if _, err := ForgetTV("a"); err != nil || strings.Contains(read(t, ConfigFile()), "[tv.a]") || strings.Contains(read(t, LearnedFile()), "BEAM_TV_a=") || exists(key) {
+		if _, err := ForgetTV("a"); err != nil || strings.Contains(read(t, ConfigFile()), "[tv.a]") || strings.Contains(read(t, LearnedFile()), "BEAM_TV_a=") || textfmt.Exists(key) {
 			t.Errorf("again: %v; left %q and %q", err, read(t, ConfigFile()), read(t, LearnedFile()))
 		}
 	}

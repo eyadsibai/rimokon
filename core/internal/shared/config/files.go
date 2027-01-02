@@ -135,8 +135,6 @@ func resolve(p string) string {
 // writable is os.access(path, W_OK).
 func writable(path string) bool { return syscall.Access(path, 2) == nil }
 
-func exists(path string) bool { _, err := os.Stat(path); return err == nil }
-
 func isLink(path string) bool {
 	st, err := os.Lstat(path)
 	return err == nil && st.Mode()&os.ModeSymlink != 0
