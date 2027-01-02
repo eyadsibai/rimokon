@@ -287,6 +287,7 @@ async function api(action, body = {}, limit = 0) {
   const asked = Date.now(), stop = new AbortController(), timer = limit && setTimeout(() => stop.abort(), limit);
   try {
     r = await fetch("/api/" + action, { method: "POST", credentials: "same-origin", signal: stop.signal,
+      keepalive: action === "release", // it goes, even as the page is closed
       headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     heardAt(asked, Date.now(), Number(r.headers.get("X-Rimokon-Now")));
     j = await r.json().catch((e) => { if (stop.signal.aborted) throw e; return { ok: false, error: "bad answer" }; });
@@ -374,6 +375,61 @@ function forgetPresses() {
   }
 }
 // ---- end of presses ----
+// ---- holds: a finger that stays on a key (hold.go) ----
+// The TV gets the key pressed once and let go once, where it can be told that, and repeats it by itself. On any
+// other TV the server presses it once, and then an arrow goes again and again, each press after the answer to the last.
+const STAYS = 400, AGAIN = 150, STILL = 1000, LONGEST = 30000;
+let finger = null;  // the one on a key: { button, key, pointer, id, timer, stays, held }
+let stayed = false; // the click that comes as it leaves isn't a tap
+const later = (ms) => new Promise((done) => setTimeout(done, ms));
+async function stay(f) {
+  f.stays = true;
+  f.timer = setTimeout(leave, LONGEST);
+  f.held = demo ? false : undefined; // the demo has single presses only
+  let next = later(AGAIN), j = await inTurn("keys", demo ? "key" : "hold", { key: f.key, id: f.id });
+  f.held ??= j?.data.held;
+  if (f.held) {
+    // Each second it says that the finger is still there: from a phone that's gone nothing comes, and the key is let go
+    do await later(STILL); while (finger === f && (await api("holding", { id: f.id }))?.data.held);
+    return;
+  }
+  if (changesScreen(f.key)) refreshControls();
+  while (j && ["up", "down", "left", "right"].includes(f.key) && (await next, finger === f)) {
+    next = later(AGAIN);
+    j = await press(f.key);
+  }
+}
+function leave() {
+  const f = finger;
+  if (!f) return;
+  finger = null;
+  clearTimeout(f.timer);
+  stayed = !!f.stays;
+  if (!f.stays || f.held === false) return;
+  const left = api("release", { id: f.id }); // (a hold that's still on its way ends as it begins)
+  if (changesScreen(f.key)) left.then(refreshControls);
+}
+const leaves = (e) => { if (finger?.pointer === e.pointerId) leave(); };
+document.addEventListener("pointerdown", (e) => {
+  leave();
+  stayed = false;
+  const button = e.button ? null : e.target.closest("[data-key]");
+  if (!button) return;
+  const f = finger = { button, key: button.dataset.key, pointer: e.pointerId,
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2) };
+  f.timer = setTimeout(() => stay(f), STAYS);
+});
+document.addEventListener("pointermove", (e) => {
+  if (finger && !finger.button.contains(document.elementFromPoint(e.clientX, e.clientY))) leaves(e);
+});
+for (const end of ["pointerup", "pointercancel"]) document.addEventListener(end, leaves);
+for (const end of ["blur", "pagehide"]) window.addEventListener(end, leave);
+document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); });
+document.addEventListener("click", (e) => { if (stayed && e.detail) { stayed = false; e.stopPropagation(); } }, true);
+// It neither scrolls the page nor opens a menu, also once it has slid off the key
+$("ring").addEventListener("touchmove", (e) => { if ((finger?.stays || stayed) && e.cancelable) e.preventDefault(); }, { passive: false });
+$("ring").addEventListener("contextmenu", (e) => { if (finger || stayed) e.preventDefault(); });
+// ---- end of holds ----
 async function act(action, body, refresh = true) {
   buzz();
   if (refresh) view++;
@@ -559,8 +615,10 @@ function render(s) {
   $("power").hidden = $("ring").hidden = speaker;
   $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
   const on = !!tv.on;
+  const onScreen = tv.app_builtin === "soundShare" && globalThis.navigator?.language?.split("-")[0] === "ar"
+    ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : tv.app_name || tv.app;
   const details = tv.paired === false ? "Not paired: run rimokon pair" : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
-    on ? ["On", tv.app_name || tv.app].filter(Boolean).join(" · ") : "Off";
+    on ? ["On", onScreen].filter(Boolean).join(" · ") : "Off";
   const audioState = sonos.reachable ? "Speaker" : "Not answering";
   $("tv-state").textContent = s.error || (speaker ? audioState : details);
   $("power").setAttribute("aria-label", on ? "Turn off" : "Turn on");
@@ -624,7 +682,11 @@ function render(s) {
   });
   rebuild("apps", apps, (a) => [a.id, a.label], (a) => {
     const b = el("button", { type: "button" }, a.label);
-    b.addEventListener("click", () => act("app", { app: a.id }));
+    b.addEventListener("click", async () => {
+      b.disabled = true;   // a TV that's off may be turned on first, and a second tap would open it again
+      await act("app", { app: a.id });
+      b.disabled = false;
+    });
     return b;
   });
 
@@ -683,14 +745,18 @@ async function setVolume(body) {
   if (state?.contextual?.route === "speaker") body.source = state.contextual.source;
   if (await inTurn("levels", "volume", body)) setTimeout(poll, 600);
 }
+// Another app may come to the TV's screen, with other controls
+const changesScreen = (key) => ["ok", "home", "back", "menu"].includes(key);
+function press(key) {
+  const sent = inTurn("keys", "key", { key });
+  if (changesScreen(key)) sent.then(refreshControls);
+  return sent;
+}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
-  if (b.dataset.key) {
-    const key = b.dataset.key;
-    const sent = inTurn("keys", "key", { key });
-    if (["ok", "home", "back", "menu"].includes(key)) sent.then(refreshControls);
-  } else if (b.dataset.media) {
+  if (b.dataset.key) press(b.dataset.key);
+  else if (b.dataset.media) {
     const body = { cmd: b.dataset.media };
     if (b.dataset.source) body.source = b.dataset.source;
     inTurn("keys", "media", body);

@@ -186,6 +186,10 @@ func (s unlockedStage) play(w time.Duration) {
 	s.stage.play(w)
 	s.stage.say.state = "PLAYING"
 }
+func (s unlockedStage) plays(ctx context.Context) []string {
+	s.free("plays")
+	return s.stage.plays(ctx)
+}
 func (s unlockedStage) seek(to float64) bool { s.free("seek"); return s.stage.seek(to) }
 func (s unlockedStage) look() looked         { s.free("look"); return s.stage.look() }
 func (s unlockedStage) place() (float64, bool, float64) {

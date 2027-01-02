@@ -36,7 +36,7 @@ func TestHoldKeyChecksTheKeyFirst(t *testing.T) {
 	var out, errOut bytes.Buffer
 	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", drv: checkedHolder{held: &held}}
 	if code := c.holdKey(context.Background(), []string{"1s", "FROB"}); code != 1 || len(held) != 0 ||
-		errOut.String() != "samsungtv: no key called FROB\n" {
+		errOut.String() != "rimokon: no key called FROB\n" {
 		t.Errorf("a key it hasn't: exit %d, held %v, %q", code, held, errOut.String())
 	}
 	errOut.Reset()

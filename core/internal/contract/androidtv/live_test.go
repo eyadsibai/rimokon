@@ -178,8 +178,8 @@ func TestPipe_ABadLineDoesntEndIt(t *testing.T) {
 	p := h.started()
 	p.send("key nonsense", "move nan 1", "scroll x", "nothing", "key DOWN")
 	h.Until("the key after the bad ones", func() bool { return len(h.state().Keys) > 0 })
-	if e, want := p.finish(), "androidtv pipe: key: unknown key 'nonsense'\n"+
-		"androidtv pipe: scroll: could not convert string to float: 'x'\n"; e != want {
+	if e, want := p.finish(), "beam pipe: key: unknown key 'nonsense'\n"+
+		"beam pipe: scroll: could not convert string to float: 'x'\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys("DPAD_DOWN")

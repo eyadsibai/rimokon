@@ -75,7 +75,7 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 	wait, cancel := context.WithTimeout(ctx, 2*keypress.Wait)
 	defer cancel()
 	if s.r.Link().Settled(wait) != nil || s.r.Link().KeyLost() {
-		return device.Errorf(device.ErrUnreachable, "the connection to the TV closed before Rimokon let go of the key")
+		return device.ErrStillHeld
 	}
 	return nil
 }

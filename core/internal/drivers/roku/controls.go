@@ -106,7 +106,7 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 }
 
 func levelUnavailable() error {
-	return device.Errorf(device.ErrCantDo, "Roku doesn't report its volume level; use vol up or vol down")
+	return device.Unsupported("give its volume as a number; use vol up or vol down")
 }
 func (s *session) Volume(context.Context) (device.Volume, error) {
 	return device.Volume{}, levelUnavailable()

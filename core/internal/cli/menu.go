@@ -104,6 +104,9 @@ func (b *beam) menu(args []string) int {
 	if len(args) > 0 && args[0] != "" {
 		action = args[0]
 	}
+	if len(args) > 1 {
+		return b.die("usage: rimokon menu [install|remove]")
+	}
 	if action == "print" {
 		fmt.Fprintln(b.stdout, strings.Join(menuLines(), "\n"))
 		return 0

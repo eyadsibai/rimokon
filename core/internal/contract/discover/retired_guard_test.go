@@ -31,7 +31,6 @@ func TestNoDiscovery_OutputAndAliases(t *testing.T) {
 	}{
 		{[]string{"discover", "--json"}, "[]\n"},
 		{[]string{"discover"}, "nothing found (see: rimokon setup --help)\n"},
-		{[]string{"tv", "find"}, "nothing found (see: rimokon setup --help)\n"},
 	} {
 		r := lab.Beam(h, nil, tc.args...)
 		r.Want(0, tc.out, notice)
@@ -74,9 +73,9 @@ func TestNoDiscovery_NoAddressAsksNoOne(t *testing.T) {
 				r = h.Beam(tc.args...)
 			}
 			if tc.kind == "samsung" {
-				r.Want(1, "", "samsungtv: no TV set up yet. Run: rimokon setup\n")
+				r.Want(1, "", "beam: set the TV's host in "+h.Path("config/beam/config.toml")+" (or run: rimokon setup)\n")
 			} else if tc.args[0] == "vol" {
-				r.Want(1, "", "lgtv: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
+				r.Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
 			} else if r.Code == 0 || !strings.Contains(r.Err, "can't find the TV (LGwebOSTV.local); set LGTV_HOST") {
 				t.Errorf("beam %v: exit %d, stdout %q, stderr %q", tc.args, r.Code, r.Out, r.Err)
 			}
@@ -99,14 +98,14 @@ func TestNoDiscovery_GuardWouldCatchALookup(t *testing.T) {
 	t.Parallel()
 	lab := contract.Lab(t)
 	h := lookupHome(t, "lg")
-	lab.Beam(h, nil, "vol").Want(1, "", "lgtv: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
+	lab.Beam(h, nil, "vol").Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
 	if _, err := os.Stat(h.Path("lookup")); !os.IsNotExist(err) {
 		t.Errorf("with no discovery, mDNS was invoked: %v", err)
 	}
 	on := lookupHome(t, "lg")
 	// The contract seal permits the empty value only in a checked lab. The
 	// installed CLI enables discovery for either empty or the old test's 0.
-	lab.Beam(on.With("BEAM_NO_DISCOVERY="), nil, "vol").Want(1, "", "lgtv: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
+	lab.Beam(on.With("BEAM_NO_DISCOVERY="), nil, "vol").Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
 	got, err := os.ReadFile(on.Path("lookup"))
 	if err != nil || string(got) != "-4 -n LGwebOSTV.local\n" {
 		t.Errorf("with discovery on, lookup = %q, %v", got, err)
@@ -119,9 +118,8 @@ func TestNoDiscovery_RefusesWakeOutsideLoopback(t *testing.T) {
 	h := contract.New(t)
 	for _, c := range []struct{ kind, host string }{{"lg", "192.0.2.20"}, {"samsung", "192.0.2.30"}} {
 		h.ConfigTOML("default = 'den'\n[tv.den]\nmac = 'aa:bb:cc:dd:ee:0f'\nkind = '" + (c.kind) + "'\nhost = '" + (c.host) + "'\n")
-		name := c.kind + "tv"
 		r := lab.Beam(h, nil, "tv", "on")
-		r.Want(1, "", name+": not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
+		r.Want(1, "", "beam: not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
 		if r.UDPSent != 0 {
 			t.Errorf("%s sent %d UDP packets with discovery off", c.kind, r.UDPSent)
 		}
@@ -191,5 +189,5 @@ func TestNoDiscovery_WakePacketStaysOnLoopback(t *testing.T) {
 	// With discovery enabled, Beam additionally attempts the broad broadcast.
 	// This namespace only routes loopback: the broad broadcast must fail.
 	lab.Beam(h.With("BEAM_NO_DISCOVERY="), nil, "tv", "on").
-		Want(1, "", "lgtv: can't send the wake packet: [Errno 101] Network is unreachable\n")
+		Want(1, "", "beam: can't send the wake packet: [Errno 101] Network is unreachable\n")
 }

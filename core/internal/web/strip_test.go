@@ -142,6 +142,16 @@ const document={createElement:mock,createElementNS:mock,querySelector:mock};
 const showAbilities=()=>{},act=(...args)=>{calls.push(args);return reply},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
+const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+const screen={id:"room",backend:"lg",on:true,reachable:true,app:"com.webos.app.btspeakerapp",app_name:"Sound Share (Bluetooth speaker)",app_builtin:"soundShare"};
+for (const lang of ["en","ar"]) {
+  Object.defineProperty(globalThis,"navigator",{value:{language:lang},configurable:true});
+  render({tv:screen});
+  assert.equal($("tv-state").textContent,lang==="ar"?"On · مشاركة الصوت (مكبّر صوت بلوتوث)":"On · Sound Share (Bluetooth speaker)");
+  render({tv:{id:"den",reachable:false}});
+  assert.equal($("tv-state").textContent,"Not answering");
+}
+if (beforeLanguage) Object.defineProperty(globalThis,"navigator",beforeLanguage); else delete globalThis.navigator;
 render({tv:{id:"room",paired:false,reachable:false}});
 assert.equal($("tv-state").textContent,"Not paired: run rimokon pair");
 assert($("next").hidden,"a TV with no schedule says what's next");
@@ -191,6 +201,10 @@ for (const id of ["living","den"]){
 }
 render({tv:{id:"other"}});
 assert($("shows").hidden && !$("shows").children.length);
+render({tv:{id:"other",on:false},apps:[{id:"12",label:"Netflix"}]});
+$("apps").children[0].click();
+assert($("apps").children[0].disabled,"a second tap while the TV comes on would open it again");
+assert.deepEqual(calls.pop(),["app",{app:"12"}]);
 // Switching to a fresh server starts its sequence again at one.
 render({tv:{id:"new"},contextual:{instance:"new-server",mode:"hdmi",source:"new",sequence:1,controls:[{action:"inputs",enabled:true}]}});
 assert(row.children.some(k=>k.textContent==="Inputs"));

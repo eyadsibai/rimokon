@@ -16,12 +16,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// cectv's own commands (device.ToolCommander): find [--json] lists the adapters on this
+// cectv's own commands (device.OwnCommander): find [--json] lists the adapters on this
 // computer, as beam adapters (which needs no TV set up) and beam tv find; beam tv host says
 // which one the TV's set to use.
 
-// ToolCommand runs find or host, as cectv ran them.
-func (d *Driver) ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
+// OwnCommand runs find or host, as cectv ran them.
+func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	if err := d.Supported(); err != nil {
 		return err
 	}
@@ -36,7 +36,7 @@ func (d *Driver) ToolCommand(ctx context.Context, verb string, args []string, ou
 	case "find":
 		return d.find(ctx, args, out)
 	}
-	return device.Errorf(device.ErrCantDo, "unknown command "+textfmt.Repr(verb)+"; see: rimokon tv --help")
+	return device.Unsupported(verb)
 }
 
 // find lists the adapters cec-client finds (cec-client -l, with the adapter held, as no

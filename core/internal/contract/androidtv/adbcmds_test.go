@@ -152,7 +152,7 @@ func TestADB_PairWrongCode(t *testing.T) {
 
 func TestADB_PairUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "adb", "pair", "37099").Want(1, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
+	h.Beam("tv", "adb", "pair", "37099").Want(2, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
 		"(from \"Pair device with pairing code\")"))
 	h.Beam("tv", "adb", "pair", nowhere+":37099", "123456").Want(1, "", errf("that's %s, not this TV (%s)", nowhere, h.host))
 	h.wantADB()
@@ -173,7 +173,7 @@ func TestADB_Off(t *testing.T) {
 }
 
 func TestADB_Unknown(t *testing.T) {
-	newTV(t).Beam("tv", "adb", "nonsense").Want(1, "", "androidtv: unknown adb command 'nonsense'\n"+adbHelp)
+	newTV(t).Beam("tv", "adb", "nonsense").Want(1, "", "beam: unknown adb command 'nonsense'\n"+adbHelp)
 }
 
 func TestADB_AndroidTVHostElsewhere(t *testing.T) {
@@ -292,7 +292,7 @@ func (h *home) aFrame() {
 }
 
 func (h *home) peekFolders() []string {
-	found, _ := filepath.Glob(h.Path("tmp", "lgtv-peek-*"))
+	found, _ := filepath.Glob(h.Path("tmp", "rimokon-peek-*"))
 	return found
 }
 
@@ -470,8 +470,8 @@ func TestPlaying_SeekNothingPlaying(t *testing.T) {
 
 func TestPlaying_SeekUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "seek").Want(1, "", errf("usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>"))
-	h.Beam("tv", "seek", "soon").Want(1, "", errf("not a time: 'soon' (seconds, M:SS or H:MM:SS)"))
+	h.Beam("tv", "seek").Want(2, "", errf("usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>"))
+	h.Beam("tv", "seek", "soon").Want(2, "", errf("not a time: 'soon' (seconds, M:SS or H:MM:SS)"))
 }
 
 func TestPlaying_Close(t *testing.T) {
@@ -491,7 +491,7 @@ func TestPlaying_Close(t *testing.T) {
 }
 
 func TestPlaying_CloseUsage(t *testing.T) {
-	newTV(t).Beam("tv", "close").Want(1, "", errf("usage: rimokon tv close <name|package>"))
+	newTV(t).Beam("tv", "close").Want(2, "", errf("usage: rimokon tv close <name|package>"))
 }
 
 func TestPlaying_Moonlight(t *testing.T) {
@@ -524,5 +524,5 @@ func TestPlaying_MoonlightWithoutADB(t *testing.T) {
 		"Desktop\n", "")
 	h.Beam("tv", "moonlight").Want(0, "opened Moonlight\n", "")
 	h.wantLaunches(market+"com.limelight", market+"com.limelight")
-	h.Beam("tv", "moonlight", "one").Want(1, "", errf("usage: rimokon tv moonlight [<host-uuid> <app-id>]"))
+	h.Beam("tv", "moonlight", "one").Want(2, "", errf("usage: rimokon tv moonlight [<host-uuid> <app-id>]"))
 }

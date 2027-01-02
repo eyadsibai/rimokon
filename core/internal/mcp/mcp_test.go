@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
@@ -75,6 +76,9 @@ func TestSchemas(t *testing.T) {
 	}
 	if len(tools()) != len(limits) {
 		t.Errorf("%d tools, %d limits", len(tools()), len(limits))
+	}
+	if got := tools()["open_app"].limit; got < device.AppLaunchWait { // it may wake the TV first (#270)
+		t.Errorf("an app gets %v, and it may take %v", got, device.AppLaunchWait)
 	}
 }
 

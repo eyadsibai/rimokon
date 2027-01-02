@@ -143,7 +143,7 @@ func TestInput_InputMakesThisComputerTheActiveSource(t *testing.T) {
 
 func TestInput_InputTakesNoArgument(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("input", "2").Want(1, "", "cectv: over HDMI-CEC, input switches the TV to this computer: rimokon input\n")
+	h.Beam("input", "2").Want(1, "", "beam: over HDMI-CEC, input switches the TV to this computer: rimokon input\n")
 	h.wantUntouched()
 }
 
@@ -179,7 +179,7 @@ func TestVolume_NStepsUpAndDown(t *testing.T) {
 		{"up", []string{"vol", "30"}, []string{audio20}, "30\n", "volup", 5}, // the stand-in steps by 2
 		{"down, stopping once past it", []string{"vol", "15"}, []string{audio20}, "14\n", "voldown", 3},
 		{"there already", []string{"vol", "20"}, []string{audio20}, "20\n", "", 0},
-		{"250 is 100", []string{"volume", "250"}, []string{"CEC_STUB_AUDIO=62", "CEC_STUB_VOL_STEP=1"}, "100\n", "volup", 2},
+		{"as loud as it goes", []string{"volume", "100"}, []string{"CEC_STUB_AUDIO=62", "CEC_STUB_VOL_STEP=1"}, "100\n", "volup", 2},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			h := newTV(t, "auto")
@@ -242,7 +242,9 @@ func TestVolume_UpAndDownGoToTheTVWithoutOne(t *testing.T) {
 
 func TestVolume_ABadLevel(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("vol", "loud").Want(1, "", "cectv: usage: rimokon tv vol [N|up|down]\n")
+	for _, level := range []string{"loud", "250", "-5"} {
+		h.Beam("vol", level).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+	}
 	h.wantUntouched()
 }
 
@@ -278,7 +280,7 @@ func TestMute_WithoutOneTheTVsMuteAndRestoreKeys(t *testing.T) {
 }
 
 func noKey(key string) string {
-	return "cectv: no HDMI-CEC key '" + key + "' (keys: BACK, BLUE, CHANNELDOWN, CHANNELUP, CONTENTS, DOWN, ENTER, " +
+	return "beam: no HDMI-CEC key '" + key + "' (keys: BACK, BLUE, CHANNELDOWN, CHANNELUP, CONTENTS, DOWN, ENTER, " +
 		"EXIT, FASTFORWARD, FF, GREEN, GUIDE, HOME, INFO, INPUT, LEFT, MENU, MUTE, MUTEOFF, MUTEON, NEXT, OK, " +
 		"PAGEDOWN, PAGEUP, PAUSE, PLAY, PLAYPAUSE, POWER, PREV, PREVIOUS, PREVIOUSCHANNEL, RECORD, RED, RETURN, " +
 		"REW, REWIND, RIGHT, ROOTMENU, SELECT, SETTINGS, SOURCE, STOP, UP, VOLUMEDOWN, VOLUMEUP, YELLOW, 0-9)\n"
@@ -315,7 +317,7 @@ func TestKeys_ABadNameSendsNothing(t *testing.T) {
 
 func TestKeys_NoKeys(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("key").Want(1, "", "cectv: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)\n")
+	h.Beam("key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)\n")
 	h.wantUntouched()
 }
 
@@ -383,7 +385,7 @@ func TestAdapters_ABadAddr(t *testing.T) {
 			// A malformed machine-learned address still reaches driver validation.
 			must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
 			h.File("state/beam/learned", "BEAM_TV_desk='cec auto addr="+addr+"'\n", 0o600)
-			h.Beam("on").Want(1, "", "cectv: addr="+addr+" isn't a CEC logical address (0-14; the TV is 0)\n")
+			h.Beam("on").Want(1, "", "beam: addr="+addr+" isn't a CEC logical address (0-14; the TV is 0)\n")
 			h.wantUntouched()
 		})
 	}
@@ -408,7 +410,7 @@ func TestAdapters_ANameThatIsntAnAdapter(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newTV(t, c.adapter)
-			h.With(c.env).Beam("on").Want(1, "", "cectv: '"+c.name+"' isn't an adapter cec-client knows; see: rimokon adapters\n")
+			h.With(c.env).Beam("on").Want(1, "", "beam: '"+c.name+"' isn't an adapter cec-client knows; see: rimokon adapters\n")
 			h.wantUntouched()
 		})
 	}
@@ -431,9 +433,9 @@ func TestAdapters_ACecClientThatWontStart(t *testing.T) {
 	h := newTV(t, "auto")
 	h.File("bin/cec-client", "not a program", 0o755)
 	why := "[Errno 8] Exec format error: '" + h.Path("bin/cec-client") + "'\n"
-	h.Beam("key", "up").Want(1, "", "cectv: can't run cec-client: "+why)
-	h.Beam("on").Want(1, "", "cectv: "+why)
-	h.Beam("tv", "find").Want(1, "", "cectv: "+why)
+	h.Beam("key", "up").Want(1, "", "beam: can't run cec-client: "+why)
+	h.Beam("on").Want(1, "", "beam: "+why)
+	h.Beam("tv", "find").Want(1, "", "beam: "+why)
 	h.wantUntouched()
 }
 
@@ -444,7 +446,7 @@ func TestAdapters_AnAdapterThatCantBeOpened(t *testing.T) {
 	h.With("CEC_STUB_OPEN=fail").Beam("key", "up").Want(1, "", detectedAdapter)
 	h.With("CEC_STUB_OPEN=fail").Beam("status").Want(0, "", detectedAdapter)
 	h.With("CEC_STUB_OPEN=fail").Beam("tv", "status").Want(1, "", detectedAdapter)
-	h.With("CEC_STUB_OPEN=fail", "CECTV_ADAPTER=/dev/cec1").Beam("on").Want(1, "", "cectv: couldn't open the adapter /dev/cec1"+cantOpen)
+	h.With("CEC_STUB_OPEN=fail", "CECTV_ADAPTER=/dev/cec1").Beam("on").Want(1, "", "beam: couldn't open the adapter /dev/cec1"+cantOpen)
 	h.wantSent()
 }
 
@@ -460,7 +462,7 @@ func TestAdapters_OpenFailureOnStderr(t *testing.T) {
 func TestAdapters_AnAdapterThatNeverOpens(t *testing.T) {
 	h := newTV(t, "auto")
 	began := time.Now()
-	h.With(impatient, "CEC_STUB_HANG=open").Beam("status").Want(1, "", "cectv: cec-client didn't answer (opening the adapter) within 2s\n")
+	h.With(impatient, "CEC_STUB_HANG=open").Beam("status").Want(1, "", "beam: cec-client didn't answer (opening the adapter) within 2s\n")
 	if took := time.Since(began); took > 10*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -470,11 +472,11 @@ func TestAdapters_AnAdapterThatNeverOpens(t *testing.T) {
 
 func TestAdapters_ACommandThatNeverAnswers(t *testing.T) {
 	h := newTV(t, "auto")
-	h.With(impatient, "CEC_STUB_HANG=pow").Beam("status").Want(1, "", "cectv: cec-client didn't answer (pow) within 2s\n")
+	h.With(impatient, "CEC_STUB_HANG=pow").Beam("status").Want(1, "", "beam: cec-client didn't answer (pow) within 2s\n")
 	h.wantSent("pow 0")
 	h.wantStopped(1)
 	h.forget()
-	h.With(impatient, "CEC_STUB_HANG=tx").Beam("key", "up").Want(1, "", "cectv: cec-client didn't answer (tx) within 2s\n")
+	h.With(impatient, "CEC_STUB_HANG=tx").Beam("key", "up").Want(1, "", "beam: cec-client didn't answer (tx) within 2s\n")
 	h.wantSent("self", "tx 40:44:01")
 	h.wantStopped(1)
 }
@@ -485,7 +487,7 @@ func TestAdapters_ASingleCommandThatNeverFinishes(t *testing.T) {
 	for _, c := range []struct{ arg, hang, sent string }{{"on", "on", "on 0"}, {"input", "as", "as"}} {
 		t.Run(c.arg, func(t *testing.T) {
 			h := newTV(t, "auto")
-			h.With(impatient, "CEC_STUB_HANG="+c.hang).Beam(c.arg).Want(1, "", "cectv: cec-client didn't finish '"+c.hang+"' within 4s\n")
+			h.With(impatient, "CEC_STUB_HANG="+c.hang).Beam(c.arg).Want(1, "", "beam: cec-client didn't finish '"+c.hang+"' within 4s\n")
 			h.wantSingle(c.sent)
 		})
 	}
@@ -531,11 +533,10 @@ func TestAdapters_Find(t *testing.T) {
 	h.Beam("tv", "find", "--json").Want(0, usbJSON, "")
 	h.With(noAdapters).Beam("tv", "find").Want(0, noneFound, "")
 	h.With(noAdapters).Beam("tv", "find", "--json").Want(0, "[]\n", "")
-	h.Beam("tv", "find", "x").Want(1, "", "cectv: usage: rimokon tv find [--json]\n")
+	h.Beam("tv", "find", "x").Want(2, "", "beam: usage: rimokon tv find [--json]\n")
 }
 
-// What HDMI-CEC can't do is beam's "can't", exit 2, as for every kind of TV; what beam doesn't
-// know is "unknown command", exit 1.
+// What HDMI-CEC can't do is beam's "can't", exit 2, as for every kind of TV, and so is what beam doesn't know.
 
 func wantCant(t *testing.T, what string, args ...string) {
 	t.Helper()
@@ -551,12 +552,11 @@ func TestUnsupported_WhatHDMICECCant(t *testing.T) {
 	wantCant(t, "open apps", "app", "netflix")
 	wantCant(t, "open a link", "open", "https://example.com")
 	wantCant(t, "play a YouTube video", "youtube", "dQw4w9WgXcQ")
-	wantCant(t, "show a YouTube search on its screen", "tv", "ytsearch", "x")
+	wantCant(t, "show a YouTube search on its screen; without --on-tv it's listed here", "youtube", "search", "--on-tv", "x")
 	wantCant(t, "play a YouTube video", "tv", "yt", "x")
 	wantCant(t, "open apps", "tv", "launch", "x")
 	wantCant(t, "list its apps", "tv", "apps")
 	wantCant(t, "type", "type", "hi")
-	wantCant(t, "cast", "tv", "cast", "x")
 	wantCant(t, "show a message", "notify", "hi")
 	wantCant(t, "turn its screen off or on", "tv", "screen", "off")
 	wantCant(t, "take a screenshot", "shot")
@@ -567,14 +567,14 @@ func TestUnsupported_WhatHDMICECCant(t *testing.T) {
 
 func TestUnsupported_PairAndClose(t *testing.T) {
 	t.Parallel()
-	wantCant(t, "pair", "pair")
+	wantCant(t, "pair; it works without", "pair")
 	wantCant(t, "close apps", "close", "x")
-	wantCant(t, "pair", "tv", "pair")
+	wantCant(t, "pair; it works without", "tv", "pair")
 }
 
 func TestUnsupported_Unknown(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("tv", "dance").Want(1, "", "cectv: unknown command 'dance'; see: rimokon tv --help\n")
+	h.Beam("tv", "dance").Want(2, "", "beam: unknown command 'dance'; see: rimokon tv --help\n")
 	h.wantUntouched()
 }
 
@@ -591,15 +591,18 @@ func TestUnsupported_AppsAll(t *testing.T) {
 }
 
 func TestUnsupported_Cast(t *testing.T) {
-	newTV(t, "auto").Beam("cast", "movie.mkv").Want(1, "", "beam: desk is controlled over HDMI-CEC, which can't cast; "+
-		"cast to another TV: rimokon -t <tv> cast ...\n")
+	h := newTV(t, "auto")
+	for _, args := range [][]string{{"cast", "movie.mkv"}, {"tv", "cast", "movie.mkv"}} {
+		h.Beam(args...).Want(2, "", "beam: desk is controlled over HDMI-CEC, which can't cast; "+
+			"cast to another TV: rimokon -t <tv> cast ...\n")
+	}
 }
 
 func TestUnsupported_Devmode(t *testing.T) {
 	// (renew with no TV named renews every LG TV's token: here there's none)
 	h := newTV(t, "auto")
 	for _, args := range [][]string{{"devmode", "status"}, {"devmode", "renew"}, {"desk", "devmode", "renew"}} {
-		h.Beam(args...).Want(1, "", "beam: devmode is for LG webOS TVs only\n")
+		h.Beam(args...).Want(2, "", "beam: the desk (cec) can't use LG's Developer Mode\n")
 	}
 	h.wantUntouched()
 }

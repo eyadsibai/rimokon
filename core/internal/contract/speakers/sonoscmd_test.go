@@ -151,15 +151,16 @@ func TestSonosCommand_Playback(t *testing.T) {
 }
 
 func TestSonosCommand_Usage(t *testing.T) {
+	const badLevel = "beam: the volume is a number from 0 to 100\n" // (up and down are relative_volume's)
 	h := newHome(t)
-	h.fails(sonosUsage, "sonos")
+	h.failsWith(2, sonosUsage, "sonos")
 	for _, c := range []struct {
 		args []string
 		err  string
-	}{{[]string{"volume", "abc"}, badVolume},
-		{[]string{"volume", "-5"}, badVolume},
-		{[]string{"volume", "150"}, badVolume},
-		{[]string{"relative_volume", "x"}, "beam: usage: relative_volume <+/-N>\n"},
+	}{{[]string{"volume", "abc"}, badLevel},
+		{[]string{"volume", "-5"}, badLevel},
+		{[]string{"volume", "150"}, badLevel},
+		{[]string{"relative_volume", "x"}, "beam: usage: rimokon sonos relative_volume N\n"},
 		{[]string{"relative_volume"}, "beam: usage: rimokon sonos relative_volume N\n"},
 		{[]string{"mute", "maybe"}, "beam: usage: rimokon sonos mute [on|off]\n"},
 		{[]string{"playback", "now"}, "beam: usage: rimokon sonos playback\n"},

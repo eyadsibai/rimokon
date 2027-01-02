@@ -66,6 +66,7 @@
   "service.app.mediaPlayer": "مشغّل الوسائط",
   "service.app.photos": "الصور والفيديو",
   "service.app.screenShare": "مشاركة الشاشة",
+  "service.app.soundShare": "مشاركة الصوت (مكبّر صوت بلوتوث)",
   "service.checking": "جارٍ التحقق…",
   "service.failed": "فشل: %1",
   "service.keyLate": "لم يُرسَل، التلفاز يتأخر في الاستجابة",

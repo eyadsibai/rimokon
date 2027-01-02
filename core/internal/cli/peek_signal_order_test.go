@@ -183,7 +183,7 @@ func TestPeekTerminalSignalOrdering(t *testing.T) {
 			if err := syscall.Kill(pid, 0); err != syscall.ESRCH {
 				t.Errorf("mpv was not reaped: %v", err)
 			}
-			if left, err := filepath.Glob(filepath.Join(dir, "lgtv-peek-*")); err != nil || len(left) != 0 {
+			if left, err := filepath.Glob(filepath.Join(dir, "rimokon-peek-*")); err != nil || len(left) != 0 {
 				t.Errorf("peek left frames/socket: %v %v", left, err)
 			}
 		})
@@ -231,7 +231,7 @@ func peekSignalViewer(t *testing.T) {
 			}()
 		}
 	}
-	if filepath.Dir(filepath.Dir(path)) != dir || filepath.Base(path) != "mpv.sock" || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "lgtv-peek-") {
+	if filepath.Dir(filepath.Dir(path)) != dir || filepath.Base(path) != "mpv.sock" || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "rimokon-peek-") {
 		t.Fatalf("viewer socket outside fixture: %q", path)
 	}
 	sigs := make(chan os.Signal, 1)

@@ -11,6 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
@@ -70,12 +71,12 @@ func (b *beam) shows(args []string) int {
 			}
 			return config.AddShow(name, s)
 		}); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "saved %s\n", name)
 	case len(args) == 2 && args[0] == "remove":
 		if err := config.RemoveShow(args[1]); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "removed %s\n", args[1])
 	default:
@@ -90,7 +91,7 @@ func (b *beam) namedShow(args []string) (shows.Title, error) {
 	}
 	t, ok := config.Show(b.settings, args[0])
 	if !ok {
-		return shows.Title{}, errors.New("no such saved show; see rimokon shows")
+		return shows.Title{}, exitcode.Wrong("no such saved show; see rimokon shows")
 	}
 	return t, nil
 }
@@ -113,7 +114,7 @@ func whyOnlyApp(s shows.Title, kind string) string {
 func (c *command) show(ctx context.Context, args []string) int {
 	s, err := c.namedShow(args)
 	if err != nil {
-		return c.die(err.Error())
+		return c.say(err)
 	}
 	a := apps.Find(s.Service)
 	if a == nil || !device.About(c.kind).OpensApps || (len(a.IDs(c.kind)) == 0 && !device.About(c.kind).ListsApps) {

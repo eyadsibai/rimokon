@@ -14,6 +14,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
@@ -28,7 +29,8 @@ func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
 		Ports: []int{3001, 3000}, LatePlayer: true,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
-		Remote: true, MediaKeys: true, OpensApps: true, AppID: appID, ListsApps: true, SaysApp: true, TypesText: true, QuickPipe: true,
+		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
+		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true,
 		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
 		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}})
@@ -255,6 +257,9 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	st.Answered.App = true
 	if py.Truthy(app.Get("appId")) {
 		st.App = py.Str(app.Get("appId"))
+		if st.App == apps.SoundShare && st.Answered.Power && !powerOn(st.Power) {
+			st.App = ""
+		}
 	}
 	if st.Volume, err = s.Volume(ctx); err != nil {
 		return st, err
@@ -576,7 +581,9 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 	if py.Truthy(r.Get("id")) {
 		opened = py.Str(r.Get("id"))
 	}
-	noteLaunch(s.tv.conf, opened, before)
+	if opened != apps.SoundShare { // only a live remote can vouch for the previous input
+		noteLaunch(s.tv.conf, opened, before)
+	}
 	return nil
 }
 
@@ -736,7 +743,7 @@ func (s *session) GridType(ctx context.Context, text string, replace bool) error
 func (s *session) Media(ctx context.Context, action string) error {
 	uri, ok := media[action]
 	if !ok {
-		return device.Errorf(device.ErrCantDo, "no media control called "+action)
+		return device.Unsupported(action)
 	}
 	return s.tv.link.Send(ctx, func() error {
 		_, err := s.call("ssap://media.controls/"+uri, nil)
