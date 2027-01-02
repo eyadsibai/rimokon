@@ -370,7 +370,12 @@ func (f *plexMove) inApp(ctx context.Context, to *plex.Remote, off bool) (string
 	case errors.Is(err, errMaybe): // nothing more is told to either
 		return "", fmt.Errorf("%w, so %s stays paused. To go on there: rimokon -t =%s play", err, f.from.tv, f.from.tv)
 	default:
-		return "", f.failed(ctx, err)
+		var taken errTaken
+		castable := !errors.As(err, &taken) && takesVideo(f.to.saved())
+		if err = f.failed(ctx, err); castable && ctx.Err() == nil {
+			err = fmt.Errorf("%w. To cast the film to %s instead: rimokon plex resume %s", err, f.to.tv, f.to.tv)
+		}
+		return "", err
 	}
 }
 
@@ -404,8 +409,11 @@ func (f *plexMove) plays(ctx context.Context, to *plex.Remote, queue string) err
 	case last == nil && ctx.Err() == nil:
 		return fmt.Errorf("%s %w", name, errMaybe)
 	}
-	why := f.undo(ctx, to, last)
-	return cmp.Or(ctx.Err(), fmt.Errorf("%s %s", name, why))
+	err = fmt.Errorf("%s %s", name, f.undo(ctx, to, last))
+	if last != nil && !last.Idle() && !last.Same(f.was) {
+		err = errTaken{err}
+	}
+	return cmp.Or(ctx.Err(), err)
 }
 
 // moved is what's said once the film plays on the second TV.
