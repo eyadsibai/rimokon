@@ -95,7 +95,7 @@ func TestTheVolumeIsPutBackWhenTheAppDoesntOpen(t *testing.T) {
 	}
 }
 
-// An app can take a minute and more to open. The volume is only locked for the first seconds of that, and what somebody sets
+// An app can take a minute and more to open. The volume is only locked for the first second of that, and what somebody sets
 // meanwhile stays.
 func TestASlowAppLeavesTheVolumeToOthers(t *testing.T) {
 	was := startupHold
@@ -138,6 +138,28 @@ func TestASlowAppLeavesTheVolumeToOthers(t *testing.T) {
 				t.Errorf("exit %d, the volume is %d, want %d; %q", code, s.level, c.want, stderr.String())
 			}
 		})
+	}
+}
+
+// Somebody who changes the volume right after that, or opens another app, waits for two seconds at most. The volume is free
+// again before that, however long the app takes.
+func TestTheNextVolumeChangeWaitsForASlowApp(t *testing.T) {
+	sandbox(t, startupConf)
+	settings, err := config.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &failingTV{startupTV: startupTV{t: t, level: 35}}
+	s.during = func() error {
+		if err := s.SetVolume(context.Background(), device.VolumeChange{To: 11}); err != nil {
+			t.Errorf("the next change: %v", err)
+		}
+		return nil
+	}
+	var out, stderr strings.Builder
+	cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+	if code := cmd.app(t.Context(), []string{"netflix"}); code != 0 || s.level != 11 {
+		t.Errorf("exit %d, the volume is %d; %q", code, s.level, stderr.String())
 	}
 }
 
