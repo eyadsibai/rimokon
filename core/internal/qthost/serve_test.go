@@ -45,7 +45,7 @@ func newHome(t *testing.T, how string) *home {
 			t.Fatal(err)
 		}
 	}
-	standIn(t, filepath.Join(dir, "bin"), "qml6", "cast")
+	standIn(t, filepath.Join(dir, "bin"), "qml6", "rimokon")
 	for name, value := range map[string]string{"HOME": dir, "XDG_RUNTIME_DIR": filepath.Join(dir, "run"), "XDG_STATE_HOME": filepath.Join(dir, "state"),
 		"XDG_CONFIG_HOME": filepath.Join(dir, "config"), "QT_QPA_PLATFORM": "offscreen", "QT_STAND_IN": how, "QT_STAND_IN_SAYS": h.says,
 		"DBUS_SESSION_BUS_ADDRESS": "unix:path=" + filepath.Join(dir, "no-bus"), "WAYLAND_DISPLAY": "", "DISPLAY": ""} {
@@ -70,7 +70,7 @@ func (h *home) host(words ...string) (code int, stdout, stderr string) {
 
 func (h *home) ask(words ...string) (code int, stdout, stderr string) {
 	h.t.Helper()
-	return h.host(append([]string{"-p", h.app, "ipc", "call", "beam"}, words...)...)
+	return h.host(append([]string{"-p", h.app, "ipc", "call", "rimokon"}, words...)...)
 }
 
 // open starts the app in the background, and closes it when the test ends.
@@ -384,8 +384,8 @@ func TestASingleWindowIsNobodysApp(t *testing.T) {
 
 func TestWordsThatMakeNoSense(t *testing.T) {
 	h := newHome(t, "")
-	for _, words := range [][]string{{}, {"-p"}, {"--daemonize"}, {"-p", h.app, "dance"}, {"-p", h.app, "ipc", "call", "beam"}, {"-p", h.app, "ipc", "show", "a", "b"},
-		{"-p", filepath.Join(h.app, "nothing")}, {"-p", filepath.Join(h.app, "palette.qml"), "ipc", "call", "beam", "state"}, {"--daemonize", "-p", filepath.Join(h.app, "palette.qml")}} {
+	for _, words := range [][]string{{}, {"-p"}, {"--daemonize"}, {"-p", h.app, "dance"}, {"-p", h.app, "ipc", "call", "rimokon"}, {"-p", h.app, "ipc", "show", "a", "b"},
+		{"-p", filepath.Join(h.app, "nothing")}, {"-p", filepath.Join(h.app, "palette.qml"), "ipc", "call", "rimokon", "state"}, {"--daemonize", "-p", filepath.Join(h.app, "palette.qml")}} {
 		if code, out, errs := h.host(words...); code != 2 || out != "" || !strings.HasPrefix(errs, "rimokon-window: ") {
 			t.Errorf("%q: exit %d, %q, %q", words, code, out, errs)
 		}

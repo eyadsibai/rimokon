@@ -25,11 +25,11 @@ type window struct {
 }
 
 // openBridge is a bridge with a window on it, for an app in a folder of its own. The programs it can run are this test
-// binary as cast.
+// binary as rimokon.
 func openBridge(t *testing.T) *window {
 	t.Helper()
 	dir := t.TempDir()
-	standIn(t, dir, "cast")
+	standIn(t, dir, "rimokon")
 	d := openDoor(t)
 	c, err := ws.Dial(context.Background(), "ws://"+d.address()+"/"+d.word)
 	if err != nil {
@@ -127,7 +127,7 @@ func (w *window) all(id int) (out, errs string, end message) {
 
 func TestAProgramIsToldOfInOrder(t *testing.T) {
 	w := openBridge(t)
-	w.run(7, "cast", "say", "done\n")
+	w.run(7, "rimokon", "cast", "say", "done\n")
 	if m := w.expect("started", 7); m.PID <= 0 {
 		t.Errorf("no process: %+v", m)
 	}
@@ -138,7 +138,7 @@ func TestAProgramIsToldOfInOrder(t *testing.T) {
 
 func TestAProgramReadsWhatTheWindowWrites(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "echo")
+	w.run(1, "rimokon", "cast", "echo")
 	w.expect("started", 1)
 	long := strings.Repeat("a long line\n", 100_000) // more than a pipe holds
 	w.say(message{Say: "write", ID: 1, Text: "first\n"})
@@ -150,14 +150,14 @@ func TestAProgramReadsWhatTheWindowWrites(t *testing.T) {
 	}
 	w.say(message{Say: "write", ID: 1, Text: "it has ended"}) // and nothing comes of it
 	w.say(message{Say: "stop", ID: 1})
-	w.run(2, "cast", "say", "")
+	w.run(2, "rimokon", "cast", "say", "")
 	w.expect("started", 2)
 }
 
 // A program without an input has an empty one, and doesn't wait for the window.
 func TestAProgramWithoutAnInput(t *testing.T) {
 	w := openBridge(t)
-	w.say(message{Say: "run", ID: 1, Argv: []string{"cast", "echo"}})
+	w.say(message{Say: "run", ID: 1, Argv: []string{"rimokon", "cast", "echo"}})
 	w.expect("started", 1)
 	w.say(message{Say: "write", ID: 1, Text: "nobody reads this"})
 	if out, _, end := w.all(1); out != "" || end.Code != 0 {
@@ -168,14 +168,14 @@ func TestAProgramWithoutAnInput(t *testing.T) {
 // One that reads nothing holds up nobody else, and doesn't fill the memory.
 func TestAProgramThatReadsNothing(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "deaf")
+	w.run(1, "rimokon", "cast", "deaf")
 	w.expect("started", 1)
 	w.expect("out", 1)
 	part := strings.Repeat("x", maxInput/4)
 	for range 3 {
 		w.say(message{Say: "write", ID: 1, Text: part})
 	}
-	w.run(2, "cast", "say", "")
+	w.run(2, "rimokon", "cast", "say", "")
 	w.expect("started", 2)
 	w.all(2)
 	w.say(message{Say: "write", ID: 1, Text: part})
@@ -190,14 +190,14 @@ func TestAProgramThatReadsNothing(t *testing.T) {
 
 func TestStopAsksAndKillMakesIt(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "deaf")
+	w.run(1, "rimokon", "cast", "deaf")
 	w.expect("started", 1)
 	w.expect("out", 1)
 	w.say(message{Say: "stop", ID: 1})
 	if m := w.expect("ended", 1); m.Code != int(syscall.SIGTERM) || !m.Killed {
 		t.Errorf("stopped: %+v", m)
 	}
-	w.run(2, "cast", "stubborn")
+	w.run(2, "rimokon", "cast", "stubborn")
 	w.expect("started", 2)
 	w.expect("out", 2)
 	w.say(message{Say: "stop", ID: 2}) // it doesn't listen
@@ -209,12 +209,12 @@ func TestStopAsksAndKillMakesIt(t *testing.T) {
 
 func TestACharacterComesWhole(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "halves")
+	w.run(1, "rimokon", "cast", "halves")
 	w.expect("started", 1)
 	if out, _, _ := w.all(1); out != "a\u2068é\u2069😀" {
 		t.Errorf("%q", out)
 	}
-	w.run(2, "cast", "bytes")
+	w.run(2, "rimokon", "cast", "bytes")
 	w.expect("started", 2)
 	if out, _, end := w.all(2); out != "a\ufffdb\ufffd" || end.Code != 0 {
 		t.Errorf("what is no text: %q, %+v", out, end)
@@ -224,7 +224,7 @@ func TestACharacterComesWhole(t *testing.T) {
 // Something that a program left running has its output open. The program has ended all the same.
 func TestAProgramThatLeavesSomethingBehind(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "leave")
+	w.run(1, "rimokon", "cast", "leave")
 	w.expect("started", 1)
 	out, _, end := w.all(1)
 	pid, _ := strconv.Atoi(strings.TrimSpace(strings.ReplaceAll(out, "ready", "")))
@@ -245,9 +245,9 @@ func TestWhatCantBeStarted(t *testing.T) {
 	}{
 		{"not there", message{Argv: []string{"zenity", "--file-selection"}}, "Process failed to start"},
 		{"not the windows' to run", message{Argv: []string{"cat", "/etc/passwd"}}, "may not run cat"},
-		{"by its path", message{Argv: []string{"/bin/cast", "say"}}, "may not run cast"},
+		{"by its path", message{Argv: []string{"/bin/rimokon", "cast", "say"}}, "may not run rimokon"},
 		{"nothing", message{}, "may not run nothing"},
-		{"with a variable that isn't the windows' to set", message{Argv: []string{"cast", "say", ""}, Env: map[string]string{"LD_PRELOAD": "x"}}, "may not set LD_PRELOAD"},
+		{"with a variable that isn't the windows' to set", message{Argv: []string{"rimokon", "cast", "say", ""}, Env: map[string]string{"LD_PRELOAD": "x"}}, "may not set LD_PRELOAD"},
 	} {
 		tc.m.Say, tc.m.ID = "run", 9
 		w.say(tc.m)
@@ -256,16 +256,16 @@ func TestWhatCantBeStarted(t *testing.T) {
 			t.Errorf("%s: warned %q", tc.name, why)
 		}
 	}
-	w.say(message{Say: "run", ID: 10, Argv: []string{"cast", "env", "RIMOKON_NO_PAIRING"}, Env: map[string]string{"RIMOKON_NO_PAIRING": "1"}})
+	w.say(message{Say: "run", ID: 10, Argv: []string{"rimokon", "cast", "env", "RIMOKON_NO_PAIRING"}, Env: map[string]string{"RIMOKON_NO_PAIRING": "1"}})
 	w.expect("started", 10)
 	if out, _, _ := w.all(10); out != "1" {
 		t.Errorf("its own variable: %q", out)
 	}
 	// A number is one program's until that has ended
-	w.run(11, "cast", "deaf")
+	w.run(11, "rimokon", "cast", "deaf")
 	w.expect("started", 11)
 	w.expect("out", 11)
-	w.run(11, "cast", "say", "")
+	w.run(11, "rimokon", "cast", "say", "")
 	w.expect("missing", 11)
 	w.say(message{Say: "stop", ID: 11})
 	w.expect("ended", 11)
@@ -278,7 +278,7 @@ func TestADetachedProgramOutlivesTheWindow(t *testing.T) {
 	if err := os.WriteFile(waits, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	w.say(message{Say: "detach", Argv: []string{"cast", "write", waits, result}})
+	w.say(message{Say: "detach", Argv: []string{"rimokon", "cast", "write", waits, result}})
 	w.say(message{Say: "detach", Argv: []string{"cat", "/etc/passwd"}})
 	if why := <-w.warned; !strings.Contains(why, "may not run cat") {
 		t.Errorf("warned %q", why)
@@ -294,7 +294,7 @@ func TestADetachedProgramOutlivesTheWindow(t *testing.T) {
 // One that reads has the end of its input to end by, after what the window had still to tell it.
 func TestAProgramThatReadsEndsByItself(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "echo")
+	w.run(1, "rimokon", "cast", "echo")
 	w.expect("started", 1)
 	w.say(message{Say: "write", ID: 1, Text: "the last key"})
 	w.say(message{Say: "kill", ID: 1})
@@ -306,10 +306,10 @@ func TestAProgramThatReadsEndsByItself(t *testing.T) {
 // The window goes, and the programs it had running with it, also one that doesn't want to.
 func TestTheProgramsEndWithTheWindow(t *testing.T) {
 	w := openBridge(t)
-	w.run(1, "cast", "deaf")
+	w.run(1, "rimokon", "cast", "deaf")
 	a := w.expect("started", 1).PID
 	w.expect("out", 1)
-	w.run(2, "cast", "stubborn")
+	w.run(2, "rimokon", "cast", "stubborn")
 	b := w.expect("started", 2).PID
 	w.expect("out", 2)
 	w.bridge.end()
@@ -318,7 +318,7 @@ func TestTheProgramsEndWithTheWindow(t *testing.T) {
 			t.Errorf("%d still runs", pid)
 		}
 	}
-	w.say(message{Say: "run", ID: 3, Argv: []string{"cast", "deaf"}}) // it asked before it heard
+	w.say(message{Say: "run", ID: 3, Argv: []string{"rimokon", "cast", "deaf"}}) // it asked before it heard
 	<-w.warned
 }
 
@@ -346,7 +346,7 @@ func TestTheWindowHearsThatAFileHasChanged(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 	w.say(message{Say: "watch", Path: missing})
-	w.run(1, "cast", "say", "") // once that has started, the files are watched
+	w.run(1, "rimokon", "cast", "say", "") // once that has started, the files are watched
 	w.expect("started", 1)
 	w.all(1)
 	write("settled", "b", old) // the same time and size, in the same file, is no change that can be seen: so another size
@@ -365,7 +365,7 @@ func TestTheWindowHearsThatAFileHasChanged(t *testing.T) {
 		t.Fatalf("%+v", m)
 	}
 	w.say(message{Say: "unwatch", Path: missing})
-	w.run(2, "cast", "say", "")
+	w.run(2, "rimokon", "cast", "say", "")
 	w.expect("started", 2)
 	w.all(2)
 	if err := os.Remove(missing); err != nil {
@@ -399,14 +399,14 @@ func TestTheWindowAnswersEachWhoAsks(t *testing.T) {
 	w := openBridge(t)
 	ask := func(function string) <-chan reply {
 		answer := make(chan reply, 1)
-		go func() { answer <- w.bridge.ask(context.Background(), call{"beam", function, []string{"a b", "c"}}) }()
+		go func() { answer <- w.bridge.ask(context.Background(), call{"rimokon", function, []string{"a b", "c"}}) }()
 		return answer
 	}
 	first := ask("one")
 	one := w.hear()
 	second := ask("two")
 	two := w.hear()
-	if one.Say != "call" || one.Target != "beam" || one.Function != "one" || strings.Join(one.Args, "+") != "a b+c" || two.Function != "two" {
+	if one.Say != "call" || one.Target != "rimokon" || one.Function != "one" || strings.Join(one.Args, "+") != "a b+c" || two.Function != "two" {
 		t.Fatalf("%+v, %+v", one, two)
 	}
 	w.say(message{Say: "refuse", ID: two.ID, Text: "no such function"})
@@ -449,7 +449,7 @@ func TestAnOddMessageIsPassedOver(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	w.run(1, "cast", "say", "")
+	w.run(1, "rimokon", "cast", "say", "")
 	w.expect("started", 1)
 }
 

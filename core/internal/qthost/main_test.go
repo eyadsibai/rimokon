@@ -19,21 +19,21 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
-// The test binary is also what the host runs: Qt's qml command (qml6), and a program of Rimokon's (cast), each by the
-// name it's started under. So these tests need no Qt and no shell.
+// The test binary is also what the host runs: Qt's qml command (qml6), and Rimokon (rimokon cast ...), each by the name
+// it's started under. So these tests need no Qt and no shell.
 func TestMain(m *testing.M) {
 	switch filepath.Base(os.Args[0]) {
 	case "qml6":
 		standInQt()
-	case "cast":
-		standInProgram(os.Args[1:])
+	case "rimokon":
+		standInProgram(os.Args[2:])
 	case Name:
 		os.Exit(Main(os.Args[1:], func(word string) bool { return word == "movie" }))
 	}
 	testguard.Main(m)
 }
 
-// standInProgram does what its first argument says.
+// standInProgram does what its first argument says, the one after cast.
 func standInProgram(args []string) {
 	switch args[0] {
 	case "say": // and how it ends
@@ -57,8 +57,8 @@ func standInProgram(args []string) {
 	case "bytes": // that are no text, and half a character at the end
 		os.Stdout.Write([]byte{'a', 0xff, 'b', 0xc3})
 	case "leave": // something behind that holds its output open
-		child := exec.Command(os.Args[0], "deaf")
-		child.Args[0] = "cast"
+		child := exec.Command(os.Args[0], "cast", "deaf")
+		child.Args[0] = "rimokon"
 		child.Stdout = os.Stdout
 		if child.Start() == nil {
 			fmt.Println(child.Process.Pid)
@@ -130,7 +130,7 @@ func standInQt() {
 		say(message{Say: "broken", Text: invitation.Page + ":87 Type RemoteWindow unavailable\n"})
 	case "never":
 	default:
-		say(message{Say: "run", ID: 1, Argv: []string{"cast", "deaf"}})
+		say(message{Say: "run", ID: 1, Argv: []string{"rimokon", "cast", "deaf"}})
 		say(message{Say: "opened"})
 	}
 	for {
