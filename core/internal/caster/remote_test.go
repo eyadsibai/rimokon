@@ -40,7 +40,13 @@ func roomRoutes(t *testing.T, conf string) {
 }
 
 func TestRemoteGroupLeavesCastableMembers(t *testing.T) {
-	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n[tv.hall]\nkind='dlna'\nhost='127.0.0.2'\n")
+	for how, den := range map[string]string{"its setting": "host='127.0.0.1'\nremote=true", "its name": "host='den.tail1234.ts.net'"} {
+		t.Run(how, func(t *testing.T) { leavesCastableMembers(t, den) })
+	}
+}
+
+func leavesCastableMembers(t *testing.T, den string) {
+	roomRoutes(t, "[tv.den]\nkind='lg'\n"+den+"\n[tv.hall]\nkind='dlna'\nhost='127.0.0.2'\n")
 	for _, names := range []string{"", "den,hall", "den"} {
 		var log bytes.Buffer
 		c := &command{stderr: &log}

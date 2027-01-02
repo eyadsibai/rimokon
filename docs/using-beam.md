@@ -94,7 +94,8 @@ Setup asks only that address. Give the driver kind explicitly and leave host ove
 unset. Someone at the TV may need to accept a prompt or enter a code. If the connection
 fails, check the route, access policy and TV power. The saved host stays put.
 You can also put `remote = true` under an existing `[tv.den]` in `config.toml`.
-Use this for DNS names, subnet routers and ambiguous interfaces, including macOS utun.
+Use this where Rimokon can't tell the way by itself: for a TV saved by a name that isn't
+Tailscale's, and on a Mac for a VPN other than Tailscale.
 If a home router carries your tunnel and the TV can fetch a file directly from
 this computer, set `remote = false` in **that TV's table**. This also allows
 normal local wake and directed discovery for that TV. It cannot make a router
@@ -103,9 +104,12 @@ Set up any linked speaker by its exact address in the speaker table.
 
 Status reports `tv.via` as `tailscale` on a detected Tailscale route or `routed` for
 another known tunnel or the explicit setting. An ordinary home route or an unknown one
-keeps the existing behavior. No DNS lookup, ping or service call is needed to classify
-a literal address. Rimokon checks again on subsequent operations. Never rely on an
-address range alone to identify a VPN.
+keeps the existing behavior. No DNS lookup, ping or service call is needed for that.
+Rimokon checks again on subsequent operations. A name that ends in `.ts.net` counts as
+Tailscale. A Mac calls every tunnel `utun`, so there Rimokon goes by the addresses too:
+such a tunnel is Tailscale's when the TV's address, or this Mac's own address in it, is
+one that Tailscale gives (100.64.0.0/10 or fd7a:115c:a1e0::/48). An address alone is no
+sign of a VPN, as some internet providers use the same range. `remote` goes before all of this.
 
 Volume, keys, power off, apps and playback control use the saved address. Use the
 TV’s own apps for video. Rimokon refuses local files, converted or relayed links,

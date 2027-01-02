@@ -15,7 +15,17 @@ func TestRoutes(t *testing.T) {
 		{"tailscale0", "192.0.2.4", "100.64.0.1", "tailscale"},
 		{"tailscale0", "100.64.0.3", "100.64.0.1", "tailscale"},
 		{"wg0", "192.0.2.4", "100.64.0.1", "routed"},
-		{"utun2", "192.0.2.4", "100.64.0.1", "unknown"},
+		// A Mac calls every tunnel utun. What tells Tailscale's from its own services' and other VPNs' is an address that
+		// Tailscale gives: the TV's, or for a TV behind a computer at home, this one's in the tunnel
+		{"utun2", "100.64.0.3", "100.64.0.1", "tailscale"},
+		{"utun2", "fd7a:115c:a1e0::3", "fd7a:115c:a1e0::1", "tailscale"},
+		{"utun2", "192.0.2.4", "100.64.0.1", "tailscale"},
+		{"utun2", "fd00::4", "fd7a:115c:a1e0::1", "tailscale"},
+		{"utun2", "100.64.0.3", "192.0.2.5", "tailscale"},
+		{"utun2", "192.0.2.4", "192.0.2.5", "unknown"},
+		{"utun2", "fd00::4", "fd00::5", "unknown"},
+		{"utun2", "100.63.255.255", "100.128.0.0", "unknown"}, // just outside
+		{"utun2", "fd7a:115c:a1e1::3", "fd7a:115c:a1df::1", "unknown"},
 		{"en0", "192.0.2.4", "100.64.0.1", "unknown"},
 		{"en0", "100.64.0.3", "100.64.0.1", "direct"},
 	} {
@@ -27,6 +37,35 @@ func TestRoutes(t *testing.T) {
 	}
 	if classify(netip.Addr{}, netip.Addr{}, nil) != Unknown {
 		t.Fatal("missing route classified")
+	}
+}
+
+// A name that Tailscale gives says it by itself: nothing is looked up for that, on no system. What the owner says
+// still goes before it.
+func TestTailscaleNames(t *testing.T) {
+	saved := inspect
+	defer func() { inspect = saved }()
+	inspect = func(a netip.Addr) Path { t.Errorf("looked up as %v", a); return Unknown }
+	t.Setenv(Selected, "")
+	t.Setenv(Local, "")
+	for host, want := range map[string]Path{
+		"tv.tail1234.ts.net": Tailscale, "TV.Tail1234.TS.net.": Tailscale, "a.b.c.ts.net": Tailscale,
+		"ts.net": Unknown, ".ts.net": Unknown, "tv.ts.net.example": Unknown, "tvts.net": Unknown, "tv.nots.net": Unknown, "tv": Unknown, "tv.lan": Unknown,
+	} {
+		if got := To(host, ""); got != want {
+			t.Errorf("%s: %s, want %s", host, got, want)
+		}
+		if got := Remote(host); got != (want == Tailscale) {
+			t.Errorf("%s: remote: %v", host, got)
+		}
+		if To(host, "0") != Direct || To(host, "1") != Routed {
+			t.Errorf("%s: what the owner says is lost", host)
+		}
+	}
+	const host = "tv.tail1234.ts.net"
+	t.Setenv(Local, host)
+	if Remote(host) {
+		t.Error("remote = false is lost")
 	}
 }
 

@@ -426,5 +426,7 @@ tailnet address. Check pairing and denial, the selected name after a disconnect,
 volume and app control, a route change, and a failed pairing with no key reuse.
 Check `via`, no discovery, no wake broadcasts, no media or display listener,
 a refused relay login and an explicit wake via the owner’s saved SSH alias.
+On a Mac, leave `remote` out: `via` is `tailscale` there too, for a tailnet address, for a
+name that ends in `.ts.net` and for a TV behind the subnet router.
 Verify that receiver-to-laptop access is independently restricted even when the
 control session works. Repeat the normal home flow with the VPN disconnected.

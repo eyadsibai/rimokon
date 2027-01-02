@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -46,6 +47,19 @@ func vpn(name string) Path {
 	return Unknown
 }
 
+// tailnet are the addresses that Tailscale gives: some of a range that providers and other VPNs use too, and one of its own.
+var tailnet = []netip.Prefix{netip.MustParsePrefix("100.64.0.0/10"), netip.MustParsePrefix("fd7a:115c:a1e0::/48")}
+
+func inTailnet(addr netip.Addr) bool {
+	return slices.ContainsFunc(tailnet, func(p netip.Prefix) bool { return p.Contains(addr) })
+}
+
+// tailscaleName says whether host is a name that Tailscale gives to a device (MagicDNS).
+func tailscaleName(host string) bool {
+	name, ok := strings.CutSuffix(strings.ToLower(strings.TrimSuffix(host, ".")), ".ts.net")
+	return ok && name != ""
+}
+
 func classify(dst, src netip.Addr, links []link) Path {
 	for _, l := range links {
 		if !src.IsValid() || src != l.prefix.Addr() {
@@ -56,6 +70,11 @@ func classify(dst, src netip.Addr, links []link) Path {
 		}
 		switch {
 		case strings.HasPrefix(l.name, "utun"):
+			// A Mac calls every tunnel utun, its own services' too. With an address that Tailscale gives, it's away from
+			// home: the TV's, or this computer's in the tunnel to a TV that's behind another one (a subnet route)
+			if inTailnet(dst) || inTailnet(src) {
+				return Tailscale
+			}
 			return Unknown
 		case l.prefix.Contains(dst):
 			return Direct
@@ -67,7 +86,8 @@ func classify(dst, src netip.Addr, links []link) Path {
 var inspect = pathFor
 
 // Ask the kernel for the selected source address. Connect on a UDP socket
-// sends no datagram. Other routes, including ambiguous utun, stay unknown.
+// sends no datagram. Other routes stay unknown, a utun that nothing tells from
+// a service of the Mac's own included.
 func pathFor(dst netip.Addr) Path {
 	c, err := net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(netip.AddrPortFrom(dst, 9)))
 	if err != nil {
@@ -96,7 +116,8 @@ func pathFor(dst netip.Addr) Path {
 	return Unknown
 }
 
-// To is per operation. Neither a CGNAT address nor a name proves a VPN.
+// To is per operation. A CGNAT address alone proves no VPN: a provider's network
+// has them too. Of the names, only Tailscale's own say the route.
 // The TOML reader gives us "1", "0" and "" for true, false and unset.
 // A home router may carry return traffic over the very same tunnel.
 func To(host, setting string) Path {
@@ -105,6 +126,9 @@ func To(host, setting string) Path {
 		return Direct
 	case "1":
 		return Routed
+	}
+	if tailscaleName(host) {
+		return Tailscale
 	}
 	addr, err := netip.ParseAddr(host)
 	if err != nil || !addr.IsValid() || addr.IsUnspecified() || addr.IsMulticast() {
