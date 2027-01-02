@@ -288,7 +288,7 @@ func (m *member) begin() error {
 			return err
 		}
 	}
-	t, err := g.finder.find(g.ctx, m.tv, m.note)
+	t, err := g.finder.find(g.ctx, m.tv, false, m.note)
 	if err != nil {
 		return err
 	}

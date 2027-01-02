@@ -168,7 +168,7 @@ func (p *queuePlayer) targets(from, to string) (moveTargets, error) {
 
 // awake opens only the player's connection. find would try waking a TV.
 func (f *finder) awake(ctx context.Context, t tv, source tv) (tv, error) {
-	if device.About(f.kind(t.name)).LatePlayer && (f.on == nil || !f.on(ctx, t.name, t.host)) {
+	if device.About(f.kind(t.name)).LatePlayer && (f.on == nil || f.on(ctx, t.name, t.host) != device.On) {
 		return t, errors.New("the second TV couldn't confirm it is on; turn it on and check pairing")
 	}
 	t.addresses = f.stands(ctx, t.host)

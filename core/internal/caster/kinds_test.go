@@ -114,7 +114,7 @@ func whenSilent(t *testing.T, kind, via string) string {
 		return true
 	}
 	k.finder.settle = 0
-	got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: via}, func(string) {})
+	got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: via}, false, func(string) {})
 	switch {
 	case !woken && asked == 1 && err != nil:
 		return "asked once"

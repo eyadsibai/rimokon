@@ -450,8 +450,7 @@ func (p *queuePlayer) goesOnInAnother() bool {
 		return false
 	}
 	p.log("INFO", longerThanOne)
-	p.getReady("Starting on the TV…", *p.current(), int(next))
-	p.attempt.unasked = true
+	p.getReady("Starting on the TV…", *p.current(), int(next), true)
 	return true
 }
 

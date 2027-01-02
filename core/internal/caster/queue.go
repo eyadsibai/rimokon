@@ -269,8 +269,7 @@ func (p *queuePlayer) finished() {
 		p.wait(p.index + 1)
 	default:
 		p.letGo()
-		p.start(p.index+1, false, nil)
-		p.attempt.unasked = true
+		p.goTo(p.index+1, false, true, nil)
 	}
 }
 

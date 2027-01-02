@@ -83,7 +83,7 @@ func TestRelocation187WrongPeerGetsNoRegistration(t *testing.T) {
 					t.Error("connected to another TV")
 				}
 			case "caster":
-				if d.OnNow(ctx) {
+				if d.OnNow(ctx) != "" {
 					t.Error("accepted another TV for casting")
 				}
 			case "inventory":
