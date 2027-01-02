@@ -12,8 +12,6 @@ QtObject {
   onActiveChanged: _follow()
   Component.onCompleted: _follow()
 
-  // It belongs to the loader: Qt's garbage collector takes what belongs to nobody, and crashes when it meets
-  // a window that's just being destroyed.
   function _follow() {
     if (active === (item !== null) || !component) return
     if (active) { item = component.createObject(loader); return }
