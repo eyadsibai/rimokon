@@ -36,20 +36,28 @@ func TestOnlyTheLastLevelGoes(t *testing.T) {
 // What's asked for while a volume command is on its way goes after it, in the order it was asked for: a level and a mute
 // that wait don't take each other's place, and a step doesn't let a later mute pass.
 func TestVolumeKeepsItsOrder(t *testing.T) {
-	src := readSource(t, "apps", "linux", "Service.qml")
+	for app, c := range map[string]struct{ src, exit string }{
+		"the bar":       {barService(t), barVolumeEnds},
+		"the Linux app": {readSource(t, "apps", "linux", "Service.qml"), appVolumeEnds},
+	} {
+		t.Run(app, func(t *testing.T) { volumeKeepsItsOrder(t, c.src, c.exit) })
+	}
+}
+
+func volumeKeepsItsOrder(t *testing.T, src, exit string) {
 	var functions strings.Builder
 	for _, name := range []string{"pressedAt", "nudgeVolume", "nextStep", "toggleMute", "rollbackVolume", "sameVolume", "pressVolume", "runVolume"} {
 		functions.WriteString("root." + name + " = " + strings.TrimSpace(qmlBlock(t, src, "  function "+name+"(", "  ")) + "\n")
 	}
-	finish := qmlBlock(t, src[strings.Index(src, "id: volumeProcess"):], "function finish(code, failedStart) {", "    ")
+	finish := strings.TrimPrefix(qmlBlock(t, src[strings.Index(src, "id: volumeProcess"):], exit, "    "), "onExited: ")
 	runNode(t, `
 let now = 1000, sent = [], said = [], finish;
 const Date = { now() { return now } }, timer = { running: false, restart() {}, stop() {} };
 const volumeDebounce = timer, errorHold = timer, delayedRefresh = timer, volumeErr = { text: "" }, strings = { t(id) { return id } }, command = [];
 const volumeProcess = { on: false, get running() { return this.on }, set running(on) { this.on = on; if (on) sent.push(this.forTarget + " " + this.args.join(" ")) } };
 const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, target: "den", standaloneSpeaker: "", volumeAccepted: false,
-  _muted: -1, _volume: -1, _reportedVolume: null, _waiting: [], _steps: [], lastError: "", get muted() { return this._muted === 1 },
-  targetedFor(name, args) { return args }, logFailure() {}, holdError(why) { this.lastError = why } };
+  _muted: -1, _volume: -1, _reportedVolume: null, _waiting: [], _steps: [], _turn: 0, lastError: "", get muted() { return this._muted === 1 },
+  targetedFor(name, args) { return args }, lastLine(text) { return text }, logFailure() {}, holdError(why) { this.lastError = why } };
 with (root) {
 `+functions.String()+"finish = "+finish+`
 }
@@ -62,11 +70,16 @@ const want = (what, went, says) => {
   sent = []; said = []; root._muted = root._volume = -1;
 };
 const level = (n, tv) => root.runVolume(["vol", String(n)], tv || "den", "");
-const press = (...keys) => keys.forEach((key) => { now += 50; if (key === "M") root.toggleMute(); else root.nudgeVolume(key === "+" ? 5 : -5) });
+const press = (...keys) => keys.forEach((key) => { now += apart; if (key === "M") root.toggleMute(); else root.nudgeVolume(key === "+" ? 5 : -5) });
+let apart = 50;
 
 press("+", "+", "M"); want("steps, then a mute", "den vol up,den vol up,den mute");
 press("+", "M", "-"); want("a mute between steps", "den vol up,den mute,den vol down");
 press("+", "M", "+", "M"); want("the last of two mutes", "den vol up,den vol up,den unmute");
+apart = 0; // a busy computer hands over several at once
+press("+", "+", "M"); want("steps, then a mute, at once", "den vol up,den vol up,den mute");
+press("+", "M", "-"); want("a mute between steps, at once", "den vol up,den mute,den vol down");
+apart = 50;
 press("+", "-", "M"); end(1200); want("a step that waited too long", "den vol up,den mute", "service.keyLate");
 press("+", "-", "M"); root.canControlAudio = false; want("a TV that's gone from the settings", "den vol up,den mute"); root.canControlAudio = true;
 
