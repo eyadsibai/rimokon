@@ -418,8 +418,7 @@ cast a.mp4
 test-screen
   invented:
     exit 1
-    rimokon: 127.0.0.9 didn't answer DLNA discovery. Is the TV on? If it is, the firewall is
-    probably dropping the reply. Fix it once with:  rimokon firewall
+    rimokon: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is probably dropping the reply. Fix it once with: rimokon firewall
 firewall
   invented:
     exit 0
