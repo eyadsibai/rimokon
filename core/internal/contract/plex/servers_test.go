@@ -134,12 +134,14 @@ func TestAServerThatRefusesItsKey(t *testing.T) {
 	p := newHome(t)
 	attic := p.mine("Attic")
 	p.signIn()
-	attic.Say("/library/sections", sim.Fault{Status: http.StatusUnauthorized})
-	p.cloud.Forget()
-	p.run("library", "recent").Want(1, "", program+"attic: the server of the library attic refuses the key that plex.tv has for it; "+
-		"try again in a few minutes, or sign in again with: rimokon plex login\n")
-	if got := len(p.cloud.Asked()); got != 1 {
-		t.Errorf("plex.tv was asked %d times", got)
+	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
+		attic.Say("/library/sections", sim.Fault{Status: status})
+		p.cloud.Forget()
+		p.run("library", "recent").Want(1, "", program+"attic: the server of the library attic refuses the key that plex.tv has for it; "+
+			"try again in a few minutes, or sign in again with: rimokon plex login\n")
+		if got := len(p.cloud.Asked()); got != 1 {
+			t.Errorf("plex.tv was asked %d times after HTTP %d", got, status)
+		}
 	}
 }
 

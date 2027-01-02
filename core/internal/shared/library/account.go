@@ -74,7 +74,8 @@ func Quietly(ctx context.Context) context.Context { return context.WithValue(ctx
 // either is another one than before. It asks once.
 func (s *Server) findAgain(ctx context.Context, failed error) error {
 	var e *Error
-	if !errors.As(failed, &e) || !e.away && e.Status != http.StatusUnauthorized && e.Status != 498 { // 498: Plex's "Token Expired"
+	refusals := []int{http.StatusUnauthorized, http.StatusForbidden, 498} // 498: Plex's "Token Expired"
+	if !errors.As(failed, &e) || !e.away && !slices.Contains(refusals, e.Status) {
 		return failed
 	}
 	s.asked = true
