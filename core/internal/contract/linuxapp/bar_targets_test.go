@@ -227,7 +227,7 @@ want("the heading", root.targetLabel, "den");
 	// The windows are headed with it, not with a fixed room (the bar's panel: contract/plugin)
 	for _, c := range []struct{ file, snippet string }{
 		{"apps/linux/RemoteHeader.qml", "text: remote.speakerMode ? remote.svc.speakerLabel(remote.svc.pickedSpeaker) : remote.svc.targetLabel || "},
-		{"apps/linux/CastWindow.qml", "text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
+		{"apps/linux/CastWindow.qml", "text: win.toSpeakers ? win.svc.speakerNames(win.castOn) : win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
 	} {
 		if !strings.Contains(readSource(t, strings.Split(c.file, "/")...), c.snippet) {
 			t.Errorf("%s isn't headed with the TV's name (%q)", c.file, c.snippet)
@@ -241,10 +241,12 @@ func TestBroadcastUsesConfirmedExactTargets(t *testing.T) {
 	src := readSource(t, "apps", "linux", "CastWindow.qml")
 	fn := qmlBlock(t, src, "  function castArgs(", "  ")
 	runNode(t, fn+`
-var broadcasting = true, castTo = ["den", "bedroom"], castableTvs = [{id:"den_2"},{id:"bedroom"}];
+var toSpeakers = false, castOn = [], broadcasting = true, castTo = ["den", "bedroom"], castableTvs = [{id:"den_2"},{id:"bedroom"}];
 if (JSON.stringify(castArgs()) !== JSON.stringify(["--to","=den,=bedroom"])) throw Error("broadcast changed selected rooms");
 broadcasting = false;
 if (castArgs().length !== 0) throw Error("single TV gained broadcast selector");
+toSpeakers = true; castOn = ["bath", "kitchen"];
+if (JSON.stringify(castArgs()) !== JSON.stringify(["--speakers","=bath,=kitchen"])) throw Error("a cast on speakers changed selected rooms");
 `)
 }
 
