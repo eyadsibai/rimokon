@@ -72,6 +72,7 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	voice := &voiceKey{talks: newTalks(ctx, s.d, &tasks), out: out}
+	defer func() { voice.end(ctx, keys.C, err) }()
 	enhanced := os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1"
 	if s.canTalk() {
 		voice.help(enhanced)

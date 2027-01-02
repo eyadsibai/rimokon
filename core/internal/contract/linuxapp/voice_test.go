@@ -3,12 +3,21 @@
 package linuxapp
 
 import (
+	"crypto/x509"
+	"encoding/pem"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/recorder"
 )
 
 // The remote's microphone (#188): its key, or v, is held to talk, and it's there only where the TV listens. What ends it
@@ -137,6 +146,80 @@ func TestTheTVStopsListening(t *testing.T) {
 	s.does("up VOICE")
 	s.wants("half a minute", "hold VOICE", "release VOICE")
 	s.quit()
+}
+
+// The program's own pipe, a simulated Android TV and a stand-in for what records: a remote that closes while its
+// microphone key is held has the TV hear all that was said so far, and gives it a while to make that out.
+func TestAClosedRemoteLetsTheTVHearItOut(t *testing.T) {
+	t.Parallel()
+	for how, closes := range waysToClose {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			s := newHand(t, "")
+			cert, key, err := remotev2.MakeIdentity("a test")
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, _ := pem.Decode(cert)
+			known, err := x509.ParseCertificate(b.Bytes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var tv *atvremote.Sim
+			sim := contract.NewSim(t, func() (contract.Simulator, error) {
+				var err error
+				tv, err = atvremote.Start(atvremote.Options{Host: contract.Loopback(t), Paired: []*x509.Certificate{known}})
+				return tv, err
+			})
+			sim.Set(map[string]any{"voice_mode": "accept"})
+			h := contract.New(t)
+			h.Install("pw-record")
+			if err := os.Symlink(h.Path("bin/pw-record"), filepath.Join(s.home, "bin/pw-record")); err != nil {
+				t.Fatal(err)
+			}
+			s.write("bin/beam", "#!/bin/sh\nexec '"+h.Path("install/bin/beam")+"' \"$@\"\n", 0755)
+			s.write("config/beam/config.toml", fmt.Sprintf("default = 'living_room'\n[tv.living_room]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\n",
+				sim.Host(), tv.APIPort(), tv.PairPort()), 0600)
+			s.write("config/beam/keys/androidtv-cert.pem", string(cert), 0600)
+			s.write("config/beam/keys/androidtv-key.pem", string(key), 0600)
+			sound, records := contract.Repo("core/internal/sim/atvremote/testdata/voice-synthetic.pcm"), filepath.Join(s.home, "recorders")
+			s.env = append(s.env, "MIC_STUB_SOUND="+sound, "MIC_STUB_LOG="+records)
+			s.open()
+			heard := func() atvremote.VoiceState {
+				var st atvremote.State
+				if sim.State(&st); st.Voice == nil {
+					return atvremote.VoiceState{}
+				}
+				return *st.Voice
+			}
+			s.does("down VOICE")
+			s.until("the TV to hear something", func() bool { return heard().Bytes > 0 })
+			asked := time.Now()
+			closes(s)
+			s.until("the TV to be told that it's over", func() bool { return heard().Phase == "ended" })
+			told := time.Now()
+			s.waitExit()
+			if had, took := time.Since(told), time.Since(asked); had < 500*time.Millisecond || took >= 5*time.Second {
+				t.Errorf("the TV had %v to make it out, and it took %v to close", had, took)
+			}
+			said, err := os.ReadFile(sound)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if v := heard(); v.Bytes < len(said) {
+				t.Errorf("the TV heard %+v, and %d bytes were said", v, len(said))
+			}
+			log, err := recorder.ReadLog(records)
+			if err != nil || len(log) == 0 {
+				t.Fatalf("what recorded: %v, %v", log, err)
+			}
+			for _, e := range log {
+				if syscall.Kill(e.PID, 0) == nil {
+					t.Errorf("%s still records", e.Name)
+				}
+			}
+		})
+	}
 }
 
 // What's said of talking is over the touchpad, so no key moves. In the smallest window with the most in it, what

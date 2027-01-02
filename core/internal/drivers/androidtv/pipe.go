@@ -106,6 +106,7 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	defer s.unlisten()
 
 	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *playWatch, 1), arrows: newArrowQueue(), talks: newTalks(ctx, s.d, &tasks)}
+	defer func() { input.talks.close(err) }()
 	// What plays, in the background: an adb that can't reach the TV takes seconds to give
 	// up, and keys mustn't wait for that
 	if s.d.adb() {

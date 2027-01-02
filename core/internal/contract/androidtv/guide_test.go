@@ -100,6 +100,12 @@ var guideChecks = map[string]guideCheck{
 		}
 	}},
 	"rimokon voice": {typed: talkInTerminal},
+	"rimokon remote": {typed: func(_ *home, tm *contract.Terminal) {
+		tm.WaitFor("v talk to the TV")
+		tm.Type("v")
+		tm.WaitFor("The TV is listening.")
+		tm.Type("q")
+	}},
 	"RIMOKON_DEBUG=1 rimokon tv key home\nrimokon logs --bundle": {out: `(?s).*`, err: `(?s).*`, after: func(h *home) {
 		h.wantKeys("HOME")
 		files, err := filepath.Glob(h.Path("beam-log-*.txt"))

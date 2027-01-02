@@ -301,7 +301,7 @@ func TestVoice_TheTVGoesAway(t *testing.T) {
 	h.hears()
 	h.sim.Set(to{"forget_client": true})
 	tm.WantEnd(1)
-	if got := strings.TrimPrefix(tm.Screen(), listening); got != strings.ReplaceAll(errf("the connection to the TV closed"), "\n", "\r\n") {
+	if got := strings.TrimPrefix(tm.Screen(), listening); got != "rimokon: the connection to the TV closed\r\n" {
 		t.Errorf("the terminal shows %q", got)
 	}
 	h.wantQuiet()
@@ -527,6 +527,37 @@ func TestPipe_TheEndWhileTalking(t *testing.T) {
 	}
 }
 
+// The app closes as soon as the key is let go: the TV still hears the last words.
+func TestPipe_TheLastWordsAsItCloses(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]func(*pipe){
+		"its input ends": func(p *pipe) { p.CloseInput() },
+		"SIGTERM":        func(p *pipe) { p.Signal(syscall.SIGTERM) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newListener(t, "pw-record")
+			p := h.pipeThatTalks()
+			p.send("hold VOICE")
+			p.expect(talking)
+			p.send("release VOICE")
+			end(p)
+			h.hearsItOut()
+			p.Wait()
+		})
+	}
+}
+
+// hearsItOut is that the TV heard all that was said, and had a while to make it out before the connection went.
+func (h *home) hearsItOut() {
+	h.t.Helper()
+	h.Until("the TV to be told that it's over", func() bool { return h.state().Voice.Phase == "ended" })
+	told := time.Now()
+	h.wantHeard(0)
+	if had := time.Since(told); had < 500*time.Millisecond {
+		h.t.Errorf("the TV had only %v to make it out", had)
+	}
+}
+
 // Where nothing is installed the key is there all the same on Linux, and says what to install.
 func TestPipe_VoiceWithoutARecorder(t *testing.T) {
 	h := newListener(t)
@@ -590,6 +621,63 @@ func TestRemote_AnotherKeyEndsIt(t *testing.T) {
 	tm.Type("q")
 	tm.WantEnd(0)
 	h.over(0)
+}
+
+const stillHears = "\r\nThe TV still hears what you said last. Ctrl-C quits at once.\r\n"
+
+// q, right after the last word. The terminal says why it isn't back at once.
+func TestRemote_TheLastWordsAsItCloses(t *testing.T) {
+	h := newListener(t, "pw-record")
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("The TV is listening.")
+	tm.Type("q")
+	tm.WaitFor(stillHears)
+	h.hearsItOut()
+	tm.WantEnd(0)
+}
+
+func TestRemote_CtrlCDoesntWaitForTheLastWords(t *testing.T) {
+	h := newListener(t, "pw-record")
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("The TV is listening.")
+	tm.Type("q")
+	tm.WaitFor(stillHears)
+	asked := time.Now()
+	tm.Type("\x03")
+	tm.WantEnd(0)
+	if took := time.Since(asked); took > 1500*time.Millisecond { // (the TV has 2 seconds without it)
+		t.Errorf("it ended after %v", took)
+	}
+	h.over(0)
+}
+
+// What went wrong with talking is said at the end too.
+func TestRemote_AMutedMicrophoneAsItCloses(t *testing.T) {
+	h := newListener(t, "pw-record")
+	h.File("muted.pcm", strings.Repeat("\x00", 20000), 0o600)
+	tm := h.with("MIC_STUB_SOUND=" + h.Path("muted.pcm")).remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("The TV is listening.")
+	tm.Type("q")
+	tm.WaitFor("\r\nonly silence came from the microphone. Is it muted?\r\n")
+	tm.WantEnd(0)
+}
+
+// A TV that's gone hears nothing more, so nothing is waited for.
+func TestRemote_TheTVGoesWhileTalking(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("The TV is listening.")
+	h.hears()
+	h.sim.Set(to{"forget_client": true})
+	tm.WantEnd(1)
+	if s := tm.Screen(); strings.Contains(s, "still hears") || !strings.HasSuffix(s, "rimokon: the connection to the TV closed\r\n") {
+		t.Errorf("the terminal shows %q", s)
+	}
+	h.wantQuiet()
 }
 
 // With Kitty's key events it's held: a release is the end, and so is another window.

@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/microphone"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
@@ -18,11 +20,17 @@ import (
 // voiceHold is the key for it among the pipe's keys that can be held.
 const voiceHold = "VOICE"
 
+// lastTalk is how long the TV still has for what was said last, once the remote has closed: to hear it, and to make it
+// out. (The app gives its pipe 5 seconds to end.)
+const lastTalk = 4 * time.Second
+
 // talks are one remote's, one after another. One goroutine has them, and takes their news in.
 type talks struct {
 	run  func(*talk) // has the TV listen, in the background
+	stop func()      // ends that, whatever is being said
 	news chan talkNews
 	now  *talk // the one whose key is down, nil for none
+	on   int   // how many aren't over, as far as their news say
 }
 
 type talk struct {
@@ -39,8 +47,10 @@ type talkNews struct {
 // canTalk says whether a remote has a key for talking: the TV listens, and it can be recorded here.
 func (s *session) canTalk() bool { return listens(s.r.State()) && microphone.Here() }
 
-// newTalks are the talks of a remote that ends with ctx, whatever is being said then. tasks are its background work.
+// newTalks are the talks of a remote that takes their news until ctx ends. tasks are its background work. It calls close
+// at its end, and then waits for them.
 func newTalks(ctx context.Context, d *Driver, tasks *sync.WaitGroup) talks {
+	on, stop := context.WithCancel(context.WithoutCancel(ctx))
 	news := make(chan talkNews, 4)
 	tell := func(n talkNews) {
 		select {
@@ -48,9 +58,12 @@ func newTalks(ctx context.Context, d *Driver, tasks *sync.WaitGroup) talks {
 		case <-ctx.Done():
 		}
 	}
-	return talks{news: news, run: func(now *talk) {
+	return talks{news: news, stop: stop, run: func(now *talk) {
 		inBackground(tasks, func() {
-			err := microphone.Talk(ctx, d, now.done, func() { tell(talkNews{of: now, listening: true}) })
+			err := microphone.Talk(on, d, now.done, func() { tell(talkNews{of: now, listening: true}) })
+			if on.Err() != nil {
+				err = nil // (it was stopped)
+			}
 			if ctx.Err() == nil {
 				tell(talkNews{of: now, err: err})
 			}
@@ -62,6 +75,7 @@ func newTalks(ctx context.Context, d *Driver, tasks *sync.WaitGroup) talks {
 func (t *talks) start() {
 	t.letGo()
 	t.now = &talk{done: make(chan struct{})}
+	t.on++
 	t.run(t.now)
 }
 
@@ -73,11 +87,25 @@ func (t *talks) letGo() {
 	}
 }
 
+// close is the remote's end, which lets go of the key too. why is its error: a TV that's gone hears nothing more.
+func (t *talks) close(why error) {
+	t.letGo()
+	if errors.Is(why, device.ErrUnreachable) {
+		t.stop()
+		return
+	}
+	time.AfterFunc(lastTalk, t.stop)
+}
+
 // down takes news in, and says whether it's about the key that's down. One that's over is over, however long its key
 // stays down.
 func (t *talks) down(n talkNews) bool {
 	is := n.of == t.now
-	if is && !n.listening {
+	if n.listening {
+		return is
+	}
+	t.on--
+	if is {
 		t.now = nil
 	}
 	return is
@@ -127,6 +155,32 @@ func (v *voiceKey) takes(e term.RemoteKeyEvent, at time.Time) bool {
 	}
 	v.letGo()
 	return v.held == "" && (e.Key == "\r" || e.Key == "\n")
+}
+
+// end is the remote's. It says why the terminal isn't back at once, if it isn't, and how talking went. A Ctrl-C
+// doesn't wait for the TV.
+func (v *voiceKey) end(ctx context.Context, keys <-chan term.Read, why error) {
+	v.close(why)
+	if errors.Is(why, device.ErrUnreachable) {
+		return
+	}
+	for late := time.After(300 * time.Millisecond); v.on > 0; {
+		select {
+		case news := <-v.news:
+			v.hear(news)
+		case <-late:
+			fmt.Fprint(v.out, "\r\nThe TV still hears what you said last. Ctrl-C quits at once.\r\n")
+		case read, more := <-keys:
+			if !more {
+				keys = nil
+			} else if slices.Contains(read.Keys, "\x03") {
+				v.stop()
+				return
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
 }
 
 // hear says how talking goes.

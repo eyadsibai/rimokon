@@ -359,15 +359,18 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 	}
 }
 
+// waysToClose are how a remote is closed.
+var waysToClose = map[string]func(*hand){
+	"Esc":          func(s *hand) { s.does("down ESC") },
+	"the desktop":  func(s *hand) { s.does("hide") },
+	"the shortcut": func(s *hand) { s.call("toggle", "remote") },
+}
+
 // The program's own pipe and a simulated Samsung TV, which is sent Press and Release (#270): a remote that closes
 // while a key is held lets go of it on the TV first.
 func TestAClosedRemoteLetsGoOnTheTV(t *testing.T) {
 	t.Parallel()
-	for how, closes := range map[string]func(*hand){
-		"Esc":          func(s *hand) { s.does("down ESC") },
-		"the desktop":  func(s *hand) { s.does("hide") },
-		"the shortcut": func(s *hand) { s.call("toggle", "remote") },
-	} {
+	for how, closes := range waysToClose {
 		t.Run(how, func(t *testing.T) {
 			t.Parallel()
 			s := newHand(t, "")
