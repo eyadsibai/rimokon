@@ -13,8 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/still"
@@ -84,7 +85,11 @@ type screenCheckReceiver struct {
 // over a clip is given it once more: an error ends that, as it could turn the TV on again.
 func checkReceiver(ctx context.Context, host string, useCast bool, port int, on func(context.Context) error) (screenCheckReceiver, error) {
 	if useCast {
-		s, err := chromecast.Connect(ctx, host)
+		receiver, err := device.GoogleCast()
+		if err != nil {
+			return screenCheckReceiver{}, err
+		}
+		s, _, err := receiver.Connect(ctx, host)
 		if err != nil {
 			return screenCheckReceiver{}, err
 		}
@@ -98,13 +103,13 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 			}
 			return s.Do(wait, req)
 		}
-		var owned *chromecast.OwnedVideo
+		var owned device.OwnedVideo
 		ours := func(ctx context.Context) (bool, error) {
 			err := owned.Check(ctx)
-			if errors.Is(err, chromecast.ErrOwnedMediaReplaced) {
+			if errors.Is(err, castv2.ErrOwnedMediaReplaced) {
 				return false, nil
 			}
-			if errors.Is(err, chromecast.ErrOwnedMediaFinished) {
+			if errors.Is(err, castv2.ErrOwnedMediaFinished) {
 				return false, errScreenFinished
 			}
 			if err != nil {
@@ -120,12 +125,12 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 			load: func(ctx context.Context, title, url string) error {
 				asked := time.Now()
 				var err error
-				owned, err = s.LoadOwnedVideo(ctx, url, title)
+				owned, err = s.LoadScreenVideo(ctx, url, title)
 				logLoad(asked, err)
-				if errors.Is(err, chromecast.ErrOwnedMediaUnconfirmed) {
+				if errors.Is(err, castv2.ErrOwnedMediaUnconfirmed) {
 					return errScreenUncertain
 				}
-				if errors.Is(err, chromecast.ErrOwnedMediaReplaced) {
+				if errors.Is(err, castv2.ErrOwnedMediaReplaced) {
 					return errScreenSuperseded
 				}
 				return err
@@ -143,11 +148,11 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 			stop: func(ctx context.Context) error {
 				err := owned.Control(ctx, "stop")
 				switch {
-				case errors.Is(err, chromecast.ErrOwnedMediaReplaced):
+				case errors.Is(err, castv2.ErrOwnedMediaReplaced):
 					return errScreenSuperseded
-				case errors.Is(err, chromecast.ErrOwnedMediaUnconfirmed):
+				case errors.Is(err, castv2.ErrOwnedMediaUnconfirmed):
 					return errScreenUncertain
-				case errors.Is(err, chromecast.ErrOwnedMediaFinished):
+				case errors.Is(err, castv2.ErrOwnedMediaFinished):
 					return errScreenFinished
 				default:
 					return err
