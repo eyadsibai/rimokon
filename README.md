@@ -31,6 +31,8 @@
 
 A *rimokon* (リモコン) is what people in Japan call a remote control. This one runs on your computer. It looks for compatible TVs and speakers on your home network and talks to them directly.
 
+This page describes Rimokon 0.13.0 and what was added since. If yours doesn't know a command, update it, or wait for the next release. `rimokon version` says which one you have.
+
 ## Why Rimokon
 
 - **One remote for every room.** TVs and speakers from different makers take the same commands, each by the name you give it. If a TV can't do something, Rimokon says so.
