@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strconv"
 	"strings"
 	"syscall"
@@ -35,8 +36,8 @@ const signalChildName = "rimokon-e2e-real-signal-child"
 // TestMain shortens them.
 var realWaits [2]time.Duration
 
-// askedWaits are messageHolds, resumeHolds, lateAnswer and lateHolds as a real run has them.
-var askedWaits [4]time.Duration
+// askedWaits are messageHolds, barGoes, resumeHolds, lateAnswer and lateHolds as a real run has them.
+var askedWaits [5]time.Duration
 
 func TestMain(m *testing.M) {
 	if isMPVStandIn(os.Args) {
@@ -61,8 +62,8 @@ func TestMain(m *testing.M) {
 	// tests keep their own clock. TestRealRunWaits checks the real ones.
 	realWaits = [2]time.Duration{standbyWait, followFor}
 	standbyWait, followFor = time.Second, 5*time.Second
-	askedWaits = [4]time.Duration{messageHolds, resumeHolds, lateAnswer, lateHolds}
-	messageHolds, resumeHolds, lateAnswer, lateHolds = 2*time.Second, 2*time.Second, 15*time.Second, 3*time.Second
+	askedWaits = [5]time.Duration{messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds}
+	messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds = 2500*time.Millisecond, 1750*time.Millisecond, 2*time.Second, 15*time.Second, 3*time.Second
 	if os.Getenv(syntheticOptIn) == "1" {
 		os.Setenv("RIMOKON_E2E_SIM", "1")
 		contract.Main(m, nil)
@@ -300,7 +301,7 @@ var fakeWakeDelay time.Duration
 
 func fakeTV(t *testing.T, wol bool, load lg.Load, fault string) *lg.Sim {
 	t.Helper()
-	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound(), Opens: lg.RealOpens})
+	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound(), Opens: lg.RealOpens, Bar: lg.RealBar / 4})
 	check(t, err)
 	t.Cleanup(func() { check(t, s.Close()) })
 	return s
@@ -458,6 +459,35 @@ func TestDirectedJourneyFailureRestoresAndGoesOn(t *testing.T) {
 		includes(t, out.String(), line)
 	}
 	includes(t, diag.String(), "e2e: fails: fixture journey failed")
+	f.verify(t, before)
+}
+
+// A cast that fails has the caster's own log printed, with what the TV answered (#770), and what Beam's log
+// has had: only since the journey began, and without the TV's address.
+func TestDirectedFailedCastPrintsTheLogs(t *testing.T) {
+	f := setupFake(t)
+	before := f.tv.State()
+	var out, diag bytes.Buffer
+	beforeJourneys = func(*runner) { f.tv.FailLoads(100, lg.PlayRefused) }
+	t.Cleanup(func() { beforeJourneys = nil })
+	cases := append(journeysNamed(t, directedJourneys, "cast_a_file_and_stop"), journey{"fails_without_a_cast", func(context.Context, *runner, io.Writer) error {
+		return errors.New("fixture failure")
+	}})
+	if err := runJourneys(context.Background(), f.intent, f.sources, f.parent, &out, &diag, cases); err == nil {
+		t.Fatal("a TV that refuses every video passed")
+	}
+	includes(t, out.String(), "FAIL cast_a_file_and_stop\n")
+	cast, after, _ := strings.Cut(diag.String(), "e2e: cast_a_file_and_stop: ")
+	if !regexp.MustCompile(`(?m)^e2e: cast log: .* Load: HTTP 500, UPnP error 701 after \d`).MatchString(cast) ||
+		!regexp.MustCompile(`(?m)^e2e: beam log: .* cast `).MatchString(cast) {
+		t.Errorf("the failed cast's logs:\n%s", cast)
+	}
+	if strings.Contains(after, "Load: ") {
+		t.Errorf("the next journey has the cast's log:\n%s", after)
+	}
+	if strings.Contains(diag.String(), f.tv.Host()) {
+		t.Error("the output gives the TV's address")
+	}
 	f.verify(t, before)
 }
 
@@ -1301,5 +1331,5 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 // real run must keep them.
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
-	same(t, askedWaits, [4]time.Duration{6 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
+	same(t, askedWaits, [5]time.Duration{9 * time.Second, 7 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
 }

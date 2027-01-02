@@ -191,7 +191,7 @@ func (c *command) sendMessage(ctx context.Context, to messageTarget, over bool, 
 		if err := c.checkMessage(ctx, to.conf, to.Host); err != nil {
 			return "", err
 		}
-		file, err := message.Movie(ctx, dir, opts)
+		file, err := message.Movie(ctx, dir, opts, lasts)
 		if err != nil {
 			return "", err
 		}
