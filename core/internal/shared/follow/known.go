@@ -49,19 +49,20 @@ type Known struct {
 	looked time.Time // when it was last looked for
 }
 
-// They're variables for the tests: the network, how long an answer to who's there holds, and how long after
-// a search the next may come.
+// They're variables for the tests: the network, how long an answer to who's there holds, how long after a search
+// the next may come, and how soon a device is taken for off.
 var (
 	knock       = discover.Knock
 	macOf       = func(host string) string { return discover.MACWithin(host, 200*time.Millisecond) }
 	trusted     = 5 * time.Second
 	searchEvery = time.Minute
+	sayWait     = time.Second // for a device that has no port to knock at
 )
 
 const (
 	knockWait = 700 * time.Millisecond
-	sayWait   = time.Second     // for a device that has no port to knock at
 	idWait    = 2 * time.Second // for the device to say its id
+	slowWait  = 3 * time.Second // for one without a port, as long as a command would wait for it
 )
 
 // identity is what a device was known by at the address saved then. At another address, which somebody has
@@ -90,7 +91,7 @@ func (k *Known) Where(ctx context.Context, look bool) (string, error) {
 	}
 	it, known := k.load()
 	if !known {
-		if look && k.knock(ctx, h) {
+		if look && k.knock(ctx, h, identity{}) {
 			k.learn(ctx, h)
 			k.asked = time.Now()
 		}
@@ -102,7 +103,7 @@ func (k *Known) Where(ctx context.Context, look bool) (string, error) {
 	answers := false
 	way := Way{Saved: h, Answers: func() bool {
 		// A status, asked for again and again, does without: such a receiver takes one connection at a time
-		answers = k.ByMAC && !look || k.knock(ctx, h)
+		answers = k.ByMAC && !look || k.knock(ctx, h, it)
 		return answers
 	}}
 	if look && !discover.Off() && (k.looked.IsZero() || time.Since(k.looked) >= searchEvery) {
@@ -112,12 +113,12 @@ func (k *Known) Where(ctx context.Context, look bool) (string, error) {
 				// Its answer to the search may have it in the table: another by that isn't even connected to
 				mac := macOf(host)
 				if k.ByMAC {
-					return discover.SameMAC(mac, it.MAC) && k.knock(ctx, host)
+					return discover.SameMAC(mac, it.MAC) && k.knock(ctx, host, it)
 				}
 				if config.NormMAC(mac) != "" && !discover.SameMAC(mac, it.MAC) {
 					return false
 				}
-				return k.knock(ctx, host) && discover.SameMAC(macOf(host), it.MAC) && k.idAt(ctx, host) == it.ID
+				return k.knock(ctx, host, it) && discover.SameMAC(macOf(host), it.MAC) && k.idAt(ctx, host) == it.ID
 			})
 		}
 	}
@@ -174,23 +175,49 @@ func (k *Known) Learn(ctx context.Context) {
 		rimokonlog.LogSafe("beam-core", "DEBUG", k.Kind+": couldn't forget which device was at the address", "")
 		return
 	}
-	if k.knock(ctx, k.Host) {
+	if k.knock(ctx, k.Host, identity{}) {
 		k.learn(ctx, k.Host)
 	}
 }
 
-func (k *Known) knock(ctx context.Context, host string) bool {
+// knock says whether anything is at host, where it, as it's known, is looked for.
+func (k *Known) knock(ctx context.Context, host string, it identity) bool {
 	if k.Knock != nil {
 		return k.Knock(ctx, host)
 	}
 	if k.Port == 0 {
-		id, said := k.ask(ctx, host, sayWait)
-		if said {
-			k.said.Store(host, id)
-		}
-		return said
+		return k.says(ctx, host, it)
 	}
 	return knock(host, strconv.Itoa(k.Port), knockWait)
+}
+
+// says is knock for a device without a port: it's there once it has said its id. One that hasn't after a second
+// counts as off. But a device may take longer to answer a search, and a command would find it all the same: so
+// when the neighbour table has something there that isn't known to be it, that's waited for.
+func (k *Known) says(ctx context.Context, host string, it identity) bool {
+	ctx, cancel := context.WithTimeout(ctx, slowWait)
+	defer cancel()
+	answer := make(chan string, 1)
+	go func() {
+		defer close(answer)
+		if id, said := k.ID(ctx, host); said && ctx.Err() == nil {
+			answer <- id
+		}
+	}()
+	late := time.After(sayWait)
+	for {
+		select {
+		case id, said := <-answer:
+			if said {
+				k.said.Store(host, id)
+			}
+			return said
+		case <-late:
+			if mac := macOf(host); config.NormMAC(mac) == "" || discover.SameMAC(mac, it.MAC) {
+				cancel()
+			}
+		}
+	}
 }
 
 // ask has the device at host say its id, unless it just did.

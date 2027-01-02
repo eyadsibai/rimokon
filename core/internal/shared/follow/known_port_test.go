@@ -60,7 +60,7 @@ func TestKnownWithoutAPort(t *testing.T) {
 	}
 }
 
-// What it said to one command isn't what it says to the next, and it has a second to say it.
+// What it said to one command isn't what it says to the next.
 func TestKnownWithoutAPortAsksAnew(t *testing.T) {
 	sandbox(t)
 	l := &lan{devices: map[string]at{was: {itsMAC, its}}}
@@ -75,14 +75,64 @@ func TestKnownWithoutAPortAsksAnew(t *testing.T) {
 	if same, told := k.Is(t.Context(), was); same || !told {
 		t.Errorf("after another took its place: the same %v, told %v", same, told)
 	}
-	k.ID = func(ctx context.Context, _ string) (string, bool) {
-		if end, ok := ctx.Deadline(); !ok || time.Until(end) > sayWait {
-			t.Errorf("it's waited for until %v", end)
-		}
-		return "", false
-	}
-	k.asked = time.Time{}
-	if h, err := k.Where(t.Context(), false); h != was || err != nil {
-		t.Errorf("%q, %v", h, err)
+}
+
+// One that says nothing in a second counts as off. But what the neighbour table has there, when that isn't known to be
+// the device, is waited for: it may only be slow, and would get the command.
+func TestKnownWithoutAPortWaitsForASlowOne(t *testing.T) {
+	old := sayWait
+	t.Cleanup(func() { sayWait = old })
+	sayWait = time.Millisecond
+	for name, tc := range map[string]struct {
+		there  at
+		fresh  bool // it isn't known yet
+		waits  bool
+		err    error
+		looked int
+	}{
+		"another":                         {there: at{otherMAC, others}, waits: true, err: ErrAnother, looked: 1},
+		"it, by another network card":     {there: at{otherMAC, its}, waits: true},
+		"it, by its own":                  {there: at{itsMAC, its}, looked: 1},
+		"nothing in the table":            {there: at{"", others}, looked: 1},
+		"not known yet":                   {there: at{itsMAC, its}, fresh: true, waits: true},
+		"not known, nothing in the table": {there: at{"", its}, fresh: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sandbox(t)
+			l := &lan{devices: map[string]at{was: {itsMAC, its}}}
+			if !tc.fresh {
+				l.without(t, "den").Where(t.Context(), true)
+			}
+			l.devices[was] = tc.there
+			k := l.without(t, "den")
+			slow := make(chan struct{})
+			macOf = func(host string) string { // asked once the second is over
+				if tc.waits {
+					select {
+					case <-slow:
+					default:
+						close(slow)
+					}
+				}
+				return l.devices[host].mac
+			}
+			k.ID = func(ctx context.Context, host string) (string, bool) {
+				select {
+				case <-slow:
+					return l.devices[host].id, true
+				case <-ctx.Done():
+					return "", false
+				case <-time.After(slowWait / 2):
+					t.Error("it's still waited for")
+					return "", false
+				}
+			}
+			if h, err := k.Where(t.Context(), true); !errors.Is(err, tc.err) || err == nil && h != was || l.looked != tc.looked {
+				t.Errorf("%q, %v, looked %d times", h, err, l.looked)
+			}
+			if learnt := MACOf("dlna", "den", was) != ""; learnt != (!tc.fresh || tc.waits) {
+				t.Errorf("known: %v", learnt)
+			}
+		})
 	}
 }

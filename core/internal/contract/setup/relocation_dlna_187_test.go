@@ -4,8 +4,12 @@ package setup
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
@@ -56,5 +60,50 @@ func TestRelocation187ASpeakerAtADLNATVsAddress(t *testing.T) {
 		if heard := r.Heard[knownOld].HTTP; !slices.Equal(heard, []string{path}) {
 			t.Errorf("%q: it was asked for %q", words, heard)
 		}
+	}
+}
+
+// slowAt is a DLNA TV with this id that takes longer than a second to answer a search, as it may. Its player is at a
+// port where none was before.
+func (k knownKind) slowAt(ip, id string) contract.Device {
+	d := k.device(ip, id)
+	d.Run, d.SSDP, d.Late = append(d.Run, fmt.Sprintf("port=%d", dlnaPort+3)), dlnaTV(ip, dlnaPort+3), 1300*time.Millisecond
+	return d
+}
+
+// Another TV that takes its time to say who it is gets no command either, and a status shows nothing of it.
+func TestRelocation187ASlowTVAtADLNATVsAddress(t *testing.T) {
+	k := theDLNATV()
+	h, before := knownHome(t, k, "")
+	for _, words := range [][]string{{"vol", "30"}, {"tv", "status"}} {
+		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.slowAt(knownOld, k.other)}, k.says(words...)...)
+		if r.Code != 1 || r.Out != "" || r.Err != k.gone() || h.conf() != before {
+			t.Errorf("%q: exit %d, %q, %q; the config is %q", words, r.Code, r.Out, r.Err, h.conf())
+		}
+	}
+}
+
+// A TV that takes its time is learnt by the first command all the same, and by setup.
+func TestRelocation187ASlowDLNATVIsLearnt(t *testing.T) {
+	k := theDLNATV()
+	for _, how := range []string{"a command", "setup"} {
+		t.Run(how, func(t *testing.T) {
+			h := newHome(t)
+			h.macs(knownOld, knownMAC)
+			slow := []contract.Device{k.slowAt(knownOld, k.id)}
+			if how == "setup" {
+				ended(t, h.setup(slow, nil))
+			} else {
+				h.write(k.conf(knownOld))
+				want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), slow, k.says("vol", "10")...), 0, "", "")
+			}
+			known, _ := filepath.Glob(h.Path("state/*/known/dlna.*.json"))
+			if len(known) != 1 {
+				t.Fatalf("it isn't known; the config is %q", h.conf())
+			}
+			if who, _ := os.ReadFile(known[0]); !strings.Contains(string(who), k.id) || !strings.Contains(string(who), knownMAC) {
+				t.Errorf("known as %s", who)
+			}
+		})
 	}
 }
