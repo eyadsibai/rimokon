@@ -3,6 +3,7 @@ package drivers
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -75,12 +76,25 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		_, alert := drv.(device.Alerter)
 		_, devMode := drv.(device.DevModer)
 		_, debugged := drv.(interface{ UsesADB() bool })
+		_, seeks := drv.(device.Seeker)
+		commander, own := drv.(device.OwnCommander)
 		for what, is := range map[string][2]bool{
 			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
 			"DevMode": {about.DevMode, devMode}, "NetworkDebugging": {about.NetworkDebugging, debugged},
+			"Seeks": {about.Seeks, seeks}, "Commands": {len(about.Commands) > 0, own},
 		} {
 			if is[0] != is[1] {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])
+			}
+		}
+		if own { // it does those that it registers, and no other (none of these is done: an option there is none of, or ended)
+			ended, end := context.WithCancel(t.Context())
+			end()
+			for _, word := range append([]string{"dance"}, about.Commands...) {
+				err := commander.OwnCommand(ended, word, []string{"--no-such-option"}, io.Discard)
+				if does := slices.Contains(about.Commands, word); does == errors.Is(err, device.ErrUnsupported) && runtime.GOOS == "linux" {
+					t.Errorf("%s: rimokon tv %s is its own: %t, and its driver says: %v", kind, word, does, err)
+				}
 			}
 		}
 		if (len(about.Players) > 0) != (about.SaysApp && !about.ControlOnly) {
@@ -159,12 +173,29 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			end()
 			can := func(err error) bool { return !errors.Is(err, device.ErrUnsupported) }
 			about := device.About(kind)
-			_, media := s.(device.MediaKeys)
+			keys, media := s.(device.MediaKeys)
+			presses := func(actions ...string) bool { // all of them, or none
+				does := 0
+				for _, action := range actions {
+					if media && can(keys.Media(ended, action)) {
+						does++
+					}
+				}
+				if does != 0 && does != len(actions) {
+					t.Errorf("only %d of the media keys %q", does, actions)
+				}
+				return does > 0
+			}
 			_, search := s.(device.YouTubeSearcher)
 			_, pipe := s.(device.Piper)
 			_, poll := s.(device.PowerPoller)
+			_, menu := s.(device.InputMenu)     // what a TV that can only be given a number has instead of a list
 			_, lister := drv.(device.AppLister) // it lists the apps that Rimokon knows, unless adb says better
 			_, typer := s.(device.Typer)
+			_, grid := s.(device.GridTyper)
+			_, opener := s.(device.Opener)
+			_, blanker := s.(device.Blanker)
+			_, closer := drv.(device.AppCloser)
 			_, types := drv.(device.TextTyper)
 			_, shoots := s.(device.Screenshotter)
 			_, shootsOverADB := drv.(device.Screenshotter)
@@ -174,10 +205,15 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			_, front := s.Foreground(ended)
 			_, list := s.Apps(ended)
 			for what, is := range map[string][2]bool{
-				"Remote": {about.Remote, can(s.Key(ended, "UP"))}, "MediaKeys": {about.MediaKeys, media},
-				"OpensApps": {about.OpensApps, can(s.Launch(ended, device.App{ID: "x"}, nil))},
-				"SaysApp":   {about.SaysApp, can(front)}, "YouTubeSearch": {about.YouTubeSearch, search},
+				"Remote": {about.Remote, can(s.Key(ended, "UP"))}, "MediaKeys": {about.MediaKeys, presses("play", "pause")}, "Stops": {about.Stops, presses("stop")},
+				"Winds": {about.Winds, presses("ff", "rew")}, "Skips": {about.Skips, presses("next", "prev")},
+				"ClosesApps": {about.ClosesApps, closer || can(s.Quit(ended, device.App{ID: "x"}))},
+				"OpensLinks": {about.OpensLinks, opener}, "GridTypes": {about.GridTypes, grid}, "Blanks": {about.Blanks, blanker},
+				"Screenshots": {about.Screenshots, shoots || shootsOverADB},
+				"OpensApps":   {about.OpensApps, can(s.Launch(ended, device.App{ID: "x"}, nil))},
+				"SaysApp":     {about.SaysApp, can(front)}, "YouTubeSearch": {about.YouTubeSearch, search},
 				"QuickPipe": {about.QuickPipe, pipe || poll}, "TypesText": {about.TypesText, typer || types},
+				"InputNumbers": {about.InputNumbers, menu},
 			} {
 				if is[0] != is[1] {
 					t.Errorf("%s %t, and its session: %t", what, is[0], is[1])
@@ -232,7 +268,7 @@ func TestPaired(t *testing.T) {
 		}
 	}
 	if is, known := device.Paired("chromecast", "den"); is || known {
-		t.Errorf("chromecast: %v %v", is, known)
+		t.Errorf("rimokon: %v %v", is, known)
 	}
 }
 

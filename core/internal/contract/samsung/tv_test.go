@@ -24,7 +24,7 @@ func TestTVCommands_AppsWithNoAddress(t *testing.T) {
 	h := newTV(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\n")
 	for _, args := range [][]string{{"tv", "apps"}, {"tv", "apps", "--json"}, {"apps", "--all"}} {
-		h.Beam(args...).Want(1, "", "samsungtv: no TV set up yet. Run: rimokon setup\n")
+		h.Beam(args...).Want(1, "", "beam: set the TV's host in "+h.Path(config)+" (or run: rimokon setup)\n")
 	}
 }
 
@@ -75,7 +75,7 @@ func TestTVCommands_Help(t *testing.T) {
 	}
 	h.Home.Beam("tv").Want(0, help, "")
 	h.Beam("tv", "help").Want(0, help, "")
-	h.Beam("tv", "frob").Want(1, "", "samsungtv: unknown command 'frob'; see: rimokon tv --help\n")
+	h.Beam("tv", "frob").Want(2, "", "beam: unknown command 'frob'; see: rimokon tv --help\n")
 }
 
 func TestTVCommands_Host(t *testing.T) {
@@ -85,18 +85,8 @@ func TestTVCommands_Host(t *testing.T) {
 }
 
 func TestTVCommands_Cast(t *testing.T) {
-	newTV(t).Beam("tv", "cast").Want(1, "", "samsungtv: usage: rimokon tv cast <file|dir|url>...   (see: rimokon cast --help)\n")
-}
-
-func TestTVCommands_FindIsBeamDiscover(t *testing.T) {
-	h := newTV(t)
-	discover := h.Home.Beam("discover")
-	if !strings.Contains(discover.Err, "not searching the network (BEAM_NO_DISCOVERY is set)") {
-		t.Errorf("beam discover said %q", discover.Err)
-	}
-	h.Home.Beam("tv", "find").Want(discover.Code, discover.Out, discover.Err)
-	// The old Samsung wrapper passed no arguments to beam discover, even with --json.
-	h.Home.Beam("tv", "find", "--json").Want(discover.Code, discover.Out, discover.Err)
+	newTV(t).Beam("tv", "cast").Want(2, "", "beam: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  "+
+		"(rimokon cast --help)\n")
 }
 
 func TestTVCommands_AScene(t *testing.T) {
@@ -141,13 +131,13 @@ func TestTVCommands_TheFavouritesAskTheTV(t *testing.T) {
 
 func TestYouTubeSearchOnTVIsRefused(t *testing.T) {
 	newTV(t).Beam("youtube", "search", "--on-tv", "cats").Want(2, "",
-		"beam: YouTube search on the TV isn't supported for samsung TVs (LG only); without --on-tv it lists the results here\n")
+		cant("show a YouTube search on its screen; without --on-tv it's listed here"))
 }
 
 // Developer Mode is an LG TV's.
 func TestTVCommands_Devmode(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"devmode"}, {"devmode", "renew"}, {"devmode", "renew", "--quiet"}} {
-		h.Home.Beam(args...).Want(1, "", "beam: devmode is for LG webOS TVs only\n")
+		h.Home.Beam(args...).Want(2, "", cant("use LG's Developer Mode"))
 	}
 }

@@ -328,7 +328,11 @@ final class Store: ObservableObject {
             ?? (tv["sleep_in"] as? NSNumber).map { Date().addingTimeInterval($0.doubleValue) }
         app = tv.str("app")
         // rimokon names the app on screen, the same as on Omarchy; the bare id if it doesn't
-        appName = tv.str("app_name").isEmpty ? (app == "?" ? "" : app) : tv.str("app_name")
+        if tv.str("app_builtin") == "soundShare" && Locale.current.language.languageCode?.identifier == "ar" {
+            appName = "مشاركة الصوت (مكبّر صوت بلوتوث)"
+        } else {
+            appName = tv.str("app_name").isEmpty ? (app == "?" ? "" : app) : tv.str("app_name")
+        }
         nowTitle = tv.obj("playing").str("title")
         if let hold = powerHold, hold > Date() {
             // keep the switch where the user put it until the TV catches up

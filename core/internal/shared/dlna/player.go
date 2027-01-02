@@ -14,7 +14,10 @@ import (
 )
 
 // Player is a TV's player (its AVTransport), found once and then asked many times: the caster's.
-type Player struct{ ctrl string }
+type Player struct {
+	ctrl    string
+	manager string // where it says what it plays, "" for nowhere (Plays)
+}
 
 // FindPlayer asks the TV at host for its player; the answer comes back to UDP port.
 func FindPlayer(ctx context.Context, host string, port int) (*Player, error) {
@@ -23,13 +26,9 @@ func FindPlayer(ctx context.Context, host string, port int) (*Player, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Player{ctrl}, nil
+		return &Player{ctrl: ctrl}, nil
 	}
-	ctrl, err := playerControl(ctx, host, port)
-	if err != nil {
-		return nil, err
-	}
-	return &Player{ctrl}, nil
+	return playerControl(ctx, host, port)
 }
 
 func (p *Player) do(ctx context.Context, action string, timeout time.Duration, more ...arg) error {

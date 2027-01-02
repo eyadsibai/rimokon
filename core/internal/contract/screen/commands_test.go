@@ -43,25 +43,25 @@ func TestWords_Help(t *testing.T) {
 
 func TestWords_WhatItDoesntKnow(t *testing.T) {
 	h := words(t)
-	h.Screen("dance").Want(1, "", unknown)
-	h.Screen("").Want(1, "", "beam: unknown command '' (see: rimokon screen --help)\n")
-	h.Beam("screen", "dance").Want(1, "", unknown)
+	h.Screen("dance").Want(2, "", unknown)
+	h.Screen("").Want(2, "", "beam: unknown command '' (see: rimokon screen --help)\n")
+	h.Beam("screen", "dance").Want(2, "", unknown)
 	for _, args := range [][]string{{"on", "--loud"}, {"extend", "--loud"}, {"mirror", "--loud"}, {"headless", "--loud"},
 		{"toggle", "--loud"}} {
-		h.Screen(args...).Want(1, "", "beam: unknown option '--loud' (see: rimokon screen --help)\n")
+		h.Screen(args...).Want(2, "", "beam: unknown option '--loud' (see: rimokon screen --help)\n")
 	}
-	h.Screen("--mode", "1920x1080@60", "now").Want(1, "", "beam: unknown option 'now' (see: rimokon screen --help)\n")
-	h.Screen("audio", "loud").Want(1, "", "beam: usage: rimokon screen audio [tv|local|toggle]\n")
-	h.Screen("setup", "now").Want(1, "", "beam: usage: rimokon screen setup\n")
-	h.Screen("pair", "1234").Want(1, "", "beam: usage: rimokon screen pair [--web]\n")
+	h.Screen("--mode", "1920x1080@60", "now").Want(2, "", "beam: unknown option 'now' (see: rimokon screen --help)\n")
+	h.Screen("audio", "loud").Want(2, "", "beam: usage: rimokon screen audio [tv|local|toggle]\n")
+	h.Screen("setup", "now").Want(2, "", "beam: usage: rimokon screen setup\n")
+	h.Screen("pair", "1234").Want(2, "", "beam: usage: rimokon screen pair [--web]\n")
 }
 
 func TestWords_OptionsWithNothingAfterThem(t *testing.T) {
 	h := words(t)
 	for _, words := range [][]string{{"on"}, {"headless", "on"}, {}} {
-		h.Screen(append(words, "--mode")...).Want(1, "", "beam: --mode needs WxH@Hz\n")
-		h.Screen(append(words, "--pos")...).Want(1, "", "beam: --pos needs a position\n")
-		h.Screen(append(words, "--scale")...).Want(1, "", "beam: --scale needs a number\n")
+		h.Screen(append(words, "--mode")...).Want(2, "", "beam: --mode needs WxH@Hz\n")
+		h.Screen(append(words, "--pos")...).Want(2, "", "beam: --pos needs a position\n")
+		h.Screen(append(words, "--scale")...).Want(2, "", "beam: --scale needs a number\n")
 	}
 }
 
@@ -94,9 +94,9 @@ func TestWords_NoSunshine(t *testing.T) {
 
 func TestWords_TheReasonGoesToBeamsLog(t *testing.T) {
 	h := words(t)
-	h.Beam("screen", "dance").Want(1, "", unknown)
+	h.Beam("screen", "dance").Want(2, "", unknown)
 	log, _ := os.ReadFile(h.Path("state", "beam", "beam.log"))
-	if !regexp.MustCompile(`beam(-core)? ERROR \[\d+\] screen: exit 1 in \d+\.\d+s: unknown command '…' \(see: rimokon screen --help\)`).
+	if !regexp.MustCompile(`beam(-core)? ERROR \[\d+\] screen: exit 2 in \d+\.\d+s: unknown command '…' \(see: rimokon screen --help\)`).
 		Match(log) {
 		t.Errorf("beam.log: %s", log)
 	}
@@ -449,5 +449,5 @@ func TestOnAndOff_SettingsThatArentPlain(t *testing.T) {
 		t.Errorf("screen changed the desktop with a refused config: %q", got)
 	}
 	h.Reset(desktop.OtherTV...)
-	h.Screen("dance").Want(1, "", unknown)
+	h.Screen("dance").Want(2, "", unknown)
 }

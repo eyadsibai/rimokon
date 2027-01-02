@@ -198,7 +198,7 @@ func TestSpeakerJourneyBeamSonosOwnCommands(t *testing.T) {
 	}{
 		{[]string{"sonos"}, "usage: rimokon sonos volume [N]"},
 		{[]string{"sonos", "volume", "-5"}, "the volume is a number from 0 to 100"},
-		{[]string{"sonos", "relative_volume", "x"}, "usage: relative_volume <+/-N>"},
+		{[]string{"sonos", "relative_volume", "x"}, "usage: rimokon sonos relative_volume N"},
 		{[]string{"sonos", "mute", "maybe"}, "usage: rimokon sonos mute [on|off]"},
 	} {
 		before := len(h.den.State().Actions)

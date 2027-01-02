@@ -10,24 +10,26 @@ import (
 
 func TestRouting_Unsupported(t *testing.T) {
 	h := newCast(t)
-	for _, args := range [][]string{
-		{"key", "up"}, {"app", "netflix"}, {"input"}, {"input", "hdmi1"}, {"open", "http://x"},
-		{"type", "hi"}, {"close", "x"}, {"pipe"}, {"remote"}, {"pair"},
-		{"shot"}, {"peek"}, {"gridtype", "a"}, {"ff"}, {"rew"}, {"tv", "key", "up"},
-		{"tv", "apps"}, {"tv", "bogus"},
+	for _, tc := range []struct {
+		what string
+		args []string
+	}{
+		{"press keys", []string{"key", "up"}}, {"press keys", []string{"tv", "key", "up"}}, {"open apps", []string{"app", "netflix"}},
+		{"switch inputs", []string{"input"}}, {"switch inputs", []string{"input", "hdmi1"}}, {"open a link", []string{"open", "http://x"}},
+		{"type", []string{"type", "hi"}}, {"close apps", []string{"close", "x"}}, {"run a pipe", []string{"pipe"}},
+		{"run a remote", []string{"remote"}}, {"pair; it works without", []string{"pair"}}, {"take a screenshot", []string{"shot"}},
+		{"take a screenshot", []string{"peek"}}, {"type on an app's letter grid", []string{"gridtype", "a"}},
+		{"wind what's on it", []string{"ff"}}, {"wind what's on it", []string{"rew"}}, {"list its apps", []string{"tv", "apps"}},
 	} {
-		word := args[0]
-		if word == "tv" {
-			word = args[1]
-		}
-		h.Beam(args...).Want(1, "", cant(word))
+		h.Beam(tc.args...).Want(2, "", cant(tc.what))
 	}
+	h.Beam("tv", "bogus").Want(2, "", "beam: unknown command 'bogus'; see: rimokon tv --help\n")
 	h.Beam("notify", "hi").Want(2, "", "beam: the kitchen (chromecast) can't show a message\n")
 	h.wantNoMessages()
 	for _, args := range [][]string{{"apps", "--all"}, {"apps", "--all", "--json"}} {
 		h.Beam(args...).Want(2, "", "beam: the kitchen (chromecast) can't list its apps\n")
 	}
-	h.Beam("tv").Want(1, "", cant(""))
+	h.Beam("tv").Want(0, h.Beam("tv", "--help").Out, "")
 }
 
 func TestRouting_NoAddress(t *testing.T) {
@@ -35,11 +37,12 @@ func TestRouting_NoAddress(t *testing.T) {
 	h.ConfigTOML("default = 'kitchen'\n[tv.kitchen]\nkind = 'chromecast'\n")
 	err := "beam: set the TV's host in " + h.Path("config/beam/config.toml") + " (or run: rimokon setup)\n"
 	for _, args := range [][]string{
-		{"vol"}, {"vol", "20"}, {"tv", "vol"}, {"on"}, {"tv", "on"}, {"mute"}, {"play"}, {"status"},
-		{"youtube", video}, {"tv", "youtube"}, {"key", "up"}, {"tv", "bogus"}, {"off"}, {"tv", "host"}, {"tv", "status"}, {"tv"},
+		{"vol"}, {"vol", "20"}, {"tv", "vol"}, {"on"}, {"tv", "on"}, {"mute"}, {"play"}, {"youtube", video}, {"tv", "host"},
+		{"tv", "status"},
 	} {
 		h.Beam(args...).Want(1, "", err)
 	}
+	h.Beam("status").Want(0, "", err)
 	h.wantNoMessages()
 
 	p := h.Start("wait-tv", "60")
@@ -78,7 +81,7 @@ func TestRouting_KindAliasesAndAddressOverride(t *testing.T) {
 func TestSpeaker_LinkedButOff(t *testing.T) {
 	h := newCast(t)
 	h.ConfigTOML("default = 'kitchen'\n[tv.kitchen]\nspeaker = 'den'\nkind = 'chromecast'\nhost = '" + (h.sim.Host()) + "'\n[speaker.den]\nkind = 'heos'\nhost = '" + (nowhere) + "'\n")
-	h.Beam("tv", "vol", "20").Want(0, "20\n", "")
+	h.Beam("tv", "vol", "20").Want(0, "", "")
 	h.wantVolume(20, false)
 	h.Beam("tv", "mute").Want(0, "", "")
 	h.wantVolume(20, true)

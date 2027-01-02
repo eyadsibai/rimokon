@@ -336,6 +336,7 @@ func (p *queuePlayer) pollStart(l looked) {
 	fetched := p.fetched()
 	now := p.now()
 	flows := !plays && loading(l.state) && fetched.flowing(now)
+	refused := p.heard.refuses(p.tv.screen.played(), l, now)
 	if flows || plays {
 		confirmRecent(p.history, p.tv)
 		if p.interrupted {
@@ -388,8 +389,10 @@ func (p *queuePlayer) pollStart(l looked) {
 		}
 	case stopped && l.why == "FINISHED" && p.on.mode != "app" && now.After(p.heard.graceEnd):
 		p.finished() // a short one, over between two looks: it's what we loaded
-	case now.After(p.heard.deadline):
-		p.fail(p.unplayed(false))
+	case refused || now.After(p.heard.deadline):
+		if !p.converts(true) {
+			p.fail(p.unplayed(false))
+		}
 	}
 }
 
@@ -436,6 +439,22 @@ func (p *queuePlayer) refused() *Error {
 	return nil
 }
 
+// goesOnInAnother is for sound that's longer than its WAV stream, once the TV has played that: it goes on
+// from there, looked up again, as a link may not last so long.
+func (p *queuePlayer) goesOnInAnother() bool {
+	if p.on.mode != "stream" || !p.positionTrusted() {
+		return false
+	}
+	next, goes := p.attempt.sent.goesOn(p.on.offset, p.sure())
+	if !goes {
+		return false
+	}
+	p.log("INFO", longerThanOne)
+	p.getReady("Starting on the TV…", *p.current(), int(next))
+	p.attempt.unasked = true
+	return true
+}
+
 // over is for a TV that has stopped: at the end of the video, or because somebody stopped it or
 // another app took over.
 func (p *queuePlayer) over(l looked) {
@@ -447,6 +466,9 @@ func (p *queuePlayer) over(l looked) {
 		ended = l.why == "FINISHED" || l.why == "" && p.on.mode == "app" && nearEnd && !l.taken
 	}
 	why := p.refused() // a refusal near the end isn't the end either, as in a broadcast
+	if why == nil && p.goesOnInAnother() {
+		return
+	}
 	if ended && why == nil {
 		p.finished()
 		return

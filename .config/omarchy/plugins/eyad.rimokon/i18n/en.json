@@ -66,6 +66,7 @@
   "service.app.mediaPlayer": "Media player",
   "service.app.photos": "Photos & videos",
   "service.app.screenShare": "Screen Share",
+  "service.app.soundShare": "Sound Share (Bluetooth speaker)",
   "service.checking": "Checking…",
   "service.failed": "%1 failed",
   "service.keyLate": "Not sent, the TV is taking too long",

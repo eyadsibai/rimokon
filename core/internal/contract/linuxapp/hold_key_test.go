@@ -12,6 +12,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
 // Holding a key in the remote (#189): as on the Mac, a TV that takes a long press gets one, and on
@@ -65,7 +68,8 @@ func newHand(t *testing.T, ready string) *hand {
   // One thing after the other, with no time in between: "down RIGHT;up RIGHT" is a tap
   function testHand(moves) {
     let keys = { UP: Qt.Key_Up, DOWN: Qt.Key_Down, LEFT: Qt.Key_Left, RIGHT: Qt.Key_Right, ENTER: Qt.Key_Return, BACK: Qt.Key_Backspace,
-                 HOME: Qt.Key_Home, H: Qt.Key_H, M: Qt.Key_M, P: Qt.Key_P, C: Qt.Key_C, I: Qt.Key_I, SPACE: Qt.Key_Space, PLUS: Qt.Key_Plus }
+                 HOME: Qt.Key_Home, H: Qt.Key_H, M: Qt.Key_M, P: Qt.Key_P, C: Qt.Key_C, I: Qt.Key_I, SPACE: Qt.Key_Space, PLUS: Qt.Key_Plus,
+                 ESC: Qt.Key_Escape }
     let texts = { SPACE: " ", PLUS: "+", ENTER: "\r", H: "h", M: "m", P: "p", C: "c", I: "i" }
     moves.split(";").forEach(function(move) {
       let what = move.split(" ")[0], name = move.split(" ")[1], button = testButton(scope, name), left = Qt.LeftButton
@@ -82,6 +86,7 @@ func newHand(t *testing.T, ready string) *hand {
       else if (what === "older") pressing.since -= 30000
       else if (what === "stuck") { pressing.since -= 1100; pressing.last -= 1100 }
       else if (what === "front") scope.Window.window.requestActivate()
+      else if (what === "hide") win.visible = false
       else if (what === "tab") tab = name.toLowerCase()
       else if (what === "send") send("click")
       else if (what === "mark") pipe.write("mark " + name + "\n")
@@ -349,6 +354,93 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 			s.quit()
 		})
 	}
+}
+
+// The program's own pipe and a simulated Samsung TV, which is sent Press and Release (#270): a remote that closes
+// while a key is held lets go of it on the TV first.
+func TestAClosedRemoteLetsGoOnTheTV(t *testing.T) {
+	t.Parallel()
+	for how, closes := range map[string]func(*hand){
+		"Esc":          func(s *hand) { s.does("down ESC") },
+		"the desktop":  func(s *hand) { s.does("hide") },
+		"the shortcut": func(s *hand) { s.call("toggle", "remote") },
+	} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			s := newHand(t, "")
+			tv := contract.NewSim(t, func() (contract.Simulator, error) {
+				return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
+			})
+			tv.Set(map[string]any{"record_key_actions": true})
+			beam := contract.New(t).Path("install/bin/rimokon")
+			s.write("bin/rimokon", "#!/bin/sh\nexec '"+beam+"' \"$@\"\n", 0755)
+			s.write("config/beam/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
+			s.env = append(s.env, "BEAM_TEST_KEY_WAIT=3600")
+			if r := s.runBeam(beam, "pair"); r.code != 0 {
+				t.Fatalf("pair: %+v", r)
+			}
+			s.open()
+			tvHas := func(want ...string) {
+				t.Helper()
+				s.until(strings.Join(want, ", "), func() bool {
+					var st samsung.State
+					tv.State(&st)
+					var got []string
+					for _, a := range st.KeyActions {
+						got = append(got, a.Command+" "+a.Key)
+					}
+					return slices.Equal(got, want)
+				})
+			}
+			s.does("press RIGHT")
+			tvHas("Press KEY_RIGHT")
+			asked := time.Now()
+			closes(s)
+			tvHas("Press KEY_RIGHT", "Release KEY_RIGHT")
+			s.waitExit()
+			if took := time.Since(asked); took > 4*time.Second { // it goes with its pipe, not after the 5 seconds
+				t.Errorf("it took %v to close", took)
+			}
+		})
+	}
+}
+
+// Letting go may take the pipe a while. Meanwhile the remote is closed to everybody; asked for again, it's a new one
+// with a pipe of its own. And a pipe that doesn't end keeps the app for a few seconds only.
+func TestAClosedRemoteWaitsForItsPipe(t *testing.T) {
+	t.Parallel()
+	closed := func(t *testing.T, onTERM string) *smoke {
+		t.Helper()
+		s := newSmoke(t)
+		const begins = `  "tv pipe")` + "\n"
+		if strings.Count(fakeRimokon, begins) != 1 {
+			t.Fatal("the fixture's pipe is another")
+		}
+		s.write("bin/rimokon", strings.Replace(fakeRimokon, begins, begins+"    trap '"+onTERM+"' TERM\n", 1), 0755)
+		s.start("remote")
+		s.waitFor("connection", func(state appState) bool { return state.Connected })
+		s.call("toggle", "remote")
+		return s
+	}
+	t.Run("asked for again", func(t *testing.T) {
+		t.Parallel()
+		s := closed(t, `sleep 1; echo ended >> "$HOME/calls.log"; exit 15`)
+		if out, err := s.ipc("state"); err != nil || !strings.Contains(out, `"windows":[]`) || strings.Contains(s.calls(), "ended") {
+			t.Fatalf("closed, with its pipe still ending: %s (%v)\n%s", out, err, s.calls())
+		}
+		s.call("open", "remote")
+		s.waitFor("another connection", func(state appState) bool { return state.Connected })
+		if calls := s.calls(); strings.Count(calls, " tv pipe\n") != 2 || strings.LastIndex(calls, " tv pipe\n") < strings.Index(calls, "ended\n") {
+			t.Errorf("not a new pipe after the old one:\n%s", calls)
+		} else if strings.Contains(calls, "rimokon log ") {
+			t.Errorf("a pipe that was asked to end is logged as a failure:\n%s", calls)
+		}
+		s.quit()
+	})
+	t.Run("it doesn't end", func(t *testing.T) {
+		t.Parallel()
+		closed(t, "").waitExit()
+	})
 }
 
 // A button slipped off at once was no press, and a window that stood still presses nothing late.

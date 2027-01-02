@@ -12,7 +12,7 @@ func TestDocumentedLibrarySearchCommands(t *testing.T) {
 	l.putOnly("jf")
 
 	// A query is required. The guide supplies a concrete search term.
-	l.beam(l.h, "search").Want(1, "", searchUsage)
+	l.beam(l.h, "search").Want(2, "", searchUsage)
 	result := l.beam(l.h, "search", "arrival")
 	if result.Code != 0 || !strings.Contains(result.Out, "jf:m1") || result.Err != "" {
 		t.Fatal("the documented movie search did not return its library ID")

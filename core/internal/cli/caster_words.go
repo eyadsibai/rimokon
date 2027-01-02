@@ -58,7 +58,7 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		!slices.ContainsFunc(args, func(arg string) bool {
 			return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all"
 		}) {
-		return b.die(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
+		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
 	if !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) && !caster.AppOnly(args) {
 		return b.failed(route.ErrMedia)
@@ -72,7 +72,7 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 	if ofScene {
 		rest, input, err := caster.LinksOnStdin(args[1:])
 		if err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		if input != "" && slices.Contains(args, "--stdin") { // the scene's own has more
 			more, err := io.ReadAll(io.LimitReader(os.Stdin, textfmt.StdinMax+1)) // cast says when that's too much

@@ -124,6 +124,25 @@ func (s *smoke) setupLabel() string {
 	return got
 }
 
+func TestRemoteNamesSoundShareInBothLanguages(t *testing.T) {
+	for lang, label := range map[string]string{"en": "Sound Share (Bluetooth speaker)", "ar": "مشاركة الصوت (مكبّر صوت بلوتوث)"} {
+		t.Run(lang, func(t *testing.T) {
+			s := newSmoke(t)
+			s.withStatusLabelProbe()
+			state := strings.Replace(fakeStatus, `"app_builtin":"home"`, `"app_builtin":"soundShare"`, 1)
+			state = strings.Replace(state, "com.webos.app.home", "com.webos.app.btspeakerapp", 1)
+			s.write("status.json", state, 0600)
+			s.start("remote", "RIMOKON_TV=", "LANGUAGE="+lang)
+			s.waitFor("live remote", func(v appState) bool { return v.Connected })
+			got, err := s.ipc("testSetupStatus")
+			if err != nil || !strings.Contains(got, label) {
+				t.Errorf("got %q, want %q: %v", got, label, err)
+			}
+			s.quit()
+		})
+	}
+}
+
 func TestRemoteWithoutSetupShowsSetupHelp(t *testing.T) {
 	s := newSmoke(t)
 	s.withStatusLabelProbe()

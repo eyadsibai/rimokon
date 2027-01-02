@@ -75,14 +75,17 @@ func TestSeekAcceptsMinutesAndSeconds(t *testing.T) {
 
 func TestWordsUnknownCommands(t *testing.T) {
 	f := wordsFixture(t)
-	f.fails("unknown command 'dance'; see: rimokon cast --help", "dance")
-	f.fails("unknown option --loud", "play", "--loud", "x.mp4")
-	f.fails("unknown option --aa", "add", "--zz", "--aa")
-	for _, args := range [][]string{{"seek"}, {"seek", "1", "2"}, {"jump"}, {"remove"}, {"move", "1"}} {
-		f.fails("usage: see rimokon cast --help", args...)
+	f.mistaken("unknown command 'dance'; see: rimokon cast --help", "dance")
+	f.mistaken("unknown option --loud", "play", "--loud", "x.mp4")
+	f.mistaken("unknown option --aa", "add", "--zz", "--aa")
+	for _, row := range []struct{ takes, typed string }{
+		{"seek <secs|M:SS|H:MM:SS|+N|-N>", "seek"}, {"seek <secs|M:SS|H:MM:SS|+N|-N>", "seek 1 2"}, {"jump <n>", "jump"},
+		{"remove <n>", "remove"}, {"move <from> <to>", "move 1"}, {"next", "next 2"},
+	} {
+		f.mistaken("usage: rimokon cast "+row.takes, strings.Fields(row.typed)...)
 	}
-	f.fails(fmt.Sprintf(usage, "play"), "play")
-	f.fails(fmt.Sprintf(usage, "add"), "add", "--folder")
+	f.mistaken(fmt.Sprintf(usage, "play"), "play")
+	f.mistaken(fmt.Sprintf(usage, "add"), "add", "--folder")
 	f.Input("\n\n").Run("cast", "play", "--stdin").Want(1, "", "cast: nothing came on stdin\n")
 }
 
@@ -110,11 +113,11 @@ func TestWordsBroadcast(t *testing.T) {
 	a, b := f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)
 	f.configure(tvConfig{"living", "dlna", f.tv.Host()}, tvConfig{"desk", "cec", ""})
 	for _, args := range [][]string{{"play", a, "--to"}, {"play", "--to", "--all", a}, {"play", "--to", " , ", a}} {
-		f.fails(toUsage, args...)
+		f.mistaken(toUsage, args...)
 	}
-	f.fails("--to or --all, not both", "play", "--to=living", "--all", a)
-	f.fails("a broadcast plays one video now; use: rimokon cast play <file|link> --to A,B (or --all)", "add", "--to", "living", a)
-	f.fails("a broadcast plays one video at a time", "play", "--all", a, b)
+	f.mistaken("--to or --all, not both", "play", "--to=living", "--all", a)
+	f.mistaken("a broadcast plays one video now; use: rimokon cast play <file|link> --to A,B (or --all)", "add", "--to", "living", a)
+	f.mistaken("a broadcast plays one video at a time", "play", "--all", a, b)
 	f.fails("skipping desk: it's controlled over HDMI-CEC, which can't take a video\ncast: none of those TVs can take a video", "play", "--to", "desk", a)
 	f.configure()
 	f.fails("no TVs are set up yet; run: rimokon setup", "play", "--all", a)
@@ -152,7 +155,7 @@ func TestThroughBeamCECRefusal(t *testing.T) {
 	f := wordsFixture(t)
 	film := f.video("a film.mp4", nil, nil)
 	f.configure(tvConfig{"desk", "cec", ""}, tvConfig{"living", "dlna", f.tv.Host()})
-	f.beamCast(film).Want(1, "", "beam: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
+	f.beamCast(film).Want(2, "", "beam: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
 }
 
 func TestPlayerFilePlaysAsItIs(t *testing.T) {
@@ -215,7 +218,7 @@ func TestPlayerSeek(t *testing.T) {
 		}
 	}
 	for _, word := range []string{"later", "1:x"} {
-		f.fails("can't read '"+word+"' as a time", "seek", word)
+		f.mistaken("can't read '"+word+"' as a time", "seek", word)
 	}
 	f.ok("stop")
 	told := f.actions()

@@ -11,7 +11,7 @@ import (
 )
 
 const lastVideo = "dQw4w9WgXcQ"
-const lastPlayUsage = "lgtv: usage: rimokon tv youtube <url|id> | --stdin\n"
+const lastPlayUsage = "beam: usage: rimokon tv youtube <url|id> | --stdin\n"
 
 func TestLGLocal_HelpAndHost(t *testing.T) {
 	h := newTV(t)
@@ -28,7 +28,7 @@ func TestLGLocal_HelpAndHost(t *testing.T) {
 		}
 	}
 	for _, arg := range []string{"frob", "--json"} {
-		h.Home.Beam("tv", arg).Want(1, "", "lgtv: unknown command '"+arg+"'; see: rimokon tv --help\n")
+		h.Home.Beam("tv", arg).Want(2, "", "beam: unknown command '"+arg+"'; see: rimokon tv --help\n")
 	}
 	h.Home.Beam("tv", "host").Want(0, h.host+"\n", "")
 	h.with("LGTV_HOST=127.0.0.9").Home.Beam("tv", "host").Want(0, "127.0.0.9\n", "")
@@ -40,13 +40,13 @@ func TestLGLocal_YouTubeUsageAndOff(t *testing.T) {
 	h := newTV(t)
 	for _, cmd := range []string{"youtube", "yt"} {
 		for _, args := range [][]string{{"tv", cmd}, {"tv", cmd, lastVideo, lastVideo}, {"tv", cmd, "--stdin", lastVideo}} {
-			h.Home.Beam(args...).Want(1, "", lastPlayUsage)
+			h.Home.Beam(args...).Want(2, "", lastPlayUsage)
 		}
 	}
-	const badLink = "lgtv: can't find a YouTube video id in the link\n"
-	h.Home.Beam("tv", "youtube", "https://example.com/secret?token=abc").Want(1, "", badLink)
-	h.input("https://example.com/secret?token=abc\n").Home.Beam("tv", "youtube", "--stdin").Want(1, "", badLink)
-	h.Home.Beam("tv", "youtube", "--stdin").Want(1, "", "lgtv: nothing came on stdin\n")
+	const badLink = "beam: can't find a YouTube video id in the link\n"
+	h.Home.Beam("tv", "youtube", "https://example.com/secret?token=abc").Want(2, "", badLink)
+	h.input("https://example.com/secret?token=abc\n").Home.Beam("tv", "youtube", "--stdin").Want(2, "", badLink)
+	h.Home.Beam("tv", "youtube", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	h.sim.Set(to{"power": "off"})
 	h.Home.Beam("tv", "youtube", "https://youtu.be/"+lastVideo).Want(1, "", notOn)
 	h.Home.Beam("tv", "youtube", lastVideo).Want(1, "", notOn)
@@ -78,22 +78,22 @@ func TestLGLocal_ListedSearchErrors(t *testing.T) {
 	h.Stub("yt-dlp", `cat >/dev/null
 printf '%s\n' 'WARNING: something' 'ERROR: no results for cats at https://www.youtube.com/results?q=cats' >&2
 exit 1`)
-	h.Home.Beam("tv", "ytsearch", "cats").Want(1, "", "lgtv: ERROR: no results for the search at the link\n")
+	h.Home.Beam("tv", "ytsearch", "cats").Want(1, "", "beam: ERROR: no results for the search at the link\n")
 	h.Stub("yt-dlp", `cat >/dev/null
 printf '%s\n' 'ERROR: no results for Cats https://example.test/?t=SeCrEt9 at https://www.youtube.com/results?search_query=cats&sp=SeCrEt9' >&2
 exit 1`)
 	for _, c := range []struct{ query, msg string }{{"cats https://example.test/?t=SeCrEt9", "the search at the link"}, {"cats", "the search the link at the link"}, {"https", "Cats the link at the link"}, {"a", "Cats the link at the link"}} {
-		h.Home.Beam("tv", "ytsearch", c.query).Want(1, "", "lgtv: ERROR: no results for "+c.msg+"\n")
+		h.Home.Beam("tv", "ytsearch", c.query).Want(1, "", "beam: ERROR: no results for "+c.msg+"\n")
 	}
-	h.Home.Beam("tv", "ytsearch").Want(1, "", "lgtv: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
-	h.input("\n").Home.Beam("tv", "ytsearch", "--stdin").Want(1, "", "lgtv: nothing came on stdin\n")
+	h.Home.Beam("tv", "ytsearch").Want(2, "", "beam: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
+	h.input("\n").Home.Beam("tv", "ytsearch", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 }
 
 func TestLGLocal_CastDispatch(t *testing.T) {
 	h := newTV(t)
 	h.Stub("cast", `printf "['%s', '%s', '%s']\n" "$@"; exit 3`)
 	h.Home.Beam("tv", "cast", "a.mp4", "https://example.com/b.mkv").Want(3, "['play', 'a.mp4', 'https://example.com/b.mkv']\n", "")
-	h.Home.Beam("tv", "cast").Want(1, "", "lgtv: usage: rimokon tv cast <file|dir|url>...   (see: rimokon cast --help)\n")
+	h.Home.Beam("tv", "cast").Want(2, "", "beam: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)\n")
 	must(t, os.Remove(h.Path("bin", "cast")))
 	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "cast: no such file: a.mp4\n")
 }
@@ -105,7 +105,7 @@ func TestLGLocal_DevModeToken(t *testing.T) {
 	}
 	h.Home.Beam("tv", "devmode", "--quiet").Want(0, "", "")
 	h.Home.Beam("tv", "devmode", "renew", "--quiet").Want(0, "", "")
-	const unreach = `lgtv: couldn't reach developer\.lge\.com \(.+\)\n`
+	const unreach = `beam: couldn't reach developer\.lge\.com \(.+\)\n`
 	// The environment token also works with no saved token at all.
 	h.with("LGTV_DEVMODE_TOKEN="+screenDevToken).Home.Beam("tv", "devmode", "status").WantMatch(1, "", unreach)
 	h.Home.Beam("tv", "devmode", "set", screenDevToken).WantMatch(1, "", unreach)
@@ -130,12 +130,12 @@ func TestLGLocal_DevModeToken(t *testing.T) {
 func TestLGLocal_DevModeBadUsage(t *testing.T) {
 	h := newTV(t)
 	for _, tok := range []string{"short", "has space in it", "semi;colon;s"} {
-		h.Home.Beam("tv", "devmode", "set", tok).Want(1, "", "lgtv: that doesn't look like an LG Developer Mode sessionToken\n")
+		h.Home.Beam("tv", "devmode", "set", tok).Want(1, "", "beam: that doesn't look like an LG Developer Mode sessionToken\n")
 	}
 	for _, args := range [][]string{{"tv", "devmode", "set"}, {"tv", "devmode", "set", strings.Repeat("a", 10), strings.Repeat("b", 10)}} {
-		h.Home.Beam(args...).Want(1, "", "lgtv: usage: rimokon tv devmode set <sessionToken>\n")
+		h.Home.Beam(args...).Want(2, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
 	}
-	h.Home.Beam("tv", "devmode", "frob").Want(1, "", "lgtv: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
+	h.Home.Beam("tv", "devmode", "frob").Want(2, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
 	if _, err := os.Stat(h.Path(screenDevTokenFile("living"))); !os.IsNotExist(err) {
 		t.Errorf("invalid token was saved: %v", err)
 	}
@@ -145,15 +145,15 @@ func TestLGLocal_DevModeFetchMissingDevices(t *testing.T) {
 	h := newTV(t)
 	const nova = ".webos/ose/novacom-devices.json"
 	path := h.Path(nova)
-	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", fmt.Sprintf("lgtv: no webOS Dev Manager devices in %s; "+
+	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", fmt.Sprintf("beam: no webOS Dev Manager devices in %s; "+
 		"add the TV in `rimokon tv devmode gui` first, or pass the token directly with `rimokon tv devmode set <token>`\n", path))
 	must(t, os.MkdirAll(h.Path(".webos", "ose"), 0o700))
 	h.File(nova, "[]", 0o600)
-	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "lgtv: "+path+" has no devices\n")
+	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "beam: "+path+" has no devices\n")
 	h.File(nova, fmt.Sprintf(`[{"name":"tv","host":%q,"port":9922}]`, h.host), 0o600)
-	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "lgtv: device 'tv' in "+path+" has no SSH privateKey\n")
+	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "beam: device 'tv' in "+path+" has no SSH privateKey\n")
 	h.File(nova, fmt.Sprintf(`[{"name":"tv","host":%q,"privateKey":{"openSsh":"tv_key"}}]`, h.host), 0o600)
-	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "lgtv: SSH key "+h.Path(".ssh", "tv_key")+" not found\n")
+	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "beam: SSH key "+h.Path(".ssh", "tv_key")+" not found\n")
 }
 
 func TestLGLocal_DevModeFetchSSH(t *testing.T) {
@@ -163,7 +163,7 @@ func TestLGLocal_DevModeFetchSSH(t *testing.T) {
 	h.File("tv_key", "KEY", 0o600)
 	h.File(nova, fmt.Sprintf(`[{"name":"tv","host":%q,"privateKey":{"openSsh":%q}}]`, h.host, h.Path("tv_key")), 0o600)
 	h.Stub("ssh", `printf '%s\n' "$@" > "$HOME/ssh-argv"; printf '%s\n' '`+screenDevToken+`'`)
-	h.Home.Beam("tv", "devmode", "fetch").WantMatch(1, "", `lgtv: couldn't reach developer\.lge\.com \(.+\)\n`)
+	h.Home.Beam("tv", "devmode", "fetch").WantMatch(1, "", `beam: couldn't reach developer\.lge\.com \(.+\)\n`)
 	if got := h.read(screenDevTokenFile("living")); got != screenDevToken+"\n" {
 		t.Error("devmode fetch did not save the token")
 	}

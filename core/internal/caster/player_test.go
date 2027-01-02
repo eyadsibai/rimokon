@@ -55,6 +55,7 @@ type stage struct {
 	slow    time.Duration // how long it takes to say where it is
 	unknown bool          // it doesn't say where it is
 	said    toPlay        // to the last Play
+	lists   []string      // the types that it says it plays
 }
 
 func (s *stage) tell(what string) { s.told = append(s.told, what) }
@@ -73,7 +74,10 @@ func (s *stage) others() bool       { return false }
 func (s *stage) pause()             { s.tell("pause"); s.say.state = "PAUSED_PLAYBACK" }
 func (s *stage) play(time.Duration) { s.tell("play") }
 func (s *stage) played() toPlay     { return s.said }
-func (s *stage) look() looked       { return s.say }
+func (s *stage) plays(context.Context) []string {
+	return s.lists
+}
+func (s *stage) look() looked { return s.say }
 func (s *stage) place() (float64, bool, float64) {
 	if s.slow > 0 && s.t != nil {
 		s.t.clock = s.t.clock.Add(s.slow)

@@ -111,9 +111,10 @@ how long it expects them to take, and how long each took:
 - `present_pages` draws an upright photo that lies on its side with an EXIF note, a wide
   one, a PNG and a PDF of two pages. It presents them, goes `next`, `next` and `prev`, and
   ends with `stop`. It needs `pdfinfo` and `pdftoppm`.
-- `cast_sound_only` casts a silent MP3 and a silent FLAC with `--audio`. The TV's clock
-  and cast status both have to count up 3 s in each, `cast next` goes to the second, and
-  `cast stop` brings back the app from before.
+- `cast_sound_only` casts a silent AIFF, MP3 and FLAC with `--audio`. The AIFF is converted
+  for every TV, and the FLAC for one that doesn't list it. The TV's clock and cast status
+  both have to count up 3 s in each, the queue goes on by itself after the AIFF,
+  `cast next` goes to the FLAC, and `cast stop` brings back the app from before.
 - `whose_video` answers questions 1 to 4 of #824. Twice a second it asks the TV what
   `GetMediaInfo` and `GetPositionInfo` name, as it casts a file, a converted one, one
   that's stopped a second later, and a queue whose first video ends by itself. Each change

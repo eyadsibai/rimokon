@@ -41,7 +41,7 @@ done`)
 	}
 	// An option that nobody knows may take the link: nothing runs
 	scene(t, h, "loud", "cast --loud "+secret+"\n")
-	if r := h.Beam("loud"); r.Code != 1 || !strings.Contains(r.Err, "unknown option --loud") || strings.Contains(r.Err, contract.Private) {
+	if r := h.Beam("loud"); r.Code != 2 || !strings.Contains(r.Err, "unknown option --loud") || strings.Contains(r.Err, contract.Private) {
 		t.Errorf("an unknown option: exit %d, %q", r.Code, r.Err)
 	}
 	if got := ran(t, h); len(got) != 0 {

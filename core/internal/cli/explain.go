@@ -11,6 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/planning"
 	"github.com/eyadsibai/rimokon/core/internal/screensetup"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 )
 
 const explainHelp = `rimokon explain [--json] <command...>
@@ -210,13 +211,12 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		plan.Incomplete("wireless screen setup and availability depend on local and TV state")
 		return plan, 0
 	}
-	verb := l.verb()
 	if tool {
-		o, rest = parseTool(kind, words[1:])
+		o, rest = parseTV(kind, words[1:])
 	}
-	// The actual verb is useful to the reader. A tool's unknown or
-	// free-form argument is never copied into the plan.
-	if tvForm(words) && knownTVVerb(verb) {
+	// The actual verb is useful to the reader. An unknown word
+	// is the user's own, and never copied into the plan.
+	if verb := l.verb(); tvForm(words) && verb != "" && o != opTVUnknown {
 		plan.Verb = verb
 	}
 	if o == opNone && !tool {
@@ -226,7 +226,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 			return plan, 0
 		}
 		plan.Refuse("unknown command or scene")
-		return plan, 1
+		return plan, exitcode.Mistake
 	}
 	// Execution opens the default LG driver without configured Name/Host
 	// when the settings have neither a kind nor an address.
@@ -235,51 +235,38 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		selection = "discovery"
 	}
 	target := planning.TVTarget(snapshot, tv, selection, kind)
+	if spare(o, rest) != "" {
+		plan.Refuse("this command doesn't take those words")
+		return plan, exitcode.Mistake
+	}
 	if o == opDevmode && !device.About(kind).DevMode {
 		target.Capability = "unsupported"
 		plan.Targets = append(plan.Targets, target)
 		plan.Refuse("Developer Mode is for LG webOS TVs")
-		return plan, 1
+		return plan, exitcode.Mistake
 	}
-	voice := voiceOf(kind)
-	if tool || reachesTool(o) {
+	if asksTV(o) {
 		// First where the kind works, as dispatch does. (Another kind than LG's is refused a notice before.)
-		if err := supportedHere(kind); err != nil && !l.notifying && o != opToolHelp && o != opStatus {
+		if err := supportedHere(kind); err != nil && !l.notifying {
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse(err.Error())
 			return plan, 1
 		}
-		if cant, _, refused := voice.refuses(verb); refused {
+		if cant(kind, o, rest) != "" {
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected TV kind does not support this command")
-			if cant != "" {
-				return plan, 2
-			}
-			return plan, 1
-		}
-	}
-	if voice.wrapper != "" && toWrapper(o) && !voice.wraps[verb] {
-		target.Capability = "unsupported"
-		plan.Targets = append(plan.Targets, target)
-		plan.Refuse("the selected TV kind does not support this command")
-		if l.notifying { // settle refuses it, for every kind alike
 			return plan, 2
 		}
-		return plan, 1
 	}
-	if o == opTVUnknown || o == opNone && tool || o == opAppsAll && voice.noAppList {
-		target.Capability = "unsupported"
+	if o == opTVUnknown {
 		plan.Targets = append(plan.Targets, target)
-		plan.Refuse("the selected TV kind does not support this command")
-		if o == opAppsAll {
-			return plan, 2
-		}
-		return plan, 1
+		plan.Refuse("unknown command; see: " + tvCommand + " --help")
+		return plan, 2
 	}
 	switch o {
-	case opVol, opMute, opUnmute, opOn, opOff, opStatus, opStatusJSON, opTVStatus, opToolStatus:
+	case opVol, opMute, opUnmute, opOn, opOff, opStatus, opStatusJSON, opTVStatus:
 		target.Capability = "supported"
 		if about := device.About(kind); len(about.SharedKeys) > 0 { // whichever TV it is
 			if is, _ := device.Paired(kind, ""); is {
@@ -321,7 +308,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 
 // needsNoPairing says that o is about pairing itself, or works without the TV's key.
 func needsNoPairing(o op) bool {
-	return slices.Contains([]op{opPair, opToolHelp, opTVHelp, opTVHost, opDevmode, opTVDevmode, opTestScreen}, o)
+	return slices.Contains([]op{opPair, opTVHelp, opTVHost, opDevmode, opTVDevmode, opTestScreen}, o)
 }
 
 // noPairingKey has plan say that the TV called name has no pairing key here, when its kind keeps one.
@@ -346,19 +333,19 @@ var supportedHere = func(kind string) error {
 	return nil
 }
 
-func knownTVVerb(verb string) bool {
-	if isCommand(verb) && verb != "" {
-		return true
-	}
-	return slices.Contains([]string{"host", "foreground", "playing", "find", "adb", "moonlight", "hdmi", "launch", "ytsearch", "next", "prev"}, verb)
-}
-
 func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, reason string, s *config.Dict) (planning.Plan, int) {
+	if spare(o, args) != "" {
+		plan.Refuse("this command doesn't take those words")
+		return plan, exitcode.Mistake
+	}
 	only := false
 	if o == opSonos {
 		sp, only = planning.SonosChoice(sp, s)
 		if sp == nil {
 			plan.Refuse("pick a speaker or set one up")
+			if names, _ := config.Speakers(s); len(names) > 0 {
+				return plan, exitcode.Mistake
+			}
 			return plan, 1
 		}
 		if only {
@@ -400,7 +387,7 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected receiver or command is invalid")
-			return plan, 1
+			return plan, exitcode.Mistake
 		}
 		target.Capability = "supported"
 	} else if o == opSonos {
@@ -408,7 +395,7 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected speaker or Sonos command is invalid")
-			return plan, 1
+			return plan, exitcode.Mistake
 		}
 		if !sonosOwn[args[0]] {
 			plan.Incomplete("this Sonos command depends on the optional tool")

@@ -177,14 +177,14 @@ func TestStandaloneQuietReadAndUnknownWordLogging(t *testing.T) {
 	t.Setenv("BEAM_DEBUG", "0")
 	const private = "frobnicate-s3cretT0ken"
 	first := runLogCLI(t, "", private)
-	if first.code != 1 || first.out != "" || first.errs != "rimokon: unknown command or scene '"+private+"' (rimokon --help, rimokon scenes)\n" {
+	if first.code != 2 || first.out != "" || first.errs != "rimokon: unknown command or scene '"+private+"' (rimokon --help, rimokon scenes)\n" {
 		t.Fatal("unexpected unknown-word response")
 	}
 	if r := runLogCLI(t, "", "tvs"); r.code != 0 {
 		t.Errorf("rimokon tvs exited %d", r.code)
 	}
 	log := logCLIText(t)
-	line := regexp.MustCompile("^\\S+ beam(?:-core)? ERROR \\[\\d+\\] unknown: exit 1 in \\d+\\.\\d\\ds: unknown command or scene '…' \\(rimokon --help, rimokon scenes\\)\\n$")
+	line := regexp.MustCompile("^\\S+ beam(?:-core)? ERROR \\[\\d+\\] unknown: exit 2 in \\d+\\.\\d\\ds: unknown command or scene '…' \\(rimokon --help, rimokon scenes\\)\\n$")
 	if !line.MatchString(log) {
 		t.Fatal("the unknown word did not produce one private error line, or the quiet read was logged")
 	}

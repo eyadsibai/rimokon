@@ -274,7 +274,6 @@ complete -c __rimokon_samsung -n __fish_use_subcommand -a remote -d 'Interactive
 complete -c __rimokon_samsung -n __fish_use_subcommand -a pipe -d 'Drive one connection from stdin'
 complete -c __rimokon_samsung -n __fish_use_subcommand -a cast -d 'Play videos on the TV'
 complete -c __rimokon_samsung -n __fish_use_subcommand -a pair -d 'Pair with a TV'
-complete -c __rimokon_samsung -n __fish_use_subcommand -a find -d 'Look for TVs on the network'
 complete -c __rimokon_samsung -n __fish_use_subcommand -a host -d 'The TV\'s address'
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a pair -d 'Pair; type the code the TV shows'
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a status -d 'Power state, app on screen, volume'

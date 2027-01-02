@@ -49,7 +49,7 @@ func (h *client) ssdp(reply string) { h.r.change(func() { h.r.ssdpReply = &reply
 // volume fails the test unless asking for the volume says why.
 func (h *client) volume(why string) {
 	h.t.Helper()
-	h.Beam("vol").Want(1, "", "dlna: "+why+"\n")
+	h.Beam("vol").Want(1, "", "beam: "+why+"\n")
 }
 
 // state fails the test unless the TV's player is in this state.
@@ -164,7 +164,7 @@ func TestClient_ServicesAndControlURLs(t *testing.T) {
 	h.describe(avt, "/ctl/avt")
 	h.volume("the TV doesn't offer RenderingControl")
 	h.describe(rc, "/ctl/rc")
-	h.Beam("tv", "status").Want(1, "", "dlna: the TV doesn't offer AVTransport\n")
+	h.Beam("tv", "status").Want(1, "", "beam: the TV doesn't offer AVTransport\n")
 	h.describe(rc, "http://192.0.2.99/ctl")
 	h.volume("the TV's control URL isn't on " + h.r.host + ": http://192.0.2.99/ctl")
 	h.describe(rc, "ctl/rc", avt, "  "+h.r.base+"/ctl/avt  ")
@@ -202,7 +202,7 @@ func TestClient_AnswersThatArentAny(t *testing.T) {
 	h.reply("GetVolume", 500, fault, nil)
 	h.volume("TV rejected GetVolume: " + fault[:300])
 	h.reply("SetVolume", 401, "nope", nil)
-	h.Beam("vol", "3").Want(1, "", "dlna: TV rejected SetVolume: nope\n")
+	h.Beam("vol", "3").Want(1, "", "beam: TV rejected SetVolume: nope\n")
 }
 
 func TestClient_FollowsNoRedirect(t *testing.T) {

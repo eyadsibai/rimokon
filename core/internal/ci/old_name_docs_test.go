@@ -78,6 +78,8 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/omarchy-and-mac.md", `eyad\.beam`, "the old bar widget, to be replaced"},
 	{"docs/omarchy-and-mac.md", `beam://`, "the Mac app still opens the old links"},
 	{"docs/omarchy-and-mac.md", `tv\.beam\.Beam`, "the Mac app keeps its bundle id, or its settings and permissions would be lost"},
+	{"docs/troubleshooting.md", `remove \*\*Beam\*\*`, "Samsung TVs know this computer by that name"},
+	{"skills/rimokon/SKILL.md", `remove Beam from its Device List`, "Samsung TVs know this computer by that name"},
 	{"skills/rimokon/SKILL.md", "formerly `beam`", "so an agent finds the skill when someone says beam"},
 
 	// Names of real files and settings, which the code changes later (#737)

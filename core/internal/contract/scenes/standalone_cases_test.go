@@ -61,7 +61,7 @@ func TestSceneLaunchAndLinkedSpeakerSelection(t *testing.T) {
 	t.Cleanup(func() { spk.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + (tv.Host()) + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	for _, tc := range []struct{ line, why string }{
@@ -136,7 +136,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 		}
 	}
 
-	const refused = "beam: devmode is for LG webOS TVs only\n"
+	const refused = "beam: the den (cec) can't use LG's Developer Mode\n"
 	for _, tc := range []struct {
 		current, line string
 		args          []string
@@ -147,7 +147,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 	} {
 		configure(tc.current, "cec auto")
 		scene(t, h, "renew", tc.line+"\n")
-		h.Beam(tc.args...).Want(1, "> beam "+tc.line+"\n", refused)
+		h.Beam(tc.args...).Want(2, "> beam "+tc.line+"\n", refused)
 		if got := drain(); len(got) != 0 {
 			t.Errorf("non-LG scene %q %v: unexpectedly renewed %q", tc.line, tc.args, got)
 		}

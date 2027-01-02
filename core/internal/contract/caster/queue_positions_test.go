@@ -62,7 +62,7 @@ func TestQueueNextPrevJump(t *testing.T) {
 		f.until(object{"state": "playing", "title": row.title})
 	}
 	equal(t, count(f.actions(), "SetAVTransportURI"), 6)
-	f.fails("can't read 'two' as a video's number; rimokon cast status lists them", "jump", "two")
+	f.mistaken("can't read 'two' as a video's number; rimokon cast status lists them", "jump", "two")
 }
 
 func TestQueuePrevClockFollowsForTwelveSeconds(t *testing.T) {

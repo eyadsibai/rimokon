@@ -73,7 +73,7 @@ type Driver struct {
 func init() {
 	device.Register("roku", device.Kind{
 		New: New, Name: "Roku", SetupWords: "Roku: control over ECP", Ports: []int{defaultPort}, PortFields: []string{"api_port"},
-		Remote: true, MediaKeys: true, OpensApps: true, AppID: channelID, ListsApps: true, SaysApp: true, QuickPipe: true,
+		Remote: true, MediaKeys: true, Winds: true, OpensApps: true, AppID: channelID, ListsApps: true, SaysApp: true, QuickPipe: true, Commands: []string{"find"},
 		YouTube: true, TitleLink: canLinkTitle, WakeOnLAN: true, ControlOnly: true, NoLevel: true, TypesText: true, ConfirmEndpoint: true,
 		MissingAppList: "the Roku didn't list its installed channels",
 		HDMIApps:       []string{"tvinput.hdmi1", "tvinput.hdmi2", "tvinput.hdmi3", "tvinput.hdmi4"},
@@ -365,7 +365,7 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	return "sent a wake packet to the Roku", nil
 }
 
-func (d *Driver) ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
+func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	if verb != "find" {
 		return device.Unsupported("run this Roku command")
 	}

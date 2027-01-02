@@ -759,7 +759,7 @@ func TestInstall_StandInsEndAtOnce(t *testing.T) {
 func TestNew_RoomForASocket(t *testing.T) {
 	t.Parallel()
 	h := New(t)
-	if p := h.Path("tmp", "lgtv-peek-1234567890", "mpv.sock"); len(p) >= 104 {
+	if p := h.Path("tmp", "rimokon-peek-1234567890", "mpv.sock"); len(p) >= 104 {
 		t.Errorf("a socket in a folder in TMPDIR would be %d bytes: %s", len(p), p)
 	}
 }

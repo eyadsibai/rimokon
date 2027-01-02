@@ -28,11 +28,11 @@ func TestMain(m *testing.M) {
 const (
 	mac     = lg.DefaultMAC
 	liveTV  = "com.webos.app.livetv"
-	status  = "power:   Active\napp:     " + liveTV + "\nvolume:  12 \n"
+	status  = "power:   Active\napp:     " + liveTV + "\nvolume:  12\n"
 	muted   = "power:   Active\napp:     " + liveTV + "\nvolume:  12 (muted)\n"
 	woken   = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)\n"
 	prompt  = "Accept the pairing prompt on the TV...\n"
-	noMAC   = "lgtv: no MAC address saved yet; run any rimokon command once while the TV is on\n"
+	noMAC   = "beam: no MAC address saved yet; run any rimokon command once while the TV is on\n"
 	noWOL   = "BEAM_TEST_NO_WOL=1" // the wake packet is made, not sent
 	nowhere = "127.0.0.9"          // a loopback address nothing answers on
 	config  = "config/beam/config.toml"
@@ -85,7 +85,7 @@ func (h *home) newSim() *contract.Sim {
 // pair pairs the TV called name, sim, as any first command does, and clears what that did.
 func (h *home) pair(name string, sim *contract.Sim) {
 	h.t.Helper()
-	h.Home.Beam("-t", name, "vol").Want(0, "volume:  12 \n", prompt)
+	h.Home.Beam("-t", name, "vol").Want(0, "12\n", prompt)
 	sim.Set(to{"clear": true})
 }
 
@@ -184,7 +184,7 @@ func (h *home) untilOff() {
 // unreachable is what beam says when nothing answers on the TV's port, a pattern: why, in
 // the parentheses, is the system's own words.
 func unreachable(host string) string {
-	return `lgtv: TV at ` + strings.ReplaceAll(host, ".", `\.`) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
+	return `beam: TV at ` + strings.ReplaceAll(host, ".", `\.`) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
 }
 
 // key is where the client key for the TV called living is kept.

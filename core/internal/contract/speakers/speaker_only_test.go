@@ -93,10 +93,10 @@ func TestSpeakerOnlyStatusRespectsLGHostOverride(t *testing.T) {
 	if !got.TV.Reachable || !got.TV.On || !got.Setup.Configured || got.Speaker.ID != "" {
 		t.Errorf("explicit TV override: %+v, setup %+v, speaker %s", got.TV, got.Setup, got.Speaker.ID)
 	}
-	h.with("LGTV_HOST="+h.tvHost).ok("volume:  12 \n", "vol")
+	h.with("LGTV_HOST="+h.tvHost).ok("12\n", "vol")
 	// A user-file override takes the same precedence as it does for TV commands.
 	h.ConfigTOML(strings.Join(append(h.speakerLines(), "[environment]\nLGTV_HOST = '"+h.tvHost+"'\n"), "\n"))
-	h.ok("volume:  12 \n", "vol")
+	h.ok("12\n", "vol")
 	want(t, "unlinked speaker volume", h.sonos.State().Volume, 25)
 }
 

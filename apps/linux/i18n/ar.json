@@ -247,6 +247,7 @@
   "service.app.mediaPlayer": "مشغّل الوسائط",
   "service.app.photos": "الصور والفيديو",
   "service.app.screenShare": "مشاركة الشاشة",
+  "service.app.soundShare": "مشاركة الصوت (مكبّر صوت بلوتوث)",
   "service.browse.all": "كل الملفات",
   "service.browse.title": "بث فيديو أو موسيقى",
   "service.browse.media": "فيديوهات وموسيقى",
