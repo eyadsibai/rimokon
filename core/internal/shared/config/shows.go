@@ -82,12 +82,7 @@ func ShowAddable(d *Dict, name string) error {
 	return nil
 }
 
-func RemoveShow(name string) error {
-	if !ShowName(name) {
-		return errors.New("invalid show name")
-	}
-	return changeShow(name, nil)
-}
+func RemoveShow(name string) error { return changeShow(name, nil) }
 
 // The check and the edit are made under one settings lock. A saved
 // button belongs in the owner's config, never in learned device data.
