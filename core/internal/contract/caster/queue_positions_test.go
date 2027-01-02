@@ -65,6 +65,37 @@ func TestQueueNextPrevJump(t *testing.T) {
 	f.mistaken("can't read 'two' as a video's number; rimokon cast status lists them", "jump", "two")
 }
 
+// Previous, while the queue's first video is on its way to the TV: the command and the phone page say that
+// there's none before it. One that was to go on from further in begins at its start instead.
+func TestQueuePrevWhileTheFirstVideoStarts(t *testing.T) {
+	f := newFixture(t)
+	f.clockStands()
+	page := f.phonePage()
+	films := f.three()
+	f.tv.SaysLoading("TRANSITIONING")
+	f.ok(append([]string{"play"}, films...)...)
+	f.until(object{"state": "starting", "index": 0})
+	const none = "there's no video before this one"
+	f.fails(none, "prev")
+	if a := page("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, none) {
+		t.Errorf("the page is told %+v", a)
+	}
+	f.tv.SaysLoading("")
+	f.until(object{"state": "playing", "index": 0})
+	f.stoppedAt(films[0], "200")
+
+	f.tv.SaysLoading("TRANSITIONING")
+	f.ok(append([]string{"play"}, films...)...)
+	f.until(object{"state": "starting", "index": 0, "position": func(v any) bool { return num(v) >= 200 }})
+	f.ok("prev")
+	equal(t, f.status()["position"], 0)
+	f.tv.SaysLoading("")
+	f.until(object{"state": "playing", "index": 0, "position": func(v any) bool { return num(v) < 20 }})
+	if at := f.tv.State().Position; at >= 20 {
+		t.Errorf("the TV plays it from %v", at)
+	}
+}
+
 func TestQueuePrevClockFollowsForTwelveSeconds(t *testing.T) {
 	f := newFixture(t)
 	f.play(f.three()...)

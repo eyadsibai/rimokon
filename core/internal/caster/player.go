@@ -314,12 +314,16 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 			p.start(p.index+1, false, to)
 		}
 	case "prev":
-		if (p.state == "playing" || p.state == "paused") && p.where() > 10 && !(p.attempt != nil && p.attempt.video.onlyNow()) {
+		plays, further := p.state == "playing" || p.state == "paused", p.where() > 10
+		if further && (plays || p.state == "starting" && p.index == 0) && !(p.attempt != nil && p.attempt.video.onlyNow()) {
 			return p.seek("0")
 		}
-		if p.index > 0 {
+		switch {
+		case p.index > 0:
 			p.savePosition()
 			p.start(p.index-1, false, to)
+		case len(p.items) > 0 && (further || !plays): // else it's as good as at its start
+			return refusal("there's no video before this one")
 		}
 	case "jump":
 		n, ok, err := p.numbered(args, 0)
