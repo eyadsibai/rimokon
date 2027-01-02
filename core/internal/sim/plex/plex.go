@@ -34,7 +34,9 @@ import (
 	"encoding/json"
 	"encoding/xml"
 	"io"
+	"maps"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -59,7 +61,8 @@ type Fault struct {
 	Redirect string            // to there
 	Hold     bool              // no answer, until the asker gives up
 	Cut      bool              // half an answer, and the connection ends
-	After    time.Duration     // the right answer, late
+	After    time.Duration     // the right answer, late: what was asked for is done at once
+	Until    <-chan struct{}   // the right answer, once this is closed
 	Times    int               // so often; 0: every time
 }
 
@@ -173,8 +176,20 @@ func (f *front) handler(h http.HandlerFunc) http.HandlerFunc {
 			io.WriteString(w, text)
 			return
 		case how.After > 0:
+			answer := httptest.NewRecorder()
+			h(answer, r)
 			select {
 			case <-time.After(how.After):
+			case <-r.Context().Done():
+			case <-f.ended:
+			}
+			maps.Copy(w.Header(), answer.Header())
+			w.WriteHeader(answer.Code)
+			w.Write(answer.Body.Bytes())
+			return
+		case how.Until != nil:
+			select {
+			case <-how.Until:
 			case <-r.Context().Done():
 			case <-f.ended:
 			}
