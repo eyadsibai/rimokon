@@ -1621,7 +1621,7 @@ rimokon plex continue
 rimokon plex resume bedroom 1
 ```
 
-The first command lists what you were watching, the last one first, and where each was stopped. An episode that comes next is in it too, before you begin it. The second one goes on with number 1 on the bedroom TV, from that second. Without a number it asks which one. Rimokon casts the film from the server, so this computer has to stay on until it ends. A TV that takes no video from Rimokon, such as a Roku, gets its Plex app opened instead. Rimokon says that it only opened the app, and you find the film in the app's own list.
+The first command lists what you were watching, the last one first, and where each was stopped. An episode that comes next is in it too, before you begin it. The second one goes on with number 1 on the bedroom TV, from that second. Without a number it asks which one. Rimokon casts the film from the server, so this computer has to stay on until it ends. A TV that takes no video from Rimokon, such as a Roku or a Fire TV, gets its Plex app opened instead. Rimokon says that it only opened the app, and you find the film in the app's own list.
 
 #### The Plex app on a TV
 
@@ -1645,11 +1645,11 @@ What you can expect from each kind of TV:
 | TV | `rimokon plex resume` | With a Plex app that lets Rimokon control it |
 |---|---|---|
 | LG, Samsung, Android TV | The film plays there, cast from your server | A film moves from the app and to it, and the status has the title and the place |
-| Roku | Only Plex opens there | The same |
+| Roku, Fire TV | Only Plex opens there | A film moves from the app and to it, and the status has the title and the place |
 | Google Cast, DLNA | The film plays there, cast from your server | A film moves there as a cast |
 | HDMI-CEC only | Nothing: no video can be sent there | Nothing |
 
-An Android TV with [network debugging](#android-tv-network-debugging-adb) says what plays by itself, in Plex too.
+A Fire TV, and an Android TV with [network debugging](#android-tv-network-debugging-adb), say by themselves what plays, in Plex too.
 
 #### What Plex learns, and signing out
 
