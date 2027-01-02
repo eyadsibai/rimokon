@@ -217,10 +217,10 @@ With the owner's permission, wait for an **already paired, already on** LG to sh
 
 ### This computer's sound over Bluetooth (#716)
 
-So far this has only run against a simulated Bluetooth service, sound server and LG TV. It needs a Linux computer with Bluetooth, near the device. Begin with the computer's volume at about 20 %, and keep a hand near it. Note first how it all was:
+So far this has only run against a simulated Bluetooth service, sound server and LG TV. It needs a Linux computer with Bluetooth, near the device. Begin with the computer's volume at about 20 %, and keep a hand near it. Note first how it all was. Under `bluetooth`, the doctor should say `can go to a speaker, or to a TV that takes it`:
 
 ```sh
-rimokon doctor                        # under bluetooth: "can go to a speaker, or to a TV that takes it"
+rimokon doctor
 pactl get-default-sink
 pactl get-sink-volume @DEFAULT_SINK@
 bluetoothctl devices Paired
