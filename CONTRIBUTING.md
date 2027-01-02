@@ -200,7 +200,7 @@ Against native in-process LG and Sonos simulators, with the selected Rimokon art
 
 ```sh
 tests/e2e/run -v
-RIMOKON_E2E_BEAM=/absolute/path/to/rimokon tests/e2e/run -k volume
+RIMOKON_E2E_BEAM=/absolute/path/to/rimokon tests/e2e/run -run Volume
 RIMOKON_E2E_SOCO_CLI=/absolute/path/to/sonos tests/e2e/run -run TestOptionalActualSocoCLI
 ```
 
