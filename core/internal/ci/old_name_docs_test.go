@@ -27,7 +27,6 @@ var oldNameDocuments = []struct{ file, why string }{
 	{"docs/release-notes/v0.12.0.md", "history: what a released version said"},
 	{"core/DRIVERS.md", "until the code has the new name (#737): it quotes the code"},
 	{"core/cmd/rimokon-e2e-real/README.md", "until the code has the new name (#737): it quotes the code"},
-	{"core/internal/dlna/testdata/mime-python314.md", "history: where a test's data came from"},
 	{"core/internal/sim/cast/testdata/provenance.md", "history: where a test's data came from"},
 	{"core/internal/shared/apps/ucdgen/README.md", "until the code has the new name (#737): the module's path"},
 }

@@ -6,8 +6,7 @@ import (
 )
 
 func TestDispatch(t *testing.T) {
-	t.Setenv("DLNA_PORT", "8899") // set, so dlna never reads the developer's config
-	// and nothing here reads the developer's settings or TVs: only --help and refusals run
+	// nothing here reads the developer's settings or TVs: only --help and refusals run
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home+"/config")
@@ -21,7 +20,7 @@ func TestDispatch(t *testing.T) {
 		argv []string
 		code int
 	}{
-		{[]string{"/usr/bin/dlna", "--help"}, 0},
+		{[]string{"/usr/bin/dlna", "--help"}, 127},
 		{[]string{"beam-core", "--help"}, 127},
 		{[]string{"beam-core", "beam", "--help"}, 127},
 		{[]string{"/x/cast", "nope"}, 1},

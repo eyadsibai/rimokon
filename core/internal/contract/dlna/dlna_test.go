@@ -1,8 +1,8 @@
 //go:build linux || darwin
 
 // Package dlna is beam's contract on a TV set up for casting only (kind dlna): what each
-// command prints, its exit code, and what the TV was sent. This covers the standalone dlna
-// tool as well as beam status, vol, mute, unmute, host, and what such a TV can't do.
+// command prints, its exit code, and what the TV was sent. This covers beam status, vol, mute,
+// unmute, host, and what such a TV can't do.
 // The caster service is covered by core/internal/contract/caster.
 //
 // The TV is a stand-in renderer (renderer, below) on a loopback address of its own: it
@@ -12,18 +12,15 @@ package dlna
 import (
 	"context"
 	"fmt"
-	"html"
 	"io"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
@@ -46,21 +43,15 @@ type renderer struct {
 	state, volume string
 	// the actions it refuses, with a 500 and a SOAP fault
 	refuse map[string]bool
-	// Detailed wire observations and replies for the standalone dlna command.
-	searches        []discoverySearch
-	ssdpReply       *string // nil: standard reply; empty: stay silent
-	description     string
-	descReply       response
-	descGets        int
-	otherGets       []string
-	replies         map[string]response
-	calls           []soapCall
-	afterSOAP       func(context.Context, string) // after the action is recorded, before its reply
-	script          []playbackFrame
-	repeat, playing bool
-	fetchPort       string
-	fetches         []int
-	fetchWG         sync.WaitGroup
+	// What came, byte by byte, and what it answers otherwise (client_test.go)
+	searches    []discoverySearch
+	ssdpReply   *string // nil: standard reply; empty: stay silent
+	description string
+	descReply   response
+	descGets    int
+	otherGets   []string
+	replies     map[string]response
+	calls       []soapCall
 }
 
 type discoverySearch struct {
@@ -68,7 +59,6 @@ type discoverySearch struct {
 	Port       int
 }
 type soapCall struct{ Action, Path, SOAPAction, ContentType, Body string }
-type playbackFrame struct{ State, Position, Duration string }
 type response struct {
 	Status  int
 	Body    string
@@ -140,7 +130,6 @@ func newRenderer(t *testing.T) *renderer {
 	t.Cleanup(func() {
 		udp.Close()
 		srv.Shutdown(context.Background())
-		r.fetchWG.Wait()
 	})
 	return r
 }
@@ -181,13 +170,6 @@ func (r *renderer) serve(w http.ResponseWriter, req *http.Request) {
 	r.mu.Lock()
 	r.sent = append(r.sent, note)
 	r.calls = append(r.calls, soapCall{action, req.URL.Path, req.Header.Get("SOAPAction"), req.Header.Get("Content-Type"), string(body)})
-	if after := r.afterSOAP; after != nil {
-		// A coordinated blocked reply must not hold the fixture lock and prevent
-		// another SOAP request from being recorded.
-		r.mu.Unlock()
-		after(req.Context(), action)
-		r.mu.Lock()
-	}
 	defer r.mu.Unlock()
 	if reply, ok := r.replies[action]; ok {
 		respond(w, reply)
@@ -204,36 +186,8 @@ func (r *renderer) serve(w http.ResponseWriter, req *http.Request) {
 	}
 	out := ""
 	switch action {
-	case "Stop":
-		r.playing, r.state = false, "STOPPED"
-	case "Play":
-		r.playing = true
-	case "SetAVTransportURI":
-		uri := ""
-		for _, m := range tag.FindAllStringSubmatch(string(body), -1) {
-			if m[1] == "CurrentURI" && m[1] == m[3] {
-				uri = html.UnescapeString(m[2])
-			}
-		}
-		if r.fetchPort != "" {
-			r.fetchWG.Add(1)
-			go r.fetch(uri, r.fetchPort)
-		}
-	case "GetPositionInfo":
-		f := playbackFrame{Position: "0:00:00", Duration: "0:00:00"}
-		if len(r.script) != 0 {
-			f = r.script[0]
-			if len(r.script) > 1 || !r.repeat {
-				r.script = r.script[1:]
-			}
-		}
-		out = "<Track>1</Track><TrackDuration>" + f.Duration + "</TrackDuration><RelTime>" + f.Position + "</RelTime>"
 	case "GetTransportInfo":
-		state := r.state
-		if r.playing && len(r.script) != 0 {
-			state = r.script[0].State
-		}
-		out = "<CurrentTransportState>" + state + "</CurrentTransportState><CurrentTransportStatus>OK" +
+		out = "<CurrentTransportState>" + r.state + "</CurrentTransportState><CurrentTransportStatus>OK" +
 			"</CurrentTransportStatus><CurrentSpeed>1</CurrentSpeed>"
 	case "SetVolume":
 		for _, m := range tag.FindAllStringSubmatch(string(body), -1) {
@@ -315,38 +269,10 @@ func must(t *testing.T, err error) {
 	}
 }
 
-// fetch is the TV's HTTP request to the file server. It is deliberately limited to the
-// loopback port selected by the test, even if beam under test supplies a bad URL.
-func (r *renderer) fetch(uri, port string) {
-	defer r.fetchWG.Done()
-	status := 0
-	u, err := url.Parse(uri)
-	if err == nil && u.Scheme == "http" && u.Host == "127.0.0.1:"+port {
-		client := &http.Client{Transport: &http.Transport{}, Timeout: 10 * time.Second,
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		defer client.CloseIdleConnections()
-		req, err := http.NewRequest("GET", uri, nil)
-		if err == nil {
-			req.Header.Set("Range", "bytes=0-")
-			resp, err := client.Do(req)
-			if err == nil {
-				_, err := io.Copy(io.Discard, resp.Body)
-				resp.Body.Close()
-				if err == nil {
-					status = resp.StatusCode
-				}
-			}
-		}
-	}
-	r.mu.Lock()
-	r.fetches = append(r.fetches, status)
-	r.mu.Unlock()
-}
-
 func (r *renderer) change(f func()) { r.mu.Lock(); defer r.mu.Unlock(); f() }
 
-func (r *renderer) recorded() ([]discoverySearch, []soapCall, int, []string, []int) {
+func (r *renderer) recorded() (searches []discoverySearch, calls []soapCall, descGets int, otherGets []string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return slices.Clone(r.searches), slices.Clone(r.calls), r.descGets, slices.Clone(r.otherGets), slices.Clone(r.fetches)
+	return slices.Clone(r.searches), slices.Clone(r.calls), r.descGets, slices.Clone(r.otherGets)
 }

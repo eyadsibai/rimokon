@@ -54,7 +54,7 @@ func (h *Home) Script(script string) *Process {
 
 // ownTools are the parts of Rimokon that it runs as itself under their names. They aren't on the PATH:
 // a test runs them by a link in a folder of their own.
-var ownTools = []string{"cast", "dlna"}
+var ownTools = []string{"cast"}
 
 // program is the file of one of the home's programs, by its name on the PATH, or as one of ownTools.
 func (h *Home) program(name string) string {

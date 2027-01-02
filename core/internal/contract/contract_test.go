@@ -184,7 +184,7 @@ func TestInstalledBinaryAndAliases(t *testing.T) {
 		if _, err := os.Lstat(h.Path("bin", name)); !os.IsNotExist(err) {
 			t.Errorf("%s is in the PATH: %v", name, err)
 		}
-		if said := h.Run(name, "--help"); !strings.Contains(said.Out+said.Err, strings.TrimPrefix(name, "tv-")) {
+		if said := h.Run(name, "--help"); !strings.Contains(said.Out+said.Err, name) {
 			t.Errorf("%s --help did not identify the tool: %+v", name, said)
 		}
 	}

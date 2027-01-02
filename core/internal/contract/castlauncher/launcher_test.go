@@ -49,15 +49,13 @@ func must(t *testing.T, err error) {
 }
 
 // A cast reports the private path to the terminal user, but never to the log.
-// Exercise both installed tools, including dlna's missing-subtitle path.
-func TestInstalledCastAndDLNAFileErrorsStayPrivateInTheLog(t *testing.T) {
+func TestCastsFileErrorsStayPrivateInTheLog(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[tv.living]\nkind = 'lg'\nhost = '127.0.0.1'\n")
 	const secret = "s3cretT0ken"
 	missing := h.Path("Videos " + secret + "/" + secret + " film.mkv")
 	empty := h.Path("empty " + secret)
 	must(t, os.Mkdir(empty, 0o700))
-	h.File("real.mkv", "", 0o600)
 	for _, debug := range []string{"0", "1"} {
 		b := h.With("BEAM_DEBUG=" + debug)
 		r := b.Beam("cast", "play", missing)
@@ -69,8 +67,6 @@ func TestInstalledCastAndDLNAFileErrorsStayPrivateInTheLog(t *testing.T) {
 			t.Errorf("empty folder: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
 		b.Input(missing+"\n").Beam("cast", "--stdin").Want(1, "", "cast: no such file: line 1 of stdin\n")
-		b.Run("dlna", "cast", "127.0.0.1", missing).Want(1, "", "dlna: no such file: "+missing+"\n")
-		b.Run("dlna", "cast", "127.0.0.1", h.Path("real.mkv"), missing+".srt").Want(1, "", "dlna: no such subtitle file: "+missing+".srt\n")
 	}
 	log, err := os.ReadFile(h.Path("state/beam/beam.log"))
 	must(t, err)

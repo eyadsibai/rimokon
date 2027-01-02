@@ -12,7 +12,6 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/cli"
-	"github.com/eyadsibai/rimokon/core/internal/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -20,7 +19,6 @@ import (
 )
 
 var tools = map[string]func(args []string) int{
-	"dlna": dlna.Main,
 	"cast": caster.Main,
 	// By either name; as beam it says on a terminal that it has another now (naming.Start)
 	naming.New: cli.Main,

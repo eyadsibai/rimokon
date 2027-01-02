@@ -20,7 +20,6 @@ var oldAddressStays = []struct{ path, line, why string }{
 	{"docs/release-notes/v0.12.0.md", "", "published as it is"},
 	{"docs/go-redesign.md", "", "a design, as those in docs/design"},
 	{"docs/dependency-audit.md", "", "what was looked at then"},
-	{"core/internal/dlna/testdata/mime-python314.md", "", "where a test's data came from"},
 	{"core/internal/sim/cast/testdata/provenance.md", "", "where a test's data came from"},
 	{".github/workflows/ci.yml", "/releases/download/v0.12.0/", "v0.12.0's program, which was published there"},
 	{"core/internal/ci/upgrade_suite_test.go", "/releases/download/v0.12.0/", "the same line of ci.yml"},

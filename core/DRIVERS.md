@@ -31,7 +31,7 @@ Build only on what's shared, and add to `shared/` whatever a second driver would
 | Package | What it gives a driver |
 |---|---|
 | `device` | the interfaces below, the typed errors, the registry |
-| `dlna` | `Volume`, `SetVolume`, `GetMute`, `SetMute`, `State`, `Seek` on any DLNA renderer. They return errors and never exit; an error's text is what the dlna tool says after `dlna: ` |
+| `dlna` | `Volume`, `SetVolume`, `GetMute`, `SetMute`, `State`, `Seek` on any DLNA renderer. They return errors and never exit |
 | `shared/apps` | the apps Beam knows by name and their IDs per kind (`Find`, `Known`, `App.IDs`); the favourites (`apps` in config.toml) and which of them a TV can open (`Check`); what to call the app on a TV's screen (`ScreenName`) |
 | `shared/term` | the raw terminal for a remote: `Get`, `Set` (at once: it never waits for output nobody reads), `MakeRaw`, `Readable`, `Interruptible` |
 | `shared/ws`, `ws/wstest` | WebSocket client (TLS with self-signed certificates and the RSA suites old TVs need), and a fake server for tests |

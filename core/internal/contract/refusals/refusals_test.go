@@ -46,7 +46,7 @@ host = "127.0.0.40"
 const known = "known: living, sam, shield, kitchen, hdmi, odd"
 
 // deviceTools are what a TV or a speaker is reached with: none of these commands runs one.
-var deviceTools = []string{"cast", "dlna", "sonos", "uv", "cec-client", "adb", "avahi-resolve",
+var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve",
 	"systemd-run", "sunshine", "moonlight"}
 
 type home struct {

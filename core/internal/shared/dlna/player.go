@@ -52,13 +52,8 @@ func (p *Player) Position(ctx context.Context) (at int64, known bool, length int
 	return at, known, length
 }
 
-func (p *Player) Stop(ctx context.Context) error  { return p.StopWithin(ctx, 5*time.Second) }
+func (p *Player) Stop(ctx context.Context) error  { return p.do(ctx, "Stop", 5*time.Second) }
 func (p *Player) Pause(ctx context.Context) error { return p.do(ctx, "Pause", 10*time.Second) }
-
-// StopWithin is Stop with the time that the TV has for its answer.
-func (p *Player) StopWithin(ctx context.Context, wait time.Duration) error {
-	return p.do(ctx, "Stop", wait)
-}
 
 // Play may take long: LG holds it for some 30 s while its player opens, then answers 500 and
 // plays anyway.
@@ -91,14 +86,6 @@ func (p *Player) LoadIdle(ctx context.Context, v Video) error {
 		op, made = "01", "0"
 	}
 	didl := didlVideo(v.Title, v.URL, "http-get:*:"+v.MIME+":DLNA.ORG_OP="+op+";DLNA.ORG_CI="+made+";DLNA.ORG_FLAGS="+webserve.DLNAFlags, v.Subs)
-	return p.set(ctx, v.URL, didl)
-}
-
-// LoadFile is Load for the dlna command, which says nothing of what the TV may do with the
-// file (v.Seekable isn't used), and gives it longer to stop.
-func (p *Player) LoadFile(ctx context.Context, v Video) error {
-	didl := didlVideo(v.Title, v.URL, "http-get:*:"+v.MIME+":*", v.Subs)
-	p.StopWithin(ctx, 10*time.Second) // clear a session an earlier run left stuck
 	return p.set(ctx, v.URL, didl)
 }
 
