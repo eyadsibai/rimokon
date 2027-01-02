@@ -23,26 +23,27 @@ Three things can be open:
 
 "Before" and "after" are without and with #920. "Service" is an estimate, added up from measured parts.
 
-| TV | Open | Processor time: before | After | Service | New connections: before | After | Service |
+| TV | Open | Processor time: before | After | Service | New connections to the TV: before | After | Service |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | LG | bar | 127 ms | 36 ms | 30 ms | 16 | 13 | 0 |
 | | bar, remote | 402 ms | 125 ms | 30 to 60 ms | 40 | 28 | 0 |
-| | all | 1248 ms | 312 ms | 100 ms | 109 | 97 | 0 |
+| | all | 1248 ms | 312 ms | 100 ms | 94 | 82 | 0 |
 | Samsung | bar | 116 ms | 40 ms | 20 ms | 24 | 20 | 2 to 4 |
 | | bar, remote | 370 ms | 141 ms | 40 ms | 61 | 73 | 12 to 24 |
-| | all | 1159 ms | 350 ms | 100 ms | 156 | 198 | 12 to 24 |
+| | all | 1159 ms | 350 ms | 100 ms | 141 | 183 | 12 to 24 |
 | Android TV | bar | 144 ms | 52 ms | 25 ms | 8 | 6 | 0 |
 | | bar, remote | 473 ms | 165 ms | 25 to 60 ms | 20 | 14 | 0 |
-| | all | 1389 ms | 420 ms | 100 ms | 62 | 56 | 0 |
+| | all | 1389 ms | 420 ms | 100 ms | 47 | 41 | 0 |
 | Roku | bar | 117 ms | 35 ms | 20 ms | 16 | 14 | 2 to 4 |
 | | bar, remote | 425 ms | 140 ms | 60 ms | 70 | 58 | 12 to 30 |
-| | all | 1255 ms | 325 ms | 120 ms | 169 | 157 | 12 to 30 |
+| | all | 1255 ms | 325 ms | 120 ms | 154 | 142 | 12 to 30 |
 
 600 ms in a minute is one percent of one processor core.
 
 - An LG and an Android TV tell an open connection what changes, so a service wouldn't have to ask them. A Samsung and a Roku say little by themselves, so it would have to go on asking.
 - A Samsung gets more connections with a remote open than before. Its open remote is new, and asks every 2 s whether the TV is on, as the one for a Roku does.
 - A Roku gets a new connection for each request on purpose, so that no key is ever sent twice.
+- The phone's page makes 15 more in a minute, from the phone to this computer. They aren't in the table.
 
 The same minute in wake-ups and memory, from the kind of TV with the least to the one with the most:
 

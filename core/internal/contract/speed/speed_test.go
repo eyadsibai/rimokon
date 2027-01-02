@@ -22,6 +22,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -45,11 +46,13 @@ const (
 // watching it adds no connection to what's timed.
 type tv struct {
 	*contract.Home
-	t       *testing.T
-	volume  func() int
-	keys    func() int    // how many it has been sent
-	pause   time.Duration // what it needs between two keys
-	pressed time.Time     // when the last one went
+	t        *testing.T
+	volume   func() int
+	keys     func() int    // how many it has been sent
+	requests func() int    // how many it has had, where its simulator counts them
+	pause    time.Duration // what it needs between two keys
+	pressed  time.Time     // when the last one went
+	phones   atomic.Int64  // connections that its phone made, to Rimokon's page
 }
 
 // tvs are a TV of each kind.
@@ -71,14 +74,8 @@ func asked(t *testing.T, variable, what string, least, most int) (n int, measuri
 	if err != nil || n < least || n > most {
 		t.Fatalf("%s is %s: %d to %d", variable, what, least, most)
 	}
-	addresses, err := net.InterfaceAddrs()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range addresses {
-		if ip, _, err := net.ParseCIDR(a.String()); err != nil || !ip.IsLoopback() {
-			t.Fatal("measuring needs a network of its own, which this system doesn't give the tests")
-		}
+	if !ownNetwork(t) {
+		t.Fatal("measuring needs a network of its own, which this system doesn't give the tests")
 	}
 	if s := os.Getenv("RIMOKON_MEASURE_DELAY"); s != "" {
 		delay, err := time.ParseDuration(s)
@@ -87,6 +84,19 @@ func asked(t *testing.T, variable, what string, least, most int) (n int, measuri
 		}
 	}
 	return n, true
+}
+
+// ownNetwork is whether this network has only loopback in it, and so nobody but these tests.
+func ownNetwork(t *testing.T) bool {
+	t.Helper()
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return !slices.ContainsFunc(addresses, func(a net.Addr) bool {
+		ip, _, err := net.ParseCIDR(a.String())
+		return err != nil || !ip.IsLoopback()
+	})
 }
 
 // thereAndBack is how long it takes to connect to somebody on loopback.
@@ -291,8 +301,10 @@ func newRoku(t *testing.T) *tv {
 	t.Helper()
 	sim, err := roku.Start(roku.Options{Host: contract.Loopback(t), Port: roku.FreePort, SSDPPort: roku.FreePort})
 	ended(t, sim, err)
-	return newHome(t, fmt.Sprintf("kind = 'roku'\nhost = '%s'\napi_port = %d\n", sim.Host(), sim.Port()),
+	h := newHome(t, fmt.Sprintf("kind = 'roku'\nhost = '%s'\napi_port = %d\n", sim.Host(), sim.Port()),
 		func() int { return sim.State().Volume }, func() int { return len(sim.State().Keys) })
+	h.requests = func() int { return len(sim.State().Requests) }
+	return h
 }
 
 // ended has the simulator stop with the test.

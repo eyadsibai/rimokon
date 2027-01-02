@@ -5,8 +5,10 @@ package speed
 import (
 	"bytes"
 	"cmp"
+	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"os"
@@ -53,8 +55,21 @@ func TestIdle(t *testing.T) {
 		})
 	}
 	if measuring {
-		fmt.Printf("\nA minute in which nobody presses anything, from %d seconds of each\n\n| TV | Open | Processor time | New connections | Wake-ups | Memory of its own |\n| --- | --- | ---: | ---: | ---: | ---: |\n%s\n\n",
+		fmt.Printf("\nA minute in which nobody presses anything, from %d seconds of each\n\n| TV | Open | Processor time | New connections to the TV | Wake-ups | Memory of its own |\n| --- | --- | ---: | ---: | ---: | ---: |\n%s\n\n",
 			seconds, strings.Join(table, "\n"))
+	}
+}
+
+// TestIdle_ConnectionsToTheTV: the phone's own connections are to Rimokon's page, and aren't counted as
+// the TV's. A Roku gets a new one for each request, so its list of them says how many it had.
+func TestIdle_ConnectionsToTheTV(t *testing.T) {
+	contract.Need(t, ownNetwork(t), "in this network, others' connections would count too")
+	h := newRoku(t)
+	before := h.connections()
+	_, look := h.openPage()
+	look()
+	if got, want := h.connections()-before, int64(h.requests()); got != want || want == 0 {
+		t.Errorf("%d connections are counted, and the TV had %d", got, want)
 	}
 }
 
@@ -92,7 +107,7 @@ func (h *tv) idle(remotes int, page bool, long time.Duration) (row string) {
 		time.Sleep(settle)
 	}
 
-	before, commands, connections := h.staying(), byCommands(), accepted()
+	before, commands, connections := h.staying(), byCommands(), h.connections()
 	began := time.Now()
 	if long == 0 {
 		for _, one := range timers {
@@ -112,7 +127,7 @@ func (h *tv) idle(remotes int, page bool, long time.Duration) (row string) {
 	minutes := time.Since(began).Minutes()
 
 	all := byCommands().since(commands)
-	connections = accepted() - connections
+	connections = h.connections() - connections
 	for dir, was := range before {
 		now, stays := usedBy(dir)
 		if !stays {
@@ -159,7 +174,11 @@ func (h *tv) openPage() (server *contract.Process, ask func()) {
 	if err != nil {
 		h.t.Fatal(err)
 	}
-	browser := &http.Client{Jar: cookies, Timeout: 30 * time.Second}
+	dial := func(ctx context.Context, network, address string) (net.Conn, error) {
+		h.phones.Add(1)
+		return new(net.Dialer).DialContext(ctx, network, address)
+	}
+	browser := &http.Client{Jar: cookies, Timeout: 30 * time.Second, Transport: &http.Transport{DialContext: dial}}
 	answers := func(r *http.Response, err error) {
 		h.t.Helper()
 		if err != nil {
@@ -242,7 +261,10 @@ func number(text []byte, name string) int64 {
 	return n
 }
 
-// accepted is how many TCP connections have been made in this network: to the TV, but for the page's.
+// connections are how many the TV has had: all in this network, but for the phone's to the page.
+func (h *tv) connections() int64 { return accepted() - h.phones.Load() }
+
+// accepted is how many TCP connections have been made in this network.
 func accepted() int64 {
 	text, _ := os.ReadFile("/proc/self/net/snmp")
 	var names []string
