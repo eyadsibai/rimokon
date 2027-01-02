@@ -116,6 +116,9 @@ func (p *queuePlayer) overBluetooth(cmd string, opts *py.Object) (done bool, err
 		return false, nil
 	case cmd == "play" || cmd == "add" || cmd == "clear": // the queue takes over
 		if err := p.endBluetooth(p.pace.command); err != nil {
+			if p.blue.on != nil { // it still has status and stop
+				return true, err
+			}
 			p.note = err.Error()
 		}
 		return false, nil

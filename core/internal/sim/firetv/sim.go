@@ -399,6 +399,13 @@ func (s *Sim) listen(on bool) error {
 	case !on && s.adb != nil:
 		s.adb.Close()
 		s.adb = nil
+	case !on && s.port == 0: // nobody listens there, but it's known where: who connects to port 0 is refused on Linux only
+		l, err := simkit.Listen(s.opts.Host, 0)
+		if err != nil {
+			return err
+		}
+		s.port = l.Addr().(*net.TCPAddr).Port
+		l.Close()
 	}
 	return nil
 }

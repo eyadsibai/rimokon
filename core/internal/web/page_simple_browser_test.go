@@ -24,6 +24,7 @@ type look struct {
 		Size       float64
 		At, Room   box // the word's own, and its key's or the page's
 		Lines      int
+		State      bool   // it says how the TV is
 		Ink, Paper string // the colours of the word, and behind it
 	}
 	Notice []box // where the page says something: with its first keys in sight, and at its end
@@ -55,9 +56,9 @@ const lookAtIt = `(async () => {
       range.setEnd(text, m.index + m[0].length);
       const at = [...range.getClientRects()].filter((r) => r.width > 0.1).sort((a, b) => a.top - b.top);
       if (!at.length) continue;
-      const lines = at.filter((r, i) => !i || r.top > at[i - 1].bottom - 2).length;
+      const lines = at.filter((r, i) => !i || r.top > at[i - 1].top + r.height / 2).length;  // (the letters of one line reach into the next)
       const whole = { left: Math.min(...at.map((r) => r.left)), right: Math.max(...at.map((r) => r.right)), top: at[0].top, bottom: Math.max(...at.map((r) => r.bottom)) };
-      words.push({ text: m[0], key: key?.textContent.trim() || "", size: parseFloat(getComputedStyle(e).fontSize), at: whole, lines,
+      words.push({ text: m[0], key: key?.textContent.trim() || "", state: e.id === "s-state", size: parseFloat(getComputedStyle(e).fontSize), at: whole, lines,
         room: box((key || document.documentElement).getBoundingClientRect()), ink: hex(colour(e, "color")), paper: paper(e) });
     }
   }
@@ -83,7 +84,7 @@ func (l look) readable(t *testing.T, text float64) {
 		if w.Key != "" {
 			edge = border
 		}
-		broken := w.Lines > 1 && w.Key != "" && len(w.Text) <= 16 // (an app's name may be one word that's wider than the page)
+		broken := w.Lines > 1 && (w.State || w.Key != "" && len(w.Text) <= 16) // (an app's name may be one word that's wider than the page)
 		if broken || w.At.Left < w.Room.Left+edge-near || w.At.Right > w.Room.Right-edge+near {
 			t.Errorf("%q is cut off or broken: %d lines, at %.1f to %.1f of %.1f to %.1f", w.Text, w.Lines, w.At.Left, w.At.Right, w.Room.Left, w.Room.Right)
 		}
@@ -136,6 +137,7 @@ func simplePages(t *testing.T) map[string]string {
 	}
 	owner("a TV", tv("lg", ""), `{"tv": "living_room", "checked": true, "apps": [{"id": "1", "label": "YouTube", "available": true},
 		{"id": "2", "label": "Netflix", "available": true}, {"id": "3", "label": "Prime Video", "available": true}, {"id": "4", "label": "FootballInternationalLiveStream", "available": true}]}`)
+	owner("a TV that doesn't answer", `{"tv": {"id": "den", "backend": "lg", "reachable": false, "on": false, "reason": "unreachable"}}`, "")
 	owner("a TV for casting only", tv("chromecast", `, "can_keys": false, "can_media": true`), "")
 	owner("a speaker", `{"speaker": {"id": "sound_bar", "reachable": true, "volume": 31, "muted": true},
 		"contextual": {"mode": "speaker", "route": "speaker", "target": "sound_bar", "controls": [{"action": "play", "enabled": true}, {"action": "pause", "enabled": true},

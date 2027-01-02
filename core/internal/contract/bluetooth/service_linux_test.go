@@ -249,6 +249,26 @@ func TestAfterSpeakers(t *testing.T) {
 	d.cast("add", "--speakers", "den,bath", "--yes", d.Path("song.mp3")).Want(0, "", "")
 	d.until("the song to play in both rooms again", func(st object) bool { return st["state"] == "playing" && st["speakers"] != nil })
 	d.asItWas()
+
+	// A room that doesn't go back to its group does so with the next stop, also when that ends this sound
+	bath := func(hangsUpAt object) {
+		t.Helper()
+		if err := rooms[0].Set(object{"garbled": hangsUpAt}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	bath(object{"BecomeCoordinatorOfStandaloneGroup": "hangup"})
+	if stop := d.cast("stop"); stop.Code != 0 || !strings.Contains(stop.Out, "to try now, run: rimokon cast stop") {
+		t.Errorf("exit %d: %q %s", stop.Code, stop.Out, stop.Err)
+	}
+	d.plays(over("JBL Go 3")...)
+	bath(object{})
+	if got := house.Groups(); got != "Den+Bath" {
+		t.Errorf("the rooms play as %s", got)
+	}
+	d.cast("stop").Want(0, "", "")
+	d.Until("each room to be on its own again", func() bool { return house.Groups() == "Bath, Den" })
+	d.asItWas()
 }
 
 // What it would do is said without doing it. A name never gets into a plan, which people show to others.

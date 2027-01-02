@@ -37,7 +37,7 @@ say({ state: "playing", stop_only: true }, "living_room");
 Casting over Bluetooth; Live; stop
 Casting on living room over Bluetooth; Live; stop
 Couldn't play on JBL <Go> 3 over Bluetooth; ; toggle stop
-Casting; Live; prev toggle next stop
+Casting; Live; toggle stop
 Casting; Live; stop
 `
 	if err != nil || string(out) != want {

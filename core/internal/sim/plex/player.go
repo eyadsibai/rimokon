@@ -121,7 +121,7 @@ func (p *Player) Opens() {
 	if p.opts.Silent {
 		return
 	}
-	if p.search, err = net.ListenPacket("udp4", net.JoinHostPort(p.opts.Host, strconv.Itoa(SearchPort))); err != nil {
+	if p.search, err = simkit.ListenPacket(p.opts.Host, SearchPort); err != nil {
 		p.t.Error(err)
 		return
 	}

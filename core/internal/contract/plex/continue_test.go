@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	sim "github.com/eyadsibai/rimokon/core/internal/sim/plex"
 	rokusim "github.com/eyadsibai/rimokon/core/internal/sim/roku"
 )
@@ -91,24 +92,54 @@ func TestResumeHasNoSuchWords(t *testing.T) {
 
 // A TV that takes no video from Rimokon: its Plex app is opened, and that's said to be all.
 func TestResumeThatOnlyOpensPlex(t *testing.T) {
-	p := newHome(t)
-	attic := p.mine("Attic")
-	tv, err := rokusim.Start(rokusim.Options{Host: contract.Loopback(t), Port: rokusim.FreePort, SSDPPort: rokusim.FreePort})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { tv.Close() })
-	p.ConfigTOML(fmt.Sprintf("[tv.bedroom]\nkind = \"roku\"\nhost = %q\napi_port = %d\n", tv.Host(), tv.Port()))
-	p.signIn()
-	attic.Watched("100", 3723*time.Second, time.Now())
-	p.run("plex", "resume", "bedroom", "1").Want(0,
-		"Only opened Plex on bedroom: that TV takes no video from Rimokon. Go on there with Dune (2021), at 1:02:03.\n", "")
-	if got := tv.State(); got.App != "13535" || len(got.Launches) != 1 {
-		t.Errorf("the TV shows %q after %v", got.App, got.Launches)
-	}
-	for _, r := range attic.Asked() {
-		if strings.HasPrefix(r.Path, "/library/parts/") || r.Path == "/playQueues" {
-			t.Errorf("the server was asked for %s", r.Path)
+	resume := func(t *testing.T, p *home, attic *sim.Server) {
+		t.Helper()
+		p.signIn()
+		attic.Watched("100", 3723*time.Second, time.Now())
+		p.run("plex", "resume", "bedroom", "1").Want(0,
+			"Only opened Plex on bedroom: that TV takes no video from Rimokon. Go on there with Dune (2021), at 1:02:03.\n", "")
+		for _, r := range attic.Asked() {
+			if strings.HasPrefix(r.Path, "/library/parts/") || r.Path == "/playQueues" {
+				t.Errorf("the server was asked for %s", r.Path)
+			}
 		}
 	}
+	t.Run("a Roku", func(t *testing.T) {
+		p := newHome(t)
+		attic := p.mine("Attic")
+		tv, err := rokusim.Start(rokusim.Options{Host: contract.Loopback(t), Port: rokusim.FreePort, SSDPPort: rokusim.FreePort})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { tv.Close() })
+		p.ConfigTOML(fmt.Sprintf("[tv.bedroom]\nkind = \"roku\"\nhost = %q\napi_port = %d\n", tv.Host(), tv.Port()))
+		resume(t, p, attic)
+		if got := tv.State(); got.App != "13535" || len(got.Launches) != 1 {
+			t.Errorf("the TV shows %q after %v", got.App, got.Launches)
+		}
+	})
+	// (it says what the app plays by itself, as an Android TV with network debugging does)
+	t.Run("a Fire TV", func(t *testing.T) {
+		p := newHome(t)
+		attic := p.mine("Attic")
+		const plex = "com.plexapp.android"
+		tv, err := firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+			TV: map[string]any{"prompt": firetv.Allowed, "apps": []firetv.App{{Package: plex, Activity: ".MainActivity", Categories: []string{"android.intent.category.LEANBACK_LAUNCHER"}}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { tv.Close() })
+		p.ConfigTOML(fmt.Sprintf("[tv.bedroom]\nkind = \"firetv\"\nhost = %q\napi_port = %d\n", tv.Host(), tv.Port()))
+		p.run("-t", "bedroom", "pair").WantMatch(0, "(?s).*", "")
+		resume(t, p, attic)
+		if got := tv.State(); got.App != plex || len(got.Launches) != 1 {
+			t.Errorf("the TV shows %q after %v", got.App, got.Launches)
+		}
+		if err := tv.Set(map[string]any{"playing": map[string]any{"package": plex, "title": "Dune", "state": 3, "position": 3723}}); err != nil {
+			t.Fatal(err)
+		}
+		if out := p.run("-t", "bedroom", "status", "--json").Out; !strings.Contains(out, `"title": "Dune"`) && !strings.Contains(out, `"title":"Dune"`) {
+			t.Errorf("the status has no title: %s", out)
+		}
+	})
 }

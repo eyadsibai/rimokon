@@ -116,7 +116,7 @@ class E { constructor() { this.children = []; this.hidden = false; this.classNam
   setAttribute(k, v) { this[k] = v; } addEventListener(k, f) { this[k] = f; }
   replaceChildren(...kids) { this.children = kids; } querySelectorAll() { return this.children; } }
 const all = {}, $ = (id) => all[id] ??= new E();
-const document = { createElement: () => new E() }, plain = (n) => n.replace(/_/g, " ");
+const document = { createElement: () => new E() };
 let state = { speaker: { id: "living_room" }, contextual: { source: "now" } }, switches = 0, calls = [], toasts = [], answer;
 const act = (...a) => { calls.push(a); return new Promise((done) => answer = (data) => done(data && { ok: true, data })); };
 const toast = (m) => toasts.push(m);

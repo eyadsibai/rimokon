@@ -8,6 +8,8 @@ import (
 	"image/jpeg"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
 // pressed is what's typed in Plex's search after these keys, on the grid with these changes.
@@ -23,6 +25,7 @@ func pressed(t *testing.T, s *Sim, grid map[string]any, keys string) string {
 // OK types the letter that the arrows got to. UP from a wide key leads to its first column. On the older keyboard it goes
 // back to the column that DOWN came from, or to the key's first one after a step to the side.
 func TestLetterGrid_Keys(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	const bottom = "DOWN DOWN DOWN DOWN DOWN DOWN "
 	for _, tc := range []struct {
@@ -52,6 +55,7 @@ func TestLetterGrid_Keys(t *testing.T) {
 
 // The keys are for the search only while it's open and its app in front, and so is its picture.
 func TestLetterGrid_OnlyInPlex(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	screen := func() string {
 		s.mu.Lock()
@@ -75,6 +79,7 @@ func TestLetterGrid_OnlyInPlex(t *testing.T) {
 
 // The screenshot has the highlighted key white, at its measured place, and the text in the box, unless it's blank.
 func TestLetterGrid_Picture(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	look := func(grid map[string]any, keys string) image.Image {
 		t.Helper()
@@ -141,6 +146,7 @@ func TestLetterGrid_Picture(t *testing.T) {
 func pixels(img image.Image) []byte { return img.(*image.YCbCr).Y }
 
 func TestLetterGrid_SetRefuses(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	for _, v := range []any{"plex", map[string]any{"row": "abc"}, map[string]any{"rows": []string{}}, map[string]any{"rows": []string{"abc", ""}},
 		map[string]any{"pitch": 3}, map[string]any{"at": "here"}} {

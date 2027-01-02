@@ -188,3 +188,25 @@ func TestWhatABluetoothTVSays(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// A route that takes too long to end still has the controls. Starting a film now would leave it
+// playing behind the Bluetooth status, where even cast stop wouldn't stop it.
+func TestAPlayWaitsForTheSoundToComeBack(t *testing.T) {
+	k := newTable(t)
+	k.do("play", nil, k.film("song.mp3"))
+	k.settle()
+	k.do("stop", nil)
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path="+k.dir+"/absent")
+	release := make(chan struct{})
+	defer close(release)
+	b := &bluetoothCast{now: bluetooth.State{Step: bluetooth.Ending}}
+	b.route = bluetooth.Start(bluetooth.Plan{}, nil, k.blue.file, func(bluetooth.State) { <-release })
+	k.blue.on = b
+	k.pace.command = time.Millisecond
+	if err := k.Do("play", []any{k.film("film.mp4")}, nil); !errors.Is(err, stillPuttingBack) {
+		t.Errorf("play returned %v while the sound was still being put back", err)
+	}
+	if k.state != "stopped" || len(k.items) != 1 || k.current().Title != "song.mp3" {
+		t.Errorf("the queue behind Bluetooth changed: %s, %v", k.state, k.items)
+	}
+}
