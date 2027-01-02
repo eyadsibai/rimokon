@@ -300,7 +300,9 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			v.convert = target.sound(info.Duration, it.Src)
 		}
 		v.title, v.credits = cmp.Or(info.Song.Title, filepath.Base(it.Src)), info.Song.credits
-		v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		if target.Speakers == nil { // (speakers aren't told of it)
+			v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		}
 		return v, nil
 	}
 	if it.Subs && demo == nil {

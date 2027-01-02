@@ -5,6 +5,7 @@ package caster
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -184,15 +185,34 @@ func TestSpeakersThenATV(t *testing.T) {
 
 // ---------- what they get to play ----------
 
-// What a Sonos doesn't play as it is comes as an MP3 file of a known size, which it can jump in.
+// given is what a room was given to play first.
+func (r *castRooms) given(name string) sonos.Args {
+	r.t.Helper()
+	for _, a := range r.sim[name].State().Actions {
+		if a.Action == "SetAVTransportURI" {
+			return a.Args
+		}
+	}
+	r.t.Fatalf("%s was given nothing", name)
+	return nil
+}
+
+// What a Sonos doesn't play as it is comes as an MP3 file of a known size, which it can jump in. It's told the song's
+// own title. Its cover is only for a TV, so none is made.
 func TestSpeakersGetMP3(t *testing.T) {
 	r := newCastRooms(t, "kitchen")
-	flac := musicProbe("flac", "flac")
+	flac := withCover(song("flac", "flac", itsTags))
 	flac["streams"].([]object)[0]["sample_rate"], flac["streams"].([]object)[0]["channels"] = "96000", 2
-	r.setPlan(object{"stream": object{"bytes": 30_000_000}})
+	r.setPlan(object{"stream": object{"bytes": 30_000_000}, "cover": itsPicture})
 	r.beamCast("--speakers", "kitchen", r.video("song.flac", nil, flac)).Want(0, "", "")
 	st := r.playing(nil)
-	mediaEqual(t, []any{st["mode"], st["duration"]}, []any{"direct", 600})
+	mediaEqual(t, []any{st["mode"], st["duration"], st["title"], st["artist"]}, []any{"direct", 600, "Rock & <Roll>", "An artist"})
+	if about := html.UnescapeString(r.given("kitchen").Get("CurrentURIMetaData")); !strings.Contains(about, "<dc:title>Rock &amp; &lt;Roll&gt;</dc:title>") {
+		t.Errorf("it was told of %s", about)
+	}
+	if runs := r.coverRuns(); len(runs) > 0 {
+		t.Errorf("a cover was made of %q", runs)
+	}
 	r.tells("kitchen", "have audio.mp3", "play")
 	// 600 s are 25000 frames of 1152 samples at 48000 a second, and each has 960 bytes
 	r.whole("kitchen", 25000*960)
@@ -245,9 +265,7 @@ func TestSpeakersGetAStation(t *testing.T) {
 	r.Input(link+"\n").Run("cast", "play", "--speakers", "kitchen", "--stdin").Want(0, "", "")
 	st := r.playing(nil)
 	mediaEqual(t, []any{st["live"], st["duration"], st["title"]}, []any{true, 0, "Radio"})
-	given := r.sim["kitchen"].State().Actions
-	i := slices.IndexFunc(given, func(a sonos.Action) bool { return a.Action == "SetAVTransportURI" })
-	if uri := given[i].Args.Get("CurrentURI"); !strings.HasPrefix(uri, "x-rincon-mp3radio://127.0.0.1:") {
+	if uri := r.given("kitchen").Get("CurrentURI"); !strings.HasPrefix(uri, "x-rincon-mp3radio://127.0.0.1:") {
 		t.Errorf("it was given %q", uri)
 	}
 	if out := r.beamCast("status").Out; !strings.HasPrefix(out, "playing on kitchen  live\n") {
