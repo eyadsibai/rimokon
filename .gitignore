@@ -1,5 +1,5 @@
 # nix build
 /result
-/.local/bin/beam
-/.local/bin/beam.new
-/.local/bin/.beam-installer-v1/
+/.local/bin/rimokon
+/.local/bin/rimokon.new
+/.local/bin/.rimokon-installer/

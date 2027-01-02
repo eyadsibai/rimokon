@@ -61,7 +61,7 @@ func (f *fakeCommands) Run(ctx context.Context, c Command) error {
 	}
 	switch c.Path {
 	case "/fixture-tools/go":
-		want := []string{"build", "-trimpath", "-o", filepath.Join(f.src, ".local/bin/beam.new"), "./cmd/rimokon"}
+		want := []string{"build", "-trimpath", "-o", filepath.Join(f.src, ".local/bin/rimokon.new"), "./cmd/rimokon"}
 		if c.Dir != filepath.Join(f.src, "core") || !reflect.DeepEqual(c.Args, want) {
 			f.t.Fatalf("build command: %+v, want %v", c, want)
 		}
@@ -88,7 +88,7 @@ func (f *fakeCommands) Run(ctx context.Context, c Command) error {
 			return nil
 		}
 		f.t.Fatalf("unexpected git command: %v", c.Args)
-	case filepath.Join(f.src, ".local/bin/beam"):
+	case filepath.Join(f.src, ".local/bin/rimokon"):
 		if slices.Equal(c.Args, []string{"--widget-status"}) {
 			fmt.Fprint(c.Stdout, "widget output must be hidden")
 			fmt.Fprint(c.Stderr, "widget detail must be hidden")
@@ -101,7 +101,7 @@ func (f *fakeCommands) Run(ctx context.Context, c Command) error {
 			path := filepath.Join(f.home, ".config/omarchy/extensions/omarchy-menu.jsonc")
 			switch c.Args[1] {
 			case "install":
-				writeFile(f.t, path, "beam-tv\n", 0o600)
+				writeFile(f.t, path, "rows\n", 0o600)
 			case "remove":
 				writeFile(f.t, path, "mine\n", 0o600)
 			default:
@@ -194,24 +194,23 @@ type fixture struct {
 
 const plugin = ".config/omarchy/plugins/eyad.rimokon"
 
+const bashCompletion = ".local/share/bash-completion/completions/rimokon"
+
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := &fixture{t: t, src: filepath.Join(root, "Beam checkout"), home: filepath.Join(root, "home")}
-	for _, path := range []string{filepath.Join(f.src, "core"), filepath.Join(f.src, ".local/bin"), f.home} {
+	f := &fixture{t: t, src: filepath.Join(root, "Rimokon checkout"), home: filepath.Join(root, "home")}
+	for _, path := range []string{filepath.Join(f.src, "core"), f.home} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{"cast", "dlna", "tv-screen"} {
-		symlink(t, "beam", f.srcPath(".local/bin/"+name))
-	}
-	writeFile(t, f.srcPath(".local/share/bash-completion/completions/beam"), "completion\n", 0o644)
-	writeFile(t, f.srcPath(".config/fish/completions/beam.fish"), "fish\n", 0o644)
-	writeFile(t, f.srcPath(".local/share/zsh/site-functions/_beam"), "zsh\n", 0o644)
+	writeFile(t, f.srcPath(".local/share/bash-completion/completions/rimokon"), "completion\n", 0o644)
+	writeFile(t, f.srcPath(".config/fish/completions/rimokon.fish"), "fish\n", 0o644)
+	writeFile(t, f.srcPath(".local/share/zsh/site-functions/_rimokon"), "zsh\n", 0o644)
 	writeFile(t, f.srcPath(plugin+"/Service.qml"), "plugin\n", 0o644)
 	writeFile(t, f.srcPath(plugin+"/tools/run"), "tool\n", 0o755)
 	f.commands = &fakeCommands{t: t, src: f.src, home: f.home, tools: map[string]bool{"go": true}, buildOutput: "new rimokon\n"}
@@ -261,12 +260,12 @@ func TestOptionsAndBuildOnly(t *testing.T) {
 	if f.out.String() != "built rimokon\n" || f.err.Len() != 0 || len(f.commands.commands) != 1 {
 		t.Fatalf("build-only: %q, %q, %v", f.out.String(), f.err.String(), f.commandNames())
 	}
-	wantFile(t, f.srcPath(".local/bin/beam"), "new rimokon\n")
+	wantFile(t, f.srcPath(".local/bin/rimokon"), "new rimokon\n")
 	entries, err := os.ReadDir(f.home)
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("build-only changed its home: %v (%v)", entries, err)
 	}
-	wantAbsent(t, f.srcPath(".local/bin/beam.new"))
+	wantAbsent(t, f.srcPath(".local/bin/rimokon.new"))
 }
 
 func TestBuildSuccessAndFailures(t *testing.T) {
@@ -281,9 +280,9 @@ func TestBuildSuccessAndFailures(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
-			beam := f.srcPath(".local/bin/beam")
+			program := f.srcPath(".local/bin/rimokon")
 			if tc.old != "" {
-				writeFile(t, beam, tc.old, 0o755)
+				writeFile(t, program, tc.old, 0o755)
 			}
 			if tc.missingGo {
 				delete(f.commands.tools, "go")
@@ -298,19 +297,19 @@ func TestBuildSuccessAndFailures(t *testing.T) {
 					t.Errorf("build failure: %q, %q", f.out.String(), f.err.String())
 				}
 				if tc.old == "" {
-					wantAbsent(t, beam)
+					wantAbsent(t, program)
 				} else {
-					wantFile(t, beam, tc.old)
+					wantFile(t, program, tc.old)
 				}
 				wantAbsent(t, f.homePath(".local"))
 			} else {
 				f.wantCode(0, "--build-only")
-				wantFile(t, beam, "new rimokon\n")
+				wantFile(t, program, "new rimokon\n")
 				if f.out.String() != "built rimokon\n" || f.err.Len() != 0 {
 					t.Errorf("build success: %q, %q", f.out.String(), f.err.String())
 				}
 			}
-			wantAbsent(t, beam+".new")
+			wantAbsent(t, program+".new")
 		})
 	}
 }
@@ -319,7 +318,7 @@ func TestInstallUpdateUninstall(t *testing.T) {
 	f := newFixture(t)
 	settings := f.homePath(".config/beam/config.toml")
 	writeFile(t, settings, "# my TV settings\n", 0o600)
-	writeFile(t, f.srcPath(".local/bin/beam.new"), "partial\n", 0o600)
+	writeFile(t, f.srcPath(".local/bin/rimokon.new"), "partial\n", 0o600)
 	writeFile(t, f.srcPath(".local/share/__pycache__/cache"), "scratch\n", 0o600)
 	for _, rel := range []string{".local/bin/lgtv", ".local/share/bash-completion/completions/lgtv", ".local/bin/androidtv", ".local/bin/androidtv.lock", ".local/share/bash-completion/completions/androidtv", ".config/fish/completions/androidtv.fish"} {
 		symlink(t, f.srcPath(rel), f.homePath(rel))
@@ -327,10 +326,10 @@ func TestInstallUpdateUninstall(t *testing.T) {
 	foreign := f.homePath(".local/bin/mine")
 	symlink(t, f.homePath("nowhere"), foreign)
 	f.wantCode(0)
-	for _, name := range []string{"beam", "cast", "dlna", "tv-screen"} {
-		wantLink(t, f.homePath(".local/bin/"+name), f.srcPath(".local/bin/"+name))
+	for _, rel := range []string{programRel, bashCompletion, ".config/fish/completions/rimokon.fish", ".local/share/zsh/site-functions/_rimokon"} {
+		wantLink(t, f.homePath(rel), f.srcPath(rel))
 	}
-	for _, rel := range []string{".local/bin/lgtv", ".local/share/bash-completion/completions/lgtv", ".local/bin/androidtv", ".local/bin/androidtv.lock", ".local/share/bash-completion/completions/androidtv", ".config/fish/completions/androidtv.fish", ".local/bin/beam.new", ".local/share/__pycache__"} {
+	for _, rel := range []string{".local/bin/lgtv", ".local/share/bash-completion/completions/lgtv", ".local/bin/androidtv", ".local/bin/androidtv.lock", ".local/share/bash-completion/completions/androidtv", ".config/fish/completions/androidtv.fish", ".local/bin/rimokon.new", ".local/share/__pycache__"} {
 		wantAbsent(t, f.homePath(rel))
 	}
 	wantLink(t, foreign, f.homePath("nowhere"))
@@ -363,7 +362,7 @@ func TestInstallUpdateUninstall(t *testing.T) {
 	delete(f.commands.tools, "go")
 	f.wantCode(0, "--uninstall")
 	wantAbsent(t, f.homePath(plugin))
-	wantAbsent(t, f.homePath(".local/bin/beam"))
+	wantAbsent(t, f.homePath(".local/bin/rimokon"))
 	wantFile(t, settings, "# my TV settings\n")
 	wantLink(t, foreign, f.homePath("nowhere"))
 	if len(f.commands.commands) != 0 || !strings.Contains(f.out.String(), "(your settings are kept, in ~/.config/rimokon or ~/.config/beam)") {
@@ -375,18 +374,18 @@ func TestTrackedInventorySkipsScratch(t *testing.T) {
 	f := newFixture(t)
 	f.commands.tools["git"] = true
 	f.commands.gitRoot = f.src
-	f.commands.tracked = []string{".local/bin/dlna", ".local/bin/dlna", plugin + "/Service.qml"}
+	f.commands.tracked = []string{bashCompletion, bashCompletion, plugin + "/Service.qml"}
 	f.wantCode(0)
-	wantLink(t, f.homePath(".local/bin/beam"), f.srcPath(".local/bin/beam"))
-	wantLink(t, f.homePath(".local/bin/dlna"), f.srcPath(".local/bin/dlna"))
-	wantAbsent(t, f.homePath(".local/bin/cast"))
+	wantLink(t, f.homePath(".local/bin/rimokon"), f.srcPath(".local/bin/rimokon"))
+	wantLink(t, f.homePath(bashCompletion), f.srcPath(bashCompletion))
+	wantAbsent(t, f.homePath(".config/fish/completions/rimokon.fish"))
 	wantAbsent(t, f.homePath(plugin+"/tools"))
 	wantFile(t, f.homePath(plugin+"/Service.qml"), "plugin\n")
 }
 
 func TestForeignEntriesAndForceBackups(t *testing.T) {
 	f := newFixture(t)
-	dest := f.homePath(".local/bin/dlna")
+	dest := f.homePath(bashCompletion)
 	writeFile(t, dest, "foreign file\n", 0o600)
 	writeFile(t, dest+".bak", "earlier backup\n", 0o600)
 	symlink(t, f.homePath("missing"), dest+".bak.1")
@@ -395,19 +394,19 @@ func TestForeignEntriesAndForceBackups(t *testing.T) {
 	f.wantCode(1)
 	wantFile(t, dest, "foreign file\n")
 	wantFile(t, f.homePath(plugin+"/mine"), "foreign plugin\n")
-	if !strings.Contains(f.err.String(), "skipped .local/bin/dlna: it exists and isn't a link into this repo (use --force to replace it)\n") ||
+	if !strings.Contains(f.err.String(), "skipped "+bashCompletion+": it exists and isn't a link into this repo (use --force to replace it)\n") ||
 		!strings.Contains(f.err.String(), "skipped "+plugin+": it exists and isn't from this repo (use --force to replace it)\n") {
 		t.Errorf("skip diagnostics: %q", f.err.String())
 	}
-	wantLink(t, f.homePath(".local/bin/beam"), f.srcPath(".local/bin/beam"))
+	wantLink(t, f.homePath(".local/bin/rimokon"), f.srcPath(".local/bin/rimokon"))
 	f.wantCode(0, "--force")
-	wantLink(t, dest, f.srcPath(".local/bin/dlna"))
+	wantLink(t, dest, f.srcPath(bashCompletion))
 	wantFile(t, dest+".bak.2", "foreign file\n")
 	wantFile(t, dest+".bak", "earlier backup\n")
 	wantLink(t, dest+".bak.1", f.homePath("missing"))
 	wantFile(t, f.homePath(plugin+".bak/mine"), "foreign plugin\n")
 	wantFile(t, f.homePath(plugin+"/.installed-from"), f.src+"\n")
-	if !strings.Contains(f.out.String(), "backed up .local/bin/dlna to .local/bin/dlna.bak.2\n") {
+	if !strings.Contains(f.out.String(), "backed up "+bashCompletion+" to "+bashCompletion+".bak.2\n") {
 		t.Errorf("backup diagnostic: %q", f.out.String())
 	}
 }
@@ -424,10 +423,10 @@ func TestDevAndDroppedPlugin(t *testing.T) {
 	}
 	f.wantCode(0)
 	wantFile(t, f.homePath(plugin+"/.installed-from"), f.src+"\n")
-	dropped := ".config/omarchy/plugins/old.beam"
+	dropped := ".config/omarchy/plugins/old.remote"
 	writeFile(t, f.homePath(dropped+"/.installed-from"), f.src+"\n", 0o644)
 	writeFile(t, f.homePath(dropped+"/Service.qml"), "old\n", 0o644)
-	foreign := ".config/omarchy/plugins/other.beam"
+	foreign := ".config/omarchy/plugins/other.remote"
 	writeFile(t, f.homePath(foreign+"/.installed-from"), f.src+"-other\n", 0o644)
 	writeFile(t, f.homePath(foreign+"/Service.qml"), "foreign\n", 0o644)
 	f.wantCode(0)
@@ -443,13 +442,13 @@ func TestOmarchyActionsAndFailures(t *testing.T) {
 	writeFile(t, f.homePath(".config/omarchy/themes/current"), "theme\n", 0o600)
 	f.wantCode(0)
 	menu := f.homePath(".config/omarchy/extensions/omarchy-menu.jsonc")
-	wantFile(t, menu, "beam-tv\n")
-	if got := f.commandNames(); len(got) != 3 || got[1] != "beam menu install" || got[2] != "omarchy-restart-shell " {
+	wantFile(t, menu, "rows\n")
+	if got := f.commandNames(); len(got) != 3 || got[1] != "rimokon menu install" || got[2] != "omarchy-restart-shell " {
 		t.Fatalf("menu and restart order: %v", got)
 	}
 	f.wantCode(0, "--uninstall")
 	wantFile(t, menu, "mine\n")
-	if got := f.commandNames(); !slices.Equal(got, []string{"beam menu remove"}) {
+	if got := f.commandNames(); !slices.Equal(got, []string{"rimokon menu remove"}) {
 		t.Errorf("uninstall actions: %v", got)
 	}
 	f.commands.tools["omarchy"] = true
@@ -473,7 +472,7 @@ func TestOmarchyActionsAndFailures(t *testing.T) {
 	}
 	f.commands.restartErr = fakeExit(9)
 	f.wantCode(9)
-	if strings.Contains(f.out.String(), "Installed Rimokon") || slices.Contains(f.commandNames(), "beam --widget-status") {
+	if strings.Contains(f.out.String(), "Installed Rimokon") || slices.Contains(f.commandNames(), "rimokon --widget-status") {
 		t.Errorf("continued after failed restart: %q, %v", f.out.String(), f.commandNames())
 	}
 }
@@ -493,8 +492,8 @@ func TestPluginFailedCopyKeepsOldPlugin(t *testing.T) {
 
 func TestArchiveInventoryIncludesBinaryOnce(t *testing.T) {
 	f := newFixture(t)
-	writeFile(t, f.srcPath(beamRel), "built\n", 0o755)
-	writeFile(t, f.srcPath(beamRel+".new"), "partial\n", 0o600)
+	writeFile(t, f.srcPath(programRel), "built\n", 0o755)
+	writeFile(t, f.srcPath(programRel+".new"), "partial\n", 0o600)
 	writeFile(t, f.srcPath(".local/share/__pycache__/cache"), "cache\n", 0o600)
 	// A source archive nested in an unrelated Git checkout is not itself a
 	// Git checkout. Its local files, not the parent's inventory, are used.
@@ -504,17 +503,17 @@ func TestArchiveInventoryIncludesBinaryOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.IsSorted(files.paths) || slices.Contains(files.paths, beamRel+".new") || slices.Contains(files.paths, ".local/share/__pycache__/cache") {
+	if !slices.IsSorted(files.paths) || slices.Contains(files.paths, programRel+".new") || slices.Contains(files.paths, ".local/share/__pycache__/cache") {
 		t.Errorf("archive inventory: %v", files.paths)
 	}
 	count := 0
 	for _, path := range files.paths {
-		if path == beamRel {
+		if path == programRel {
 			count++
 		}
 	}
-	if count != 1 || !slices.Contains(files.paths, ".local/bin/dlna") {
-		t.Errorf("archive binary and aliases: %v", files.paths)
+	if count != 1 || !slices.Contains(files.paths, bashCompletion) {
+		t.Errorf("archive binary and completions: %v", files.paths)
 	}
 }
 
@@ -533,9 +532,9 @@ func TestOmarchyPathAndPhysicalCheckout(t *testing.T) {
 	f.env.Source = alias
 	f.env.OmarchyPath = "/fixture-omarchy"
 	f.wantCode(0)
-	wantLink(t, f.homePath(".local/bin/beam"), f.srcPath(".local/bin/beam"))
+	wantLink(t, f.homePath(".local/bin/rimokon"), f.srcPath(".local/bin/rimokon"))
 	wantFile(t, f.homePath(plugin+"/.installed-from"), f.src+"\n")
-	wantFile(t, f.homePath(".config/omarchy/extensions/omarchy-menu.jsonc"), "beam-tv\n")
+	wantFile(t, f.homePath(".config/omarchy/extensions/omarchy-menu.jsonc"), "rows\n")
 }
 
 func TestDevDoesNotWriteThroughForeignPluginDirectory(t *testing.T) {
@@ -597,9 +596,9 @@ func TestBuildCanceledAfterProducerKeepsPreviousExecutable(t *testing.T) {
 	if got := Run(ctx, f.env, []string{"--build-only"}); got != 1 {
 		t.Errorf("canceled successful producer: exit %d, want 1", got)
 	}
-	wantFile(t, f.srcPath(beamRel), "new rimokon\n")
+	wantFile(t, f.srcPath(programRel), "new rimokon\n")
 	wantCapability(t, f)
-	wantAbsent(t, f.srcPath(beamRel+".new"))
+	wantAbsent(t, f.srcPath(programRel+".new"))
 }
 
 func TestInventoryCanceledBeforeHomeMutation(t *testing.T) {
@@ -619,10 +618,10 @@ func TestInventoryCanceledBeforeHomeMutation(t *testing.T) {
 			if got := Run(ctx, f.env, []string{mode}); got != 1 || !strings.Contains(f.err.String(), "context canceled") {
 				t.Errorf("canceled inventory: exit %d, stderr %q", got, f.err.String())
 			}
-			wantLink(t, f.homePath(beamRel), f.srcPath(beamRel))
+			wantLink(t, f.homePath(programRel), f.srcPath(programRel))
 			wantFile(t, f.homePath(plugin+"/Service.qml"), "plugin\n")
 			wantFile(t, f.homePath(plugin+"/"+marker), f.src+"\n")
-			if slices.Contains(f.commandNames(), "beam menu remove") {
+			if slices.Contains(f.commandNames(), "rimokon menu remove") {
 				t.Error("canceled inventory reached menu removal")
 			}
 		})
@@ -634,9 +633,9 @@ func TestCancellationDuringFinalCommandsDoesNotReportSuccess(t *testing.T) {
 		name, command string
 		args          []string
 	}{
-		{"uninstall-menu", "beam menu remove", []string{"--uninstall"}},
-		{"install-menu", "beam menu install", nil},
-		{"install-widget", "beam --widget-status", nil},
+		{"uninstall-menu", "rimokon menu remove", []string{"--uninstall"}},
+		{"install-menu", "rimokon menu install", nil},
+		{"install-widget", "rimokon --widget-status", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
@@ -658,7 +657,7 @@ func TestCancellationDuringFinalCommandsDoesNotReportSuccess(t *testing.T) {
 			if got != 1 || !strings.Contains(f.err.String(), "context canceled") || strings.Contains(f.out.String(), "Installed Rimokon") || strings.Contains(f.out.String(), "Uninstalled Rimokon") {
 				t.Errorf("canceled %s: exit %d, stdout %q, stderr %q", tc.command, got, f.out.String(), f.err.String())
 			}
-			if tc.name == "install-menu" && slices.Contains(f.commandNames(), "beam --widget-status") {
+			if tc.name == "install-menu" && slices.Contains(f.commandNames(), "rimokon --widget-status") {
 				t.Error("canceled menu install reached widget probe")
 			}
 		})
@@ -705,7 +704,7 @@ func TestCancellationDuringPluginCopyPreservesInstalledPlugin(t *testing.T) {
 	}
 }
 
-func TestUninstallDisablesSchedulesBeforeRemovingBeam(t *testing.T) {
+func TestUninstallDisablesSchedulesBeforeRemovingRimokon(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux schedules")
 	}
@@ -759,8 +758,8 @@ func TestUninstallDisablesSchedulesBeforeRemovingBeam(t *testing.T) {
 				if code == 0 || stopped || !rows[0].Enabled || !strings.Contains(f.err.String(), "another store") || !strings.Contains(f.err.String(), "XDG_STATE_HOME") {
 					t.Fatal("foreign timer did not have safe actionable refusal")
 				}
-				if _, err := os.Lstat(f.homePath(".local/bin/beam")); err != nil {
-					t.Fatal("removed Beam before safe timer stop")
+				if _, err := os.Lstat(f.homePath(".local/bin/rimokon")); err != nil {
+					t.Fatal("removed Rimokon before the timer's safe stop")
 				}
 				return
 			}
@@ -810,8 +809,8 @@ func TestUninstallWarnsAndContinuesWhenScheduleStateCannotBeStopped(t *testing.T
 			if got := slices.Contains(f.commandNames(), "systemctl --user stop rimokon-schedule.timer"); got != tc.stopped {
 				t.Errorf("stop calls %v, want stop=%t", f.commandNames(), tc.stopped)
 			}
-			if _, err := os.Lstat(f.homePath(".local/bin/beam")); !os.IsNotExist(err) {
-				t.Fatal("Beam was left installed")
+			if _, err := os.Lstat(f.homePath(".local/bin/rimokon")); !os.IsNotExist(err) {
+				t.Fatal("Rimokon was left installed")
 			}
 			if tc.state == "active" {
 				rows, err := store.List(t.Context())
@@ -868,12 +867,12 @@ func TestUninstallChecksTimerEvenWhenDefaultStoreIsAbsent(t *testing.T) {
 				if code == 0 || !strings.Contains(f.err.String(), "another store") || !strings.Contains(f.err.String(), "XDG_STATE_HOME") {
 					t.Fatalf("foreign timer should block uninstall: %d %s", code, f.err.String())
 				}
-				wantLink(t, f.homePath(".local/bin/beam"), f.srcPath(".local/bin/beam"))
+				wantLink(t, f.homePath(".local/bin/rimokon"), f.srcPath(".local/bin/rimokon"))
 			} else {
 				if code != 0 {
 					t.Fatalf("uninstall failed: %d %s", code, f.err.String())
 				}
-				wantAbsent(t, f.homePath(".local/bin/beam"))
+				wantAbsent(t, f.homePath(".local/bin/rimokon"))
 				if (!tc.manager || tc.queryFails || tc.ownMissing) && !strings.Contains(f.err.String(), "systemctl --user stop rimokon-schedule.timer && systemctl --user disable rimokon-schedule.timer") {
 					t.Fatal("unavailable manager did not give the manual stop instruction")
 				}

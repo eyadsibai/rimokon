@@ -52,10 +52,10 @@ func TestInstallLeavesACopiedUnit(t *testing.T) {
 	f := newFixture(t)
 	writeFile(t, f.srcPath("examples/systemd/rimokon-mpris.service"), stockUnit, 0o644)
 	old := f.homePath(".config/systemd/user/beam-mpris.service")
-	writeFile(t, old, "[Service]\nExecStart=%h/.local/bin/beam mpris\n", 0o644)
+	writeFile(t, old, "[Service]\nExecStart=%h/.local/bin/rimokon mpris\n", 0o644)
 	for _, args := range [][]string{nil, {"--uninstall"}} {
 		f.wantCode(0, args...)
-		wantFile(t, old, "[Service]\nExecStart=%h/.local/bin/beam mpris\n")
+		wantFile(t, old, "[Service]\nExecStart=%h/.local/bin/rimokon mpris\n")
 		wantAbsent(t, f.homePath(".config/systemd/user/rimokon-mpris.service"))
 	}
 }

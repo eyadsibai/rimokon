@@ -11,13 +11,13 @@ import (
 	"time"
 )
 
-// CapabilityRel is a checkout-local hardlink to the installer-capable Beam.
+// CapabilityRel is a checkout-local hardlink to the program that can install it.
 // It is generated beside the executable, never part of the installed inventory.
-const CapabilityRel = ".local/bin/.beam-installer-v1/beam"
-const capabilityDir = ".local/bin/.beam-installer-v1"
+const CapabilityRel = ".local/bin/.rimokon-installer/rimokon"
+const capabilityDir = ".local/bin/.rimokon-installer"
 
 func generatedInstallerOutput(rel string) bool {
-	for _, root := range []string{beamRel + ".new", capabilityDir} {
+	for _, root := range []string{programRel + ".new", capabilityDir} {
 		if rel == root || strings.HasPrefix(rel, root+"/") {
 			return true
 		}
@@ -30,6 +30,9 @@ func (s *session) ensureCapabilityDir() (string, error) {
 	// Do not let a generated capability or build lock follow a foreign link.
 	for _, rel := range []string{".local", ".local/bin"} {
 		path := s.source(rel)
+		if err := os.Mkdir(path, 0o755); err != nil && !os.IsExist(err) { // a fresh checkout has none
+			return "", err
+		}
 		info, err := os.Lstat(path)
 		if err != nil {
 			return "", err
@@ -59,7 +62,7 @@ func (s *session) ensureCapabilityDir() (string, error) {
 }
 
 // lockBuild serializes preparation, publication and cleanup of the checkout's
-// shared beam.new and capability slots. Keep the regular lock file in the
+// shared rimokon.new and capability slots. Keep the regular lock file in the
 // generated directory: unlinking a held lock could give another process a
 // different inode to lock. The lock is released even on abrupt process exit.
 func (s *session) lockBuild(ctx context.Context) (*os.File, error) {
@@ -104,8 +107,8 @@ func (s *session) lockBuild(ctx context.Context) (*os.File, error) {
 	}
 }
 
-func matchingCompanion(beam, companion string) bool {
-	binary, err := os.Lstat(beam)
+func matchingCompanion(program, companion string) bool {
+	binary, err := os.Lstat(program)
 	if err != nil || !binary.Mode().IsRegular() || binary.Mode().Perm()&0o111 == 0 {
 		return false
 	}
@@ -114,12 +117,12 @@ func matchingCompanion(beam, companion string) bool {
 }
 
 type capabilityUpdate struct {
-	path, next, beam string
+	path, next, program string
 }
 
 // publishCapability prepares the next hardlink while the currently published
 // executable retains its existing verified companion. The wrapper accepts
-// either of these fixed slots, but only when it matches the current Beam inode.
+// either of these fixed slots, but only when it matches the current program's inode.
 // Thus a process death just before or after the binary rename cannot strand
 // a migrated checkout without a usable no-Go installer.
 func (s *session) publishCapability(binary string) (*capabilityUpdate, error) {
@@ -133,15 +136,15 @@ func (s *session) publishCapability(binary string) (*capabilityUpdate, error) {
 	if _, err := s.ensureCapabilityDir(); err != nil {
 		return nil, err
 	}
-	u := &capabilityUpdate{path: s.source(CapabilityRel), next: s.source(CapabilityRel + ".next"), beam: s.source(beamRel)}
+	u := &capabilityUpdate{path: s.source(CapabilityRel), next: s.source(CapabilityRel + ".next"), program: s.source(programRel)}
 	if info, err := os.Lstat(u.path); err == nil && info.IsDir() {
 		return nil, fmt.Errorf("installer capability %s is a directory", u.path)
 	} else if err != nil && !os.IsNotExist(err) {
 		return nil, err
 	}
-	// A previous update may have swapped Beam but died before promoting
+	// A previous update may have swapped the program but died before promoting
 	// the next companion. Promote that matching hardlink before replacing it.
-	if matchingCompanion(u.beam, u.next) && !matchingCompanion(u.beam, u.path) {
+	if matchingCompanion(u.program, u.next) && !matchingCompanion(u.program, u.path) {
 		if err := linkCompanion(u.next, u.path); err != nil {
 			return nil, err
 		}
@@ -172,7 +175,7 @@ func (u *capabilityUpdate) finish(binaryPublished bool) error {
 	if !binaryPublished {
 		// No binary swap took place. Restore the alternate to the earlier
 		// verified current companion if one exists; otherwise discard it.
-		if matchingCompanion(u.beam, u.path) {
+		if matchingCompanion(u.program, u.path) {
 			return linkCompanion(u.path, u.next)
 		}
 		return os.Remove(u.next)

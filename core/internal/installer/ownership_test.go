@@ -11,8 +11,8 @@ func TestCheckoutLinkOwnership(t *testing.T) {
 	f := newFixture(t)
 	root := filepath.Dir(f.src)
 	sibling := f.src + "-sibling"
-	writeFile(t, f.srcPath(".local/bin/beam"), "beam\n", 0o755)
-	writeFile(t, filepath.Join(sibling, "beam"), "foreign\n", 0o600)
+	writeFile(t, f.srcPath(".local/bin/rimokon"), "rimokon\n", 0o755)
+	writeFile(t, filepath.Join(sibling, "rimokon"), "foreign\n", 0o600)
 	writeFile(t, f.homePath(".local/bin/file"), "mine\n", 0o600)
 	symlink(t, f.src, filepath.Join(root, "checkout-alias"))
 	symlink(t, sibling, f.srcPath("outside"))
@@ -22,14 +22,14 @@ func TestCheckoutLinkOwnership(t *testing.T) {
 		name, target string
 		owned        bool
 	}{
-		{"direct", f.srcPath(".local/bin/beam"), true},
-		{"relative", "../../../Beam checkout/.local/bin/beam", true},
-		{"through-alias", filepath.Join(root, "checkout-alias/.local/bin/beam"), true},
+		{"direct", f.srcPath(".local/bin/rimokon"), true},
+		{"relative", "../../../Rimokon checkout/.local/bin/rimokon", true},
+		{"through-alias", filepath.Join(root, "checkout-alias/.local/bin/rimokon"), true},
 		{"stale", f.srcPath(".local/share/beam/tvcommon.py"), true},
 		{"stale-through-alias", filepath.Join(root, "checkout-alias/.local/share/beam/tvcommon.py"), true},
-		{"missing-then-back", f.src + "/missing/../.local/bin/beam", true},
-		{"sibling", filepath.Join(sibling, "beam"), false},
-		{"outside-via-checkout", f.srcPath("outside/beam"), false},
+		{"missing-then-back", f.src + "/missing/../.local/bin/rimokon", true},
+		{"sibling", filepath.Join(sibling, "rimokon"), false},
+		{"outside-via-checkout", f.srcPath("outside/rimokon"), false},
 		{"outside-then-back", f.src + "/outside/../foreign", false},
 		{"file", "", false},
 		{"loop1", "", false},
@@ -74,7 +74,7 @@ func TestPruneDoesNotWalkNestedPluginThroughSymlink(t *testing.T) {
 
 func TestHomeAliasOfCheckoutIsRefusedBeforeBuild(t *testing.T) {
 	f := newFixture(t)
-	old := f.srcPath(".local/bin/beam")
+	old := f.srcPath(".local/bin/rimokon")
 	writeFile(t, old, "old rimokon\n", 0o755)
 	alias := filepath.Join(filepath.Dir(f.src), "home-alias")
 	symlink(t, f.src, alias)
@@ -91,9 +91,8 @@ func TestInstallDoesNotReplaceCheckoutThroughHomeDirectoryLink(t *testing.T) {
 	f := newFixture(t)
 	symlink(t, f.srcPath(".local/bin"), f.homePath(".local/bin"))
 	f.wantCode(1, "--force")
-	wantLink(t, f.srcPath(".local/bin/dlna"), "beam")
-	wantFile(t, f.srcPath(beamRel), "new rimokon\n")
-	wantAbsent(t, f.srcPath(beamRel+".bak"))
+	wantFile(t, f.srcPath(programRel), "new rimokon\n")
+	wantAbsent(t, f.srcPath(programRel+".bak"))
 	wantLink(t, f.homePath(".local/bin"), f.srcPath(".local/bin"))
 }
 
@@ -101,8 +100,7 @@ func TestUninstallDoesNotPruneCheckoutThroughHomeParentLink(t *testing.T) {
 	f := newFixture(t)
 	symlink(t, f.srcPath(".local"), f.homePath(".local"))
 	f.wantCode(1, "--uninstall")
-	wantLink(t, f.srcPath(".local/bin/dlna"), "beam")
-	wantLink(t, f.srcPath(".local/bin/cast"), "beam")
+	wantFile(t, f.srcPath(bashCompletion), "completion\n")
 	wantLink(t, f.homePath(".local"), f.srcPath(".local"))
 }
 
@@ -112,10 +110,10 @@ func TestForeignLoopingPluginSymlinkIsPreserved(t *testing.T) {
 	symlink(t, "loop", loop)
 	f.wantCode(0)
 	wantLink(t, loop, "loop")
-	wantLink(t, f.homePath(beamRel), f.srcPath(beamRel))
+	wantLink(t, f.homePath(programRel), f.srcPath(programRel))
 	f.wantCode(0, "--uninstall")
 	wantLink(t, loop, "loop")
-	wantAbsent(t, f.homePath(beamRel))
+	wantAbsent(t, f.homePath(programRel))
 }
 
 func TestUninstallLeavesForeignPluginRootFile(t *testing.T) {
@@ -128,7 +126,7 @@ func TestUninstallLeavesForeignPluginRootFile(t *testing.T) {
 	writeFile(t, root, "foreign\n", 0o600)
 	f.wantCode(0, "--uninstall")
 	wantFile(t, root, "foreign\n")
-	wantAbsent(t, f.homePath(beamRel))
+	wantAbsent(t, f.homePath(programRel))
 }
 
 func TestUninstallLeavesUnresolvableDirectoryLinks(t *testing.T) {
@@ -141,7 +139,7 @@ func TestUninstallLeavesUnresolvableDirectoryLinks(t *testing.T) {
 	symlink(t, filepath.Base(path), path)
 	f.wantCode(0, "--uninstall")
 	wantLink(t, path, filepath.Base(path))
-	wantAbsent(t, f.homePath(beamRel))
+	wantAbsent(t, f.homePath(programRel))
 }
 
 func TestHomeResolvesSymlinksBeforeDotDot(t *testing.T) {
@@ -162,8 +160,8 @@ func TestHomeResolvesSymlinksBeforeDotDot(t *testing.T) {
 			}
 			f.env.Home = a + "/alias/../home"
 			f.wantCode(0)
-			wantLink(t, filepath.Join(actual, beamRel), f.srcPath(beamRel))
-			wantAbsent(t, filepath.Join(a, "home", beamRel))
+			wantLink(t, filepath.Join(actual, programRel), f.srcPath(programRel))
+			wantAbsent(t, filepath.Join(a, "home", programRel))
 		})
 	}
 	t.Run("alias-then-parent-is-checkout", func(t *testing.T) {
@@ -172,8 +170,8 @@ func TestHomeResolvesSymlinksBeforeDotDot(t *testing.T) {
 		symlink(t, f.srcPath("core"), alias)
 		f.env.Home = alias + "/.."
 		f.wantCode(1)
-		wantAbsent(t, f.srcPath(beamRel))
-		wantAbsent(t, filepath.Join(filepath.Dir(alias), beamRel))
+		wantAbsent(t, f.srcPath(programRel))
+		wantAbsent(t, filepath.Join(filepath.Dir(alias), programRel))
 	})
 }
 
@@ -201,7 +199,7 @@ func TestCanonicalHomeReachesInstallerChild(t *testing.T) {
 	f.env.BuiltExecutable = artifact
 	f.wantCode(0)
 	wantFile(t, receipt, actual+"\n")
-	wantLink(t, filepath.Join(actual, beamRel), f.srcPath(beamRel))
+	wantLink(t, filepath.Join(actual, programRel), f.srcPath(programRel))
 	if !strings.Contains(f.out.String(), "Installed Rimokon into "+rawHome+"\n") {
 		t.Errorf("changed supplied HOME display: %q", f.out.String())
 	}

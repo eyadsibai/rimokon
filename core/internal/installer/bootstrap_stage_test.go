@@ -19,15 +19,20 @@ func TestBootstrapStagesExecutableInCheckout(t *testing.T) {
 		name, tempDir string
 		fail          string
 		wantCode      int
+		fresh         bool
 	}{
 		{name: "relative TMPDIR", tempDir: "relative"},
 		{name: "external TMPDIR", tempDir: "external"},
 		{name: "noexec TMPDIR", tempDir: "noexec"},
 		{name: "failed compiler", tempDir: "external", fail: "build", wantCode: 1},
 		{name: "failed launcher", tempDir: "relative", fail: "launch", wantCode: 9},
+		{name: "fresh checkout", tempDir: "external", fresh: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
+			if !tc.fresh {
+				writeFile(t, f.srcPath(programRel), "old rimokon\n", 0o755)
+			}
 			caller := filepath.Join(filepath.Dir(f.src), "other invocation")
 			for _, dir := range []string{filepath.Join(caller, "tmp"), f.srcPath("core/tmp")} {
 				if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -86,7 +91,11 @@ func TestBootstrapStagesExecutableInCheckout(t *testing.T) {
 			if err != nil || info.Mode().Perm() != 0o700 {
 				t.Errorf("bootstrap capability directory must be private: %v (%v)", info, err)
 			}
-			wantFile(t, f.srcPath(beamRel), "old rimokon\n")
+			if tc.fresh {
+				wantAbsent(t, f.srcPath(programRel))
+			} else {
+				wantFile(t, f.srcPath(programRel), "old rimokon\n")
+			}
 			wantAbsent(t, f.homePath(".local"))
 		})
 	}
@@ -96,6 +105,7 @@ func TestBootstrapRefusesForeignStagingDirectory(t *testing.T) {
 	for _, kind := range []string{"symlink", "file", "group-writable", "other-writable"} {
 		t.Run(kind, func(t *testing.T) {
 			f := newFixture(t)
+			writeFile(t, f.srcPath(programRel), "old rimokon\n", 0o755)
 			caller := filepath.Dir(f.src)
 			tmp := filepath.Join(caller, "tmp")
 			if err := os.Mkdir(tmp, 0o700); err != nil {
@@ -136,18 +146,18 @@ func TestBootstrapRefusesForeignStagingDirectory(t *testing.T) {
 				t.Fatalf("foreign directory changed: %v (%v)", entries, err)
 			}
 			wantFile(t, filepath.Join(outside, "keep"), "foreign\n")
-			wantFile(t, f.srcPath(beamRel), "old rimokon\n")
+			wantFile(t, f.srcPath(programRel), "old rimokon\n")
 		})
 	}
 }
 
 func TestBootstrapSelectsMatchingPendingCapability(t *testing.T) {
 	f := newFixture(t)
-	beam, marker := f.srcPath(beamRel), f.srcPath(CapabilityRel)
-	writeFile(t, beam, "new rimokon\n", 0o755)
+	program, marker := f.srcPath(programRel), f.srcPath(CapabilityRel)
+	writeFile(t, program, "new rimokon\n", 0o755)
 	writeFile(t, marker, "old rimokon\n", 0o755)
 	next := marker + ".next"
-	if err := os.Link(beam, next); err != nil {
+	if err := os.Link(program, next); err != nil {
 		t.Fatal(err)
 	}
 	tools := t.TempDir()
@@ -160,7 +170,7 @@ func TestBootstrapSelectsMatchingPendingCapability(t *testing.T) {
 	script := bootstrapFunction(t, source, "secure_installer_dir") + bootstrapFunction(t, source, "native_installer") + bootstrapFunction(t, source, "installer_route") + "\ninstaller_route"
 	check := func(mode, want string) {
 		t.Helper()
-		code, out, diagnostic := bootstrapCall(t, script, []string{"PATH=" + tools, "BEAM=" + beam, "INSTALLER=" + marker,
+		code, out, diagnostic := bootstrapCall(t, script, []string{"PATH=" + tools, "program=" + program, "installer=" + marker,
 			"installer_dir=" + filepath.Dir(marker), "mode=" + mode}, nil)
 		if code != 0 || out != want+"\n" || diagnostic != "" {
 			t.Errorf("route %s: %d, %q, %q, want %q", mode, code, out, diagnostic, want)
@@ -182,7 +192,7 @@ func TestBootstrapSelectsMatchingPendingCapability(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Link(beam, marker); err != nil {
+	if err := os.Link(program, marker); err != nil {
 		t.Fatal(err)
 	}
 	check("uninstall", "native")
@@ -193,14 +203,14 @@ func TestBootstrapSelectsMatchingPendingCapability(t *testing.T) {
 	if err := os.Remove(next); err != nil {
 		t.Fatal(err)
 	}
-	symlink(t, beam, next)
+	symlink(t, program, next)
 	check("uninstall", "missing-go")
 	if err := os.Remove(next); err != nil {
 		t.Fatal(err)
 	}
 	writeFile(t, next, "foreign\n", 0o755)
 	check("uninstall", "missing-go")
-	if !strings.Contains(source, `native-next) exec "$INSTALLER.next" `+InstallFlag+` "$src" "$invocation_dir" "$@"`) {
+	if !strings.Contains(source, `native-next) exec "$installer.next" `+InstallFlag+` "$src" "$invocation_dir" "$@"`) {
 		t.Error("pending route must exec the exact matching alternate capability")
 	}
 }
@@ -231,7 +241,6 @@ DUMMY
 chmod 700 "$4"
 if [ "$FAIL_STAGE" = build ]; then exit 7; fi
 `, 0o755)
-	writeFile(t, f.srcPath(beamRel), "old rimokon\n", 0o755)
 	source := bootstrapSource(t)
 	start := strings.Index(source, "\n# Compile the current source once.")
 	if start < 0 {
@@ -247,7 +256,7 @@ if [ "$FAIL_STAGE" = build ]; then exit 7; fi
 	cmd := exec.CommandContext(ctx, bash, "--noprofile", "--norc", "-euo", "pipefail", "-c", "umask 000\n"+script, "fixture", "--build-only")
 	cmd.Dir = caller
 	cmd.Env = []string{"PATH=" + tools, "HOME=" + f.home, "TMPDIR=" + tmp, "BEAM_NO_DISCOVERY=1",
-		"src=" + f.src, "BEAM=" + f.srcPath(beamRel), "installer_dir=" + f.srcPath(capabilityDir), "mode=build", "invocation_dir=" + caller,
+		"src=" + f.src, "program=" + f.srcPath(programRel), "installer_dir=" + f.srcPath(capabilityDir), "mode=build", "invocation_dir=" + caller,
 		"BUILD_RECEIPT=" + buildReceipt, "LAUNCH_RECEIPT=" + launchReceipt, "FIXTURE_SH=" + sh, "FAIL_STAGE=" + fail}
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr

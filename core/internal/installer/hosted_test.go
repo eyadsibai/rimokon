@@ -131,7 +131,7 @@ func copyHostedInstallerTree(checkout, source, name string) error {
 			return err
 		}
 		rel = filepath.ToSlash(rel)
-		if generatedInstallerOutput(rel) || rel == beamRel || entry.Name() == "__pycache__" || strings.HasSuffix(entry.Name(), ".pyc") {
+		if generatedInstallerOutput(rel) || rel == programRel || entry.Name() == "__pycache__" || strings.HasSuffix(entry.Name(), ".pyc") {
 			if entry.IsDir() {
 				return filepath.SkipDir
 			}
@@ -213,14 +213,10 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		f.ok()
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(capabilityDir))
-		for _, name := range []string{"beam", "cast", "dlna", "tv-screen"} {
-			path := f.homePath(".local/bin/" + name)
-			wantLink(t, path, f.srcPath(".local/bin/"+name))
-			if resolved, err := filepath.EvalSymlinks(path); err != nil || resolved != f.srcPath(beamRel) {
-				t.Errorf("alias %s resolves to %q (%v)", name, resolved, err)
-			}
+		wantLink(t, f.homePath(programRel), f.srcPath(programRel))
+		if entries, err := os.ReadDir(f.homePath(".local/bin")); err != nil || len(entries) != 1 {
+			t.Errorf("the commands it installed: %v (%v)", entries, err)
 		}
-		wantLink(t, f.homePath(rimokonRel), f.srcPath(beamRel))
 		for _, path := range []string{
 			".local/share/bash-completion/completions/rimokon",
 			".local/share/zsh/site-functions/_rimokon",
@@ -235,12 +231,11 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		wantFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n")
 		f.removeStub("go")
 		f.ok("--uninstall")
-		wantAbsent(t, f.homePath(rimokonRel))
 		wantAbsent(t, f.homePath(".config/rimokon"))
 		wantFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n")
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(plugin))
-		wantAbsent(t, f.homePath(beamRel))
+		wantAbsent(t, f.homePath(programRel))
 	})
 	t.Run("install_removes_the_links_of_a_tool_that_is_gone", func(t *testing.T) {
 		f := hostedInstallerFixtureFor(t, artifact)
@@ -274,7 +269,7 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		if err != nil || len(entries) != 1 || entries[0].Name() != "stubs" {
 			t.Errorf("build-only wrote to HOME: %v (%v)", entries, err)
 		}
-		if !executable(f.srcPath(beamRel)) {
+		if !executable(f.srcPath(programRel)) {
 			t.Error("build-only did not publish the executable")
 		}
 		if out := f.ok("--help").out; !strings.Contains(out, "--build-only") {
@@ -294,7 +289,7 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 			}
 			wantAbsent(t, menu)
 		}
-		wantLink(t, f.homePath(beamRel), f.srcPath(beamRel))
+		wantLink(t, f.homePath(programRel), f.srcPath(programRel))
 		result := f.ok("--uninstall")
 		if strings.Contains(result.out+result.err, "Omarchy menu") {
 			t.Errorf("uninstall invoked an absent menu: %q, %q", result.out, result.err)

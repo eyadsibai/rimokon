@@ -33,10 +33,10 @@ func TestCheckoutInstallerPrivateDispatch(t *testing.T) {
 			t.Errorf("private installer intercepted %s", name)
 		}
 	}
-	if handled, _ := checkoutInstaller("beam", []string{"help"}); handled {
+	if handled, _ := checkoutInstaller("rimokon", []string{"help"}); handled {
 		t.Error("private installer intercepted a public command")
 	}
-	if handled, code := checkoutInstaller("beam", []string{installer.ProtocolFlag}); !handled || code != 0 {
+	if handled, code := checkoutInstaller("rimokon", []string{installer.ProtocolFlag}); !handled || code != 0 {
 		t.Fatalf("protocol: %v, %d", handled, code)
 	}
 	if got, err := os.ReadFile(settings); err != nil || string(got) != "default = [\n" {
@@ -85,12 +85,12 @@ func TestCheckoutInstallerIntegratedDispatch(t *testing.T) {
 	if err := os.WriteFile(settings, []byte("default = [\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	beam := filepath.Join(source, ".local/bin/beam")
-	if err := os.WriteFile(beam, []byte("synthetic binary\n"), 0o755); err != nil {
+	program := filepath.Join(source, ".local/bin/rimokon")
+	if err := os.WriteFile(program, []byte("synthetic binary\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(home, ".local/bin/beam")
-	if err := os.Symlink(beam, link); err != nil {
+	link := filepath.Join(home, ".local/bin/rimokon")
+	if err := os.Symlink(program, link); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
@@ -98,10 +98,10 @@ func TestCheckoutInstallerIntegratedDispatch(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
 	t.Setenv("PATH", "") // the native uninstall must not need a compiler
-	if code := run([]string{"beam", installer.ProtocolFlag}); code != 0 {
+	if code := run([]string{"rimokon", installer.ProtocolFlag}); code != 0 {
 		t.Errorf("private protocol: exit %d", code)
 	}
-	if code := run([]string{"beam", installer.InstallFlag, source, root, "--uninstall"}); code != 0 {
+	if code := run([]string{"rimokon", installer.InstallFlag, source, root, "--uninstall"}); code != 0 {
 		t.Errorf("native uninstall: exit %d", code)
 	}
 	if _, err := os.Lstat(link); !os.IsNotExist(err) {
@@ -121,7 +121,7 @@ func TestCheckoutInstallerIntegratedDispatch(t *testing.T) {
 func TestCheckoutInstallerSignalHelper(t *testing.T) {
 	switch os.Getenv("RIMOKON_INSTALLER_SIGNAL_FIXTURE") {
 	case "entry":
-		_, code := checkoutInstaller("beam", []string{installer.InstallFlag, os.Getenv("RIMOKON_FIXTURE_SOURCE"), os.Getenv("RIMOKON_FIXTURE_CALLER"), "--build-only"})
+		_, code := checkoutInstaller("rimokon", []string{installer.InstallFlag, os.Getenv("RIMOKON_FIXTURE_SOURCE"), os.Getenv("RIMOKON_FIXTURE_CALLER"), "--build-only"})
 		os.Exit(code)
 	case "compiler":
 		if err := os.WriteFile(os.Getenv("RIMOKON_FIXTURE_STAGE"), []byte("partial\n"), 0o755); err != nil {
@@ -152,8 +152,8 @@ func TestCheckoutInstallerSignalStopsBuild(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	beam := filepath.Join(source, ".local/bin/beam")
-	if err := os.WriteFile(beam, []byte("previous binary\n"), 0o755); err != nil {
+	program := filepath.Join(source, ".local/bin/rimokon")
+	if err := os.WriteFile(program, []byte("previous binary\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	self, err := os.Executable()
@@ -175,7 +175,7 @@ func TestCheckoutInstallerSignalStopsBuild(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, self, "-test.run=^TestCheckoutInstallerSignalHelper$")
 	cmd.Env = []string{"PATH=" + tools, "HOME=" + home, "RIMOKON_INSTALLER_SIGNAL_FIXTURE=entry", "RIMOKON_FIXTURE_SOURCE=" + source,
-		"RIMOKON_FIXTURE_CALLER=" + root, "RIMOKON_FIXTURE_STAGE=" + beam + ".new", "RIMOKON_FIXTURE_READY=" + ready, "RIMOKON_FIXTURE_RELEASE=" + release}
+		"RIMOKON_FIXTURE_CALLER=" + root, "RIMOKON_FIXTURE_STAGE=" + program + ".new", "RIMOKON_FIXTURE_READY=" + ready, "RIMOKON_FIXTURE_RELEASE=" + release}
 	var out, diagnostic bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &diagnostic
 	if err := cmd.Start(); err != nil {
@@ -210,10 +210,10 @@ func TestCheckoutInstallerSignalStopsBuild(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("native installer did not return after cancellation")
 	}
-	if data, err := os.ReadFile(beam); err != nil || string(data) != "previous binary\n" {
+	if data, err := os.ReadFile(program); err != nil || string(data) != "previous binary\n" {
 		t.Errorf("interruption changed binary: %q (%v)", data, err)
 	}
-	if _, err := os.Stat(beam + ".new"); !os.IsNotExist(err) {
+	if _, err := os.Stat(program + ".new"); !os.IsNotExist(err) {
 		t.Errorf("interruption left partial build: %v", err)
 	}
 	if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {

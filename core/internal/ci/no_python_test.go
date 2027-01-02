@@ -134,24 +134,11 @@ func pythonSourcePath(path string) bool {
 		(strings.HasPrefix(path, "tests/") && !strings.HasPrefix(path, "tests/fixtures/") && !strings.Contains(path, "/testdata/"))
 }
 
-// These are the shipped native binary aliases, completion aliases and shared
-// AUR install message. The tracked script targets are scanned in their own
-// right. Never dereference an unexpected link to read its content.
+// nativeSourceAlias is the one link there is among the active sources: the install message that the AUR packages
+// share. The file it leads to is scanned in its own right. Never dereference an unexpected link to read its content.
 func nativeSourceAlias(path, target string) bool {
-	switch path {
-	case ".local/bin/cast", ".local/bin/dlna", ".local/bin/tv-screen",
-		".local/share/bash-completion/completions/rimokon", ".local/share/bash-completion/completions/cast", ".local/share/bash-completion/completions/dlna", ".local/share/bash-completion/completions/tv-screen":
-		return target == "beam"
-	case ".local/share/zsh/site-functions/_rimokon":
-		return target == "_beam"
-	case ".config/fish/completions/rimokon.fish":
-		return target == "beam.fish"
-	case "packaging/aur/beam-tv/beam-tv.install", "packaging/aur/beam-tv-bin/beam-tv.install":
-		return target == "../beam-tv.install"
-	case "packaging/aur/rimokon/rimokon.install", "packaging/aur/rimokon-bin/rimokon.install":
-		return target == "../rimokon.install"
-	}
-	return false
+	return target == "../rimokon.install" &&
+		(path == "packaging/aur/rimokon/rimokon.install" || path == "packaging/aur/rimokon-bin/rimokon.install")
 }
 
 // A native package build can leave an executable in an extracted source
@@ -204,7 +191,7 @@ func pythonTrackedSourceProblems(root string, paths []string) ([]string, error) 
 				if err != nil {
 					return nil, err
 				}
-				generated := path == ".local/bin/beam" && generatedArtifact != "" && target == generatedArtifact
+				generated := path == ".local/bin/rimokon" && generatedArtifact != "" && target == generatedArtifact
 				if !nativeSourceAlias(path, target) && !generated {
 					problems = append(problems, path+" has an unexpected active source symlink")
 				}
@@ -477,8 +464,8 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 	})
 	t.Run("generated Nix package alias", func(t *testing.T) {
 		root := t.TempDir()
-		path := ".local/bin/beam"
-		artifact := "/nix/store/fixture-native-package/bin/beam"
+		path := ".local/bin/rimokon"
+		artifact := "/nix/store/fixture-native-package/bin/rimokon"
 		t.Setenv("RIMOKON_BIN", artifact)
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, path)), 0700); err != nil {
 			t.Fatal(err)

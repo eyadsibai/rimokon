@@ -37,12 +37,10 @@ func (f fileInventory) links(dev bool) []string {
 	return paths
 }
 
-const rimokonRel = ".local/bin/rimokon"
-
 // inventory uses exactly the checkout's tracked paths, or its files and links
 // for an archive. The generated binary is part of either installation.
 func (s *session) inventory(ctx context.Context) (fileInventory, error) {
-	paths := []string{beamRel, rimokonRel}
+	paths := []string{programRel}
 	tracked := false
 	if git, err := s.Commands.LookPath("git"); err == nil {
 		var root bytes.Buffer
@@ -73,7 +71,7 @@ func (s *session) inventory(ctx context.Context) (fileInventory, error) {
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				if path == s.source(capabilityDir) || path == s.source(beamRel+".new") {
+				if path == s.source(capabilityDir) || path == s.source(programRel+".new") {
 					if entry.IsDir() {
 						return filepath.SkipDir
 					}
@@ -93,7 +91,7 @@ func (s *session) inventory(ctx context.Context) (fileInventory, error) {
 					return err
 				}
 				rel = filepath.ToSlash(rel)
-				if rel != beamRel && rel != beamRel+".new" {
+				if rel != programRel && rel != programRel+".new" {
 					paths = append(paths, rel)
 				}
 				return nil
@@ -106,7 +104,7 @@ func (s *session) inventory(ctx context.Context) (fileInventory, error) {
 	paths = slices.DeleteFunc(paths, func(rel string) bool {
 		// A user can place TMPDIR inside a checkout. Its running bootstrap
 		// is a build artifact too, even in an archive's fallback inventory.
-		return generatedInstallerOutput(rel) || (rel != beamRel && s.BuiltExecutable != "" && s.source(rel) == s.BuiltExecutable)
+		return generatedInstallerOutput(rel) || (rel != programRel && s.BuiltExecutable != "" && s.source(rel) == s.BuiltExecutable)
 	})
 	slices.Sort(paths)
 	paths = slices.Compact(paths)
@@ -258,12 +256,6 @@ func (s *session) backup(rel string) error {
 
 func (s *session) installLink(rel string) error {
 	dest, target := s.home(rel), s.source(rel)
-	if rel == rimokonRel {
-		// The source installer's verified generated artifact retains its
-		// internal name during the bridge. Both home commands resolve it;
-		// do not install a second or independently built executable.
-		target = s.source(beamRel)
-	}
 	if err := s.checkDestinationParent(dest); err != nil {
 		return err
 	}
@@ -307,7 +299,7 @@ func (s *session) installLink(rel string) error {
 	}
 	// Replace an owned link in one rename. If preparing the replacement fails,
 	// the previous link is still there.
-	stage, err := os.MkdirTemp(parent, ".beam-link-")
+	stage, err := os.MkdirTemp(parent, ".rimokon-link-")
 	if err != nil {
 		return err
 	}
