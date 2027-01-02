@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -28,7 +29,10 @@ import (
 //
 // "youtube_picker" is YouTube asking who's watching. On a real LG (#149, #152) it then takes the
 // video and plays it behind its list of accounts, where it's heard but not seen, and the lounge
-// says nothing of it until an account is chosen.
+// doesn't say that it plays until an account is chosen (takesVideo).
+//
+// A real one says more on a new link than this does, some seconds late: the volume, and what plays or that nothing
+// does.
 //
 // Not known of the real one, as it wasn't recorded: how it refuses a screen or a link that it
 // doesn't know (here: no screen, 401, 400), and what it says when the app closes (here the links
@@ -57,6 +61,10 @@ type lounge struct {
 	links   map[string]*loungeLink // by their session's id
 	offline bool                   // the TV's app can't reach YouTube
 	pressed []string               // the last keys pressed while it asked who's watching
+	opened  time.Time              // when the app came on the screen
+	list    string                 // the video in the app's list, whether it plays or not
+	held    *LoungeSent            // the video that waits for an account
+	says    any                    // what the app answers when it's asked what plays: fields, or false for nothing at all (nil: what's true)
 }
 
 // loungeLink is one remote's link, and everything that was said on it.
@@ -172,6 +180,11 @@ func (s *Sim) linkRemote(remote string) *loungeLink {
 	link.say("c", sid, "", 8)
 	link.say("S", randomHex(8))
 	link.say("loungeStatus", map[string]string{"devices": "[]"})
+	if s.lounge.list != "" && s.unanswered() {
+		link.say("playlistModified", map[string]string{"firstVideoId": s.lounge.list, "videoId": s.lounge.list})
+		link.say("onAutoplayModeChanged", map[string]string{"autoplayMode": "ENABLED"})
+		link.say("onPlaylistModeChanged", map[string]string{"loopEnabled": "false", "shuffleEnabled": "false"})
+	}
 	s.saysWhatPlays(link)
 	if s.lounge.links == nil {
 		s.lounge.links = map[string]*loungeLink{}
@@ -224,8 +237,8 @@ func (s *Sim) loungeListen(w http.ResponseWriter, r *http.Request, link *loungeL
 	}
 }
 
-// loungeCommand notes what a remote sends the app, and has the app do it if it's setPlaylist: the
-// others aren't needed yet.
+// loungeCommand notes what a remote sends the app, and has the app do it if it's setPlaylist or getNowPlaying:
+// the others aren't needed yet.
 func (s *Sim) loungeCommand(link *loungeLink, r *http.Request) {
 	form := r.PostForm
 	sent := LoungeSent{Remote: link.remote, Command: form.Get("req0__sc"), Video: form.Get("req0_videoId")}
@@ -234,18 +247,75 @@ func (s *Sim) loungeCommand(link *loungeLink, r *http.Request) {
 	defer s.mu.Unlock()
 	app := s.inLounge()
 	app.Sent = append(app.Sent, sent)
-	if sent.Command != "setPlaylist" || s.st.Power == off || s.st.Power == activeStandby || !s.running[youTube] {
+	if s.st.Power == off || s.st.Power == activeStandby || !s.running[youTube] {
+		return
+	}
+	switch sent.Command {
+	case "getNowPlaying":
+		s.answersWhatPlays(link)
+		return
+	case "setPlaylist":
+	default:
+		return
+	}
+	links := slices.Collect(maps.Values(s.lounge.links))
+	if s.unanswered() {
+		s.takesVideo(sent.Video, links)
+	}
+	s.lounge.list = sent.Video
+	if a := s.st.Accounts; a != nil && !a.Behind && s.unanswered() {
+		s.lounge.held = &sent
 		return
 	}
 	app.Video, app.Start = sent.Video, sent.Start
-	s.saysWhatPlays(slices.Collect(maps.Values(s.lounge.links))...)
+	s.saysWhatPlays(links...)
+}
+
+// takesVideo tells these links that the app has a video in its list, while it asks who's watching: a real LG
+// said just this on 2 January 2027, and nothing after it (#152). What it says with one that's heard behind the
+// question wasn't recorded, only that it doesn't say that it plays (s.mu held).
+func (s *Sim) takesVideo(video string, links []*loungeLink) {
+	for _, link := range links {
+		link.say("playlistModified", map[string]string{"firstVideoId": video, "videoId": video})
+	}
+}
+
+// answersWhatPlays is the app's answer to a remote that asks: as a real LG's, which was asked on 2 January 2027
+// while a video played, on its home page, and while it asked who's watching. That it names a video which is
+// heard behind the question, and answers that remote alone, are guesses (s.mu held).
+func (s *Sim) answersWhatPlays(link *loungeLink) {
+	app := s.inLounge()
+	said := map[string]string{"listId": "RQ"}
+	switch says := s.lounge.says.(type) {
+	case nil:
+		if app.Video != "" {
+			said = map[string]string{"videoId": app.Video, "currentTime": strconv.Itoa(app.Start), "duration": "600", "state": "1"}
+		}
+	case map[string]string:
+		said = says
+	default: // it doesn't answer
+		return
+	}
+	link.say("nowPlaying", said)
+}
+
+// playingFrom is what "youtube_plays" asks for.
+func playingFrom(v any) (any, error) {
+	if v == nil || v == false {
+		return v, nil
+	}
+	said := map[string]string{}
+	if err := json.Unmarshal([]byte(simkit.JSON(v)), &said); err != nil || len(said) == 0 {
+		return nil, errors.New(`youtube_plays is {"videoId": "...", "state": "1"}, false or null`)
+	}
+	return said, nil
 }
 
 // saysWhatPlays tells these links what the app plays: nothing while it asks who's watching
 // (s.mu held).
 func (s *Sim) saysWhatPlays(links ...*loungeLink) {
 	app := s.st.Lounge
-	if app == nil || app.Video == "" || len(app.Picker) > 0 {
+	if app == nil || app.Video == "" || s.unanswered() {
 		return
 	}
 	for _, link := range links {
@@ -289,6 +359,7 @@ func (s *Sim) leaveLounge() {
 		link.tell()
 	}
 	clear(s.lounge.links)
+	s.lounge.held, s.lounge.list = nil, ""
 	if app := s.st.Lounge; app != nil {
 		app.Video, app.Start = "", 0
 	}

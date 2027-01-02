@@ -833,6 +833,7 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 // press does what a button does, whoever pressed it (s.mu held).
 func (s *Sim) press(name string) {
 	s.pressedInYouTube(name)
+	s.pressedOnQuestion(name)
 	if g := s.onLetterGrid(); g != nil {
 		g.press(name)
 	}

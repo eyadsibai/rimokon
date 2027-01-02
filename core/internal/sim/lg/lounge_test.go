@@ -123,6 +123,11 @@ func (r *remote) listen(aid int) <-chan heardPiece {
 
 const playing = "nowPlaying onStateChange "
 
+// listed is the app's word on a video that it has in its list while it asks who's watching.
+func listed(video string) heardPiece {
+	return heardPiece{"playlistModified ", video, ""}
+}
+
 func wantHeard(t *testing.T, heard <-chan heardPiece, want heardPiece) {
 	t.Helper()
 	select {
@@ -174,10 +179,10 @@ func TestLounge_Plays(t *testing.T) {
 	}
 	wantHeard(t, heard, heardPiece{playing, "jNQXAC9IVRw", "1"})
 	wantHeard(t, too, heardPiece{playing, "jNQXAC9IVRw", "1"})
-	r.tell("getNowPlaying", "", "")
+	r.tell("pause", "", "") // the simulated app doesn't know it
 	wantSilence(t, heard)
 	want := LoungeState{Picker: []string{}, Links: 2, Video: "jNQXAC9IVRw", Start: 42, Sent: []LoungeSent{
-		{Remote: "test", Command: "setPlaylist", Video: "jNQXAC9IVRw", Start: 42}, {Remote: "test", Command: "getNowPlaying"}}}
+		{Remote: "test", Command: "setPlaylist", Video: "jNQXAC9IVRw", Start: 42}, {Remote: "test", Command: "pause"}}}
 	if got, _ := json.Marshal(s.State().Lounge); string(got) != string(must(json.Marshal(want))) {
 		t.Errorf("the lounge is %s", got)
 	}
@@ -194,8 +199,8 @@ func must(b []byte, err error) []byte {
 	return b
 }
 
-// Asking who's watching, the app plays the video behind its accounts, and nobody is told before one
-// is chosen: with the whole row of keys, pressed in YouTube, whoever presses them.
+// Asking who's watching, the app plays the video behind its accounts, and nobody is told that it plays before
+// one is chosen: with the whole row of keys, pressed in YouTube, whoever presses them.
 func TestLounge_AsksWhosWatching(t *testing.T) {
 	for _, by := range []string{"the TV's remote", "a client"} {
 		t.Run(by, func(t *testing.T) {
@@ -203,12 +208,15 @@ func TestLounge_AsksWhosWatching(t *testing.T) {
 			setTV(t, s, map[string]any{"youtube_picker": []string{"RIGHT", "ENTER"}})
 			r, _ := linked(t, s)
 			heard := r.listen(2)
-			r.tell("setPlaylist", "jNQXAC9IVRw", "0")
+			for range 2 {
+				r.tell("setPlaylist", "jNQXAC9IVRw", "0")
+				wantHeard(t, heard, listed("jNQXAC9IVRw"))
+			}
 			wantSilence(t, heard)
 			if got := s.State().Lounge; got.Video != "jNQXAC9IVRw" || len(got.Picker) != 2 {
 				t.Errorf("the lounge is %+v, want the video behind the accounts", got)
 			}
-			if _, opening := linked(t, s); strings.Contains(opening, "nowPlaying") {
+			if _, opening := linked(t, s); strings.Contains(opening, "nowPlaying") || !strings.Contains(opening, `"firstVideoId":"jNQXAC9IVRw"`) {
 				t.Errorf("a new link opens with %s", opening)
 			}
 			press := func(keys ...string) {
@@ -241,6 +249,7 @@ func TestLounge_ChosenAnotherWay(t *testing.T) {
 	r, _ := linked(t, s)
 	heard := r.listen(2)
 	r.tell("setPlaylist", "jNQXAC9IVRw", "0")
+	wantHeard(t, heard, listed("jNQXAC9IVRw"))
 	setTV(t, s, map[string]any{"youtube_picker": []string{}})
 	wantHeard(t, heard, heardPiece{playing, "jNQXAC9IVRw", "1"})
 }
