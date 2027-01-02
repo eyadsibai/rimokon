@@ -142,7 +142,7 @@ func (h *home) told(name string) string {
 	return strings.Join(all, " ")
 }
 
-// songs is a server for a song of these seconds, and its address.
+// songs is the address of a song, on a server of its own.
 func songs(t *testing.T) (address string) {
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "audio/mpeg")
