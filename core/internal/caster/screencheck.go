@@ -306,9 +306,6 @@ func confirmScreen(ctx context.Context, receiver screenCheckReceiver, foreground
 // reader and a restoration function for the previous app or input.
 func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reader, out io.Writer,
 	remember func(context.Context) ScreenForeground) (err error) {
-	if err := notServed(ctx, host); err != nil {
-		return err
-	}
 	dir, unlock, err := LockScreenCheck()
 	if err != nil {
 		return err

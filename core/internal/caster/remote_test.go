@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -43,6 +44,21 @@ func TestTheDoorForACommandOfItsOwn(t *testing.T) {
 		if done != nil {
 			done()
 		}
+	}
+}
+
+// A name says nothing of the way to a TV: it's looked up before a message is drawn, as drawing may take a while.
+func TestNoMessageIsDrawnForATVOnARemoteRoute(t *testing.T) {
+	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='localhost'\n[tv.other]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n")
+	if _, err := config.Settings(); err != nil {
+		t.Fatal(err)
+	}
+	err := ShowMessage(t.Context(), MessageTarget{Name: "den", Host: "localhost"}, false, time.Second, io.Discard, func(context.Context, string) (string, error) {
+		t.Error("it was drawn")
+		return "", errors.New("not for this TV")
+	})
+	if err != route.ErrMedia {
+		t.Error(err)
 	}
 }
 
