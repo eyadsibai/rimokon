@@ -58,6 +58,7 @@ To check that everything works on your own TV, after an update say, see [Testing
 | HDMI-CEC adapter is busy, or `cec-client didn't answer` | `rimokon status` exits 1 when another Rimokon command holds the adapter or cec-client times out. The displayed sleep timer and speaker status are still reported. `rimokon status --json` reports whether the TV is reachable. |
 | `the TV didn't answer over HDMI-CEC` | Turn CEC on in the TV's settings (Anynet+, SimpLink, Bravia Sync, EasyLink, ...), and check the cable goes through the adapter. Some TVs ignore the arrows and OK over CEC and take only power, volume and input |
 | A file was "skipped" by `install.sh` | It already exists (maybe managed by another dotfiles tool); remove it or use `--force` |
+| On Linux the Remote or the Cast window doesn't open, or a notice says that one closed by an error | Run `rimokon remote --window` in a terminal. It names what's missing and the command that brings it ([what the windows need](install.md#ubuntu-debian-fedora)). `rimokon logs` says what went wrong |
 | The widget says the rimokon command isn't installed | The plugin is there but the commands aren't on the bar's `PATH`: run `install.sh` (or install the AUR package), check `~/.local/bin` is on your `PATH` at login, then right-click the widget |
 | Play/pause on the keyboard went to the TV, not the laptop | The TV had something playing first. Pause it from the TV's player in Omarchy's media widget, or turn off *Media keys control the TV* in the widget's settings |
 
