@@ -67,7 +67,7 @@ func TestScreenPatternMedia(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for path, lasts := range map[string]float64{white: 60, moving: 30} {
+	for path, lasts := range map[string]float64{white: 3600, moving: 30} {
 		info, err := Probe(ctx, path)
 		if err != nil || info.first("audio") == nil || info.Duration < lasts-1 || info.Duration > lasts+1 {
 			t.Errorf("%s: %+v, %v: want a silent sound track, without which an LG writes over it, and %g s", filepath.Base(path), info, err, lasts)

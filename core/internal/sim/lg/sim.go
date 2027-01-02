@@ -128,12 +128,26 @@ type Options struct {
 	// Opens is how long an app told to open over SSAP, running already or not, takes to be the one on screen,
 	// counted from the answer. RealOpens is a real LG's.
 	Opens time.Duration
+	// Bar is how long its player has its bar over a video that starts, counted from when it says PLAYING.
+	// RealBar is a real LG's. BarShots counts the screenshots that have it.
+	Bar time.Duration
+	// Saver is how long its player holds a paused video until the TV's screen saver covers it. RealSaver is a real
+	// LG's. Covered says whether it does.
+	Saver time.Duration
 	// Gate, when there is one, stands before the ports a client uses (all but the control port).
 	Gate *simkit.Gate
 }
 
 // RealOpens is what a real LG took at most: 0.2 to 0.7 s on 2027-01-02, for the Web Browser and for Plex.
 const RealOpens = 700 * time.Millisecond
+
+// RealBar is what a real LG took at most, on 2027-01-02: its bar mostly went 4 to 5 s after it said PLAYING,
+// whether the video was paused by then or not, and once was just fading after 6 s.
+const RealBar = 6 * time.Second
+
+// RealSaver is when a real LG had its screen saver, black with a clock, over a paused video: not yet after 2
+// minutes, and after 2.5, on 2027-01-02.
+const RealSaver = 2 * time.Minute
 
 // The faults of Options.PlayFault.
 const (
@@ -395,6 +409,8 @@ type Sim struct {
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
 	loadFault    string
+	hangs        int                     // so many starts are to hang (HangStarts)
+	hung         bool                    // the video it has does
 	names        func(uri string) string // how its renderer names what's on (Names)
 	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
 	isSound      bool                    // what its renderer was given last is (Options.Sound)
@@ -411,6 +427,9 @@ type Sim struct {
 	// muteLanded, for tests, hears each delayed setMute land (or be dropped), after it has
 	muteLanded     func()
 	captures       []capture
+	barGoes        time.Time // when its player's bar goes (Options.Bar)
+	pausedAt       time.Time // when its player was paused last (Options.Saver)
+	barShots       int
 	actions        []string // the SOAP actions of both DLNA services
 	sockets        map[*simkit.WS]string
 	subs           []subscription
@@ -706,7 +725,7 @@ func (s *Sim) Loading() string {
 	if s.player.State().State != "PLAYING" {
 		return ""
 	}
-	return s.loading.phase(s.opts.LoadTransition, time.Now())
+	return s.loading.phase(s.load(), time.Now())
 }
 
 // Subscribed says whether a client is subscribed to uri now. Its first answer was sent then, so
@@ -715,6 +734,38 @@ func (s *Sim) Subscribed(uri string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.ContainsFunc(s.subs, func(sub subscription) bool { return sub.uri == uri })
+}
+
+// BarShots is how many of its screenshots had its player's bar over the video (Options.Bar).
+func (s *Sim) BarShots() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.barShots
+}
+
+// Covered says whether the TV's screen saver is over the video that its player has (Options.Saver).
+func (s *Sim) Covered() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.opts.Saver > 0 && s.player.State().State == "PAUSED_PLAYBACK" && time.Since(s.pausedAt) >= s.opts.Saver
+}
+
+// HangStarts has the next n videos that are told to play from their beginning hang: its answer to Play comes
+// after 30 s and is an error; until the video is loaded anew it says it's loading, though its clock runs, and
+// never plays. A real LG did so 2 times in some 20 messages on 2027-01-02 that came right after another one; 6 s
+// in, its picture was black.
+func (s *Sim) HangStarts(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hangs = n
+}
+
+// load is how the video it has loads (s.mu held).
+func (s *Sim) load() Load {
+	if s.hung {
+		return Load{Held: 30 * time.Second, Running: 24 * time.Hour}
+	}
+	return s.opts.LoadTransition
 }
 
 // RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.
