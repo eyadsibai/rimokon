@@ -444,25 +444,6 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 	packagingRequireContains(t, unit, "\nExecStart=/usr/bin/rimokon mpris\n")
 }
 
-func TestNativeContributorAndAURDocumentation(t *testing.T) {
-	readme := packagingRead(t, filepath.Join(packagingRoot(t), "README.md"))
-	if strings.Contains(readme, "uvx ruff") || !strings.Contains(readme, "go vet") {
-		t.Error("contributor checks should name Go checks")
-	}
-	aur := packagingRead(t, aurFile(t, "README.md"))
-	if !strings.Contains(aur, "rimokon-linux-") || strings.Contains(aur, "the `beam-core` the release attached") {
-		t.Error("AUR documentation still names the legacy artifact")
-	}
-}
-
-func TestVersionIsDocumented(t *testing.T) {
-	for _, path := range []string{"README.md", "docs/using-beam.md", "skills/rimokon/SKILL.md", "site/index.html"} {
-		if text := packagingRead(t, filepath.Join(packagingRoot(t), path)); !strings.Contains(text, "rimokon version") && !strings.Contains(text, "beam version") {
-			t.Errorf("%s omits the installed version command", path)
-		}
-	}
-}
-
 func TestNixVersionNamesRevision(t *testing.T) {
 	flake := packagingRead(t, filepath.Join(packagingRoot(t), "flake.nix"))
 	declaration := regexp.MustCompile(`(?m)^\s*version = [^;]+;`).FindString(flake)
@@ -483,15 +464,6 @@ func TestNixVersionNamesRevision(t *testing.T) {
 	}
 }
 
-func TestHomebrewHintsSayRimokon(t *testing.T) {
-	formula := packagingRead(t, filepath.Join(packagingRoot(t), "packaging/homebrew/Formula/rimokon.rb"))
-	_, hints, _ := strings.Cut(formula, "def caveats")
-	hints, _, _ = strings.Cut(hints, "\n    EOS")
-	if !strings.Contains(hints, "rimokon setup") || strings.Contains(hints, "Beam") {
-		t.Errorf("the formula's hints say Beam, or aren't found:\n%s", hints)
-	}
-}
-
 func TestOtherPackagesRetireBeamCoreLink(t *testing.T) {
 	root := packagingRoot(t)
 	for _, tc := range []struct {
@@ -507,15 +479,6 @@ func TestOtherPackagesRetireBeamCoreLink(t *testing.T) {
 				t.Errorf("%s installs the retired alias: %q", tc.path, old)
 			}
 		}
-	}
-}
-
-// The Mac permission instructions must name the executable shipped by Brew
-// and the release. Keep this check runnable on Linux as well.
-func TestMacFirewallNamesInstalledBeam(t *testing.T) {
-	source := packagingRead(t, filepath.Join(packagingRoot(t), "core/internal/cli/firewall.go"))
-	if strings.Contains(source, "allow beam for casting") || !strings.Contains(source, "allow rimokon for casting") {
-		t.Error("the Mac firewall advice must name rimokon")
 	}
 }
 

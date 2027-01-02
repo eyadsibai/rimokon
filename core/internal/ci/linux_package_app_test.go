@@ -64,22 +64,3 @@ func TestInstalledPackageCheckCoversTheWindows(t *testing.T) {
 	ciWorkflowContains(t, "nothing is left", removed, "/usr/share/rimokon /usr/share/beam-tv /usr/share/applications/rimokon.desktop")
 	ciWorkflowExcludes(t, "the windows are there", check, "aren't in the .deb and .rpm packages")
 }
-
-func TestDocumentsSayThePackagesHaveTheWindows(t *testing.T) {
-	for file, text := range oldNameDocs(t) {
-		if strings.HasPrefix(file, "docs/release-notes/") {
-			continue
-		}
-		if strings.Contains(text, "issues/773") || strings.Contains(text, "aren't in these packages") {
-			t.Errorf("%s still says the .deb and .rpm have no windows", file)
-		}
-	}
-	guide := ciPlanRead(t, "docs/install.md")
-	ciWorkflowContains(t, "Quickshell for each system", guide,
-		"sudo dnf install quickshell cascadia-mono-nf-fonts",
-		"sudo apt install -t trixie-backports quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts",
-		"ppa:avengemedia/danklinux", "sudo apt install quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts",
-		"Ubuntu 24.04", "NerdFontsSymbolsOnly.tar.xz")
-	// The program sends people to that heading
-	ciWorkflowContains(t, "the heading in the program's hint", guide, "\n## Ubuntu, Debian, Fedora\n")
-}

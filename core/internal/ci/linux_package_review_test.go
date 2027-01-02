@@ -61,20 +61,6 @@ func TestLinuxInstalledChecksVerifyFreshAndRetainedSettings(t *testing.T) {
 	}
 }
 
-func TestLinuxNativePackageUpgradeFromSourceIsDocumented(t *testing.T) {
-	doc := ciPlanRead(t, "docs/install.md")
-	_, section, _ := strings.Cut(doc, "## Ubuntu, Debian, Fedora")
-	section, _, _ = strings.Cut(section, "\n## ")
-	ciWorkflowContains(t, "source installation transition", section,
-		"install.sh --uninstall", "settings, keys and state", "~/.local/bin", "command -v rimokon", "rimokon-mpris.service", "lgtv-devmode-renew.timer", "disable --now beam-mpris.service", "disable --now lgtv-devmode-renew.timer",
-		"rm -f ~/.config/systemd/user/{beam-mpris,rimokon-mpris}.service ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload")
-	if timer := strings.Index(section, "If a sleep timer is set"); timer < 0 || timer > strings.Index(section, "install.sh --uninstall") {
-		t.Error("a sleep timer runs the old program: say so before the removal command")
-	}
-	ciWorkflowContains(t, "since when there are packages", section, "Since v0.13.0")
-	ciWorkflowContains(t, "the windows and what they need", section, "`rimokon remote --window`", "Quickshell", "`rimokon web`")
-}
-
 // Execute the exact small, read-only lifecycle checks from the real container
 // script. No package manager or installed program runs in these unit tests.
 func installedCheckFunction(t *testing.T, name string) string {

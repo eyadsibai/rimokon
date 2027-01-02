@@ -471,3 +471,89 @@ func TestExamplesThatWouldNotWork(t *testing.T) {
 		}
 	}
 }
+
+// The command reference has every command of the program: a new one can't be forgotten there.
+func TestTheGuideHasEveryCommand(t *testing.T) {
+	const guide = "docs/using-beam.md"
+	text := examplePages(t)[guide]
+	has := map[string]bool{}
+	for _, example := range examplesIn(guide, text) {
+		for _, word := range exampleWords(example) {
+			for _, one := range strings.Split(word, "|") {
+				has[one] = true
+			}
+		}
+	}
+	for _, m := range codeSpan.FindAllStringSubmatch(text, -1) {
+		has[m[1]] = true // one of a row: `rimokon on`, `off`, `vol`
+	}
+	for _, command := range names(helpCatalog) {
+		if !has[command] {
+			t.Errorf("%s has no rimokon %s", guide, command)
+		}
+	}
+}
+
+var (
+	// In what a package says, a command stands among other words: it ends where the sentence goes on.
+	hintedCommand = regexp.MustCompile(`(?m)(?:(?:^|[\s(:=])rimokon|/bin/\w+) `)
+	sentenceOn    = regexp.MustCompile(`[,.;()\n]|  |\b(?:and|as|if|in|instead|or|so|to)\b`)
+)
+
+// hintsIn are the commands that a package's own text tells people to run. Its comments tell them nothing.
+func hintsIn(text string) (out []string) {
+	text = regexp.MustCompile(`(?m)^\s*#.*$`).ReplaceAllString(text, "")
+	for _, at := range hintedCommand.FindAllStringIndex(text, -1) {
+		command := sentenceOn.Split(text[at[1]:], 2)[0]
+		if command = strings.TrimSpace(command); command != "" {
+			out = append(out, command)
+		}
+	}
+	return out
+}
+
+// What the packages say after an installation, and what their menu entries and services start, are commands
+// that the program has.
+func TestThePackagesHintsWork(t *testing.T) {
+	for file, least := range map[string]int{
+		"packaging/homebrew/Formula/rimokon.rb": 2, "packaging/aur/rimokon.install": 5,
+		".local/share/applications/rimokon.desktop": 2, "examples/systemd/rimokon-mpris.service": 1,
+		"examples/systemd/lgtv-devmode-renew.service": 1,
+	} {
+		text, err := os.ReadFile(filepath.Join("../../..", file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		hints := hintsIn(string(text))
+		if len(hints) < least {
+			t.Errorf("%s: only %q were found", file, hints)
+		}
+		for _, hint := range hints {
+			if problem := exampleProblem(exampleWords(hint)); problem != "" {
+				t.Errorf("%s: rimokon %s: %s", file, hint, problem)
+			}
+		}
+	}
+	for text, problem := range map[string]string{
+		"==> Set up your TV:   rimokon setup (on Omarchy it also offers a remote)": "",
+		"allow rimokon so the TV can fetch the file":                               "",
+		"Run rimokon menu install as your normal user.":                            "",
+		"==> Windows: rimokon remote --window, rimokon cast --window (needs qs)":   "",
+		"ExecStart=%h/.local/bin/rimokon mpris":                                    "",
+		"    # The old formula brought rimokon too\n":                              "",
+		"  rimokon setpu\n":                                                          "there is no rimokon setpu",
+		"# Once installed:\n  rimokon setpu\n":                                       "there is no rimokon setpu",
+		"Run rimokon menu instal as your normal user.":                               "there is no rimokon menu instal",
+		"==> Windows: rimokon remote --window, rimokon cast --windows (needs qs)":    "the help of rimokon cast has no --windows",
+		"save the token first (rimokon devmode fetsh, or rimokon devmode set TOKEN)": "there is no rimokon devmode fetsh",
+		"ExecStart=%h/.local/bin/rimokon mprsi":                                      "there is no rimokon mprsi",
+	} {
+		var got string
+		for _, hint := range hintsIn(text) {
+			got += exampleProblem(exampleWords(hint))
+		}
+		if got != problem {
+			t.Errorf("%q: %q, want %q", text, got, problem)
+		}
+	}
+}

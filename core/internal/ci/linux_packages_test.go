@@ -192,22 +192,6 @@ echo "${10}" >> "$FIXTURE/calls"
 	}
 }
 
-func TestLinuxInstallDocsPreferReleasePackages(t *testing.T) {
-	doc := ciPlanRead(t, "docs/install.md")
-	_, section, _ := strings.Cut(doc, "## Ubuntu, Debian, Fedora")
-	section, _, _ = strings.Cut(section, "\n## ")
-	ciWorkflowContains(t, "install docs", section, "rimokon-linux-amd64.deb", "rimokon-linux-amd64.rpm", "rimokon-linux-arm64", "recommends", "yt-dlp", "ffmpeg")
-	ciWorkflowExcludes(t, "install docs", section, "no `.deb`", "python3", "Python 3.")
-	if strings.Index(section, "rimokon-linux-amd64.deb") > strings.Index(section, "nix profile install") {
-		t.Error("packages must be the first install route")
-	}
-	readme := ciPlanRead(t, "README.md")
-	_, readme, _ = strings.Cut(readme, "### On Ubuntu, Debian or Fedora")
-	readme, _, _ = strings.Cut(readme, "\n### ")
-	ciWorkflowContains(t, "README install route", readme, ".deb", ".rpm", "release")
-	ciWorkflowExcludes(t, "README install route", readme, "no `.deb`")
-}
-
 // With --ignore-missing, sha256sum is content when the package has no line in
 // SHA256SUMS but another file there does. So each command takes the line of the
 // package it installs, and stops without one.

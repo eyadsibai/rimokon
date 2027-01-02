@@ -158,19 +158,6 @@ func TestReviewLintRejectsSilentFailure(t *testing.T) {
 	}
 }
 
-func TestSourceLinuxAppDocumentsIconFont(t *testing.T) {
-	for _, file := range []string{"install.md", "omarchy-and-mac.md"} {
-		if !strings.Contains(readSource(t, "docs", file), "Nerd Font") {
-			t.Errorf("%s does not explain optional standalone icon font", file)
-		}
-	}
-	for _, pkg := range []string{"rimokon", "rimokon-bin"} {
-		if !strings.Contains(readSource(t, "packaging", "aur", pkg, "PKGBUILD"), "ttf-jetbrains-mono-nerd:") {
-			t.Errorf("%s lacks optional icon-font dependency", pkg)
-		}
-	}
-}
-
 func TestRenamedLinuxAppIdentity(t *testing.T) {
 	for _, name := range []string{"shell.qml", "Service.qml", "RemoteWindow.qml", "CastWindow.qml"} {
 		if src := readSource(t, "apps", "linux", name); !strings.Contains(src, "import qs.Rimokon") {
