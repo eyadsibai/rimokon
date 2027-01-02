@@ -208,8 +208,8 @@ func converted(_ rate: Double, interleaved: Bool, _ channels: [[Float]], to want
     return made.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
 }
 
-/// A second of 440 Hz, half as loud as it can be, and how many waves there are in such a one.
-func tone(_ rate: Double) -> [Float] { (0..<Int(rate)).map { Float(sin(2 * .pi * 440 * Double($0) / rate)) / 2 } }
+/// A second of this many Hz, half as loud as it can be, and how many waves there are in such a one.
+func tone(_ rate: Double, of hertz: Double = 440) -> [Float] { (0..<Int(rate)).map { Float(sin(2 * .pi * hertz * Double($0) / rate)) / 2 } }
 func waves(_ samples: [Int]) -> Int { zip(samples, samples.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count }
 
 let steps: [Float] = (0..<960).map { Float($0 % 5) / 8 }, silence = [Float](repeating: 0, count: 960)
@@ -219,6 +219,11 @@ for interleaved in [true, false] {
     check(stride(from: 0, to: same.count, by: 2).allSatisfy { abs(Float(same[$0]) - steps[$0 / 2] * 32_768) <= 2 }, true, "48 kHz, \(how): the left ones")
     check(stride(from: 1, to: same.count, by: 2).allSatisfy { same[$0] == 0 }, true, "48 kHz, \(how): the right ones")
 }
+// A Mac that plays on four loudspeakers: the first two are left and right
+let four = converted(48_000, interleaved: true, [steps, silence, silence, silence])
+check(four.count, 1920, "48 kHz, four channels: as many samples")
+check(stride(from: 0, to: four.count, by: 2).allSatisfy { abs(Float(four[$0]) - steps[$0 / 2] * 32_768) <= 2 }, true, "48 kHz, four channels: the left ones")
+check(stride(from: 1, to: four.count, by: 2).allSatisfy { four[$0] == 0 }, true, "48 kHz, four channels: the right ones")
 for rate in [44_100.0, 96_000] {
     let wave = tone(rate)
     let second = converted(rate, interleaved: true, [wave, [Float](repeating: 0, count: wave.count)])
@@ -236,6 +241,9 @@ for rate in [16_000.0, 44_100, 48_000, 96_000] {
         check((7_000...17_000).contains(voice.max() ?? 0), true, "\(what): loud enough, \(voice.max() ?? 0)")
         check(abs(waves(voice) - 440) <= 6, true, "\(what): as high, \(waves(voice)) Hz")
     }
+    // An s and a t are this high, and words are hard to tell apart without them
+    let hiss = converted(rate, interleaved: true, [tone(rate, of: 3000)], to: Converter.voice).map { Int($0) }
+    check((12_000...17_500).contains(hiss.max() ?? 0), true, "\(rate) Hz: a high one is as loud, \(hiss.max() ?? 0)")
 }
 #endif
 
