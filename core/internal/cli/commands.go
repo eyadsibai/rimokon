@@ -540,7 +540,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 		return code
 	}
 	defer s.Close()
-	ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // a key that's held
 	defer catching.stop()
 	var connectedEndpoint string
 	if endpoint, ok := s.(device.EndpointReporter); withTarget && ok {

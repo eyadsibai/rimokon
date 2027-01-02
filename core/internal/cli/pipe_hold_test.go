@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
+	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -154,6 +157,44 @@ func TestSessionPipeHoldStaysDown(t *testing.T) {
 		t.Errorf("said %q, want %q", p.errOut.String(), want)
 	}
 	tv.wants(t, "+UP -UP BACK +UP -UP +HOME -HOME")
+}
+
+// slowUp takes a moment to let go of its key, as it does over the network.
+type slowUp struct{ *holdTV }
+
+func (slowUp) KeyDown(context.Context, device.Key) (device.Held, error) {
+	fmt.Println("held")
+	return device.Held{Up: func() error {
+		fmt.Println("letting go")
+		time.Sleep(300 * time.Millisecond)
+		fmt.Println("let go")
+		return nil
+	}}, nil
+}
+
+// One signal can come twice: a window or the phone page's server that is stopped together with its pipe stops the
+// pipe as well, and the Mac app sends it to the pipe and to its group.
+func TestPipeLetsGoThoughTwoSignalsCome(t *testing.T) {
+	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
+		in, w, _ := os.Pipe()
+		io.WriteString(w, "hold UP\n")
+		os.Stdin = in
+		tv := slowUp{&holdTV{pollTV: &pollTV{answers: []error{nil}, every: time.Hour}}}
+		c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: fakeDriver{s: tv}}
+		code := c.signalled(context.Background(), func(ctx context.Context) int { return c.pipe(ctx, nil) })
+		fmt.Printf("code %d, to end by %v\n", code, c.endBy)
+		os.Exit(0)
+	}
+	next, send, exited := signalChild(t)
+	next("held")
+	send(syscall.SIGTERM)
+	next("letting go")
+	send(syscall.SIGTERM)
+	next("let go")
+	next(fmt.Sprintf("code 143, to end by %v", syscall.SIGTERM))
+	if err := <-exited(); err != nil {
+		t.Errorf("exit: %v", err)
+	}
 }
 
 func TestSessionPipeHoldStopped(t *testing.T) {
