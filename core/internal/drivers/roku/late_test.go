@@ -147,18 +147,17 @@ func TestKeyThatWentIsntLate(t *testing.T) {
 	}
 }
 
-// A key that's held is let go, however slow the Roku has become by then: one that stays down goes on and on.
+// A key that's held is let go, however slow the Roku has become by then: one that stays down goes on and on. It isn't
+// asked first who it is, which one that hangs would never say.
 func TestHeldKeyOfASlowRokuIsLetGo(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		hold time.Duration
-		stop bool // with Ctrl-C
-	}{{"after its time", time.Millisecond, false}, {"Ctrl-C", 30 * time.Second, true}} {
+	for _, c := range holdEnds {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r, d, _, _, _ := openSlow(t)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
+			ends := make(chan struct{})
+			t.Cleanup(func() { close(ends) })
 			var down atomic.Bool
 			r.holds(func(path string) {
 				switch {
@@ -168,6 +167,8 @@ func TestHeldKeyOfASlowRokuIsLetGo(t *testing.T) {
 						cancel()
 					}
 				case down.Load() && path == "/query/device-info":
+					<-ends
+				case path == "/keyup/Up":
 					time.Sleep(1200 * time.Millisecond)
 				}
 			})
@@ -176,6 +177,39 @@ func TestHeldKeyOfASlowRokuIsLetGo(t *testing.T) {
 			}
 			if got := r.got(); !slices.Equal(got, []string{"keydown/Up", "keyup/Up"}) {
 				t.Errorf("the Roku did %q", got)
+			}
+		})
+	}
+}
+
+// holdEnds are the ways that a key which is held ends.
+var holdEnds = []struct {
+	name string
+	hold time.Duration
+	stop bool // with Ctrl-C
+}{{"after its time", time.Millisecond, false}, {"Ctrl-C", 30 * time.Second, true}}
+
+// A Roku that didn't say that it let go of the key may go on with it. The person is told what to do then, also after
+// Ctrl-C.
+func TestHeldKeyThatMayStayDownIsSaid(t *testing.T) {
+	for _, c := range holdEnds {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r, d, _, _, _ := openSlow(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			r.holds(func(path string) {
+				switch path {
+				case "/keydown/Up":
+					if c.stop {
+						cancel()
+					}
+				case "/keyup/Up":
+					panic(http.ErrAbortHandler) // it hangs up without an answer
+				}
+			})
+			if err := d.HoldKey(ctx, "up", c.hold); !errors.Is(err, device.ErrStillHeld) {
+				t.Errorf("it ended with %v", err)
 			}
 		})
 	}

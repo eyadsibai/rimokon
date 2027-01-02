@@ -236,16 +236,20 @@ func TestTerminalTakesEachKeyOfARead(t *testing.T) {
 
 // A key held down whose TV goes away can't be let go: the command says so, and doesn't end as if it had.
 func TestHeldKeyLostSaysSo(t *testing.T) {
-	t.Parallel()
-	d := newTV(t, "samsung", false, false)
-	p := d.Start("tv", "key", "--hold", "3s", "right")
-	p.CloseInput()
-	d.Until("the press", func() bool { n, _ := d.edges(); return n == 1 })
-	d.hold(simkit.Both)
-	d.drop()
-	r := p.Wait()
-	if n, last := d.edges(); r.Code != 1 || !strings.Contains(r.Err, "let go of the key") {
-		t.Errorf("exit %d, %q; the TV got %d, the last %q", r.Code, r.Err, n, last)
+	for _, kind := range []string{"samsung", "roku"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			d := newTV(t, kind, false, false)
+			p := d.Start("tv", "key", "--hold", "3s", "right")
+			p.CloseInput()
+			d.Until("the press", func() bool { n, _ := d.edges(); return n == 1 })
+			d.hold(simkit.Both)
+			d.drop()
+			r := p.Wait()
+			if n, last := d.edges(); r.Code != 1 || !strings.Contains(r.Err, "let go of the key") {
+				t.Errorf("exit %d, %q; the TV got %d, the last %q", r.Code, r.Err, n, last)
+			}
+		})
 	}
 }
 
