@@ -257,6 +257,9 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	if done, err := p.steer(cmd, args, opts); done {
 		return err
 	}
+	if cmd == "prev" && p.asked.waits && (p.index == 0 || p.where() > 10) { // to its own start, and the TV has nothing of it
+		cmd = "restart"
+	}
 	// What starts something playing goes to the TV its command means. Stepping through a queue
 	// that's already going (next from the bar or the media keys, which mean the current TV)
 	// stays on the queue's own
