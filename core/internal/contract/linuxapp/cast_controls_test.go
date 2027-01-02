@@ -60,6 +60,17 @@ func controlsOn(t *testing.T, status string, env ...string) *controls {
 // controlsWith is newControls with another status of the devices, and another caster.
 func controlsWith(t *testing.T, status string, change func(cast string) string, env ...string) *controls {
 	t.Helper()
+	s := closedControls(t, status, change)
+	s.start("remote", env...)
+	s.waitFor("connection", func(state appState) bool { return state.Connected })
+	s.call("open", "cast")
+	s.waitFor("caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
+	return s
+}
+
+// closedControls is the same with no window open yet.
+func closedControls(t *testing.T, status string, change func(cast string) string) *controls {
+	t.Helper()
 	s := &controls{newSmoke(t), map[string]int{}}
 	s.write("status.json", status, 0600)
 	s.copyApp()
@@ -78,10 +89,6 @@ func controlsWith(t *testing.T, status string, change func(cast string) string, 
 	s.write("bin/beam", replace(fakeBeam, volume, volume+"    { "+says("tv")+"; } &\n"), 0755)
 	s.withLook()
 	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
-	s.start("remote", env...)
-	s.waitFor("connection", func(state appState) bool { return state.Connected })
-	s.call("open", "cast")
-	s.waitFor("caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
 	return s
 }
 
