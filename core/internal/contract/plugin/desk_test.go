@@ -333,16 +333,15 @@ ShellRoot {
     function onFrameSwapped() { if (asked && !acting) { asked = false; Qt.callLater(desk.go) } }
   }
   function go() { if (!acting) { acting = true; next(); acting = false } }
-  function shown() {
+  function shown(from) {   // from there down: in the whole window, if nothing is said
     let all = [], add = function(item) {
       if (!item.visible) return
       all.push(item)
       for (let i = 0; i < item.children.length; i++) add(item.children[i])
     }
-    add(win.contentItem)
+    add(from || win.contentItem)
     return all
   }
-  function all(item) { return [item].concat(...Array.from(item.children).map(all)) }
   // What's hard to read: words under WCAG's 4.5:1 on what's painted behind them, and a highlight under 3:1 on what it's
   // round. What can't be pressed now may be faint, and so may pictures, which are in a font's private letters.
   function over(top, under, see) {
@@ -480,7 +479,7 @@ ShellRoot {
     if (until && !until()) return
     until = null
     if (wanted.length === 0) return
-    let here = shown(), panel = content(), inside = panel ? here.filter(item => all(panel).indexOf(item) >= 0) : []
+    let here = shown(), panel = content(), inside = panel ? shown(panel) : []
     let words = inside.filter(item => typeof item.text === "string" && item.font !== undefined && item.text !== "")
     let stops = inside.filter(item => typeof item.stop === "string" && item.stop !== "" && item.hasCursor !== undefined)
     let icon = here.find(item => item.wheelMoved !== undefined && item.iconComponent !== undefined)
