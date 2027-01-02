@@ -233,46 +233,43 @@ func TestBroadcastOnASamsungThatsOff(t *testing.T) {
 // ownAppTV is a TV that plays a link in its own YouTube app, for what a stop does there.
 type ownAppTV struct {
 	line    string
-	netflix func()
-	told    func() []string // the stops that it got, as its kind has them
+	youtube func() // it has opened the link (the simulators don't always show that)
+	netflix func() // and somebody something else
+	told    func() int
 }
 
 func (f *fixture) ownAppTV(kind string) (tv ownAppTV) {
 	f.t.Helper()
-	stops := func(word string, all []string) []string {
-		return slices.DeleteFunc(slices.Clone(all), func(s string) bool { return s != word })
-	}
+	shows := func(den *contract.Sim, app string) func() { return func() { den.Set(object{"app": app}) } }
 	switch kind {
 	case "lg":
 		f.youtube()
 		den, line := f.lgTV("den")
-		tv.line, tv.netflix = line, func() { den.Set(object{"app": "netflix"}) }
-		tv.told = func() []string {
+		tv.line, tv.youtube, tv.netflix = line, shows(den, "youtube.leanback.v4"), shows(den, "netflix")
+		tv.told = func() int {
 			var st lg.State
 			den.State(&st)
-			return stops("stop", st.Media)
+			return count(st.Media, "stop")
 		}
 	case "androidtv":
 		den, line := f.androidTV("den", atvremote.Options{})
-		tv.line, tv.netflix = line, func() { den.Set(object{"app": "com.netflix.ninja"}) }
-		tv.told = func() []string {
+		tv.line, tv.youtube, tv.netflix = line, shows(den, "com.google.android.youtube.tv"), shows(den, "com.netflix.ninja")
+		tv.told = func() int {
 			var st atvremote.State
 			den.State(&st)
-			var keys []string
-			for _, k := range st.Keys {
-				keys = append(keys, fmt.Sprint(k.Code))
-			}
-			return stops(fmt.Sprint(mediaStop), keys)
+			return len(slices.DeleteFunc(st.Keys, func(k atvremote.Key) bool { return k.Code != mediaStop }))
 		}
 	case "roku":
 		den := rokuTV(f.t)
-		tv.line, tv.netflix = rokuTable("den", den), func() { must(f.t, den.Set(object{"app": "12"})) }
-		tv.told = func() []string { return stops("Home", den.State().Keys) }
+		tv.line, tv.youtube = rokuTable("den", den), func() {}
+		tv.netflix = func() { must(f.t, den.Set(object{"app": "12"})) }
+		tv.told = func() int { return count(den.State().Keys, "Home") }
 	}
 	return tv
 }
 
-// A person's stop ends the video in a TV's own app.
+// A person's stop goes to a TV in its own app, whatever is in front there by then. A caster that ends by itself asks the TV
+// first, and leaves another app alone (#824).
 func TestStopInATVsOwnApp(t *testing.T) {
 	for _, kind := range []string{"lg", "androidtv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
@@ -281,11 +278,28 @@ func TestStopInATVsOwnApp(t *testing.T) {
 			tv := f.ownAppTV(kind)
 			f.ConfigTOML("default = 'den'\n" + tv.line)
 			t.Cleanup(f.end)
-			f.ok("play", "--all", youtubeLink)
-			f.groupStates(object{"den": "playing"})
-			f.ok("stop")
-			if told := tv.told(); len(told) != 1 {
-				t.Errorf("the TV was told %q", told)
+			told := 0
+			for _, c := range []struct {
+				what  string
+				other bool
+				ends  func()
+				stops int
+			}{
+				{"a person's stop", false, func() { f.ok("stop") }, 1},
+				{"a person's stop, with Netflix on", true, func() { f.ok("stop") }, 1},
+				{"the caster's end", false, f.end, 1},
+				{"the caster's end, with Netflix on", true, f.end, 0},
+			} {
+				f.ok("play", "--all", youtubeLink)
+				f.groupStates(object{"den": "playing"})
+				if tv.youtube(); c.other {
+					tv.netflix()
+				}
+				c.ends()
+				if n := tv.told() - told; n != c.stops {
+					t.Errorf("%s: the TV got %d stops, not %d", c.what, n, c.stops)
+				}
+				told = tv.told()
 			}
 		})
 	}

@@ -224,7 +224,7 @@ func (m *member) leave() {
 		m.tv.screen.close()
 	}
 	if m.app != nil {
-		m.app.end()
+		m.app.leaves()
 	}
 	if m.closeDoor != nil {
 		m.closeDoor()

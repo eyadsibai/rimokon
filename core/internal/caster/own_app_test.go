@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -546,5 +547,118 @@ func TestATVThatsOffIsWokenForItsOwnApp(t *testing.T) {
 			})
 			w.told("late") // nothing was cast to it
 		})
+	}
+}
+
+// A stop that nobody asked for goes to a TV in its own app only while our video is in front there, as far as the TV says
+// when it's asked just before. Somebody's own stop goes to whatever is on (#824).
+func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
+	type tv struct {
+		kind, youtube, other, stop string
+		tells                      bool
+	}
+	tvs := []tv{
+		{"lg", "youtube.leanback.v4", "netflix", "stop", true},
+		{"androidtv", "com.google.android.youtube.tv", "com.netflix.ninja", "stop", false},
+		{"roku", "837", "12", "key home", false},
+	}
+	type change struct {
+		does  func(r *room, on tv)
+		stops bool
+		tells bool // it's for a TV whose app says what it plays
+	}
+	changes := map[string]change{
+		"nothing else":          {func(*room, tv) {}, true, false},
+		"another app":           {func(r *room, on tv) { r.app = on.other }, false, false},
+		"turned off":            {func(r *room, _ tv) { r.power = "standby" }, false, false},
+		"no answer":             {func(r *room, _ tv) { r.gone, r.quiet = true, true }, false, false},
+		"no word of its app":    {func(r *room, _ tv) { r.app = "" }, false, false},
+		"another video there":   {func(r *room, _ tv) { r.shows("M7lc1UVf-VE", "playing", 0) }, false, true},
+		"nothing plays there":   {func(r *room, _ tv) { r.video = nil }, false, true},
+		"an ad before ours":     {func(r *room, _ tv) { r.shows("", "ad", time.Second) }, true, true},
+		"its app is silent now": {func(r *room, _ tv) { r.quiet = true }, true, true},
+	}
+	ends := map[string]func(w *wall, bug *atomic.Bool){
+		"the service ends": func(w *wall, _ *atomic.Bool) { w.End() },
+		"a fault": func(w *wall, bug *atomic.Bool) {
+			bug.Store(true)
+			w.do("pause", nil)
+			w.until("it to be given up", func() bool { return text(w.row("den").Get("state")) == "error" })
+		},
+	}
+	// plays has the TV play the link in its app. What it does from then on is for the caster to find out.
+	plays := func(t *testing.T, on tv) (*wall, *room, *atomic.Bool) {
+		w, to := newWall(t, "den "+on.kind)
+		w.queuePlayer.crash = func(string, any, []byte) {}
+		w.pace.apps = time.Hour
+		r, bug := w.rooms("den")["den"], &atomic.Bool{}
+		r.app, r.dumb = on.youtube, !on.tells
+		beam := w.finder.beam
+		w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+			if bug.Load() && slices.Contains(args, "pause") {
+				panic("a bug")
+			}
+			return beam(ctx, name, stdin, wait, args...)
+		}
+		w.do("play", to, aYouTubeLink)
+		w.states("den playing")
+		w.until("its first look", func() (is bool) { w.put(func() { is = r.looks > 0 }); return is })
+		if on.tells {
+			w.until("its place", func() bool { return text(w.Status().State.Get("leader")) == "den" })
+		}
+		w.put(func() { r.looks, w.ran = 0, nil })
+		return w, r, bug
+	}
+	stops := func(t *testing.T, w *wall, want ...string) {
+		t.Helper()
+		w.put(func() {
+			if got := slices.DeleteFunc(slices.Clone(w.ran), func(ran string) bool { return ran == "den|tv pause|" }); !slices.Equal(got, want) {
+				t.Errorf("beam was told %q, not %q", got, want)
+			}
+		})
+	}
+	for _, on := range tvs {
+		for what, c := range changes {
+			if c.tells && !on.tells {
+				continue
+			}
+			for how, end := range ends {
+				t.Run(on.kind+"/"+how+"/"+what, func(t *testing.T) {
+					w, r, bug := plays(t, on)
+					w.put(func() { c.does(r, on) })
+					end(w, bug)
+					if c.stops {
+						stops(t, w, "den|tv "+on.stop+"|")
+					} else {
+						stops(t, w)
+					}
+					w.until("its link to be closed", func() (is bool) { w.put(func() { is = r.closed }); return is })
+				})
+			}
+		}
+		t.Run(on.kind+"/somebody's own stop", func(t *testing.T) {
+			w, r, _ := plays(t, on)
+			w.put(func() { r.app = on.other })
+			w.do("stop", nil)
+			stops(t, w, "den|tv "+on.stop+"|")
+		})
+		// The link may have got there, or not
+		for app, want := range map[string][]string{on.youtube: {"den|tv " + on.stop + "|"}, on.other: nil} {
+			t.Run(on.kind+"/the service ends as the link is given/"+app, func(t *testing.T) {
+				w, to := newWall(t, "den "+on.kind)
+				r := w.rooms("den")["den"]
+				r.app = app
+				given := make(chan bool)
+				w.finder.youtube = func(ctx context.Context, _, _ string, _ func(string)) bool {
+					close(given)
+					<-ctx.Done()
+					return false
+				}
+				w.do("play", to, aYouTubeLink)
+				<-given
+				w.End()
+				stops(t, w, want...)
+			})
+		}
 	}
 }

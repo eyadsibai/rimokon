@@ -249,6 +249,7 @@ type appWatch struct {
 	turn atomic.Int64 // how often it was told something: an answer to a question from before is of no account
 	soon atomic.Bool  // its state was odd, and is asked for again at the next look
 	end  context.CancelFunc
+	done chan struct{} // closed once it isn't asked any more
 
 	// What the looks at it have found, as most things take more than one. Its member's goroutine alone has them.
 	opened time.Time
@@ -272,9 +273,9 @@ const stateEvery = 3
 
 func watchApp(tv appTV, every time.Duration, now func() time.Time) *appWatch {
 	ctx, cancel := context.WithCancel(context.Background())
-	w := &appWatch{tv: tv, said: make(chan appSaid, 1), end: cancel, opened: now()}
+	w := &appWatch{tv: tv, said: make(chan appSaid, 1), end: cancel, done: make(chan struct{}), opened: now()}
 	go func() {
-		defer tv.close()
+		defer close(w.done)
 		for n := 0; ; n++ {
 			s := appSaid{turn: w.turn.Load()}
 			if n%stateEvery == 0 || w.soon.Load() {
@@ -308,6 +309,12 @@ func (w *appWatch) answer() <-chan appSaid {
 		return nil
 	}
 	return w.said
+}
+
+// leaves has the TV asked no more, and then lets go of it.
+func (w *appWatch) leaves() {
+	w.end()
+	go func() { <-w.done; w.tv.close() }()
 }
 
 // told has the answers to what was asked until now be of no account.
@@ -389,7 +396,8 @@ func (m *member) opensInApp() (opened bool, err error) {
 func (m *member) opensLink(tv appTV) bool {
 	g, about := m.g, device.About(m.kind)
 	if m.tv.screen == nil {
-		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, kind: m.kind, beam: g.finder.beam})
+		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, kind: m.kind, beam: g.finder.beam,
+			ours: func() bool { return m.oursInFront(tv) }, log: g.log})
 	}
 	m.tv.screen.load(handed{})
 	link, late := "", ""
@@ -512,7 +520,7 @@ func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 	}
 	a.on, a.silent = true, 0
 	off := device.PoweredOff(st.Power)
-	youtubes := slices.Contains(apps.Find("YouTube").IDs(m.kind), st.App)
+	youtubes := m.isYouTube(st.App)
 	a.front = a.front || youtubes
 	// (a screen saver may be in front of a video that's paused, and the TV's settings of one that plays)
 	behind := !off && a.front && !youtubes && !ours && st.App != "" && m.state == "playing"
@@ -536,6 +544,39 @@ func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 			m.oddly(appBehind)
 		}
 	}
+}
+
+func (m *member) isYouTube(app string) bool {
+	return slices.Contains(apps.Find("YouTube").IDs(m.kind), app)
+}
+
+// oursInFront asks the TV once whether our video is what's in front on it. It isn't for one that doesn't say so in time.
+func (m *member) oursInFront(tv appTV) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), sayWait)
+	defer cancel()
+	if m.app != nil { // one asks it at a time
+		m.app.end()
+		select {
+		case <-m.app.done:
+		case <-ctx.Done():
+			return false
+		}
+	}
+	if tv == nil {
+		return false
+	}
+	if st := tv.state(ctx); device.PoweredOff(st.Power) || !m.isYouTube(st.App) {
+		return false
+	}
+	if m.app == nil || !tv.tells() {
+		return true
+	}
+	p, err := tv.plays(ctx)
+	if err != nil { // then its app is one that doesn't say, for now
+		return true
+	}
+	ours, _ := m.finds(appSaid{plays: p, at: m.g.now()})
+	return ours
 }
 
 // finds is whether what its app plays is the broadcast's video, or an ad in it; else why it isn't.
@@ -781,6 +822,8 @@ func (m *member) jumpsInApp(to float64) {
 type ownApp struct {
 	name, kind string
 	beam       func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool
+	ours       func() bool // what's in front there is our video, as far as the TV says
+	log        func(level, line string)
 }
 
 func (a ownApp) tell(words ...string) bool {
@@ -796,8 +839,16 @@ func (a ownApp) stop() {
 	}
 }
 
+// stopOurs asks the TV first, as its stop is for whatever is in front.
+func (a ownApp) stopOurs() {
+	if a.ours() {
+		a.stop()
+	} else {
+		a.log("INFO", "broadcast: "+a.name+": what's on the TV isn't known to be ours: it's left alone")
+	}
+}
+
 func (a ownApp) load(handed) error               { return nil }
-func (a ownApp) stopOurs()                       { a.stop() }
 func (a ownApp) others() bool                    { return false }
 func (a ownApp) pause()                          { a.tell("pause") }
 func (a ownApp) play(time.Duration)              { a.tell("play") }
