@@ -452,7 +452,7 @@ func TestLibraryAddKeepsAnAPIKeyWhenTheSaveFails(t *testing.T) {
 	}
 }
 
-// One not even bash can read: it says why, both ways, and nothing is changed.
+// Reject malformed settings before a command can change anything.
 func TestOneNotEvenAShellReads(t *testing.T) {
 	l := newLibraries(t)
 	l.put("if then")
