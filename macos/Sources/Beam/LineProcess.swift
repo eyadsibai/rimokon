@@ -153,16 +153,6 @@ final class LineProcess {
     deinit { stop() }
 }
 
-/// Why a press failed, as its command or the TV's pipe says it. A dropped one is said in the same
-/// words everywhere; of a speaker's, nothing about a TV: there may be none.
-let lateReason = "not sent, the TV is taking too long"
-func pressFailed(_ why: String, speaker: String? = nil) -> String {
-    guard why.hasSuffix(lateReason) else { return why }
-    guard let speaker else { return localized("Not sent, the TV is taking too long", "لم يُرسَل، التلفاز يتأخر في الاستجابة") }
-    if speaker.isEmpty { return localized("The speaker didn't answer", "لم تستجب السماعة") }
-    return localized("\(speaker) didn't answer", "لم يستجب \(speaker)")
-}
-
 /// Why, in a pipe's "<tool> pipe: <command>: <why>" line (a command the TV refused, said on
 /// stderr as the pipe goes on); nil for any other line.
 func pipeRefusal(_ line: String) -> String? {

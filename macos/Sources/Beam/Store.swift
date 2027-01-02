@@ -74,6 +74,16 @@ func localized(_ english: String, _ arabic: String) -> String {
     Locale.current.language.languageCode?.identifier == "ar" ? arabic : english
 }
 
+/// Why a press failed, as its command or the TV's pipe says it. A dropped one is said in the same
+/// words everywhere; of a speaker's, nothing about a TV: there may be none.
+let lateReason = "not sent, the TV is taking too long"
+func pressFailed(_ why: String, speaker: String? = nil) -> String {
+    guard why.hasSuffix(lateReason) else { return why }
+    guard let speaker else { return localized("Not sent, the TV is taking too long", "لم يُرسَل، التلفاز يتأخر في الاستجابة") }
+    if speaker.isEmpty { return localized("The speaker didn't answer", "لم تستجب السماعة") }
+    return localized("\(speaker) didn't answer", "لم يستجب \(speaker)")
+}
+
 /// What `rimokon status --json` says, and the actions the panel and windows take.
 /// The same commands the Omarchy bar widget runs.
 @MainActor

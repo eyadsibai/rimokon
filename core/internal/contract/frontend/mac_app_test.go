@@ -198,10 +198,10 @@ func TestMacKnowsADroppedPress(t *testing.T) {
 		}
 		wants = append(wants, strings.ReplaceAll(fmt.Sprintf(`localized("%s", "%s")`, english, arabic), "%1", `\(speaker)`))
 	}
-	source := read(t, "macos", "Sources", "Beam", "LineProcess.swift")
+	source := read(t, "macos", "Sources", "Beam", "Store.swift")
 	for _, want := range wants {
 		if !strings.Contains(source, want) {
-			t.Errorf("LineProcess.swift has no %s", want)
+			t.Errorf("Store.swift has no %s", want)
 		}
 	}
 }
