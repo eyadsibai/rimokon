@@ -437,6 +437,7 @@ type settings struct {
 	buttonDelay    Seconds // how long a button on the pointer socket takes to be pressed
 	// how long an ask for the app on screen takes to be answered
 	foregroundDelay       Seconds
+	keyboardDelay         Seconds // and a subscription to whether its own keyboard is open
 	allowSoundShareClose  bool
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
@@ -834,7 +835,7 @@ func (s *Sim) clear() {
 	s.st.Shots, s.st.Fetches, s.st.Stalled = 0, 0, 0
 	clear(s.running)
 	s.running[s.st.App] = true
-	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay = 0, 0, 0
+	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay, s.more.keyboardDelay = 0, 0, 0, 0
 	s.more.leaveOnceSeen = [2]string{}
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
@@ -883,6 +884,8 @@ func checkPairing(v string) error {
 //     so what's sent over SSAP after it may land first;
 //   - "foreground_delay": secs: an ask for the app on screen is answered that long after it
 //     comes, with the app on screen then;
+//   - "keyboard_delay": secs: whether its own keyboard is open is first told that long after a program asks to
+//     hear of it. Nothing else waits for that;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
 //   - "mute_delay": secs, or {"on": secs, "off": secs}: setMute answers at once but takes effect
@@ -973,6 +976,8 @@ func (s *Sim) set(changes *py.Object) error {
 			err = seconds(v, &more.buttonDelay, "button_delay: seconds")
 		case "foreground_delay":
 			err = seconds(v, &more.foregroundDelay, "foreground_delay: seconds")
+		case "keyboard_delay":
+			err = seconds(v, &more.keyboardDelay, "keyboard_delay: seconds")
 		case "ignore_sound_share_close":
 			err = simkit.SetBool(k, v, &more.ignoreSoundShareClose)
 		case "allow_sound_share_close":

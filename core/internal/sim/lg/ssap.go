@@ -219,6 +219,10 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 				ws.SendJSON(failure(id, "404 no such service or method"))
 				return true
 			}
+			if late := s.more.keyboardDelay; uri == remoteKeyboard && late > 0 {
+				go s.subscribeLate(late, subscription{ws, id, uri})
+				return true
+			}
 			s.subs = append(s.subs, subscription{ws, id, uri})
 			ws.SendJSON(subscribed(id, now))
 		case "unsubscribe":
@@ -746,6 +750,19 @@ func (s *Sim) says(uri string) []any {
 
 func subscribed(id any, says []any) *py.Object {
 	return response(id, append([]any{"subscribed", true}, says...)...)
+}
+
+// subscribeLate takes a subscription after this long, if its client is still there.
+func (s *Sim) subscribeLate(late Seconds, sub subscription) {
+	if !s.wait(late) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, connected := s.sockets[sub.ws]; connected {
+		s.subs = append(s.subs, sub)
+		sub.ws.SendJSON(subscribed(sub.id, s.says(sub.uri)))
+	}
 }
 
 // notify tells uri's subscribers what it says now.

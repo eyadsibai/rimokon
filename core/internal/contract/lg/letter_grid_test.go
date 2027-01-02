@@ -210,13 +210,10 @@ func TestLetterGridPipe(t *testing.T) {
 // The phone's page starts a pipe for the first letters, which are there before the TV has said what is on
 // its screen. They go onto the letter grid all the same, and on a TV that says nothing of its keyboard too.
 func TestLetterGridPipeTypesAtOnce(t *testing.T) {
-	for name, unanswered := range map[string][]string{
-		"a TV that answers":          {},
-		"nothing about its keyboard": {"ssap://com.webos.service.ime/registerRemoteKeyboard"},
-	} {
+	for name, late := range map[string]int{"a TV that answers": 0, "nothing about its keyboard": 3600} {
 		t.Run(name, func(t *testing.T) {
 			h := newTV(t).inPlex(nil)
-			h.sim.Set(to{"unanswered": unanswered})
+			h.sim.Set(to{"keyboard_delay": late})
 			p := h.pipe("tv")
 			p.send("text star")
 			p.CloseInput()
@@ -228,10 +225,10 @@ func TestLetterGridPipeTypesAtOnce(t *testing.T) {
 	}
 }
 
-// With the TV's own keyboard open in the same app, they go there.
+// With the TV's own keyboard open in the same app, they go there. The TV may say that later than what the app is.
 func TestLetterGridPipeTypesAtOnceOnTheTVsKeyboard(t *testing.T) {
 	h := newTV(t).inPlex(nil)
-	h.sim.Set(to{"keyboard": true})
+	h.sim.Set(to{"keyboard": true, "keyboard_delay": 0.3})
 	p := h.pipe("tv")
 	p.send("text star")
 	p.CloseInput()
