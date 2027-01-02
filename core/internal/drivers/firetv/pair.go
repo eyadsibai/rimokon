@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -207,7 +208,7 @@ func (d *Driver) awaitDebugging(ctx context.Context, host string, out io.Writer)
 	}
 	said := false
 	for end := time.Now().Add(atTheTV(debuggingWait)); ; {
-		_, err := adb.Greet(ctx, addr, connectWait)
+		_, err := adb.Greet(ctx, addr, route.Wait(host, connectWait))
 		switch {
 		case ctx.Err() != nil:
 			return ctx.Err()

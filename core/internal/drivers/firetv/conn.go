@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -60,13 +61,14 @@ func (d *Driver) session(s *session, err error) (device.Session, error) {
 	return s, nil
 }
 
-// openAt connects to the Fire TV at host. With ask it has a TV that doesn't know this computer ask at its screen.
+// openAt connects to the Fire TV at host. With ask it has a TV that doesn't know this computer ask at its screen. One
+// that's away from home has longer than wait (route.Wait), and so for each of its answers.
 func (d *Driver) openAt(ctx context.Context, host string, wait time.Duration, ask *asking) (*session, error) {
 	addr, err := d.at(host)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := d.dial(ctx, addr, host, wait, ask)
+	conn, err := d.dial(ctx, addr, host, route.Wait(host, wait), ask)
 	if err != nil {
 		if ctx.Err() != nil {
 			return nil, context.Cause(ctx)
@@ -100,8 +102,8 @@ func (d *Driver) cant(err error, host string) error {
 	case errors.As(err, &mine):
 		return err
 	case errors.Is(err, adb.ErrOff):
-		return device.Wrap(device.ErrUnreachable, "ADB debugging is off on the Fire TV at "+host+" (or that isn't the Fire TV any more). "+
-			"Turn it on there: "+debuggingAt, err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(host, "ADB debugging is off on the Fire TV at "+host+
+			" (or that isn't the Fire TV any more). Turn it on there: "+debuggingAt), err)
 	case errors.Is(err, adb.ErrWireless):
 		return device.Wrap(device.ErrCantDo, "that is the port of the TV's wireless debugging, which Rimokon doesn't use. "+
 			"Turn on ADB debugging there ("+debuggingAt+"), and take api_port out of its settings", err)
@@ -114,7 +116,7 @@ func (d *Driver) cant(err error, host string) error {
 	case errors.Is(err, adb.ErrHungUp):
 		return device.Wrap(device.ErrRefused, "the Fire TV refused this computer", errors.Join(device.ErrPairDenied, err))
 	}
-	return device.Wrap(device.ErrUnreachable, "the Fire TV at "+host+" didn't answer", err)
+	return device.Wrap(device.ErrUnreachable, route.Lost(host, "the Fire TV at "+host+" didn't answer"), err)
 }
 
 // ---------- commands ----------
@@ -140,7 +142,7 @@ func (s *session) ask(ctx context.Context, line string, wait time.Duration) (adb
 
 // run runs a line. What was sent is never in an error.
 func (s *session) run(ctx context.Context, line string, wait time.Duration, how func(context.Context, string) (adb.Reply, error)) (adb.Reply, error) {
-	limited, cancel := context.WithTimeoutCause(ctx, wait, errSlow)
+	limited, cancel := context.WithTimeoutCause(ctx, route.Wait(s.host, wait), errSlow)
 	defer cancel()
 	r, err := how(limited, line)
 	return r, s.why(ctx, err)
@@ -202,7 +204,7 @@ func (t shellTV) Private(ctx context.Context, line string) (out, errs string, er
 }
 
 func (t shellTV) Bytes(ctx context.Context, line string) ([]byte, error) {
-	limited, cancel := context.WithTimeoutCause(ctx, pictureWait, errSlow)
+	limited, cancel := context.WithTimeoutCause(ctx, route.Wait(t.s.host, pictureWait), errSlow)
 	defer cancel()
 	b, err := t.s.conn.Exec(limited, line, image.MaxFile)
 	return b, t.s.why(ctx, err)
