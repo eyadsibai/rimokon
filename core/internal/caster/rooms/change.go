@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Preview is what a cast to these speakers would change. Nothing is changed for it.
@@ -59,6 +60,9 @@ func (h *House) preview(ctx context.Context, s *seen, now groups) (*Preview, err
 		}
 	}
 	p.Stops = append(p.Stops, s.called(stops)...)
+	if p.Groups {
+		p.groups = key(s.named, now, nil)
+	}
 	if p.Groups || len(stops) > 0 {
 		p.Key = key(s.named, now, stops)
 	}
@@ -87,7 +91,7 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 			return nil, ctx.Err()
 		}
 		if back.Err != nil { // the new one comes first
-			h.log("WARN", "the groups of "+Names(h.Names())+" can't be put back any more: "+back.Err.Error())
+			h.log("WARN", "the groups of "+textfmt.And(h.Names())+" can't be put back any more: "+back.Err.Error())
 			if err := h.keep(nil); err != nil {
 				return nil, err
 			}
@@ -105,7 +109,7 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 	}
 	leader, steps := s.groups.together(s.named)
 	if !stands && len(steps) > 0 {
-		rec = &record{Before: s.groups, Leader: leader, Key: p.Key}
+		rec = &record{Before: s.groups, Leader: leader, Key: p.groups}
 		for _, id := range s.named {
 			rec.Rooms = append(rec.Rooms, Room{ID: id, Speaker: s.configs[id]})
 		}
@@ -119,7 +123,7 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 			return nil, err
 		}
 	}
-	g := &Group{Key: p.Key, h: h, named: s.named, names: p.Rooms, seen: s, lead: leader}
+	g := &Group{Key: p.groups, h: h, named: s.named, names: p.Rooms, seen: s, lead: leader}
 	if stands {
 		g.Key = rec.Key
 	}

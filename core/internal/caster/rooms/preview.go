@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Preview is what a cast changes in the speakers, for somebody to say yes to first.
@@ -18,6 +20,8 @@ type Preview struct {
 
 	Leads     string   `json:"-"` // the address of the speaker that is to lead them
 	Addresses []string `json:"-"` // those of all that were named
+
+	groups string // the Key when nothing plays there: what a yes to this is worth the next time
 }
 
 // Leaving is rooms that leave others, which go on without them.
@@ -38,7 +42,7 @@ func (p *Preview) Lines() (lines []string) {
 		return nil
 	}
 	if p.Groups && len(p.Rooms) > 1 {
-		lines = append(lines, Names(p.Rooms)+" play together until this is over.")
+		lines = append(lines, textfmt.And(p.Rooms)+" play together until this is over.")
 	}
 	for _, l := range p.Leaves {
 		leave, go_, them := " leaves ", ", which goes on without ", "it."
@@ -48,24 +52,16 @@ func (p *Preview) Lines() (lines []string) {
 		if len(l.From) > 1 {
 			go_ = ", which go on without "
 		}
-		lines = append(lines, Names(l.Rooms)+leave+Names(l.From)+go_+them)
+		lines = append(lines, textfmt.And(l.Rooms)+leave+textfmt.And(l.From)+go_+them)
 	}
 	switch len(p.Stops) {
 	case 0:
 	case 1:
 		lines = append(lines, "Something else plays in "+p.Stops[0]+" now, and that stops.")
 	default:
-		lines = append(lines, "Something else plays in "+Names(p.Stops)+" now, and that stops there.")
+		lines = append(lines, "Something else plays in "+textfmt.And(p.Stops)+" now, and that stops there.")
 	}
 	return lines
-}
-
-// Names are these, as in "den, kitchen and bath".
-func Names(names []string) string {
-	if last := len(names) - 1; last > 0 {
-		return strings.Join(names[:last], ", ") + " and " + names[last]
-	}
-	return strings.Join(names, "")
 }
 
 // Asks is a cast that nobody has said yes to yet.
@@ -103,9 +99,9 @@ func (b stays) words(called func([]string) []string) (words []string) {
 		switch names := called(ids); len(names) {
 		case 0:
 		case 1:
-			words = append(words, Names(names)+one)
+			words = append(words, textfmt.And(names)+one)
 		default:
-			words = append(words, Names(names)+more)
+			words = append(words, textfmt.And(names)+more)
 		}
 	}
 	say(b.alone, " plays on its own now, as the group that it was in has changed.",

@@ -234,30 +234,39 @@ func open(ctx context.Context, named []device.SpeakerConfig) ([]device.SpeakerCo
 	return configs, speakers, errs
 }
 
-// system is what the first of them that answers says.
+// lateBy is how much later than another the speakers that were named before it may answer.
+const lateBy = time.Second
+
+// system is what the first of them that there is says. They're all asked at once, and one that's off doesn't hold up the
+// others: but in a home with two systems it's the same one each time.
 func system(ctx context.Context, speakers []device.Speaker) (device.SpeakerSystem, error) {
-	type answer struct {
-		system device.SpeakerSystem
-		err    error
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	answers := make(chan answer, len(speakers))
-	for _, sp := range speakers {
+	systems, errs := make([]device.SpeakerSystem, len(speakers)), make([]error, len(speakers))
+	answers := make(chan int, len(speakers))
+	for i, sp := range speakers {
 		go func() {
-			system, err := sp.(device.SpeakerCaster).System(ctx, speakers)
-			answers <- answer{system, err}
+			systems[i], errs[i] = sp.(device.SpeakerCaster).System(ctx, speakers)
+			answers <- i
 		}()
 	}
-	var first error
-	for range speakers {
-		a := <-answers
-		if a.err == nil {
-			return a.system, nil
+	answered, first := make([]bool, len(speakers)), len(speakers)
+	var late <-chan time.Time
+	for slices.Contains(answered[:first], false) {
+		select {
+		case i := <-answers:
+			if answered[i] = true; errs[i] == nil && i < first {
+				first = i
+				late = cmp.Or(late, time.After(lateBy))
+			}
+		case <-late:
+			return systems[first], nil
 		}
-		first = cmp.Or(first, a.err)
 	}
-	return device.SpeakerSystem{}, first
+	if first == len(speakers) {
+		return device.SpeakerSystem{}, cmp.Or(errs...)
+	}
+	return systems[first], nil
 }
 
 func (h *House) look(ctx context.Context, w Wish) (*seen, error) {

@@ -115,7 +115,7 @@ type record struct {
 	Leader string   `json:"leader"` // the one that leads them
 	Moved  []string `json:"moved"`  // the rooms whose group was changed, and isn't back yet
 	Joined []string `json:"joined"` // those of them that were put with the leader, and were seen there
-	Key    string   `json:"key"`    // what somebody has said yes to (Preview)
+	Key    string   `json:"key"`    // what somebody has said yes to (Group)
 	Doing  string   `json:"doing"`  // the one that's being changed: it may be on its own for now
 }
 

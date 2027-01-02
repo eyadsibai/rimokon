@@ -272,7 +272,7 @@ func TestNothingChangesWithoutAYes(t *testing.T) {
 		if got := strings.Join(p.Lines(), "|"); got != tc.lines || (p.Key == "") != (tc.lines == "") {
 			t.Errorf("%s: %q with the key %q, want %q", tc.name, got, p.Key, tc.lines)
 		}
-		tc.want.Key, tc.want.Leads, tc.want.Addresses = p.Key, p.Leads, p.Addresses
+		tc.want.Key, tc.want.Leads, tc.want.Addresses, tc.want.groups = p.Key, p.Leads, p.Addresses, p.groups
 		for _, list := range []*[]string{&tc.want.Stops, &tc.want.Without} {
 			*list = append([]string{}, *list...)
 		}
@@ -299,9 +299,12 @@ func TestNothingChangesWithoutAYes(t *testing.T) {
 			}
 		}
 		w.Yes = p.Key
-		_, stay, err := h.take(w)
+		g, stay, err := h.take(w)
 		if err != nil {
-			t.Errorf("%s, with a yes to just that: %v", tc.name, err)
+			t.Fatalf("%s, with a yes to just that: %v", tc.name, err)
+		}
+		if again := len(tc.want.Stops) == 0; (g.Key == p.Key) != again { // what stops has to be asked each time
+			t.Errorf("%s: the yes is %q the next time, and was %q", tc.name, g.Key, p.Key)
 		}
 		h.leaves(stay)
 		for name := range h.sims {
@@ -363,6 +366,26 @@ func TestSpeakersThatCantPlayAlong(t *testing.T) {
 	if p, err := h.house.Preview(t.Context(), h.wish("kitchen", "kitchen")); err != nil || len(p.Rooms) != 1 || p.Key != "" {
 		t.Errorf("one room that was named twice: %+v, %v", p, err)
 	}
+}
+
+// In a home with two systems, a cast on all the speakers goes to the same one each time: that of the first speaker that's there.
+func TestAllTheSpeakersOfTwoSystems(t *testing.T) {
+	h := newHome(t, "den", "kitchen")
+	newHouseOf(h, "garage")
+	w := h.wish("garage", "den", "kitchen")
+	w.All = true
+	all := func(rooms, without string) {
+		t.Helper()
+		p, err := h.house.Preview(t.Context(), w)
+		if err != nil || strings.Join(p.Rooms, " ") != rooms || strings.Join(p.Without, " ") != without {
+			t.Fatalf("%+v, %v, want %s", p, err, rooms)
+		}
+	}
+	for range 10 {
+		all("garage", "den kitchen")
+	}
+	h.set("garage", "silent", []any{"*"})
+	all("den kitchen", "garage")
 }
 
 // A room that doesn't join leaves the others as they were, and so does one that says yes and doesn't do it.

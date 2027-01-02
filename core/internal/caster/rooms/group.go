@@ -12,7 +12,7 @@ import (
 
 // Group is the rooms that a cast plays in. What the one that leads them is told counts for all.
 type Group struct {
-	Key string // what somebody has said yes to for it (Preview)
+	Key string // what somebody has said yes to for it: how the groups change, and not that something stops there
 
 	h     *House
 	named []string
