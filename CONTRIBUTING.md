@@ -84,7 +84,7 @@ Keep the upstream license, grammar and Go source unchanged.
 
 | Path | What it is |
 |---|---|
-| `core/cmd/rimokon` | The entry point; runs the public command or a compatibility alias according to its invocation name |
+| `core/cmd/rimokon` | The program's entry point |
 | `core/internal/cli` | The Go `rimokon`: its options, which device a command goes to, the commands it has so far, and each ported kind's wording (`voice.go`) |
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |

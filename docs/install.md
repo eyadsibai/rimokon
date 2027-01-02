@@ -271,7 +271,7 @@ Every command completes its subcommands, remote keys, and your TV, speaker and s
 
 Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. From v0.14.0 on there's one command, `rimokon`, and only the new names work. It's the same program, and no TV needs pairing again.
 
-1. **Before you update, stop what runs in the background.** Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
+1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
    - **Homebrew, with `beam-tv`:** leave out the two `--cask` lines if you don't have the menu-bar app.
@@ -321,6 +321,8 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 - **The TV menu in Omarchy:** run `rimokon menu install` again. The old one runs `beam`, which is gone.
 - **The Mac app at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
 - **The Claude Code plugin:** run `/plugin uninstall beam@beam-tv`, then [add it again](using-beam.md#from-an-ai-agent).
+- **Another AI agent:** a skill that you copied with v0.12 or older teaches it commands that are gone. Remove the folder `beam` from the agent's skills folder, then run `rimokon agents install`.
+- **An AI app that you connected through MCP:** if its settings start `beam`, [put `rimokon` there](using-beam.md#any-mcp-app-rimokon-mcp).
 - **The browser extension:** an extension that you loaded from a checkout of v0.12 or older has to be [loaded again](../extension/README.md#install-firefox-chrome-edge-brave) from the new one. It stays paired.
 
 Two old names stay on purpose, so that nothing has to be set up again: a Samsung TV's list of allowed devices still says "Beam", and the Mac app keeps its identifier, `tv.beam.Beam`.
