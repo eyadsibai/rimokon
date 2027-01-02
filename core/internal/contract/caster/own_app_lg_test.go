@@ -217,7 +217,7 @@ func TestBroadcastInAnLGsOwnApp(t *testing.T) {
 	}
 }
 
-// A broadcast that only such a TV plays ends by itself once the TV is off.
+// A broadcast that only such a TV plays ends by itself once the TV says that it's off.
 func TestBroadcastEndsWhenItsOnlyLGIsTurnedOff(t *testing.T) {
 	f := bareFixture(t)
 	f.runsItself()
@@ -227,7 +227,7 @@ func TestBroadcastEndsWhenItsOnlyLGIsTurnedOff(t *testing.T) {
 	t.Cleanup(f.end)
 	f.ok("play", "--all", youtubeLink)
 	f.says("den", inItsApp)
-	den.Set(object{"power": "off"})
+	den.Set(object{"power": "Active Standby"})
 	f.Until("the broadcast to end", func() bool { return f.status()["state"] == "stopped" })
 	f.says("den", wentOff)
 }

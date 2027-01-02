@@ -68,6 +68,7 @@ func TestPage_ALinkOnAllTVs(t *testing.T) {
 	wanted(t, inNode(t, `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener(what, done) { this[what] = done; } }
 const all = {}, $ = (id) => all[id] ??= new E();
+let lastStart = 0;
 const demo = false, inTurn = () => {}, search = () => {}, out = [], asked = [], said = [], toast = (m) => said.push(m);
 let state = null, answer = { ok: true };
 const act = async (action, body) => { asked.push([action, body]); return answer; };
@@ -126,7 +127,7 @@ func TestPage_TheCastsButtonsArePressed(t *testing.T) {
 let press = null, state = {};
 const document = { addEventListener: (what, done) => { if (what === "click") press = done; } };
 const asked = [], act = (action, body) => asked.push([action, body.cmd]);
-`+pageSection(t, text, `document.addEventListener("click"`, `$("demo-sample")`)+`
+`+pageSection(t, text, "document.addEventListener(\"click\", (e) => {\n  const b", `$("demo-sample")`)+`
 for (const cast of `+string(buttons)+`) press({ target: { closest: () => ({ dataset: { cast } }) } });
 console.log(JSON.stringify(asked));
 `)
@@ -189,7 +190,7 @@ func TestTheListOfTVsSaysWhatEachTakes(t *testing.T) {
 		return map[string]Kind{"lg": {Cast: true, YouTube: true}, "roku": {YouTube: true}}[kind]
 	}
 	b.run1 = func(args []string, _ time.Duration, _ string) (bool, string) {
-		return strings.Join(args, " ") == "tvs --json", `[{"name": "living", "kind": "lg", "host": "127.0.0.20", "current": true},
+		return strings.Join(args[1:], " ") == "tvs --json", `[{"name": "living", "kind": "lg", "host": "127.0.0.20", "current": true},
 			{"name": "den", "kind": "roku", "host": "127.0.0.21"}, {"name": "away", "kind": "roku", "host": "127.0.0.22", "remote": "1"},
 			{"name": "cable", "kind": "cec", "host": ""}]`
 	}

@@ -667,7 +667,7 @@ Each TV is reached its own way: LG, Samsung, Android TV and other DLNA TVs over 
 
 A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. If a Google Cast device doesn't play the video in 4K, it gets it again in 1080p, and the others keep theirs.
 
-**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. An LG's YouTube may [ask who's watching](#youtube-playback-on-lg) first. `rimokon cast status`, the Cast window and every phone page then say that it waits for an account. If nobody chooses one within a minute and a half, the video is cast to that TV instead. Pause, resume and stop reach all of them. The rest depends on the TV:
+**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. Pause, resume and stop reach all of them. The rest depends on the TV:
 
 | TV | Where the video starts | Jumps and re-sync | What Rimokon can tell |
 |---|---|---|---|
@@ -677,6 +677,8 @@ A file the TVs can play directly goes to each of them as it is. When conversion 
 | Samsung | At the beginning | No | Whether the TV is on |
 
 When some TVs can't follow a jump or a re-sync, the others do. The command then names those that stayed as they were, and ends with exit code 1.
+
+An LG's YouTube may [ask who's watching](#youtube-playback-on-lg) first. `rimokon cast status`, the Cast window and every phone page then say that it waits for an account. If nobody chooses one within a minute and a half, the video is cast to that TV instead.
 
 A TV that's turned off, or that leaves its YouTube app for half a minute, is out of the broadcast. `rimokon cast status` says why, and the others play on. Once no TV plays the video any more, the broadcast ends by itself. When Rimokon can't tell that the video has ended on a TV, that TV's line says so. Its part is over when the others are done, or 10 minutes after the video's length has passed. An LG may show a notice when Rimokon connects to its YouTube app.
 

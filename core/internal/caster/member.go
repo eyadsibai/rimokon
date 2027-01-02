@@ -453,7 +453,7 @@ func (m *member) inHD(taken bool) (goes bool, err error) {
 	g := m.g
 	m.do(func() {
 		v := g.formats[m.way()].video
-		if goes = m.cast() && m.on.mode != "app" && !m.device.hd && v.uhd; goes {
+		if goes = v != nil && m.cast() && m.on.mode != "app" && !m.device.hd && v.uhd; goes {
 			m.device.hd, m.part.following, m.state, m.message = true, false, "connecting", intoHD
 		}
 	})

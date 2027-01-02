@@ -351,7 +351,7 @@ func (m *member) opensInApp() (opened bool, err error) {
 	}()
 	woken := m.wakesForApp(tv)
 	if woken != notWoken {
-		m.note("Opening YouTube…")
+		m.do(func() { m.message, m.on.waits = "Opening YouTube…", "" })
 		if err := m.hold(); err != nil {
 			return false, err
 		}
@@ -439,7 +439,6 @@ func (m *member) wakesForApp(tv appTV) woke {
 		return notWoken
 	}
 	m.heldUp(youtube.Waking)
-	defer m.do(func() { m.on.waits = "" })
 	if f.beam(g.ctx, m.name, "", appWakeWait, "tv", "on") {
 		ctx, cancel := context.WithTimeout(g.ctx, cmp.Or(f.wakeWait, time.Minute))
 		defer cancel()
@@ -501,6 +500,10 @@ func (m *member) hears(s appSaid) {
 func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 	a := m.app
 	if !st.Reachable {
+		if a.off > 0 { // it said so on its way there
+			m.leftApp(appOff)
+			return
+		}
 		a.soon.Store(a.on)
 		if a.silent++; a.on && a.silent >= appLost {
 			m.fail(errors.New("Lost the TV"), "lost")
