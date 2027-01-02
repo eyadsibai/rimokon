@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -226,4 +227,19 @@ quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]
 		t.Errorf("from 40 with a limit of 50: %v, want down then back to 40 only", presses)
 	}
 	r.WantMatch(1, "^$", "(?s).*volume limit is 50 right now.*")
+}
+
+// As TestVolumePolicyAndroidPipeStoppedInAPress: an audio system's volume isn't left a step lower either.
+func TestVolumePolicyCECPipeStoppedInAPress(t *testing.T) {
+	h := newTV(t, "auto")
+	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+	p := h.With(audio20, "CEC_STUB_TAKES=250").Start("pipe")
+	h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) || p.Ended() })
+	p.Write("key VOLUMEUP\n")
+	h.Until("the step down", func() bool { return slices.Contains(h.sent(), "voldown") || p.Ended() })
+	p.Signal(syscall.SIGTERM)
+	p.Wait()
+	if sent := slices.DeleteFunc(h.sent(), func(l string) bool { return !strings.HasPrefix(l, "vol") }); !slices.Equal(sent, []string{"voldown", "volup"}) {
+		t.Errorf("the audio system was sent %q", sent)
+	}
 }

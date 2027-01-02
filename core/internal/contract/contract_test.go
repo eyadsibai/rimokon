@@ -1616,6 +1616,8 @@ func TestTOMLSealRejectsUnresolvedDeviceNames(t *testing.T) {
 		"[environment]\nLGTV_HOST='outside.invalid'":                           false,
 		"[environment]\nRIMOKON_LG_HOST='outside.invalid'":                     false,
 		"[environment]\nRIMOKON_LG_HOST='127.0.0.1'":                           true,
+		"[discovery]\ndisabled = true":                                         true,
+		"[discovery]\ndisabled = false":                                        false,
 	} {
 		if err := sourced(t, "config.toml", text); (err == nil) != safe {
 			t.Errorf("%s: %v", text, err)

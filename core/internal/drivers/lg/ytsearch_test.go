@@ -175,6 +175,7 @@ func TestYTSeconds(t *testing.T) {
 }
 
 func TestAwaitOnWithoutAMAC(t *testing.T) {
+	serveDIAL(t, &fakeDIAL{errors: 1000}) // the TV's own port may be somebody else's on this computer
 	t.Setenv("LGTV_HOST", "127.0.0.1")
 	d := &Driver{conf: tvConf{name: "den", host: "127.0.0.1"}, port: "1"} // nothing listens on port 1
 	var said []string

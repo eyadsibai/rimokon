@@ -5,6 +5,7 @@ package androidtv
 import (
 	"os"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -326,4 +327,20 @@ func TestAndroidMeasuresBeforeTheFirstUp(t *testing.T) {
 		t.Errorf("one up exceeded the limit of 50: at %d", got)
 	}
 	r.WantMatch(1, "^$", "(?s).*volume limit is 50 right now.*")
+}
+
+// A remote window that closes stops its pipe with a signal. In the middle of a press within a limit the volume has been
+// turned down to see how far a press goes: it's turned up again first.
+func TestVolumePolicyAndroidPipeStoppedInAPress(t *testing.T) {
+	h := androidLimit(t)
+	h.sim.Set(to{"volume": 30, "volume_step": 3, "volume_delay": 0.5})
+	p := h.started()
+	p.send("key VOLUMEUP")
+	h.Until("the step down", func() bool { return len(h.keys()) > 0 || p.Ended() })
+	p.Signal(syscall.SIGTERM)
+	p.Wait()
+	h.wantKeys("VOLUME_DOWN", "VOLUME_UP")
+	if got := *h.state().Volume; got != 30 {
+		t.Errorf("the TV is left at %d, want 30", got)
+	}
 }

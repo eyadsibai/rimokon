@@ -324,6 +324,7 @@ func TestAYoutubeLinkWithNoVideoSaysSoAndRunsNothing(t *testing.T) {
 			{"https://www.youtube.com/playlist?list=PLs3cret", "playlist"},
 			{"https://www.youtube.com/embed/videoseries?list=PLx", "playlist"},
 			{"https://www.youtube.com/@s3cret?dev=abcdefghijk", "channel"},
+			{"https://www.youtube.com/embed/live_stream?channel=s3cret", "channel"},
 		} {
 			j := w.api("link", object{"url": tc.url})
 			equals(t, j["ok"], false)

@@ -442,6 +442,7 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 - A TV that changes between Wi-Fi and a cable often gets another address too. Setup still recognises it, by the Wi-Fi's MAC address it gives, and asks whether it's yours. From then on Rimokon follows it from the one to the other.
 - Two limits: this computer can't tell your TV from a device that took its MAC address too, or from one behind the same Wi-Fi extender, unless that says it's another TV. Such a device gets the token.
 - When a MAC address isn't known (none saved, or the TV is behind a router), the saved address is used as it is. A TV saved without one is known by the MAC address at which it first takes the token.
+- The packet that wakes the TV goes to each of these MAC addresses, as a TV on a cable doesn't wake by its Wi-Fi's.
 - Rimokon keeps these MAC addresses beside the token, in a file that only you can read. They aren't logged.
 
 **Android TV:** the TV is known by the key of its certificate. Rimokon saves that key's fingerprint when it pairs with the TV, or at the first command that reaches the TV at its saved address. If nothing takes the connection there, or a TV with another MAC address does, Rimokon sends one search for Android TVs to the local network, for at most 2 seconds. It uses and saves a new address only when the TV there proves that it has the same key. Another TV gets neither this computer's certificate nor a command. One limit: at the saved address, a TV with another key is still used when the MAC address in its certificate is the saved one, or when there's none to compare, as an update may have given your TV a new key.
@@ -835,7 +836,7 @@ rimokon schedule remove ID
 
 Use exact saved device names. `-t '=living' vol 20` sets the TV's own volume. Use `-s '=kitchen'` for the named speaker, including one linked to a TV. The default TV, prefixes and temporary address overrides are never used. Devices need a saved address, and HDMI-CEC needs an explicit adapter. A scheduled scene uses the explicit target on each line or the target given when adding the schedule. A scene without a root target needs explicit targets in all its actions. Rimokon pins each receiver's name, kind and identity, and the contents of all scenes it runs, including nested scenes. A TV or speaker with the same known MAC can move to a new address. If either MAC is unknown, the address must agree. The schedule remembers a MAC learned later at the original address. HDMI-CEC must keep its adapter and logical target. The worker checks these identities and scene contents each minute and again before an occurrence. If the receiver or scene changes, the schedule needs review. If the settings file or a scene is missing, the result is `unavailable`. The schedule stays on. Restore the file for the next occurrence. The missed action will not run late. An unsupported saved record is also marked needs review; other schedules keep running. Remove it by ID and add it again after checking the receiver or scene.
 
-The permitted unattended actions are `on`, `off`, `mute`, `unmute`, absolute `vol N` (0–100), TV media `play`, `pause`, `stop`, `wait-tv [seconds]` (up to 60 seconds), `app NAME` for apps in Rimokon's catalog on LG, Samsung or Android TV, and [`message TEXT`](#scheduled-messages). Actions must be supported by the selected device. For speakers use volume or mute. Scenes may contain these commands and nested named scenes. Their explicit `wait-tv` steps must total no more than two minutes. Typed text, links, casting, app parameters and shell commands cannot be scheduled. Pair the TV before scheduling it.
+The permitted unattended actions are `on`, `off`, `mute`, `unmute`, absolute `vol N` (0–100), TV media `play`, `pause`, `stop`, `wait-tv [seconds]` (up to 60 seconds), `app NAME` for apps in Rimokon's catalog on LG, Samsung or Android TV, and [`message TEXT`](#scheduled-messages). Actions must be supported by the selected device. For speakers use volume or mute. Scenes may contain these commands and nested named scenes. Their explicit `wait-tv` steps must total no more than two minutes. Typed text, links, casting, app parameters and shell commands cannot be scheduled. Pair the TV before scheduling it. `on` sends a TV that's off a wake packet if it needs one, as `rimokon on` does, and no other action turns a TV on. If you [turned discovery off](configuration.md#discovery-debugging-and-proxies), no wake packet is sent, and the last result is `TV not woken: discovery is off`.
 
 The schedules are kept privately in `$XDG_STATE_HOME/rimokon/schedule` (normally `~/.local/state/rimokon/schedule`). While a schedule is on, Rimokon is started once a minute: on Linux by the `rimokon-schedule.timer` systemd user timer, on a Mac by the launch agent `io.github.eyadsibai.rimokon.schedule` in `~/Library/LaunchAgents`. Each store is bound to its settings and state folders while any schedule is enabled. Adding a schedule refreshes the worker's executable and PATH in that same profile. To switch profiles, review and disable or remove all the store's schedules first. If the worker unit or launch agent is missing while schedules are enabled, review and disable those schedules before creating a new worker.
 
@@ -1112,7 +1113,7 @@ It works on LG TVs: their YouTube app takes a search link when it's launched. If
 
 ### Media keys
 
-On Linux, while something plays on the TV (an app like YouTube or Netflix is open) or is being cast, it shows up as a media player named after your TV: play/pause, next and previous on the keyboard, and your desktop's player widget (Omarchy's media widget, for one), control it. When nothing plays on the TV it disappears, so the keys go back to the laptop.
+On Linux, while something plays on the TV (an app like YouTube or Netflix is open) or is being cast, it shows up as a media player named after your TV: play/pause, next and previous on the keyboard, and your desktop's player widget (Omarchy's media widget, for one), control it. When nothing plays on the TV it disappears, so the keys go back to the laptop. Rimokon asks a TV that's on every 30 seconds, and one that's off every two minutes at least, so the player can come or go that much later than the app on the TV. After a key it asks at once. While the bar or a remote is open it goes by what they learn, and while you cast it doesn't ask.
 
 This is `rimokon mpris`. On Omarchy, the bar widget runs it for you; turn it off with the widget's *Media keys control the TV* setting. Without Omarchy, run it as a user service.
 
@@ -1226,7 +1227,9 @@ one option. Rimokon opens no MQTT listener.
 The bridge prints the names it shares when it connects. If it cannot
 connect it reports each change in the reason while it retries. A refused
 command names the device and control. Logs omit the login and command
-value.
+value. `TV not woken: discovery is off` means that you
+[turned discovery off](configuration.md#discovery-debugging-and-proxies), which
+holds back wake packets too.
 
 **What gets shared.** Discovery includes names and the allowed options.
 Rimokon sends observed state on changes, checking about every 30 seconds
@@ -1245,7 +1248,8 @@ the TV has a saved wake address. A network fault can look the same as
 sleep. Switch it on to request a wake. Rimokon waits for an actual reading
 before showing **On**. Its other missing readings stay unavailable.
 Without a saved wake address, or on a remote route, silence leaves the
-power switch unavailable too. Polling never sends a wake packet.
+power switch unavailable too. Only this switch and `on` in a scene send a
+wake packet: polling never does, nor does any other control.
 
 Apps are an exact list. Omit `apps` for read-only app status. When a
 different app is open, the selector shows an unknown current app and still

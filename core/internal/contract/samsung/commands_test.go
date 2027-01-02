@@ -186,7 +186,7 @@ func TestPower_OnHeldBackByNoDiscovery(t *testing.T) {
 	// every run has) keeps a packet for a made-up MAC from going out
 	h := newTV(t)
 	h.tv("::1")
-	h.Beam("on").Want(1, "", "beam: not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
+	h.Beam("on").Want(1, "", "beam: not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too\n")
 }
 
 func TestSound_Volume(t *testing.T) {

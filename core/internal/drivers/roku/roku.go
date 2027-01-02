@@ -407,7 +407,7 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if mac == "" {
 		return "", device.Errorf(device.ErrCantDo, "the Roku didn't answer and no MAC is saved; run rimokon setup while it is on")
 	}
-	if err := wol.Send(mac, s.host); err != nil {
+	if err := wol.Send(ctx, mac, s.host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, "couldn't send the Roku wake packet", err)
 	}
 	return "sent a wake packet to the Roku", nil

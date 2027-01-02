@@ -275,10 +275,11 @@ func (r rules) sealedFiles(home string) error {
 		return r.safeMalformedTOML(data)
 	}
 	for _, key := range settings.Keys() {
-		if slices.Contains(sealedNameList, key) {
+		value := settings.Value(key)
+		off := key == "BEAM_NO_DISCOVERY" && value == "1" // it takes the searches away, and can't bring them back
+		if slices.Contains(sealedNameList, key) && !off {
 			return fmt.Errorf("%q changes what is checked here: use With", key)
 		}
-		value := settings.Value(key)
 		if err := r.onlyLoopback(value); err != nil {
 			return fmt.Errorf("%s: %w", key, err)
 		}

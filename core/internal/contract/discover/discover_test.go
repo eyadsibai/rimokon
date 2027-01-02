@@ -32,7 +32,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"neighbour": neighbour, "stopped": stopped, "ask": ask, "alone": alone, "claims": claims, "wake-listener": wakeListener})
+	contract.Main(m, contract.Programs{"neighbour": neighbour, "stopped": stopped, "ask": ask, "alone": alone, "claims": claims, "wake-listener": wakeListener,
+		"hears-wakes": hearsWakes, "home-assistant": homeAssistant})
 }
 
 const (

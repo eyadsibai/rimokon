@@ -200,6 +200,7 @@ enum PastedLink: Equatable {
     private static let ytHost = #"^\s*https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)(:[0-9]+)?([/?#]|\s*$)"#
     private static let cutRe = try! NSRegularExpression(pattern: ytKey + "([A-Za-z0-9_-]+)")
     private static let idRe = try! NSRegularExpression(pattern: ytKey + #"([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])"#)
+    private static let notVideos = ["videoseries", "live_stream"]
 
     static func kind(_ text: String) -> PastedLink {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -212,12 +213,12 @@ enum PastedLink: Equatable {
         t.range(of: pattern, options: caseless ? [.regularExpression, .caseInsensitive] : .regularExpression) != nil
     }
 
-    /// The video id in a YouTube link, or nil. Ids are ASCII; /embed/videoseries is a playlist.
+    /// The video id in a YouTube link, or nil. Ids are ASCII; /embed/videoseries is a playlist, /embed/live_stream a channel.
     static func videoID(_ t: String) -> String? {
         let ns = t as NSString
         for m in idRe.matches(in: t, range: NSRange(location: 0, length: ns.length)) {
             let id = ns.substring(with: m.range(at: 1))
-            if id != "videoseries" { return id }
+            if !notVideos.contains(id) { return id }
         }
         return nil
     }
@@ -227,10 +228,10 @@ enum PastedLink: Equatable {
     static func noVideoReason(_ t: String) -> String {
         if !has(t, ytHost) { return "other" }
         if has(t, #"[?&]list="#, caseless: false) { return "playlist" }
-        if has(t, #"youtube\.com/(@|channel/|c/|user/)"#) { return "channel" }
+        if has(t, #"youtube\.com/(@|channel/|c/|user/)|[?&]channel="#) { return "channel" }
         let ns = t as NSString
         for m in cutRe.matches(in: t, range: NSRange(location: 0, length: ns.length))
-        where ns.substring(with: m.range(at: 1)) != "videoseries" {
+        where !notVideos.contains(ns.substring(with: m.range(at: 1))) {
             return "cut"
         }
         return "page"

@@ -34,7 +34,7 @@ func TestDemoNeverWakesEvenLoopback(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "0")
 	for _, skip := range []string{"", "1"} {
 		t.Setenv("BEAM_TEST_NO_WOL", skip)
-		if err := Send("aa:bb:cc:dd:ee:ff", "127.0.0.1"); !errors.Is(err, demomode.ErrOutside) {
+		if err := Send(t.Context(), "aa:bb:cc:dd:ee:ff", "127.0.0.1"); !errors.Is(err, demomode.ErrOutside) {
 			t.Errorf("wake not refused by demo policy: %v", err)
 		}
 	}
