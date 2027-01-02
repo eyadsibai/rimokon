@@ -147,3 +147,18 @@ func TestMessageAnotherTVExplainsBeforeOfferingOver(t *testing.T) {
 		}
 	}
 }
+
+func TestMessageWhileSpeakersPlay(t *testing.T) {
+	k := newTable(t)
+	k.plays(cast(on(k.settings["tv1"].host)), k.film("film.mp4"))
+	k.tv.speakers = &speakers{named: []speaker{{name: "kitchen"}}}
+	s := Service{player: k.queuePlayer}
+	for _, over := range []bool{false, true} {
+		o := py.NewObject().Set("name", "tv1").Set("host", k.settings["tv1"].host).Set("cast", true).Set("over", over).
+			Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
+		err := s.do(messageCheck, nil, o)
+		if err == nil || err.Error() != "message: a cast plays on the speakers; a message can't be shown until it has ended" {
+			t.Errorf("over=%v: %v", over, err)
+		}
+	}
+}

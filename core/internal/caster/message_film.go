@@ -177,6 +177,9 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	if p.group != nil {
 		return refusal("message: a broadcast is playing; --over would interrupt the other TVs. End the broadcast first")
 	}
+	if p.tv.speakers != nil {
+		return refusal("message: a cast plays on the speakers; a message can't be shown until it has ended")
+	}
 	if p.tv.host != text(o.Get("host")) || p.tv.cast() != (o.Get("cast") == true) {
 		return refusal("message: a film is playing on another TV; a message can't be shown until it has ended")
 	}
