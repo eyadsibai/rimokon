@@ -486,7 +486,7 @@ Apps, and a TV that's asleep. First turn on **Power On with Mobile** on the TV, 
 | `rimokon off`, wait a minute, then `rimokon app netflix` | The TV goes off, then comes on with Netflix open. Record the seconds. On The Frame, record whether it goes off or shows its art | `rimokon key home` |
 | The same, but tap Netflix on the phone page | The same. The button waits until the TV has opened it | `rimokon key home` |
 | `rimokon apps --all` | The apps on the TV. Many models from 2020 or newer don't list them, and Rimokon says so | Nothing |
-| With Developer Mode and `sdb` [set up](using-beam.md#app-buttons-your-favourites): `rimokon apps --all`, then `rimokon app <one that you installed from a computer>` | The app is in the list, and it opens. If Rimokon says that the TV doesn't have it, record what its ID looks like: digits only, or letters and a dot | `rimokon key home` |
+| With Developer Mode and `sdb` [set up](using-beam.md#samsung-tvs): `rimokon apps --all`, then `rimokon app <one that you installed from a computer>` | The app is in the list, and it opens. If Rimokon says that the TV doesn't have it, record what its ID looks like: digits only, or letters and a dot | `rimokon key home` |
 
 A remote that stays open:
 
