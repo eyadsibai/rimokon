@@ -71,7 +71,8 @@ the default, --json
           "current": false,
           "default": false,
           "sleep_at": null,
-          "sleep_in": null
+          "sleep_in": null,
+          "can_cast_youtube": true
         }
       ],
       "speakers": [
@@ -189,7 +190,8 @@ another than the default, with a receiver, --json
           "current": true,
           "default": false,
           "sleep_at": null,
-          "sleep_in": null
+          "sleep_in": null,
+          "can_cast_youtube": true
         }
       ],
       "speakers": [
@@ -309,7 +311,8 @@ another than the default, with a receiver that's gone, --json
           "current": true,
           "default": false,
           "sleep_at": null,
-          "sleep_in": null
+          "sleep_in": null,
+          "can_cast_youtube": true
         }
       ],
       "speakers": [
@@ -420,7 +423,8 @@ no default, the first, --json
           "current": false,
           "default": false,
           "sleep_at": null,
-          "sleep_in": null
+          "sleep_in": null,
+          "can_cast_youtube": true
         }
       ],
       "speakers": [
@@ -529,7 +533,8 @@ a default that isn't there, --json
           "current": false,
           "default": false,
           "sleep_at": null,
-          "sleep_in": null
+          "sleep_in": null,
+          "can_cast_youtube": true
         }
       ],
       "speakers": [

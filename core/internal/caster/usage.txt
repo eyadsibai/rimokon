@@ -51,7 +51,9 @@ cast — our own caster for the living-room TV: a queue, resume, links, transcod
   cast stop                       stop the TV, keep the queue
   cast play <file|url> --to A,B   a broadcast: one video on several TVs at once, of any make;
   cast play <file|url> --all      --all plays it on every TV set up. pause, resume, toggle, seek
-                                  and stop then go to all of them, and status lists each TV
+                                  and stop then go to all of them, and status lists each TV.
+                                  A YouTube link opens in each TV's own YouTube app: seek and
+                                  resync name the TVs whose app can't jump
 = resync: in a broadcast, every TV to the leader's position
   cast resync                     in a broadcast: seek every TV to where the leader is (the first
                                   TV named, or the config's first, that is playing)
