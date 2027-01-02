@@ -177,7 +177,7 @@ func TestTypeRefused(t *testing.T) {
 		p := h.pipe()
 		p.Write("text private\nkey UP\n")
 		h.pressed(1)
-		p.ends("rimokon pipe: text: the Fire TV didn't take the text\n")
+		p.ends("rimokon: pipe: text: the Fire TV didn't take the text\n")
 	})
 }
 

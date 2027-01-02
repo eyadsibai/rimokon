@@ -82,7 +82,7 @@ func TestVoice_WhatRimokonSoundSays(t *testing.T) {
 	p := h.pipeThatTalks()
 	p.send("hold VOICE")
 	p.expect(talkedOut)
-	if e, want := p.finish(), "beam pipe: voice: "+why+"\n"; e != want {
+	if e, want := p.finish(), "beam: pipe: voice: "+why+"\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantQuiet()

@@ -136,12 +136,12 @@ func TestPipeBadLines(t *testing.T) {
 	h.set(map[string]any{"clear": true})
 	p.Write("key nonsense\nmove nan 1\nscroll x\nnothing\n\ntext é\ndel x\ndel 99999\nseek x\nhold UP\ntext\nkey\nkey DOWN\n")
 	h.pressed(1)
-	p.ends("rimokon pipe: key: unknown key 'nonsense'\n" +
-		"rimokon pipe: scroll: could not convert string to float: 'x'\n" +
-		"rimokon pipe: text: typing over adb takes plain ASCII letters, digits and punctuation only\n" +
-		"rimokon pipe: del: invalid literal for int() with base 10: 'x'\n" +
-		"rimokon pipe: del: that's too many\n" +
-		"rimokon pipe: seek: could not convert string to float: 'x'\n")
+	p.ends("rimokon: pipe: key: unknown key 'nonsense'\n" +
+		"rimokon: pipe: scroll: could not convert string to float: 'x'\n" +
+		"rimokon: pipe: text: typing over adb takes plain ASCII letters, digits and punctuation only\n" +
+		"rimokon: pipe: del: invalid literal for int() with base 10: 'x'\n" +
+		"rimokon: pipe: del: that's too many\n" +
+		"rimokon: pipe: seek: could not convert string to float: 'x'\n")
 	h.keys(20)
 }
 
@@ -154,7 +154,7 @@ func TestPipeWithAVolumeLimit(t *testing.T) {
 	p.Write("key VOLUMEUP\nkey UP\nkey VOLUMEDOWN\n")
 	h.pressed(2)
 	p.CloseInput()
-	if r := p.Wait(); r.Code != 0 || !strings.HasPrefix(r.Err, "rimokon pipe: key: ") || !strings.Contains(r.Err, "volume limit is 5") || strings.Count(r.Err, "\n") != 1 {
+	if r := p.Wait(); r.Code != 0 || !strings.HasPrefix(r.Err, "rimokon: pipe: key: ") || !strings.Contains(r.Err, "volume limit is 5") || strings.Count(r.Err, "\n") != 1 {
 		t.Errorf("exit %d, it said %q", r.Code, r.Err)
 	}
 	if s := h.tv.State(); s.Volume != 4 {
