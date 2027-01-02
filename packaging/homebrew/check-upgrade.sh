@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Brings the packages that Homebrew has published to this checkout, as people do, by the steps of
-# docs/install.md: beam-tv v0.12.0 and v0.13.0, which the new package takes the place of, and
-# rimokon v0.13.0, which `brew upgrade` updates, or skips while the tap isn't trusted. On a Mac, the
-# app too. It installs and removes packages and leaves its files behind, so it runs only on GitHub
-# or in a container.
+# docs/install.md: beam-tv v0.12.0 and v0.13.0, which the tap says are rimokon now, and rimokon
+# v0.13.0. `brew upgrade` skips each of them while the tap isn't trusted. On a Mac, the app too. It
+# installs and removes packages and leaves its files behind, so it runs only on GitHub or in a
+# container.
 set -euo pipefail
 [[ ${GITHUB_ACTIONS:-} == true || -e /run/.containerenv || -e /.dockerenv ]] ||
   { echo "check-upgrade.sh: only on GitHub or in a container" >&2; exit 1; }
@@ -37,8 +37,6 @@ one_command() {
     [[ ! -e $(brew --prefix)/bin/$old && ! -L $(brew --prefix)/bin/$old ]] || fail "$1: $old is still there"
   done
 }
-# not_installed KIND NAME
-not_installed() { if brew list "--$1" -1 | grep -Fx "$2"; then fail "$1 $2 is still installed"; fi; }
 # doctor_says: whether rimokon doctor says that Homebrew skips it
 doctor_says() { local said; said=$(rimokon doctor 2>&1) || true; [[ $said == *"brew upgrade skips Rimokon"* ]]; }
 
@@ -80,7 +78,7 @@ tap_as() {
   git -C "$tap" commit -q --allow-empty -m "as in $1"
 }
 
-# publish: this checkout as v$version, as release.yml does. The old names' files stay as they are.
+# publish: this checkout as v$version, as release.yml does
 publish() {
   local file
   bash packaging/homebrew/tap.sh "$tap" "$version" "$(sha "$source")" "$(sha "$scratch/Rimokon-macOS.zip")"
@@ -115,22 +113,12 @@ install_old() {
 }
 old_app() { local app=/Applications/Rimokon.app; [[ -d $app ]] || app=/Applications/Beam.app; echo "$app"; }
 
-# guide NAME: run the commands that docs/install.md shows for whoever has the package NAME. The
-# app's are for a Mac only.
+# guide: run the commands that docs/install.md shows for Homebrew
 guide() {
   sed -n '/^## Coming from 0\.13 or older$/,/^## /p' docs/install.md |
-    sed -n "/brew-$1 -->\$/,/^ *\`\`\`\$/s/^ *brew /brew /p" >"$scratch/guide"
-  [[ $mac ]] || { grep -v -- '--cask' "$scratch/guide" || true; } >"$scratch/commands"
-  [[ ! $mac ]] || cp "$scratch/guide" "$scratch/commands"
-  [[ $(wc -l <"$scratch/commands") -ge 2 ]] || fail "docs/install.md doesn't show the steps for $1, but: $(cat "$scratch/guide")"
+    sed -n '/<!-- brew -->$/,/^ *```$/s/^ *brew /brew /p' >"$scratch/commands"
+  [[ $(wc -l <"$scratch/commands") -ge 2 ]] || fail "docs/install.md doesn't show the steps for Homebrew, but: $(cat "$scratch/commands")"
   bash -euxo pipefail "$scratch/commands" </dev/null
-}
-
-upgraded() { # upgraded HOW
-  installed formula rimokon "$version"
-  says rimokon "$version"
-  one_command "$1"
-  [[ ! $mac ]] || one_rimokon_app "$1"
 }
 
 step "what the machine came with stays as it is: a plain upgrade would take all of it along"
@@ -153,37 +141,38 @@ else
   echo "no app on Linux" >"$scratch/Rimokon-macOS.zip"
 fi
 
-for old in "0.12.0 $v012" "0.13.0 $v013"; do
-  step "beam-tv v${old% *}"
-  tap_as "${old#* }"
+# from VERSION COMMIT FORMULA CASK [updated]: whoever has these, which the tap had at that commit, gets
+# v$version by the guide. `updated`: Homebrew had updated by itself before they read it.
+from() {
+  local how="the guide's steps from $3 v$1"
+  step "$3 v$1, from a tap that isn't trusted"
+  tap_as "$2"
   brew update
-  install_old beam-tv beam "${old% *}"
+  install_old "$3" "$4" "$1"
+  # Installing them by their full names made Homebrew trust these two
+  brew untrust --formula "eyadsibai/tap/$3"
+  [[ ! $mac ]] || brew untrust --cask "eyadsibai/tap/$4"
+  if brew trust | grep -iF "$tap"; then fail "something of the tap is still trusted"; fi
   publish
-  brew update
-  if brew install --formula eyadsibai/tap/rimokon; then fail "rimokon went in beside beam-tv, which has the same command"; fi
-  guide beam-tv
-  not_installed formula beam-tv
-  [[ ! $mac ]] || not_installed cask beam
-  upgraded "the guide's steps from beam-tv v${old% *}"
+  if [[ ${5:-} == updated ]]; then
+    brew update
+    brew upgrade
+    installed formula "$3" "$1" # else Homebrew doesn't skip it now, and docs/install.md needn't say that it does
+  fi
+  guide
+  installed formula rimokon "$version"
+  says rimokon "$version"
+  one_command "$how"
+  [[ ! $mac ]] || one_rimokon_app "$how"
+  if brew list --versions 2>&1 | grep -w beam; then fail "$how: Homebrew still has something by the old name"; fi
   brew test eyadsibai/tap/rimokon
+  if doctor_says; then fail "rimokon doctor says that a trusted tap isn't"; fi
+  brew untrust eyadsibai/tap
+  doctor_says || fail "rimokon doctor doesn't say that the tap isn't trusted: $(rimokon doctor 2>&1)"
   [[ ! $mac ]] || brew uninstall --cask rimokon
   brew uninstall --formula --force rimokon
-done
-
-step "rimokon v0.13.0, from a tap that isn't trusted"
-tap_as "$v013"
-brew update
-install_old rimokon rimokon 0.13.0
-publish
-brew untrust --formula eyadsibai/tap/rimokon
-[[ ! $mac ]] || brew untrust --cask eyadsibai/tap/rimokon
-if brew trust | grep -iF "$tap"; then fail "something of the tap is still trusted"; fi
-brew update
-brew upgrade
-installed formula rimokon 0.13.0 # else Homebrew doesn't skip it now, and docs/install.md needn't say that it does
-guide rimokon
-upgraded "the guide's steps from rimokon v0.13.0"
-if doctor_says; then fail "rimokon doctor says that a trusted tap isn't"; fi
-brew untrust eyadsibai/tap
-doctor_says || fail "rimokon doctor doesn't say that the tap isn't trusted: $(rimokon doctor 2>&1)"
+}
+from 0.12.0 "$v012" beam-tv beam
+from 0.13.0 "$v013" beam-tv beam updated
+from 0.13.0 "$v013" rimokon rimokon updated
 printf '\nbeam-tv v0.12.0 and v0.13.0, and rimokon v0.13.0, all come to v%s\n' "$version"

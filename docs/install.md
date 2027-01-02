@@ -62,8 +62,6 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 
 The AUR package lists the optional ones as optional dependencies; with Homebrew or Nix, install the ones you want alongside. FFmpeg remains a default dependency in Homebrew, AUR and Nix. Some distributions, including Arch, may bring Python through FFmpeg’s other dependencies.
 
-**Updating or rolling back on Omarchy:** When you upgrade from a release whose menu entries use jq, keep jq installed until each affected user has run `rimokon menu install` as their normal user. This writes the TV menu again and removes the jq requirement. If you roll back to an older release, reinstall jq (`sudo pacman -S --needed jq`) and run `rimokon menu install` with that release as your normal user to restore its predicates.
-
 On Arch / Omarchy:
 
 ```sh
@@ -274,33 +272,25 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
-   - **Homebrew, with `beam-tv`:** leave out the two `--cask` lines if you don't have the menu-bar app.
+   - **Homebrew:** this also turns `beam-tv`, and the menu-bar app `beam`, into `rimokon`.
 
-     <!-- brew-beam-tv -->
+     <!-- brew -->
      ```sh
-     brew update
-     brew uninstall --cask beam
-     brew uninstall --formula --force beam-tv
-     brew install --formula eyadsibai/tap/rimokon
-     brew install --cask eyadsibai/tap/rimokon
-     ```
-
-   - **Homebrew, with `rimokon`:** newer versions of Homebrew skip packages from a tap you haven't trusted, and don't tell you. The second line lets Homebrew use the package files from Rimokon's tap. You need it only once.
-
-     <!-- brew-rimokon -->
-     ```sh
-     brew update
      brew trust eyadsibai/tap
+     brew update
+     brew migrate --cask eyadsibai/tap/beam
      brew upgrade
      ```
+
+     The first line lets Homebrew use the package files from Rimokon's tap. You need it only once. Without it, newer versions of Homebrew skip Rimokon and don't tell you. The third line is for the menu-bar app, and does nothing if you don't have it as `beam`.
 
    - **The `.deb` or `.rpm`:** [install the new one](#ubuntu-debian-fedora) over it.
    - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. If you have `rimokon` there already: `nix profile upgrade rimokon`. In your own flake, change the input's address to that one, and the package `beam-tv` to `rimokon`.
    - **`install.sh`:** in your checkout, run `./install.sh --uninstall` before anything else, so that no old link stays. Then `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, `git pull` and `./install.sh`.
-3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, every other command stops and tells you to do this.
+3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, other commands stop and tell you to do this.
 4. **Run `rimokon doctor`.** It checks your setup. It also tells you if a systemd unit of your own, or Omarchy's menu, still runs an old command.
 
-**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, every command stops and says the new one.
+**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, commands stop and say the new one.
 
 | Before | Now |
 |---|---|
@@ -329,6 +319,6 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 - **An AI app that you connected through MCP:** if its settings start `beam`, [put `rimokon` there](using-beam.md#any-mcp-app-rimokon-mcp).
 - **The browser extension:** an extension that you loaded from a checkout of v0.12 or older has to be [loaded again](../extension/README.md#install-firefox-chrome-edge-brave) from the new one. It stays paired.
 
-Two old names stay on purpose, so that nothing has to be set up again: a Samsung TV's list of allowed devices still says "Beam", and the Mac app keeps its identifier, `tv.beam.Beam`.
+A few old names stay on purpose, so that nothing has to be set up again. This computer is still called "Beam" in a Samsung TV's list of allowed devices, on an Android TV's screen while you pair it, and in Plex's and Jellyfin's lists of devices. The Mac app keeps its identifier, `tv.beam.Beam`.
 
 **From v0.10 or older,** your settings are in a file called `config`, which isn't read any more. [What to do](configuration.md#coming-from-v010-or-older).

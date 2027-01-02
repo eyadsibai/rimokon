@@ -10,7 +10,7 @@ import (
 )
 
 // Each package installs one command, and its folders have the same name. Where an old name still
-// stands, it's the Mac app's identity, or the packages that the AUR's take the place of.
+// stands, it's the Mac app's identity, or the packages that these take the place of.
 func TestPackagesHaveOneName(t *testing.T) {
 	root := packagingRoot(t)
 	brew := packagingRead(t, filepath.Join(root, "packaging/homebrew/Formula/rimokon.rb"))
@@ -21,7 +21,7 @@ func TestPackagesHaveOneName(t *testing.T) {
 	packagingRequireContains(t, nix, "pname = \"rimokon\";", "mainProgram = \"rimokon\";", "default = rimokon;", "$out/lib/rimokon/bin/rimokon")
 
 	old := regexp.MustCompile(`\b_?([Bb]eam|tv-screen|open-window)\b|BEAM_|bin/(cast|dlna)\b`)
-	stays := regexp.MustCompile(`tv\.beam\.Beam|'beam-tv(-bin|-git)?'|^# beam-tv and beam-tv-bin are the packages from before the new name|^  conflicts_with .*`)
+	stays := regexp.MustCompile(`tv\.beam\.Beam|'beam-tv(-bin|-git)?'|^# beam-tv and beam-tv-bin are the packages from before the new name|^# also says that beam-tv and beam, |Formula/beam-tv\.rb|Casks/beam\.rb`)
 	files := []string{
 		"packaging/shared-files", "packaging/install-shared.sh", "packaging/linux/nfpm.yaml", "packaging/linux/build-and-check.sh",
 		"packaging/aur/install-files.sh", "packaging/aur/check-arm64.sh", "packaging/aur/rimokon/PKGBUILD", "packaging/aur/rimokon-bin/PKGBUILD",
@@ -96,9 +96,9 @@ func TestRimokonHostedPackageUpgrade(t *testing.T) {
 	w := ciWorkflowRead(t, ".github/workflows/ci.yml")
 	ciWorkflowContains(t, "Homebrew local upgrade fixture", w.jobs["homebrew"], "run: packaging/homebrew/check-upgrade.sh")
 	check := "\n" + packagingRead(t, filepath.Join(packagingRoot(t), "packaging/homebrew/check-upgrade.sh"))
-	packagingRequireContains(t, check, `in "0.12.0 $v012" "0.13.0 $v013"; do`, "\n  guide beam-tv\n  not_installed formula beam-tv\n",
+	packagingRequireContains(t, check, "\nfrom 0.12.0 \"$v012\" beam-tv beam\nfrom 0.13.0 \"$v013\" beam-tv beam updated\nfrom 0.13.0 \"$v013\" rimokon rimokon updated\n",
 		// from a tap that isn't trusted: skipped, then updated by the guide's own steps
-		"\nbrew untrust --formula eyadsibai/tap/rimokon\n", "\nbrew update\nbrew upgrade\ninstalled formula rimokon 0.13.0 ", "\nguide rimokon\nupgraded ",
+		"\n  brew untrust --formula \"eyadsibai/tap/$3\"\n", "\n    brew update\n    brew upgrade\n    installed formula \"$3\" \"$1\" ", "\n  guide\n  installed formula rimokon \"$version\"\n",
 		"docs/install.md |", `bash -euxo pipefail "$scratch/commands" </dev/null`)
 	if strings.Contains(check, "brew migrate") || regexp.MustCompile(`brew trust [-a-z]`).MatchString(check) {
 		t.Error("the Homebrew check does what nobody who upgrades does")
@@ -113,23 +113,16 @@ func TestHomebrewsCheckFindsTheStepsInTheGuide(t *testing.T) {
 	if !found || !ended {
 		t.Fatal("check-upgrade.sh has no guide()")
 	}
-	script := "fail() { echo \"$*\" >&2; exit 1; }\nguide() {\n" + guide + "\n}\nguide \"$1\""
-	tools := packagingTools(t, "bash", "sed", "grep", "wc", "cp", "cat")
+	script := "fail() { echo \"$*\" >&2; exit 1; }\nguide() {\n" + guide + "\n}\nguide"
+	tools := packagingTools(t, "bash", "sed", "wc", "cat")
 	testFile(t, filepath.Join(tools, "brew"), "#!"+filepath.Join(tools, "bash")+"\necho \"$*\" >>\"$CALLS\"\n", 0700)
-	for _, tc := range []struct{ has, mac, want string }{
-		{"beam-tv", "1", "update\nuninstall --cask beam\nuninstall --formula --force beam-tv\ninstall --formula eyadsibai/tap/rimokon\ninstall --cask eyadsibai/tap/rimokon\n"},
-		{"beam-tv", "", "update\nuninstall --formula --force beam-tv\ninstall --formula eyadsibai/tap/rimokon\n"},
-		{"rimokon", "1", "update\ntrust eyadsibai/tap\nupgrade\n"},
-		{"rimokon", "", "update\ntrust eyadsibai/tap\nupgrade\n"},
-	} {
-		t.Run(tc.has+"/mac="+tc.mac, func(t *testing.T) {
-			calls := filepath.Join(t.TempDir(), "calls")
-			env := []string{"scratch=" + t.TempDir(), "mac=" + tc.mac, "CALLS=" + calls}
-			r := runPackaging(t, packagingRoot(t), tools, env, true, "-euo", "pipefail", "-c", script, "guide", tc.has)
-			if got, _ := os.ReadFile(calls); r.code != 0 || string(got) != tc.want {
-				t.Errorf("exit %d; brew was called with\n%swant\n%s%s", r.code, got, tc.want, r.out)
-			}
-		})
+	calls := filepath.Join(t.TempDir(), "calls")
+	r := runPackaging(t, packagingRoot(t), tools, []string{"scratch=" + t.TempDir(), "CALLS=" + calls}, true, "-euo", "pipefail", "-c", script)
+	// Trusted before the update: that's when Homebrew gives what's installed its new name. If it had updated
+	// by itself before, only `migrate` gives the app's: `upgrade` leaves an empty beam beside rimokon.
+	const want = "trust eyadsibai/tap\nupdate\nmigrate --cask eyadsibai/tap/beam\nupgrade\n"
+	if got, _ := os.ReadFile(calls); r.code != 0 || string(got) != want {
+		t.Errorf("exit %d; brew was called with\n%swant\n%s%s", r.code, got, want, r.out)
 	}
 }
 
