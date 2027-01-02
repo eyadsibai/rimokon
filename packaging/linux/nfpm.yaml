@@ -18,10 +18,29 @@ conflicts:
 replaces:
   - beam-tv
 
-# The CLI itself is standalone. Media features need these optional tools.
-recommends:
-  - ffmpeg
-  - yt-dlp
+# The CLI itself is standalone. Media features need ffmpeg and yt-dlp. The windows need Quickshell, which Fedora has.
+# Ubuntu and Debian's stable release don't: there it's Qt's own qml command, with each module that the windows use
+# (installhint.Qt). notify-send says where a screenshot went. Debian's desktops come without it.
+overrides:
+  deb:
+    recommends:
+      - ffmpeg
+      - yt-dlp
+      - libnotify-bin
+      - qml-qt6
+      - qml6-module-qtquick
+      - qml6-module-qtquick-window
+      - qml6-module-qtquick-controls
+      - qml6-module-qtquick-layouts
+      - qml6-module-qtquick-templates
+      - qml6-module-qtqml-workerscript
+      - qml6-module-qtwebsockets
+      - qt6-wayland
+  rpm:
+    recommends:
+      - ffmpeg
+      - yt-dlp
+      - quickshell
 
 contents:
   - src: ${PACKAGE_BINARY}
@@ -202,6 +221,10 @@ contents:
       mode: 0644
   - src: apps/linux/plain/Rimokon/Bridge/qmldir
     dst: /usr/share/rimokon/apps/linux/plain/Rimokon/Bridge/qmldir
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/qs/Rimokon/*.qml
+    dst: /usr/share/rimokon/apps/linux/plain/qs/Rimokon
     file_info:
       mode: 0644
   - src: apps/linux/plain/qs/Rimokon/qmldir

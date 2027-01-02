@@ -110,7 +110,9 @@ case "$format" in
         done
         [[ $(dpkg-query -W -f='${db:Status-Status}' beam-tv 2>/dev/null || true) != installed ]]
         recommends=$(dpkg-query -W -f='${Recommends}' rimokon)
-        [[ $recommends == "ffmpeg, yt-dlp" || $recommends == "yt-dlp, ffmpeg" ]]
+        for tool in ffmpeg yt-dlp qml-qt6 qml6-module-qtwebsockets; do
+            [[ ", $recommends," == *", $tool,"* ]]
+        done
         [[ -z $(dpkg-query -W -f='${Depends}' rimokon) ]]
         ;;
     rpm)
@@ -147,8 +149,9 @@ case "$format" in
         recommends=$(rpm -q --recommends rimokon)
         grep -Fxq ffmpeg <<<"$recommends"
         grep -Fxq yt-dlp <<<"$recommends"
+        grep -Fxq quickshell <<<"$recommends"
         requires=$(rpm -q --requires rimokon)
-        if grep -Eq '^(ffmpeg|yt-dlp|python[^ ]*)( |$)' <<<"$requires"; then
+        if grep -Eq '^(ffmpeg|yt-dlp|quickshell|python[^ ]*)( |$)' <<<"$requires"; then
             echo "Beam unexpectedly requires an optional runtime tool" >&2
             exit 1
         fi
@@ -200,7 +203,8 @@ done
 (cd /usr/share/rimokon/apps/linux && sha256sum --quiet -c /verify/APP_SHA256SUMS)
 [[ $(find /usr/share/rimokon/apps/linux -type f | wc -l) == "$(wc -l < /verify/APP_SHA256SUMS)" ]]
 test -s /usr/share/applications/rimokon.desktop
-# There's no Quickshell here: the commands say how to get it, and with a stand-in they find the app
+# There's no Quickshell here and no Qt: the commands say how to get one, and with a stand-in they find the app.
+# check-windows.sh opens the real windows.
 mkdir "$HOME/quickshell"
 printf '#!/bin/sh\nexit 9\n' > "$HOME/quickshell/qs"
 chmod 755 "$HOME/quickshell/qs"
@@ -212,7 +216,7 @@ for window in remote cast; do
     PATH="$HOME/quickshell:$PATH" rimokon "$window" --window --check > "$HOME/window"
     grep -Fq "the $window window opens with $HOME/quickshell/qs" "$HOME/window"
 done
-rimokon web --help >/dev/null # which they name where there's no Quickshell
+rimokon web --help >/dev/null # which they name where there's neither
 # No setup/discovery, and no TV outside the container's private loopback.
 /verify/lg-sim --host 127.0.0.1 > "$HOME/lg-sim.log" 2>&1 &
 sim_pid=$!
