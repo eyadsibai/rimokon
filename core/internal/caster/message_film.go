@@ -34,11 +34,15 @@ var (
 
 // unsure is for a TV that's asked about the message at its end, and doesn't say whether it still has it.
 func (m *messageSlot) unsure() error {
-	const unsure = "the TV doesn't say whether the message is still on it"
+	return m.stays("the TV doesn't say whether the message is still on it", "If it is, end it with the TV's remote")
+}
+
+// stays is an error for a message that may stay on the TV: why, and what to do about it. A film that it holds waits then.
+func (m *messageSlot) stays(why, todo string) error {
 	if m.film {
-		return errors.New(unsure + ", so the film stays paused at its place. To play on: rimokon cast resume")
+		return errors.New(why + ", so the film stays paused at its place. To play on: rimokon cast resume")
 	}
-	return errors.New(unsure + ". If it is, end it with the TV's remote")
+	return errors.New(why + ". " + todo)
 }
 
 func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(), error) {

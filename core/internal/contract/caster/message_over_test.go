@@ -214,6 +214,26 @@ func TestMessageOverAFilmWhoseTVGoesAway(t *testing.T) {
 	}
 }
 
+// A TV that refuses to end the message keeps it, and the film stays paused. Both are said.
+func TestMessageOverAFilmThatTheTVDoesntEnd(t *testing.T) {
+	tv := filmOn(t, "dlna")
+	p := tv.showMessage()
+	tv.tv.IgnoreStop(true)
+	const says = ": couldn't stop the message on the TV, so the film stays paused at its place. To play on: rimokon cast resume\n"
+	if r := tv.Beam("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("the message: %+v", r)
+	}
+	tv.tv.IgnoreStop(false)
+	if st := tv.status(); st["state"] != "paused" || !inRange(st["position"], 200, 220) {
+		t.Errorf("the film isn't paused at its place: %v", st)
+	}
+	tv.ok("resume")
+	tv.goesOn()
+}
+
 // A film that's asked for ends the message and plays. The TV may not say whether the message is still on it, and that
 // doesn't matter: the film comes in its place.
 func TestAFilmThatsAskedForEndsTheMessage(t *testing.T) {
