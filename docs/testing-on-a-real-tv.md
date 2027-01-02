@@ -152,6 +152,8 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | Turn the TV off with its own remote, wait ten seconds, then `rimokon -t <the Chromecast's name> message "Dinner is ready"` | The command says that the TV is off, and its exit code is 3. The TV stays off | Nothing |
 | The same with HDMI-CEC turned off in the TV's settings | Record whether the message turns the TV on, and what the command says | Turn HDMI-CEC on again |
 | Turn the TV off while a message is on it, then the same command with `message --clear` | The TV stays off | Nothing |
+| With the TV off for ten seconds, `rimokon -t <the Chromecast's name> test-screen` | The command says that the TV is off. The TV stays off | Nothing |
+| The same command with the TV on. At the first pattern, turn the TV off, wait ten seconds, then type `next` | The command says that the TV is off and ends. The TV stays off | Nothing |
 | The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
 
 ### Picture and sound
@@ -164,6 +166,8 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
 | During it, cast something to the TV from a phone, then `rimokon present next` | The phone's video stays, and the presentation says that it was replaced | Stop the phone's cast |
+| On an LG with Quick Start+, start it again, turn the TV off with its own remote, wait ten seconds, then `rimokon present next` | The presentation says that the TV is off and ends. The TV stays off | Nothing |
+| The same with `rimokon test-screen` and `next` | The command says that the TV is off and ends. The TV stays off | Nothing |
 | `rimokon cast --audio <a radio station's address>`, and `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
 | `rimokon vol up`, then `rimokon vol down` | The TV's volume bar, and the sound one step louder, then back | `rimokon vol <what it was>` |
 | `rimokon notify 'تجربة بيم ١٢٣'` | The notice reads right to left, with the digits ١٢٣, and no boxes | Nothing: it goes by itself |
@@ -360,6 +364,8 @@ Only run these manually with the maintainer's permission, an LG in Developer Mod
 Rimokon has only been tried with a simulated Samsung TV, and the automated checks above are for an LG. So [a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) about a real one helps, also when everything works. Say which model it is and its software version, which the TV shows under **Settings > Support > About This TV**, but not its serial number. If something fails, add the file that `rimokon logs --bundle` writes. Addresses and names are taken out of it.
 
 Set the TV up with `rimokon setup`, choose it with `rimokon use <name>` if you have other TVs, and keep its own remote at hand. What's in [Picture and sound](#picture-and-sound) can be tried on a Samsung TV too, except for notices, screenshots and typing.
+
+Is it from before 2016? Then `rimokon discover` should call it `dlna`, and only casting and the volume can be tried. If it says `samsung`, please tell us the model and its year.
 
 Pairing, with the TV on:
 

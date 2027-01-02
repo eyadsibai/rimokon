@@ -50,7 +50,7 @@ done. Try: rimokon status
 
 - **Accept the prompt on the TV** the first time. An Android TV shows a code to type instead.
 - Setup gives each TV a short name (you can pick your own, like `living_room`; names are `a-z`, `0-9` and `_`, and accented letters become plain ones), saves every speaker under its room name (folding accents there too), and asks which speaker plays each TV's sound.
-- An LG without webOS, such as one of 2013 or older, is set up as a TV to cast to (`dlna`). Rimokon has [no remote for it yet](../CONTRIBUTING.md#a-tv-that-rimokon-cant-control-yet).
+- An LG without webOS, such as one of 2013 or older, and a Samsung from before 2016 are set up as TVs to cast to (`dlna`). Rimokon has no remote for them yet. If you have such an LG, [its answer helps](../CONTRIBUTING.md#a-tv-that-rimokon-cant-control-yet).
 - It writes it all to `~/.config/rimokon/config.toml` ([Configuration](configuration.md#configuration)).
 - It works with a host firewall on, and it is safe to run again, to add another TV, say.
 - Nothing found? See [Troubleshooting](troubleshooting.md#troubleshooting); you can also give the TV's address: `rimokon setup 192.0.2.20`. `rimokon discover` just lists what's on the network.
@@ -621,7 +621,7 @@ rimokon present living_room,bedroom ~/Documents/talk.pptx
 
 The last one shows the same page on both TVs.
 
-Name each TV in full, as `rimokon tvs` lists it. It has to be on, with nothing playing: finish a cast first, and run `rimokon cast quit`. If an LG or Samsung TV says it's off, or has its picture off, Rimokon shows nothing and tells you how to turn it on. It won't take over a TV that's playing something else.
+Name each TV in full, as `rimokon tvs` lists it. It has to be on, with nothing playing: finish a cast first, and run `rimokon cast quit`. If an LG or Samsung TV says it's off, or has its picture off, Rimokon shows nothing and tells you how to turn it on. Turn it off during the presentation and it stays off: the next page isn't sent to it. The presentation then ends, or goes on without it if other TVs show it too. It won't take over a TV that's playing something else.
 
 **Turning the pages.** At the prompt, type `next`, `prev` or a page's number, then Enter. `stop` or Ctrl-C ends it. These do the same from another terminal, or from a key binding:
 
@@ -869,7 +869,7 @@ On an LG TV, or an Android TV with [network debugging](#android-tv-network-debug
 
 ### Check the TV panel visually
 
-Run `rimokon test-screen` with the TV already on: if an LG or Samsung TV says it's off, Rimokon only tells you how to turn it on. Rimokon generates full-screen white, greys, red, green, blue, black and a moving gradient using FFmpeg. Type `next` or `prev` and press Enter to step through the patterns manually. A solid colour stays on the TV for an hour at most, and the moving gradient plays for 30 seconds. Type `stop`, close stdin or press Ctrl-C to finish.
+Run `rimokon test-screen` with the TV already on. If the TV says it's off, or a Chromecast says so of its TV, Rimokon shows nothing and tells you how to turn it on. It asks before each pattern, so a TV that you turn off meanwhile stays off. Rimokon generates full-screen white, greys, red, green, blue, black and a moving gradient using FFmpeg. Type `next` or `prev` and press Enter to step through the patterns manually. A solid colour stays on the TV for an hour at most, and the moving gradient plays for 30 seconds. Type `stop`, close stdin or press Ctrl-C to finish.
 
 The patterns help you look for burn-in, image retention, uneven areas and dead or stuck pixels. Rimokon cannot see what the physical panel displays and does not diagnose or repair it. This works with TVs that can receive DLNA or Google Cast video. Rimokon restores the previous app or input when the TV can report it (LG and supported Android TVs), but cannot restore the exact playback position or an unknown app. If you stop the check while a pattern is still loading and the TV shows an app that Rimokon can't place, it stops the pattern and leaves that app on. The other TVs stop the pattern and need you to select the previous input or app yourself. If another sender's video or a changed foreground app has replaced the pattern, Rimokon ends the check without interrupting it. If the TV no longer reports which video or app is active, Rimokon reports that uncertainty and only stops a pattern whose media URI it can still confirm.
 
@@ -884,7 +884,8 @@ Rimokon shows the picture for 15 seconds by default. Set `--for` to a
 duration from `5s` to `10m`. Press Ctrl-C or run `message --clear` for the
 same TV to finish early. Clearing when no message is active does nothing.
 Only one message can be on at a time, also with several TVs. Another is
-refused until the first has ended.
+refused until the first has ended. A message also ends, within a few seconds,
+when another video takes its place on the TV.
 
 If the TV reports standby or its picture is off, or Rimokon can't reach
 the receiver before sending, the command exits with code 3 and tells you

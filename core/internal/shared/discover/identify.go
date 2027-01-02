@@ -86,13 +86,16 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 			desc.model = cast.Model
 		}
 	}
-	var name, model string
-	answered := false
-	if ctx.Err() == nil && kind == "samsung" && desc.name == "" && !(cast != nil && cast.Video && cast.Name != "") {
-		name, model, answered = samsungInfo(ask(ctx, "http://"+ip.String()+":8001/api/v2/", ip))
-	}
-	if answered {
-		desc.name, desc.model, desc.maker = name, model, "Samsung"
+	// A Samsung whose player wasn't heard
+	if ctx.Err() == nil && kind == "samsung" && (desc.name == "" || !desc.plays) && !(cast != nil && cast.Video && cast.Name != "") {
+		name, model, older, answered := samsungInfo(ask(ctx, "http://"+ip.String()+":8001/api/v2/", ip))
+		if answered && desc.name == "" {
+			desc.name, desc.model, desc.maker = name, model, "Samsung"
+		}
+		if older { // and it has a player all the same
+			desc.older, desc.plays = true, true
+			kind = kindOf(h, ports, desc, cast)
+		}
 	}
 	dev = deviceOf(ip, kind, desc, cast)
 	if kind == "androidtv" && advertised {
@@ -123,7 +126,7 @@ func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
 	case d.roku:
 		return "roku"
 	case h.webOS, open[lgPort] && (strings.Contains(maker, "lg") || strings.Contains(h.server, "webos")),
-		strings.Contains(maker, "lg electronics") && d.plays && !d.beforeWebOS:
+		strings.Contains(maker, "lg electronics") && d.plays && !d.older:
 		return "lg"
 	case h.act || d.heos: // a Denon or Yamaha receiver plays too, but it's no TV
 		return "heos"
@@ -131,7 +134,7 @@ func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
 		return receiver
 	case d.musicCast:
 		return "musiccast"
-	case strings.Contains(maker, "samsung") || h.samsung || open[samsungPort]:
+	case (strings.Contains(maker, "samsung") || h.samsung || open[samsungPort]) && !d.older:
 		return "samsung"
 	case strings.Contains(maker, "sonos"):
 		return "sonos"

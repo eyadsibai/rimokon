@@ -861,6 +861,68 @@ func TestAJumpToTheStartOnACastDevice(t *testing.T) {
 	k.told(tv, "load", "seek 0")
 }
 
+// Previous at the queue's first video: there's none before it, and the command says so unless that one plays.
+// One that's starting, and was to go on from further in, goes to its own start, as one that plays does.
+func TestPreviousAtTheFirstVideo(t *testing.T) {
+	k := newTable(t)
+	a, b := k.film("a.mp4"), k.film("b.mp4")
+	none := func(when string) {
+		t.Helper()
+		state, message := k.state, k.message
+		var no refusal
+		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's no video before this one" {
+			t.Errorf("%s: %v", when, err)
+		}
+		if k.is(state, message); k.index != 0 {
+			t.Errorf("%s: then it's at %d", when, k.index)
+		}
+	}
+	k.do("play", on("192.0.2.1"), a, b)
+	k.is("preparing", "Getting ready…")
+	none("while it's got ready")
+	k.settle()
+	tv := k.tvs["192.0.2.1"]
+	none("while it's starting")
+	k.told(tv, "load")
+	k.begins(tv)
+	k.do("prev", nil) // it's as good as at its start
+	k.told(tv)
+	k.do("stop", nil)
+	none("once it's stopped")
+	tv.refuse = errors.New("no")
+	k.do("play", on("192.0.2.1"), a, b)
+	k.settle()
+	k.is("error", "no")
+	none("once it has failed")
+	tv.refuse, tv.told = nil, nil
+
+	k.positions.Remember(a, 300, 600)
+	k.do("play", on("192.0.2.1"), a, b)
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if at := k.where(); at != 300 {
+		t.Fatalf("it's to go on from %v", at)
+	}
+	k.do("prev", nil)
+	k.is("starting", "Starting on the TV…")
+	if at := k.where(); at != 0 || k.index != 0 {
+		t.Errorf("then it's to start at %v, at %d", at, k.index)
+	}
+	tv.say = looked{state: "PLAYING"}
+	k.after(time.Second)
+	k.told(tv, "load", "seek 0")
+
+	// The second one has a video before it, wherever it was to start
+	k.positions.Remember(b, 300, 600)
+	k.do("jump", nil, "2")
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	k.do("prev", nil)
+	if k.index != 0 {
+		t.Errorf("from the second it's at %d", k.index)
+	}
+}
+
 // A jump the TV refuses leaves the video where it was, and that's where it goes on from.
 func TestARefusedJump(t *testing.T) {
 	k := newTable(t)

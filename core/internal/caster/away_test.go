@@ -213,6 +213,11 @@ func TestAwayALinkOnTheTV(t *testing.T) {
 	if err := k.Do("seek", []any{"50"}, nil); !errors.As(err, &no) || no != noJumpLive {
 		t.Errorf("a jump in a live stream: %v", err)
 	}
+	cast1.at = 100
+	k.after(time.Second)
+	if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's no video before this one" {
+		t.Errorf("Previous in a live stream: %v", err)
+	}
 }
 
 func TestAwayWhyALinkDidntPlay(t *testing.T) {

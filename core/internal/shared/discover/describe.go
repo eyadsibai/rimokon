@@ -139,7 +139,7 @@ type description struct {
 	name, maker, model string
 	plays              bool // it has AVTransport: a video can be cast to it
 	heos, musicCast    bool
-	beforeWebOS        bool // as the player of an LG without webOS describes itself
+	older              bool // by its player's words, from before the remote of its maker that Rimokon speaks (oldLG, oldSamsung)
 	roku               bool // verified ECP at the answering address
 }
 
@@ -147,6 +147,8 @@ var (
 	bracketed = lazy.Pattern(`^\[([\p{L}\p{N}_]+)\]\s*`)
 	// The check aiomusiccast makes for Home Assistant: Yamaha's X_device block names this path
 	yamahaControl = lazy.Pattern(`<yamaha:X_yxcControlURL>\s*/YamahaExtendedControl/v1/?\s*</yamaha:X_yxcControlURL>`)
+	// samsungYear is the word for a Samsung's year, among those for what its player can do
+	samsungYear = lazy.Pattern(`^Y20[0-9]{2}$`)
 )
 
 // oldLG is how the player of an LG from before webOS describes itself: "LG NetCast 4.0 DMRplus" in 2013 and 2014,
@@ -154,6 +156,27 @@ var (
 // (Where that's from: TestRecognised_AnLGFromBeforeWebOS in contract/discover.)
 func oldLG(about string) bool {
 	return strings.Contains(py.Lower(about), "netcast") || about == "UPnP Media Renderer 1.0"
+}
+
+// oldSamsung is how the player of a Samsung from before 2016 describes itself. Since 2012 its words for what it can do
+// have its year: "Y2014,WebURIPlayable,...", or "Tizen,Y2015,..." in 2015. In 2011 and before there are no such words, and
+// every set has the same text for a serial number.
+// (Where that's from: TestRecognised_ASamsungFromBefore2016 in contract/discover.)
+func oldSamsung(can, serial string) bool {
+	year := ""
+	for word := range strings.SplitSeq(can, ",") {
+		if samsungYear.MatchString(word) {
+			year = max(year, word)
+		}
+	}
+	return year != "" && year < "Y2016" || serial == "20081224DMR"
+}
+
+// SamsungBefore2016 tells by the model in a Samsung's own page at its remote's port, which begins with the year:
+// "15_HAWKM_UHD_2D". A set from before 2014 has no such page.
+func SamsungBefore2016(model string) bool {
+	year, _, cut := strings.Cut(model, "_")
+	return cut && len(year) == 2 && py.IsDigits(year) && year < "16"
 }
 
 // describe reads a UPnP device description.
@@ -164,13 +187,13 @@ func describe(body []byte) description {
 	if name == "" {
 		name = tag(xml, "friendlyName")
 	}
-	about := tag(xml, "modelDescription")
+	about, plays := tag(xml, "modelDescription"), strings.Contains(xml, "AVTransport")
 	return description{
 		name:  bracketed.ReplaceAllString(name, "$1 "), // "[LG] webOS TV OLED83" is "LG webOS TV OLED83"
 		maker: tag(xml, "manufacturer"), model: cmp.Or(tag(xml, "modelName"), about),
-		plays: strings.Contains(xml, "AVTransport"),
+		plays: plays,
 		heos:  strings.Contains(xml, "urn:schemas-denon-com:device:ACT-Denon:1"), musicCast: yamahaControl.MatchString(xml),
-		beforeWebOS: oldLG(about),
+		older: plays && (oldLG(about) || oldSamsung(tag(xml, "sec:ProductCap"), tag(xml, "serialNumber"))),
 	}
 }
 
@@ -195,16 +218,16 @@ func tag(xml, name string) string {
 	return short(Clean(html.UnescapeString(text)))
 }
 
-// samsungInfo is what a Samsung TV says it is at its remote's port; ok is false when it
-// doesn't.
-func samsungInfo(body []byte) (name, model string, ok bool) {
+// samsungInfo is what a Samsung TV says it is at its remote's port, and whether it's from before 2016; ok is false when
+// it doesn't.
+func samsungInfo(body []byte) (name, model string, older, ok bool) {
 	var info map[string]any
 	if json.Unmarshal(body, &info) != nil || info == nil {
-		return "", "", false
+		return "", "", false, false
 	}
 	device, isObject := info["device"].(map[string]any)
 	if _, there := info["device"]; there && !isObject {
-		return "", "", false
+		return "", "", false, false
 	}
 	text := func(k string) string {
 		switch v := device[k].(type) {
@@ -215,5 +238,5 @@ func samsungInfo(body []byte) (name, model string, ok bool) {
 		}
 		return ""
 	}
-	return text("name"), text("modelName"), true
+	return text("name"), text("modelName"), SamsungBefore2016(text("model")), true
 }

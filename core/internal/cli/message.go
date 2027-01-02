@@ -194,15 +194,20 @@ func (c *command) sendMessage(ctx context.Context, to messageTarget, over bool, 
 	err := caster.ShowMessage(ctx, to.MessageTarget, over, lasts, c.stdout, func(ctx context.Context, dir string) (string, error) {
 		return message.Movie(ctx, dir, opts, lasts)
 	})
+	return c.ofATVThatsOff(to, err, device.MessageUnreachable, device.MessageOff)
+}
+
+// ofATVThatsOff is err, in the words of unreachable or off when it's that the TV is, as the caster says it.
+func (c *command) ofATVThatsOff(to messageTarget, err error, unreachable, off func(device.Driver, string, error) error) error {
 	drv := c.drv
 	if to.other {
 		drv = nil // what turns on the TV set up doesn't turn on another
 	}
 	switch {
 	case errors.Is(err, caster.ErrMessageUnreachable):
-		return device.MessageUnreachable(drv, to.conf.Name, err)
+		return unreachable(drv, to.conf.Name, err)
 	case errors.Is(err, caster.ErrMessageStandby):
-		return device.MessageOff(drv, to.conf.Name, err)
+		return off(drv, to.conf.Name, err)
 	}
 	return err
 }

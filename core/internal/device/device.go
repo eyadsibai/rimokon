@@ -304,6 +304,12 @@ type StandbyTeller interface {
 	InStandby(ctx context.Context) bool
 }
 
+// AgeTeller is a Driver whose TV tells a computer that isn't paired whether it's one of its kind's Older (Samsung).
+// TooOld asks it once, at the address set up, and is false for any other answer.
+type AgeTeller interface {
+	TooOld(ctx context.Context) bool
+}
+
 // StatusConnector is a Driver that gives a TV less time to answer when all it's asked for is
 // its status: the bar asks every few seconds, and a TV that's off answers nothing.
 type StatusConnector interface {
