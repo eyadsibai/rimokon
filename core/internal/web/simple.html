@@ -1,10 +1,10 @@
 <style>
 /* ---- the simple layout (#759): few keys, words of 24px or more, keys of 72px or more, and 7:1 between
    a word and what's behind it, by day and by night */
-#simple{--bg:#f3faf5;--ink:#2a0a29;--key:#fff;--edge:#2a0a29;--strong:#2a0a29;--on-strong:#fff;--soft:#2a0a29;--power:#ff9a7f;--on-power:#2a0a29}
-@media (prefers-color-scheme:dark){#simple{--bg:#160415;--ink:#fff;--key:#3a1238;--edge:#bcdccb;--strong:#bcdccb;--on-strong:#2a0a29;--soft:#fff}}
-@media (prefers-contrast:more){#simple{--bg:#fff;--ink:#000;--edge:#000;--strong:#000;--soft:#000;--on-power:#000}}
-@media (prefers-contrast:more) and (prefers-color-scheme:dark){#simple{--bg:#000;--ink:#fff;--key:#000;--edge:#fff;--strong:#fff;--on-strong:#000;--soft:#fff}}
+#simple{--bg:#f3faf5;--ink:#2a0a29;--key:#fff;--edge:#2a0a29;--strong:#2a0a29;--on-strong:#fff;--power:#ff9a7f;--on-power:#2a0a29}
+@media (prefers-color-scheme:dark){#simple{--bg:#160415;--ink:#fff;--key:#3a1238;--edge:#bcdccb;--strong:#bcdccb;--on-strong:#2a0a29}}
+@media (prefers-contrast:more){#simple{--bg:#fff;--ink:#000;--edge:#000;--strong:#000;--on-power:#000}}
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){#simple{--bg:#000;--ink:#fff;--key:#000;--edge:#fff;--strong:#fff;--on-strong:#000}}
 body:has(#simple:not([hidden])){background:var(--simple-bg);padding-inline:14px}
 :root{--simple-bg:#f3faf5;--simple-ink:#2a0a29}
 @media (prefers-color-scheme:dark){:root{--simple-bg:#160415;--simple-ink:#fff}}
