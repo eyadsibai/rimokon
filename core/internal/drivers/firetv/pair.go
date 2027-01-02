@@ -190,7 +190,7 @@ func (d *Driver) Pair(ctx context.Context, out io.Writer) (string, error) {
 // (device.SetupPairer).
 func (d *Driver) PairForSetup(ctx context.Context, addr string, out io.Writer) (string, error) {
 	if other := config.OtherAddress(kind); other != "" && other != addr {
-		return "", device.Errorf(device.ErrCantDo, "FIRETV_HOST points at a different TV; unset it")
+		return "", device.Errorf(device.ErrCantDo, "RIMOKON_FIRETV_HOST points at a different TV; unset it")
 	}
 	if err := d.awaitDebugging(ctx, addr, out); err != nil {
 		return "", err

@@ -6,7 +6,7 @@ For a Roku TV or player, use `rimokon setup` or save a TV with `kind = "roku"` a
 
 ## Fire TV
 
-For an Amazon Fire TV, use `rimokon setup`, or save a TV with `kind = "firetv"` and `host = "<host>"` and run `rimokon pair`. The optional integer `api_port` is the port of its ADB debugging, 5555 by default. `FIRETV_HOST` overrides the address for one command. Rimokon saves the TV's MAC address as `mac`, and finds the TV by that when its address changes. The key that the TV knows this computer by is in `~/.config/rimokon/keys/`. [Setting it up, and its limits](using-beam.md#amazon-fire-tv).
+For an Amazon Fire TV, use `rimokon setup`, or save a TV with `kind = "firetv"` and `host = "<host>"` and run `rimokon pair`. The optional integer `api_port` is the port of its ADB debugging, 5555 by default. `RIMOKON_FIRETV_HOST` overrides the address for one command. Rimokon saves the TV's MAC address as `mac`, and finds the TV by that when its address changes. The key that the TV knows this computer by is in `~/.config/rimokon/keys/`. [Setting it up, and its limits](using-beam.md#amazon-fire-tv).
 
 ## Configuration
 

@@ -523,7 +523,7 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 
 **Roku:** the Roku says its MAC address, which Rimokon saves in the config. If nothing answers at the saved address, or another Roku does, Rimokon sends one search for Rokus to the local network. It uses and saves a new address only when the Roku there gives the saved MAC address and this computer's own neighbour table has the same one. Another Roku at the saved address gets no command. `rimokon status` never searches, and an address in `RIMOKON_ROKU_HOST` is never left for another. A Roku on a cable that was saved with its Wi-Fi's MAC address isn't followed: run `rimokon setup`, which asks whether it's yours. It isn't followed either when it has no MAC address in the config, or is behind a router.
 
-**Fire TV:** this works as with a Roku, by the MAC address that the TV says once it has allowed this computer. Setup saves it in the config. An address in `FIRETV_HOST` is never left for another.
+**Fire TV:** this works as with a Roku, by the MAC address that the TV says once it has allowed this computer. Setup saves it in the config. An address in `RIMOKON_FIRETV_HOST` is never left for another.
 
 **Denon and Marantz receivers with IP Control:** these give no ID at all, so Rimokon goes by the MAC address in this computer's own neighbour table alone. Setup saves it, and so does the first command that finds the receiver at its saved address. If nothing answers there, or a device with another MAC address does, Rimokon sends one search and uses only the receiver that has the saved MAC address. No other receiver gets a command, and none elsewhere is even connected to. This also holds when a TV turns its linked receiver on.
 

@@ -77,4 +77,5 @@ Stick HD (2026) and Fire TV Stick 4K (2026).
 ADB isn't encrypted: whoever can read your network's traffic sees what you type on the TV.
 
 Not available on a Fire TV: cast, input, open, notify, screen on/off, gridtype. The key that the TV knows this
-computer by is in ~/.config/rimokon/keys/. FIRETV_HOST overrides the address, and the TV's api_port the port (5555).`
+computer by is in ~/.config/rimokon/keys/. RIMOKON_FIRETV_HOST overrides the address, and the TV's api_port
+the port (5555).`

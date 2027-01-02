@@ -183,7 +183,7 @@ func TestOddFirstAnswers(t *testing.T) {
 	}
 }
 
-// FIRETV_HOST is for another TV, for one command. Its key isn't the saved TV's.
+// RIMOKON_FIRETV_HOST is for another TV, for one command. Its key isn't the saved TV's.
 func TestAnotherAddressForOneCommand(t *testing.T) {
 	if contract.OneLoopback() {
 		t.Skip("two TVs need two addresses")
@@ -192,7 +192,7 @@ func TestAnotherAddressForOneCommand(t *testing.T) {
 	other := startTV(t, map[string]any{"prompt": sim.Allowed})
 	h.ConfigTOML(fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", h.tv.Host(), other.Port()))
 	key := h.key()
-	h.With("FIRETV_HOST="+other.Host()).Run("rimokon", "key", "up").Want(0, "", asks)
+	h.With("RIMOKON_FIRETV_HOST="+other.Host()).Run("rimokon", "key", "up").Want(0, "", asks)
 	if got := other.State().Keys; len(got) != 1 {
 		t.Errorf("the other TV got %v", got)
 	}
