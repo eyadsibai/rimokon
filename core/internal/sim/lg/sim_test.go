@@ -926,6 +926,91 @@ func TestOpens(t *testing.T) {
 	}
 }
 
+// Its player's bar is over a video for its first seconds, paused or not, and isn't after a stop.
+func TestBarShots(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true, Bar: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := dial(t, s)
+	shots := 0
+	shot := func(when string, bars int) {
+		t.Helper()
+		shots++
+		c.Send(request("tv/executeOneShot", "{}"))
+		eventually(t, "a screenshot", func() bool { return s.State().Shots == shots })
+		if got := s.BarShots(); got != bars {
+			t.Errorf("%s: %d screenshots with the bar, not %d", when, got, bars)
+		}
+	}
+	shot("with nothing on", 0)
+	askDMR(t, s, "SetAVTransportURI", "<CurrentURI>http://"+s.Host()+":9/a.mp4</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")
+	askDMR(t, s, "Play", "<Speed>1</Speed>")
+	askDMR(t, s, "Pause", "")
+	shot("as it starts", 1)
+	time.Sleep(1100 * time.Millisecond)
+	shot("a second later", 1)
+	askDMR(t, s, "Stop", "")
+	askDMR(t, s, "Play", "<Speed>1</Speed>")
+	shot("as it starts again", 2)
+	askDMR(t, s, "Stop", "")
+	shot("after a stop", 2)
+}
+
+// Its screen saver covers a video that's been paused for a while, until it plays on.
+func TestCovered(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true, Saver: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	askDMR(t, s, "SetAVTransportURI", "<CurrentURI>http://"+s.Host()+":9/a.mp4</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")
+	for _, c := range []struct {
+		action, args string
+		covered      bool
+	}{{"Play", "<Speed>1</Speed>", false}, {"Pause", "", true}, {"Play", "<Speed>1</Speed>", false}} {
+		askDMR(t, s, c.action, c.args)
+		if s.Covered() {
+			t.Errorf("covered right after %s", c.action)
+		}
+		time.Sleep(1100 * time.Millisecond)
+		if s.Covered() != c.covered {
+			t.Errorf("a second after %s: covered %v", c.action, !c.covered)
+		}
+	}
+}
+
+// A start that hangs holds its answer to Play and says it's loading, its clock running. The video plays once it's
+// loaded anew.
+func TestHangStarts(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	p, err := dlna.FindPlayer(t.Context(), s.Host(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.HangStarts(1)
+	video := dlna.Video{URL: "http://" + s.Host() + ":9/a.mp4", MIME: "video/mp4"}
+	p.Load(t.Context(), video)
+	if err := p.Play(t.Context(), 1200*time.Millisecond); err == nil || dlna.Answered(err) {
+		t.Errorf("Play was answered: %v", err)
+	}
+	if at, _, _ := p.Position(t.Context()); p.State(t.Context()) != "TRANSITIONING" || at < 1 {
+		t.Errorf("it says %s at %d", p.State(t.Context()), at)
+	}
+	p.Load(t.Context(), video)
+	if err := p.Play(t.Context(), time.Second); err != nil || p.State(t.Context()) != "PLAYING" {
+		t.Errorf("loaded anew: %v, %s", err, p.State(t.Context()))
+	}
+}
+
 // A client that stops reading holds up nobody else, and one that's gone is forgotten.
 func TestStuckReader(t *testing.T) {
 	simtest.Turn(t)

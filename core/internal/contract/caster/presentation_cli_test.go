@@ -106,7 +106,7 @@ func TestPresentCLIPhotoQueueIndependentDLNA(t *testing.T) {
 	}
 	p := home.Start("present", "living", dir)
 	presentPage(t, f, p, "Page 1/2")
-	mediaEqual(t, f.tv.State().State, "PAUSED_PLAYBACK")
+	mediaEqual(t, f.tv.State().State, "PLAYING")
 	first := f.tv.State().URI
 	code, mime, b, err := photoFetch(t, f.tv.Host(), first)
 	must(t, err)
@@ -124,7 +124,7 @@ func TestPresentCLIPhotoQueueIndependentDLNA(t *testing.T) {
 	}
 	p.Write("next\n")
 	presentPage(t, f, p, "Page 2/2")
-	f.Until("second page held", func() bool { return f.tv.State().URI != first && f.tv.State().State == "PAUSED_PLAYBACK" })
+	f.Until("second page shown", func() bool { return f.tv.State().URI != first && f.tv.State().State == "PLAYING" })
 	second := f.tv.State().URI
 	code, _, b, err = photoFetch(t, f.tv.Host(), second)
 	must(t, err)
@@ -139,7 +139,7 @@ func TestPresentCLIPhotoQueueIndependentDLNA(t *testing.T) {
 		t.Fatal("last boundary reloaded the page")
 	}
 	p.Write("prev\n")
-	f.Until("first page shown again", func() bool { return f.tv.State().URI != second && f.tv.State().State == "PAUSED_PLAYBACK" })
+	f.Until("first page shown again", func() bool { return f.tv.State().URI != second && f.tv.State().State == "PLAYING" })
 	p.Write("stop\n")
 	p.CloseInput()
 	r := p.Wait()
@@ -224,7 +224,7 @@ func TestPresentCLICastSessionAndCancellation(t *testing.T) {
 	p := f.Start("present", "kitchen", dir)
 	presentPage(t, f, p, "Page 1/2")
 	media := obj(deviceState(sim)["media"])
-	mediaEqual(t, media["state"], "PAUSED")
+	mediaEqual(t, media["state"], "PLAYING")
 	link := text(media["content"])
 	code, mime, b, err := photoFetch(t, sim.Host(), link)
 	must(t, err)
@@ -235,8 +235,8 @@ func TestPresentCLICastSessionAndCancellation(t *testing.T) {
 	p.Write("next\n")
 	presentPage(t, f, p, "Page 2/2")
 	media = obj(deviceState(sim)["media"])
-	if text(media["content"]) == link || media["state"] != "PAUSED" {
-		t.Fatal("Cast page did not advance and hold")
+	if text(media["content"]) == link || media["state"] != "PLAYING" {
+		t.Fatal("Cast page did not advance")
 	}
 	p.Signal(syscall.SIGINT)
 	r = p.Wait()
