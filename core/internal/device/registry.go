@@ -112,7 +112,7 @@ type Kind struct {
 	// Name is what people call it. SetupWords say what Rimokon can do with one, in setup's list: ""
 	// for casting only.
 	Name, SetupWords string
-	// ScreenLabels names built-in screens not included in the list of apps.
+	// ScreenLabels names what's on the screen and isn't in the list of apps: the TV's own screens, and the states of a player.
 	ScreenLabels map[string]string
 
 	// Key is what pair.Path calls the file with a TV's own pairing key. SharedKeys are the files in

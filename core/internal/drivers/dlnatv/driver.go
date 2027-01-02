@@ -17,7 +17,8 @@ import (
 
 func init() {
 	device.Register("dlna", device.Kind{New: New, Name: "DLNA", GenericRenderer: true,
-		TellsPlay: "in its DLNA player, and not in its own apps, which are left alone"})
+		TellsPlay:    "in its DLNA player, and not in its own apps, which are left alone",
+		ScreenLabels: map[string]string{"no_media_present": "Nothing is playing", "transitioning": "Loading", "paused_playback": "Paused"}})
 }
 
 // Driver is one TV, as set up.
