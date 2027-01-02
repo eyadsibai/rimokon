@@ -30,12 +30,16 @@ func VideoID(s string) string {
 		if m[3] < len(s) && isIDByte(s[m[3]]) { // longer than an id: not one (RE2 has no lookahead)
 			continue
 		}
-		if id != "videoseries" { // /embed/videoseries?list=... is a playlist
+		if !noVideo(id) {
 			return id
 		}
 	}
 	return ""
 }
+
+// noVideo says whether a word where a video id goes is none: /embed/videoseries?list=... is a playlist, and
+// /embed/live_stream?channel=... is whatever that channel sends just then.
+func noVideo(id string) bool { return id == "videoseries" || id == "live_stream" }
 
 // IsID says whether s is a video's id alone, not a link.
 func IsID(s string) bool { return bareRe.MatchString(s) }
@@ -59,7 +63,7 @@ func ParseID(s string) (string, error) {
 // LinkRe is a link to YouTube at all.
 var LinkRe = lazy.Pattern(`(?i)^\s*https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)(:[0-9]+)?([/?#]|\s*$)`)
 var listRe = lazy.Pattern(`[?&]list=`)
-var channelRe = lazy.Pattern(`(?i)youtube\.com/(@|channel/|c/|user/)`)
+var channelRe = lazy.Pattern(`(?i)youtube\.com/(@|channel/|c/|user/)|[?&]channel=`)
 
 // NoVideoText is what a link with no video says, by NoVideoReason.
 var NoVideoText = map[string]string{
@@ -82,7 +86,7 @@ func NoVideoReason(s string) string {
 		return "channel"
 	}
 	for _, m := range cutRe.FindAllStringSubmatch(s, -1) {
-		if m[1] != "videoseries" { // a video link whose id is cut short or garbled
+		if !noVideo(m[1]) { // a video link whose id is cut short or garbled
 			return "cut"
 		}
 	}
