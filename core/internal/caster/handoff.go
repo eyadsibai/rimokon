@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // MovePlayback is deliberately a single request to an existing player. Neither
@@ -84,6 +85,7 @@ func On(name string) (casting, inApp bool) {
 type Doing struct {
 	State   string   // preparing, starting, playing, paused, stopped, error...
 	TVs     []string // whose it is
+	On      string   // what it plays on, in words: those TVs, speakers, or a Bluetooth device
 	Source  string   // the file, the link or the library's item
 	Message string   // why, when it's an error; it may name the video
 }
@@ -108,14 +110,20 @@ func Now() (d Doing) {
 	if err != nil {
 		return d
 	}
-	st := py.AsObject(r.Get("state"))
-	d = Doing{State: text(st.Get("state")), Source: text(st.Get("src")), Message: text(st.Get("message"))}
+	return doingIn(py.AsObject(r.Get("state")))
+}
+
+func doingIn(st *py.Object) Doing {
+	d := Doing{State: text(st.Get("state")), Source: text(st.Get("src")), Message: text(st.Get("message"))}
 	if group, ok := st.Get("group").([]any); ok {
 		for _, tv := range group {
 			d.TVs = append(d.TVs, text(py.AsObject(tv).Get("name")))
 		}
 	} else if tv := text(st.Get("tv")); tv != "" {
 		d.TVs = []string{tv}
+	}
+	if d.On = textfmt.And(slices.Concat(d.TVs, stringsIn(listed(st.Get("speakers"))))); d.On == "" && st.Get(byBluetooth) != nil {
+		d.On = "a Bluetooth device" // without its name, as the log has the message
 	}
 	return d
 }
