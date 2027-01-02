@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -22,6 +23,30 @@ func (anyKeyDriver) Connect(context.Context, device.PairMode) (device.Session, e
 	return keysTV{did: new([]string)}, nil
 }
 
+// keysTold is which keys this player was told of since the last time.
+func keysTold(t *testing.T, player *net.UnixConn) (keys []mpris.Pressed) {
+	t.Helper()
+	mpris.Tell(mpris.Look{Text: "the end"})
+	player.SetReadDeadline(time.Now().Add(20 * time.Second))
+	for b := make([]byte, 1<<16); ; {
+		n, err := player.Read(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var l mpris.Look
+		if err := json.Unmarshal(b[:n], &l); err != nil {
+			t.Fatal(err)
+		}
+		if l.Text == "the end" {
+			return keys
+		}
+		if l.Pressed == nil || l.Config != config.ConfigFile() {
+			t.Fatalf("it told %+v", l)
+		}
+		keys = append(keys, *l.Pressed)
+	}
+}
+
 // Somebody's play, pause and stop are told to the media keys' program, by whichever of Rimokon's remotes they come,
 // with the TV that they're for (#190). No other key is.
 func TestKeysForWhatPlaysAreTold(t *testing.T) {
@@ -33,28 +58,6 @@ func TestKeysForWhatPlaysAreTold(t *testing.T) {
 	settings.Set("BEAM_TV_hall", "lg 127.0.0.2")
 	on := func(tv string) *command {
 		return &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}, tv: tv, kind: "lg", drv: anyKeyDriver{answeringDriver{answering{info: device.Info{Kind: "lg"}}}}}
-	}
-	told := func() (keys []mpris.Pressed) {
-		t.Helper()
-		mpris.Tell(mpris.Look{Text: "the end"})
-		player.SetReadDeadline(time.Now().Add(20 * time.Second))
-		for b := make([]byte, 1<<16); ; {
-			n, err := player.Read(b)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var l mpris.Look
-			if err := json.Unmarshal(b[:n], &l); err != nil {
-				t.Fatal(err)
-			}
-			if l.Text == "the end" {
-				return keys
-			}
-			if l.Pressed == nil || l.Config != config.ConfigFile() {
-				t.Fatalf("it told %+v", l)
-			}
-			keys = append(keys, *l.Pressed)
-		}
 	}
 	inPipe := func(c *command, line string) {
 		presses := keypress.New(func(string) {})
@@ -80,7 +83,7 @@ func TestKeysForWhatPlaysAreTold(t *testing.T) {
 	} {
 		for tv, isDefault := range map[string]bool{"den": true, "hall": false} {
 			c.does(on(tv))
-			if got, want := told(), slices.Repeat([]mpris.Pressed{{TV: tv, Default: isDefault}}, c.keys); !slices.Equal(got, want) {
+			if got, want := keysTold(t, player), slices.Repeat([]mpris.Pressed{{TV: tv, Default: isDefault}}, c.keys); !slices.Equal(got, want) {
 				t.Errorf("%s: told %v, want %v", c.what, got, want)
 			}
 		}

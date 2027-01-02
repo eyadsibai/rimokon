@@ -289,6 +289,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	if video.State != "ad" && !nearMoveTime(video.Position, want, 0) {
 		return "", fmt.Errorf("the video plays on %s; %s was left alone, as someone moved to another place in the video meanwhile", to, from)
 	}
+	m.from.pressed("PAUSE")
 	if video.State != "paused" {
 		err = app.Pause(ctx)
 	}
@@ -449,6 +450,7 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	if fg, err := s.Foreground(ctx); err != nil || fg.ID != app.id {
 		return "", fmt.Errorf("%s is open on %s; %s was left alone, as something else is on its screen now", app.name, to, from)
 	}
+	m.from.pressed("PAUSE")
 	err = device.Unsupported("pause")
 	if k, ok := s.(device.MediaKeys); ok {
 		err = k.Media(ctx, "pause")
