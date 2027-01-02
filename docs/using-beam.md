@@ -154,6 +154,10 @@ longer than at home: one that takes more than about a second to get there is dro
 | The second screen, presentations, test patterns and full-screen messages | No, for the same reason |
 | Finding TVs, and finding one again when its address has changed | No. A search doesn't leave the network that this computer is on |
 
+A Samsung or DLNA TV is first asked where it takes its volume, and that answer may not find its way back through a
+subnet router. Rimokon can't read or set the volume then, or mute the TV, and says so. On a Samsung, `rimokon vol up`
+and `rimokon vol down` still work.
+
 Rimokon says no before it converts or sends anything. A broadcast to several TVs leaves out those that are away.
 For what doesn't work, use Rimokon on a computer at home, for example `ssh home-box rimokon cast film.mkv`.
 
