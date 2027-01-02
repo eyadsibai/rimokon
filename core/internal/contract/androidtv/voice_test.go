@@ -41,9 +41,7 @@ func newListener(t *testing.T, recorders ...string) *home {
 	t.Helper()
 	h := newTV(t)
 	h.sim.Set(to{"features": features | 0x8, "voice_mode": "accept"})
-	for _, name := range recorders {
-		h.Install(name)
-	}
+	h.has(recorders)
 	return h.with("MIC_STUB_SOUND="+spokenFile(), "MIC_STUB_LOG="+h.Path("recorders"))
 }
 
@@ -111,14 +109,6 @@ func (h *home) wantQuiet() {
 	}
 }
 
-// noRecorder is what's said where there's none.
-func noRecorder() string {
-	if runtime.GOOS == "darwin" {
-		return "recording what you say needs pw-record or arecord, which a Mac doesn't have. It works on Linux"
-	}
-	return "recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: " + installhint.Recorder.Hint()
-}
-
 // runs says whether a process does: one that has ended is still there until its parent takes note.
 func runs(pid int) bool {
 	if syscall.Kill(pid, 0) != nil {
@@ -147,6 +137,7 @@ func TestVoice(t *testing.T) {
 		{"PipeWire that only records to files", []string{"pw-record", "arecord"}, "MIC_STUB_PIPEWIRE=0.3.48", []string{"voice"}, "arecord"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			ofLinux(t, c.env)
 			h := newListener(t, c.have...)
 			if c.env != "" {
 				h = h.with(c.env)
@@ -156,6 +147,9 @@ func TestVoice(t *testing.T) {
 			tm.Type("\r")
 			tm.WantEnd(0)
 			h.wantHeard(0)
+			if aMac {
+				c.used = recorder.RimokonSound
+			}
 			if got := h.recorded(); !slices.Equal(got, []string{c.used}) {
 				t.Errorf("%q recorded, want %s", got, c.used)
 			}
@@ -202,12 +196,9 @@ func TestVoice_Killed(t *testing.T) {
 	h := newListener(t, "pw-record").with("MIC_STUB_SOUND=") // (no sound comes, and nothing would tell it that nobody takes it)
 	tm := h.Terminal("voice")
 	h.Until("the recorder to begin", func() bool { return len(h.recorded()) == 1 })
-	// With Ctrl-Z the recorder stops too: it's in the same process group
-	if group, err := syscall.Getpgid(h.records()[0].PID); err != nil || group != tm.PID() {
+	// With Ctrl-Z the recorder stops too: it's in the same process group. (A Mac's ends by itself after a while.)
+	if group, err := syscall.Getpgid(h.records()[0].PID); !aMac && (err != nil || group != tm.PID()) {
 		t.Errorf("the recorder is in the process group %d (%v), not in Rimokon's, %d", group, err, tm.PID())
-	}
-	if runtime.GOOS != "linux" {
-		return // (a Mac has no recorder but this stand-in)
 	}
 	tm.Signal(syscall.SIGKILL)
 	tm.WantEnd(-int(syscall.SIGKILL))
@@ -256,14 +247,14 @@ func TestVoice_Trouble(t *testing.T) {
 		{"a recorder that fails", []string{"arecord"}, "MIC_STUB_FAILS=arecord", nil,
 			"arecord failed: main:852: audio open error: No such file or directory"},
 		{"no microphone", []string{"pw-record"}, "MIC_STUB_SOUND=", nil, "no sound came from the microphone. Is one connected?"},
-		{"a microphone that's pulled out", []string{"pw-record"}, "MIC_STUB_THEN=gone", nil,
-			"the recording ended early: pw-record failed: stream node 57 error: no target node available"},
+		{"a microphone that's pulled out", []string{"pw-record"}, "MIC_STUB_THEN=gone", nil, pulledOut()},
 		{"a TV in standby", []string{"pw-record"}, "", to{"power": "standby"}, "the TV is in standby. Turn it on first: rimokon -t living on"},
 		{"a TV that refuses", []string{"pw-record"}, "", to{"voice_mode": "refuse"}, "the TV refused to listen. Is another remote talking to it?"},
 		{"a TV that says nothing", []string{"pw-record"}, "", to{"voice_mode": "silent"},
 			"the TV didn't start to listen. Try again, or try the microphone of its own remote"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			ofLinux(t, c.env)
 			h := newListener(t, c.have...)
 			if c.env != "" {
 				h = h.with(c.env)
@@ -287,7 +278,7 @@ func TestVoice_ATVThatDoesntListen(t *testing.T) {
 	const said = "beam: the living (androidtv) can't listen to what you say\n"
 	h.Beam("voice").Want(2, "", said)
 	h.wantQuiet()
-	must(t, os.Remove(h.Path("bin/pw-record")))
+	h.losesRecorders()
 	h.Beam("tv", "voice").Want(2, "", said)
 	h.wantKeys()
 }
@@ -522,12 +513,12 @@ func TestPipe_VoiceEndsByItself(t *testing.T) {
 	}{
 		{"the TV has heard enough", "pw-record", "MIC_STUB_THEN=noise", to{"voice_enough": 1}, []string{talking, talkedOut}, ""},
 		{"the TV refuses", "pw-record", "", to{"voice_mode": "refuse"}, []string{talkedOut}, "the TV refused to listen. Is another remote talking to it?"},
-		{"the microphone is pulled out", "pw-record", "MIC_STUB_THEN=gone", nil, []string{talking, talkedOut},
-			"the recording ended early: pw-record failed: stream node 57 error: no target node available"},
+		{"the microphone is pulled out", "pw-record", "MIC_STUB_THEN=gone", nil, []string{talking, talkedOut}, pulledOut()},
 		{"the recorder fails", "arecord", "MIC_STUB_FAILS=arecord", nil, []string{talkedOut},
 			"arecord failed: main:852: audio open error: No such file or directory"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			ofLinux(t, c.env)
 			h := newListener(t, c.have)
 			if c.env != "" {
 				h = h.with(c.env)
@@ -676,15 +667,10 @@ func TestPipe_VoiceOnATVThatHalfAnswers(t *testing.T) {
 	h.wantKeys("HOME")
 }
 
-// Where nothing is installed the key is there all the same on Linux, and says what to install.
+// Where nothing is installed the key is there all the same, and says what to install.
 func TestPipe_VoiceWithoutARecorder(t *testing.T) {
 	h := newListener(t)
 	p := h.pipe()
-	if runtime.GOOS == "darwin" {
-		p.expect(ready, active, onLauncher)
-		p.finish()
-		return
-	}
 	p.expect(readyToListen, active, onLauncher)
 	p.send("hold VOICE")
 	p.expect(talkedOut)

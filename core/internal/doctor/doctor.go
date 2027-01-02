@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -137,6 +138,7 @@ type Doctor struct {
 	exe    string // this program's file, "" when that's unknown
 	canUse func(path string) bool
 	path   func(host, setting string) route.Path
+	apps   []string // the folders with a Mac's apps
 
 	mediaKeys func(ctx context.Context) (bool, error)              // whether rimokon mpris runs on this desktop
 	recording func(ctx context.Context) ([]config.Recorder, error) // the apps that record from a microphone
@@ -145,7 +147,7 @@ type Doctor struct {
 // New is a Doctor for this computer.
 func New() *Doctor {
 	return &Doctor{linux: runtime.GOOS == "linux", which: Installed, probe: probePort, mac: discover.MAC, run: run, exe: executable(), canUse: canUse,
-		path: route.To, mediaKeys: mpris.Running, recording: recording}
+		path: route.To, apps: macsound.Folders(), mediaKeys: mpris.Running, recording: recording}
 }
 
 // Run makes every check.
@@ -170,8 +172,8 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	logPath := rimokonlog.Path() // before DevMode, which may set what the config sets, XDG_STATE_HOME too
 	h := d.checkConfig(r)
 	d.checkTools(r)
+	d.checkRecorder(r, h)
 	if d.linux {
-		d.checkRecorder(r, h)
 		d.checkOldUnits(r)
 		checkOldMenu(r)
 		d.checkOwnUnits(r)
@@ -186,6 +188,9 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkRoute(ctx, r, tv, answered)
 	}
 	d.checkSpeakers(r, h.speakers, answered)
+	if d.linux {
+		checkBluetooth(ctx, r)
+	}
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)

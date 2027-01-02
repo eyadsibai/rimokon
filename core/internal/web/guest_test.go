@@ -26,6 +26,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -489,13 +490,7 @@ const navigator = { language: "en" }, scrollTo = () => {};
 `
 
 // guestScript is the JavaScript of the guests' page: that of its simple layout comes first, as in a browser.
-func guestScript() string {
-	var all strings.Builder
-	for _, m := range regexp.MustCompile(`(?s)<script>\n"use strict";(.*?)</script>`).FindAllSubmatch(forGuests(guestPage), -1) {
-		all.Write(m[1])
-	}
-	return all.String()
-}
+func guestScript() string { return script(forGuests(guestPage)) }
 
 func TestTheGuestPageRuns(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -533,6 +528,8 @@ const fetch = async (path, o) => { asked.push([path, o.body]); if (reply.hold) a
   out.kept = await poll(fine({}));
   out.muted = made.most.textContent;
   out.away = [await poll({ status: 200, json: async () => { throw Error(); } }), await poll(fine({})), await poll(fine({ answers: false })), await poll(fine({}))];
+  await poll(fine({ volume: null, muted: false }));
+  out.unsaid = [made.vol.textContent, made.most.textContent];
   await poll(fine({ can_level: false, volume: null, muted: false }));
   out.steps = [made.up.hidden, made.mutes.hidden, made.vol.textContent, made.most.textContent];
   reply = { status: 403 };
@@ -560,6 +557,7 @@ const fetch = async (path, o) => { asked.push([path, o.body]); if (reply.hold) a
 		`"asked":[["/guest/api/volume","{\"step\":\"up\"}"]],"after":13,"late":"Not sent: the TV is taking too long.",` +
 		`"kept":"Not sent: the TV is taking too long.","muted":"muted",` +
 		`"away":["Can't reach Rimokon. Is this phone on the Wi-Fi?","","The TV doesn't answer. It may be off.",""],` +
+		`"unsaid":["Volume","up to 40"],` +
 		`"steps":[true,true,"Volume","down only"],` +
 		`"ended":[true,"This guest link has ended. Ask for a new one."],"then":0}`
 	if got := strings.TrimSpace(string(out)); got != want {

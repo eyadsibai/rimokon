@@ -69,7 +69,7 @@ func TestPausingTheTVDuringACall(t *testing.T) {
 		{name: "a Samsung", conf: tv("samsung", "") + on,
 			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in YouTube, and not in its other apps, which are left alone", ""}}},
 		{name: "a TV with DLNA", conf: tv("dlna", "") + on,
-			want: []Check{isOn, runs, quiet, {"calls", Warn, "den", "doesn't say whether its own apps play, so they're left alone; what Rimokon casts is paused", ""}}},
+			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in its DLNA player, and not in its own apps, which are left alone", ""}}},
 		{name: "over HDMI", conf: "[tv.den]\nkind = \"cec\"\nhost = \"auto\"\n" + on,
 			want: []Check{isOn, runs, quiet, {"calls", Warn, "den", "doesn't say whether its own apps play, so they're left alone", ""}}},
 		{name: "an Android TV", conf: tv("androidtv", "") + on,
@@ -78,6 +78,8 @@ func TestPausingTheTVDuringACall(t *testing.T) {
 				"rimokon -t den tv adb setup"}}},
 		{name: "with network debugging", conf: tv("androidtv", "adb = true\n") + on,
 			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in most apps, with network debugging on", ""}}},
+		{name: "a Fire TV", conf: tv("firetv", "") + on,
+			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in most apps", ""}}},
 		{name: "the TV of this command", conf: "default = \"den\"\n" + lg + "[tv.attic]\nkind = \"roku\"\nhost = \"192.0.2.8\"\n" + on, set: func(l *lab) { l.TV = "attic" },
 			want: []Check{isOn, runs, quiet, {"calls", OK, "attic", "says whether something plays in the channels that use the Roku's own player", ""}}},
 	} {

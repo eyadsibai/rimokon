@@ -4,13 +4,15 @@ import (
 	"os"
 	"strings"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
 // controlOnlyTargets rejects a selected Roku before handing media to cast. Queue
 // controls and help bypass this check. A mixed broadcast is passed to cast,
-// which skips Roku in its common target resolver.
+// which skips Roku in its common target resolver, and so is one that may be for
+// the YouTube app of each TV.
 func (b *beam) controlOnlyTargets(args []string) int {
 	if b.settings == nil {
 		return 0
@@ -34,7 +36,7 @@ func (b *beam) controlOnlyTargets(args []string) int {
 		}
 	}
 	// The caster diagnoses a conflicting selection.
-	if named && all {
+	if named && all || (named || all) && caster.OpensInApps(args) {
 		return 0
 	}
 	if named {

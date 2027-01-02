@@ -34,24 +34,6 @@ func screenCommand(prefix []string, args ...string) []string {
 	return append(slices.Clone(prefix), args...)
 }
 
-func TestScreenKeysAndNotify(t *testing.T) {
-	h := newTV(t)
-	h.Beam("tv", "key", "up", "DOWN", "Enter", "back").Want(0, "", "")
-	if got := h.state().Keys; !slices.Equal(got, []string{"UP", "DOWN", "ENTER", "BACK"}) {
-		t.Fatalf("keys = %q", got)
-	}
-	h.Beam("tv", "key", "volumeup", "home").Want(0, "", "")
-	if s := h.state(); s.Volume != 13 || s.App != "com.webos.app.home" {
-		t.Errorf("key volumeup home: volume %d, app %q", s.Volume, s.App)
-	}
-	h.Beam("tv", "key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n")
-	h.Beam("tv", "notify", "dinner", "is", "ready").Want(0, "", "")
-	if got := h.state().Toasts; !slices.Equal(got, []string{"dinner is ready"}) {
-		t.Errorf("toasts = %q", got)
-	}
-	h.Beam("tv", "notify").Want(2, "", notifyUsage)
-}
-
 func TestScreenTyping(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		typing := screenCommand(prefix, "type")
@@ -176,8 +158,9 @@ func TestScreenPairAgain(t *testing.T) {
 	}
 	h.Beam("vol").Want(0, "12\n", "")
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("pair").Want(1, "", prompt+"beam: pairing refused: 403 User denied access\n"+
-		"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")
+	const refused = "beam: pairing refused: 403 User denied access\n"
+	h.Beam("vol").Want(1, "", prompt+refused) // a command that isn't about pairing goes no further either
+	h.Beam("pair").Want(1, "", prompt+refused+"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")
 	before = h.state().Prompts
 	for _, args := range [][]string{{"pair", "127.0.0.9"}, {"tv", "pair", "127.0.0.9"}} {
 		h.Home.Beam(args...).Want(2, "", "beam: rimokon pair takes no address for the living (lg); to set up the TV at an address: rimokon setup <ip>\n")

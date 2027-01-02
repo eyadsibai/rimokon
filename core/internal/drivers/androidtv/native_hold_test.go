@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
@@ -56,7 +57,7 @@ func TestHoldPipeLateStart(t *testing.T) {
 	defer s.Close()
 	p := keypress.New(func(string) {})
 	defer p.End()
-	input := &pipeInput{p: &pipe{s: s}, arrows: newArrowQueue()}
+	input := &pipeInput{p: &pipe{s: s}, arrows: androidshell.NewArrows()}
 	late := p.At("hold", time.Now().Add(-time.Minute))
 	defer late.Done()
 	if err := input.do(late.In(bg), "hold", "HOME"); !errors.Is(err, keypress.ErrLate) {

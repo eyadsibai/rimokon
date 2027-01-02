@@ -300,7 +300,8 @@ func TestLGPublicYouTubePlay_NoScreenOrRefusedStop(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"dial_reattach": false, "dial_stop_refused": true})
 		h.lastDIALPreviouslyOpenedOverSSAP()
-		h.with(noWOL, "LGTV_YT_DIAL=15").Home.Beam("youtube", baseYTVideo).Want(1, "", "beam: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
+		h.lounged("LGTV_YT_DIAL=15").Home.Beam("youtube", baseYTVideo).Want(1, "", "beam: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
+		h.baseWantDIALLog("POST", "DELETE")
 	})
 }
 

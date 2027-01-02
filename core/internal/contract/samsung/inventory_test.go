@@ -41,3 +41,25 @@ func TestAllInventorySamsungWithoutPairing(t *testing.T) {
 		t.Fatalf("inventory changed learned settings: %v", err)
 	}
 }
+
+// The TV says over DLNA whether it's muted, and is opened for neither that nor its volume (#759).
+func TestAllInventorySamsungMuted(t *testing.T) {
+	h := newTV(t)
+	for _, muted := range []bool{true, false} {
+		h.sim.Set(to{"muted": muted})
+		var out struct {
+			TVs []struct {
+				Volume *int
+				Muted  *bool
+			}
+		}
+		r := h.Beam("status", "--all", "--json")
+		if err := json.Unmarshal([]byte(r.Out), &out); r.Code != 0 || err != nil || len(out.TVs) != 1 {
+			t.Fatalf("inventory: %d %q %q (%v)", r.Code, r.Out, r.Err, err)
+		}
+		if row := out.TVs[0]; row.Volume == nil || *row.Volume != 15 || row.Muted == nil || *row.Muted != muted {
+			t.Errorf("muted is %v, and it says %s", muted, r.Out)
+		}
+	}
+	h.wantUntouched()
+}

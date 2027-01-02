@@ -48,7 +48,7 @@ func TestBroadcastPlayingStreamWithFrozenClock(t *testing.T) {
 	fetch := &Fetch{First: now, Last: now, Bytes: 1}
 	sent := &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(),
-		formats: map[bool]*format{false: {sent: sent}}, changed: func() {}}
+		formats: map[way]*format{byDLNA: {sent: sent}}, changed: func() {}}
 	screen := &stage{say: looked{state: "PLAYING"}, at: 1}
 	m := &member{g: g, tv: tv{screen: screen}, state: "playing", on: memberOn{mode: "stream", length: 600},
 		pos: memberPosition{at: 1, seen: now}, device: memberDevice{ips: []string{flowFixtureIP}}}

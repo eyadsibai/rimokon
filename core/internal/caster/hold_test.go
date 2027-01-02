@@ -220,7 +220,7 @@ func memberAt(_ *testing.T, stream bool) followed {
 	now := time.Unix(1_800_000_000, 0)
 	fetch := &Fetch{First: now.Add(-time.Minute), Last: now, Bytes: 1}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {},
-		formats: map[bool]*format{false: {sent: &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}}}}
+		formats: map[way]*format{byDLNA: {sent: &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}}}}
 	screen := &stage{say: looked{state: "PLAYING"}, at: 500, length: 1e6}
 	m := &member{g: g, tv: tv{screen: screen}, kind: "lg", via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 1e6},
 		pos: memberPosition{at: 500, seen: now}, device: memberDevice{ips: []string{flowFixtureIP}}}
@@ -567,7 +567,7 @@ func TestAnLGsStandAfterAnEarlierHold(t *testing.T) {
 func TestABroadcastLGsStandAfterAnEarlierHold(t *testing.T) {
 	stand := time.Unix(1_800_000_000, 0)
 	now := stand
-	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}}}
+	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}}}
 	screen := &stage{say: looked{state: "PLAYING"}, at: 11}
 	m := &member{g: g, tv: tv{screen: screen}, kind: "lg", via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 600}, pos: memberPosition{at: 11, seen: now}}
 	m.heard.clock.observe(10, now)

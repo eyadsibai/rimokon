@@ -20,23 +20,29 @@ func pressed(t *testing.T, s *Sim, grid map[string]any, keys string) string {
 	return s.State().LetterGrid.Typed
 }
 
-// OK types the letter that the arrows got to. UP from a wide key goes back to the column that DOWN came from, or
-// to the key's first one after a step to the side, as on the real one.
+// OK types the letter that the arrows got to. UP from a wide key leads to its first column. On the older keyboard it goes
+// back to the column that DOWN came from, or to the key's first one after a step to the side.
 func TestLetterGrid_Keys(t *testing.T) {
 	s := tvOn(t)
+	const bottom = "DOWN DOWN DOWN DOWN DOWN DOWN "
 	for _, tc := range []struct {
 		what, keys, typed string
 		grid              map[string]any
 	}{
-		{what: "letters", keys: "OK RIGHT OK DOWN OK LEFT LEFT LEFT OK UP UP OK", typed: "abhga"},
+		{what: "letters", keys: "OK RIGHT OK DOWN OK LEFT LEFT LEFT OK UP OK", typed: "abhga"},
 		{what: "the right edge", keys: strings.Repeat("RIGHT ", 9) + "OK", typed: "f"},
-		{what: "space", keys: "OK " + strings.Repeat("DOWN ", 6) + "RIGHT OK UP OK", typed: "a 7"},
-		{what: "backspace", grid: map[string]any{"typed": "abc"}, keys: strings.Repeat("DOWN ", 6) + "OK OK", typed: "a"},
-		{what: "backspace in an empty box", keys: strings.Repeat("DOWN ", 8) + "OK", typed: ""},
-		{what: "clear", grid: map[string]any{"typed": "abc"}, keys: strings.Repeat("RIGHT ", 5) + strings.Repeat("DOWN ", 6) + "OK UP OK", typed: "0"},
-		{what: "back to another column", keys: "RIGHT " + strings.Repeat("DOWN ", 6) + "UP OK", typed: "6"},
+		{what: "space", keys: "OK RIGHT " + bottom + "OK UP OK", typed: "a 5"},
+		{what: "backspace", grid: map[string]any{"typed": "abc"}, keys: bottom + "RIGHT OK OK UP OK", typed: "a7"},
+		{what: "backspace in an empty box", keys: bottom + "DOWN DOWN RIGHT OK", typed: ""},
+		{what: "clear", grid: map[string]any{"typed": "abc"}, keys: strings.Repeat("RIGHT ", 5) + bottom + "RIGHT OK UP OK", typed: "9"},
+		{what: "the filters", keys: "UP OK RIGHT UP OK DOWN OK DOWN OK", typed: "fl"},
+		{what: "the older one's space", grid: map[string]any{"older": true}, keys: "OK " + bottom + "RIGHT OK UP OK", typed: "a 7"},
+		{what: "its backspace", grid: map[string]any{"older": true, "typed": "abc"}, keys: bottom + "OK OK", typed: "a"},
+		{what: "its clear", grid: map[string]any{"older": true, "typed": "abc"}, keys: strings.Repeat("RIGHT ", 5) + bottom + "OK UP OK", typed: "0"},
+		{what: "back to its other column", grid: map[string]any{"older": true}, keys: "RIGHT " + bottom + "UP OK", typed: "6"},
+		{what: "nothing above it", grid: map[string]any{"older": true}, keys: "UP UP OK", typed: "a"},
 		{what: "OKs that are lost", grid: map[string]any{"takes": 1}, keys: "OK RIGHT OK OK", typed: "a"},
-		{what: "other letters", grid: map[string]any{"rows": []string{"qwertyuiop", "asdfghjkl"}}, keys: strings.Repeat("RIGHT ", 9) + "OK DOWN OK DOWN UP OK", typed: "pll"},
+		{what: "other letters", grid: map[string]any{"rows": []string{"qwertyuiop", "asdfghjkl"}}, keys: strings.Repeat("RIGHT ", 9) + "OK DOWN OK DOWN UP OK", typed: "plg"},
 	} {
 		if got := pressed(t, s, tc.grid, tc.keys); got != tc.typed {
 			t.Errorf("%s: typed %q, want %q", tc.what, got, tc.typed)
@@ -87,8 +93,8 @@ func TestLetterGrid_Picture(t *testing.T) {
 	}
 	// written is how many pixels of the box are as bright as a letter
 	written := func(img image.Image) (n int) {
-		for x := gridBox.Min.X; x < gridBox.Max.X; x++ {
-			for y := gridBox.Min.Y; y < gridBox.Max.Y; y++ {
+		for x := 60; x < 236; x++ {
+			for y := 28; y < 52; y++ {
 				if shade(img, x, y) > 150 {
 					n++
 				}
@@ -96,13 +102,24 @@ func TestLetterGrid_Picture(t *testing.T) {
 		}
 		return n
 	}
-	img := look(nil, "DOWN DOWN RIGHT") // on n: the middles of m's, n's and o's keys, beside the letter
-	for x, white := range map[int]bool{62: false, 98: true, 134: false} {
-		if got := shade(img, x-11, 157-11); (got > 200) != white {
-			t.Errorf("the key at %d has the shade %d", x, got)
+	for _, k := range []struct {
+		older bool
+		first int // the middle of m's key; n's and o's are beside it
+		y     int
+		keys  uint32 // their shade
+	}{{older: false, first: 82, y: 152, keys: 54}, {older: true, first: 62, y: 157, keys: 69}} {
+		img := look(map[string]any{"older": k.older}, "DOWN DOWN RIGHT") // on n
+		for i, white := range []bool{false, true, false} {
+			if got := shade(img, k.first+36*i-11, k.y-11); white != (got > 200) || !white && (got < k.keys-5 || got > k.keys+5) {
+				t.Errorf("older %v: key %d has the shade %d", k.older, i, got)
+			}
 		}
 	}
-	empty := written(img)
+	above := look(nil, "UP") // on the filters, and on no letter
+	if button, a := shade(above, 262-11, 40-11), shade(above, 82-11, 80-11); button < 200 || a > 120 {
+		t.Errorf("on the filters their button has the shade %d, and a's key %d", button, a)
+	}
+	empty := written(look(nil, ""))
 	one, more := written(look(nil, "OK")), written(look(nil, "OK RIGHT OK"))
 	if one < empty+20 || more < one+20 {
 		t.Errorf("the box has %d bright pixels, %d with a letter and %d with two", empty, one, more)

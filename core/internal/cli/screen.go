@@ -140,7 +140,7 @@ func (c *command) textArg(words, literal []string) (string, int) {
 }
 
 // driverType is beam type [--enter] [--adb] <text> | --stdin on a TV whose driver types
-// without beam's session (device.TextTyper, Android TV). It takes some text, always.
+// without beam's session (device.TextTyper, Android TV and Fire TV). It takes some text, always.
 func (c *command) driverType(ctx context.Context, t device.TextTyper, args []string) int {
 	enter, asKeys := false, false
 	args, literal := splitAtDelimiter(args)
@@ -350,7 +350,7 @@ func (c *command) shot(ctx context.Context, args []string) int {
 }
 
 // driverShot is beam shot [file|-] on a TV whose driver takes a screenshot without a
-// session (device.Screenshotter on the Driver, Android TV): the TV's own PNG, whatever the
+// session (device.Screenshotter on the Driver, Android TV and Fire TV): the TV's own PNG, whatever the
 // file is called.
 func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args []string) int {
 	img, err := sh.Shot(ctx)
@@ -424,7 +424,7 @@ func (c *command) driverPeek(ctx context.Context, sh device.Screenshotter, args 
 		err = p.CheckPeek(ctx)
 	}
 	if err == nil {
-		code, err = c.peekIn(ctx, peeker{sh, "Android TV", "png", func(s *image.Shot) bool { return image.BlackPNG(s.Data) },
+		code, err = c.peekIn(ctx, peeker{sh, device.About(c.kind).Name, "png", func(s *image.Shot) bool { return image.BlackPNG(s.Data) },
 			driverPeekEnds}, mpv, every)
 	}
 	catching.last()

@@ -4,6 +4,7 @@ package sonos
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"net"
@@ -104,6 +105,31 @@ func TestLeaveWhenTheSystemDoesntListIt(t *testing.T) {
 	for _, r := range f.got {
 		if r.action == "BecomeCoordinatorOfStandaloneGroup" {
 			t.Error("it was told to leave")
+		}
+	}
+}
+
+// Whoever gives up while the system doesn't say yet that a group has changed hears just that, and not that the speaker
+// didn't do it.
+func TestGivenUpWhileAGroupChanges(t *testing.T) {
+	a, b := room(t, "Den"), room(t, "Kitchen")
+	house := sonos.House(a, b)
+	house.Put("Den", "Kitchen")
+	house.Stuck(true)
+	kitchen := called("kitchen", "127.0.0.1", b.Port())
+	for range 20 {
+		ctx, cancel := context.WithCancel(t.Context())
+		given := make(chan error, 1)
+		go func() { given <- kitchen.Leave(ctx) }()
+		for !strings.Contains(fmt.Sprint(b.State().Actions), "BecomeCoordinatorOfStandaloneGroup") {
+			time.Sleep(time.Millisecond)
+		}
+		cancel()
+		if err := <-given; !errors.Is(err, context.Canceled) {
+			t.Fatalf("given up: %v", err)
+		}
+		if err := b.Set(map[string]any{"clear": true}); err != nil {
+			t.Fatal(err)
 		}
 	}
 }

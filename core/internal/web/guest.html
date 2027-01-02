@@ -100,7 +100,7 @@ header p{margin:0;color:var(--soft)}
     <section class="group" aria-label="Volume">
       <div class="rocker">
         <button type="button" data-step="down" aria-label="Volume down"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
-        <div><b id="vol">–</b><span id="most"></span></div>
+        <div><b id="vol">Volume</b><span id="most"></span></div>
         <button type="button" id="up" data-step="up" aria-label="Volume up"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
       </div>
       <div id="mutes" class="row">
@@ -160,7 +160,7 @@ let about = nothing;
 function showVolume(d) {
   renderSimple({ ...about, level: d.volume, muted: d.muted });
   if (!level) return; // the TV never says it
-  $("vol").textContent = d.volume == null ? "–" : d.volume;
+  $("vol").textContent = d.volume ?? "Volume";
   $("most").textContent = d.muted ? "muted" : "up to " + most;
 }
 
@@ -230,7 +230,7 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 renderSimple(nothing);
-startSimple();
+startSimple(() => { $("says").textContent = inWords($("says").dataset.says); });
 status();
 setInterval(status, EVERY);
 </script>

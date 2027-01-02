@@ -31,7 +31,7 @@ import (
 func init() {
 	device.Register("chromecast", device.Kind{New: New, Ports: []int{castv2.CastPort}, Cast: device.ByGoogleCast,
 		Receiver: &device.CastReceiver{Connect: connectCast, InStandby: InStandby},
-		Name:     "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true,
+		Name:     "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true, YouTubeStarts: true,
 		TellsPlay: "in whatever is cast to it"})
 }
 
@@ -332,7 +332,7 @@ func (s *session) Media(ctx context.Context, action string) error {
 	}
 	st := s.c.Receiver()
 	if st.TransportID != "" && st.HasNamespace(castv2.NSMedia) {
-		wait, cancel := context.WithTimeout(ctx, mediaWait)
+		wait, cancel := route.WithTimeout(ctx, s.c.Host(), mediaWait)
 		s.c.MediaStatus(wait, st.TransportID) // a session it has comes with the answer
 		cancel()
 	}

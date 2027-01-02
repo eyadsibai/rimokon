@@ -1,127 +1,25 @@
 package ci
 
 import (
-	"os"
-	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 )
 
-func TestMacRetiredPythonUnitCoverage(t *testing.T) {
-	workflow, err := os.ReadFile("../../../.github/workflows/ci.yml")
-	if err != nil {
-		t.Fatal(err)
-	}
-	job := nativeJob(t, string(workflow), "macos-unit")
-	const firstOfThem = "TestRetiredLog(CorpusCLI|"
-	if strings.Count(string(workflow), firstOfThem) != 1 {
-		t.Fatal("the retired Python unit coverage must have exactly one native step")
-	}
+// Two of macos-unit's three jobs run the tests whose names named-tests has (the third builds the Nix package). That
+// each of them ran is the program's to see. Here it's that the jobs start it, and that its failure is theirs.
+func TestAMacRunsTheNamedTests(t *testing.T) {
+	workflow := packagingRead(t, "../../../.github/workflows/ci.yml")
+	job := nativeJob(t, workflow, "macos-unit")
 	if !strings.Contains(job, "        shard: [1, 2, 3]\n") || strings.Contains(job, "continue-on-error:") {
-		t.Error("the native step must be in the required three-shard Mac unit job")
+		t.Error("macos-unit has three jobs, and fails with any step of theirs")
 	}
-	step := proofStep(t, job, firstOfThem)
-	const header = `        if: strategy.job-index == 0
+	const want = `        if: strategy.job-index != 2
         working-directory: core
         env:
           RIMOKON_NO_DISCOVERY: "1"
           RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-`
-	run, valid := strings.CutPrefix(step, header)
-	if !valid {
-		t.Fatal("the native unit replacement step must run on exactly one shard, with discovery disabled and without error suppression")
-	}
-	// These are the unit-only native replacements. The others already run in
-	// the separate native contract planner. Keep the selectors narrow and
-	// require a real Node executable for the shipped JavaScript test.
-	selections := []struct {
-		pkg, selector string
-		count         int
-	}{
-		{"./internal/cli", "^(TestRetiredLog(CorpusCLI|StoredSecretsCLI|WriteThenReadCLI|BundleCLI)|TestStandaloneDebugSwitchAppliesToLogAndQuietCommands|TestExampleScenesUseBeamCommands)$", 6},
-		{"./internal/web", "^TestPage_(ThePagePlaysALinkFromEitherButton|ListsAreRebuiltOnlyWhenTheyChange)$", 2},
-		{"./internal/shared/castv2", "^(TestGoldenFrameCoverage|TestGoldenFrames|TestCodecRandomRoundTrips|TestCodecTruncatedAndFixedWidthFields|TestBadFrames|TestUnknownFieldsSkipped)$", 6},
-		{"./internal/sim/heos", "^(TestRemovedPlayerIsRefusedAndLosesState|TestAddedPlayerAnswers|TestStateForAbsentPlayerIsRefused)$", 3},
-		{"./internal/sim/roku", "^(TestParity_Recorded|TestECP|TestSet_WhatTheOtherTook)$", 3},
-		{"./internal/ci", "^(TestWorkflowEachCheckCanFail|TestWorkflowWhatCountsAsJoined|TestDistroCheck(FindsGuidesCommands|EveryMarkedBlockRuns|UnknownPackageManagerSaysSo|RefusesOutsideContainer)|TestNixNativeChecks|TestMacRetiredPythonUnitCoverage)$", 8},
-	}
-	commands := []string{"node --version"}
-	for _, selected := range selections {
-		commands = append(commands, "go test -race -count=1 -v "+selected.pkg+" -run '"+selected.selector+"'")
-		wantMacSelection(t, selected.pkg, selected.selector, selected.count)
-	}
-	if strings.TrimSpace(run) != strings.Join(commands, "\n          ") {
-		t.Error("the native replacement step must run every selected test, with Node and without result caching")
-	}
-	type nativeSelection struct {
-		pkg, selector string
-		count         int
-	}
-	additional := []struct {
-		shard      string
-		selections []nativeSelection
-	}{
-		{"1", []nativeSelection{
-			{"./internal/ci", "^(TestCIPlanClassification|TestCIWorkflow(SchedulingPolicy|RequiredGateVerdicts|PlanStepOnMergeCommit)|TestCIExternalWorkflowsWaitForReady|TestFrozenProtocolFixtureCorpus|TestFrozenOracleCorpusRejectsMissingChangedExtraAndLinkedFiles|TestFrozenProtocolOracleScheduled|TestSwiftStdinScannerSeesArguments|TestQMLStdinScannerSeesArrayArguments|TestPluginKeepsPastedValuesOffArgv|TestMacAppKeepsPastedValuesOffArgv)$", 12},
-		}},
-		{"1", []nativeSelection{
-			{"./internal/ci", "^(TestAURPackagesNeedSamePrograms|TestAURDefaultInstallKeepsFFmpegAndOptionalExtractor|TestOtherPackagesDoNotWrapOptionalOrTestTools|TestAURPackagesTakeThePlaceOfTheOldOnes|TestAURReleaseWorkflowLinesToFillIn|TestAURMessageSaysWhatToDoNext|TestAURPackagesShareInstallMessage)$", 7},
-			{"./internal/shared/youtube", "^TestLinkCases$", 1},
-		}},
-		{"1", []nativeSelection{
-			{"./internal/shared/config", "^TestMoveFolders", 11}, // the swap is a system call of its own there
-		}},
-	}
-	for _, selected := range additional {
-		var commands []string
-		for _, sel := range selected.selections {
-			commands = append(commands, "go test -race -count=1 -v "+sel.pkg+" -run '"+sel.selector+"'")
-			wantMacSelection(t, sel.pkg, sel.selector, sel.count)
-		}
-		want := "        if: strategy.job-index == " + selected.shard + "\n" +
-			"        working-directory: core\n" +
-			"        env:\n" +
-			"          RIMOKON_NO_DISCOVERY: \"1\"\n" +
-			"          RIMOKON_CONTRACT_STRICT: \"1\"\n" +
-			"        run: |\n          " + strings.Join(commands, "\n          ")
-		wantMacStep(t, string(workflow), job, commands[0], want)
-	}
-
-}
-
-func wantMacSelection(t *testing.T, pkg, selector string, count int) {
-	t.Helper()
-	pattern := regexp.MustCompile(selector)
-	files, err := filepath.Glob(filepath.Join("../..", pkg, "*_test.go"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	var matched int
-	declaration := regexp.MustCompile(`(?m)^func (Test[A-Z]\w*)\(`)
-	for _, file := range files {
-		body, err := os.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, match := range declaration.FindAllStringSubmatch(string(body), -1) {
-			if pattern.MatchString(match[1]) {
-				matched++
-			}
-		}
-	}
-	if matched != count {
-		t.Errorf("%s: native unit selection matches %d test declarations, want %d", pkg, matched, count)
-	}
-}
-
-func wantMacStep(t *testing.T, workflow, job, command, want string) {
-	t.Helper()
-	if strings.Count(workflow, command) != 1 {
-		t.Fatalf("%s must run once, in macos-unit", command)
-	}
-	if got := proofStep(t, job, command); strings.TrimSpace(got) != strings.TrimSpace(want) {
-		t.Errorf("the step with %s has the wrong shard, environment or commands: %q", command, got)
+        run: go run ./cmd/named-tests -race mac-${{ matrix.shard }}`
+	if got := proofStep(t, job, "cmd/named-tests"); strings.TrimSpace(got) != strings.TrimSpace(want) {
+		t.Errorf("the step is\n%s\nwant\n%s", got, want)
 	}
 }

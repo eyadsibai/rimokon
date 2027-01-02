@@ -39,6 +39,7 @@ func TestStatus_JSONSpotifyAtAnHourAndThenNothing(t *testing.T) {
 	want := map[string]any{
 		"app": "com.spotify.tv.android", "title": "Bohemian Rhapsody",
 		"channel": "Queen", "state": "playing", "position": float64(3723), "duration": nil,
+		"actions": []any{"play", "pause", "stop", "prev", "next"},
 	}
 	if got := playing(); !reflect.DeepEqual(got, want) {
 		t.Errorf("playing = %v, want %v", got, want)

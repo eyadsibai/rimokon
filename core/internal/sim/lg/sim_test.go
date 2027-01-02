@@ -415,8 +415,9 @@ func TestRefusedSeeks(t *testing.T) {
 	defer s.Close()
 	seek := func(want int) {
 		t.Helper()
-		if got, _, _ := tellDMR(t, s, "Seek", "<Unit>REL_TIME</Unit><Target>0:01:00</Target>"); got != want {
-			t.Errorf("it answered %d, not %d", got, want)
+		got, reply, _ := tellDMR(t, s, "Seek", "<Unit>REL_TIME</Unit><Target>0:01:00</Target>")
+		if got != want || want == 500 && replyField(reply, "errorCode") != "501" {
+			t.Errorf("it answered %d, not %d: %s", got, want, reply)
 		}
 	}
 	video := httptest.NewServer(http.NotFoundHandler())
@@ -1372,6 +1373,30 @@ func TestActiveStandbyHasNoForegroundApp(t *testing.T) {
 	}
 	c.Send(ask)
 	hear(t, c, `"appId": "`+first+`"`)
+}
+
+// A TV that has just been woken can still say that it's in standby. An app opened then is noted as one that nobody
+// sees.
+func TestWokenFromStandbyAfterAFewAnswers(t *testing.T) {
+	simtest.Turn(t)
+	s := tvOn(t)
+	if err := s.Set(map[string]any{"power": "Active Standby", "wakes_after": 2}); err != nil {
+		t.Fatal(err)
+	}
+	c := dial(t, s)
+	for _, want := range []string{activeStandby, activeStandby, active} {
+		c.Send(request("system.launcher/launch", `{"id": "netflix"}`))
+		hear(t, c, `"sessionId"`)
+		c.Send(request("com.webos.service.tvpower/power/getPowerState", "{}"))
+		hear(t, c, `"state": "`+want+`"`)
+	}
+	var in []string
+	for _, l := range s.State().Launches {
+		in = append(in, l.Power)
+	}
+	if !slices.Equal(in, []string{activeStandby, activeStandby, ""}) {
+		t.Errorf("opened in %q", in)
+	}
 }
 
 // Volume or mute changed at the TV (its own remote: /_sim/set) reaches getVolume's

@@ -21,8 +21,8 @@ func TestInventoryUnknownPowerAndNoRedirect(t *testing.T) {
 	d := tv.driver()
 	tv.set(func() { tv.info = `={"device":{"name":"TV"}}` })
 	out := d.Inventory(context.Background(), conf)
-	if !out.Reachable || out.Power != "" || out.Volume == nil || *out.Volume != 15 {
-		t.Fatalf("missing power wrongly inferred: %+v", out)
+	if !out.Reachable || out.Power != "" || out.Volume == nil || *out.Volume != 15 || out.Muted != nil {
+		t.Fatalf("power or mute, which the TV didn't say, wrongly inferred: %+v", out)
 	}
 	var landed atomic.Bool
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

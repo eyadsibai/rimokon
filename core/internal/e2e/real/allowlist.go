@@ -99,6 +99,7 @@ func allowedArgs(r *runner, args []string) bool {
 		{"tv", "key", "RIGHT", "LEFT", "UP", "DOWN"}, {"tv", "key", "HOME"}, {"tv", "key", "BACK"},
 		{"tv", "notify", "beam e2e test"}, {"tv", "notify", arabicNotice},
 		{"tv", "key", "RIGHT", "RIGHT"}, {"tv", "key", "LEFT", "LEFT"}, {"tv", "close", browserApp}, {"tv", "close", "youtube"},
+		{"tv", "close", "--home", browserApp}, {"tv", "close", "--home", youtubeApp},
 		{"tv", "screen", "on"}, {"tv", "screen", "off"},
 		{"youtube", "search", "--on-tv", searchText}, {"youtube", "search", "--on-tv", "--stdin"},
 		{"seek", "30"}, {"seek", "+10"}, {"seek", "-5"},

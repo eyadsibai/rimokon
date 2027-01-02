@@ -48,10 +48,10 @@ func pinPresentationHost(ctx context.Context, host string) (string, error) {
 	return only.String(), nil
 }
 
-func openPresentationReceiver(ctx context.Context, host string, useCast bool, port int) (presentationReceiver, error) {
+func openPresentationReceiver(ctx context.Context, tv PresentationTV, host string, port int) (presentationReceiver, error) {
 	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
-	if useCast {
+	if tv.Cast {
 		conn, err := castv2.Dial(ctx, host)
 		if err != nil {
 			return nil, errors.New("couldn't reach the selected Cast device")
@@ -62,7 +62,7 @@ func openPresentationReceiver(ctx context.Context, host string, useCast bool, po
 	if err != nil {
 		return nil, errors.New("couldn't reach the selected TV's media renderer")
 	}
-	return &presentationDLNA{player: p}, nil
+	return &presentationDLNA{player: p, on: tv.isOn}, nil
 }
 
 // waitPage waits until the TV shows the page it was given.
@@ -84,6 +84,16 @@ var pageLasts = pageClip - time.Minute
 type PresentationTV struct {
 	Name, Host string
 	Cast, Late bool
+	// Check asks the TV itself, where it can be asked, whether it's on, and never wakes it (nil: it isn't asked). An
+	// error is that it's off, or its picture: then it gets no page, as that could turn it on.
+	Check func(context.Context) error
+}
+
+func (t PresentationTV) isOn(ctx context.Context) error {
+	if t.Check == nil {
+		return nil
+	}
+	return t.Check(ctx)
 }
 
 // presentationScreen is one of them, with the page it was given last and the one it's being given.
@@ -111,7 +121,7 @@ func openPresentationScreen(ctx context.Context, server *Server, tv Presentation
 	if err != nil {
 		return nil, errors.New("couldn't open the private presentation media server")
 	}
-	receiver, err := openPresentationReceiver(ctx, host, tv.Cast, server.port())
+	receiver, err := openPresentationReceiver(ctx, tv, host, server.port())
 	if err != nil {
 		release()
 		return nil, err
@@ -125,10 +135,14 @@ func (s *presentationScreen) show(ctx context.Context, server *Server, title, cl
 	server.Send(s.candidate)
 	ctx, cancel := context.WithTimeout(ctx, 90*time.Second)
 	defer cancel()
-	if err := s.receiver.load(ctx, title, s.base+s.candidate.FilePath()); err != nil {
-		return err
+	err := s.receiver.load(ctx, title, s.base+s.candidate.FilePath())
+	if err == nil {
+		err = waitPage(ctx, s.receiver, s.Late)
 	}
-	if err := waitPage(ctx, s.receiver, s.Late); err != nil {
+	if err != nil {
+		if off := s.isOn(ctx); off != nil {
+			return off // rather than what failed because of it
+		}
 		return err
 	}
 	if s.old != nil {
@@ -144,6 +158,9 @@ func (s *presentationScreen) leave(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
 	err := s.receiver.stop(ctx)
+	if err != nil && s.isOn(ctx) != nil {
+		err = nil // the page has gone with the picture
+	}
 	for _, sent := range []*Sent{s.candidate, s.old} {
 		if sent != nil {
 			sent.Back()

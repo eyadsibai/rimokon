@@ -2,6 +2,7 @@ package caster
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -183,6 +184,59 @@ func TestPlayFromTheStart(t *testing.T) {
 	k.settle()
 	if k.state != "starting" || k.on.resumed != 0 {
 		t.Errorf("a library's: %s from %d", k.state, k.on.resumed)
+	}
+}
+
+// Asked for a place (--at), the first of them starts there once, whatever is remembered: also in the next service, and after a
+// try that failed.
+func TestPlayAtAPlace(t *testing.T) {
+	k := newTable(t)
+	films := []string{k.film("a.mp4"), k.film("b.mp4"), k.film("c.mp4")}
+	for _, film := range films {
+		k.put(film, places.Place{Pos: 200, Length: 600})
+	}
+	tv := k.tvs["192.0.2.1"]
+	tv.off = true
+	k.do("play", on("192.0.2.1").Set("at", 90), films[0])
+	k.settle()
+	k.do("add", on("192.0.2.1").Set("at", 120), films[1:]...)
+	k.settle()
+	if k.state != "error" {
+		t.Fatal("it's", k.state)
+	}
+	k.End()
+	k.begin()
+	tv.off = false
+	for n, want := range []int{90, 120, 200} {
+		k.do("jump", on("192.0.2.1"), strconv.Itoa(n+1))
+		k.settle()
+		if k.on.resumed != want {
+			t.Errorf("number %d from %d, want %d", n+1, k.on.resumed, want)
+		}
+	}
+	// Once it has played there, it's as any other
+	k.do("jump", on("192.0.2.1"), "1")
+	k.settle()
+	tv.at, tv.length = 91, 600
+	k.begins(tv)
+	tv.at = 300
+	k.after(time.Second)
+	k.do("stop", nil)
+	k.do("resume", nil)
+	k.settle()
+	if k.on.resumed != 300 {
+		t.Error("it goes on from", k.on.resumed)
+	}
+}
+
+func TestSeveralTVsAtAPlace(t *testing.T) {
+	w, to := newWall(t, "a dlna", "b chromecast cast")
+	film := w.film("a.mp4")
+	w.table.put(film, places.Place{Pos: 200, Length: 600})
+	w.do("play", to.Set("at", 90), film)
+	w.states("a playing", "b playing")
+	if n, cast := number(w.Status().State.Get("resumed_from")), w.last("b").start; n != 90 || cast != 90 {
+		t.Errorf("resumed from %v, the Cast device from %v", n, cast)
 	}
 }
 

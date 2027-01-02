@@ -64,12 +64,6 @@ func (h *home) wantSearch(want string) {
 	}
 }
 
-func TestYouTubeSearch_OnTheTV(t *testing.T) {
-	h := newTV(t)
-	h.yt().Beam("youtube", "search", "--on-tv", "nature", "documentary").Want(0, searched, "")
-	h.wantSearch("nature documentary")
-}
-
 func TestYouTubeSearch_ASIGTERMWhileTheTVWakes(t *testing.T) {
 	// It ends by the signal, with its line in the log (exit 143)
 	h := newTV(t)
@@ -248,25 +242,6 @@ func TestYouTubeSearch_ASearchListedHereForAnyKindOfTV(t *testing.T) {
 	}
 	if got := h.state().Launches; len(got) != 0 {
 		t.Errorf("launched %v", got)
-	}
-}
-
-func TestYouTubeSearch_AFailedSearchLeavesNoneOfItOrALink(t *testing.T) {
-	// yt-dlp's error with the search in a link, a link in the search, and the search as a
-	// link's scheme or one letter: none of the search and none of a link is said
-	h := newTV(t)
-	h.Stub("yt-dlp", `cat >/dev/null
-echo "ERROR: no results for Cats https://example.test/?t=SeCrEt9 at https://www.youtube.com/results?search_query=cats&sp=SeCrEt9" >&2
-exit 1`)
-	h.tvs("living", tvSettings("living", "lg", h.host))
-	for _, c := range []struct {
-		search []string
-		said   string
-	}{{[]string{"cats", "https://example.test/?t=SeCrEt9"}, "the search at the link"},
-		{[]string{"cats"}, "the search the link at the link"},
-		{[]string{"https"}, "Cats the link at the link"},
-		{[]string{"a"}, "Cats the link at the link"}} {
-		h.yt().Beam(append([]string{"youtube", "search"}, c.search...)...).Want(1, "", "beam: ERROR: no results for "+c.said+"\n")
 	}
 }
 

@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
@@ -28,12 +29,12 @@ import (
 
 func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
-		Ports: []int{3001, 3000}, LatePlayer: true, YouTubeAccounts: true,
+		Ports: []int{3001, 3000}, LatePlayer: true, YouTubeAccounts: true, BluetoothScreen: soundShareName,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
 		Older:  "An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to.",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
 		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
-		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
+		YouTube: true, YouTubeStarts: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
 		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}, TellsPlay: "in every app from webOS 7 on (2022), and only in YouTube before that"})
 }
@@ -114,7 +115,12 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if d.conf.host == "" {
 		return "", false
 	}
-	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
+	keyfile, err := d.conf.keyFile()
+	if err != nil {
+		return "", false
+	}
+	// At home the packet goes anyway. A TV away can only be asked, so there any key does that it hasn't refused (#191)
+	if !keyRecentlyTaken(keyfile, d.conf.host) && !(route.Remote(d.conf.host) && keyNotRefused(keyfile, d.conf.host)) {
 		return "", false
 	}
 	ctx, cancel := route.WithTimeout(ctx, d.conf.host, 6*time.Second)
@@ -187,6 +193,31 @@ func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Sess
 		return err
 	})
 	return session, err
+}
+
+// ConnectOn is Connect with the TV on (device.OnConnector). One that answers nothing and can't be woken is left to
+// Connect, which says so.
+func (d *Driver) ConnectOn(ctx context.Context, mode device.PairMode, say func(string)) (device.Session, error) {
+	host, err := d.conf.findHost()
+	if err != nil {
+		return nil, err
+	}
+	wakes := d.conf.mac != "" && !d.conf.elsewhere() && !route.Remote(host)
+	if wakes && !discover.Knock(host, d.port, 700*time.Millisecond) {
+		up := func(ctx context.Context) (bool, error) { return d.wokenUp(ctx, host, false), nil }
+		if err := wakeForYoutube(ctx, d.conf, host, say, up); err != nil {
+			return nil, err
+		}
+	}
+	tv, err := d.Connect(ctx, mode)
+	if err != nil {
+		return nil, err
+	}
+	if err := tv.(*session).wakeFromStandby(ctx, say); err != nil {
+		tv.Close()
+		return nil, err
+	}
+	return tv, nil
 }
 
 func (d *Driver) connectAt(ctx context.Context, host string, mode device.PairMode) (device.Session, error) {
@@ -342,7 +373,7 @@ func volumeStateOf(v *py.Object) (device.Volume, bool, error) {
 	}
 	vol := device.Volume{Muted: py.Truthy(muted)}
 	if n, ok := st.Get("volume").(py.Number); ok {
-		if level, isInt := pyInt(string(n)); isInt && level >= 0 && level <= 100 {
+		if level, isInt := parseInt(string(n)); isInt && level >= 0 && level <= 100 {
 			vol.Level, vol.Known = level, true
 		}
 	}
@@ -518,13 +549,22 @@ func (s *session) Key(ctx context.Context, key device.Key) error {
 	})
 }
 
+// openKeys opens the pointer socket, if it isn't open.
+func (s *session) openKeys(ctx context.Context) error {
+	if s.sock != nil {
+		return nil
+	}
+	sock, err := s.tv.buttonsCtx(ctx)
+	if err != nil {
+		return typed(err)
+	}
+	s.sock = sock
+	return nil
+}
+
 func (s *session) rawKey(ctx context.Context, name string) error {
-	if s.sock == nil {
-		sock, err := s.tv.buttonsCtx(ctx)
-		if err != nil {
-			return typed(err)
-		}
-		s.sock = sock
+	if err := s.openKeys(ctx); err != nil {
+		return err
 	}
 	if err := keypress.Once(ctx, s.sock.NetConn()); err != nil {
 		return err

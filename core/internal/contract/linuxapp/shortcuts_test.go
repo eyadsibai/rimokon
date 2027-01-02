@@ -24,11 +24,11 @@ type control struct {
 	X, Y         float64
 }
 
-// worded is every control that has words, also one under the list of keys. As in sees, a control that has just come may
-// not be at its place yet, so two looks have to find the same.
+// worded is every control that has words, also one under the list of keys. What a key has just brought gets its place
+// with the next frame, so this was seen twice, as in sees.
 func (s *person) worded() []control {
 	s.t.Helper()
-	last := ""
+	var last string
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		out, err := s.ipc("testTips", s.at)
 		var all []control
@@ -188,6 +188,8 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 		{on: "[", says: "remote.help.speed", deed: deed{shows: speed("0.6"), back: "]"}, click: onPad},
 		{on: "]", says: "remote.help.speed", deed: deed{shows: speed("1.5"), back: "["}, click: onPad},
 	}
+	focusPad := slices.Clone(touchpad)
+	focusPad[0].shows = func(l looked) bool { return l.text(word("remote.pad.dpadOnShort")) }
 	for _, page := range []struct {
 		name, status, ready string // what `status` and the TV's pipe say
 		env, there          string // what it's started with, and the keys that go to the page
@@ -205,6 +207,8 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 			{on: "⏎", says: "remote.help.castFirst", unnamed: true}, // from the box
 		}, audio, []key{power}), nothing: "← ↑ ↓ → ⌫ h i c [ ]"},
 		{name: "a TV away from home", status: awayFrom(t, "lg"), title: "remote.help.title", keys: slices.Concat(keys, info, box, touchpad, audio, []key{power}), nothing: "Tab"},
+		{name: "a TV that takes no cast, and has a focus to move (a Fire TV)", status: onKind(t, "firetv"), title: "remote.help.title",
+			ready: `{"ready":true,"keyboard":true,"pad":"dpad"}`, keys: slices.Concat(keys, info, box, focusPad, audio, []key{power}), nothing: "Tab"},
 		{name: "a TV over its cable", ready: `{"ready":true,"info":false}`, title: "remote.help.title",
 			status: replaceOne(t, onKind(t, "cec"), `,"volume":12`, ``), // which HDMI-CEC doesn't say
 			keys: slices.Concat(keys, []key{

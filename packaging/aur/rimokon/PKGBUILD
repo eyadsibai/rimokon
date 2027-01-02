@@ -17,7 +17,8 @@ optdepends=(
   'alsa-utils: talk to an Android TV that listens, without PipeWire (rimokon voice)'
   'android-tools: the apps of an Android TV and what it plays, over network debugging (rimokon tv adb setup)'
   'iproute2: fallback neighbour MAC lookup for Wake-on-LAN and discovery'
-  'avahi: find LG TVs automatically (LGwebOSTV.local)'
+  'bluez: play the sound of this computer on a TV or speaker over Bluetooth'
+  'avahi: look up an LG TV that has no address in your settings (LGwebOSTV.local)'
   'sunshine: use the TV as a wireless Hyprland monitor (rimokon screen)'
   'hyprland: wireless monitor (rimokon screen)'
   'ufw: rimokon firewall'
@@ -25,7 +26,7 @@ optdepends=(
   "mpv: watch the LG TV's screen (rimokon tv peek)"
   "openssh: read LG Developer Mode's token (rimokon devmode fetch)"
   'qrencode: a QR code for the phone remote (rimokon web)'
-  'libpulse: pause the TV during a call (pactl)'
+  'libpulse: pause the TV during a call, and move the sound to Bluetooth or the wireless screen (pactl)'
   'soco-cli: extended rimokon sonos commands'
   'quickshell: the remote and caster windows and the palette (rimokon remote --window, rimokon cast --window, rimokon palette)'
   'libnotify: the remote window says where a screenshot went (notify-send)'

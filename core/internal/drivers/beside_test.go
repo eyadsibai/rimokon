@@ -19,7 +19,7 @@ func TestFilesBesideAKey(t *testing.T) {
 		keyFile := pair.Path(kind, "den", key)
 		return keyFile + ".said", func(what string) { pair.Refused(keyFile, what, host) }
 	}
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind, func(t *testing.T) {
 			for _, dir := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"} {
 				t.Setenv(dir, t.TempDir())

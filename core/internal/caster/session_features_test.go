@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -120,6 +121,60 @@ func TestRecentOnBroadcast(t *testing.T) {
 		s, err := store.List(context.Background())
 		return err == nil && len(s.Items) == 2 && s.Items[0].Device != s.Items[1].Device
 	})
+}
+
+// A TV's own YouTube app says that it plays the video, and then it's in the list too. An ad before it isn't the video yet,
+// and nobody knows of a TV whose app says nothing.
+func TestRecentInTheTVsOwnApps(t *testing.T) {
+	w, to := newWall(t, "lg lg", "sam samsung")
+	tvs := w.rooms("lg", "sam")
+	tvs["sam"].dumb, tvs["lg"].quiet = true, true
+	store := recent.New(w.dir)
+	if err := store.SetEnabled(context.Background(), true, false); err != nil {
+		t.Fatal(err)
+	}
+	played := func() (on []string) {
+		s, err := store.List(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, item := range s.Items {
+			on = append(on, item.Device)
+		}
+		return on
+	}
+	w.plays(to, aYouTubeLink)
+	w.put(func() { tvs["lg"].shows("", "ad", 0); tvs["lg"].quiet = false })
+	w.asked(tvs["sam"])
+	w.asked(tvs["lg"])
+	if on := played(); len(on) > 0 {
+		t.Errorf("during the ad it has played on %q", on)
+	}
+	w.put(func() { tvs["lg"].shows(ourVideo, "playing", 0) })
+	w.until("the LG's line in the list", func() bool { return len(played()) > 0 })
+	w.asked(tvs["sam"])
+	if on := played(); !slices.Equal(on, []string{"lg"}) {
+		t.Errorf("it has played on %q", on)
+	}
+}
+
+// Each speaker of a cast has a line of its own, as each TV of a broadcast has.
+func TestRecentOnSpeakers(t *testing.T) {
+	store := recent.New(t.TempDir())
+	if err := store.SetEnabled(context.Background(), true, false); err != nil {
+		t.Fatal(err)
+	}
+	session, err := store.Session(recent.Source{Kind: "file", Ref: "/music/song.mp3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var to tv
+	to.on(&speakers{named: []speaker{{name: "kitchen"}, {name: "bath"}}})
+	confirmRecent(session, to)
+	s, err := store.List(context.Background())
+	if err != nil || len(s.Items) != 2 || s.Items[0].Device == s.Items[1].Device {
+		t.Errorf("recent: %+v, %v", s.Items, err)
+	}
 }
 
 func TestRecentCommands(t *testing.T) {

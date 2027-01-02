@@ -72,6 +72,9 @@ func (b *beam) discoverUntil(ctx context.Context, asJSON bool, s *config.Dict) e
 			if n := setUpAs(d); n != "" {
 				rows[i][4] = "(set up as " + n + ")"
 			}
+			if d.Shut() != "" {
+				rows[i][4] = strings.TrimSpace(rows[i][4] + " (can't be controlled)")
+			}
 			if rooms := groupedRooms(d); len(rooms) > 0 {
 				names := make([]string, len(rooms))
 				for j, m := range rooms {
