@@ -50,7 +50,7 @@ Item {
   // Volume is the speaker's when one is linked, else the TV's own speakers,
   // the same as `beam vol`.
   readonly property bool hasSonos: !!sonos.host
-  // What to call it: its kind's own name, which beam says
+  // What to call it: its kind's own name, from the status
   readonly property string speakerBrand: String(sonos.kind_name || "")
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")

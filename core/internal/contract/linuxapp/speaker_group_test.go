@@ -273,7 +273,8 @@ func TestTheGroupIsTheSameInTheBar(t *testing.T) {
 		if asks == "" || process == "" {
 			t.Fatal("no group in the Service")
 		}
-		return asks + all.String() + process
+		// Whatever either calls the program
+		return strings.ReplaceAll(asks+all.String()+process, `["beam", `, `["rimokon", `)
 	}
 	app, bar := parts(readSource(t, "apps", "linux", "Service.qml")), parts(barService(t))
 	if app != bar {

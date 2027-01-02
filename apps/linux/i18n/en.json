@@ -244,6 +244,7 @@
   "service.app.mediaPlayer": "Media player",
   "service.app.photos": "Photos & videos",
   "service.app.screenShare": "Screen Share",
+  "service.app.soundShare": "Sound Share (Bluetooth speaker)",
   "service.browse.all": "All files",
   "service.browse.title": "Cast a video or music",
   "service.browse.media": "Videos and music",

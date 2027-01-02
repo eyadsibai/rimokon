@@ -173,6 +173,15 @@ Owner approval first. This is **not tried on a real TV yet**. The launcher can c
 | C | Leave B's page open, select the same room on the owner phone page, tap **testfilm** once and check the visible title again. Keep account details out of the pictures. If either trial misses A, report the mismatch so LG can fall back to the app. |
 | D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
 
+### Sound Share on LG (#716), read-only
+
+With the owner's permission, wait for an **already paired, already on** LG to show Sound Share during normal use. Use the configured room in place of `den`. If the TV is off or asks to pair, stop. Leave the screen, Bluetooth and audio routing alone.
+
+1. Note whether the TV itself shows a waiting screen or a source, without recording its name. Run `rimokon -t =den tv foreground`. Expect `com.webos.app.btspeakerapp`.
+2. Run `rimokon -t =den tv status`. Expect the same `app:` and `screen:  Sound Share (Bluetooth speaker)`.
+3. Run `rimokon -t =den status --json | jq '.tv | {app, app_name, app_builtin}'`. Check that the ID is unchanged, the name matches the screen line and the key is `soundShare`. Check the same room's remote if already open. No connection state or peer should be inferred.
+4. If the viewer later changes screens on their own, repeat the status check and verify that the old label clears. Save only the three fields, the TV model and the webOS version. Launch, close and the HDMI return are simulator checks only.
+
 ### Power, apps and inputs
 
 | Do | You should see | Put back |

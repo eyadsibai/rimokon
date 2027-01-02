@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
@@ -166,6 +167,10 @@ func statusLines(st device.Status, v voice) string {
 	}
 	if a.app != "" {
 		fmt.Fprintln(&b, "app:    ", textfmt.OneLine(a.app))
+		if a.app == apps.SoundShare {
+			name, _ := apps.ScreenName(a.app)
+			fmt.Fprintln(&b, "screen: ", name)
+		}
 	}
 	if a.input != "" {
 		fmt.Fprintln(&b, "input:  ", textfmt.OneLine(a.input))

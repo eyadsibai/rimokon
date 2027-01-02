@@ -607,8 +607,10 @@ function render(s) {
   $("power").hidden = $("ring").hidden = speaker;
   $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
   const on = !!tv.on;
+  const onScreen = tv.app_builtin === "soundShare" && globalThis.navigator?.language?.split("-")[0] === "ar"
+    ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : tv.app_name || tv.app;
   const details = tv.paired === false ? "Not paired: run rimokon pair" : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
-    on ? ["On", tv.app_name || tv.app].filter(Boolean).join(" · ") : "Off";
+    on ? ["On", onScreen].filter(Boolean).join(" · ") : "Off";
   const audioState = sonos.reachable ? "Speaker" : "Not answering";
   $("tv-state").textContent = s.error || (speaker ? audioState : details);
   $("power").setAttribute("aria-label", on ? "Turn off" : "Turn on");

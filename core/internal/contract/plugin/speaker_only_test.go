@@ -68,7 +68,7 @@ var windowOpen = {command: [], get running() {return false;}, set running(v) {if
 media.targeted = args => args;
 remote.svc.beam = args => ["beam"].concat(args);
 var root = {close() {}, open() {}, runInstall() {starts.push('install');}, runSetup() {starts.push('setup');},
-  openRemote, toggleRemote, checkWindows() {openCheckedWindow();}, beamStamp: "checked", windowProblem: "", requestedWindow: "", openingWindow: false};
+  openRemote, toggleRemote, checkWindows() {openCheckedWindow();}, windowStamp: "checked", windowProblem: "", requestedWindow: "", openingWindow: false};
 function check(want, description) {
   if (JSON.stringify(starts) !== JSON.stringify(want)) throw new Error(description + ': ' + JSON.stringify(starts));
   starts = [];
@@ -81,7 +81,7 @@ check([], 'speaker-only status started TV commands');
 if (powerEnabled() || pipeRuns()) throw new Error('speaker-only TV controls enabled');
 if (!audioVisible()) throw new Error('speaker-only audio controls hidden');
 for (const open of [primaryAction, openRemote, toggleRemote]) { open(); root.openingWindow = false; }
-check(['beam -s =arc remote --window', 'beam -s =arc remote --window', 'beam -s =arc remote --window --toggle'], "the speaker's remote");
+check(['rimokon -s =arc remote --window', 'rimokon -s =arc remote --window', 'rimokon -s =arc remote --window --toggle'], "the speaker's remote");
 media.canControlAudio = false; // out of the settings
 primaryAction(); toggleRemote(); check([], 'a speaker that is gone has no remote');
 media.pickedSpeaker = "";
@@ -91,7 +91,7 @@ for (const status of [{tvs:[{id:'den'}], tv:{reachable:false}}, {tvs:[], tv:{rea
   tvs = status.tvs; tv = status.tv; target = tvs.length ? tvs[0].id : "";
   if (!powerEnabled()) throw new Error('TV power disabled for a valid TV');
   setTvPower(true); setTvPower(false); primaryAction();
-  check(['beam tv on','beam tv off','beam remote --window'], 'normal TV controls');
+  check(['rimokon tv on','rimokon tv off','rimokon remote --window'], 'normal TV controls');
   root.openingWindow = false;
 }
 // Losing the last TV also makes an already-created remote's pipe ineligible.
