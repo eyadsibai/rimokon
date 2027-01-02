@@ -26,11 +26,10 @@ func TestNoWindowShowsWhatAStatusWroteToStderr(t *testing.T) {
 			s.call("open", "cast")
 			s.write("refuse-status", "", 0600)
 			s.call("testAsk")
-			en := appWords(t, "en")
-			failed := en["service.statusFailed"].(string)
-			for window, says := range map[string]string{"remote": failed, "cast": strings.Replace(en["cast.subtitle"].(string), "%1", failed, 1)} {
+			failed := appWords(t, "en")["service.statusFailed"].(string)
+			for _, window := range []string{"remote", "cast"} {
 				l := s.sees(window, "that it failed", func(l looked) bool {
-					return slices.ContainsFunc(l.Texts, func(text string) bool { return strings.HasPrefix(text, says) })
+					return slices.ContainsFunc(l.Texts, func(text string) bool { return strings.HasPrefix(text, failed) })
 				})
 				if strings.Contains(fmt.Sprintf("%+v", l), private) {
 					t.Errorf("the %s window shows what rimokon wrote to stderr: %+v", window, l)

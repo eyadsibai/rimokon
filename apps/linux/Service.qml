@@ -130,7 +130,7 @@ Item {
   function bluetoothOf(state) { return state.bluetooth ? tvLabel(state.tv) || String(state.bluetooth.name || "") : "" }
   readonly property string castBluetooth: bluetoothOf(cs)
   // Whether the cast is on the TV controlled here: on speakers it's on none
-  readonly property bool castHere: casting && castPlace === "" && !(cs.bluetooth && !cs.tv)
+  readonly property bool castsHere: casting && castPlace === "" && !(cs.bluetooth && !cs.tv)
   readonly property bool hasNext: cs.index + 1 < queueLength
 
   readonly property int refreshIntervalSec: {
@@ -484,7 +484,7 @@ Item {
     if (!run(["move", "=" + id], strings.t("service.action.move").arg(tvLabel(id)), "move")) return
     moveClear.stop()
     moveFailed = false
-    movesCast = castHere ? tvLabel(id) : ""
+    movesCast = castsHere ? tvLabel(id) : ""
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
   function moveEnded(code, said, warned) {

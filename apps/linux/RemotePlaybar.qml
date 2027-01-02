@@ -10,7 +10,7 @@ ColumnLayout {
   readonly property var strings: remote.strings
 
   // Not while something else is known to be on here: another input, or a cast
-  readonly property bool shown: remote.playing !== null && remote.svc.contextual.mode !== "hdmi" && !(remote.svc.castHere && remote.svc.cs.waiting !== true)
+  readonly property bool shown: remote.playing !== null && remote.svc.contextual.mode !== "hdmi" && !(remote.svc.castsHere && remote.svc.cs.waiting !== true)
 
   visible: shown
   spacing: Style.space(2)
