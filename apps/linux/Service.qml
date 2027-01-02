@@ -96,7 +96,7 @@ Item {
   // "power", "screen", "scene", "key", or "" when nothing runs.
   property string actionKind: ""
 
-  // Casting goes through the cast service (~/.local/bin/cast), which keeps playing
+  // Casting goes through the cast service (`rimokon cast`), which keeps playing
   // when the window closes. `rimokon cast watch` streams its state while a window is open.
   property var videos: []
   property var cs: ({ state: "idle", queue: [], index: -1, position: 0, duration: 0 })
