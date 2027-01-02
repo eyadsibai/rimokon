@@ -1455,7 +1455,7 @@ The guest gets the arrows, OK and Back, play, pause, stop, rewind and fast-forwa
 - **With the arrows, a guest can go wherever the TV's own menus lead.** Use the TV's own locks for what they shouldn't open.
 - Anyone who has the link can use it until it ends, and like the rest of `rimokon web` it's plain HTTP, for a network you trust. If you started `rimokon web` with `--host` or `--port`, give these commands the same.
 
-The [v0.12 design reference](design/remote-controls.md#try-the-design) includes a [phone preview](https://rimokon.dev/remote-study.html?platform=phone) with sample devices. It works without your private link.
+The [design of the remotes](design/remote-controls.md#try-the-design) has an [example of the phone remote](https://rimokon.dev/remote-study.html?platform=phone) with sample devices. It works without your private link.
 
 ### From the browser
 
