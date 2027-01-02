@@ -191,3 +191,19 @@ func TestYouTubePlay_AnotherVideoMeanwhile(t *testing.T) {
 	h.wantPlaying(otherVideo, 0)
 	h.wantNoKeys()
 }
+
+// Nor does it come back over a video that played at once, whose own command has ended by then.
+func TestYouTubePlay_AnotherVideoPlaysMeanwhile(t *testing.T) {
+	h := newTV(t)
+	h.sim.Set(to{"youtube_picker": []string{"RIGHT", "ENTER"}})
+	first := h.lounged().start("youtube", baseYTVideo)
+	h.waits(first)
+	second := h.lounged().start("youtube", otherVideo)
+	h.Until("the second video in the app", func() bool { return h.inLounge().Video == otherVideo })
+	h.sim.Set(to{"remote": []string{"RIGHT", "ENTER"}})
+	if r := second.Wait(); r.Code != 0 {
+		t.Errorf("the second: exit %d, stderr %q", r.Code, r.Err)
+	}
+	failed(t, first.Wait(), pickAccount, "another video was sent to the TV meanwhile")
+	h.wantPlaying(otherVideo, 0)
+}

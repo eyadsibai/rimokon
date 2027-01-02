@@ -3,7 +3,7 @@
 package mcp
 
 import (
-	"path/filepath"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -39,14 +39,15 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 			t.Errorf("YouTube is %+v, and the TV got %q", l, keys)
 		}
 	}
+	ended := func() int { // the commands that saw their video play
+		log, _ := os.ReadFile(f.Path("state/beam/beam.log")) // not there before the first line
+		return strings.Count(string(log), "youtube: exit 0 in ")
+	}
 	chosen := func(video string) {
 		t.Helper()
+		before := ended()
 		sim.Set(object{"remote": []string{"RIGHT", "ENTER"}})
-		f.Until("the command to end", func() bool {
-			found, err := filepath.Glob(f.Path("run/rimokon-lg/youtube-*"))
-			must(t, err)
-			return len(found) == 0
-		})
+		f.Until("the command to end", func() bool { return ended() > before })
 		if l, _ := youtube(); l.Video != video || len(l.Picker) != 0 {
 			t.Errorf("YouTube is %+v", l)
 		}

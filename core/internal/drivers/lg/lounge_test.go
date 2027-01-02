@@ -388,18 +388,8 @@ func TestYoutubeTurn(t *testing.T) {
 	if !first.passed() || second.passed() {
 		t.Errorf("first passed: %v, second: %v", first.passed(), second.passed())
 	}
-	first.end() // leaves the second's
-	if third := takeYoutubeTurn("127.0.0.1"); !second.passed() {
-		t.Error("the second isn't passed")
-	} else {
-		third.end()
-	}
-	if second.passed() {
-		t.Error("passed by one that has ended")
-	}
-	other.end()
-	if left, err := filepath.Glob(filepath.Join(dir, "rimokon-lg", "*")); err != nil || len(left) != 0 {
-		t.Errorf("left %q, %v", left, err)
+	if notes, err := filepath.Glob(filepath.Join(dir, "rimokon-lg", "*")); err != nil || len(notes) != 2 {
+		t.Errorf("%q, %v; want a note for each TV", notes, err)
 	}
 	// Nowhere to note it: it goes on, alone
 	file := filepath.Join(dir, "file")
@@ -409,8 +399,6 @@ func TestYoutubeTurn(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", file)
 	if lone := takeYoutubeTurn("127.0.0.1"); lone != (youtubeTurn{}) || lone.passed() {
 		t.Errorf("a turn without a folder: %+v", lone)
-	} else {
-		lone.end()
 	}
 }
 

@@ -64,7 +64,6 @@ func (d *Driver) playYouTube(ctx context.Context, vid string, start int, say fun
 		return err
 	}
 	turn := takeYoutubeTurn(host)
-	defer turn.end()
 	before, err := d.awaitYoutubeTV(ctx, host, true, say)
 	if err != nil {
 		return err
@@ -254,7 +253,8 @@ func linkError(err error) (most time.Duration, why error) {
 
 // youtubeTurn is the last video that was asked for on a TV, by any Rimokon on this computer: in the
 // terminal, on the phone page, by an agent. While the TV asks who's watching several may wait, each
-// telling the app its own video again and again. An older one gives way to the last.
+// telling the app its own video again and again. An older one gives way to the last. The note of that stays
+// when its command has ended, as the older one may look only then, and would put its video over it.
 type youtubeTurn struct{ note, id string }
 
 // takeYoutubeTurn is the turn of a video that's asked for now. Without a folder for the note it has
@@ -287,11 +287,4 @@ func (t youtubeTurn) passed() bool {
 	}
 	id, err := os.ReadFile(t.note)
 	return err == nil && string(id) != t.id
-}
-
-// end takes the note away, unless it's another's by now.
-func (t youtubeTurn) end() {
-	if t.note != "" && !t.passed() {
-		os.Remove(t.note)
-	}
 }
