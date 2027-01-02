@@ -107,11 +107,13 @@
   "remote.cec.hint": "This TV is controlled over HDMI-CEC, through the cable: power, volume, and the keys it accepts. No apps, typing or casting.",
   "remote.cec.input": "Show this computer",
   "remote.cec.inputTip": "Switch the TV to this computer's input",
+  "remote.cast.back10": "Back 10 seconds",
   "remote.cast.browse": "Browse…",
   "remote.cast.browseTooltip": "Pick a video or music anywhere on this machine",
   "remote.cast.caster": "Caster…",
   "remote.cast.casterTooltip": "Queue, whole folders, links, continue where you left off",
   "remote.cast.failed": "Didn't play",
+  "remote.cast.forward10": "Forward 10 seconds",
   "remote.cast.on": "Casting on %1",
   "remote.cast.next": "Next in the queue",
   "remote.cast.noMatch": "No video matches",
@@ -121,6 +123,7 @@
   "remote.cast.play": "Play",
   "remote.cast.playing": "Playing on the TV",
   "remote.cast.position": "%1 of %2",
+  "remote.cast.queue": "Queue",
   "remote.cast.search": {
     "one": "Search %1 video (/)",
     "other": "Search %1 videos (/)"

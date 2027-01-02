@@ -803,6 +803,7 @@ Item {
   // The remote's: for a cast on another TV they name that one, not the remote's
   function stopCast() { castCmd(["stop"], castElsewhere) }
   function seekCast(secs) { castCmd(["seek", String(Math.max(0, Math.round(secs)))], castElsewhere) }
+  function jumpCast(by) { castCmd(["seek", by], castElsewhere) }   // "-10" or "+10"
   function toggleCast() { castCmd(["toggle"], castElsewhere) }
   function nextCast() { castCmd(["next"], castElsewhere) }
 

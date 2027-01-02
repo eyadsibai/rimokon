@@ -425,12 +425,41 @@ func (b *Beam) link(body object) (answer, error) {
 }
 
 func (b *Beam) cast(body object) (answer, error) {
-	cmd := word(body, "cmd")
-	if !slices.Contains(castCmds, cmd) {
+	argv := []string{"cast", word(body, "cmd")}
+	switch cmd := argv[1]; {
+	case cmd == "back":
+		argv = []string{"cast", "seek", "-10"}
+	case cmd == "forward":
+		argv = []string{"cast", "seek", "+10"}
+	case cmd == "jump":
+		n, _ := body["n"].(json.Number)
+		at, err := strconv.Atoi(string(n))
+		src := word(body, "src")
+		if err != nil || at < 1 || src == "" {
+			return answer{}, badRequest("jump needs a place in the queue and what's there")
+		}
+		if !b.queued(at, src) {
+			return answer{msg: "the queue has changed; pick again"}, nil
+		}
+		argv = append(argv, strconv.Itoa(at))
+	case !slices.Contains(castCmds, cmd):
 		return answer{}, badRequest("unknown cast command")
 	}
 	defer b.beginChange()()
-	return ran(b.run([]string{"cast", cmd}, usual, ""))
+	return ran(b.run(argv, usual, ""))
+}
+
+// queued says whether the queue still has src at that place: the page's list may be some seconds old.
+func (b *Beam) queued(at int, src string) bool {
+	ok, out := b.look([]string{"cast", "status", "--json"}, 10*time.Second)
+	v, _ := parse([]byte(out))
+	state, _ := v.(object)
+	queue, _ := state["queue"].([]any)
+	if !ok || at > len(queue) {
+		return false
+	}
+	row, _ := queue[at-1].(object)
+	return word(row, "src") == src
 }
 
 // move goes on with what's on one TV on another. The page names both: the current TV may have changed

@@ -64,7 +64,11 @@ header{display:flex;align-items:center;gap:12px}
 .now .why{margin:0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .now .each{display:grid;gap:4px;text-align:start;overflow-wrap:anywhere}
 .now .time{flex:none;font-variant-numeric:tabular-nums}
-.bar{height:10px;border-radius:5px;background:var(--key);overflow:hidden}
+/* Ten seconds back and forward stand at the two ends of the bar */
+.jumps{display:flex;align-items:center;gap:12px}
+.jumps .round{width:48px;height:48px}
+.jumps svg{width:30px;height:30px;stroke-width:2}
+.bar{flex:1;height:10px;border-radius:5px;background:var(--key);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:5px}
 .transport{display:flex;justify-content:center;gap:12px}
 .transport .round{width:48px;height:48px}
@@ -113,7 +117,11 @@ header{display:flex;align-items:center;gap:12px}
 .results{display:grid;gap:8px;max-height:330px;overflow-y:auto}
 .results button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;text-align:start;padding:8px;border-radius:18px;min-height:0;align-items:center}
 .results img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--pad)}
-.results b{font-weight:800;font-size:.92rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.queue{display:grid;gap:6px;max-height:330px;overflow-y:auto}
+.queue button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:start;padding:8px 14px;border-radius:18px}
+.queue span{font-weight:500;font-size:.92rem;font-variant-numeric:tabular-nums}
+.queue [aria-current]{background:var(--strong);color:var(--on-strong)}
+.results b,.queue b{font-weight:800;font-size:.92rem;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .results span{font-weight:500;font-size:.85rem}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:92vw;
   background:#3a1238;color:#f3faf5;border:2px solid var(--power);padding:12px 18px;border-radius:24px;font-size:.95rem}
@@ -146,6 +154,9 @@ header{display:flex;align-items:center;gap:12px}
   <symbol id="i-rew" viewBox="0 0 24 24"><path d="M11 7v10l-7-5zM20 7v10l-7-5z" fill="currentColor"/></symbol>
   <symbol id="i-ff" viewBox="0 0 24 24"><path d="M13 7v10l7-5zM4 7v10l7-5z" fill="currentColor"/></symbol>
   <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19 6v5h-5M19 11a7.5 7.5 0 1 0 .5 4"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h7.5M4 17.5h7.5"/><path d="M15.5 11.5v7l5-3.5z" fill="currentColor"/></symbol>
+  <symbol id="i-backten" viewBox="0 0 30 30"><path d="M8 6.8a11 11 0 1 1-3.7 5.6M8.3 2v5.2h5.2M10.8 13.6l2-1.3v7.4"/><ellipse cx="18" cy="16" rx="2.4" ry="3.7"/></symbol>
+  <symbol id="i-forwardten" viewBox="0 0 30 30"><path d="M22 6.8a11 11 0 1 0 3.7 5.6M21.7 2v5.2h-5.2M10.8 13.6l2-1.3v7.4"/><ellipse cx="18" cy="16" rx="2.4" ry="3.7"/></symbol>
 </svg>
 <main>
   <header>
@@ -203,14 +214,20 @@ header{display:flex;align-items:center;gap:12px}
     <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
     <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
     <p class="why" id="now-why" role="status" dir="auto" hidden></p>
-    <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
+    <div class="jumps">
+      <button type="button" class="round" data-cast="back" hidden aria-label="Back 10 seconds"><svg aria-hidden="true"><use href="#i-backten"/></svg></button>
+      <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
+      <button type="button" class="round" data-cast="forward" hidden aria-label="Forward 10 seconds"><svg aria-hidden="true"><use href="#i-forwardten"/></svg></button>
+    </div>
     <div class="transport">
       <button type="button" class="round" data-cast="prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
       <button type="button" class="round on" data-cast="toggle" id="now-toggle" aria-label="Pause"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
       <button type="button" class="round" data-cast="next" aria-label="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
       <button type="button" class="round" data-cast="stop" aria-label="Stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
       <button type="button" class="round" data-cast="resync" hidden aria-label="Line the TVs up again"><svg aria-hidden="true"><use href="#i-sync"/></svg></button>
+      <button type="button" class="round" id="now-queue" hidden aria-label="Queue" aria-controls="queue"><svg aria-hidden="true"><use href="#i-queue"/></svg></button>
     </div>
+    <div class="queue" id="queue" role="group" aria-label="Queue" hidden></div>
     <div class="muted" id="now-group" hidden></div>
   </section>
 
@@ -443,11 +460,14 @@ function showCast(c, here) {
   // A broadcast: each TV and what it's doing, one to a line when one of them says more
   const group = c.group || [];
   $("now-group").hidden = group.length === 0;
-  // Nothing's left to stop or line up in a broadcast that failed, and it has one video only
+  // Nothing's left to stop or line up in a broadcast that failed, and it has one video only. In a radio
+  // station, and in a video that only waits to start, there's no place to jump to.
+  const jumps = casting && !c.waiting && !c.live;
   for (const b of $("now").querySelectorAll("[data-cast]")) {
     const how = b.dataset.cast;
     b.disabled = false;   // showPages greys them
-    b.hidden = how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
+    b.hidden = how === "back" || how === "forward" ? !jumps :
+      how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
   const lines = group.some((t) => t.message) ? group.map((t) => [`${t.name} ${t.state}`, t.message || ""]) :
     [[group.map((t) => `${t.name} ${t.state}`).join(" · "), ""]];
@@ -457,7 +477,31 @@ function showCast(c, here) {
     if (message) line.append(el("span", { dir: "auto" }, message));
     return line;
   });
+  showQueue({ rows: group.length ? [] : queue, at: c.index, on: casting });
 }
+
+// The queue, which a button opens. A tap plays that video, unless it's the one that's on. The server
+// gets its address too: the queue may have changed since.
+const queued = { open: false, rows: [], at: 0, on: false };
+function showQueue(now) {
+  const { open, rows, at } = Object.assign(queued, now);
+  $("now-queue").hidden = rows.length < 2;
+  $("now-queue").setAttribute("aria-expanded", String(open));
+  $("queue").hidden = rows.length < 2 || !open;
+  if ($("queue").hidden) return;
+  rebuild("queue", rows, (v) => [v.title, v.src, v.duration], (v, i) => {
+    const row = el("button", { type: "button" });
+    row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, v.title), el("span", {}, v.duration ? clock(v.duration) : ""));
+    row.addEventListener("click", () => { if (i !== queued.at || !queued.on) act("cast", { cmd: "jump", n: i + 1, src: v.src }); });
+    return row;
+  });
+  [...$("queue").children].forEach((row, i) => i === at ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current"));
+}
+$("now-queue").addEventListener("click", () => {
+  showQueue({ open: !queued.open });
+  const list = $("queue"), row = list.children[queued.at];
+  if (queued.open && row) list.scrollTop = row.offsetTop - list.offsetTop - row.offsetHeight;   // what's on, with the one before it
+});
 
 // The pages of a presentation (rimokon present), in the same card: the arrows turn them.
 function showPages(p) {
@@ -478,6 +522,7 @@ function showPages(p) {
     b.hidden = !["prev", "next", "stop"].includes(how);
     b.disabled = how === "prev" && p.page === 1 || how === "next" && p.page === p.pages;
   }
+  showQueue({ rows: [] });
 }
 
 // ---- end of the cast

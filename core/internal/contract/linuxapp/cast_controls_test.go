@@ -165,6 +165,7 @@ func (s *smoke) withLook() {
       named.forEach(item => item.clicked())
       return named.length
     }
+    function testCloseCaster(): void { app.casterOpen = false }
     function testRefreshApps(): void { media.refreshApps(true) }
     function testAsk(): void { media.refresh() }
     function testFound(results: string): void {

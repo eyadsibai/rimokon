@@ -523,6 +523,7 @@ private struct RemotePlays: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var caster: Caster
     @ObservedObject var session: RemoteSession
+    @Environment(\.openWindow) private var openWindow
 
     private var elsewhere: Bool { !caster.status.elsewhere(store.tvID).isEmpty }
     private var casting: Bool { caster.active || caster.status.failed }
@@ -541,7 +542,7 @@ private struct RemotePlays: View {
     }
 
     /// A cast on another TV says which, and its buttons are for that TV. It has no bar here: it isn't
-    /// what's on this one.
+    /// what's on this one. Its queue is in the Cast window.
     private var cast: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
@@ -557,8 +558,22 @@ private struct RemotePlays: View {
                     if caster.index + 1 < caster.queue.count { button("forward.end.fill", "Next in the queue", ["next"]) }
                     button("stop.fill", "Stop casting", ["stop"])
                 }
+                if caster.queue.count > 1 {
+                    Button { openWindow(id: "cast"); bringForward() } label: { Image(systemName: "list.bullet") }
+                        .buttonStyle(.borderless).help("Queue")
+                }
             }
-            if !elsewhere { CastSeekBar(jump: { caster.control(["seek", String($0)]) }) }
+            if !elsewhere && caster.canSeek {
+                HStack(spacing: 10) {
+                    button("gobackward.10", "Back 10 seconds", ["seek", "-10"])
+                    if caster.duration > 0 {
+                        CastSeekBar(jump: { caster.control(["seek", String($0)]) })
+                    } else {
+                        Text(Caster.time(caster.position)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    button("goforward.10", "Forward 10 seconds", ["seek", "+10"])
+                }
+            }
         }
     }
 
