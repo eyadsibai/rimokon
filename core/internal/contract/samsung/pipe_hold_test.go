@@ -191,6 +191,15 @@ func TestPipeHold_TheConnectionGoes(t *testing.T) {
 	}
 }
 
+// A TV whose device info hangs can't say whether it's on. The key is let go all the same.
+func TestPipeHold_TheConnectionGoesAndTheTVIsHalfThere(t *testing.T) {
+	h, p := holding(t, "RIGHT", "KEY_RIGHT")
+	h.sim.Set(to{"hang_up": true, "silent": []string{"rest"}})
+	h.wantKeyActions(down("KEY_RIGHT"), up("KEY_RIGHT"))
+	p.Wait().WantMatch(1, anything, "samsungtv: [^\n]+\n") // as without a hold: it's taken for a TV that's gone
+	h.wantPrompts(0)
+}
+
 // A TV that's turned off meanwhile holds nothing: that's said, and no failure.
 func TestPipeHold_TheTVIsTurnedOff(t *testing.T) {
 	h, p := holding(t, "RIGHT", "KEY_RIGHT")

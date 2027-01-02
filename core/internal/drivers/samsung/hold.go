@@ -19,8 +19,12 @@ import (
 // else. Not the volume's, whose steps must each be within the volume limits, and no power key.
 var longPressKeys = []device.Key{"UP", "DOWN", "LEFT", "RIGHT", "ENTER", "HOME", "BACK"}
 
-// letGoWait is how long it may take to let go of a key on another connection.
-const letGoWait = 3 * time.Second
+// To let go of a key on another connection, the TV is asked first whether it's on. One that doesn't say so in time may
+// be on all the same, and has the rest of the time still.
+const (
+	standbyWait = time.Second
+	letGoWait   = 3 * time.Second
+)
 
 // HoldKey is rimokon key --hold (device.KeyHolder).
 func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Duration) error {
@@ -108,12 +112,13 @@ func (s *session) keyUp(ctx context.Context, c *channel) error {
 		return nil
 	}
 	s.drop()
-	ctx, cancel := context.WithTimeout(pair.ByItself(context.WithoutCancel(ctx)), letGoWait)
-	defer cancel()
-	if in, ok := s.d.deviceInfo(ctx, s.d.now(), letGoWait); ok && !poweredOn(in.dev) {
+	ctx = pair.ByItself(context.WithoutCancel(ctx))
+	if in, ok := s.d.deviceInfo(ctx, s.d.now(), standbyWait); ok && !poweredOn(in.dev) {
 		s.held = "" // it takes no keys now, and repeats none
 		return nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, letGoWait)
+	defer cancel()
 	if s.open(ctx); s.held != "" { // open lets go of it
 		return device.ErrStillHeld
 	}
