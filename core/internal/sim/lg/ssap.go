@@ -349,6 +349,13 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	if s.more.errors.Has(uri) {
 		return fail(s.more.errors.Get(uri).(string))
 	}
+	if said := py.AsObject(s.more.answers.Get(uri)); said != nil {
+		var kv []any
+		for _, k := range said.Keys {
+			kv = append(kv, k, said.Get(k))
+		}
+		return ok(kv...)
+	}
 	if time.Now().Before(s.audioReadyAt) {
 		switch uri {
 		case "ssap://audio/setVolume", "ssap://audio/volumeUp", "ssap://audio/volumeDown":

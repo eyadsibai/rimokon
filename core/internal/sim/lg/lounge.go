@@ -299,8 +299,8 @@ func (s *Sim) answersWhatPlays(link *loungeLink) {
 	link.say("nowPlaying", said)
 }
 
-// playingFrom is what "youtube_plays" asks for.
-func playingFrom(v any) (any, error) {
+// youtubePlaysFrom is what "youtube_plays" asks for.
+func youtubePlaysFrom(v any) (any, error) {
 	if v == nil || v == false {
 		return v, nil
 	}

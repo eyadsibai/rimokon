@@ -638,7 +638,7 @@ func TestSet_Strict(t *testing.T) {
 		"dial_reattach": {1}, "dial_screens": {1}, "dial_stop_refused": {1}, "dial_stop_race": {1}, "dial_errors": {1.5}, "dial_garbled": {nil}, "standby_dial": {"no"},
 		"devmode_token": {5}, "devmode_echo": {1}, "name": {5}, "model": {nil}, "forget": {1}, "clear": {"yes"}, "volumes": {3},
 		"inputs": {nil, []any{}, map[string]any{"HDMI_9": map[string]any{}}, map[string]any{"HDMI_1": map[string]any{"on": true}}, map[string]any{"HDMI_1": map[string]any{"connected": 1}}},
-		"errors": {nil}, "unanswered": {nil}, "screenshot": {nil, []any{1, 2, "3"}, []any{1, 2, 3, 4}},
+		"errors": {nil}, "unanswered": {nil}, "answers": {nil, map[string]any{"ssap://x": "no"}}, "screenshot": {nil, []any{1, 2, "3"}, []any{1, 2, 3, 4}},
 	} {
 		for _, bad := range values {
 			err := s.Set(map[string]any{"app": "x", name: bad, "zzz": true})

@@ -449,6 +449,7 @@ type Sim struct {
 // settings are what only /_sim/set sees.
 type settings struct {
 	errors         *py.Object // State.Errors, in the order they were given
+	answers        *py.Object // what it says to requests, by their URIs, in place of its own answers
 	screen         string     // the image on screen
 	name, model    string
 	devToken       string
@@ -933,6 +934,7 @@ func checkPairing(v string) error {
 //   - "errors": {"<uri>": "<text>"}: requests to that URI answer an error with that text, as
 //     current firmware refuses some with "401 insufficient permissions"; "unanswered":
 //     ["<uri>"]: they get no answer at all, as from a TV too busy to reply;
+//   - "answers": {"<uri>": {...}}: requests to that URI are answered with this, as by a webOS with more of them;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
 //   - "launch_delay": secs: an app that isn't running comes on screen that long after its launch
@@ -1031,6 +1033,8 @@ func (s *Sim) set(changes *py.Object) error {
 			more.errors, err = errorTexts(v)
 		case "unanswered":
 			st.Unanswered, err = uris(v)
+		case "answers":
+			more.answers, err = answersFrom(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
 		case "launch_delay":
@@ -1068,7 +1072,7 @@ func (s *Sim) set(changes *py.Object) error {
 		case "youtube_accounts":
 			st.Accounts, err = accountsFrom(v)
 		case "youtube_plays":
-			plays, err = playingFrom(v)
+			plays, err = youtubePlaysFrom(v)
 		case "youtube_online":
 			err = simkit.SetBool(k, v, &online)
 		case "remote":
@@ -1256,6 +1260,21 @@ func errorTexts(v any) (*py.Object, error) {
 	}
 	if !ok {
 		return nil, errors.New(`errors is {"ssap://...": "401 insufficient permissions", ...}`)
+	}
+	return o, nil
+}
+
+// answersFrom is an object by its URI, for each request that's to be answered with one.
+func answersFrom(v any) (*py.Object, error) {
+	o := py.AsObject(v)
+	ok := o != nil
+	if ok {
+		for _, k := range o.Keys {
+			ok = ok && py.AsObject(o.Get(k)) != nil
+		}
+	}
+	if !ok {
+		return nil, errors.New(`answers is {"ssap://...": {"volume": 7}, ...}`)
 	}
 	return o, nil
 }
