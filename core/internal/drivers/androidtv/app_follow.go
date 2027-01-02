@@ -29,7 +29,7 @@ func (l appLink) Tell(ctx context.Context, play bool) error {
 	if play {
 		key = "play"
 	}
-	return t.mediaKey(ctx, key)
+	return t.mediaKeys(ctx, key, 1)
 }
 
 func (l appLink) Close() error { return nil }

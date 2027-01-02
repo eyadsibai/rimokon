@@ -43,8 +43,8 @@ type talkNews struct {
 	err       error
 }
 
-// canTalk says whether a remote has a key for talking: the TV listens, and it can be recorded here.
-func (s *session) canTalk() bool { return listens(s.r.State()) && microphone.Here() }
+// canTalk says whether a remote has a key for talking: the TV listens. Without a recorder here the key says what to install.
+func (s *session) canTalk() bool { return listens(s.r.State()) }
 
 // newTalks are the talks of a remote that takes their news until ctx ends. tasks are its background work. It calls close
 // at its end, and then waits for them.

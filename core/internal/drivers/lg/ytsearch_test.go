@@ -174,6 +174,16 @@ func TestYTSeconds(t *testing.T) {
 	}
 }
 
+func TestYTDialWait(t *testing.T) {
+	const usual = 45 * time.Second
+	for v, want := range map[string]time.Duration{"": usual, "x": usual, "0": usual, "-5": usual, "nan": usual, "inf": usual, " 1.5 ": 1500 * time.Millisecond} {
+		t.Setenv("LGTV_YT_DIAL", v)
+		if got := ytDialWait(); got != want {
+			t.Errorf("LGTV_YT_DIAL=%q: %v, want %v", v, got, want)
+		}
+	}
+}
+
 func TestAwaitOnWithoutAMAC(t *testing.T) {
 	serveDIAL(t, &fakeDIAL{errors: 1000}) // the TV's own port may be somebody else's on this computer
 	t.Setenv("LGTV_HOST", "127.0.0.1")

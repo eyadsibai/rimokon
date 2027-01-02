@@ -7,13 +7,14 @@ import (
 	"slices"
 	"time"
 
+	drivers "github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
 // Device is a TV or a speaker found on the network. Its texts are what it says about itself.
 type Device struct {
 	IP            string
-	Kind          string // lg, samsung, androidtv, chromecast, dlna (TVs); sonos, heos, musiccast (speakers)
+	Kind          string // lg, samsung, androidtv, firetv, roku, chromecast, dlna (TVs); sonos, heos, musiccast (speakers)
 	Name          string
 	Maker         string
 	Model         string
@@ -29,6 +30,14 @@ type Device struct {
 type Member struct {
 	IP, Name string
 	Bonded   bool // part of another one's room (a stereo pair's second speaker), not a room
+}
+
+// Shut is why a TV of this kind and model can't be controlled: "" when it can.
+func (d Device) Shut() string {
+	if shut := drivers.About(d.Kind).ShutModel; shut != nil {
+		return shut(d.Model)
+	}
+	return ""
 }
 
 // AtAddress checks this row or its confirmed group members.

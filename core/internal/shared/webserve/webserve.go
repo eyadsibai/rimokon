@@ -137,11 +137,28 @@ func File(w http.ResponseWriter, r *http.Request, path, mime, subsURL string, mo
 	if err != nil {
 		panic(http.ErrAbortHandler)
 	}
-	size := st.Size()
+	start, length := Part(w, r, st.Size(), mime, subsURL, more)
+	if length == 0 {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if _, err := f.Seek(start, io.SeekStart); err != nil {
+		return
+	}
+	io.CopyN(w, f, length)
+}
+
+// Part answers a request for a file of this size, or for a part of it, as far as the first of its bytes: start and
+// length are those that are left to send. None are for HEAD, or for a part that the file doesn't have.
+func Part(w http.ResponseWriter, r *http.Request, size int64, mime, subsURL string, more map[string]string) (start, length int64) {
 	kind, start, end := parseByteRange(latin1(r.Header.Get("Range")), size)
 	if kind == "invalid" {
 		Error(w, r, 416, "")
-		return
+		return 0, 0
 	}
 	h := w.Header()
 	status := 200
@@ -149,7 +166,6 @@ func File(w http.ResponseWriter, r *http.Request, path, mime, subsURL string, mo
 		status = 206
 		h["Content-Range"] = []string{fmt.Sprintf("bytes %d-%d/%d", start, end, size)}
 	}
-	length := int64(0)
 	if size != 0 {
 		length = end - start + 1
 	}
@@ -165,18 +181,10 @@ func File(w http.ResponseWriter, r *http.Request, path, mime, subsURL string, mo
 		h[k] = []string{v}
 	}
 	w.WriteHeader(status)
-	if r.Method == "HEAD" || length == 0 {
-		return
+	if r.Method == "HEAD" {
+		return 0, 0
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	if _, err := f.Seek(start, io.SeekStart); err != nil {
-		return
-	}
-	io.CopyN(w, f, length)
+	return start, length
 }
 
 // digits is a string of decimal digits as a number, saturating far beyond any file's size.

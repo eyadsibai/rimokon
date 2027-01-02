@@ -19,8 +19,15 @@ import (
 // callsOn is a home whose settings turn that on, with the media keys' program, and the sound server.
 func callsOn(t *testing.T) (*fixture, pactl.Server) {
 	t.Helper()
-	contract.Need(t, dbustest.Daemon() != "", "no dbus-daemon, for a session bus of the test's own")
 	f := newFixture(t)
+	return f, f.turnsCallsOn()
+}
+
+// turnsCallsOn does that in this home.
+func (f *fixture) turnsCallsOn() pactl.Server {
+	t := f.t
+	t.Helper()
+	contract.Need(t, dbustest.Daemon() != "", "no dbus-daemon, for a session bus of the test's own")
 	dbustest.Start(t, f.Path("run/bus"), os.Getenv("RIMOKON_CONTRACT_STRICT") != "")
 	server := pactl.Use(t, f.Dir)
 	f.Install("pactl")
@@ -33,7 +40,7 @@ func callsOn(t *testing.T) (*fixture, pactl.Server) {
 		p.Signal(syscall.SIGTERM)
 		p.Wait().Want(0, "", "")
 	})
-	return f, server
+	return server
 }
 
 // casts casts a film and waits until the TV has it.
@@ -74,6 +81,21 @@ func TestCall_PausesAFilmAndPlaysItOn(t *testing.T) {
 	if pauses, again := f.timesTold("Pause"), f.timesTold("Play"); pauses != 1 || again != plays+1 {
 		t.Errorf("the TV was told %v", f.actions())
 	}
+}
+
+// What's cast on speakers pauses for it too.
+func TestCall_PausesASongOnSpeakers(t *testing.T) {
+	r := newCastRooms(t, "kitchen")
+	server := r.turnsCallsOn()
+	r.beamCast("--speakers", "kitchen", r.song("song.mp3")).Want(0, "", "")
+	r.playing(nil)
+	server.Records(onZoom)
+	r.until(object{"state": "paused"})
+	r.waitLog("a call began: what played is paused")
+	server.Records()
+	r.until(object{"state": "playing"})
+	r.waitLog("the call is over: what was paused for it plays on")
+	r.tells("kitchen", "have song.mp3", "play", "pause", "play")
 }
 
 // What somebody does with the cast during the call is theirs, by whatever remote they do it: here with commands in

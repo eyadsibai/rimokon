@@ -218,7 +218,9 @@ struct VolumePipeTests {
         try check(await eventually(5) { exists(home, "old-mute-ready") }, "old failure fixture")
         menu.toggleMute()
         try check(await eventually(5) { exists(home, "old-mute-held") }, "old mute held")
+        menu.pressLasts = 30
         menu.toggleMute()
+        marker("NEW_UNMUTE")
         try check(await eventually(6) { !menu.tvMuteInFlight && !menu.refreshing }, "both mute commands settled")
         try check(!menu.muted && menu.actionError.shown().isEmpty, "older mute error overwrote the newer action")
 

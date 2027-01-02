@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
+	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
@@ -31,6 +32,7 @@ type queuePlayer struct {
 	crash     func(what string, why any, stack []byte)
 	server    *Server
 	finder    *finder
+	house     *rooms.House // which has speakers play together
 	prep      *preparer
 	positions *Positions
 	library   Library
@@ -48,6 +50,7 @@ type queuePlayer struct {
 	tv      tv     // with a name and no address, one that a queue from its file waits for: ready looks that up
 
 	group   *broadcast     // one video on several TVs, instead of the queue; nil for none
+	blue    queueBluetooth // this computer's sound over Bluetooth, which is instead of the queue too
 	attempt *attempt       // the newest; its video is what the TV has, once it's been sent
 	getting sync.WaitGroup // the attempts still at work
 
@@ -59,6 +62,7 @@ type queuePlayer struct {
 	unconfirmed *queuePlayer // second load after an uncertain stop
 	keepRelays  []string     // links of the other load during a handoff
 	saves       queueSaves
+	returning   int // how many times speakers' groups are being put back right now
 }
 
 // queueOn is how the TV has the video that's on. A video that's got ready starts it over (forget).
@@ -78,6 +82,7 @@ type queueOn struct {
 type queueAsked struct {
 	pending float64 // where to jump once it plays, when
 	jumps   bool    // it's to; until another video is got ready (forget)
+	onward  bool    // that's so much forward from where it was paused (taken.onward)
 	owes    bool    // a pause came before it plays: to be made once it does (#684), unless it's started again or resumed
 	paused  bool    // a pause was made here, and holds: not one that only the TV said, by itself or from its own remote (#787)
 	waits   bool    // paused before it was got ready: the TV has nothing of it (wait), until another state (set)
@@ -122,10 +127,10 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 		return newPlayer(&queuePlayer{
 			post: s.Post, log: s.log.line, crash: s.log.crash, positions: positions, library: library,
 			server: server,
-			finder: newFinder(server.port, s.log.line, server.Debug),
+			finder: newFinder(server.port, s.log.line, server.Debug), house: rooms.Open(roomsIn(stateDir), s.log.line),
 			prep: &preparer{library: library, positions: positions, runtime: s.dir, port: server.port, kind: kindOf, visit: visit, resolve: ResolveLink, sound: ResolveSound,
 				encoders: &Encoders{Log: func(line string) { s.log.line("INFO", line) }}},
-			queueFile: queueIn(stateDir), now: time.Now, nap: time.Sleep,
+			queueFile: queueIn(stateDir), now: time.Now, nap: time.Sleep, blue: queueBluetooth{file: bluetoothNote(stateDir)},
 			pace: pace{look: time.Second, command: 15 * time.Second, models: time.Minute, apps: 3 * time.Second},
 		})
 	}
@@ -134,6 +139,7 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 func newPlayer(p *queuePlayer) *queuePlayer {
 	p.state, p.tv.via, p.index = "idle", "dlna", -1
 	p.cleanUp() // what a service that was killed left
+	p.putsSoundBack()
 	p.loadQueue()
 	return p
 }
@@ -148,6 +154,9 @@ func (p *queuePlayer) current() *item {
 }
 
 func (p *queuePlayer) Status() status {
+	if p.blue.on != nil {
+		return p.blue.on.status()
+	}
 	if p.group != nil {
 		return p.group.status()
 	}
@@ -163,6 +172,10 @@ func (p *queuePlayer) Status() status {
 	if p.state == "playing" && (!p.pos.stand.IsZero() || !p.pos.midRun.IsZero() || !p.pos.goesOn.IsZero()) {
 		position = p.where() // watchers are told it as status counts on, a look at a time (#636, #664, #645)
 	}
+	jumps := p.jumpWaits()
+	if jumps {
+		position = p.asked.pending
+	}
 	message := p.message
 	if p.state == "playing" && message == "" && p.attempt != nil {
 		message = p.attempt.sent.onlySilence()
@@ -174,11 +187,26 @@ func (p *queuePlayer) Status() status {
 		Set("mode", p.on.mode).Set("subtitles", p.on.subs).Set("resumed_from", p.on.resumed).
 		Set("via", p.tv.via).Set("queue", queue)}
 	cur.tell(st.State)
-	if p.tv.name != "" && cur.Src != "" { // which TV has it: a remote can be for another
+	switch s := p.tv.wants(); {
+	case s != nil:
+		st.Host, st.TV, st.speakers = "", "", s
+		if on := p.tv.onSpeakers(); on != nil {
+			st.rooms = on.taken()
+		}
+		if cur.Src != "" {
+			st.State.Set("speakers", anys(p.tv.rooms()))
+		}
+	case p.tv.name != "" && cur.Src != "": // which TV has it: a remote can be for another
 		st.State.Set("tv", p.tv.name)
+	}
+	if p.returning > 0 {
+		st.State.Set("regrouping", true)
 	}
 	if p.attempt != nil && p.attempt.video.live() {
 		st.State.Set("live", true)
+	}
+	if jumps {
+		st.State.Set("jump_waits", true)
 	}
 	if p.on.subs || cur.delay != 0 {
 		var loaded subtitleOffset
@@ -187,7 +215,7 @@ func (p *queuePlayer) Status() status {
 		}
 		st.State.Set("subtitle_offset_ms", py.Number(strconv.FormatInt(int64(cur.delay), 10))).Set("subtitle_offset_pending", cur.delay != loaded)
 	}
-	if p.state == "playing" && !p.pos.runsFrom.IsZero() {
+	if p.state == "playing" && !p.pos.runsFrom.IsZero() && !jumps {
 		st.at, st.runs, st.length, st.upTo, st.pace = p.pos.at, p.pos.runsFrom, p.on.length, p.runsUpTo(), p.runsAt()
 	}
 	return st
@@ -202,6 +230,7 @@ func (p *queuePlayer) set(state, message string) {
 		p.heard.wentOn = time.Time{}
 	}
 	p.state, p.message, p.asked.paused, p.asked.waits = state, message, false, false
+	p.rests()
 }
 
 func (p *queuePlayer) place() string {
@@ -215,6 +244,7 @@ func (p *queuePlayer) place() string {
 // gets its other one.
 func (p *queuePlayer) fail(err error) {
 	p.letGo()
+	defer p.rests()
 	var named *Error
 	if errors.As(err, &named) {
 		p.state, p.message = "error", named.Message
@@ -254,6 +284,9 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 		p.message = ""
 		p.on.notice = ""
 	}
+	if done, err := p.overBluetooth(cmd, opts); done {
+		return err
+	}
 	if done, err := p.steer(cmd, args, opts); done {
 		return err
 	}
@@ -263,6 +296,12 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	var to *py.Object
 	if cmd == "play" || cmd == "add" || resting(p.state) || p.tvGone() {
 		to = opts
+	}
+	if p.staysThere(cmd, opts) {
+		to = nil
+	}
+	if err := p.elsewhere(cmd, opts); err != nil {
+		return err
 	}
 	switch cmd {
 	case "sub-offset":
@@ -286,6 +325,8 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 		switch {
 		case p.asked.waits:
 			p.start(p.index, false, to)
+		case p.state == "paused" && p.startsOver():
+			return p.seek("+0")
 		case p.state == "paused":
 			p.resumePaused()
 		case resting(p.state) && len(p.items) > 0:
@@ -314,12 +355,16 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 			p.start(p.index+1, false, to)
 		}
 	case "prev":
-		if (p.state == "playing" || p.state == "paused") && p.where() > 10 && !(p.attempt != nil && p.attempt.video.onlyNow()) {
+		plays, further := p.state == "playing" || p.state == "paused", p.shown() > 10
+		if further && (plays || p.state == "starting" && p.index == 0) && !(p.attempt != nil && p.attempt.video.onlyNow()) {
 			return p.seek("0")
 		}
-		if p.index > 0 {
+		switch {
+		case p.index > 0:
 			p.savePosition()
 			p.start(p.index-1, false, to)
+		case len(p.items) > 0 && (further || !plays): // else it's as good as at its start
+			return refusal("there's no video before this one")
 		}
 	case "jump":
 		n, ok, err := p.numbered(args, 0)
@@ -380,6 +425,7 @@ func (p *queuePlayer) editQueue(cmd string, args []any) error {
 		if waited { // its file says so
 			p.saveQueue()
 		}
+		p.putsBack(true)
 	}
 	return nil
 }
@@ -476,7 +522,20 @@ const heldJump = "The TV" + noJump + " to "
 const lostPlace = "The file isn't the one that was stopped at "
 
 func saysHeldJump(message string) bool {
-	return strings.HasPrefix(message, heldJump) || strings.HasPrefix(message, lostPlace)
+	return strings.HasPrefix(message, heldJump) || strings.HasPrefix(message, "The speakers"+noJump) || strings.HasPrefix(message, lostPlace)
+}
+
+// jumpWaits is whether a jump waits until the video goes on, as the TV took none while it was paused (#782).
+func (p *queuePlayer) jumpWaits() bool {
+	return p.asked.jumps && (p.state == "playing" || p.state == "paused")
+}
+
+// shown is where status has the video: where a jump that waits has it go, or where it is.
+func (p *queuePlayer) shown() float64 {
+	if p.jumpWaits() {
+		return p.asked.pending
+	}
+	return p.where()
 }
 
 func (p *queuePlayer) seek(where string) error {
@@ -492,7 +551,7 @@ func (p *queuePlayer) seek(where string) error {
 	if p.attempt != nil && p.attempt.video.onlyNow() {
 		return refusal(noJumpLive)
 	}
-	to := p.where()
+	to := p.shown()
 	at, relative, err := seekTo(where)
 	if err != nil {
 		return err
@@ -525,11 +584,18 @@ func (p *queuePlayer) seek(where string) error {
 		p.pos.at = to
 		p.asked.pending, p.asked.jumps = p.pos.at, true
 	default: // where it is, until the TV has taken the jump
-		if !p.tv.screen.seek(to) { // it goes on as it was, and what the TV says is believed (#782)
-			return refusal("the TV" + noJump)
+		if p.tv.screen.seek(to) {
+			p.jumped(to)
+			p.pos.taken.onward = forward(where)
+			break
 		}
-		p.jumped(to)
-		p.pos.taken.onward = forward(where)
+		// It goes on as it was, and what the TV says is believed (#782). A real LG takes none while it's paused,
+		// at the TV itself perhaps, since the last look: then it's made once the video goes on (makesJump)
+		if p.tv.speakers != nil || !p.asked.jumps && p.state != "paused" && p.tv.screen.look().state != "PAUSED_PLAYBACK" {
+			return refusal(p.tv.the() + noJump)
+		}
+		p.asked.pending, p.asked.jumps, p.asked.onward = to, true, forward(where)
+		p.note = "the TV takes no jump while it's paused: the video goes on from " + clock(to) + " when it plays again"
 	}
 	return nil
 }
@@ -537,7 +603,7 @@ func (p *queuePlayer) seek(where string) error {
 // jumped is for a playing or paused TV that has taken a jump.
 func (p *queuePlayer) jumped(to float64) {
 	now := p.now()
-	p.on.keeps = 0
+	p.on.keeps, p.asked.jumps = 0, false
 	if p.pos.goesOn.IsZero() {
 		p.pos.taken = taken{}
 	}
@@ -561,6 +627,7 @@ func (p *queuePlayer) End() {
 		g.unasked = true
 	}
 	p.endBroadcast(min(endWait, p.pace.command))
+	p.endBluetooth(bluetoothEndWait) // what it can't put back in time, the next service does
 	p.savePosition()
 	p.catchUp()
 	p.letGo()
@@ -577,9 +644,10 @@ func (p *queuePlayer) End() {
 	case <-done:
 	case <-time.After(3 * time.Second):
 	}
-	if p.tv.screen != nil {
+	if p.tv.screen != nil && p.tv.speakers == nil {
 		p.tv.screen.close()
 	}
+	p.endSpeakers(3 * time.Second)
 	p.cleanUp()
 }
 

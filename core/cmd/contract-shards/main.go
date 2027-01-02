@@ -43,6 +43,7 @@ var seconds = map[string]int{
 	"frontend":       3,
 	"infokey":        4,
 	"lastact":        2,
+	"latekeys":       104, // from run 53310953150, where it ran twice in 207 s
 	"lg":             595,
 	"library":        20,
 	"linuxapp":       2,

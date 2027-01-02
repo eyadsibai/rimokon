@@ -171,6 +171,7 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "kind": "heos",
       "kind_name": "HEOS",
       "host": "127.0.0.8",
+      "can_cast": false,
       "current": false
     }
   ],

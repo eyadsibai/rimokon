@@ -354,7 +354,7 @@ func TestGoOnly_RemoveSaysWhenASessionStays(t *testing.T) {
 	l := newLibraries(t)
 	l.putOnly("jf")
 	l.token("jf", object{"url": "http://127.0.0.2:8096", "token": token, "session": true})
-	l.beam(l.h, "remove", "jf").Want(0, "removed the library jf\n", "beam: couldn't sign Rimokon out of "+l.jf.URL+" (its token is for another address); its session, called Beam there, stays until you end it there: Dashboard > Devices\n")
+	l.beam(l.h, "remove", "jf").Want(0, "removed the library jf\n", "beam: couldn't sign Rimokon out of "+l.jf.URL+" (its token is for another address); its session, called Rimokon there, stays until you end it there: Dashboard > Devices\n")
 	if len(l.jf.paths()) != 0 {
 		t.Error("session at another address reached this library")
 	}

@@ -202,9 +202,9 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .pick input:focus-visible+span {outline:3px solid var(--ink);outline-offset:4px}
 .tbl {position:relative;overflow:auto;max-height:44rem;margin-bottom:48px;scrollbar-color:var(--ink) var(--bg)}
 table {border-spacing:0;width:100%;min-width:80rem;table-layout:fixed;font-size:16px;line-height:1.4}
-th,td {border-bottom:3px solid var(--line);padding:15px 14px 15px 0;text-align:start;vertical-align:baseline;overflow-wrap:anywhere;background:var(--bg)}
+th,td {border-bottom:3px solid var(--line);padding:15px 12px 15px 0;text-align:start;vertical-align:baseline;overflow-wrap:anywhere;background:var(--bg)}
 th {font-weight:800}
-thead th {position:sticky;top:0;z-index:2;border-color:var(--ink);font-size:17px}
+thead th {position:sticky;top:0;z-index:2;border-color:var(--ink);font-size:16px}
 tr>:first-child {width:17%;position:sticky;left:0;z-index:1}
 thead tr th:first-child {z-index:3}
 tr>:last-child {width:16%}
@@ -215,13 +215,14 @@ table small {display:block;color:var(--soft);font-size:15px;font-weight:500}
 .p::before {background:linear-gradient(90deg,var(--ink) 50%,#0000 50%)}
 .n {color:var(--soft)}
 .n::before {box-shadow:inset 0 0 0 3px var(--line)}
-.compat:has(#tv-lg:checked) :is(.ss,.atv,.rk,.cc,.dlna,.cec),
-.compat:has(#tv-ss:checked) :is(.lg,.atv,.rk,.cc,.dlna,.cec),
-.compat:has(#tv-atv:checked) :is(.lg,.ss,.rk,.cc,.dlna,.cec),
-.compat:has(#tv-rk:checked) :is(.lg,.ss,.atv,.cc,.dlna,.cec),
-.compat:has(#tv-cc:checked) :is(.lg,.ss,.atv,.rk,.dlna,.cec),
-.compat:has(#tv-dlna:checked) :is(.lg,.ss,.atv,.rk,.cc,.cec),
-.compat:has(#tv-cec:checked) :is(.lg,.ss,.atv,.rk,.cc,.dlna) {display:none}
+.compat:has(#tv-lg:checked) :is(.ss,.atv,.ftv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-ss:checked) :is(.lg,.atv,.ftv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-atv:checked) :is(.lg,.ss,.ftv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-ftv:checked) :is(.lg,.ss,.atv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-rk:checked) :is(.lg,.ss,.atv,.ftv,.cc,.dlna,.cec),
+.compat:has(#tv-cc:checked) :is(.lg,.ss,.atv,.ftv,.rk,.dlna,.cec),
+.compat:has(#tv-dlna:checked) :is(.lg,.ss,.atv,.ftv,.rk,.cc,.cec),
+.compat:has(#tv-cec:checked) :is(.lg,.ss,.atv,.ftv,.rk,.cc,.dlna) {display:none}
 .compat:has(.pick input:not(#tv-all):checked) table {min-width:0;font-size:17px}
 .compat:has(.pick input:not(#tv-all):checked) .tbl {max-height:none}
 .compat:has(.pick input:not(#tv-all):checked) tr>:first-child {width:42%}
@@ -303,7 +304,7 @@ footer {padding-block:var(--band) 56px}
   .scene ul {display:none}
   .methods .slab {flex-direction:column;align-items:flex-start;padding:22px;border-radius:28px;font-size:18px}
   .net>div,.tools>div {grid-template-columns:minmax(0,1fr)}
-  table {font-size:15px;min-width:62rem}
+  table {font-size:15px;min-width:68rem}
   tr>:first-child {width:8.6rem}
   .compat:has(.pick input:not(#tv-all):checked) table {font-size:15px}
   .compat:has(.pick input:not(#tv-all):checked) :is(tr>:first-child) {width:38%}

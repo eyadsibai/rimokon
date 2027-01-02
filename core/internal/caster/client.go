@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -285,6 +286,9 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 		why = "its install is gone"
 	}
 	if cmd == "add" {
+		if text(o.says.Get("via")) == byBluetooth { // the queue is stopped there, and what's added begins it again
+			o.state = "stopped"
+		}
 		if active(o.state) {
 			if err := c.checkTakeover(o); err != nil {
 				return false, o, err
@@ -421,9 +425,12 @@ func (c *client) reach(cmd string, start bool) (conn *net.UnixConn, replaced *ot
 // command needs none (status, stop, quit). via is how the TV called this is sent
 // its videos (tv_via's answer).
 func (c *client) send(cmd string, args []any, opts *py.Object, via func(tv string) string) (*py.Object, error) {
-	start := cmd != "quit" && cmd != "status" && cmd != "stop"
-	if cmd == "stop" { // a queue that waits in its file is stopped too, by a service that has it
-		start = savedQueue(c.stateDir).Get("waiting") == true
+	start := cmd != "quit" && cmd != "status" && cmd != "stop" && cmd != "vol"
+	if cmd == "stop" { // a queue that waits in its file is stopped too, by a service that has it; and speakers' groups are put back
+		start = savedQueue(c.stateDir).Get("waiting") == true || len(rooms.Left(roomsIn(c.stateDir))) > 0
+	}
+	if _, left := soundLeft(c.stateDir); left && cmd == "stop" { // and this computer's sound is put back
+		start = true
 	}
 	conn, replaced, err := c.reach(cmd, start)
 	if err != nil {

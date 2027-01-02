@@ -298,7 +298,7 @@ printf '%s\n' "$RELEASE_FIXTURE"
 }
 
 func TestPluginMirrorPublishesTheWidget(t *testing.T) {
-	workflow := remoteSource(t, ".github/workflows/plugin-mirror.yml")
+	workflow := packagingRead(t, "../../../.github/workflows/plugin-mirror.yml")
 	for _, want := range []string{"RIMOKON_PLUGIN_DEPLOY_KEY", "git@github.com:eyadsibai/omarchy-rimokon-plugin.git", "plugin=.config/omarchy/plugins/eyad.rimokon"} {
 		if !strings.Contains(workflow, want) {
 			t.Errorf("mirror workflow missing %q", want)

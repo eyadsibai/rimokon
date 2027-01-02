@@ -26,6 +26,8 @@ func TestDemoWebUsesOnlyItsExecutorAndCookie(t *testing.T) {
 			return true, `{"tv":{"id":"demo_tv","backend":"lg","reachable":true,"on":true},"speaker":{"volume":25}}`
 		case "--json":
 			return true, `[]`
+		case "play":
+			return false, "rimokon: the TV didn't take it"
 		default:
 			return true, ""
 		}
@@ -122,6 +124,9 @@ func TestDemoWebUsesOnlyItsExecutorAndCookie(t *testing.T) {
 		if status, _, _ := call("POST", tc.path, tc.body, true); status != 200 {
 			t.Errorf("demo %s: %d", tc.path, status)
 		}
+	}
+	if _, body, _ := call("POST", "/api/media", `{"cmd":"play"}`, true); body != `{"data":null,"error":"the TV didn't take it","ok":false}` {
+		t.Errorf("a command that failed: %s", body)
 	}
 	mu.Lock()
 	all := strings.Join(calls, "\n")

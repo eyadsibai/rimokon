@@ -17,14 +17,17 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/doctor"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // waitTV is beam wait-tv [secs]: waits until the TV answers.
@@ -105,6 +108,18 @@ func ufwRules(ip netip.Addr) (file, anywhere string) {
 
 var tuples = lazy.Pattern(`(?m)^### tuple.*$`)
 
+// firewallWords are what comes after beam firewall: add or remove, and how to look up the speakers it's for, nil for a TV.
+func firewallWords(args []string) (action string, speakers func() ([]device.SpeakerConfig, error), err error) {
+	rest, speakers, err := caster.SpeakersIn(args)
+	if action = "add"; len(rest) == 1 {
+		action = rest[0]
+	}
+	if err != nil || len(rest) > 1 || action != "add" && action != "remove" {
+		return "", nil, exitcode.Wrong("usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]")
+	}
+	return action, speakers, nil
+}
+
 // firewall is beam firewall [remove] for the TV name: the rules casting needs. The TV fetches
 // files from us over TCP and answers DLNA discovery over UDP from a random port, which ufw's
 // connection tracking doesn't match. dlna and cast listen on one port for both. Once the wireless
@@ -133,35 +148,15 @@ func (b *beam) firewall(ctx context.Context, name, action string) int {
 		fmt.Fprintf(b.stdout, "%s is controlled over HDMI-CEC, with no network, so there's nothing to let through.\n", name)
 		return 0
 	}
-	if runtime.GOOS == "darwin" {
-		fmt.Fprint(b.stdout, "On a Mac there's nothing to add. When macOS asks about incoming connections,\n"+
-			"allow rimokon for casting.\n")
-		return 0
-	}
-	others, err := doctor.OtherFirewalls(ctx)
-	if !ufwIsOn(ctx) {
-		switch {
-		case err != nil:
-			fmt.Fprintf(b.stdout, "not checked: %s.\n", err)
-		case others == "":
-			fmt.Fprintln(b.stdout, doctor.NoFirewall+".")
-		case action == "remove":
-			fmt.Fprintf(b.stdout, "%s, and Rimokon only changes ufw: remove there what you let in for the TV.\n", others)
-		default:
-			fmt.Fprintf(b.stdout, "%s, and Rimokon only changes ufw: %s.\n", others, letIn(tv))
+	if len(all) == 0 && cmp.Or(castTo, config.OtherAddress(config.DefaultKind)) == "" {
+		if _, speakers, _ := caster.SpeakersIn([]string{"--all-speakers"}); isThere(speakers()) {
+			return b.die("no TV is set up yet. To let the speakers in, run: rimokon firewall --all-speakers")
 		}
-		return 0
 	}
-	if others != "" && action != "remove" {
-		fmt.Fprintf(b.stdout, "%s too, and Rimokon only changes ufw: %s.\n", others, letIn(tv))
+	if code, goOn := b.changesUfw(ctx, action, "the TV", letIn(tv)); !goOn {
+		return code
 	}
-	// As discover.CastingPort reads it, and the caster takes it (a number as Python's int()
-	// reads one); before sudo asks for a password
-	if n, ok := py.Int(os.Getenv("DLNA_PORT")); ok && n.Sign() == 0 {
-		return b.die("DLNA_PORT=0 has the caster take any free port as it starts casting, which a firewall rule " +
-			"can't follow: set DLNA_PORT to a port of its own (8765 by default) first")
-	}
-	u := &ufw{beam: b, name: name, texts: map[string]string{}}
+	u := &ufw{beam: b, who: "the TV", name: name, texts: map[string]string{}}
 	if castTo == "" {
 		ip, ok := b.tvAddress(ctx, name, tv)
 		if !ok {
@@ -189,6 +184,70 @@ func (b *beam) firewall(ctx context.Context, name, action string) int {
 		return code
 	}
 	return u.change(ctx, its, action, false, true)
+}
+
+func isThere(speakers []device.SpeakerConfig, err error) bool { return err == nil && len(speakers) > 0 }
+
+// changesUfw is whether there's a ufw to change. What else there is, it says: letIn is what another firewall has to let in.
+func (b *beam) changesUfw(ctx context.Context, action, who, letIn string) (code int, goOn bool) {
+	if runtime.GOOS == "darwin" {
+		fmt.Fprint(b.stdout, "On a Mac there's nothing to add. When macOS asks about incoming connections,\n"+
+			"allow rimokon for casting.\n")
+		return 0, false
+	}
+	others, err := doctor.OtherFirewalls(ctx)
+	if !ufwIsOn(ctx) {
+		switch {
+		case err != nil:
+			fmt.Fprintf(b.stdout, "not checked: %s.\n", err)
+		case others == "":
+			fmt.Fprintln(b.stdout, doctor.NoFirewall+".")
+		case action == "remove":
+			fmt.Fprintf(b.stdout, "%s, and Rimokon only changes ufw: remove there what you let in for %s.\n", others, who)
+		default:
+			fmt.Fprintf(b.stdout, "%s, and Rimokon only changes ufw: %s.\n", others, letIn)
+		}
+		return 0, false
+	}
+	if others != "" && action != "remove" {
+		fmt.Fprintf(b.stdout, "%s too, and Rimokon only changes ufw: %s.\n", others, letIn)
+	}
+	// As discover.CastingPort reads it, and the caster takes it (a number as Python's int()
+	// reads one); before sudo asks for a password
+	if n, ok := py.Int(os.Getenv("DLNA_PORT")); ok && n.Sign() == 0 {
+		return b.die("DLNA_PORT=0 has the caster take any free port as it starts casting, which a firewall rule " +
+			"can't follow: set DLNA_PORT to a port of its own (8765 by default) first"), false
+	}
+	return 0, true
+}
+
+// firewallFor is beam firewall [remove] --speakers: each of them fetches from us what a cast plays on them.
+func (b *beam) firewallFor(ctx context.Context, find func() ([]device.SpeakerConfig, error), action string) int {
+	speakers, err := find()
+	if err != nil {
+		return b.failed(err)
+	}
+	var addresses []netip.Addr
+	var hosts []string
+	for _, c := range speakers {
+		ip, err := netip.ParseAddr(c.Host)
+		if err != nil || ip.Zone() != "" {
+			return b.die(fmt.Sprintf("%s is set up as %s; a firewall rule needs its address, in numbers (or run: rimokon setup)",
+				cmp.Or(c.Name, "the speaker"), discover.Clean(c.Host)))
+		}
+		addresses, hosts = append(addresses, ip), append(hosts, ip.String())
+	}
+	says, _ := forCasting("there, let " + textfmt.And(hosts) + " reach ")
+	if code, goOn := b.changesUfw(ctx, action, "the speakers", says); !goOn {
+		return code
+	}
+	u := &ufw{beam: b, who: "the speaker", texts: map[string]string{}}
+	for _, ip := range addresses {
+		if code := u.change(ctx, ip, action, true, false); code != 0 {
+			return code
+		}
+	}
+	return 0
 }
 
 // tvAddress is the TV's own address, as its commands reach it. When there's none a rule can be for,
@@ -221,7 +280,8 @@ func (b *beam) tvAddress(ctx context.Context, name string, tv *config.Dict) (ip 
 // ufw is one run of beam firewall, with the rules it has read, each file once.
 type ufw struct {
 	*beam
-	name  string
+	who   string // the TV or the speaker, as what's said calls it
+	name  string // the TV's
 	texts map[string]string
 }
 
@@ -263,7 +323,7 @@ func (b *ufw) change(ctx context.Context, ip netip.Addr, action string, casting,
 		} else {
 			fmt.Fprintln(b.stdout, "adding:   "+what)
 			if !b.sudo(ctx, io.Discard, "ufw", "allow", "from", ip.String(), "to", "any", "port", port, "comment", naming.New+": "+what) {
-				return b.die("ufw didn't add it, so the TV still can't reach this machine")
+				return b.die("ufw didn't add it, so " + b.who + " still can't reach this machine")
 			}
 			fmt.Fprintf(b.stdout, "done. %s can now reach this machine for casting.\n", ip)
 		}
@@ -295,11 +355,7 @@ func letIn(tv *config.Dict) string {
 	if ports, used := screen.SunshinePorts(filepath.Dir(config.ConfigDir())); used && about.Moonlight != "" {
 		screens = screen.ListPorts(ports) + " for the wireless screen"
 	}
-	says := castTo + fmt.Sprintf("TCP and UDP %d for casting", discover.CastingPort())
-	free := false
-	if n, ok := py.Int(os.Getenv("DLNA_PORT")); ok && n.Sign() == 0 {
-		says, free = "casting picks a free port each time, which no rule can follow (set cast.dlna_port)", true
-	}
+	says, free := forCasting(castTo)
 	switch {
 	case screens == "":
 		return says
@@ -307,6 +363,14 @@ func letIn(tv *config.Dict) string {
 		return says + "; " + its + screens
 	}
 	return says + ", and " + screens
+}
+
+// forCasting is what has to be let in for a cast. free is that no rule can say it.
+func forCasting(let string) (says string, free bool) {
+	if n, ok := py.Int(os.Getenv("DLNA_PORT")); ok && n.Sign() == 0 {
+		return "casting picks a free port each time, which no rule can follow (set cast.dlna_port)", true
+	}
+	return let + fmt.Sprintf("TCP and UDP %d for casting", discover.CastingPort()), false
 }
 
 // ourRule is a rule as ufw keeps it, of the shape Rimokon adds: from one address, to ports.

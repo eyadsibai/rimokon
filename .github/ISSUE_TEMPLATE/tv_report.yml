@@ -15,6 +15,7 @@ body:
       options:
         - label: Pairing, power, volume, apps
         - label: On a Samsung TV (new in Rimokon, and not yet tried on a real set) — `rimokon status`, `rimokon key up`, `rimokon app netflix` and `rimokon pair`
+        - label: "On an Amazon Fire TV (not yet tried on a real one): `rimokon setup`, `rimokon status`, `rimokon key up`, `rimokon app netflix` and `rimokon youtube`"
         - label: Wake-on-LAN (rimokon on)
         - label: YouTube playback
         - label: Casting local files (rimokon cast)
@@ -27,7 +28,7 @@ body:
     id: notes
     attributes:
       label: Notes
-      description: For a Samsung TV, [these checks](https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#a-samsung-tv) say what to try and what to record.
+      description: The checks for [a Samsung TV](https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#a-samsung-tv) and [an Amazon Fire TV](https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#an-amazon-fire-tv) say what to try and what to record.
   - type: textarea
     id: not-yet
     attributes:

@@ -1,0 +1,58 @@
+package web
+
+import (
+	"encoding/json"
+	"fmt"
+	"testing"
+)
+
+// A name may be one very long word: of an app, a saved title, a scene, a TV, a speaker, a channel. The usual page stays as wide as the
+// phone, and each name stays on its button.
+func TestTheUsualPageWithLongNames(t *testing.T) {
+	const long = "FootballInternationalLiveStreamHighlightsAndRepeatsOnDemand"
+	status, err := json.Marshal(object{
+		"tv": object{"id": long, "backend": "lg", "reachable": true, "on": true, "volume": 12, "app": "1", "app_name": long, "sleep_in": 300, "kind_name": long,
+			"can_cast": false, "can_type": true, "schedule": object{"at": "2027-01-02T21:00:00Z", "command": "app", "app": long},
+			"playing": object{"state": "playing", "title": long, "by": long, "position": 60, "duration": 120}},
+		"tvs":     []object{{"id": long, "current": true, "can_cast": true}, {"id": "b" + long, "can_cast": true}},
+		"speaker": object{"id": long, "host": "192.0.2.1", "reachable": true, "volume": 20},
+		"scenes":  []object{{"name": "a", "description": long}},
+		"shows":   []object{{"name": long, "service": "netflix"}, {"name": "b", "service": "netflix"}},
+		"apps":    []object{{"id": "1", "label": "a"}, {"id": "2", "label": long}, {"id": "3", "label": "My " + long}},
+		"cast":    object{"state": "playing", "title": long, "tv": long, "position": 60, "duration": 120, "error": long},
+	})
+	must(t, err)
+	_, beam := newFake(t)
+	address := serving(t, &Server{Beam: beam, keyNow: func() string { return "key" }}) + "/?t=key"
+	b := startBrowser(t)
+	for _, p := range []phone{{width: 320, text: 1}, {width: 375, text: 1}, {width: 430, text: 1}, {width: 375, text: 2}} {
+		b.as(p)
+		b.open(address)
+		var said struct {
+			Width, Scroll float64
+			Words         int
+			Out           []string // the names that leave their button, or the page
+		}
+		b.run(fmt.Sprintf(`(() => {
+  const long = %q, page = document.documentElement, out = [];
+  let words = 0;
+  render(%s);
+  toast(long);
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const text = walk.currentNode, e = text.parentElement, range = document.createRange(), room = e.closest("button") || page;
+    if (!text.data.includes(long) || e.closest("script, select, .chips") || !e.checkVisibility()) continue;
+    words++;
+    range.selectNodeContents(text);
+    const at = range.getBoundingClientRect(), within = room.getBoundingClientRect();
+    let cut = false; // (a name on one line ends in …)
+    for (let box = e; box && box !== room; box = box.parentElement) cut ||= getComputedStyle(box).overflowX !== "visible";
+    if (!cut && (at.left < within.left - 1 || at.right > within.right + 1)) out.push((e.id || e.parentElement.id || e.tagName) + ": " + Math.round(at.left) + " to " + Math.round(at.right));
+  }
+  return { width: page.clientWidth, scroll: page.scrollWidth, words, out };
+})()`, long, status), &said)
+		if said.Width != float64(p.width) || said.Scroll > said.Width || len(said.Out) != 0 || said.Words < 10 {
+			t.Errorf("a phone of %d px, text %v: the page is %v px wide, and what's on it is %v; %d long names, and these don't fit: %q", p.width, p.text, said.Width, said.Scroll, said.Words, said.Out)
+		}
+	}
+}

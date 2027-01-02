@@ -79,14 +79,14 @@ func TestAScreenCheckThatEndsAsAPatternLoads(t *testing.T) {
 				restores := 0
 				done := make(chan error, 1)
 				go func() {
-					done <- ScreenCheck(ctx, tv.Host(), false, true, in, &out, func(context.Context) ScreenForeground {
+					done <- ScreenCheck(ctx, MessageTarget{Host: tv.Host(), LG: true, Remember: func(context.Context) ScreenForeground {
 						if c.next {
 							show(player)
 						}
 						return ScreenForeground{App: before,
 							Current: func(context.Context) (string, error) { return tv.State().App, nil },
 							Restore: func(context.Context) error { restores++; show(before); return nil }}
-					})
+					}}, in, &out)
 				}()
 				loads := func(file string) {
 					t.Helper()

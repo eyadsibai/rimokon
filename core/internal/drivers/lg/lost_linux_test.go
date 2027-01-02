@@ -2,6 +2,7 @@ package lg
 
 import (
 	"errors"
+	"net/http"
 	"testing"
 	"time"
 
@@ -86,4 +87,39 @@ func TestVolumeChangeNeverComesLate(t *testing.T) {
 	if tv.State().Muted {
 		t.Error("the TV was muted later")
 	}
+}
+
+// The network goes just after the last look at who's watching, and somebody chooses an account on the TV before it's
+// back: the key never comes, or it would land in what they watch.
+func TestAccountKeyNeverComesLate(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	gate := simkit.NewGate()
+	tv, d := askingBehind(t, gate, "2", object{"accounts": 3})
+	shots, back := 0, make(chan struct{})
+	shotsBy(t, tv, func(w http.ResponseWriter, _ *http.Request) {
+		if shots++; shots == 2 {
+			if err := gate.Deafen(); err != nil {
+				t.Error(err)
+			}
+			time.AfterFunc(2*time.Second, func() {
+				defer close(back)
+				tv.Set(object{"remote": []string{"ENTER"}, "youtube_plays": object{"videoId": otherAsked, "state": "1"}})
+				if err := gate.Hear(); err != nil {
+					t.Error(err)
+				}
+			})
+		}
+		w.Write(tv.Screen())
+	})
+	began := time.Now()
+	err := chooses(t, tv, d, nil)
+	if took := time.Since(began); !errors.Is(err, keypress.ErrLost) || took > 3*time.Second {
+		t.Errorf("got %v after %v", err, took)
+	}
+	<-back
+	time.Sleep(3 * time.Second)
+	wantKeys(t, tv, "")
 }

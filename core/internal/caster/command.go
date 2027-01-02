@@ -22,11 +22,13 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
@@ -34,7 +36,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
-	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -53,6 +54,7 @@ type command struct {
 	client         *client
 	stateDir       string
 	warned         map[string]bool // the TVs whose cast field was warned about
+	linksCame      bool            // on stdin (--stdin), which is at its end since
 }
 
 // Main is the caster: what rimokon cast passes on to it, and its service (cast daemon, which it starts
@@ -84,7 +86,11 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 	if err := c.run(args, play); err != nil {
 		fmt.Fprintf(os.Stderr, "%s: %s\n", naming.Command(), rimokonlog.HideSecrets(err.Error()))
 		code := exitcode.Of(err)
-		tool.End(code, err.Error())
+		var question unanswered
+		if errors.As(err, &question) {
+			code = exitcode.Unanswered
+		}
+		tool.End(code, forLog(err))
 		return code
 	}
 	tool.End(0, "")
@@ -163,9 +169,17 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 	if c.client == nil {
 		c.client = newClient(dir, c.stateDir, c.stderr)
 	}
-	if cmd == "watch" {
+	switch cmd {
+	case "watch":
 		defer endQuietly()()
 		return c.client.watch(c.stdout)
+	case "speakers":
+		return c.speakers(args)
+	case "vol":
+		return c.volume(args)
+	}
+	if (cmd == "play" || cmd == "add") && OverBluetooth(args) {
+		return c.castBluetooth(cmd, args)
 	}
 	sent, opts, err := c.parse(cmd, args)
 	if err != nil {
@@ -176,6 +190,9 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		sent = nil
 	}
 	answer, err := c.client.send(cmd, sent, opts, c.via)
+	if err == nil {
+		answer, err = c.asks(cmd, sent, opts, answer, asJSON)
+	}
 	if err != nil {
 		return err
 	}
@@ -211,6 +228,14 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 	if st == nil {
 		st = py.NewObject()
 	}
+	if cmd == "stop" && st.Get("regrouping") == true {
+		if said := text(c.returned(st).Get("message")); said != "" {
+			fmt.Fprintln(c.stdout, said)
+		}
+	}
+	if name, left := soundLeft(c.client.stateDir); cmd == "status" && left && st.Get(byBluetooth) == nil {
+		fmt.Fprintln(c.stderr, naming.Command()+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
+	}
 	switch {
 	case cmd == "sub-offset":
 		fmt.Fprintln(c.stdout, subtitleDelayText(st))
@@ -224,11 +249,15 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 
 // withoutService is the state while no service runs: the queue that waits in its file, or nothing.
 func withoutService(stateDir string) *py.Object {
-	if st := savedQueue(stateDir); st != nil {
-		return st
+	st := savedQueue(stateDir)
+	if st == nil {
+		st = py.NewObject().Set("state", "idle").Set("message", "").
+			Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
 	}
-	return py.NewObject().Set("state", "idle").Set("message", "").
-		Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
+	if left := rooms.Left(roomsIn(stateDir)); len(left) > 0 {
+		st.Set("message", "The groups of "+textfmt.And(left)+" are still as a cast that ended early left them. To put them back, run: rimokon cast stop")
+	}
+	return st
 }
 
 // StatusNow is what cast status --json prints, for a program that asks all the time (the web
@@ -278,14 +307,7 @@ func endQuietly() (undo func()) {
 	return func() { signal.Stop(signals); close(signals) }
 }
 
-func (c *command) onTerminal() bool {
-	f, ok := c.stdout.(*os.File)
-	if !ok {
-		return false
-	}
-	_, err := term.Get(f.Fd())
-	return err == nil
-}
+func (c *command) onTerminal() bool { return isTerminal(c.stdout) }
 
 func anys(words []string) []any {
 	out := make([]any, len(words))
@@ -304,11 +326,19 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 			return nil, nil, err
 		}
 	} else {
+		var err error
+		if args, err = agrees(cmd, args, opts); err != nil {
+			return nil, nil, err
+		}
 		if err := checkWords(cmd, args); err != nil {
 			return nil, nil, err
 		}
 	}
-	if slices.Contains([]string{"play", "add", "resume", "toggle", "next", "prev", "jump", "restart"}, cmd) && !opts.Has("group") {
+	again := slices.Contains(startsAgain, cmd)
+	if opts.Has("speakers") || again && c.onSpeakers() { // no TV has a part in it
+		return anys(args), opts, nil
+	}
+	if (cmd == "play" || cmd == "add" || again) && !opts.Has("group") {
 		// The service may be casting to another TV: this command means this one (beam -t sets BEAM_TV)
 		if cmd == "play" || cmd == "add" {
 			if name := controlOnlyTarget(); name != "" {
@@ -391,10 +421,37 @@ const wantsTVs = "--to takes the TVs' names, with commas between them: --to livi
 // The options of cast play and add. LinksOnStdin goes by these too: it refuses a link beside any other.
 var (
 	playFlags  = []string{"--folder", "--transcode", "--no-subs", "--library", "--stdin", "--from-start", "--audio"}
-	playValues = []string{"--to"} // --to A or --to=A
+	playValues = []string{"--to", "--at", "--speakers"} // --to A or --to=A
 )
 
+// placeAsked takes --at TIME out of the options: where the video is to start, in seconds, -1 when none is said.
+func placeAsked(args []string) (rest []string, at int, err error) {
+	at = -1
+	for i := 0; i < len(args); i++ {
+		option, value, joined := strings.Cut(args[i], "=")
+		if option != "--at" {
+			rest = append(rest, args[i])
+			continue
+		}
+		if !joined {
+			if i++; i < len(args) {
+				value = args[i]
+			}
+		}
+		t, ok := dlna.Seconds(value)
+		if !ok || t < 0 {
+			return nil, 0, exitcode.Wrong("--at takes a place in the video: --at 90, or --at 1:02:03")
+		}
+		at = int(t)
+	}
+	return rest, at, nil
+}
+
 func playOptions(args []string) ([]string, map[string]bool, *string, bool, error) {
+	args, at, err := placeAsked(args)
+	if err != nil {
+		return nil, nil, nil, false, err
+	}
 	var to *string
 	everyone := false
 	flags := map[string]bool{}
@@ -421,6 +478,9 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 	if to != nil && everyone {
 		return nil, nil, nil, false, exitcode.Wrong("--to or --all, not both")
 	}
+	if at >= 0 && flags["--from-start"] {
+		return nil, nil, nil, false, exitcode.Wrong("--at or --from-start, not both")
+	}
 	for _, f := range slices.Sorted(maps.Keys(flags)) {
 		if !slices.Contains(playFlags, f) {
 			return nil, nil, nil, false, exitcode.Wrong("unknown option %s", f)
@@ -430,12 +490,24 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 }
 
 func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]string, error) {
+	args, chosen, err := forSpeakers(args)
+	if err != nil {
+		return nil, err
+	}
 	targets, flags, to, everyone, err := playOptions(args)
 	if err != nil {
 		return nil, err
 	}
-	piped := len(targets) // those from here on came on stdin
-	if flags["--stdin"] { // one a line: kept off this command line and the service's
+	speakers, err := speakersFor(chosen, to != nil || everyone)
+	if err != nil {
+		return nil, err
+	}
+	if speakers != nil {
+		flags["--audio"] = true
+		opts.Set("speakers", speakers.object()).Set("yes", chosen.yes)
+	}
+	piped := len(targets)                            // those from here on came on stdin
+	if c.linksCame = flags["--stdin"]; c.linksCame { // one a line: kept off this command line and the service's
 		lines, err := py.StdinLines(c.stdin)
 		if err != nil {
 			return nil, err
@@ -461,6 +533,9 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	if flags["--from-start"] {
 		opts.Set("from_start", true)
+	}
+	if _, at, _ := placeAsked(args); at >= 0 { // (playOptions has looked at it)
+		opts.Set("at", at)
 	}
 	if len(titles.Keys) > 0 {
 		opts.Set("titles", titles)
@@ -505,8 +580,10 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			}
 			found, err := c.library.Describe(context.Background(), []string{t}, folder)
 			if err != nil {
-				text := strings.ReplaceAll(strings.ReplaceAll(err.Error(), py.Repr(t), what), t, what)
-				return nil, 0, nil, errors.New(text)
+				without := func(text string) string {
+					return strings.ReplaceAll(strings.ReplaceAll(text, py.Repr(t), what), t, what)
+				}
+				return nil, 0, nil, &Error{without(err.Error()), without(forLog(err))}
 			}
 			for _, v := range found {
 				titles.Set(v.Src, v.Title)
@@ -803,24 +880,42 @@ func subtitleDelayText(st *py.Object) string {
 	return line
 }
 
+// jumpText says of a TV that takes no jump while it's paused where it goes on from (#782).
+func jumpText(o *py.Object) string {
+	if o.Get("jump_waits") != true {
+		return ""
+	}
+	return "  (goes on from " + clock(o.Get("position")) + " when it plays again)"
+}
+
 func (c *command) printStatus(st *py.Object) {
 	var b strings.Builder
 	defer func() { io.WriteString(c.stdout, b.String()) }()
 	queue, _ := st.Get("queue").([]any)
-	if len(queue) == 0 {
-		b.WriteString("nothing queued\n")
-		return
-	}
 	going := func(o *py.Object) bool { s := text(o.Get("state")); return s == "playing" || s == "paused" }
-	b.WriteString(text(st.Get("state")))
+	if len(queue) == 0 {
+		b.WriteString("nothing queued")
+	} else {
+		b.WriteString(text(st.Get("state")))
+	}
+	if on := listed(st.Get("speakers")); len(on) > 0 && active(text(st.Get("state"))) {
+		b.WriteString(" on " + textfmt.And(stringsIn(on)))
+	}
 	if going(st) && st.Get("live") == true {
 		b.WriteString("  live")
+	}
+	if to := overBluetoothTo(st); to != "" && active(text(st.Get("state"))) { // else the message has the name
+		b.WriteString("  on " + to)
 	}
 	if going(st) && py.Truthy(st.Get("duration")) {
 		b.WriteString("  " + clock(st.Get("position")) + " / " + clock(st.Get("duration")))
 	}
+	b.WriteString(jumpText(st))
 	if m := text(st.Get("message")); m != "" {
 		b.WriteString("  (" + m + ")")
+	}
+	if st.Get("regrouping") == true {
+		b.WriteString("  (the speakers' groups are being put back)")
 	}
 	b.WriteByte('\n')
 	if st.Has("subtitle_offset_ms") {

@@ -3,9 +3,13 @@
 package lg
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
@@ -139,6 +143,29 @@ func TestYouTubeAccount_TheTVGoesOff(t *testing.T) {
 	failed(t, p.Wait(), pickAccount, "the TV stopped answering before the video started; is it on?")
 	if s := h.state(); s.Power != "off" || !slices.Equal(s.Keys, []string{"RIGHT"}) {
 		t.Errorf("the TV is %q, and got %q", s.Power, s.Keys)
+	}
+}
+
+// A screenshot that never comes doesn't hold up the end of a video that plays by then.
+func TestYouTubeAccount_TheScreenshotHangs(t *testing.T) {
+	h := whoSim(t, "", to{})
+	var asked atomic.Bool
+	hang := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		asked.Store(true)
+		<-hang
+	}))
+	defer srv.Close()
+	defer close(hang)
+	h.sim.Set(to{"answers": to{"ssap://tv/executeOneShot": to{"imageUri": srv.URL + "/capture.jpg"}}})
+	p := h.lounged().start("youtube", baseYTVideo)
+	h.waits(p)
+	h.Until("a screenshot to be fetched", func() bool { return asked.Load() || p.Ended() })
+	began := time.Now()
+	h.sim.Set(to{"remote": []string{"ENTER"}})
+	p.Wait().Want(0, pickAccount, "")
+	if took := time.Since(began); took > 3*time.Second {
+		t.Errorf("it ended only after %v", took)
 	}
 }
 

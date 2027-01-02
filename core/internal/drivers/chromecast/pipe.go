@@ -459,7 +459,7 @@ func refusal(re castv2.RefusedError) string {
 func media(ctx context.Context, c *castv2.Conn, cmd string, build func() (string, castv2.Payload, error)) error {
 	st := c.Receiver()
 	if ms, _ := c.Media(st.TransportID); !ms.HasSession && plays(st) {
-		c.AwaitMediaSession(ctx, st.TransportID, mediaWait)
+		c.AwaitMediaSession(ctx, st.TransportID, route.Wait(c.Host(), mediaWait))
 	}
 	request, extra, err := build()
 	if err != nil {

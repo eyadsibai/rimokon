@@ -180,7 +180,7 @@ func TestNewJourneysAllowlist(t *testing.T) {
 		{"cast", "next"}, {"cast", "prev"}, {"cast", "jump", "1"},
 		{"cast", "pause"}, {"cast", "resume"}, {"cast", "resync"},
 		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "living"},
-		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"},
+		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"}, {"tv", "close", "--home", browserApp},
 	} {
 		if !allowedArgs(r, args) {
 			t.Fatalf("refused journey command %q", args)
@@ -195,7 +195,7 @@ func TestNewJourneysAllowlist(t *testing.T) {
 		{"cast", "/private/scratch/Videos/beam-e2e-long-b.mp4", "/private/scratch/Videos/beam-e2e-long.mp4"},
 		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "/elsewhere/beam-e2e-long-b.mp4"},
 		{"cast", "/elsewhere/beam-e2e-long.mp4", "--to", "living"}, {"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "bedroom"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--all"},
+		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--all"}, {"tv", "close", "--home", "netflix"},
 	} {
 		if allowedArgs(r, args) {
 			t.Fatalf("accepted %q without its opt-in", args)

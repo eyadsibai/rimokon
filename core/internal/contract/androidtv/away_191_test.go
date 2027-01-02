@@ -3,6 +3,7 @@
 package androidtv
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -57,6 +58,29 @@ func TestAway_ALongWay(t *testing.T) {
 			return
 		}
 		contract.Within(t, late, func() { h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": false,.*`, "") })
+	})
+}
+
+// Another device may have the TV's address by now. What goes there by another way than the remote's, as adb does, asks
+// first which one it is. A device at home has 2 s to say that, and one away longer.
+func TestAway_AnotherAtItsAddress(t *testing.T) {
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h := newTV(t)
+		tv := h.sim.Simulator.(*atvremote.Sim)
+		far := contract.Far(t, h.host, tv.APIPort(), tv.PairPort())
+		h.tv(line{host: far.Host})
+		h.Beam("vol").Want(0, "25\n", "") // it learns the TV's key
+		h.tv(line{host: far.Host, mac: otherMAC})
+		if away {
+			h.Away()
+		}
+		far.Late(3 * time.Second)
+		if away {
+			h.Beam("tv", "host").Want(1, "", strings.TrimSuffix(anotherDevice(far.Host, "living"), "\n")+
+				". If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n")
+			return
+		}
+		h.Beam("tv", "host").Want(0, far.Host+"\n", "")
 	})
 }
 
