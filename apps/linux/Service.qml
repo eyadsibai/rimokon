@@ -110,7 +110,9 @@ Item {
   // No jump in a video that only waits, paused, to start: the caster refuses it
   readonly property bool castCanSeek: casting && cs.waiting !== true && cs.live !== true
   readonly property string castPath: String(cs.src || "")
-  readonly property string castName: String(cs.title || "") + (cs.artist ? " · " + I18n.apart(String(cs.artist)) : "")   // (an artist only for a song)
+  // The title of what's cast or queued. This computer's sound has none of its own
+  function castTitle(row) { return row.kind === "desktop" ? strings.t("cast.computerSound") : String(row.title || "") }
+  readonly property string castName: castTitle(cs) + (cs.artist ? " · " + I18n.apart(String(cs.artist)) : "")   // (an artist only for a song)
   readonly property string castState: cs.state === "error" ? "failed" : (cs.state === "playing" || cs.state === "paused" ? cs.state : "starting")
   readonly property string castMessage: String(cs.message || "")
   readonly property int castPosition: cs.position || 0

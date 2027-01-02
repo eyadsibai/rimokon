@@ -61,6 +61,14 @@ func TestAPauseBeforeItPlays(t *testing.T) {
 				k.is(state, "")
 				k.told(tv, told...)
 				if tc.paused {
+					tv.say.state = "PLAYING" // from its own remote: the pause was made, and isn't made again
+					k.after(time.Second)
+					k.after(time.Second)
+					k.is("playing", "")
+					k.told(tv)
+					tv.say.state = "PAUSED_PLAYBACK"
+					k.after(time.Second)
+					k.is("paused", "")
 					k.do("resume", nil)
 					k.is("playing", "")
 				}

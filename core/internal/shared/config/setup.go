@@ -21,6 +21,11 @@ import (
 
 var hostRe = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9.:-]*$`)
 
+// isAddress says whether a TV of this kind can be at host.
+func isAddress(kind, host string) bool {
+	return kind == "cec" || hostRe.MatchString(host) // cec: a port, /dev/ttyACM0
+}
+
 // TVSetup supplies the driver facts used when comparing a discovery result
 // to an existing record. Keep the comparison inside the settings write lock.
 type TVSetup struct {
@@ -70,7 +75,7 @@ func (p TVSetup) OtherTV(old *Dict, kind string) bool {
 
 // AddTV saves a TV under name. It becomes the current one only when there's none.
 func (p TVSetup) AddTV(name, kind, host string, replaceIdentity ...bool) error {
-	if kind != "cec" && !hostRe.MatchString(host) { // cec: a port, /dev/ttyACM0
+	if !isAddress(kind, host) {
 		return fmt.Errorf("not an address: %q", host)
 	}
 	return p.addTV(name, kind, host, false, replaceIdentity...)
