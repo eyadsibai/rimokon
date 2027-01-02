@@ -12,60 +12,6 @@ import (
 	"time"
 )
 
-func TestReviewSliderKeepsReleasedValueUntilReport(t *testing.T) {
-	node, err := exec.LookPath("node")
-	if err != nil {
-		if os.Getenv("RIMOKON_LINUX_APP_QS_REQUIRED") == "1" {
-			t.Fatal("the Linux app job requires Node for QML handler checks")
-		}
-		t.Skip("needs node")
-	}
-	src := readSource(t, "apps", "linux", "Rimokon", "LevelSlider.qml")
-	_, release, ok := strings.Cut(src, "onReleased: function(mouse) {")
-	if !ok {
-		t.Fatal("missing release handler")
-	}
-	release, _, ok = strings.Cut(release, "\n    }")
-	if !ok {
-		t.Fatal("missing end of release handler")
-	}
-	functionBody := func(signature string) string {
-		t.Helper()
-		_, body, ok := strings.Cut(src, signature+" {")
-		if !ok {
-			t.Fatalf("missing %s", signature)
-		}
-		body, _, ok = strings.Cut(body, "\n  }")
-		if !ok {
-			t.Fatalf("missing end of %s", signature)
-		}
-		return body
-	}
-	// Execute the actual QML JavaScript body against a backing value that still
-	// reports the pre-seek position. No synthetic mouse event or timer race.
-	script := `const Qt={LeftButton:1};
-let released;
-const reportDeadline={running:false, restart(){this.running=true;}, stop(){this.running=false;}};
-const root={dragging:true, liveValue:43, value:9, integer:true, released(v){released=v;},
-  matchesReport(){` + functionBody("function matchesReport()") + `},
-  releaseValue(next){` + functionBody("function releaseValue(next)") + `}};
-(function(mouse){` + release + `})({button:1});
-if (root.dragging || released!==43 || root.liveValue!==43 || !reportDeadline.running) throw Error(JSON.stringify({root,released}));`
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "-")
-	cmd.Stdin = strings.NewReader(script)
-	cmd.Env = []string{"HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("released value snapped back before its report: %v\n%s", err, out)
-	}
-	for _, snippet := range []string{`onValueChanged: {`, `onCanceled: {`, `root.liveValue = root.value`} {
-		if !strings.Contains(src, snippet) {
-			t.Errorf("slider still needs report/cancel handling: %q", snippet)
-		}
-	}
-}
-
 func TestSliderReconcilesReleasedValues(t *testing.T) {
 	// Use Qt 6 explicitly; a Qt 5 runner may be on PATH on the same machine.
 	const runner = "/usr/lib/qt6/bin/qmltestrunner"

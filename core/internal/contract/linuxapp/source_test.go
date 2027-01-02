@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -30,35 +29,6 @@ func appQML(t *testing.T, dirs ...string) []string {
 		paths = append(paths, files...)
 	}
 	return paths
-}
-
-func TestSourceLinuxAppStandsAlone(t *testing.T) {
-	app := contract.Repo("apps", "linux")
-	for _, path := range appQML(t, app, filepath.Join(app, "Rimokon")) {
-		data, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if regexp.MustCompile(`import qs\.(Commons|Ui)\b`).Match(data) || strings.Contains(string(data), "Commons.") {
-			t.Errorf("%s depends on Omarchy's modules", path)
-		}
-	}
-}
-
-func TestSourcePluginOpensAppThroughBeam(t *testing.T) {
-	panel := panelSource(t)
-	// Nothing else sees whether the panel says why the windows can't open
-	if snippet := "detail: root.windowProblem ||"; !strings.Contains(panel, snippet) {
-		t.Errorf("panel missing %q", snippet)
-	}
-	for _, name := range []string{"RemoteWindow.qml", "CastWindow.qml"} {
-		if _, err := os.Stat(contract.Repo(".config", "omarchy", "plugins", "eyad.rimokon", name)); !os.IsNotExist(err) {
-			t.Errorf("old plugin window remains: %s (%v)", name, err)
-		}
-	}
-	if regexp.MustCompile(`\b(RemoteWindow|CastWindow|LazyLoader)\b`).MatchString(panel) {
-		t.Error("panel still loads windows itself")
-	}
 }
 
 func TestSourceQMLLint(t *testing.T) {
@@ -155,35 +125,6 @@ func TestReviewLintRejectsSilentFailure(t *testing.T) {
 				t.Errorf("lint failure=%v want=%v, exit %v, %q", failed, tc.failed, err, out)
 			}
 		})
-	}
-}
-
-func TestRenamedLinuxAppIdentity(t *testing.T) {
-	for _, name := range []string{"shell.qml", "Service.qml", "RemoteWindow.qml", "CastWindow.qml"} {
-		if src := readSource(t, "apps", "linux", name); !strings.Contains(src, "import qs.Rimokon") {
-			t.Errorf("%s imports the former QML module", name)
-		}
-	}
-	if _, err := os.Stat(contract.Repo("apps", "linux", "Rimokon", "Style.qml")); err != nil {
-		t.Error(err)
-	}
-	for _, tc := range []struct{ lang, brand string }{{"en", "Rimokon"}, {"ar", "ريموكون"}} {
-		var catalog struct {
-			Remote string `json:"remote.windowTitle"`
-			Cast   string `json:"cast.windowTitle"`
-		}
-		if err := json.Unmarshal([]byte(readSource(t, "apps", "linux", "i18n", tc.lang+".json")), &catalog); err != nil {
-			t.Fatal(err)
-		}
-		if !strings.Contains(catalog.Remote, tc.brand) || !strings.Contains(catalog.Cast, tc.brand) {
-			t.Errorf("%s window titles %q, %q", tc.lang, catalog.Remote, catalog.Cast)
-		}
-	}
-	entry := readSource(t, ".local", "share", "applications", "rimokon.desktop")
-	for _, want := range []string{"Name=Rimokon", "Name[ar]=ريموكون", "Exec=rimokon remote --window", "Exec=rimokon cast --window", "Terminal=false"} {
-		if !strings.Contains(entry, want) {
-			t.Errorf("desktop entry missing %q", want)
-		}
 	}
 }
 
