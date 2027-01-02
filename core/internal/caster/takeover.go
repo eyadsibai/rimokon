@@ -251,6 +251,11 @@ func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 			}
 			fallthrough
 		case "next", "prev", "jump", "play", "resume", "restart", "toggle", "stop", "clear":
+			if cmd == "next" { // with none, nothing would come in the message's place
+				if err := s.player.(*queuePlayer).noNext(); err != nil {
+					return err
+				}
+			}
 			if !f.resuming {
 				var err error
 				if left, err = f.endsMessage(); err != nil {

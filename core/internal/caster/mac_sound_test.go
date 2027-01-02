@@ -304,6 +304,19 @@ func TestAMacThatPlaysNothing(t *testing.T) {
 	sound(5, 6, 7, 8)
 }
 
+// A TV that was paused, or that takes a lot at once and then nothing for a while, is given what waits for it, with no
+// silence in its midst.
+func TestAMacsSoundThatWaitsGoesFirst(t *testing.T) {
+	s, buf := &macStream{parts: make(chan []byte, 1)}, make([]byte, 1<<20)
+	for range 50 {
+		s.parts <- []byte{1, 2, 3, 4}
+		s.upTo = time.Now().Add(-time.Hour)
+		if n, err := s.Read(buf); err != nil || !bytes.Equal(buf[:n], []byte{1, 2, 3, 4}) {
+			t.Fatalf("%d bytes of silence, %v", n, err)
+		}
+	}
+}
+
 // A cast that's stopped ends Rimokon Sound, whether it has connected by then or not.
 func TestAMacsSoundIsStopped(t *testing.T) {
 	stopped := errors.New("stopped")

@@ -215,7 +215,7 @@ func TestAwayALinkOnTheTV(t *testing.T) {
 	}
 	cast1.at = 100
 	k.after(time.Second)
-	if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's no video before this one" {
+	if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's nothing before this one in the queue" {
 		t.Errorf("Previous in a live stream: %v", err)
 	}
 }

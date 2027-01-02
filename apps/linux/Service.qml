@@ -110,7 +110,9 @@ Item {
   // No jump in a video that only waits, paused, to start: the caster refuses it
   readonly property bool castCanSeek: casting && cs.waiting !== true && cs.live !== true
   readonly property string castPath: String(cs.src || "")
-  readonly property string castName: String(cs.title || "") + (cs.artist ? " · " + I18n.apart(String(cs.artist)) : "")   // (an artist only for a song)
+  // The title of what's cast or queued. This computer's sound has none of its own
+  function castTitle(row) { return row.kind === "desktop" ? strings.t("cast.computerSound") : String(row.title || "") }
+  readonly property string castName: castTitle(cs) + (cs.artist ? " · " + I18n.apart(String(cs.artist)) : "")   // (an artist only for a song)
   readonly property string castState: cs.state === "error" ? "failed" : (cs.state === "playing" || cs.state === "paused" ? cs.state : "starting")
   readonly property string castMessage: String(cs.message || "")
   readonly property int castPosition: cs.position || 0
@@ -644,8 +646,8 @@ Item {
     if (!canControlTV && !casting && castSpeakers.length === 0) return
     let there = on && tvs.some(function(t) { return t.id === on })
     let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
-    // The TV may refuse a jump, or a speaker another volume, and then the window says so
-    if (["seek", "prev", "vol"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
+    // The TV may refuse a jump, a speaker another volume, and the queue may have nothing there: then the window says so
+    if (["seek", "prev", "next", "vol"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     var job = jumpJob.createObject(root, { command: command })
