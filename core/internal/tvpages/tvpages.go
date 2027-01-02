@@ -128,7 +128,7 @@ var pages = []page{
 		says: map[string]say{
 			"keys":    {"rimokon remote", "A remote in the terminal: arrows, OK, Back, Home, volume, and the TV's pointer."},
 			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the TV's pointer."},
-			"playing": {"rimokon remote --window", "For YouTube only: the remote window shows where the video is, and jumps in it."},
+			"playing": {"rimokon web", "For YouTube only: the remote on your phone shows the video's title and where it is, and jumps in it. So does the remote window."},
 			"message": {"rimokon notify 'Dinner is ready'", "Show a short message over what's on. `rimokon alert` shows one with an OK button, and `rimokon message` fills the screen with it."},
 			"screen":  {"rimokon screen extend", "Use the TV as a wireless screen, from Linux with Hyprland. Moonlight goes on the TV through LG's Developer Mode. [The setup](docs:wireless-screen.md)"}},
 		also: []say{
