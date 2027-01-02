@@ -269,7 +269,7 @@ func TestRecentProcess(t *testing.T) {
 }
 
 func TestRecentRefusesUnsafeState(t *testing.T) {
-	for _, name := range []string{"directory link", "record link", "lock link", "corrupt record", "nonprivate record"} {
+	for _, name := range []string{"directory link", "record link", "lock link", "nonprivate record"} {
 		t.Run(name, func(t *testing.T) {
 			s := fixture(t)
 			outside := filepath.Join(t.TempDir(), "unrelated")
@@ -290,14 +290,11 @@ func TestRecentRefusesUnsafeState(t *testing.T) {
 			case "lock link":
 				must(t, os.Remove(s.lockPath()))
 				must(t, os.Symlink(outside, s.lockPath()))
-			case "corrupt record":
-				must(t, os.WriteFile(s.path(), []byte("private malformed data"), 0o600))
 			case "nonprivate record":
 				must(t, os.Chmod(s.path(), 0o644))
 			}
-			err := s.Clear(t.Context())
-			if err == nil || strings.Contains(err.Error(), "private malformed data") {
-				t.Fatal("unsafe state was accepted or exposed")
+			if err := s.Clear(t.Context()); err == nil {
+				t.Fatal("unsafe state was accepted")
 			}
 			data, err := os.ReadFile(outside)
 			must(t, err)
@@ -305,6 +302,54 @@ func TestRecentRefusesUnsafeState(t *testing.T) {
 				t.Fatal("history touched unrelated file")
 			}
 		})
+	}
+}
+
+// Whatever is in the file, what the person had played can be forgotten. Whether recording was on isn't known then,
+// so it's off.
+func TestRecentADamagedListCanBeEmptied(t *testing.T) {
+	for name, empties := range map[string]func(*Store) error{
+		"clear": func(s *Store) error { return s.Clear(t.Context()) },
+		"purge": func(s *Store) error { return s.SetEnabled(t.Context(), false, true) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := fixture(t)
+			enable(t, s)
+			must(t, os.WriteFile(s.path(), []byte("private malformed data"), 0o600))
+			for what, err := range map[string]error{"list": func() error { _, err := s.List(t.Context()); return err }(),
+				"disable": s.SetEnabled(t.Context(), false, false), "enable": s.SetEnabled(t.Context(), true, false)} {
+				if !errors.Is(err, ErrDamaged) || !errors.Is(err, ErrStorage) || strings.Contains(err.Error(), "malformed data") {
+					t.Errorf("%s: %v", what, err)
+				}
+			}
+			must(t, empties(s))
+			if got := snapshot(t, s); got.Enabled || len(got.Items) != 0 {
+				t.Errorf("%+v", got)
+			}
+			data, err := os.ReadFile(s.path())
+			must(t, err)
+			if strings.Contains(string(data), "private") {
+				t.Errorf("still there: %s", data)
+			}
+		})
+	}
+}
+
+// A title is made by today's rules, whatever they were when it was saved.
+func TestRecentTitlesOfOtherRules(t *testing.T) {
+	s := fixture(t)
+	enable(t, s)
+	confirm(t, start(t, s, media()), den)
+	title := snapshot(t, s).Items[0].Title
+	data, err := os.ReadFile(s.path())
+	must(t, err)
+	other := strings.ReplaceAll(string(data), `itle":"`+title, `itle":"Another title`)
+	if strings.Count(other, "Another title") != 2 { // the item's own, and its source's
+		t.Fatal(other)
+	}
+	must(t, os.WriteFile(s.path(), []byte(other), 0o600))
+	if got := snapshot(t, s); !got.Enabled || len(got.Items) != 1 || got.Items[0].Title != title {
+		t.Errorf("%+v, want %q", got, title)
 	}
 }
 
