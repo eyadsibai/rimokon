@@ -239,6 +239,27 @@ func TestOpening(t *testing.T) {
 	Opening(bg)() // no remote: nothing to note
 }
 
+// A TV that hung on a key is connected to again. The presses that were waiting behind that key get no longer for it:
+// it's the TV that doesn't answer, and they would all land seconds late. One made since then waits for the connection.
+func TestOpenedAgainAfterAHang(t *testing.T) {
+	p := New(func(string) {})
+	hung, behind := p.At("first", ago(Wait)), p.At("second", ago(Wait-300*time.Millisecond))
+	<-hung.gone
+	opened, since := Opening(p.In(bg)), p.At("third", time.Now())
+	select {
+	case <-behind.gone:
+	case <-time.After(OpenWait - Wait):
+		t.Error("the press behind the one that hung waits on, for the connection that is opened again")
+	}
+	opened()
+	if err := Go(behind.In(bg)); !errors.Is(err, ErrLate) {
+		t.Error("pressed before the TV hung: ", err)
+	}
+	if err := Go(since.In(bg)); err != nil {
+		t.Error("pressed since: ", err)
+	}
+}
+
 // The commands come in order, while nobody takes them; what's typed has no press, so it's never late.
 func TestLines(t *testing.T) {
 	var s told
