@@ -37,6 +37,7 @@ var casterTimings = []casterTiming{
 	{"TestBroadcastEndsWhenItsOnlyLGIsTurnedOff", 14, 15}, // it's asked what plays every 3 s, and with every third of those whether it's on
 	{"TestBroadcastFileOnBoth", 2, 1},
 	{"TestBroadcastInAnLGsOwnApp", 44, 1}, // the end: three looks at an app that plays nothing, which has 8 s to say something else each time
+	{"TestBroadcastKeepsAJumpForAPausedLG", 6, 1},
 	{"TestBroadcastKeepsAServiceOfThisBuild", 4, 4},
 	{"TestBroadcastNamesTheAccounts", 14, 14}, // a tenth of the 90 s in which somebody can choose an account, and nobody does
 	{"TestBroadcastOnARoku", 3, 1},
@@ -234,7 +235,7 @@ var casterTimings = []casterTiming{
 	{"TestPlexMoveCastStopped", 2, 1},
 	{"TestPlexMoveCastStoppedWhileAsked", 2, 1},
 	{"TestPlexMoveCasts", 5, 1},
-	{"TestPlexMoveWhileCasting", 3, 1},
+	{"TestPlexMoveWhileCasting", 6, 1},
 	{"TestPlexPlaceTheLaterWins", 3, 3},
 	{"TestPlexPlay", 2, 2},
 	{"TestPlexPlayAtAPlace", 5, 5},

@@ -258,6 +258,22 @@ func (p *queuePlayer) fail(err error) {
 	rimokonlog.LogSafe("cast", "WARN", "error"+p.place(), p.message)
 }
 
+// stopQueue stops what the queue or a broadcast plays, for what takes its place, and gives speakers back. The queue stays, for later.
+func (p *queuePlayer) stopQueue() {
+	p.endBroadcast(p.pace.command)
+	p.savePosition()
+	p.halt()
+	if p.state = "idle"; len(p.items) > 0 {
+		p.state = "stopped"
+	}
+	p.rests()
+	p.message = ""
+	if p.asked.waits { // no longer: it's as one that was stopped
+		p.asked.waits = false
+		p.saveQueue()
+	}
+}
+
 // ---------- commands ----------
 
 func resting(state string) bool { return !active(state) }

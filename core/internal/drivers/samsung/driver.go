@@ -21,6 +21,7 @@ package samsung
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -316,6 +317,9 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		return st, device.Errorf(device.ErrOff, "the TV at "+h+" isn't on")
 	}
 	if st.Volume, err = s.volumeAt(ctx, h); err != nil {
+		if route.Remote(h) && errors.Is(err, dlna.ErrDiscoveryTimeout) { // that answer may not get back from there (#191)
+			return st, nil
+		}
 		return st, err
 	}
 	st.Answered.Volume = true

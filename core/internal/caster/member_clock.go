@@ -137,7 +137,22 @@ func (g *broadcast) where(lead *member) float64 {
 	if lead.order.jump || lead.order.jumping {
 		return g.from
 	}
+	if lead.jumpWaits() {
+		return lead.order.there
+	}
 	return lead.where()
+}
+
+// jumpWaits is whether it goes elsewhere once it plays again, as it took no jump while it was paused (#782). The
+// lock is held.
+func (m *member) jumpWaits() bool { return m.order.waits && m.going() && m.g.ctx.Err() == nil }
+
+// told is where status has it: where it goes then, or where it's shown to be. The lock is held.
+func (m *member) told() float64 {
+	if m.jumpWaits() {
+		return m.order.there
+	}
+	return m.shown()
 }
 
 func (m *member) moved(at float64) {
