@@ -290,6 +290,8 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 
 - **A TV on a cable that was paired with Rimokon 0.13 or earlier needs this once**, as setup saved its Wi-Fi's MAC address and nothing else.
 - `rimokon status` only says that another TV is there. It never searches.
+- With discovery disabled, or an address given by `SAMSUNGTV_HOST`, Rimokon doesn't search.
+- A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`, which asks each address.
 - A TV that changes between Wi-Fi and a cable often gets another address too. Setup still recognises it, by the Wi-Fi's MAC address it gives, and asks whether it's yours. From then on Rimokon follows it from the one to the other.
 - Two limits: this computer can't tell your TV from a device that took its MAC address too, or from one behind the same Wi-Fi extender that says it's your TV. Such a device gets the token.
@@ -298,13 +300,11 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 
 **Android TV:** the TV is known by the key of its certificate. Rimokon saves that key's fingerprint when it pairs with the TV, or at the first command that reaches the TV at its saved address. If nothing takes the connection there, or a TV with another MAC address does, Rimokon sends one search for Android TVs to the local network, for at most 2 seconds. It uses and saves a new address only when the TV there proves that it has the same key. Another TV gets neither this computer's certificate nor a command. One limit: at the saved address, a TV with another key is still used when the MAC address in its certificate is the saved one, or when there's none to compare, as an update may have given your TV a new key.
 
-- `rimokon status` never searches, and an address in `ANDROIDTV_HOST` is never left for another.
+- `rimokon status` never searches, no command does with discovery disabled, and an address in `ANDROIDTV_HOST` is never left for another.
+- Rimokon can't save the new address in a read-only config that has the old one, as with home-manager. It then searches at each command, until you change the address there.
 - A TV paired before this can only be followed once a command has reached it at its old address. If its address has changed already, run `rimokon setup`.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`.
 - A factory reset may give the TV a new key. At its saved address it says that it doesn't know this computer any more: pair it again. If its address changes too, run `rimokon setup`.
-- A TV at the saved address with another key and the same MAC address, or none, is used as before.
-- With discovery disabled, or an address given by `SAMSUNGTV_HOST`, Rimokon doesn't search.
-- A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 
 **Chromecast, other DLNA TVs, Sonos, HEOS and MusicCast:** these have no pairing, so nothing proves which one answers. Rimokon goes by two things together: the ID the device gives (its Cast ID, the ID of a DLNA TV's player, its Sonos player ID, HEOS player ID or MusicCast device ID) and its MAC address, which this computer's own neighbour table has. Setup saves both, and so does the first command that finds the device at its saved address. If nothing answers there, or another device does, Rimokon sends one search to the local network. It uses and saves a new address only when both match. Another device is only asked for its ID: it gets no command. Volume limits, schedules and casting go with the device.
 
