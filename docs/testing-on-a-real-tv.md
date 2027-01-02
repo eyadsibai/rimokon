@@ -268,15 +268,7 @@ These ask what only a real TV can tell:
 | The same, but don't press Enter, and be quiet after the words | How long after your last word does Rimokon say that the TV has stopped listening? After half a minute Rimokon itself ends it | `rimokon tv key home` |
 | On Linux: `rimokon remote`. Press `v`, say "open YouTube", and press `q` right after the last word | Does YouTube still open? The remote waits about two seconds before it closes, so that the TV can make out the words. Nobody knows yet whether that's enough | `rimokon tv key home` |
 
-Rimokon knows an Android TV by the key of its certificate (#187). This prints that key's fingerprint at the port for pairing, and at the one for the remote. It needs `openssl`:
-
-```sh
-for port in 6467 6466; do
-  openssl s_client -connect <the TV's address>:$port </dev/null 2>/dev/null | openssl x509 -noout -pubkey | openssl dgst -sha256
-done
-```
-
-Are the two lines the same? Keep them. Unplug the TV for a minute, then run it again, and once more after the TV's next system update. Are they still the same? Yes or no is enough: the lines tell your TV from every other one, so keep them to yourself.
+Does the TV keep the key that Rimokon knows it by? [Two short commands](#what-a-device-is-known-by-187) show that. Run them now, after the TV was unplugged for a minute, and after its next system update.
 
 Then comment on [#82](https://github.com/eyadsibai/rimokon/issues/82), or fill in [the form](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), with the model, the Android version, what `rimokon version` says and what each line did. If one fails, run it again with the details on, and attach the file that the second command here writes. It has no addresses and no names in it:
 
@@ -378,7 +370,7 @@ printf '%s\n' "$CERT" | openssl x509 -noout -fingerprint -sha256 -dates
 printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256
 ```
 
-It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. Send only what this prints, as the certificate itself may have the TV's ID in it.
+It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. So here the sums themselves help, other than with [the other kinds](#what-a-device-is-known-by-187): two people's TVs may have the same. Send only what this prints, as the certificate itself may have the TV's ID in it.
 
 ### The Omarchy bar and the remote
 
@@ -481,9 +473,9 @@ Each time you should see the same answer as before, after a few seconds, and the
 
 ### What a device is known by (#187)
 
-Rimokon tells an Android TV by the key of its certificate, and a Chromecast or a DLNA TV by its own ID. So these have to stay the same, and only real devices can show that. Write on the issue whether they did, with the model. Keep the sums and the IDs to yourself.
+Rimokon tells an Android TV by the key of its certificate, and a Chromecast or a DLNA TV by its own ID. So these have to stay the same, and only real devices can show that. Write on the issue whether they did, with the model. Yes or no is enough. Keep the sums and the IDs to yourself, as they tell your device from every other one.
 
-An Android TV shows its certificate at two ports, for the remote and for pairing. This prints a sum of the key at each of them. Put the TV's address in its first line. It doesn't pair, and it doesn't show the TV this computer's certificate:
+An Android TV shows its certificate at two ports, for the remote and for pairing. This prints a sum of the key at each of them. Put the TV's address in its first line. It needs `openssl`. It doesn't pair, and it doesn't show the TV this computer's certificate:
 
 ```sh
 TV=192.0.2.31
