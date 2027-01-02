@@ -63,7 +63,7 @@ func TestNamedCommandsHaveAnEntry(t *testing.T) {
 		name, help string
 		bare       []string // no description: the completions show the name alone
 	}{
-		{"help all", helpCatalog, nil}, {"library", libraryHelp, nil}, {"cast", helpFile("caster/usage.txt"), nil},
+		{"help all", helpCatalog, nil}, {"library", libraryHelp, nil}, {"plex", plexHelp, nil}, {"cast", helpFile("caster/usage.txt"), nil},
 		{"screen", helpFile("screen/help.txt"), nil},
 		{"LG", tvHelpText, nil}, {"Samsung", samsungHelp, nil}, {"Android TV", androidtvHelp, nil}, {"CEC", cecHelp, nil},
 		{"Roku", rokuHelp, strings.Fields("mute unmute play pause ff rew")},

@@ -188,7 +188,7 @@ func entriesOf(help, command string) []string {
 // helpUsages are the commands that each of the program's own helps writes out, word by word: "speaker
 // power on|off" is speaker power on, and speaker power off.
 var helpUsages = sync.OnceValue(func() (helps [][][]string) {
-	for _, help := range append(tvHelps(), allHelpText, libraryHelp, helpFile("caster/usage.txt"), helpFile("screen/help.txt")) {
+	for _, help := range append(tvHelps(), allHelpText, libraryHelp, plexHelp, helpFile("caster/usage.txt"), helpFile("screen/help.txt")) {
 		var usages [][]string
 		for line := range strings.Lines(help) {
 			usage, ok := strings.CutPrefix(strings.TrimRight(line, "\n"), "  rimokon ")
@@ -196,7 +196,7 @@ var helpUsages = sync.OnceValue(func() (helps [][][]string) {
 				continue
 			}
 			usage, _, _ = strings.Cut(usage, "  ")
-			program := regexp.MustCompile(`^(?:(?:tv|cast|library|screen) )?`).FindString(usage)
+			program := regexp.MustCompile(`^(?:(?:tv|cast|library|plex|screen) )?`).FindString(usage)
 			for _, one := range strings.Split(strings.TrimPrefix(usage, program), " | ") {
 				usages = append(usages, spelledOut(program+one)...)
 			}
@@ -327,8 +327,8 @@ func knownWords(usages [][]string, words []string) int {
 	return len(words)
 }
 
-// exampleNames are the names that the pages' examples have: a TV, a scene and a folder.
-var exampleNames = []string{"bedroom", "movie", "photos"}
+// exampleNames are the names that the pages' examples have: two TVs, a scene and a folder.
+var exampleNames = []string{"bedroom", "living", "movie", "photos"}
 
 // exampleProblem says why an example wouldn't work: "" if it would.
 func exampleProblem(words []string) string {

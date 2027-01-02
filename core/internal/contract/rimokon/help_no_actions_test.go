@@ -75,7 +75,11 @@ var actingHelpForms = map[string][]string{
 		"add --stdin", "watch", "daemon", "videos", "thumbs", "--all movie.mp4",
 	},
 	"seek":    {"20"},
-	"library": {"add jellyfin http://127.0.0.1:8096", "search rain", "recent", "list", "remove jf"},
+	"library": {"add jellyfin http://127.0.0.1:8096", "search rain", "recent", "continue", "list", "remove jf"},
+	"plex": {
+		"login", "servers --json", "use attic --name films", "continue --json", "resume living 1", "bind living", "unbind living",
+		"titles living on", "logout",
+	},
 	"screen": {
 		"on", "off", "toggle", "extend", "mirror", "audio", "headless", "status", "setup", "pair",
 	},
