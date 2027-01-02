@@ -222,7 +222,7 @@ func TestVolumeOfASet(t *testing.T) {
 	})
 }
 
-// A set with many steps, from one end to the other. Before Android 9 that takes more keys than go in one line.
+// A set with many steps, from one end to the other. Where it goes by the volume keys, that's more than go in one line.
 func TestVolumeFromEndToEnd(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
 		if version == 5 {
@@ -257,7 +257,7 @@ func TestMute(t *testing.T) {
 }
 
 // A stick can't say how loud it is, so that a limit refuses whatever could be too loud. Neither can a set with Fire OS 5.
-// A newer one can, but only from Fire OS 7 on can it be told a level, and turned up as far as the limit.
+// A newer one can, but only with Fire OS 7 or 8 can it be told a level, and turned up as far as the limit.
 func TestVolumeLimits(t *testing.T) {
 	refuse := func(h *home, args ...string) {
 		h.t.Helper()
@@ -284,7 +284,7 @@ func TestVolumeLimits(t *testing.T) {
 		t.Run("a set with Fire OS "+strconv.Itoa(version), func(t *testing.T) {
 			h := newTV(t, map[string]any{"fire_os": version, "kind": "set", "volume": 4})
 			h.limit(5)
-			if version == 6 {
+			if version == 6 || version == 14 {
 				refuse(h, "vol", "up")
 				refuse(h, "vol", "5")
 				h.set(map[string]any{"volume": 5})

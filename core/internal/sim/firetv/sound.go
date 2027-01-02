@@ -71,7 +71,8 @@ func (s *Sim) sound() reply {
 	return says(out.String())
 }
 
-// setSound is `media volume` and `cmd media_session volume`, which are the same command in two places.
+// setSound is `media volume` and `cmd media_session volume`, which are the same command in two places. Android 14's says
+// what the older ones say, and does nothing for a shell: it asks for the sound in the name of a package that isn't installed.
 func (s *Sim) setSound(args []string) (r reply, known bool) {
 	f, rest := flags(args, "--stream", "--set")
 	n, err := strconv.Atoi(f["--set"])
@@ -82,7 +83,7 @@ func (s *Sim) setSound(args []string) (r reply, known bool) {
 	if n < 0 || n > s.st.MaxLoud {
 		return reply{out: said, err: fmt.Sprintf("Error: invalid volume index %d for stream 3 (should be in [0..%d])\n", n, s.st.MaxLoud), code: 1}, true
 	}
-	if s.ownSpeaker() {
+	if s.ownSpeaker() && s.st.FireOS < 14 {
 		s.st.Volume, s.st.Muted = n, n == 0
 	}
 	return says(said), true

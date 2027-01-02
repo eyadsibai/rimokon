@@ -140,6 +140,12 @@ func TestFireTVDriver(t *testing.T) {
 		to := max(1, level-1)
 		e.command("vol", strconv.Itoa(to)).ok(t)
 		e.wait("the new volume", 20*time.Second, func() bool { got, _ := e.musicVolume(); return got == to })
+		for _, command := range []string{"mute", "unmute"} {
+			e.command(command).ok(t)
+			if _, muted := e.musicVolume(); muted != (command == "mute") {
+				t.Errorf("after %s, muted is %t", command, muted)
+			}
+		}
 	})
 	part("pipe", func(t *testing.T, e *emulator) {
 		e.openSettings()
