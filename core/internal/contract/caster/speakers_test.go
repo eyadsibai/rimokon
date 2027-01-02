@@ -242,9 +242,11 @@ func TestSpeakersSeveral(t *testing.T) {
 	if out := r.beamCast("status").Out; !strings.HasPrefix(out, "playing on bath and kitchen  ") {
 		t.Errorf("the status is %q", out)
 	}
-	for _, name := range []string{"office", "den"} { // nobody named them
-		if a := r.sim[name].State().Actions; len(a) > 0 {
-			t.Errorf("%s was asked for something: %v", name, a)
+	for _, name := range []string{"office", "den"} { // nobody named them: all that's asked is who plays with whom
+		for _, a := range r.sim[name].State().Actions {
+			if a.Action != "GetZoneGroupState" {
+				t.Errorf("%s was asked for something: %v", name, a)
+			}
 		}
 	}
 	r.beamCast("stop").Want(0, "", "")
