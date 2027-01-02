@@ -51,7 +51,8 @@ FloatingWindow {
   property int speakerNeeds: 0
   readonly property int promptNeeds: switchPrompt.visible ? Math.ceil(switchPrompt.implicitHeight + card.spacing) : 0
   readonly property int groupNeeds: group.visible ? Math.ceil(group.implicitHeight + card.spacing) : 0
-  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds - groupNeeds
+  // The next to nothing that growth() gives a space is no point of its own
+  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins - 0.01) - promptNeeds - groupNeeds
   readonly property int keysNeed: helpShown ? Math.ceil(help.needs) : 0
   readonly property int speakerHeight: Math.max(Math.max(speakerNeeds, cardNeeds) + promptNeeds + groupNeeds, keysNeed)
   readonly property bool speakerSaid: svc.speakerSaid
