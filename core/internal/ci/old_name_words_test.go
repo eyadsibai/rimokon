@@ -25,7 +25,6 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/cli/help-all.txt", `If you had Beam, these folders|are called beam until you run`, "the old folders are still read"},
 	{"core/internal/shared/config/move.go", `a Beam that was running`, "an older version, from before the new name"},
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},
-	{"extension/options.html", `<code>beam web --new-token</code>`, "beam is still a name of the command"},
 	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `^\s*"beam",$`, "people search for it by the old name"},
 
 	// What TVs and servers know this computer by: with another name they might ask again

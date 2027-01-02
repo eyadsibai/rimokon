@@ -44,11 +44,11 @@ Each TV kind is a Go driver in `core/internal/drivers` and its public commands a
 
 ## Logging
 
-All of Rimokon writes one log, `~/.local/state/rimokon/beam.log`, in one line format: time, component, level, pid, message ([what users see](docs/using-beam.md#the-log)). New code logs through the helper for its language, never its own file:
+All of Rimokon writes one log, `~/.local/state/rimokon/rimokon.log`, in one line format: time, component, level, pid, message ([what users see](docs/using-beam.md#the-log)). New code logs through the helper for its language, never its own file:
 
 | Where | How |
 |---|---|
-| Go | `rimokonlog.LogSafe("beam-core", "INFO", "safe words", err.Error())` (`core/internal/shared/rimokonlog`) |
+| Go | `rimokonlog.LogSafe("rimokon", "INFO", "safe words", err.Error())` (`core/internal/shared/rimokonlog`) |
 | QML, the Mac app | `svc.log(level, message)` and `logFailure` (through `rimokon log plugin LEVEL --stdin`, which redacts it all); `BeamLog.write("mac", "WARN", safe: ..., message)` in `BeamLog.swift` |
 
 Levels: `ERROR` something failed, `WARN` something odd that Rimokon got past, `INFO` what happened (a command, a connection, a cast starting), `DEBUG` detail for a bug hunt, written only with `RIMOKON_DEBUG=1` or `RIMOKON_LOG_DEBUG=1` in the environment, or `debug = true` under `[log]` in the config. Something that runs every few seconds logs at `DEBUG`.
