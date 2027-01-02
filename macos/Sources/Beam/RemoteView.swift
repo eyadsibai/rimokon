@@ -516,9 +516,9 @@ private struct SharedRoom: Layout {
     }
 }
 
-/// Under the touchpad: what's cast, and what plays on the TV by its own word. That one is hidden
-/// while an input shows, while it's the cast itself, and where there's only room for the cast.
-/// Without room for the cast either there's nothing.
+/// Under the touchpad: what's cast, and what plays on the TV by its own word, with a bar to jump in it
+/// where its length is known. That one is hidden while an input shows, while it's the cast itself, and
+/// where there's only room for the cast. Without room for the cast either there's nothing.
 private struct RemotePlays: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var caster: Caster
@@ -530,14 +530,24 @@ private struct RemotePlays: View {
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            VStack(spacing: 12) {
-                if casting { cast }
-                if !session.playingTitle.isEmpty && store.strip.mode != "hdmi" && (!caster.active || elsewhere || caster.status.waiting) {
-                    Text(session.playingTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
+            both(bar: true)
+            both(bar: false)
             if casting { cast }
             Color.clear.frame(height: 0)
+        }
+    }
+
+    private func both(bar: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if casting { cast }
+            if !session.playingTitle.isEmpty && store.strip.mode != "hdmi" && (!caster.active || elsewhere || caster.status.waiting) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.playingTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if bar && session.playingLength > 0 {
+                        SeekBar(position: session.playingAt, duration: session.playingLength) { session.seek(to: $0) }
+                    }
+                }
+            }
         }
     }
 

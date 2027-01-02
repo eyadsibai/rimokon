@@ -28,7 +28,7 @@ The title and the place of a video come from the TV's own word:
 - **An LG** says them for YouTube only, and only over its open connection (`rimokon tv pipe`), which links to the TV's YouTube app while that's in front. Its status doesn't have them.
 - **An Android TV** with network debugging says them for any app that has a media session, in its status too. It names the app that plays, which needn't be the one in front. It gives no length, and no place either when the app has none, as in a live broadcast.
 
-The Linux app shows them with a bar to jump in the video, the Mac app in a line of text, and the phone in a card. None of them shows them while an input is on.
+The Linux app and the Mac app show them with a bar to jump in the video, and the phone in a card with ten seconds back and forward. All three jump over that open connection, and only in a video with a known length, so not on an Android TV, and not in an ad. None of them shows them while an input is on.
 
 The Linux app and the Mac app have that connection open for the keys as long as the remote is open. The phone's server keeps it open while YouTube is in front and a page asks how the TV is. So the TV isn't asked more often for this. YouTube shows a notice on the TV for each new link. That's why the server waits a minute before it opens a connection again that ended, and why the phone's link has an ID of its own: with one ID for both, the phone and the computer's own remote would go on taking each other's place.
 
@@ -61,6 +61,5 @@ Sonos rooms and HEOS speakers can play together. `rimokon speaker group --json` 
 - **The volume of a whole group.** One press changes one speaker.
 - **An Android TV app's own list of what it takes.** Each app says which of play, pause, next and seek it offers. The keys are always there, and don't follow that.
 - **The keys on an input.** They're the usual ones. Which of them reach a device behind the TV has to be tried on a real LG with one plugged in.
-- **A bar to jump in a YouTube video on the Mac and the phone**, as on Linux.
 
 The tests are in [`core/internal/remotecontrol`](../../core/internal/remotecontrol/), [`core/internal/web`](../../core/internal/web/) (the phone), [`core/internal/contract/linuxapp`](../../core/internal/contract/linuxapp/) and [`macos/Tests`](../../macos/Tests/). They use simulators only.

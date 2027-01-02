@@ -71,6 +71,7 @@ struct AppTests {
         ("a TV that isn't on, and its remote", wakes),
         ("saved shows take room from the pad", fullAppRows),
         ("what plays moves no key", whatPlaysMovesNoKey),
+        ("a jump in what the TV plays", jumpInTheVideo),
         ("everything in the smallest remote", smallestRemote),
         ("a TV's status from another address", statusFromElsewhere),
         ("a pipe that isn't ready yet", pipeNotReady),
@@ -768,6 +769,42 @@ struct AppTests {
         }
     }
 
+    /// What YouTube plays on an LG, by the pipe's word: its title, and a bar to jump in it, but not in an ad.
+    /// Each of them takes its room from the touchpad.
+    @MainActor
+    static func jumpInTheVideo() async throws {
+        Fake.answer(volume: 12, app: "youtube", strip: Fake.youtube)
+        let menu = try await opened()
+        func video(_ state: String) -> [String: Any] {
+            ["app": "YouTube", "id": "f1", "title": "Ferries", "channel": "Boats", "state": state, "position": 60, "duration": 300]
+        }
+        // By the sliders' places, 0 to 100: the volume's, and the bar's
+        let steps: [(String, Any, [Double])] = [("nothing", NSNull(), [12]), ("an ad", video("ad"), [12]), ("a video", video("paused"), [12, 20])]
+        var keys: [String: NSRect] = [:]
+        var room = CGFloat.infinity
+        for (what, playing, levels) in steps {
+            Fake.pipeSays(["playing": playing])
+            let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
+            defer { shown.close() }
+            try await until("the remote with \(what)") {
+                shown.keys().count == 9 && shown.pad() > 0 && shown.pad() < room && shown.levels().sorted() == levels
+            }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            try check(shown.levels().sorted() == levels, "\(what): the sliders are at \(shown.levels())")
+            if keys.isEmpty { keys = shown.keys() }
+            try check(shown.keys() == keys, "\(what) moves the keys from \(keys) to \(shown.keys())")
+            room = shown.pad()
+
+            guard let session = shown.all(PadView.self).first?.session else { throw failure("no touchpad with a session") }
+            session.seek(to: 150) // no bar: nothing to jump in
+            if levels.count == 2 {
+                try await until("the bar after a jump") { shown.levels().sorted() == [12, 50] }
+                try await until("the jump") { !Fake.sent().isEmpty }
+            }
+        }
+        try check(Fake.sent() == ["seek 150"], "it was sent \(Fake.sent())")
+    }
+
     /// Nine app buttons, a cast and the TV's inputs in the smallest window: they share the touchpad's
     /// room and never leave it. A list of inputs that needs it all scrolls, and the cast waits for it.
     @MainActor
@@ -1266,11 +1303,17 @@ final class Shown {
     /// How tall the touchpad is.
     func pad() -> CGFloat { all(PadView.self).first?.bounds.height ?? 0 }
 
-    /// Where the volume slider is, 0 to 100, when there's just one.
+    /// Where each slider is, 0 to 100.
+    func levels() -> [Double] {
+        all(NSSlider.self).filter { $0.maxValue > $0.minValue }.map { slider in
+            ((slider.doubleValue - slider.minValue) / (slider.maxValue - slider.minValue) * 100).rounded()
+        }
+    }
+
+    /// Where the volume slider is, when there's just one.
     func level() -> Double? {
-        let sliders = all(NSSlider.self)
-        guard sliders.count == 1, let slider = sliders.first, slider.maxValue > slider.minValue else { return nil }
-        return ((slider.doubleValue - slider.minValue) / (slider.maxValue - slider.minValue) * 100).rounded()
+        let found = levels()
+        return found.count == 1 ? found[0] : nil
     }
 }
 

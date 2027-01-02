@@ -45,6 +45,9 @@ final class RemoteSession: ObservableObject {
         return !error.isEmpty ? error : !keyError.isEmpty ? keyError : connected ? store.statusLine : "Connecting…"
     }
     @Published var playingTitle = ""
+    /// Where the video is and how long it is, in seconds. No length, as in an ad: there's nothing to jump in
+    @Published private(set) var playingAt: Double = 0
+    @Published private(set) var playingLength: Double = 0
     /// "pointer": the touchpad moves the TV's pointer (LG). "dpad": a TV without one (Android
     /// TV), where `beam tv pipe` turns swipes into arrow keys, a click into OK, scrolling into rows.
     @Published var padKind = "pointer"
@@ -158,6 +161,7 @@ final class RemoteSession: ObservableObject {
         guard target != lastRebindTarget else { return }
         lastRebindTarget = target
         playingTitle = ""
+        playingLength = 0
         pipe?.stop()
         pipe = nil
         wakeDecided = true
@@ -212,9 +216,12 @@ final class RemoteSession: ObservableObject {
             let duration = (playing["duration"] as? NSNumber)?.intValue ?? 0
             if duration == 0 && position > 0 { parts.append(RemoteSession.clock(position)) }
             playingTitle = parts.filter { !$0.isEmpty }.joined(separator: " · ")
+            playingAt = Double(position)
+            playingLength = playing.str("state") == "ad" ? 0 : Double(duration)
             paused = playing.str("state") == "paused"
         } else if m.keys.contains("playing") {
             playingTitle = ""
+            playingLength = 0
         }
     }
 
@@ -352,6 +359,13 @@ final class RemoteSession: ObservableObject {
         key(paused ? "PLAY" : "PAUSE")
         light("PLAYPAUSE")
         paused.toggle()
+    }
+
+    /// A jump in the video that plays. The bar is there at once; the pipe's next line says where the TV is.
+    func seek(to secs: Int) {
+        guard canSend, playingLength > 0 else { return }
+        playingAt = Double(secs)
+        send("seek \(secs)")
     }
 
     // MARK: pointer
