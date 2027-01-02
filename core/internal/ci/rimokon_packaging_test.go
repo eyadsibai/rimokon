@@ -58,7 +58,7 @@ func TestWorkflowsAndScriptsSetNoOldVariable(t *testing.T) {
 		t.Fatal(err)
 	}
 	ours := regexp.MustCompile(`^(\.github|scripts|tests/e2e|packaging)/|^install\.sh$`)
-	old, read := regexp.MustCompile(`\bBEAM_[A-Z]`), map[string]bool{}
+	read := map[string]bool{}
 	for _, path := range paths {
 		if !ours.MatchString(path) {
 			continue
@@ -69,8 +69,8 @@ func TestWorkflowsAndScriptsSetNoOldVariable(t *testing.T) {
 			text = forTheOldApp.ReplaceAllString(text, "$1$2$3")
 		}
 		for i, line := range strings.Split(text, "\n") {
-			if old.MatchString(line) {
-				t.Errorf("%s:%d has a variable with the old name: %s", path, i+1, strings.TrimSpace(line))
+			if old, now := refusedVariable(line); old != "" {
+				t.Errorf("%s:%d has %s, which is %s now: %s", path, i+1, old, now, strings.TrimSpace(line))
 			}
 		}
 	}

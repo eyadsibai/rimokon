@@ -300,7 +300,7 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, every other command stops and tells you to do this.
 4. **Run `rimokon doctor`.** It checks your setup. It also tells you if a systemd unit of your own, or Omarchy's menu, still runs an old command.
 
-**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names:
+**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, every command stops and says the new one.
 
 | Before | Now |
 |---|---|
@@ -310,6 +310,10 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 | `dlna cast HOST FILE` | `rimokon cast --to NAME FILE`, with the TV's name from `rimokon tvs` |
 | `dlna seek HOST ...`, `dlna volume HOST N` | `rimokon cast seek ...`, `rimokon -t NAME vol N` |
 | `BEAM_TV` and every other `BEAM_...` variable | `RIMOKON_TV`, `RIMOKON_...` |
+| `LGTV_HOST` and every other `LGTV_...` variable | `RIMOKON_LG_HOST`, `RIMOKON_LG_...` |
+| `SAMSUNGTV_HOST`, `ROKUTV_HOST`, `CECTV_ADAPTER` | `RIMOKON_SAMSUNG_HOST`, `RIMOKON_ROKU_HOST`, `RIMOKON_CEC_ADAPTER` |
+| `TV_SCREEN_MODE` and every other `TV_SCREEN_...` variable | `RIMOKON_SCREEN_MODE`, `RIMOKON_SCREEN_...` |
+| `ANDROIDTV_HOST`, `CAST_HOST`, `CAST_HWENC`, `CAST_DEBUG`, `CAST_PROXY_DNS`, `DLNA_PORT` | the same with `RIMOKON_` in front, as in `RIMOKON_CAST_HOST` |
 | `beam://remote` and the Mac app's other links | `rimokon://remote` |
 | `playerctl -p beam_tv` | `playerctl -p rimokon` |
 
