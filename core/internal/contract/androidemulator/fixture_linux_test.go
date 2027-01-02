@@ -659,14 +659,20 @@ func (e *emulator) openSearchField() {
 	}) {
 		e.t.Fatal("no text field after SEARCH")
 	}
-	bounds := regexp.MustCompile(`\d+`).FindAllString(field.Bounds, -1)
-	if len(bounds) != 4 {
-		e.t.Fatal("invalid input field bounds")
-	}
-	e.shell(fmt.Sprintf("input tap %d %d", (integer(e.t, bounds[0])+integer(e.t, bounds[2]))/2, (integer(e.t, bounds[1])+integer(e.t, bounds[3]))/2))
+	e.tap(field)
 	e.wait("search editor to have focus", 20*time.Second, func() bool {
 		return slices.ContainsFunc(e.ui(), func(n uiNode) bool { return n.Class == "android.widget.EditText" && n.Focused == "true" })
 	})
+}
+
+// tap taps the middle of what's on the screen.
+func (e *emulator) tap(n uiNode) {
+	e.t.Helper()
+	bounds := regexp.MustCompile(`\d+`).FindAllString(n.Bounds, -1)
+	if len(bounds) != 4 {
+		e.t.Fatal("invalid bounds on the screen")
+	}
+	e.shell(fmt.Sprintf("input tap %d %d", (integer(e.t, bounds[0])+integer(e.t, bounds[2]))/2, (integer(e.t, bounds[1])+integer(e.t, bounds[3]))/2))
 }
 
 func (e *emulator) fieldHas(text string) bool {
@@ -682,8 +688,7 @@ func (e *emulator) throughADB() {
 	dir, err := os.MkdirTemp(e.home, "adb-")
 	must(e.t, err)
 	e.t.Cleanup(func() { must(e.t, os.RemoveAll(dir)) })
-	console, err := strconv.Atoi(strings.TrimPrefix(e.identity.serial, "emulator-"))
-	must(e.t, err)
+	console := e.console()
 	from, to := filepath.Join(e.home, "config/beam"), filepath.Join(dir, "beam")
 	must(e.t, os.MkdirAll(filepath.Join(to, "keys"), 0o700))
 	for _, name := range []string{"config.toml", "keys/androidtv-cert.pem", "keys/androidtv-key.pem"} {
