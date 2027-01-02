@@ -3,6 +3,7 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -20,7 +22,7 @@ import (
 // of them comes once it answers again (#760).
 func TestPressesNeverComeLate(t *testing.T) {
 	const isnt = "The TV isn't answering"
-	for _, kind := range []string{"lg", "samsung", "roku"} {
+	for _, kind := range []string{"lg", "samsung", "firetv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			w := newRemote(t)
@@ -39,6 +41,18 @@ func TestPressesNeverComeLate(t *testing.T) {
 				must(t, err)
 				t.Cleanup(func() { sim.Close() })
 				where, did = "host='"+sim.Host()+"'\n", func() []string { return sim.State().Keys }
+			case "firetv":
+				sim, err := firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort,
+					SSDPPort: firetv.FreePort, Gate: g, TV: map[string]any{"prompt": firetv.Allowed}})
+				must(t, err)
+				t.Cleanup(func() { sim.Close() })
+				names := map[int]string{20: "DOWN"}
+				where, did = fmt.Sprintf("host='%s'\napi_port=%d\n", sim.Host(), sim.Port()), func() (keys []string) {
+					for _, code := range sim.State().Keys {
+						keys = append(keys, cmp.Or(names[code], fmt.Sprint(code)))
+					}
+					return keys
+				}
 			case "roku":
 				sim, err := roku.Start(roku.Options{Host: contract.Loopback(t), Port: roku.FreePort, SSDPPort: roku.FreePort, Gate: g})
 				must(t, err)

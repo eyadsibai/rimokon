@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
@@ -37,6 +38,43 @@ func (c *Conn) Ask(ctx context.Context, line string) (Reply, error) {
 	ctx, cancel := keypress.Until(ctx)
 	defer cancel()
 	return c.shell(ctx, line, c.asks)
+}
+
+// heardNow is how long after the TV said something it isn't asked whether it still answers.
+const heardNow = 250 * time.Millisecond
+
+// Answers waits until the TV answers, before ctx's press goes out. Its system takes a key also while its programs hang,
+// and they'd get to it whenever they go on (#760). So one that has said nothing just now is given an empty command, and
+// says at once that it began that. keypress.ErrLate is a TV that didn't in time. Only a press waits.
+func (c *Conn) Answers(ctx context.Context) error {
+	if !keypress.IsPress(ctx) {
+		return nil
+	}
+	c.mu.Lock()
+	said := c.said
+	switch {
+	case c.err != nil:
+		defer c.mu.Unlock()
+		return c.err
+	case said == nil && time.Since(c.heard) < heardNow:
+		c.mu.Unlock()
+		return nil
+	case said == nil:
+		said = make(chan struct{})
+		c.said = said
+		go c.shell(context.WithoutCancel(ctx), "exit", c.asks) // until it's done or the connection ends
+	}
+	c.mu.Unlock()
+	ctx, cancel := keypress.Until(ctx)
+	defer cancel()
+	select {
+	case <-said:
+		return nil
+	case <-c.done:
+		return c.Err()
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
 }
 
 // asks writes what no press and no text is handed over with.

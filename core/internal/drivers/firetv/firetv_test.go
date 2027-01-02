@@ -148,6 +148,34 @@ func TestATVThatStopsAnswering(t *testing.T) {
 	}
 }
 
+// A press is first asked for whether the TV answers. One that's never late (it went with a first key, say) gives up a
+// silent TV after a while all the same.
+func TestAPressOnATVThatStopsAnswering(t *testing.T) {
+	waits(t, &commandWait, 300*time.Millisecond)
+	tv := newTV(t, nil, nil).pair()
+	s := tv.connect()
+	presses := keypress.New(func(string) {})
+	defer presses.End()
+	press := presses.At("UP", time.Now()) // (these tests' presses have an hour)
+	defer press.Done()
+	tv.set(map[string]any{"hold": "answers"})
+	defer tv.set(map[string]any{"hold": ""})
+	time.Sleep(500 * time.Millisecond) // one that said something just now isn't asked
+	ended := make(chan error, 1)
+	go func() { ended <- s.Key(press.In(t.Context()), "UP") }()
+	select {
+	case err := <-ended:
+		if !errors.Is(err, device.ErrNoAnswer) || !strings.Contains(err.Error(), "the Fire TV took too long to answer") {
+			t.Errorf("%v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("it's still waiting")
+	}
+	if got := tv.State(); len(got.Keys) != 0 {
+		t.Errorf("the TV got %v", got.Keys)
+	}
+}
+
 // Half an answer, and then silence or the end, is no answer: nothing is read from it.
 func TestHalfAnAnswer(t *testing.T) {
 	waits(t, &commandWait, 300*time.Millisecond)

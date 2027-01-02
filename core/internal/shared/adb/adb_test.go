@@ -412,6 +412,69 @@ func TestThePressOfAKey(t *testing.T) {
 	}
 }
 
+// A press waits until a TV that has been quiet answers again, or until that's too late. However many wait, it's asked
+// once. Nothing but a press waits, nor one just after the TV said something.
+func TestAPressWaitsForATVThatAnswers(t *testing.T) {
+	for version, empty := range map[int]string{5: "exit\necho \"" + mark + "$?\"", 7: "exit"} { // without the newer shell, and with it
+		gate := simkit.NewGate()
+		tv, err := firetv.Start(firetv.Options{Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort, Gate: gate,
+			TV: map[string]any{"fire_os": version}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { tv.Close() })
+		c := connected(t, tv)
+		heard := func(when time.Time) { c.mu.Lock(); defer c.mu.Unlock(); c.heard = when }
+		presses := keypress.New(func(string) {})
+		defer presses.End()
+		press := func() (*keypress.Press, <-chan error) {
+			p, ended := presses.At("UP", time.Now()), make(chan error, 1)
+			go func() { defer p.Done(); ended <- c.Answers(p.In(t.Context())) }()
+			return p, ended
+		}
+
+		gate.Hold(simkit.Both)
+		heard(time.Now().Add(time.Hour)) // just now, however slow this computer is
+		if _, ended := press(); <-ended != nil {
+			t.Errorf("Fire OS %d: a press waited just after the TV said something", version)
+		}
+		heard(time.Time{}) // long ago
+		if err := c.Answers(t.Context()); err != nil {
+			t.Errorf("Fire OS %d, for what isn't a press: %v", version, err)
+		}
+		_, one := press()
+		_, two := press()
+		for _, ended := range []<-chan error{one, two} {
+			if err := <-ended; !errors.Is(err, keypress.ErrLate) {
+				t.Errorf("Fire OS %d, while it's frozen: %v", version, err)
+			}
+		}
+		p, ended := press()
+		gate.Release()
+		if err := <-ended; err != nil && !p.Late() { // (a slow computer's is late)
+			t.Errorf("Fire OS %d, once it goes on: %v", version, err)
+		}
+		if _, err := c.Ask(t.Context(), "echo fine"); err != nil {
+			t.Fatal(err)
+		}
+		if s := tv.State(); len(s.Lines) != 2 || s.Lines[0] != empty || len(s.Unknown) > 0 {
+			t.Errorf("Fire OS %d was asked %q (and doesn't know %q), want one empty command and the echo", version, s.Lines, s.Unknown)
+		}
+
+		gate.Hold(simkit.Both)
+		heard(time.Time{})
+		p, ended = press()
+		gate.Drop()
+		if err := <-ended; !errors.Is(err, ErrClosed) && !p.Late() {
+			t.Errorf("Fire OS %d, when the connection ends: %v", version, err)
+		}
+		<-c.Done()
+		if _, ended := press(); !errors.Is(<-ended, ErrClosed) {
+			t.Errorf("Fire OS %d: a press waited after the connection's end", version)
+		}
+	}
+}
+
 func TestACommandThatCantBeSent(t *testing.T) {
 	c := connected(t, start(t, nil))
 	for _, line := range []string{"echo a\x00b", "echo " + strings.Repeat("x", 4096)} {

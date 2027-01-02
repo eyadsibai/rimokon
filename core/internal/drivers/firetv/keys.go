@@ -125,6 +125,9 @@ type pressed[P interface {
 func together[P interface {
 	In(ctx context.Context) context.Context
 }](ctx context.Context, s *session, group []pressed[P]) (sent, late []pressed[P], err error) {
+	if n := len(group); n > 0 {
+		_ = s.conn.Answers(group[n-1].by.In(ctx)) // without an answer they're all too late now, or the connection is gone
+	}
 	var codes []int
 	last := ctx
 	for _, k := range group {
