@@ -18,6 +18,7 @@
     "kind_name": "LG webOS",
     "can_cast": true,
     "can_keys": true,
+    "can_media": true,
     "can_type": true,
     "can_youtube": true,
     "can_youtube_search": true,
