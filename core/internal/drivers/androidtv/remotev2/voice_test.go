@@ -6,6 +6,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -254,6 +256,37 @@ func listening(t *testing.T, id int32) (*Voice, *tv) {
 		t.Fatal(s.err)
 	}
 	return s.v, v
+}
+
+// A TV that offers to listen and says that it's over in the same breath, when nobody here has noticed the first yet.
+// That's a TV that has heard enough, and no failure.
+func TestAnOfferThatsOverAtOnce(t *testing.T) {
+	search := pbwire.AppendFrame(nil, keyInject(KeySearch, Short))
+	for range 20 { // (of two things that have both happened, Go takes either)
+		r, tv := pipeRemote(t, nil)
+		askedForVoice(r)
+		got := make(chan error, 1)
+		go func() {
+			v, err := r.StartVoice(ctx(t))
+			if err == nil {
+				if err = v.Send(make([]byte, voiceLeast)); errors.Is(err, ErrVoiceOver) {
+					err = nil
+				} else {
+					err = fmt.Errorf("the sound: %v", err)
+				}
+			}
+			got <- err
+		}()
+		if _, err := io.ReadFull(tv.c, search[:len(search)-1]); err != nil { // it still sends the SEARCH key
+			t.Fatal(err)
+		}
+		tv.say(voiceBegin(7), voiceEnd(7))
+		waitFor(t, "both to be taken in", func() bool { r.mu.Lock(); defer r.mu.Unlock(); return r.voice == nil })
+		go io.Copy(io.Discard, tv.c)
+		if err := <-got; err != nil {
+			t.Fatal(err)
+		}
+	}
 }
 
 // The library takes a session's number whatever it is, 0 too.

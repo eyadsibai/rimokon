@@ -42,8 +42,8 @@ type Voice struct {
 	rest    []byte        // the sound that's too little for a piece so far
 }
 
-// StartVoice asks the TV to listen, and returns once it does. One time has ended before the next starts. When ctx ends
-// before the TV offers it, an offer that comes later is declined.
+// StartVoice asks the TV to listen, and returns once it does, or did. One time has ended before the next starts. When
+// ctx ends before the TV offers it, an offer that comes later is declined.
 func (r *Remote) StartVoice(ctx context.Context) (*Voice, error) {
 	v := &Voice{r: r, offered: make(chan struct{}), over: make(chan struct{})}
 	if err := r.expectVoice(v); err != nil {
@@ -56,7 +56,6 @@ func (r *Remote) StartVoice(ctx context.Context) (*Voice, error) {
 	select {
 	case <-v.offered:
 	case <-v.over:
-		return nil, v.err
 	case <-ctx.Done():
 		r.forgetVoice(v, ctx.Err())
 		select {
@@ -65,6 +64,12 @@ func (r *Remote) StartVoice(ctx context.Context) (*Voice, error) {
 		default:
 		}
 		return nil, ctx.Err()
+	}
+	switch err := v.Err(); {
+	case errors.Is(err, ErrVoiceOver):
+		return v, nil // it did listen, and has heard enough already
+	case err != nil:
+		return nil, err
 	}
 	if err := r.say(voiceBegin(v.id)); err != nil {
 		r.forgetVoice(v, err)
