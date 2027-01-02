@@ -80,19 +80,20 @@ export async function fakeRimokon(t, answers = {}) {
     path,
     say,
     // held comes when a run of the program waits. letGo has it answer, and comes
-    // when it has; gone comes when it was stopped instead.
+    // when it has; gone comes when it was stopped instead. Each has a deadline: a
+    // test that waits for ever doesn't say what is wrong.
     held: async () => {
-      const [run] = await once(holds, "connection");
-      const soon = { signal: AbortSignal.timeout(10_000) };
+      const soon = () => ({ signal: AbortSignal.timeout(10_000) });
+      const [run] = await once(holds, "connection", soon());
       return {
         letGo: async () => {
           run.write("go");
           let said = "";
-          for await (const part of addAbortSignal(soon.signal, run))
+          for await (const part of addAbortSignal(soon().signal, run))
             said += part;
           assert.equal(said, "done", "the program stopped before its end");
         },
-        gone: () => run.destroyed || once(run.resume(), "close", soon),
+        gone: () => run.destroyed || once(run.resume(), "close", soon()),
       };
     },
     calls: async () => {

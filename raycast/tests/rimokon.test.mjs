@@ -297,10 +297,11 @@ test("a program that doesn't end is stopped after two minutes, and not run again
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const held = fake.held();
   const slow = fake.client.setVolume("living", "30");
+  const says = assert.rejects(slow, /time.*out/i);
   const program = await held;
   t.mock.timers.tick(120_000);
-  await assert.rejects(slow, /time.*out/i);
   await program.gone();
+  await says;
   assert.equal((await fake.calls()).length, 1);
 });
 
@@ -309,10 +310,11 @@ test("a timeout stops a scene and what it started, so neither acts later", async
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const held = fake.held();
   const scene = fake.client.runScene("living", "movie");
+  const says = assert.rejects(scene, /time.*out/i);
   const child = await held;
   t.mock.timers.tick(120_000);
-  await assert.rejects(scene, /time.*out/i);
   await child.gone();
+  await says;
   assert.equal(
     (await fake.calls()).filter((c) => c.args[0] === "-t").length,
     1,
