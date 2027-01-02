@@ -2,6 +2,7 @@ package bluetooth
 
 import (
 	"context"
+	"encoding/hex"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,12 +13,15 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// named are the devices that a name means: by their address; by the name as it's shown, here or by the
-// device itself; else by its words, whatever their capitals and brackets.
+// named are the devices that a name means. An address means the one that has it, and none that only calls itself
+// so: whoever is near can give a device any name. A name is as it's shown, here or by the device itself; else its
+// words are, whatever their capitals and brackets.
 func named(all []device, name string) []device {
+	if isAddress(name) {
+		return slices.DeleteFunc(slices.Clone(all), func(d device) bool { return words(d.address) != words(name) })
+	}
 	name = strings.TrimSpace(name)
 	for _, same := range []func(d device) bool{
-		func(d device) bool { return strings.EqualFold(d.address, name) },
 		func(d device) bool { return name != "" && (d.alias == name || d.name == name) },
 		func(d device) bool { w := words(name); return w != "" && (words(d.alias) == w || words(d.name) == w) },
 	} {
@@ -26,6 +30,16 @@ func named(all []device, name string) []device {
 		}
 	}
 	return nil
+}
+
+// isAddress is whether a name has the form of a Bluetooth address: six pairs of hexadecimal digits, with anything
+// between them (BlueZ calls a device with no name by its address, with dashes).
+func isAddress(name string) bool {
+	pairs := strings.Fields(words(name))
+	return len(pairs) == 6 && !slices.ContainsFunc(pairs, func(p string) bool {
+		_, err := hex.DecodeString(p)
+		return err != nil || len(p) != 2
+	})
 }
 
 // words are a name's letters and digits, in small ones: "[LG] webOS TV" is "lg webos tv".
@@ -103,7 +117,7 @@ func (r *radio) hear(ctx context.Context, name string, before []device, p pace) 
 			since = time.Now()
 		}
 		switch {
-		case len(found) > 0 && (strings.EqualFold(found[0].address, name) || time.Since(since) >= p.twins):
+		case len(found) > 0 && (isAddress(name) || time.Since(since) >= p.twins):
 			return oneOf(found)
 		case len(found) == 0 && time.Now().After(end):
 			if off := r.pickAdapter(ctx, ""); off != nil { // it was switched off meanwhile

@@ -88,6 +88,33 @@ func TestNames(t *testing.T) {
 	}
 }
 
+// Whoever is near can give a device any name, also another's address. An address means the device that has it.
+func TestANameThatIsAnAddress(t *testing.T) {
+	const impostor = "5C:FB:7C:00:00:02"
+	for how, known := range map[string]func(*bluez.Device){"paired": paired, "found by a search": func(*bluez.Device) {}} {
+		for _, called := range []string{speaker, strings.ReplaceAll(speaker, ":", "-")} {
+			t.Run(how+" "+called, func(t *testing.T) {
+				fake := bluez.Device{Address: impostor, Name: called, Class: bluez.Speaker}
+				known(&fake)
+				w := newWorld(t, bluez.Options{Devices: append(with(func(d *bluez.Device) { d.FoundAfter = 200 * time.Millisecond }), fake)})
+				w.plays(Plan{Name: called})
+				if w.blue.Device(impostor).Linked || !w.blue.Device(speaker).Connected {
+					t.Errorf("it took the wrong one; Bluetooth was asked %q", w.blue.Log())
+				}
+			})
+		}
+	}
+	t.Run("the one that's meant isn't here", func(t *testing.T) {
+		w := newWorld(t, bluez.Options{Devices: []bluez.Device{{Address: impostor, Name: speaker, Class: bluez.Speaker, Paired: true}}})
+		w.pace.search = short
+		contains(t, w.ends(w.start(Plan{Name: speaker})), "no Bluetooth device called")
+		if w.blue.Device(impostor).Linked {
+			t.Error("it connected the other one")
+		}
+		w.asItWas()
+	})
+}
+
 // Without Bluetooth, or a sound server that takes part in it, nothing is touched and the reason is said.
 func TestNoBluetoothHere(t *testing.T) {
 	for name, x := range map[string]struct {
