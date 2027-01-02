@@ -11,7 +11,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var ErrYTDLPInterpreterUnavailable = errors.New("the installed yt-dlp needs a resolved regular executable python3 interpreter")
@@ -135,5 +135,5 @@ func absolutePythonIgnoresBytecodeGuard(args []string) bool {
 // This wrapper applies only to the interpreter in the private PATH.
 // Include -B because -E and -I ignore environment variables.
 func PythonInterpreterCommand(interpreter string) string {
-	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + py.ShellQuote(interpreter) + ` -B "$@"`
+	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + textfmt.ShellQuote(interpreter) + ` -B "$@"`
 }

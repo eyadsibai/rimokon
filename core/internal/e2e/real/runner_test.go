@@ -23,8 +23,8 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
@@ -645,7 +645,7 @@ func signalFixtureChild() int {
 				if err := r.Run(ctx, "mute"); err != nil {
 					return err
 				}
-				script := "touch " + py.ShellQuote(marker) + "\nsleep 4\nexec " + py.ShellQuote(r.rimokon) + " vol 99"
+				script := "touch " + textfmt.ShellQuote(marker) + "\nsleep 4\nexec " + textfmt.ShellQuote(r.rimokon) + " vol 99"
 				p, err := r.procs.start(ctx, []string{"/bin/sh", "-c", script}, environment(r.env), childIO{})
 				if err != nil {
 					return err
@@ -985,7 +985,7 @@ func TestLinkInterpreterSkipsVersionManagerShim(t *testing.T) {
 	defer func() { check(t, cleanup()) }()
 	wrapper, err := os.ReadFile(filepath.Join(tools, "python3"))
 	check(t, err)
-	includes(t, string(wrapper), "exec "+py.ShellQuote(interpreter)+` -B "$@"`)
+	includes(t, string(wrapper), "exec "+textfmt.ShellQuote(interpreter)+` -B "$@"`)
 }
 
 func TestLinkInterpreterSkipsInaccessibleExecutable(t *testing.T) {
@@ -1011,7 +1011,7 @@ func TestLinkInterpreterSkipsInaccessibleExecutable(t *testing.T) {
 	defer func() { check(t, cleanup()) }()
 	wrapper, err := os.ReadFile(filepath.Join(tools, "python3"))
 	check(t, err)
-	includes(t, string(wrapper), "exec "+py.ShellQuote(want)+` -B "$@"`)
+	includes(t, string(wrapper), "exec "+textfmt.ShellQuote(want)+` -B "$@"`)
 }
 
 // An absolute shebang skips the wrapper. If its flags ignore the environment,

@@ -16,7 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // looks is what can be seen on a message's picture: its background, the colour of its text, and where that is.
@@ -74,7 +74,7 @@ func TestMessageOptionsSetThePicture(t *testing.T) {
 	out, err := exec.Command(ffmpeg, "-hide_banner", "-filters").CombinedOutput()
 	contract.Need(t, err == nil && strings.Contains(string(out), " Render ASS subtitles "), "message previews need FFmpeg with libass")
 	h := contract.New(t)
-	h.Stub("ffmpeg", "exec "+py.ShellQuote(ffmpeg)+` "$@"`)
+	h.Stub("ffmpeg", "exec "+textfmt.ShellQuote(ffmpeg)+` "$@"`)
 	save := func(options ...string) looks {
 		t.Helper()
 		name := h.Path("picture.png")

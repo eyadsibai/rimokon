@@ -21,9 +21,9 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/pelletier/go-toml/v2"
 )
 
@@ -830,8 +830,8 @@ func ascii(text string) string {
 		switch {
 		case r < 0x80:
 			return r
-		case py.DigitValue(r) >= 0:
-			return '0' + rune(py.DigitValue(r))
+		case textfmt.DigitValue(r) >= 0:
+			return '0' + rune(textfmt.DigitValue(r))
 		case r == '\u3002' || r == '\uff61': // full stops
 			return '.'
 		case r >= '\uff01' && r <= '\uff5e':

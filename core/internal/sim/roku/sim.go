@@ -48,7 +48,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -144,8 +144,8 @@ func (ps Params) Get(name string) string {
 	return ""
 }
 
-func (ps Params) object() *py.Object {
-	o := py.NewObject()
+func (ps Params) object() *jsonv.Object {
+	o := jsonv.NewObject()
 	for _, p := range ps {
 		o.Set(p.Name, p.Value)
 	}
@@ -382,7 +382,7 @@ func (s *Sim) stateJSON() string {
 	if p := st.Playing; p != nil {
 		playing = simkit.Dict("app", p.App, "contentId", p.ContentID, "mediaType", p.MediaType, "state", p.State)
 	}
-	return py.Dumps(simkit.Dict("kind", st.Kind, "power", st.Power, "control", st.Control,
+	return jsonv.Dumps(simkit.Dict("kind", st.Kind, "power", st.Power, "control", st.Control,
 		"limited_allow", strs(st.LimitedAllow), "app", st.App, "input", st.Input, "screensaver", st.Screensaver,
 		"volume", st.Volume, "muted", st.Muted, "text", st.Text, "name", st.Name, "ssdp", st.SSDP, "apps", apps,
 		"playing", playing, "keys", strs(st.Keys), "launches", launches, "inputs", inputs,
@@ -409,7 +409,7 @@ func (s *Sim) Set(changes map[string]any) error {
 }
 
 // set applies changes in order. The caller holds s.mu.
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errors.New("send a JSON object")
 	}
@@ -497,12 +497,12 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	if changes.Has("ssdp") {
-		s.ssdp.Enable(py.Truthy(changes.Get("ssdp")))
+		s.ssdp.Enable(jsonv.Truthy(changes.Get("ssdp")))
 	}
 	if changes.Has("app") {
 		s.playing = nil
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.clear()
 	}
 	return nil
@@ -510,7 +510,7 @@ func (s *Sim) set(changes *py.Object) error {
 
 // wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}
@@ -529,7 +529,7 @@ func appList(v any) ([]App, error) {
 	}
 	apps := []App{}
 	for _, x := range list {
-		o := py.AsObject(x)
+		o := jsonv.AsObject(x)
 		if o == nil {
 			return nil, bad
 		}
@@ -539,7 +539,7 @@ func appList(v any) ([]App, error) {
 			a.ID = id
 		case bool: // The app list spells boolean IDs with an initial capital.
 			a.ID = map[bool]string{true: "True", false: "False"}[id]
-		case py.Number:
+		case jsonv.Number:
 			n, ok := wholeNumber(id)
 			if !ok {
 				return nil, bad

@@ -56,7 +56,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -122,8 +122,8 @@ func (as Args) lookup(name string) (string, bool) {
 	return "", false
 }
 
-func (as Args) object() *py.Object {
-	o := py.NewObject()
+func (as Args) object() *jsonv.Object {
+	o := jsonv.NewObject()
 	for _, a := range as {
 		o.Set(a.Name, a.Value)
 	}
@@ -177,9 +177,9 @@ type Sim struct {
 	house                    *Household
 	track                    *Track
 	subscribed, unsubscribed int
-	errors                   *py.Object // action: its code (py.Number), in the order given
+	errors                   *jsonv.Object // action: its code (jsonv.Number), in the order given
 	silent                   []string
-	garbled                  *py.Object // action: how (a string), in the order given
+	garbled                  *jsonv.Object // action: how (a string), in the order given
 	actions                  []Action
 	unknown                  []string
 	eq                       map[string]int
@@ -240,7 +240,7 @@ func start(opts Options, volume int) (*Sim, error) {
 		return nil, err
 	}
 	s := &Sim{demo: opts.Demo, host: opts.Host, port: l.Addr().(*net.TCPAddr).Port, done: make(chan struct{}), name: opts.Name,
-		volume: volume, playback: "PLAYING", errors: py.NewObject(), silent: []string{}, garbled: py.NewObject(),
+		volume: volume, playback: "PLAYING", errors: jsonv.NewObject(), silent: []string{}, garbled: jsonv.NewObject(),
 		actions: []Action{}, unknown: []string{}}
 	s.ctx, s.cancel = context.WithCancel(context.Background())
 	mac := s.mac()
@@ -285,7 +285,7 @@ func (s *Sim) State() State {
 		Errors: map[string]string{}, Silent: slices.Clone(s.silent), Garbled: map[string]string{},
 		Actions: make([]Action, len(s.actions)), Unknown: slices.Clone(s.unknown), EQ: maps.Clone(s.eq)}
 	for _, k := range s.errors.Keys {
-		st.Errors[k] = string(s.errors.Get(k).(py.Number))
+		st.Errors[k] = string(s.errors.Get(k).(jsonv.Number))
 	}
 	for _, k := range s.garbled.Keys {
 		st.Garbled[k] = s.garbled.Get(k).(string)
@@ -321,7 +321,7 @@ func (s *Sim) stateJSON() string {
 	for _, a := range s.actions {
 		actions = append(actions, simkit.Dict("service", a.Service, "action", a.Action, "args", a.Args.object(), "agent", a.Agent))
 	}
-	return py.Dumps(simkit.Dict("name", s.name, "host", s.host, "uid", s.uid, "volume", s.volume, "muted", s.muted,
+	return jsonv.Dumps(simkit.Dict("name", s.name, "host", s.host, "uid", s.uid, "volume", s.volume, "muted", s.muted,
 		"playback", s.playing(), "errors", s.errors, "silent", strs(s.silent), "garbled", s.garbled,
 		"actions", actions, "unknown", strs(s.unknown)), true)
 }
@@ -353,7 +353,7 @@ func (s *Sim) Set(changes map[string]any) error {
 }
 
 // set is Set, in the order the Python one checked things (s.mu held).
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errNotJSON
 	}
@@ -371,7 +371,7 @@ func (s *Sim) set(changes *py.Object) error {
 	if p, ok := changes.Get("playback").(string); changes.Has("playback") && (!ok || !slices.Contains(playbackStates, p)) {
 		return fmt.Errorf("playback: one of %s", strings.Join(playbackStates, ", "))
 	}
-	codes := py.AsObject(changes.Get("errors"))
+	codes := jsonv.AsObject(changes.Get("errors"))
 	if changes.Has("errors") {
 		ok := codes != nil
 		for _, k := range keys(codes) {
@@ -397,7 +397,7 @@ func (s *Sim) set(changes *py.Object) error {
 			return errors.New(`silent: ["<action>", ...] or ["*"]`)
 		}
 	}
-	how := py.AsObject(changes.Get("garbled"))
+	how := jsonv.AsObject(changes.Get("garbled"))
 	if changes.Has("garbled") {
 		ok := how != nil
 		for _, k := range keys(how) {
@@ -410,8 +410,8 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	eq := map[string]int{}
-	for _, k := range keys(py.AsObject(changes.Get("eq"))) {
-		n, ok := wholeNumber(py.AsObject(changes.Get("eq")).Get(k))
+	for _, k := range keys(jsonv.AsObject(changes.Get("eq"))) {
+		n, ok := wholeNumber(jsonv.AsObject(changes.Get("eq")).Get(k))
 		most, known := eqTypes[k]
 		if !ok || !known || n.Sign() < 0 || n.Cmp(big.NewInt(int64(most))) > 0 {
 			return errors.New(`eq: {"NightMode": 0-1, "DialogLevel": 0-4, "SpeechEnhanceEnabled": 0-1}`)
@@ -430,10 +430,10 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	if changes.Has("eq_stuck") {
-		s.eqStuck = py.Truthy(changes.Get("eq_stuck"))
+		s.eqStuck = jsonv.Truthy(changes.Get("eq_stuck"))
 	}
 	if changes.Has("blocked") {
-		s.blocked = py.Truthy(changes.Get("blocked"))
+		s.blocked = jsonv.Truthy(changes.Get("blocked"))
 	}
 	if changes.Has("volume") {
 		s.volume = int(volume)
@@ -451,28 +451,28 @@ func (s *Sim) set(changes *py.Object) error {
 		s.name = changes.Get("name").(string)
 	}
 	if changes.Has("errors") {
-		s.errors = py.NewObject()
+		s.errors = jsonv.NewObject()
 		for _, k := range codes.Keys {
 			n, _ := wholeNumber(codes.Get(k))
-			s.errors.Set(k, py.Number(n.String()))
+			s.errors.Set(k, jsonv.Number(n.String()))
 		}
 	}
 	if changes.Has("silent") {
 		s.silent = append([]string{}, silent...)
 	}
 	if changes.Has("garbled") {
-		s.garbled = py.NewObject()
+		s.garbled = jsonv.NewObject()
 		for _, k := range how.Keys {
 			s.garbled.Set(k, how.Get(k))
 		}
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.actions, s.unknown, s.fetches = []Action{}, []string{}, nil
 	}
 	return nil
 }
 
-func keys(o *py.Object) []string {
+func keys(o *jsonv.Object) []string {
 	if o == nil {
 		return nil
 	}
@@ -481,7 +481,7 @@ func keys(o *py.Object) []string {
 
 // wholeNumber is v when it's an int to Python, but for true and false.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}

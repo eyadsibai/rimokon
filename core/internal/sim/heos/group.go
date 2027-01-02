@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -25,7 +25,7 @@ func groupsOf(v any, pids []string) ([][]string, error) {
 		members, _ := g.([]any)
 		var group []string
 		for _, m := range members {
-			id := py.Str(m)
+			id := jsonv.Str(m)
 			if !slices.Contains(pids, id) || slices.Contains(seen, id) {
 				return nil, errGroups
 			}
@@ -50,7 +50,7 @@ func (s *Sim) groupOf(id string) (group, place int) {
 }
 
 // player is the one with this pid, nil when there's none (s.mu held).
-func (s *Sim) player(id string) *py.Object {
+func (s *Sim) player(id string) *jsonv.Object {
 	for _, p := range s.players {
 		if pid(p) == id {
 			return p
@@ -76,7 +76,7 @@ func (s *Sim) grouped(name string, q map[string]string, pad string) string {
 				}
 				p := s.player(id)
 				players = append(players, simkit.Dict("name", p.Get("name"), "pid", s.sent(p), "role", role))
-				names = append(names, py.Str(p.Get("name")))
+				names = append(names, jsonv.Str(p.Get("name")))
 			}
 			list = append(list, simkit.Dict("name", strings.Join(names, " + "), "gid", s.sent(s.player(g[0])), "players", players))
 		}
@@ -116,13 +116,13 @@ func (s *Sim) grouped(name string, q map[string]string, pad string) string {
 	}
 	var names []string
 	for _, id := range ids {
-		names = append(names, py.Str(s.player(id).Get("name")))
+		names = append(names, jsonv.Str(s.player(id).Get("name")))
 	}
 	return reply("gid="+ids[0]+"&name="+quote(strings.Join(names, " + "))+"&pid="+strings.Join(ids, ","), nil, "success", pad)
 }
 
 // sent is a player's pid as get_players sends it.
-func (s *Sim) sent(p *py.Object) any {
+func (s *Sim) sent(p *jsonv.Object) any {
 	if s.stringPIDs {
 		return pid(p)
 	}

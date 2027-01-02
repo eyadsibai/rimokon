@@ -10,7 +10,7 @@ import (
 	"time"
 
 	driver "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The simulator records this URL without fetching it.
@@ -88,9 +88,9 @@ func TestMedia_CasterRefusedByApp(t *testing.T) {
 	} {
 		h.sim.Set(map[string]any{"refuse_media": refusal.reason})
 		for _, cmd := range []string{"play", "pause", "stop", "seek"} {
-			req := py.NewObject().Set("cmd", cmd)
+			req := jsonv.NewObject().Set("cmd", cmd)
 			if cmd == "seek" {
-				req.Set("t", py.Number("12.5"))
+				req.Set("t", jsonv.Number("12.5"))
 			}
 			out, err := s.Do(3*time.Second, req)
 			want := fmt.Sprintf("the Cast device's app refused to %s (%s)", cmd, refusal.want)

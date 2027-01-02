@@ -7,22 +7,22 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
-func says(t *testing.T, c net.Conn, ns, dest, payload string) *py.Object {
+func says(t *testing.T, c net.Conn, ns, dest, payload string) *jsonv.Object {
 	t.Helper()
 	sendReviewCast(t, c, ns, dest, payload)
 	msg, err := castv2.ReadFrame(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := py.Load([]byte(msg.Payload))
+	v, err := jsonv.Load([]byte(msg.Payload))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return py.AsObject(py.AsObject(v).Get("status"))
+	return jsonv.AsObject(jsonv.AsObject(v).Get("status"))
 }
 
 const askStatus = `{"type":"GET_STATUS","requestId":1}`
@@ -56,7 +56,7 @@ func TestACastTurnsTheTVOn(t *testing.T) {
 			t.Fatal(err)
 		}
 		if st := says(t, c, castv2.NSReceiver, castv2.Platform, askStatus); st.Get("isStandBy") != true || st.Get("isActiveInput") != false {
-			t.Fatalf("not off: %s", py.Dumps(st, true))
+			t.Fatalf("not off: %s", jsonv.Dumps(st, true))
 		}
 	}
 	on := func(how string) {
@@ -69,13 +69,13 @@ func TestACastTurnsTheTVOn(t *testing.T) {
 	st := says(t, c, castv2.NSReceiver, castv2.Platform, `{"type":"LAUNCH","appId":"`+castv2.MediaReceiver+`","requestId":2}`)
 	on("LAUNCH")
 	if st.Get("isStandBy") != false || st.Get("isActiveInput") != true {
-		t.Errorf("after the launch: %s", py.Dumps(st, true))
+		t.Errorf("after the launch: %s", jsonv.Dumps(st, true))
 	}
 	apps, _ := st.Get("applications").([]any)
 	if len(apps) != 1 {
-		t.Fatalf("no app: %s", py.Dumps(st, true))
+		t.Fatalf("no app: %s", jsonv.Dumps(st, true))
 	}
-	transport, _ := py.AsObject(apps[0]).Get("transportId").(string)
+	transport, _ := jsonv.AsObject(apps[0]).Get("transportId").(string)
 	sendReviewCast(t, c, castv2.NSConnection, transport, `{"type":"CONNECT"}`)
 	off()
 	says(t, c, castv2.NSMedia, transport, `{"type":"LOAD","requestId":3,"media":{"contentId":"http://127.0.0.1/a.mp4","contentType":"video/mp4"}}`)
@@ -90,7 +90,7 @@ func TestNoCECSaysNothingOfTheTV(t *testing.T) {
 	}
 	st := says(t, openControlSender(t, s), castv2.NSReceiver, castv2.Platform, askStatus)
 	if st.Has("isStandBy") || st.Has("isActiveInput") || !st.Has("volume") {
-		t.Errorf("%s", py.Dumps(st, true))
+		t.Errorf("%s", jsonv.Dumps(st, true))
 	}
 }
 
@@ -103,7 +103,7 @@ func TestStuckStandby(t *testing.T) {
 	c := openControlSender(t, s)
 	for _, ask := range []string{askStatus, `{"type":"LAUNCH","appId":"` + castv2.MediaReceiver + `","requestId":2}`} {
 		if st := says(t, c, castv2.NSReceiver, castv2.Platform, ask); st.Get("isStandBy") != true {
-			t.Errorf("%s: %s", ask, py.Dumps(st, true))
+			t.Errorf("%s: %s", ask, jsonv.Dumps(st, true))
 		}
 	}
 	if s.State().Has("standby") {
@@ -124,7 +124,7 @@ func TestALaunchThatTakesItsTime(t *testing.T) {
 	launch := `{"type":"LAUNCH","appId":"` + castv2.MediaReceiver + `","requestId":2}`
 	sendReviewCast(t, c, castv2.NSReceiver, castv2.Platform, launch)
 	if st := says(t, c, castv2.NSReceiver, castv2.Platform, askStatus); st.Has("applications") {
-		t.Errorf("it's up at once: %s", py.Dumps(st, true))
+		t.Errorf("it's up at once: %s", jsonv.Dumps(st, true))
 	}
 	msg, err := castv2.ReadFrame(c)
 	if err != nil || !strings.Contains(msg.Payload, `"requestId":2`) || !strings.Contains(msg.Payload, castv2.MediaReceiver) {
@@ -143,7 +143,7 @@ func TestRefusesSoManyLoads(t *testing.T) {
 	}
 	c := openControlSender(t, s)
 	st := says(t, c, castv2.NSReceiver, castv2.Platform, `{"type":"LAUNCH","appId":"`+castv2.MediaReceiver+`","requestId":1}`)
-	transport, _ := py.AsObject(st.Get("applications").([]any)[0]).Get("transportId").(string)
+	transport, _ := jsonv.AsObject(st.Get("applications").([]any)[0]).Get("transportId").(string)
 	sendReviewCast(t, c, castv2.NSConnection, transport, `{"type":"CONNECT"}`)
 	for _, want := range []string{"LOAD_FAILED", "MEDIA_STATUS"} {
 		sendReviewCast(t, c, castv2.NSMedia, transport, `{"type":"LOAD","requestId":2,"media":{"contentId":"http://127.0.0.1/a.mp4","contentType":"video/mp4"}}`)

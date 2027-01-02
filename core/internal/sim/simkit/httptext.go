@@ -7,7 +7,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 // Latin1 decodes the bytes in a request line or header as ISO-8859-1.
@@ -41,7 +42,7 @@ func ParseQSL(query string) map[string]string {
 		if !ok || value == "" {
 			continue
 		}
-		q[py.Unquote(strings.ReplaceAll(name, "+", " "))] = py.Unquote(strings.ReplaceAll(value, "+", " "))
+		q[weburl.Unquote(strings.ReplaceAll(name, "+", " "))] = weburl.Unquote(strings.ReplaceAll(value, "+", " "))
 	}
 	return q
 }
@@ -53,7 +54,7 @@ func Unsupported(w http.ResponseWriter, method, server string) {
 		panic(http.ErrAbortHandler)
 	}
 	defer conn.Close()
-	message := "Unsupported method (" + py.Repr(method) + ")"
+	message := "Unsupported method (" + textfmt.Repr(method) + ")"
 	body := fmt.Sprintf(errorPage, 501, EscapeXML(message), 501, "Server does not support this operation")
 	fmt.Fprintf(brw, "HTTP/1.1 501 %s\r\nServer: %s\r\nConnection: close\r\nContent-Type: text/html;charset=utf-8\r\n"+
 		"Content-Length: %d\r\n\r\n", message, server, len(body))

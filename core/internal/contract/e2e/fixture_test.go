@@ -23,7 +23,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
@@ -275,12 +275,12 @@ func (h *journey) mediaTool(name string) {
 		h.Stub(name, withoutBytecode(path))
 		return
 	}
-	h.Stub(name, "exec "+py.ShellQuote(path)+` "$@"`)
+	h.Stub(name, "exec "+textfmt.ShellQuote(path)+` "$@"`)
 }
 
 // Keep external tools from writing bytecode beside installed packages.
 func withoutBytecode(path string) string {
-	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + py.ShellQuote(path) + ` "$@"`
+	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + textfmt.ShellQuote(path) + ` "$@"`
 }
 
 var direct = &http.Client{

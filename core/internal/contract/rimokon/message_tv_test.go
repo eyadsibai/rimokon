@@ -17,7 +17,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
@@ -29,7 +29,7 @@ func messageRenderer(t *testing.T, h *contract.Home) {
 	ffmpeg, err := message.FFmpeg(context.Background())
 	contract.Need(t, err == nil, "message playback needs FFmpeg")
 	h.Stub("ffmpeg", `printf '%s\n' "$@" >> "$HOME/render-args"
-exec `+py.ShellQuote(ffmpeg)+` "$@"`)
+exec `+textfmt.ShellQuote(ffmpeg)+` "$@"`)
 }
 
 func TestMessageDurationAndClearUsage(t *testing.T) {
@@ -522,7 +522,7 @@ func messageRendering(t *testing.T) (*contract.Home, *lg.Sim, *contract.Process)
 	contract.Need(t, err == nil, "message needs FFmpeg")
 	h.Stub("ffmpeg", `touch "$HOME/rendering"
 while ! test -e "$HOME/go"; do sleep 0.05; done
-exec `+py.ShellQuote(ff)+` "$@"`)
+exec `+textfmt.ShellQuote(ff)+` "$@"`)
 	p := h.Start("message", "--for", "5s", "Dinner")
 	h.Within(10*time.Second, "render", func() bool { _, err := os.Stat(h.Path("rendering")); return err == nil })
 	return h, tv, p

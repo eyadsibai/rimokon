@@ -25,7 +25,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -317,7 +317,7 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := struct {

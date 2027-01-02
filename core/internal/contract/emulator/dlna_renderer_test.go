@@ -22,7 +22,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -139,7 +139,7 @@ func dlnaRequest(t *testing.T, u *url.URL, method string, headers http.Header, b
 	if len(data) > 256<<10 {
 		t.Fatal("UPnP response too large")
 	}
-	return py.DecodeIgnore(data)
+	return textfmt.DecodeIgnore(data)
 }
 
 var dlnaLocation = regexp.MustCompile(`(?im)^location:[ \t]*(\S+)`)
@@ -176,7 +176,7 @@ func dlnaFindLocation(c dlnaLocationConn, service string) (string, error) {
 			if from.IP.String() != DLNA {
 				continue
 			}
-			m := dlnaLocation.FindStringSubmatch(py.DecodeIgnore(buf[:n]))
+			m := dlnaLocation.FindStringSubmatch(textfmt.DecodeIgnore(buf[:n]))
 			if m == nil {
 				return "", fmt.Errorf("renderer sent no UPnP description URL")
 			}
@@ -423,7 +423,7 @@ func dlnaMediaHome(t *testing.T) (*contract.Home, string) {
 	media := t.TempDir()
 	h := dlnaHome(t)
 	for name, path := range paths {
-		h.Stub(name, "exec "+py.ShellQuote(path)+` "$@"`)
+		h.Stub(name, "exec "+textfmt.ShellQuote(path)+` "$@"`)
 	}
 	return h, media
 }

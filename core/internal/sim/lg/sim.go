@@ -59,7 +59,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -284,11 +284,11 @@ func (l Launch) MarshalJSON() ([]byte, error) {
 
 // Pointer is a message on the pointer input socket that isn't a button: a move, click or scroll.
 type Pointer struct {
-	Type string     `json:"type"`
-	DX   string     `json:"dx"`
-	DY   string     `json:"dy"`
-	Down string     `json:"down"`
-	said *py.Object // every field of it
+	Type string        `json:"type"`
+	DX   string        `json:"dx"`
+	DY   string        `json:"dy"`
+	Down string        `json:"down"`
+	said *jsonv.Object // every field of it
 }
 
 // MarshalJSON is the fields the client sent.
@@ -460,10 +460,10 @@ type Sim struct {
 
 // settings are what only /_sim/set sees.
 type settings struct {
-	errors         *py.Object // State.Errors, in the order they were given
-	answers        *py.Object // what it says to requests, by their URIs, in place of its own answers
-	screen         string     // the image on screen
-	removed        string     // the launcher's app that the owner deleted
+	errors         *jsonv.Object // State.Errors, in the order they were given
+	answers        *jsonv.Object // what it says to requests, by their URIs, in place of its own answers
+	screen         string        // the image on screen
+	removed        string        // the launcher's app that the owner deleted
 	name, model    string
 	devToken       string
 	devInstallMode string
@@ -548,7 +548,7 @@ func start(opts Options) (*Sim, error) {
 func newSim(opts Options) *Sim {
 	s := &Sim{opts: opts, pointer: "/resources/" + randomHex(20) + "/netinput.pointer.sock", player: simkit.NewPlayer(opts.Host),
 		done: make(chan struct{}), running: map[string]bool{}, keys: map[string]bool{}, sockets: map[*simkit.WS]string{},
-		more: settings{errors: py.NewObject(), screen: solidJPEG(24, 32, 48), name: opts.Name, model: opts.Model},
+		more: settings{errors: jsonv.NewObject(), screen: solidJPEG(24, 32, 48), name: opts.Name, model: opts.Model},
 		st: State{Power: active, Volume: 12, App: liveTV, Pairing: opts.Pairing, MAC: opts.MAC, Inputs: map[string]Input{},
 			SoundOutput: "tv_speaker", DIAL: DIALState{Reattach: true, Screens: true, Standby: true}}}
 	if opts.Demo == nil {
@@ -905,14 +905,14 @@ func (s *Sim) stateJSON() any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.state()
-	v, _ := py.Load([]byte(simkit.JSON(st)))
-	o := py.AsObject(v)
+	v, _ := jsonv.Load([]byte(simkit.JSON(st)))
+	o := jsonv.AsObject(v)
 	o.Set("errors", s.more.errors) // replaced whole by a set, never changed in place
 	if !s.searched {
 		o.Set("youtube_search", nil)
 	}
 	if st.DIAL.Screen == "" {
-		py.AsObject(o.Get("dial")).Set("screen", nil)
+		jsonv.AsObject(o.Get("dial")).Set("screen", nil)
 	}
 	return o
 }
@@ -1032,7 +1032,7 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, more := s.st, s.more
@@ -1237,7 +1237,7 @@ func count(name string, v any, to *int) error {
 }
 
 func seconds(v any, to *Seconds, usage string) error {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if f := n.Float(); ok && f >= 0 && f < 1e6 {
 		*to = Seconds(f)
 		return nil
@@ -1247,7 +1247,7 @@ func seconds(v any, to *Seconds, usage string) error {
 
 // appToApp is leave_once_seen's {"<app>": "<other app>"}.
 func appToApp(v any) (pair [2]string, err error) {
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil || len(o.Keys) != 1 {
 		return pair, errors.New(`leave_once_seen: {"<app>": "<other app>"}`)
 	}
@@ -1260,7 +1260,7 @@ func appToApp(v any) (pair [2]string, err error) {
 
 func muteDelay(v any) (d MuteDelay, err error) {
 	const usage = `mute_delay: seconds, or {"on": seconds, "off": seconds}`
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil {
 		err = seconds(v, &d.On, usage)
 		d.Off = d.On
@@ -1281,13 +1281,13 @@ func muteDelay(v any) (d MuteDelay, err error) {
 
 func setInputs(v any, to map[string]Input) error {
 	bad := errors.New(`inputs is {"HDMI_1": {"connected": true, "hdmiPlugIn": true}, ...}`)
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil {
 		return bad
 	}
 	for _, id := range o.Keys {
 		in, ok := to[id]
-		flags := py.AsObject(o.Get(id))
+		flags := jsonv.AsObject(o.Get(id))
 		if !ok || flags == nil {
 			return bad
 		}
@@ -1307,8 +1307,8 @@ func setInputs(v any, to map[string]Input) error {
 	return nil
 }
 
-func errorTexts(v any) (*py.Object, error) {
-	o := py.AsObject(v)
+func errorTexts(v any) (*jsonv.Object, error) {
+	o := jsonv.AsObject(v)
 	ok := o != nil
 	if ok {
 		for _, k := range o.Keys {
@@ -1323,12 +1323,12 @@ func errorTexts(v any) (*py.Object, error) {
 }
 
 // answersFrom is an object by its URI, for each request that's to be answered with one.
-func answersFrom(v any) (*py.Object, error) {
-	o := py.AsObject(v)
+func answersFrom(v any) (*jsonv.Object, error) {
+	o := jsonv.AsObject(v)
 	ok := o != nil
 	if ok {
 		for _, k := range o.Keys {
-			ok = ok && py.AsObject(o.Get(k)) != nil
+			ok = ok && jsonv.AsObject(o.Get(k)) != nil
 		}
 	}
 	if !ok {

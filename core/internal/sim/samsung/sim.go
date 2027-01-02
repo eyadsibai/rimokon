@@ -44,8 +44,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -111,7 +112,7 @@ type Launch struct {
 	// LeftOut names what a client launching it over the WebSocket didn't give ("action_type",
 	// "metaTag"; with a space between them): null in the state, and "" above, as an empty one is.
 	LeftOut string `json:"-"`
-	said    *py.Object
+	said    *jsonv.Object
 }
 
 // MarshalJSON is the launch with what the client said of it: over the WebSocket, null for what
@@ -120,13 +121,13 @@ func (l Launch) MarshalJSON() ([]byte, error) {
 	if l.said == nil { // not one the simulator noted
 		return nil, errors.New("a Launch is for reading")
 	}
-	return []byte(py.Dumps(l.said, true)), nil
+	return []byte(jsonv.Dumps(l.said, true)), nil
 }
 
 // UnmarshalJSON reads what MarshalJSON writes.
 func (l *Launch) UnmarshalJSON(b []byte) error {
-	v, err := py.Load(b)
-	o := py.AsObject(v)
+	v, err := jsonv.Load(b)
+	o := jsonv.AsObject(v)
 	if err != nil || o == nil {
 		return errors.New("not a launch")
 	}
@@ -136,7 +137,7 @@ func (l *Launch) UnmarshalJSON(b []byte) error {
 }
 
 // launchFrom is the launch the state shows as said.
-func launchFrom(said *py.Object) Launch {
+func launchFrom(said *jsonv.Object) Launch {
 	l := Launch{said: said}
 	var out []string
 	for _, f := range []struct {
@@ -234,14 +235,14 @@ type words struct {
 	countOpen          bool
 	noPong             bool
 	holdsOn            bool
-	nextToken          string     // the token the next pairing gets ("": a random one)
-	refusal            *py.Object // what it says instead of letting a client in (nil: as usual)
-	reason             string     // the remote channel's handshake is refused with 403 and this reason
-	fault              string     // DLNA volume requests fail, saying this
-	rejectUnknownToken bool       // refuse an unknown token before accepting a new pairing
-	tlsDelayMS         int        // after coming on, its TLS port opens this much later
-	firstConnectMS     int        // a client it doesn't know waits this long for the answer to its handshake
-	noTokenAuth        bool       // TokenAuthSupport is false in its device info
+	nextToken          string        // the token the next pairing gets ("": a random one)
+	refusal            *jsonv.Object // what it says instead of letting a client in (nil: as usual)
+	reason             string        // the remote channel's handshake is refused with 403 and this reason
+	fault              string        // DLNA volume requests fail, saying this
+	rejectUnknownToken bool          // refuse an unknown token before accepting a new pairing
+	tlsDelayMS         int           // after coming on, its TLS port opens this much later
+	firstConnectMS     int           // a client it doesn't know waits this long for the answer to its handshake
+	noTokenAuth        bool          // TokenAuthSupport is false in its device info
 }
 
 // Start starts the TV; it's listening once Start returns.
@@ -438,7 +439,7 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, says, apps := s.st, s.says, s.apps
@@ -514,7 +515,7 @@ func (s *Sim) set(changes *py.Object) error {
 				err = errors.New("first_connect_ms must be between 0 and 120000")
 			}
 		case "refusal":
-			if says.refusal = py.AsObject(v); says.refusal == nil && v != "" {
+			if says.refusal = jsonv.AsObject(v); says.refusal == nil && v != "" {
 				err = errors.New(`refusal is an object, or ""`)
 			}
 		case "reason":
@@ -605,7 +606,7 @@ func appList(v any) ([]App, error) {
 		}
 		id, ok := a[0].(string)
 		_, named := a[1].(string)
-		kind, isNumber := a[2].(py.Number)
+		kind, isNumber := a[2].(jsonv.Number)
 		n, err := strconv.Atoi(string(kind))
 		if !ok || !named && a[1] != nil || !isNumber || err != nil {
 			return nil, bad
@@ -714,7 +715,7 @@ func (s *Sim) deviceInfo(w http.ResponseWriter, r *http.Request, _ string) {
 		"type", "Samsung SmartTV", "udn", s.udn, "wifiMac", s.opts.MAC)
 	supports := simkit.Dict("DMP_DRM_PLAYREADY", "false", "remote_available", "true", "remote_fourDirections", "true",
 		"remote_touchPad", "true")
-	info := py.NewObject()
+	info := jsonv.NewObject()
 	if garbled == nil {
 		info.Set("device", device)
 	}
@@ -805,7 +806,7 @@ func (s *Sim) answersFirst(r *http.Request) bool {
 	name, _ := simkit.DecodeBase64(r.URL.Query().Get("name"))
 	s.mu.Lock()
 	wait := time.Duration(s.says.firstConnectMS) * time.Millisecond
-	known := s.knows(py.DecodeReplace(name), r.URL.Query().Get("token"))
+	known := s.knows(textfmt.DecodeReplace(name), r.URL.Query().Get("token"))
 	s.mu.Unlock()
 	if known || wait == 0 {
 		return true
@@ -903,7 +904,7 @@ func (s *Sim) letIn(ws *simkit.WS, name64, token string) bool {
 	nameBytes, ok := simkit.DecodeBase64(name64)
 	name := ""
 	if ok {
-		name = py.DecodeReplace(nameBytes)
+		name = textfmt.DecodeReplace(nameBytes)
 	}
 
 	s.mu.Lock()
@@ -978,21 +979,21 @@ func (s *Sim) letIn(ws *simkit.WS, name64, token string) bool {
 	return true
 }
 
-func unrecognized(method string) *py.Object {
+func unrecognized(method string) *jsonv.Object {
 	return simkit.Dict("event", "ms.error", "data", simkit.Dict("message", "unrecognized method value"+method))
 }
 
 // command handles one message. Invalid base64 or a params value that isn't an object
 // ends the connection, so it returns false.
 func (s *Sim) command(ws *simkit.WS, raw string) bool {
-	v, err := py.Load([]byte(raw))
-	req := py.AsObject(v)
+	v, err := jsonv.Load([]byte(raw))
+	req := jsonv.AsObject(v)
 	if err != nil || !req.Has("method") {
 		ws.SendJSON(unrecognized(""))
 		return true
 	}
-	params := py.AsObject(req.Get("params"))
-	if params == nil && py.Truthy(req.Get("params")) {
+	params := jsonv.AsObject(req.Get("params"))
+	if params == nil && jsonv.Truthy(req.Get("params")) {
 		return false
 	}
 	s.mu.Lock()
@@ -1022,15 +1023,15 @@ func (s *Sim) command(ws *simkit.WS, raw string) bool {
 			if !ok && params.Has("Cmd") || !isBase64 {
 				return false
 			}
-			s.st.Texts = append(s.st.Texts, py.DecodeReplace(text))
+			s.st.Texts = append(s.st.Texts, textfmt.DecodeReplace(text))
 		}
 	case "ms.channel.emit":
 		switch params.Get("event") {
 		case "ed.installedApp.get":
 			s.listApps(ws)
 		case "ed.apps.launch":
-			data := py.AsObject(params.Get("data"))
-			if data == nil && py.Truthy(params.Get("data")) {
+			data := jsonv.AsObject(params.Get("data"))
+			if data == nil && jsonv.Truthy(params.Get("data")) {
 				return false
 			}
 			l := launchFrom(simkit.Dict("appId", data.Get("appId"), "action_type", data.Get("action_type"), "metaTag", data.Get("metaTag")))
@@ -1039,7 +1040,7 @@ func (s *Sim) command(ws *simkit.WS, raw string) bool {
 			ws.SendJSON(simkit.Dict("data", 200, "event", "ed.apps.launch", "from", "host"))
 		}
 	default:
-		ws.SendJSON(unrecognized(" : " + py.Str(req.Get("method"))))
+		ws.SendJSON(unrecognized(" : " + jsonv.Str(req.Get("method"))))
 	}
 	return true
 }

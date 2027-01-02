@@ -7,8 +7,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -28,14 +28,14 @@ type app struct {
 }
 type media struct {
 	id           int
-	info         *py.Object
+	info         *jsonv.Object
 	duration, at float64
 	state        string
 	since        time.Time
 	active       any
 }
 
-func number(v float64) py.Number { return py.Number(py.FloatRepr(v)) }
+func number(v float64) jsonv.Number { return jsonv.Number(jsonv.FloatRepr(v)) }
 func round(v float64, places int) float64 {
 	// Round the original float directly. Scaling it first can create a false
 	// tie or overflow a finite position.
@@ -50,7 +50,7 @@ func (s *Sim) launchLocked(id string) {
 	s.media, s.lastIdle = nil, nil
 }
 
-func (s *Sim) receiverLocked(rid any) *py.Object {
+func (s *Sim) receiverLocked(rid any) *jsonv.Object {
 	st := simkit.Dict("volume", simkit.Dict("controlType", "attenuation", "level", number(s.level),
 		"muted", s.muted, "stepInterval", number(.05)))
 	if !s.noCEC {
@@ -91,7 +91,7 @@ func (s *Sim) positionLocked() float64 {
 	return m.at
 }
 
-func (s *Sim) mediaLocked(rid any) *py.Object {
+func (s *Sim) mediaLocked(rid any) *jsonv.Object {
 	status := []any{}
 	if m := s.media; m != nil {
 		status = append(status, simkit.Dict("mediaSessionId", m.id, "playbackRate", 1, "playerState", m.state,
@@ -132,7 +132,7 @@ func (s *Sim) broadcastMediaLocked(skip *connection) {
 	}
 }
 
-func videoInfo(url, title string, duration float64) *py.Object {
+func videoInfo(url, title string, duration float64) *jsonv.Object {
 	return simkit.Dict("contentId", url, "contentType", "video/mp4", "streamType", "BUFFERED",
 		"duration", number(duration), "metadata", simkit.Dict("metadataType", 0, "title", title))
 }

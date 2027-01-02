@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
@@ -42,7 +42,7 @@ func TestOptionalActualSocoCLI(t *testing.T) {
 	// The cached uv executable's shell trampoline also uses realpath.
 	// Keep the scratch PATH restricted to the test's explicitly named tools.
 	if realpath, err := exec.LookPath("realpath"); err == nil {
-		h.Stub("realpath", "exec "+py.ShellQuote(realpath)+` "$@"`)
+		h.Stub("realpath", "exec "+textfmt.ShellQuote(realpath)+` "$@"`)
 	}
 	h.Stub("sonos", withoutBytecode(path))
 	version := h.Run("sonos", "--version")

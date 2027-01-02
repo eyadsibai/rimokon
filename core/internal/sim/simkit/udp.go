@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const ssdpGroup, ssdpPort = "239.255.255.250", 1900
@@ -166,7 +166,7 @@ func receive(c net.PacketConn, got func(data []byte, from net.Addr)) {
 var searchTarget = lazy.Pattern(`(?im)^st:\s*(\S+)`)
 
 func (s *SSDP) search(data []byte, from net.Addr) {
-	text := py.DecodeIgnore(data)
+	text := textfmt.DecodeIgnore(data)
 	if s.off.Load() || !strings.HasPrefix(text, "M-SEARCH") {
 		return
 	}

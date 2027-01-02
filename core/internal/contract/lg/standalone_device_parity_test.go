@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const standaloneStdinLink = "https://example.com/watch?v=dQw4w9WgXcQ&token=s3cret-t0ken"
@@ -74,7 +74,7 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 	for _, path := range []string{"yt-argv", "yt-query"} {
 		must(t, os.Remove(h.Path(path)))
 	}
-	h.input(strings.Repeat("x", py.StdinLineMax+10)).Rimokon("youtube", "search", "--stdin").
+	h.input(strings.Repeat("x", textfmt.StdinLineMax+10)).Rimokon("youtube", "search", "--stdin").
 		Want(2, "", "rimokon: the line on stdin is longer than 16 KB\n")
 	h.input(" HTTPS://youtu.be/dQw4w9WgXcQ?si=s3cret-t0ken \n").Rimokon("tv", "ytsearch", "--stdin").
 		Want(1, "", "rimokon: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")

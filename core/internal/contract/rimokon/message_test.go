@@ -13,7 +13,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestMessageSaveIsLocalAndKeepsTextOutOfFFmpegArguments(t *testing.T) {
@@ -78,7 +78,7 @@ func TestMessageSavesActualPictureWithoutSettings(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[broken\n")
 	h.ForbidTools("cast", "ffprobe", "adb", "cec-client", "curl", "wget")
-	h.Stub("ffmpeg", "exec "+py.ShellQuote(ffmpeg)+` "$@"`)
+	h.Stub("ffmpeg", "exec "+textfmt.ShellQuote(ffmpeg)+` "$@"`)
 	name := h.Path("picture.png")
 	h.Input("العشاء جاهز — Dinner is ready").Rimokon("message", "--save", name, "--stdin").Want(0, "Picture saved.\n", "")
 	f, err := os.Open(name)
@@ -111,6 +111,6 @@ func TestMessageFindsHomebrewsFullFFmpeg(t *testing.T) {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 
-	program("opt/ffmpeg-full/bin/ffmpeg", "exec "+py.ShellQuote(ffmpeg)+` "$@"`)
+	program("opt/ffmpeg-full/bin/ffmpeg", "exec "+textfmt.ShellQuote(ffmpeg)+` "$@"`)
 	h.Rimokon("message", "--save", h.Path("picture.png"), "Dinner is ready").Want(0, "Picture saved.\n", "")
 }

@@ -29,7 +29,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // emulated is scripts/tv-emulator's own network (RFC 5737's TEST-NET-1: never a real one).
@@ -107,14 +107,14 @@ func UUID(name string) string {
 type Seconds float64
 
 // MarshalJSON keeps whole seconds in floating point form.
-func (s Seconds) MarshalJSON() ([]byte, error) { return []byte(py.FloatRepr(float64(s))), nil }
+func (s Seconds) MarshalJSON() ([]byte, error) { return []byte(jsonv.FloatRepr(float64(s))), nil }
 
 // Duration is as much time.
 func (s Seconds) Duration() time.Duration { return time.Duration(float64(s) * float64(time.Second)) }
 
 // Dict is a JSON object with its keys in this order: key, value, key, value, ...
-func Dict(kv ...any) *py.Object {
-	o := py.NewObject()
+func Dict(kv ...any) *jsonv.Object {
+	o := jsonv.NewObject()
 	for i := 0; i < len(kv); i += 2 {
 		o.Set(kv[i].(string), kv[i+1])
 	}
@@ -123,32 +123,32 @@ func Dict(kv ...any) *py.Object {
 
 // JSON formats a simulator reply with the spacing and escapes used in recordings.
 func JSON(v any) string {
-	if o, ok := v.(*py.Object); ok {
-		return py.Dumps(o, true)
+	if o, ok := v.(*jsonv.Object); ok {
+		return jsonv.Dumps(o, true)
 	}
 	b, err := json.Marshal(v)
 	if err == nil {
-		v, err = py.Load(b)
+		v, err = jsonv.Load(b)
 	}
 	if err != nil {
 		panic(err) // a simulator's own state or reply, which always has a JSON form
 	}
-	return py.Dumps(v, true)
+	return jsonv.Dumps(v, true)
 }
 
 // Changes is what a simulator's Set takes, as /_sim/set would read it: an error, not a panic,
-// for a value with no JSON form (NaN, a channel, a function) or more nesting than py.Load
+// for a value with no JSON form (NaN, a channel, a function) or more nesting than jsonv.Load
 // takes.
-func Changes(changes map[string]any) (*py.Object, error) {
+func Changes(changes map[string]any) (*jsonv.Object, error) {
 	b, err := json.Marshal(changes)
 	if err != nil {
 		return nil, err
 	}
-	v, err := py.Load(b)
+	v, err := jsonv.Load(b)
 	if err != nil {
 		return nil, err
 	}
-	return py.AsObject(v), nil
+	return jsonv.AsObject(v), nil
 }
 
 // DecodeBase64 is base64.b64decode(s): what isn't in the alphabet is skipped, and so is

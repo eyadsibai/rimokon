@@ -13,7 +13,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -35,17 +37,17 @@ const (
 var errNotJSON = errors.New("send a JSON object")
 
 // answer is the HTTP status and JSON object for one YXC request (s.mu held).
-func (s *Sim) answer(path string) (int, *py.Object) {
-	u, _ := py.SplitURL(path) // (a path that starts with base has no netloc to be wrong)
+func (s *Sim) answer(path string) (int, *jsonv.Object) {
+	u, _ := weburl.SplitURL(path) // (a path that starts with base has no netloc to be wrong)
 	q := simkit.ParseQSL(u.Query)
 	what := strings.TrimPrefix(u.Path, base)
-	ok := func(kv ...any) (int, *py.Object) {
+	ok := func(kv ...any) (int, *jsonv.Object) {
 		return 200, simkit.Dict(append([]any{"response_code", s.code}, kv...)...)
 	}
-	refuse := func(code int) (int, *py.Object) { return 200, simkit.Dict("response_code", code) }
+	refuse := func(code int) (int, *jsonv.Object) { return 200, simkit.Dict("response_code", code) }
 	switch what {
 	case "system/getDeviceInfo":
-		return ok("model_name", "WXC-50", "device_id", s.id, "api_version", py.Number("2.04"))
+		return ok("model_name", "WXC-50", "device_id", s.id, "api_version", jsonv.Number("2.04"))
 	case "system/getNetworkStatus":
 		return ok("network_name", "MusicCast room", "ip_address", s.host)
 	}
@@ -70,7 +72,7 @@ func (s *Sim) answer(path string) (int, *py.Object) {
 		return refuse(3)
 	}
 	z := s.zone(name)
-	if py.Truthy(s.code) {
+	if jsonv.Truthy(s.code) {
 		return ok()
 	}
 	switch call {
@@ -97,13 +99,13 @@ func (s *Sim) answer(path string) (int, *py.Object) {
 		return ok()
 	case "setVolume":
 		v, given := q["volume"]
-		n, whole := py.Int(v)
+		n, whole := textfmt.Int(v)
 		lo, _ := wholeNumber(z.Get("min"))
 		hi, _ := wholeNumber(z.Get("max"))
 		if !given || !whole || n.Cmp(lo) < 0 || n.Cmp(hi) > 0 {
 			return refuse(4)
 		}
-		z.Set("volume", py.Number(n.String()))
+		z.Set("volume", jsonv.Number(n.String()))
 		return ok()
 	case "setMute":
 		enable, given := q["enable"]
@@ -145,11 +147,11 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data = []byte("null")
 	}
 	err := errNotJSON
-	if v, lerr := py.Load(data); lerr == nil && utf8.Valid(data) {
-		err = s.set(py.AsObject(v))
+	if v, lerr := jsonv.Load(data); lerr == nil && utf8.Valid(data) {
+		err = s.set(jsonv.AsObject(v))
 	}
 	if err != nil {
-		send(w, 400, py.Dumps(py.NewObject().Set("error", err.Error()), true), "application/json")
+		send(w, 400, jsonv.Dumps(jsonv.NewObject().Set("error", err.Error()), true), "application/json")
 		return
 	}
 	send(w, 200, s.stateJSON(), "application/json")
@@ -175,14 +177,14 @@ func (s *Sim) get(w http.ResponseWriter, path, agent string) {
 	s.requests = append(s.requests, Request{Path: path, Agent: agent})
 	mode := s.mode
 	var status int
-	var obj *py.Object
+	var obj *jsonv.Object
 	if slices.Contains(answers, mode) {
 		status, obj = s.answer(path)
 	}
 	s.mu.Unlock()
 	var body string
 	if obj != nil {
-		body = py.Dumps(obj, true)
+		body = jsonv.Dumps(obj, true)
 	}
 	switch mode {
 	case "silent", "bad-status", "hangup", "short", "cut-chunk", "bad-header", "many-headers":

@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -129,16 +129,16 @@ func (s *Sim) queueLocked(c *connection, frame []byte) {
 	}
 }
 
-func (s *Sim) sendLocked(c *connection, source, namespace string, obj *py.Object) {
+func (s *Sim) sendLocked(c *connection, source, namespace string, obj *jsonv.Object) {
 	s.sendToLocked(c, source, c.peer, namespace, obj)
 }
 
-func (s *Sim) sendToLocked(c *connection, source, dest, namespace string, obj *py.Object) {
+func (s *Sim) sendToLocked(c *connection, source, dest, namespace string, obj *jsonv.Object) {
 	if !s.conns[c] || c.draining {
 		return
 	}
 	var payload bytes.Buffer
-	if err := json.Compact(&payload, []byte(py.Dumps(obj, true))); err != nil {
+	if err := json.Compact(&payload, []byte(jsonv.Dumps(obj, true))); err != nil {
 		s.dropLocked(c)
 		return
 	}
@@ -154,10 +154,10 @@ func (s *Sim) sendToLocked(c *connection, source, dest, namespace string, obj *p
 // releases it. Keep the original transport and payload, even if media changes.
 type heldLoadReply struct {
 	source  string
-	payload *py.Object
+	payload *jsonv.Object
 }
 
-func (s *Sim) loadReplyLocked(c *connection, reply *py.Object) {
+func (s *Sim) loadReplyLocked(c *connection, reply *jsonv.Object) {
 	if s.holdLoadReply {
 		if s.heldLoads == nil {
 			s.heldLoads = map[*connection]heldLoadReply{}
@@ -197,10 +197,10 @@ func (s *Sim) pinger(c *connection) {
 // exceed the float64 range of the control API's JSON consumers.
 func finiteNumbers(v any) bool {
 	switch value := v.(type) {
-	case py.Number:
+	case jsonv.Number:
 		_, ok := asFloat(value)
 		return ok
-	case *py.Object:
+	case *jsonv.Object:
 		for _, field := range value.Vals {
 			if !finiteNumbers(field) {
 				return false
@@ -220,10 +220,10 @@ type loadTiming struct {
 	duration, start float64
 }
 
-func (s *Sim) loadTimingLocked(p *py.Object) (loadTiming, bool) {
+func (s *Sim) loadTimingLocked(p *jsonv.Object) (loadTiming, bool) {
 	timing := loadTiming{duration: s.duration}
 	var ok bool
-	if info := py.AsObject(p.Get("media")); info.Has("duration") {
+	if info := jsonv.AsObject(p.Get("media")); info.Has("duration") {
 		timing.duration, ok = asFloat(info.Get("duration"))
 		if !ok {
 			return timing, false
@@ -238,8 +238,8 @@ func (s *Sim) handleLocked(c *connection, msg castv2.Message) bool {
 	if payload == "" {
 		payload = "{}"
 	}
-	v, err := py.Load([]byte(payload))
-	p := py.AsObject(v)
+	v, err := jsonv.Load([]byte(payload))
+	p := jsonv.AsObject(v)
 	if err != nil || p == nil {
 		return true
 	}
@@ -253,7 +253,7 @@ func (s *Sim) handleLocked(c *connection, msg castv2.Message) bool {
 		// Validate timing before recording or interrupting playback. A refused
 		// load records its attempt and returns LOAD_FAILED without using timing.
 		// The media handler retains the existing malformed-media shape behavior.
-		if info := p.Get("media"); py.AsObject(info) != nil || !py.Truthy(info) {
+		if info := p.Get("media"); jsonv.AsObject(info) != nil || !jsonv.Truthy(info) {
 			var ok bool
 			timing, ok = s.loadTimingLocked(p)
 			if !ok {
@@ -307,8 +307,8 @@ func (s *Sim) handleLocked(c *connection, msg castv2.Message) bool {
 	return true
 }
 
-func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) bool {
-	send := func(st *py.Object) { s.sendLocked(c, castv2.Platform, castv2.NSReceiver, st) }
+func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *jsonv.Object) bool {
+	send := func(st *jsonv.Object) { s.sendLocked(c, castv2.Platform, castv2.NSReceiver, st) }
 	refuse := func(typ, why string) { send(simkit.Dict("type", typ, "requestId", rid, "reason", why)) }
 	switch kind {
 	case "GET_STATUS":
@@ -343,8 +343,8 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 			refuse("INVALID_REQUEST", "INVALID_PARAMS")
 			return true
 		}
-		vol := py.AsObject(p.Get("volume"))
-		if vol == nil && py.Truthy(p.Get("volume")) {
+		vol := jsonv.AsObject(p.Get("volume"))
+		if vol == nil && jsonv.Truthy(p.Get("volume")) {
 			return false
 		}
 		if vol.Has("level") {
@@ -355,7 +355,7 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 			s.level = round(max(0, min(1, level)), 4)
 		}
 		if vol.Has("muted") {
-			s.muted = py.Truthy(vol.Get("muted"))
+			s.muted = jsonv.Truthy(vol.Get("muted"))
 		}
 	default:
 		refuse("INVALID_REQUEST", "INVALID_COMMAND")
@@ -369,8 +369,8 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 // refusesLocked is whether it takes no video now.
 func (s *Sim) refusesLocked() bool { return s.refuseLoad || s.refuseLoads > 0 }
 
-func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Object, timing loadTiming) bool {
-	send := func(st *py.Object) { s.sendLocked(c, s.app.transport, castv2.NSMedia, st) }
+func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *jsonv.Object, timing loadTiming) bool {
+	send := func(st *jsonv.Object) { s.sendLocked(c, s.app.transport, castv2.NSMedia, st) }
 	refuse := func(why string) { send(simkit.Dict("type", "INVALID_REQUEST", "requestId", rid, "reason", why)) }
 	switch kind {
 	case "GET_STATUS":
@@ -389,12 +389,12 @@ func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Obje
 		}
 		return true
 	case "LOAD":
-		info := py.NewObject()
-		if given := py.AsObject(p.Get("media")); given != nil {
+		info := jsonv.NewObject()
+		if given := jsonv.AsObject(p.Get("media")); given != nil {
 			for _, k := range given.Keys {
 				info.Set(k, given.Get(k))
 			}
-		} else if py.Truthy(p.Get("media")) {
+		} else if jsonv.Truthy(p.Get("media")) {
 			return false
 		}
 		s.loads = append(s.loads, simkit.Dict("media", p.Get("media"), "currentTime", p.Get("currentTime"),
@@ -411,11 +411,11 @@ func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Obje
 			info.Set("duration", number(s.duration))
 		}
 		state := "PLAYING"
-		if p.Has("autoplay") && !py.Truthy(p.Get("autoplay")) {
+		if p.Has("autoplay") && !jsonv.Truthy(p.Get("autoplay")) {
 			state = "PAUSED"
 		}
 		active := p.Get("activeTrackIds")
-		if !py.Truthy(active) {
+		if !jsonv.Truthy(active) {
 			active = []any{}
 		}
 		s.media = &media{id: s.nextLocked(), info: info, duration: timing.duration, state: state, at: timing.start, since: time.Now(), active: active}

@@ -12,7 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -20,7 +20,7 @@ func (f *fixture) drawsMessages() {
 	f.t.Helper()
 	ff, err := message.FFmpeg(context.Background())
 	contract.Need(f.t, err == nil, "message needs FFmpeg")
-	f.Stub("ffmpeg", "exec "+py.ShellQuote(ff)+` "$@"`)
+	f.Stub("ffmpeg", "exec "+textfmt.ShellQuote(ff)+` "$@"`)
 }
 
 func (f *fixture) showMessage() *contract.Process {

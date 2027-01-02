@@ -16,7 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -171,11 +172,11 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			data = []byte("null")
 		}
 		err := errNotJSON
-		if v, lerr := py.Load(data); lerr == nil && utf8.Valid(data) {
-			err = s.set(py.AsObject(v))
+		if v, lerr := jsonv.Load(data); lerr == nil && utf8.Valid(data) {
+			err = s.set(jsonv.AsObject(v))
 		}
 		if err != nil {
-			reply(w, 400, py.Dumps(py.NewObject().Set("error", err.Error()), true), "application/json")
+			reply(w, 400, jsonv.Dumps(jsonv.NewObject().Set("error", err.Error()), true), "application/json")
 			return
 		}
 		reply(w, 200, s.stateJSON(), "application/json")
@@ -192,7 +193,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, 500, "", soap)
 		return
 	}
-	args := arguments(py.DecodeReplace(data), name)
+	args := arguments(textfmt.DecodeReplace(data), name)
 	agent := simkit.Latin1(r.Header.Get("User-Agent"))
 	if how := s.misbehaves(name); how != "" {
 		s.mu.Lock()
@@ -288,7 +289,7 @@ func (s *Sim) act(svc, name string, args Args, agent string) (Args, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.actions = append(s.actions, Action{svc, name, args, agent})
-	if code, ok := s.errors.Get(name).(py.Number); ok {
+	if code, ok := s.errors.Get(name).(jsonv.Number); ok {
 		return nil, upnpError{string(code)}
 	}
 	a, ok := s.has(svc, name)
@@ -448,7 +449,7 @@ func intArg(args Args, name string) (*big.Int, error) {
 	if !ok {
 		return nil, fault(402)
 	}
-	n, ok := py.Int(v)
+	n, ok := textfmt.Int(v)
 	if !ok {
 		return nil, fault(402)
 	}
@@ -582,7 +583,7 @@ func wordLen(s string) int {
 // soapAction reads a SOAPACTION header as the Python one's '"?([^#"]+)#(\w+)"?' did, the whole
 // of it, after Python's strip().
 func soapAction(h string) (urn, name string, ok bool) {
-	h = py.Strip(h)
+	h = textfmt.Strip(h)
 	h = strings.TrimPrefix(h, `"`)
 	urn, rest, found := strings.Cut(h, "#")
 	if !found || urn == "" || strings.Contains(urn, `"`) {

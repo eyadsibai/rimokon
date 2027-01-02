@@ -15,8 +15,8 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/doctor"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 type report struct {
@@ -28,9 +28,9 @@ func readDoctorReport(t *testing.T, h *contract.Home, before ...string) []doctor
 	t.Helper()
 	args := append(before, "doctor", "--json")
 	r := h.Rimokon(args...)
-	doc, err := py.Load([]byte(r.Out))
+	doc, err := jsonv.Load([]byte(r.Out))
 	must(t, err)
-	root, ok := doc.(*py.Object)
+	root, ok := doc.(*jsonv.Object)
 	if !ok || !slices.Equal(root.Keys, []string{"ok", "checks"}) {
 		t.Fatalf("doctor report has the wrong fields: %q", r.Out)
 	}
@@ -39,7 +39,7 @@ func readDoctorReport(t *testing.T, h *contract.Home, before ...string) []doctor
 		t.Fatalf("doctor checks aren't a list: %q", r.Out)
 	}
 	for _, check := range checks {
-		item, ok := check.(*py.Object)
+		item, ok := check.(*jsonv.Object)
 		if !ok || !slices.Equal(item.Keys, []string{"group", "status", "title", "detail", "fix"}) {
 			t.Fatalf("doctor check has the wrong fields: %#v", check)
 		}

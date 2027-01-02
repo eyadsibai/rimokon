@@ -16,7 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -115,12 +117,12 @@ func sessionID() string {
 }
 
 // response is a good answer to message id: payload's keys and values follow returnValue.
-func response(id any, kv ...any) *py.Object {
+func response(id any, kv ...any) *jsonv.Object {
 	return simkit.Dict("type", "response", "id", id, "payload", simkit.Dict(append([]any{"returnValue", true}, kv...)...))
 }
 
-func failure(id any, text string) *py.Object {
-	return simkit.Dict("type", "error", "id", id, "error", text, "payload", py.NewObject())
+func failure(id any, text string) *jsonv.Object {
+	return simkit.Dict("type", "error", "id", id, "error", text, "payload", jsonv.NewObject())
 }
 
 // socket is a WebSocket the TV serves while it's on, with messages up to max (see
@@ -193,17 +195,17 @@ func (s *Sim) socket(max int, client func() func(ws *simkit.WS, msg string) bool
 func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 	registered := false
 	return func(ws *simkit.WS, msg string) bool {
-		v, err := py.Load([]byte(msg))
+		v, err := jsonv.Load([]byte(msg))
 		if err != nil {
 			ws.SendJSON(failure("", "500 invalid json"))
 			return true
 		}
-		req := py.AsObject(v)
+		req := jsonv.AsObject(v)
 		if req == nil {
 			return false
 		}
-		payload := py.AsObject(req.Get("payload"))
-		payloadOK := payload != nil || !py.Truthy(req.Get("payload"))
+		payload := jsonv.AsObject(req.Get("payload"))
+		payloadOK := payload != nil || !jsonv.Truthy(req.Get("payload"))
 		var id any = ""
 		if req.Has("id") {
 			id = req.Get("id")
@@ -247,12 +249,12 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 			ws.SendJSON(subscribed(id, now))
 		case "unsubscribe":
 			s.subs = slices.DeleteFunc(s.subs, func(sub subscription) bool {
-				return sub.ws == ws && py.Dumps(sub.id, true) == py.Dumps(id, true)
+				return sub.ws == ws && jsonv.Dumps(sub.id, true) == jsonv.Dumps(id, true)
 			})
 		case "request":
 			return uriOK && s.request(ws, id, uri, payload, payloadOK)
 		default:
-			ws.SendJSON(failure(id, "500 unknown message type "+py.Str(kind)))
+			ws.SendJSON(failure(id, "500 unknown message type "+jsonv.Str(kind)))
 		}
 		return true
 	}
@@ -260,12 +262,12 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 
 // register says whether the client is in: at once with a key the TV gave out, or once the
 // person at the TV has said so. ok is false for a payload, or a key, that's no kind of one.
-func (s *Sim) register(ws *simkit.WS, id any, payload *py.Object, isObject bool) (in, ok bool) {
+func (s *Sim) register(ws *simkit.WS, id any, payload *jsonv.Object, isObject bool) (in, ok bool) {
 	said := payload.Get("client-key")
 	key, _ := said.(string)
 	s.mu.Lock()
 	s.st.Registrations++
-	if !isObject || unhashable(said) && py.Truthy(said) {
+	if !isObject || unhashable(said) && jsonv.Truthy(said) {
 		s.mu.Unlock()
 		return false, false
 	}
@@ -275,7 +277,7 @@ func (s *Sim) register(ws *simkit.WS, id any, payload *py.Object, isObject bool)
 		key = randomHex(16)
 		s.keys[key] = true
 	}
-	if s.keys[key] && !py.Truthy(payload.Get("forcePairing")) {
+	if s.keys[key] && !jsonv.Truthy(payload.Get("forcePairing")) {
 		s.mu.Unlock()
 		ws.SendJSON(simkit.Dict("type", "registered", "id", id, "payload", simkit.Dict("client-key", key)))
 		return true, true
@@ -310,7 +312,7 @@ func (s *Sim) register(ws *simkit.WS, id any, payload *py.Object, isObject bool)
 // unhashable reports whether a list or object would be used as a set key.
 func unhashable(v any) bool {
 	_, isList := v.([]any)
-	return isList || py.AsObject(v) != nil
+	return isList || jsonv.AsObject(v) != nil
 }
 
 // whole is int(v).
@@ -322,14 +324,14 @@ func whole(v any) (int, bool) {
 			return 1, true
 		}
 		return 0, true
-	case py.Number:
+	case jsonv.Number:
 		if v.IsFloat() {
 			f := v.Float()
 			return int(max(-1e15, min(f, 1e15))), !math.IsInf(f, 0)
 		}
 		n, _ = new(big.Int).SetString(string(v), 10)
 	case string:
-		n, _ = py.Int(v)
+		n, _ = textfmt.Int(v)
 	}
 	if n == nil {
 		return 0, false
@@ -348,7 +350,7 @@ var takesPayload = []string{"ssap://audio/setVolume", "ssap://audio/setMute", "s
 	"ssap://com.webos.service.ime/deleteCharacters"}
 
 // request answers one, or returns false to drop the connection (s.mu held).
-func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject bool) bool {
+func (s *Sim) request(ws *simkit.WS, id any, uri string, p *jsonv.Object, isObject bool) bool {
 	ok := func(kv ...any) bool {
 		ws.SendJSON(response(id, kv...))
 		return true
@@ -369,7 +371,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	if s.more.errors.Has(uri) {
 		return fail(s.more.errors.Get(uri).(string))
 	}
-	if said := py.AsObject(s.more.answers.Get(uri)); said != nil {
+	if said := jsonv.AsObject(s.more.answers.Get(uri)); said != nil {
 		var kv []any
 		for _, k := range said.Keys {
 			kv = append(kv, k, said.Get(k))
@@ -426,7 +428,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		s.setVolume(s.st.Volume - 1)
 		return ok()
 	case "ssap://audio/setMute":
-		mute := py.Truthy(p.Get("mute"))
+		mute := jsonv.Truthy(p.Get("mute"))
 		delay := s.st.MuteDelay.Off
 		if mute {
 			delay = s.st.MuteDelay.On
@@ -489,7 +491,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		}
 		app, _ := asked.(string)
 		if !s.has(app) {
-			return refuse(-101, `"`+py.Str(asked)+`" was not found OR Unsupported Application Type`)
+			return refuse(-101, `"`+jsonv.Str(asked)+`" was not found OR Unsupported Application Type`)
 		}
 		s.launch(app, p.Get("params"))
 		if id, _ := p.Get("contentId").(string); id != "" {
@@ -599,7 +601,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		if !isText && p.Has("text") {
 			return false
 		}
-		if !py.Truthy(p.Get("replace")) {
+		if !jsonv.Truthy(p.Get("replace")) {
 			text = s.st.Text + text
 		}
 		s.st.Text = text
@@ -652,7 +654,7 @@ func (s *Sim) note(app string, params any) {
 	if s.st.Power == activeStandby {
 		l.Power = activeStandby
 	}
-	if o := py.AsObject(params); o != nil {
+	if o := jsonv.AsObject(params); o != nil {
 		l.Params = plain(o).(map[string]any)
 	}
 	s.st.Launches = append(s.st.Launches, l)
@@ -661,7 +663,7 @@ func (s *Sim) note(app string, params any) {
 // plain is v as encoding/json would have read it.
 func plain(v any) any {
 	switch v := v.(type) {
-	case *py.Object:
+	case *jsonv.Object:
 		m := map[string]any{}
 		for _, k := range v.Keys {
 			m[k] = plain(v.Get(k))
@@ -673,7 +675,7 @@ func plain(v any) any {
 			l = append(l, plain(x))
 		}
 		return l
-	case py.Number:
+	case jsonv.Number:
 		return v.Float()
 	}
 	return v
@@ -703,8 +705,8 @@ func (s *Sim) launch(app string, params any) {
 // its contentTarget opens that search's results, as the real app does. A launch that starts the
 // app is taken as only starting it: the real one's isn't known to do more.
 func (s *Sim) relaunchYouTube(params any) {
-	target, ok := py.AsObject(params).Get("contentTarget").(string)
-	u, err := py.SplitURL(target)
+	target, ok := jsonv.AsObject(params).Get("contentTarget").(string)
+	u, err := weburl.SplitURL(target)
 	if !ok || err != nil || u.Scheme != "https" || u.Netloc != "www.youtube.com" || u.Path != "/tv" {
 		return
 	}
@@ -712,7 +714,7 @@ func (s *Sim) relaunchYouTube(params any) {
 	for _, kv := range strings.Split(u.Query, "&") {
 		k, v, _ := strings.Cut(strings.ReplaceAll(kv, "+", " "), "=")
 		if v != "" {
-			query[py.Unquote(k)] = append(query[py.Unquote(k)], py.Unquote(v))
+			query[weburl.Unquote(k)] = append(query[weburl.Unquote(k)], weburl.Unquote(v))
 		}
 	}
 	if slices.Equal(query["launch"], []string{"search"}) {
@@ -721,10 +723,10 @@ func (s *Sim) relaunchYouTube(params any) {
 }
 
 // launchPoint is one listLaunchPoints entry, with the fields real firmware sends (generic values).
-func (s *Sim) launchPoint(n int, a app) *py.Object {
+func (s *Sim) launchPoint(n int, a app) *jsonv.Object {
 	res, system := s.url("/resources/apps/"+a.id), strings.HasPrefix(a.id, "com.webos.")
 	return simkit.Dict("id", a.id, "title", a.title, "launchPointId", a.id+"_default", "removable", !system,
-		"systemApp", system, "relaunch", false, "unmovable", false, "lptype", "default", "params", py.NewObject(),
+		"systemApp", system, "relaunch", false, "unmovable", false, "lptype", "default", "params", jsonv.NewObject(),
 		"icon", res+"/icon.png", "largeIcon", res+"/largeIcon.png",
 		"mediumLargeIcon", res+"/mediumLargeIcon.png", "extraLargeIcon", res+"/extraLargeIcon.png",
 		"bgImage", res+"/bg.png", "bgImages", []any{}, "bgColor", "#202020", "iconColor", "#202020",
@@ -733,7 +735,7 @@ func (s *Sim) launchPoint(n int, a app) *py.Object {
 }
 
 // inputDevice is one getExternalInputList device, with the fields real firmware sends.
-func (s *Sim) inputDevice(n int) *py.Object {
+func (s *Sim) inputDevice(n int) *jsonv.Object {
 	in := inputs[n]
 	now := s.st.Inputs[in.id]
 	subs := []any{}
@@ -797,7 +799,7 @@ func (s *Sim) says(uri string) []any {
 	return nil
 }
 
-func subscribed(id any, says []any) *py.Object {
+func subscribed(id any, says []any) *jsonv.Object {
 	return response(id, append([]any{"subscribed", true}, says...)...)
 }
 
@@ -898,8 +900,8 @@ func (s *Sim) press(name string) {
 	}
 }
 
-func pointerFields(msg string) *py.Object {
-	fields := py.NewObject()
+func pointerFields(msg string) *jsonv.Object {
+	fields := jsonv.NewObject()
 	for _, line := range strings.Split(msg, "\n") {
 		if k, v, ok := strings.Cut(line, ":"); ok {
 			fields.Set(k, v)
@@ -922,7 +924,7 @@ func (s *Sim) abort(w http.ResponseWriter) {
 
 // The simulator models the one-button, action-free SSAP form used by Rimokon.
 // Additional actions and fields are refused: a title too, which the real LG takes but doesn't show.
-func alertPayload(p *py.Object) (Alert, bool) {
+func alertPayload(p *jsonv.Object) (Alert, bool) {
 	var a Alert
 	if !p.Has("message") || !p.Has("buttons") {
 		return a, false
@@ -941,7 +943,7 @@ func alertPayload(p *py.Object) (Alert, bool) {
 	if !ok || len(buttons) != 1 {
 		return a, false
 	}
-	button := py.AsObject(buttons[0])
+	button := jsonv.AsObject(buttons[0])
 	if button == nil || len(button.Keys) != 1 {
 		return a, false
 	}

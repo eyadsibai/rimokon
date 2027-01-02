@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func asFloat(v any) (float64, bool) {
 	var f float64
 	switch x := v.(type) {
-	case py.Number:
+	case jsonv.Number:
 		f = x.Float()
 	case int:
 		f = float64(x)
@@ -22,7 +23,7 @@ func asFloat(v any) (float64, bool) {
 			f = 1
 		}
 	case string:
-		n, ok := py.ParseFloat(x)
+		n, ok := textfmt.ParseFloat(x)
 		if !ok {
 			return 0, false
 		}
@@ -34,7 +35,7 @@ func asFloat(v any) (float64, bool) {
 }
 
 func floatOrZero(v any) (float64, bool) {
-	if !py.Truthy(v) {
+	if !jsonv.Truthy(v) {
 		return 0, true
 	}
 	return asFloat(v)
@@ -43,7 +44,7 @@ func floatOrZero(v any) (float64, bool) {
 // numEqual compares numbers and booleans with n. Numeric strings stay strings.
 func numEqual(v any, n int) bool {
 	switch v.(type) {
-	case int, py.Number, bool:
+	case int, jsonv.Number, bool:
 		f, ok := asFloat(v)
 		return ok && f == float64(n)
 	}
@@ -53,11 +54,11 @@ func numEqual(v any, n int) bool {
 // The caller limits volume to the allowed range. A drop threshold must fit
 // in an int after truncation toward zero.
 func asInt(v any, clamp bool) (int, bool) {
-	if n, ok := v.(py.Number); ok && !n.IsFloat() {
+	if n, ok := v.(jsonv.Number); ok && !n.IsFloat() {
 		v = string(n)
 	}
 	if str, ok := v.(string); ok {
-		i, ok := py.Int(str)
+		i, ok := textfmt.Int(str)
 		if !ok {
 			return 0, false
 		}
@@ -105,10 +106,10 @@ type parsedControl struct {
 	slowStatus                               float64
 }
 
-func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
+func (s *Sim) parseControlLocked(p *jsonv.Object) (parsedControl, error) {
 	update := parsedControl{refuse: s.refuse}
 	hasMedia := s.media != nil
-	if py.Truthy(p.Get("reset")) {
+	if jsonv.Truthy(p.Get("reset")) {
 		hasMedia, update.refuse = false, false
 	}
 	if p.Has("volume") {
@@ -120,10 +121,10 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 	}
 	if p.Has("app") {
 		hasMedia = false
-		if v := p.Get("app"); py.Truthy(v) {
+		if v := p.Get("app"); jsonv.Truthy(v) {
 			id, _ := v.(string)
 			if _, ok := apps[id]; !ok {
-				return update, errors.New(py.ValueRepr(v))
+				return update, errors.New(jsonv.Repr(v))
 			}
 			update.appID = id
 		}
@@ -153,7 +154,7 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 		}
 	}
 	if p.Has("refuse") {
-		update.refuse = py.Truthy(p.Get("refuse"))
+		update.refuse = jsonv.Truthy(p.Get("refuse"))
 	}
 	if p.Has("refuse_media") {
 		reason, ok := p.Get("refuse_media").(string)
@@ -176,15 +177,15 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 		}
 		update.foreignControlReply = command
 	}
-	if v := p.Get("playing"); py.Truthy(v) {
-		playing := py.AsObject(v)
+	if v := p.Get("playing"); jsonv.Truthy(v) {
+		playing := jsonv.AsObject(v)
 		url, ok := playing.Get("url").(string)
 		if !ok {
 			return update, errors.New("'url'")
 		}
 		update.playingURL, update.playingState = url, "PLAYING"
 		if playing.Has("state") {
-			update.playingState = py.Str(playing.Get("state"))
+			update.playingState = jsonv.Str(playing.Get("state"))
 		}
 		if playing.Has("position") {
 			at, ok := asFloat(playing.Get("position"))
@@ -193,10 +194,10 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 			}
 			update.playingAt = at
 		}
-		update.playingInApp = py.Truthy(playing.Get("in_app"))
+		update.playingInApp = jsonv.Truthy(playing.Get("in_app"))
 		update.playing, hasMedia = true, true
 	}
-	if v := p.Get("foreign"); py.Truthy(v) {
+	if v := p.Get("foreign"); jsonv.Truthy(v) {
 		switch v {
 		case "app":
 			update.foreign, hasMedia = "app", false
@@ -206,16 +207,16 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 			}
 			update.foreign = "load"
 		default:
-			return update, fmt.Errorf("foreign is load or app, not %s", py.ValueRepr(v))
+			return update, fmt.Errorf("foreign is load or app, not %s", jsonv.Repr(v))
 		}
 	}
-	if py.Truthy(p.Get("finish")) && !hasMedia {
+	if jsonv.Truthy(p.Get("finish")) && !hasMedia {
 		return update, errors.New("nothing is playing")
 	}
 	return update, nil
 }
 
-func (s *Sim) applyLocked(p *py.Object) error {
+func (s *Sim) applyLocked(p *jsonv.Object) error {
 	if s.closed {
 		return errors.New("simulator is closing")
 	}
@@ -234,11 +235,11 @@ func (s *Sim) applyLocked(p *py.Object) error {
 			return err
 		}
 	}
-	if py.Truthy(p.Get("reset")) {
+	if jsonv.Truthy(p.Get("reset")) {
 		s.resetLocked()
 		s.dropCastLocked()
 	}
-	if py.Truthy(p.Get("clear")) {
+	if jsonv.Truthy(p.Get("clear")) {
 		s.clearLocked()
 	}
 	for _, field := range []struct {
@@ -246,14 +247,14 @@ func (s *Sim) applyLocked(p *py.Object) error {
 		value *string
 	}{{"name", &s.name}, {"model", &s.model}} {
 		if p.Has(field.key) {
-			*field.value = py.Str(p.Get(field.key))
+			*field.value = jsonv.Str(p.Get(field.key))
 		}
 	}
 	if p.Has("volume") {
 		s.level = float64(max(0, min(100, update.volume))) / 100
 	}
 	if p.Has("muted") {
-		s.muted = py.Truthy(p.Get("muted"))
+		s.muted = jsonv.Truthy(p.Get("muted"))
 	}
 	if p.Has("app") {
 		if update.appID != "" {
@@ -287,11 +288,11 @@ func (s *Sim) applyLocked(p *py.Object) error {
 		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"no_cec", &s.noCEC}, {"stuck_standby", &s.stuckStandby}, {"ignore_media_status", &s.ignoreMediaStatus},
 	} {
 		if p.Has(field.key) {
-			*field.value = py.Truthy(p.Get(field.key))
+			*field.value = jsonv.Truthy(p.Get(field.key))
 		}
 	}
 	if p.Has("hold_load_reply") {
-		s.holdLoadReply = py.Truthy(p.Get("hold_load_reply"))
+		s.holdLoadReply = jsonv.Truthy(p.Get("hold_load_reply"))
 		if !s.holdLoadReply {
 			s.releaseLoadRepliesLocked()
 		}
@@ -328,14 +329,14 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	case "load":
 		// Withhold the unsolicited update; GET_STATUS still reports the
 		// actual current media.
-		s.foreignLocked(!py.Truthy(p.Get("delay_foreign_announcement")))
+		s.foreignLocked(!jsonv.Truthy(p.Get("delay_foreign_announcement")))
 	}
-	if py.Truthy(p.Get("finish")) {
+	if jsonv.Truthy(p.Get("finish")) {
 		s.media.at = s.media.duration
 		s.endLocked("FINISHED")
 		s.broadcastMediaLocked(nil)
 	}
-	if py.Truthy(p.Get("drop")) {
+	if jsonv.Truthy(p.Get("drop")) {
 		s.dropCastLocked()
 	}
 	return nil

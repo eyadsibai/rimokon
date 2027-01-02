@@ -13,8 +13,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -42,7 +43,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if strings.HasPrefix(target, "//") {
 		target = "/" + strings.TrimLeft(target, "/")
 	}
-	u, err := py.SplitURL(target)
+	u, err := weburl.SplitURL(target)
 	if err != nil {
 		panic(http.ErrAbortHandler) // A malformed URL closes the connection.
 	}
@@ -62,13 +63,13 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			data = []byte("null")
 		}
 		var err error
-		if v, lerr := py.Load(data); lerr != nil || !utf8.Valid(data) {
+		if v, lerr := jsonv.Load(data); lerr != nil || !utf8.Valid(data) {
 			err = errNotJSON
 		} else {
-			err = s.set(py.AsObject(v))
+			err = s.set(jsonv.AsObject(v))
 		}
 		if err != nil {
-			reply(w, r, 400, py.Dumps(py.NewObject().Set("error", err.Error()), true), "application/json")
+			reply(w, r, 400, jsonv.Dumps(jsonv.NewObject().Set("error", err.Error()), true), "application/json")
 			return
 		}
 		reply(w, r, 200, s.stateJSON(), "application/json")
@@ -125,7 +126,7 @@ func (s *Sim) route(method, path, query string) (int, string, string) {
 		if !get {
 			return 405, "", ""
 		}
-		if _, ok := s.find(py.Unquote(m[1])); !ok {
+		if _, ok := s.find(weburl.Unquote(m[1])); !ok {
 			return 404, "", ""
 		}
 		return 200, string(icon), "image/png"
@@ -140,7 +141,7 @@ func (s *Sim) route(method, path, query string) (int, string, string) {
 		if method != "POST" {
 			return 405, "", ""
 		}
-		return s.launch(py.Unquote(m[1]), parseQS(query)), "", ""
+		return s.launch(weburl.Unquote(m[1]), parseQS(query)), "", ""
 	}
 	if path == "/input" {
 		if method != "POST" {
@@ -154,7 +155,7 @@ func (s *Sim) route(method, path, query string) (int, string, string) {
 
 // key is a keypress, keydown or keyup, and the status it gets.
 func (s *Sim) key(action, raw string) int {
-	key := py.Unquote(raw)
+	key := weburl.Unquote(raw)
 	var char *string
 	if rest, ok := strings.CutPrefix(key, "Lit_"); ok && rest != "" {
 		char = &rest
@@ -358,7 +359,7 @@ func parseQS(query string) Params {
 		if !ok || value == "" {
 			continue
 		}
-		name, value = py.Unquote(strings.ReplaceAll(name, "+", " ")), py.Unquote(strings.ReplaceAll(value, "+", " "))
+		name, value = weburl.Unquote(strings.ReplaceAll(name, "+", " ")), weburl.Unquote(strings.ReplaceAll(value, "+", " "))
 		i := 0
 		for i < len(ps) && ps[i].Name != name {
 			i++

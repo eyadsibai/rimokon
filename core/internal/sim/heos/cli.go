@@ -12,7 +12,9 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -48,9 +50,9 @@ func (s *Sim) answer(line string) ([]byte, how) {
 	case "hangup":
 		return nil, hangUp
 	}
-	u, err := py.SplitURL(line)
+	u, err := weburl.SplitURL(line)
 	if err == nil {
-		err = py.CheckNetloc(u.Netloc)
+		err = weburl.CheckNetloc(u.Netloc)
 	}
 	if err != nil { // Close the connection on an invalid command address.
 		return nil, hangUp
@@ -65,7 +67,7 @@ func (s *Sim) answer(line string) ([]byte, how) {
 	case "chatty":
 		pre = reply("pid=1&level=5", nil, "success", "event/player_volume_changed") + reply("command under process", nil, "success", pad)
 	case "terse": // an event says no result
-		pre = py.Dumps(simkit.Dict("heos", simkit.Dict("command", "event/player_volume_changed", "message", "pid=1&level=5&mute=off")), true) + "\r\n"
+		pre = jsonv.Dumps(simkit.Dict("heos", simkit.Dict("command", "event/player_volume_changed", "message", "pid=1&level=5&mute=off")), true) + "\r\n"
 	}
 	out := s.respond(name, simkit.ParseQSL(u.Query), pad)
 	if s.mode == "nan" {
@@ -80,7 +82,7 @@ func (s *Sim) respond(name string, q map[string]string, pad string) string {
 		players := []any{}
 		for _, p := range s.players {
 			if at, _ := s.groupOf(pid(p)); s.stringPIDs || at >= 0 {
-				c := py.NewObject()
+				c := jsonv.NewObject()
 				for _, k := range p.Keys {
 					c.Set(k, p.Get(k))
 				}
@@ -101,7 +103,7 @@ func (s *Sim) respond(name string, q map[string]string, pad string) string {
 	if s.refuse != nil {
 		var parts []string
 		for _, k := range s.refuse.Keys {
-			parts = append(parts, k+"="+quote(py.Str(s.refuse.Get(k))))
+			parts = append(parts, k+"="+quote(jsonv.Str(s.refuse.Get(k))))
 		}
 		return reply(strings.Join(parts, "&"), nil, "fail", pad)
 	}
@@ -109,27 +111,27 @@ func (s *Sim) respond(name string, q map[string]string, pad string) string {
 		return s.grouped(name, q, pad)
 	}
 	id := q["pid"]
-	if !slices.ContainsFunc(s.players, func(p *py.Object) bool { return pid(p) == id }) {
+	if !slices.ContainsFunc(s.players, func(p *jsonv.Object) bool { return pid(p) == id }) {
 		return reply("eid=2&text=ID Not Valid&pid="+id, nil, "fail", pad)
 	}
-	volume, _ := strconv.Atoi(string(s.volume.Get(id).(py.Number)))
+	volume, _ := strconv.Atoi(string(s.volume.Get(id).(jsonv.Number)))
 	outOfRange := reply("eid=9&text=Parameter out of range", nil, "fail", pad)
 	switch name {
 	case "player/get_volume":
 		return reply("pid="+id+"&level="+strconv.Itoa(volume), nil, "success", pad)
 	case "player/set_volume":
 		level, ok := q["level"]
-		n, whole := py.Int(level)
+		n, whole := textfmt.Int(level)
 		if !ok || !whole || n.Sign() < 0 || n.Cmp(bigHundred) > 0 {
 			return outOfRange
 		}
-		s.volume.Set(id, py.Number(n.String()))
+		s.volume.Set(id, jsonv.Number(n.String()))
 		return reply("pid="+id+"&level="+n.String(), nil, "success", pad)
 	case "player/volume_up", "player/volume_down":
 		step := int64(5)
 		if v, ok := q["step"]; ok {
 			step = 0
-			if n, whole := py.Int(v); whole && n.IsInt64() {
+			if n, whole := textfmt.Int(v); whole && n.IsInt64() {
 				step = n.Int64()
 			}
 		}
@@ -141,7 +143,7 @@ func (s *Sim) respond(name string, q map[string]string, pad string) string {
 		} else {
 			volume += int(step)
 		}
-		s.volume.Set(id, py.Number(strconv.Itoa(min(100, max(0, volume)))))
+		s.volume.Set(id, jsonv.Number(strconv.Itoa(min(100, max(0, volume)))))
 		return reply("pid="+id+"&step="+strconv.FormatInt(step, 10), nil, "success", pad)
 	case "player/get_mute":
 		state := "off"
@@ -166,7 +168,7 @@ func reply(message string, payload any, result, command string) string {
 	if payload != nil {
 		r.Set("payload", payload)
 	}
-	return py.Dumps(r, true) + "\r\n"
+	return jsonv.Dumps(r, true) + "\r\n"
 }
 
 // quote is '&', '=' and '%' encoded in a message's values, as the spec has them (3.1).
@@ -212,11 +214,11 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		data = []byte("null")
 	}
 	err := errNotJSON
-	if v, lerr := py.Load(data); lerr == nil && utf8.Valid(data) {
-		err = s.set(py.AsObject(v))
+	if v, lerr := jsonv.Load(data); lerr == nil && utf8.Valid(data) {
+		err = s.set(jsonv.AsObject(v))
 	}
 	if err != nil {
-		jsonReply(w, 400, py.Dumps(py.NewObject().Set("error", err.Error()), true))
+		jsonReply(w, 400, jsonv.Dumps(jsonv.NewObject().Set("error", err.Error()), true))
 		return
 	}
 	jsonReply(w, 200, s.stateJSON())

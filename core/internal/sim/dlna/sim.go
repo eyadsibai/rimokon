@@ -16,8 +16,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -169,16 +170,16 @@ func (s *Sim) Set(changes map[string]any) error {
 	return nil
 }
 
-func (s *Sim) set(changes *py.Object) {
+func (s *Sim) set(changes *jsonv.Object) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if power, ok := changes.Get("power").(string); ok && (power == "on" || power == "off") {
 		s.power = power
 	}
 	if changes.Has("refuse") {
-		s.player.Refuse(py.Truthy(changes.Get("refuse")))
+		s.player.Refuse(jsonv.Truthy(changes.Get("refuse")))
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.player.Clear()
 	}
 }
@@ -315,7 +316,7 @@ func (s *Sim) ssdp() {
 		if !s.on() {
 			continue
 		}
-		text := py.DecodeIgnore(buf[:n])
+		text := textfmt.DecodeIgnore(buf[:n])
 		if !strings.HasPrefix(text, "M-SEARCH") {
 			continue
 		}
@@ -455,10 +456,10 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return // the peer did not send a complete request
 		}
-		text := py.DecodeReplace(body)
+		text := textfmt.DecodeReplace(body)
 		if path == "/_sim/set" {
-			v, err := py.Load([]byte(text))
-			o := py.AsObject(v)
+			v, err := jsonv.Load([]byte(text))
+			o := jsonv.AsObject(v)
 			if err != nil || o == nil {
 				reply(w, 400, "application/json", simkit.JSON(simkit.Dict("error", "send a JSON object")))
 				return

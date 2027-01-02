@@ -21,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Route is one path of a simulator's server. A part of Path in braces ("/apps/{name}")
@@ -101,7 +101,7 @@ func Error(w http.ResponseWriter, status int) {
 // ControlRoutes are the endpoints for tests. GET /_sim/state is the simulator's state as JSON;
 // POST /_sim/set takes a JSON object, has set apply it, and answers the new state. set's error
 // is a 400, and must have changed nothing.
-func ControlRoutes(state func() any, set func(changes *py.Object) error) Routes {
+func ControlRoutes(state func() any, set func(changes *jsonv.Object) error) Routes {
 	refuse := func(w http.ResponseWriter, why string) {
 		ReplyJSON(w, http.StatusBadRequest, Dict("error", why))
 	}
@@ -109,8 +109,8 @@ func ControlRoutes(state func() any, set func(changes *py.Object) error) Routes 
 		{"GET", "/_sim/state", func(w http.ResponseWriter, _ *http.Request, _ string) { ReplyJSON(w, 200, state()) }},
 		{"POST", "/_sim/set", func(w http.ResponseWriter, r *http.Request, _ string) {
 			body, _ := io.ReadAll(r.Body)
-			v, err := py.Load(body)
-			changes := py.AsObject(v)
+			v, err := jsonv.Load(body)
+			changes := jsonv.AsObject(v)
 			if err != nil || changes == nil {
 				refuse(w, "send a JSON object")
 				return
@@ -146,7 +146,7 @@ func SetText(name string, v any, to *string) error {
 
 // SetInt is SetBool for a whole number.
 func SetInt(name string, v any, to *int) error {
-	number, _ := v.(py.Number)
+	number, _ := v.(jsonv.Number)
 	n, err := strconv.Atoi(string(number))
 	if err != nil {
 		return errors.New(name + " is a whole number")

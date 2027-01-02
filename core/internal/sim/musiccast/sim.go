@@ -36,7 +36,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -92,9 +92,9 @@ type Sim struct {
 	close    sync.Once
 
 	mu         sync.Mutex
-	zones      *py.Object // name: *py.Object, its keys as given
+	zones      *jsonv.Object // name: *jsonv.Object, its keys as given
 	mode       string
-	code       py.Number
+	code       jsonv.Number
 	noRange    bool
 	requests   []Request
 	redirected int
@@ -146,8 +146,8 @@ func (s *Sim) Close() error {
 	return nil
 }
 
-func defaultZone(min, max, step, volume int) *py.Object {
-	n := func(i int) py.Number { return py.Number(fmt.Sprint(i)) }
+func defaultZone(min, max, step, volume int) *jsonv.Object {
+	n := func(i int) jsonv.Number { return jsonv.Number(fmt.Sprint(i)) }
 	return simkit.Dict("min", n(min), "max", n(max), "step", n(step), "volume", n(volume), "mute", false)
 }
 
@@ -176,7 +176,7 @@ func (s *Sim) State() State {
 	return st
 }
 
-func (s *Sim) zone(name string) *py.Object { return s.zones.Get(name).(*py.Object) }
+func (s *Sim) zone(name string) *jsonv.Object { return s.zones.Get(name).(*jsonv.Object) }
 
 // toInt is a whole number's value, held to an int's range.
 func toInt(v any) int {
@@ -198,7 +198,7 @@ func (s *Sim) stateJSON() string {
 	for _, r := range s.requests {
 		requests = append(requests, simkit.Dict("path", r.Path, "agent", r.Agent))
 	}
-	return py.Dumps(simkit.Dict("host", s.host, "zones", s.zones, "mode", s.mode, "code", s.code, "no_range", s.noRange,
+	return jsonv.Dumps(simkit.Dict("host", s.host, "zones", s.zones, "mode", s.mode, "code", s.code, "no_range", s.noRange,
 		"requests", requests, "redirected", s.redirected), true)
 }
 
@@ -224,26 +224,26 @@ func (s *Sim) Set(changes map[string]any) error {
 }
 
 // set applies changes in order. The caller holds s.mu.
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errNotJSON
 	}
-	if py.Truthy(changes.Get("reset")) { // first: the other changes apply to a speaker as it starts
+	if jsonv.Truthy(changes.Get("reset")) { // first: the other changes apply to a speaker as it starts
 		s.reset()
 	}
-	zones := py.NewObject()
+	zones := jsonv.NewObject()
 	if changes.Has("zones") {
-		zones = py.AsObject(changes.Get("zones"))
+		zones = jsonv.AsObject(changes.Get("zones"))
 		ok := zones != nil
 		for _, name := range keys(zones) {
-			ok = ok && py.AsObject(zones.Get(name)) != nil
+			ok = ok && jsonv.AsObject(zones.Get(name)) != nil
 		}
 		if !ok {
 			return errors.New(`zones: {"<zone>": {"min", "max", "step", "volume", "mute"}}`)
 		}
 	}
 	for _, name := range zones.Keys {
-		z := py.AsObject(zones.Get(name))
+		z := jsonv.AsObject(zones.Get(name))
 		ok := true
 		for _, k := range []string{"min", "max", "step", "volume"} {
 			_, whole := wholeNumber(z.Get(k))
@@ -270,14 +270,14 @@ func (s *Sim) set(changes *py.Object) error {
 		if !ok {
 			return errors.New("code: a whole number")
 		}
-		code = py.Number(n.String())
+		code = jsonv.Number(n.String())
 	}
 	for _, name := range zones.Keys {
 		merged := defaultZone(0, 161, 1, 80)
 		if s.zones.Has(name) {
 			merged = s.zone(name)
 		}
-		z := py.AsObject(zones.Get(name))
+		z := jsonv.AsObject(zones.Get(name))
 		for _, k := range z.Keys {
 			merged.Set(k, z.Get(k))
 		}
@@ -285,15 +285,15 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	s.mode, s.code = mode, code
 	if changes.Has("no_range") {
-		s.noRange = py.Truthy(changes.Get("no_range"))
+		s.noRange = jsonv.Truthy(changes.Get("no_range"))
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.requests, s.redirected = []Request{}, 0
 	}
 	return nil
 }
 
-func keys(o *py.Object) []string {
+func keys(o *jsonv.Object) []string {
 	if o == nil {
 		return nil
 	}
@@ -302,7 +302,7 @@ func keys(o *py.Object) []string {
 
 // wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}

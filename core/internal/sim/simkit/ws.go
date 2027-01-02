@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wsserver"
 )
 
@@ -59,7 +59,7 @@ func badHandshake(r *http.Request, key string) string {
 		if r.Header.Values("Sec-WebSocket-Key") == nil {
 			return "Handshake error: None"
 		}
-		return "Handshake error: " + py.Repr(key)
+		return "Handshake error: " + textfmt.Repr(key)
 	}
 	return ""
 }

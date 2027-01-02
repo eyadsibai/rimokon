@@ -53,7 +53,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -240,7 +240,7 @@ type player struct {
 	// spellings, the fixture uses a distinct wire address for the literal.
 	literalAlias string
 	said         map[string]int // long replies, by the line each was first written on
-	last         *py.Object     // the state, when it was last asked
+	last         *jsonv.Object  // the state, when it was last asked
 
 	mu     sync.Mutex
 	random map[string][]string // all of each of TV.Random there has been
@@ -595,19 +595,19 @@ func (p *player) request(s Step) {
 // state prints the changes since the last reply. It prints the full state on the
 // first reply and whenever the JSON layout or key order changes.
 func (p *player) state(body string) {
-	if v, err := py.Load([]byte(body)); err == nil && py.AsObject(v) != nil {
-		p.clocks(py.AsObject(v))
+	if v, err := jsonv.Load([]byte(body)); err == nil && jsonv.AsObject(v) != nil {
+		p.clocks(jsonv.AsObject(v))
 	}
 	body = p.name(body)
-	v, _ := py.Load([]byte(body))
-	now := py.AsObject(v)
-	if now == nil || py.Dumps(now, true) != body || p.last == nil || !slices.Equal(p.last.Keys, now.Keys) {
+	v, _ := jsonv.Load([]byte(body))
+	now := jsonv.AsObject(v)
+	if now == nil || jsonv.Dumps(now, true) != body || p.last == nil || !slices.Equal(p.last.Keys, now.Keys) {
 		p.last = now
 		p.sayNamed(body)
 		return
 	}
 	for _, k := range now.Keys {
-		if v := py.Dumps(now.Get(k), true); v != py.Dumps(p.last.Get(k), true) {
+		if v := jsonv.Dumps(now.Get(k), true); v != jsonv.Dumps(p.last.Get(k), true) {
 			p.sayNamed("now " + k + ": " + v)
 		}
 	}
@@ -730,13 +730,13 @@ func (p *player) again(s Step) {
 }
 
 // clocks fails when a time in the state is before the one before it.
-func (p *player) clocks(state *py.Object) {
+func (p *player) clocks(state *jsonv.Object) {
 	p.t.Helper()
 	var times func(v any, at string)
 	last := map[string]float64{}
 	times = func(v any, at string) {
 		switch v := v.(type) {
-		case py.Number:
+		case jsonv.Number:
 			if v.Float() < last[at] {
 				p.t.Errorf("%s: %v comes after %v", at, v, last[at])
 			}
@@ -747,12 +747,12 @@ func (p *player) clocks(state *py.Object) {
 			}
 		}
 	}
-	dlna := py.AsObject(state.Get("dlna"))
+	dlna := jsonv.AsObject(state.Get("dlna"))
 	times(state.Get("key_times"), "key_times")
 	times(dlna.Get("action_times"), "action_times")
 	fetches, _ := dlna.Get("fetches").([]any)
 	for _, f := range fetches {
-		times(py.AsObject(f).Get("at"), "fetches")
+		times(jsonv.AsObject(f).Get("at"), "fetches")
 	}
 }
 
