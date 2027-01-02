@@ -272,7 +272,9 @@ quiet_hours=[{from=%q,to=%q,max=25}]
 	slow.Wait()
 }
 
-func TestVolumePolicyStartupHoldsOnlyLinkedOutput(t *testing.T) {
+// An app may take long to open. The speaker that its startup volume is for is free again before anybody else is refused, and the
+// TV's own volume isn't held at all.
+func TestVolumePolicyStartupHoldsNoOutputForLong(t *testing.T) {
 	h := newHome(t)
 	h.configured("arc", h.speakerLines(), speakerCaps, `
 [volume_limits.tv.living]
@@ -284,10 +286,13 @@ app_startup={netflix=20}
 	if p.Ended() {
 		t.Fatalf("app ended early: %+v", p.Wait())
 	}
-	h.Beam("-s", "arc", "vol", "25").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.Beam("-s", "arc", "vol", "25").Want(0, "", "")
 	h.Beam("tv", "vol", "15").Want(0, "", "")
-	if h.sonosVolume() != 20 || tvState(h).Volume != 15 {
-		t.Fatalf("startup lock affected wrong output: %d / %d", h.sonosVolume(), tvState(h).Volume)
+	if h.sonosVolume() != 25 || tvState(h).Volume != 15 {
+		t.Fatalf("the volumes are %d / %d", h.sonosVolume(), tvState(h).Volume)
+	}
+	if p.Ended() {
+		t.Error("the app had opened before that")
 	}
 	p.Signal(syscall.SIGTERM)
 	p.Wait()
