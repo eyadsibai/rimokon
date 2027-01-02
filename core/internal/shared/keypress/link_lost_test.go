@@ -4,6 +4,7 @@ package keypress
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"io"
 	"net"
@@ -75,7 +76,9 @@ func TestArrived(t *testing.T) {
 	if err := l.key(p, "DOWN"); err != nil {
 		t.Fatal(err)
 	}
-	if err := l.link.Arrived(t.Context()); !errors.Is(err, ErrLost) {
+	ctx, cancel := context.WithTimeout(t.Context(), Wait+5*time.Second) // (as in end)
+	defer cancel()
+	if err := l.link.Arrived(ctx); !errors.Is(err, ErrLost) {
 		t.Errorf("a key that never did: %v", err)
 	}
 }
@@ -134,12 +137,13 @@ func (l line) nothing(long time.Duration) {
 	}
 }
 
-func (l line) end() {
+// end is the connection's, by its limit: a Mac ends one without a limit too, after 18 s.
+func (l line) end(limit time.Duration) {
 	l.t.Helper()
 	select {
 	case <-l.ended:
-	case <-time.After(30 * time.Second):
-		l.t.Fatal("the connection didn't end")
+	case <-time.After(limit + 5*time.Second):
+		l.t.Fatalf("the connection didn't end, with a limit of %v", limit)
 	}
 }
 
@@ -154,7 +158,7 @@ func TestLink(t *testing.T) {
 		if err := l.key(p, "up"); err != nil {
 			t.Fatal(err)
 		}
-		l.end()
+		l.end(Wait)
 		l.network(true)
 		l.nothing(3 * time.Second)
 		if l.link.TextLost() {
@@ -201,7 +205,7 @@ func TestLink(t *testing.T) {
 		l.network(false)
 		l.text(p, "a")
 		began := time.Now()
-		l.end()
+		l.end(TextWait)
 		if took := time.Since(began); took < TextWait || !l.link.TextLost() {
 			t.Errorf("ended after %v, text lost: %v", took, l.link.TextLost())
 		}
@@ -275,7 +279,7 @@ func TestLink(t *testing.T) {
 			t.Fatal(err)
 		}
 		began := time.Now()
-		l.end()
+		l.end(SoundWait)
 		if took, err := time.Since(began), l.link.Arrived(t.Context()); took < SoundWait || !errors.Is(err, ErrLost) {
 			t.Errorf("ended after %v, and it arrived: %v", took, err)
 		}

@@ -74,6 +74,9 @@ func pair(t *testing.T, ctx context.Context, overTLS bool) (c net.Conn, lines <-
 	return c, ch, peer
 }
 
+// soon is how long a connection with a limit of a second has to end. A Mac ends one without a limit after 18 s.
+const soon = 8 * time.Second
+
 // What the network held back when the connection ended never arrives, though the network is back.
 func TestAnsweredWithin(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
@@ -88,7 +91,7 @@ func TestAnsweredWithin(t *testing.T) {
 			}
 			heard := deaf(t, peer)
 			c.Write([]byte("key\n"))
-			c.SetReadDeadline(time.Now().Add(20 * time.Second))
+			c.SetReadDeadline(time.Now().Add(soon))
 			if _, err := c.Read(make([]byte, 1)); !errors.Is(err, syscall.ETIMEDOUT) {
 				t.Fatalf("the connection: %v", err)
 			}
@@ -147,7 +150,7 @@ func TestLimited(t *testing.T) {
 			c, _, peer := pair(t, Limited(t.Context(), time.Second), overTLS)
 			deaf(t, peer)
 			c.Write([]byte("key\n"))
-			c.SetReadDeadline(time.Now().Add(20 * time.Second))
+			c.SetReadDeadline(time.Now().Add(soon))
 			if _, err := c.Read(make([]byte, 1)); !errors.Is(err, syscall.ETIMEDOUT) {
 				t.Errorf("the connection: %v", err)
 			}
