@@ -69,8 +69,9 @@ func TestTheMacAppHasRimokonSound(t *testing.T) {
 	app, inside, _ := strings.Cut(macsound.App, "/")
 	at := 0 // what's inside an app is signed before it
 	for _, text := range []string{"app=build/" + app + "\n", `sound="$app/` + inside + `"`, `cp "$bin/RimokonSound" "$sound/Contents/MacOS/RimokonSound"`,
-		`cat > "$sound/Contents/Info.plist"`, "<key>CFBundleExecutable</key><string>RimokonSound</string>", "<key>LSMinimumSystemVersion</key><string>14.2</string>",
-		"<key>LSUIElement</key><true/>", "<key>NSAudioCaptureUsageDescription</key><string>", `codesign --force --sign - "$sound"`, `codesign --force --sign - "$app"`} {
+		`cat > "$sound/Contents/Info.plist"`, "<key>CFBundleExecutable</key><string>RimokonSound</string>", "<key>LSMinimumSystemVersion</key><string>13.0</string>",
+		"<key>LSUIElement</key><true/>", "<key>NSAudioCaptureUsageDescription</key><string>", `codesign --force --sign - --entitlements Sound.entitlements "$sound"`,
+		`codesign --force --sign - "$app"`} {
 		n := strings.Index(build[at:], text)
 		if n < 0 {
 			t.Fatalf("build-app.sh lacks %s, or has it too early", text)

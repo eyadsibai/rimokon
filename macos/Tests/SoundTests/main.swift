@@ -1,7 +1,7 @@
-// Rimokon Sound (Sources/Sound) without the one part that macOS asks the person about, its Tap. Built and run by
-// macos/test-shell.sh. Started with a socket's path, as the app is, it's that app with a tone for a source:
-// that's how a Go test has the real rimokon and macOS's own `open` start it (core/internal/contract/caster/
-// mac_sound_darwin_test.go).
+// Rimokon Sound (Sources/Sound) without the two parts that macOS asks the person about, its Tap and its Microphone.
+// Built and run by macos/test-shell.sh. Started with a socket's path, as the app is, it's that app with a tone for a
+// source, or with what somebody says: that's how Go tests have the real rimokon and macOS's own `open` start it
+// (core/internal/contract/rimokonsound_darwin.go).
 import Foundation
 #if canImport(AVFAudio)
 import AVFAudio
@@ -38,6 +38,19 @@ final class Tone: Source {
     func stop() { clock.cancel() }
 }
 
+/// Says all that lies in the app for it, a little at a time as a microphone gives it, and then nothing.
+final class Words: Source {
+    func start(heard: @escaping (Data) -> Void, failed: @escaping (String) -> Void) {
+        guard let file = Bundle.main.url(forResource: "said", withExtension: "pcm"), let said = try? Data(contentsOf: file) else {
+            return failed("there's nothing to say")
+        }
+        for start in stride(from: 0, to: said.count, by: 320) { heard(said[start..<min(start + 320, said.count)]) }
+    }
+
+    func stop() {}
+}
+
+if CommandLine.arguments.count == 3 { exit(serve(CommandLine.arguments, Words())) }
 if CommandLine.arguments.count == 2 { exit(serve(CommandLine.arguments, Tone())) }
 
 // A test that waits for something that never comes ends here, and not after an hour
@@ -50,7 +63,7 @@ func check<T: Equatable>(_ got: T, _ want: T, _ what: String) {
     failures += 1
 }
 
-// What's sent: core/internal/caster/mac_sound.go reads it
+// What's sent: core/internal/shared/macsound reads it
 check([UInt8](part("s", Data([7, 8, 9]))), [0x73, 0, 0, 0, 3, 7, 8, 9], "a part")
 check([UInt8](part("e", Data("no".utf8))), [0x65, 0, 0, 0, 2, 0x6e, 0x6f], "why there's none")
 check(part("s", Data(count: 70_000)).prefix(5), Data([0x73, 0, 1, 0x11, 0x70]), "a long one")
@@ -79,7 +92,7 @@ check(ear.isDeaf(at: 140), false, "a sound")
 ear.hears(Data(count: 400), at: 143)
 check(ear.isDeaf(at: 144), true, "silence is none")
 
-/// Rimokon's end: it listens, as core/internal/caster/mac_sound.go does.
+/// Rimokon's end: it listens, as core/internal/shared/macsound does.
 final class Rimokon {
     let path = NSTemporaryDirectory() + "s\(UInt32.random(in: 0...UInt32.max))"
     private let door: Int32
@@ -108,6 +121,9 @@ final class Rimokon {
         return got
     }
 
+    /// Wants no more, and still reads the rest: that's how a talk ends (core/internal/shared/microphone).
+    func isDone() { shutdown(fd, SHUT_WR) }
+
     func hangUp() {
         close(fd)
         close(door)
@@ -116,14 +132,14 @@ final class Rimokon {
 }
 
 /// Runs serve beside what the closure does to it, and gives its exit code.
-func serving(_ source: Source, _ meanwhile: @escaping (Rimokon) -> Void) -> Int32 {
+func serving(_ source: Source, as arguments: [String] = [], longestTalk: Int = 35, _ meanwhile: @escaping (Rimokon) -> Void) -> Int32 {
     let rimokon = Rimokon(), done = DispatchSemaphore(value: 0)
     Thread.detachNewThread {
         rimokon.connected()
         meanwhile(rimokon)
         done.signal()
     }
-    let code = serve(["Rimokon Sound", rimokon.path], source)
+    let code = serve(["Rimokon Sound"] + arguments + [rimokon.path], source, longestTalk: longestTalk)
     done.wait()
     return code
 }
@@ -133,6 +149,7 @@ check(serve(["Rimokon Sound"], unused), 2, "without a socket")
 check(serve(["Rimokon Sound", "a", "b"], unused), 2, "with more than that")
 check(serve(["Rimokon Sound", "/nowhere/s"], unused), 1, "nobody listens there")
 check(serve(["Rimokon Sound", "/" + String(repeating: "s", count: 300)], unused), 1, "a path that no socket can have")
+check(serve(["Rimokon Sound", "--microphone", "/nowhere/s"], unused), 1, "nobody waits for what's said")
 check(unused.starts, 0, "and nothing was listened to")
 
 let made = Made([bytes(1), bytes(2)], why: "it broke")
@@ -153,39 +170,72 @@ let after = serving(long) { rimokon in
 }
 check([after, Int32(long.stops)], [0, 1], "it ends in the middle of a part")
 
+// Of what somebody says nothing goes, and the last word still comes when they're done
+let said = Made((0..<4).map { _ in second })
+let talked = serving(said, as: ["--microphone"]) { rimokon in
+    rimokon.isDone()
+    check(rimokon.read(.max).count, 4 * (5 + second.count), "every word of a talk, and then the end")
+    rimokon.hangUp()
+}
+check([talked, Int32(said.starts), Int32(said.stops)], [0, 1, 1], "the microphone is off then")
+// A Rimokon that was stopped, with Ctrl-Z say, doesn't say that they're done
+let forgotten = Made()
+let ended = serving(forgotten, as: ["--microphone"], longestTalk: 1) { rimokon in
+    check(rimokon.read(1).count, 0, "a talk ends by itself after a while")
+    rimokon.hangUp()
+}
+check([ended, Int32(forgotten.starts), Int32(forgotten.stops)], [0, 1, 1], "and the microphone is off")
+
 #if canImport(AVFAudio)
-/// Has the converter make this of two channels that differ, 480 samples at a time, as Core Audio gives them.
-func converted(_ rate: Double, interleaved: Bool, _ left: [Float], _ right: [Float]) -> [Int16] {
-    let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: rate, channels: 2, interleaved: interleaved)!
-    let converter = Converter(from: format)!
+/// Has the converter make this of channels that differ, 480 samples at a time, as Core Audio gives them.
+func converted(_ rate: Double, interleaved: Bool, _ channels: [[Float]], to wanted: AVAudioFormat = Converter.wanted) -> [Int16] {
+    var flags: AudioFormatFlags = kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked
+    if !interleaved { flags |= kAudioFormatFlagIsNonInterleaved }
+    let size = UInt32(interleaved ? 4 * channels.count : 4)
+    let format = Converter.format(AudioStreamBasicDescription(
+        mSampleRate: rate, mFormatID: kAudioFormatLinearPCM, mFormatFlags: flags, mBytesPerPacket: size, mFramesPerPacket: 1,
+        mBytesPerFrame: size, mChannelsPerFrame: UInt32(channels.count), mBitsPerChannel: 32, mReserved: 0))!
+    let converter = Converter(from: format, to: wanted)!
     var made = Data()
-    for start in stride(from: 0, to: left.count, by: 480) {
+    for start in stride(from: 0, to: channels[0].count, by: 480) {
         let sound = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 480)!
-        sound.frameLength = AVAudioFrameCount(min(480, left.count - start))
-        for i in 0..<Int(sound.frameLength) {
-            sound.floatChannelData![0][i * sound.stride] = left[start + i]
-            sound.floatChannelData![1][i * sound.stride] = right[start + i]
+        sound.frameLength = AVAudioFrameCount(min(480, channels[0].count - start))
+        for (channel, samples) in channels.enumerated() {
+            for i in 0..<Int(sound.frameLength) { sound.floatChannelData![channel][i * sound.stride] = samples[start + i] }
         }
         made += converter.convert(sound.audioBufferList) ?? Data()
     }
     return made.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }
 }
 
+/// A second of 440 Hz, half as loud as it can be, and how many waves there are in such a one.
+func tone(_ rate: Double) -> [Float] { (0..<Int(rate)).map { Float(sin(2 * .pi * 440 * Double($0) / rate)) / 2 } }
+func waves(_ samples: [Int]) -> Int { zip(samples, samples.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count }
+
 let steps: [Float] = (0..<960).map { Float($0 % 5) / 8 }, silence = [Float](repeating: 0, count: 960)
 for interleaved in [true, false] {
-    let same = converted(48_000, interleaved: interleaved, steps, silence), how = interleaved ? "interleaved" : "apart"
+    let same = converted(48_000, interleaved: interleaved, [steps, silence]), how = interleaved ? "interleaved" : "apart"
     check(same.count, 1920, "48 kHz, \(how): as many samples")
     check(stride(from: 0, to: same.count, by: 2).allSatisfy { abs(Float(same[$0]) - steps[$0 / 2] * 32_768) <= 2 }, true, "48 kHz, \(how): the left ones")
     check(stride(from: 1, to: same.count, by: 2).allSatisfy { same[$0] == 0 }, true, "48 kHz, \(how): the right ones")
 }
 for rate in [44_100.0, 96_000] {
-    let wave = (0..<Int(rate)).map { Float(sin(2 * .pi * 440 * Double($0) / rate)) / 2 }
-    let second = converted(rate, interleaved: true, wave, [Float](repeating: 0, count: wave.count))
+    let wave = tone(rate)
+    let second = converted(rate, interleaved: true, [wave, [Float](repeating: 0, count: wave.count)])
     check(abs(second.count / 2 - 48_000) < 600, true, "\(rate) Hz: a second stays one, \(second.count / 2) samples")
     let left = stride(from: 0, to: second.count, by: 2).map { Int(second[$0]) }
     check(abs((left.max() ?? 0) - 16_384) < 400, true, "\(rate) Hz: as loud")
-    let waves = zip(left, left.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
-    check(abs(waves - 440) <= 6, true, "\(rate) Hz: as high, \(waves) Hz")
+    check(abs(waves(left) - 440) <= 6, true, "\(rate) Hz: as high, \(waves(left)) Hz")
+}
+// A TV that listens gets one channel, whatever the microphone has
+for rate in [16_000.0, 44_100, 48_000, 96_000] {
+    let wave = tone(rate), none = [Float](repeating: 0, count: wave.count)
+    for (channels, which) in [([wave], "one channel"), ([none, wave], "the second of two"), ([wave, none, none, none], "the first of four")] {
+        let voice = converted(rate, interleaved: true, channels, to: Converter.voice).map { Int($0) }, what = "\(rate) Hz, \(which)"
+        check(abs(voice.count - 8000) < 200, true, "\(what): a second stays one, \(voice.count) samples")
+        check((7_000...17_000).contains(voice.max() ?? 0), true, "\(what): loud enough, \(voice.max() ?? 0)")
+        check(abs(waves(voice) - 440) <= 6, true, "\(what): as high, \(waves(voice)) Hz")
+    }
 }
 #endif
 
