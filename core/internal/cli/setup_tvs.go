@@ -164,16 +164,16 @@ func (b *beam) setUpTV(ctx context.Context, d discover.Device, as string, taken 
 	if err != nil {
 		return "", err
 	}
-	var replacementMAC string
+	var replaces bool
 	isNew := name == ""
 	if isNew {
-		if name, replacementMAC, err = b.askName(ctx, d, taken); err != nil {
+		if name, replaces, err = b.askName(ctx, d, taken); err != nil {
 			return "", err
 		}
 	}
 	err = b.orPutBack(ctx, name, d.IP, isNew, func() error {
-		if replacementMAC != "" {
-			return config.SetTVFields(d.Kind, name, "", config.Field{Key: "mac", Value: replacementMAC})
+		if replaces { // the MAC address seen before the question, or none: the one before it isn't this TV's
+			return config.SetTVFields(d.Kind, name, "", config.Field{Key: "mac", Value: d.MAC})
 		}
 		if isNew && device.About(d.Kind).ConfirmEndpoint {
 			return device.TVSetup().AddTV(name, d.Kind, d.IP, true)
@@ -182,7 +182,7 @@ func (b *beam) setUpTV(ctx context.Context, d discover.Device, as string, taken 
 	}, func() error {
 		b.current(name)
 		fmt.Fprintf(b.stderr, "setting up %s (%s) as %s\n", d.Name, d.IP, name)
-		if replacementMAC != "" {
+		if replaces {
 			// Pair afresh. The previous TV's key must not go to its replacement.
 			c := b.openTV(name)
 			if c == nil {

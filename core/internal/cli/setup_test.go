@@ -457,6 +457,31 @@ func TestSameTV(t *testing.T) {
 	}
 }
 
+// The key of a TV goes to no other one at its address, also when nothing says the MAC address of that one.
+func TestTVThatReplacesAnother(t *testing.T) {
+	for _, c := range []struct {
+		line, kind, host, mac string
+		want                  bool
+	}{
+		{"lg 192.0.2.40 mac=02:00:00:00:00:0a", "lg", "192.0.2.40", "02:00:00:00:00:09", true},
+		{"lg 192.0.2.40 mac=02:00:00:00:00:0a", "lg", "192.0.2.40", "", true},
+		{"lg 192.0.2.40", "lg", "192.0.2.40", "", true},
+		{"samsung 192.0.2.40 mac=02:00:00:00:00:0a", "samsung", "192.0.2.40", "", true},
+		{"lg 192.0.2.40 mac=02:00:00:00:00:09", "lg", "192.0.2.40", "02:00:00:00:00:09", false}, // it's the one saved
+		{"lg 192.0.2.41", "lg", "192.0.2.40", "", false},                                        // the question is whether it's the same one
+		{"samsung 192.0.2.40", "lg", "192.0.2.40", "", false},                                   // whose key is another file
+		{"androidtv 192.0.2.40", "androidtv", "192.0.2.40", "", false},                          // known by its certificate
+	} {
+		_, all := config.TVs(config.ParseSettings("BEAM_TV_den='" + c.line + "'\n"))
+		if _, got := compareTV(all["den"], discover.Device{Kind: c.kind, IP: c.host, MAC: c.mac}); got != c.want {
+			t.Errorf("%s, and %s at %s with %q: %v", c.line, c.kind, c.host, c.mac, got)
+		}
+	}
+	if same, replaces := compareTV(nil, discover.Device{Kind: "lg", IP: "192.0.2.40"}); same || replaces {
+		t.Error("a name that no TV has")
+	}
+}
+
 func TestNameTaken(t *testing.T) {
 	for _, c := range []struct{ line, kind, host, want string }{
 		{"lg 192.0.2.7", "lg", "192.0.2.7", "you already have a TV named den (lg at 192.0.2.7). Replace it with this one?"},

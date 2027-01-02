@@ -3,6 +3,7 @@
 package samsung
 
 import (
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -235,5 +236,24 @@ func TestToken901OfATVThatWasReplaced(t *testing.T) {
 			h.wantShown("the one that replaced it", "34567890")
 			h.wantTokens(map[string]string{"living.samsung-token": "34567890"})
 		})
+	}
+}
+
+// So is one behind a router, where this computer sees no MAC address: the TV itself says another one than the one saved.
+func TestToken901OfAReplacedTVBehindARouter(t *testing.T) {
+	h := newUnpaired(t)
+	h.Stub("ip", "")
+	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + h.host + "'\nmac = '" + cable + "'\n")
+	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
+	h.File(token("living"), "10203040", 0o600) // the first TV's
+	h.sim.Set(to{"next_token": "34567890"})
+	h.OnATerminal([]contract.Answer{{After: "[samsung] ", Type: "living"}, {After: "Replace it with this one? [y/N] ", Type: "y"}}, "setup", h.host).
+		WantMatch(0, "(?s).*paired\\.\n.*", "")
+	h.wantShown("in setup")
+	h.Beam("key", "up").Want(0, "", "")
+	h.wantShown("the one that replaced it", "34567890")
+	h.wantTokens(map[string]string{"living.samsung-token": "34567890"})
+	if got := h.read(config); strings.Contains(got, cable) || !strings.Contains(got, mac) {
+		t.Errorf("the config is %q", got)
 	}
 }
