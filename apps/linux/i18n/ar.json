@@ -246,6 +246,7 @@
   "service.action.scene": "مشهد: %1",
   "service.action.move": "النقل إلى %1",
   "service.moving": "يستمر %1 إلى أن يبدأ العرض هناك",
+  "service.moved": "يُعرض الآن على %1",
   "service.action.tvOff": "جارٍ إطفاء التلفاز",
   "service.action.tvOn": "جارٍ تشغيل التلفاز",
   "service.action.youtube": "تشغيل المقطع على التلفاز",
