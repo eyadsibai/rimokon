@@ -116,6 +116,8 @@ Item {
   // Where this computer's sound goes by Bluetooth: a TV, or a speaker by its own name. It's only ever stopped
   function bluetoothOf(state) { return state.bluetooth ? tvLabel(state.tv) || String(state.bluetooth.name || "") : "" }
   readonly property string castBluetooth: bluetoothOf(cs)
+  // Whether the cast is on the TV controlled here: on a speaker it's on none
+  readonly property bool castHere: casting && castElsewhere === "" && !(cs.bluetooth && !cs.tv)
   readonly property bool hasNext: cs.index + 1 < queueLength
 
   readonly property int refreshIntervalSec: {

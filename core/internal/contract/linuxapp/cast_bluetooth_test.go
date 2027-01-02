@@ -72,3 +72,23 @@ func TestSoundOverBluetoothIsOnlyStopped(t *testing.T) {
 	}
 	s.quit()
 }
+
+// What YouTube plays on the TV keeps its bar while this computer's sound goes to a speaker: that's on no TV.
+func TestSoundOnASpeakerLeavesTheTVsOwnBar(t *testing.T) {
+	s := strip(t)
+	s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"playing","position":61,"duration":300}}`)
+	s.remote("YouTube's video", func(l looked) bool { return slices.Contains(l.Bars, 300) })
+	plays := func(on string) {
+		s.says("cast", `{"state":"playing",`+on+`"title":"This computer's sound","live":true,"queue":[{"title":"This computer's sound"}],"index":0,`+
+			`"position":0,"duration":0,"bluetooth":{"name":"JBL Go 3","step":"playing","volume":40}}`)
+	}
+	plays("")
+	s.remote("both", func(l looked) bool {
+		return l.text("Playing on JBL Go 3 over Bluetooth · live") && slices.Contains(l.Bars, 300)
+	})
+	plays(`"tv":"living_room",`)
+	s.remote("the sound alone, on the TV", func(l looked) bool {
+		return l.text("Playing on living room over Bluetooth · live") && !slices.Contains(l.Bars, 300)
+	})
+	s.quit()
+}
