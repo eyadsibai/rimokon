@@ -376,7 +376,7 @@ complete -c __rimokon_cec -n __fish_use_subcommand -a pipe -d 'Drive one connect
 complete -c __rimokon_cec -n __fish_use_subcommand -a find -d 'List the CEC adapters on this computer'
 complete -c __rimokon_cec -n __fish_use_subcommand -a host -d 'The TV\'s adapter'
 complete -c __rimokon_roku -n __fish_use_subcommand -a 'find status host on off vol mute unmute play pause ff rew input apps app youtube key type remote pipe'
-set -g __rimokon_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop vol speakers resync status quit
+set -g __rimokon_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop resync vol speakers status quit
 set -g __rimokon_tv_dlna_cmds status host vol volume mute unmute cast
 set -g __rimokon_tv_chromecast_cmds status host on vol volume mute unmute play pause stop youtube cast
 # <<< commands
