@@ -25,7 +25,7 @@ func TestPage_TheSimpleLayoutIsReadable(t *testing.T) {
 	colours := map[string]string{}
 	schemes := 0
 	for _, line := range strings.Split(css, "\n") {
-		if !strings.Contains(line, "#simple{--bg:") {
+		if !strings.Contains(line, ":root{--simple-bg:") {
 			continue
 		}
 		// Day comes first, then night, then the two with more contrast: each changes what it names
@@ -44,12 +44,12 @@ func TestPage_TheSimpleLayoutIsReadable(t *testing.T) {
 			}
 		}
 		schemes++
-		for _, on := range [][2]string{{"ink", "bg"}, {"ink", "key"}, {"on-strong", "strong"}, {"on-power", "power"}} {
+		for _, on := range [][2]string{{"simple-ink", "simple-bg"}, {"simple-ink", "key"}, {"on-strong", "strong"}, {"on-power", "power"}} {
 			if r := contrast(t, colours[on[0]], colours[on[1]]); r < 7 {
 				t.Errorf("--%s on --%s is %.1f:1 in %s", on[0], on[1], r, line)
 			}
 		}
-		if r := contrast(t, colours["edge"], colours["bg"]); r < 3 {
+		if r := contrast(t, colours["edge"], colours["simple-bg"]); r < 3 {
 			t.Errorf("a key's edge is %.1f:1 in %s", r, line)
 		}
 	}

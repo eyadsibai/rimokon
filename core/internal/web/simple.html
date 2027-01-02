@@ -1,22 +1,18 @@
 <style>
 /* ---- the simple layout (#759): few keys, words of 24px or more, keys of 72px or more, and 7:1 between
    a word and what's behind it, by day and by night */
-#simple{--bg:#f3faf5;--ink:#2a0a29;--key:#fff;--edge:#2a0a29;--strong:#2a0a29;--on-strong:#fff;--power:#ff9a7f;--on-power:#2a0a29}
-@media (prefers-color-scheme:dark){#simple{--bg:#160415;--ink:#fff;--key:#3a1238;--edge:#bcdccb;--strong:#bcdccb;--on-strong:#2a0a29}}
-@media (prefers-contrast:more){#simple{--bg:#fff;--ink:#000;--edge:#000;--strong:#000;--on-power:#000}}
-@media (prefers-contrast:more) and (prefers-color-scheme:dark){#simple{--bg:#000;--ink:#fff;--key:#000;--edge:#fff;--strong:#fff;--on-strong:#000}}
+:root{--simple-bg:#f3faf5;--simple-ink:#2a0a29} #simple{--key:#fff;--edge:#2a0a29;--strong:#2a0a29;--on-strong:#fff;--power:#ff9a7f;--on-power:#2a0a29}
+@media (prefers-color-scheme:dark){:root{--simple-bg:#160415;--simple-ink:#fff} #simple{--key:#3a1238;--edge:#bcdccb;--strong:#bcdccb;--on-strong:#2a0a29}}
+@media (prefers-contrast:more){:root{--simple-bg:#fff;--simple-ink:#000} #simple{--edge:#000;--strong:#000;--on-power:#000}}
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root{--simple-bg:#000;--simple-ink:#fff} #simple{--key:#000;--edge:#fff;--strong:#fff;--on-strong:#000}}
 body:has(#simple:not([hidden])){background:var(--simple-bg);padding-inline:14px}
-:root{--simple-bg:#f3faf5;--simple-ink:#2a0a29}
-@media (prefers-color-scheme:dark){:root{--simple-bg:#160415;--simple-ink:#fff}}
-@media (prefers-contrast:more){:root{--simple-bg:#fff;--simple-ink:#000}}
-@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root{--simple-bg:#000;--simple-ink:#fff}}
 /* The words grow with the phone's text. The longest one still fits across the page (last part): larger wouldn't be read */
 :root{--text:1rem;--word:min(max(24px,1.5*var(--text)),(100vw - 44px)/4.4)}
 /* An iPhone gives its text size only to a page in its own text style, whose usual size is 17px and not 16px */
 @supports (font:-apple-system-body) and (-webkit-touch-callout:none){
   html:has(#simple:not([hidden])){font:-apple-system-body;--text:calc(1rem*16/17)}
 }
-#simple{color:var(--ink);container:simple/inline-size;gap:12px;font-size:var(--word);line-height:1.15}
+#simple{--ink:var(--simple-ink);color:var(--ink);container:simple/inline-size;gap:12px;font-size:var(--word);line-height:1.15}
 #simple button{min-height:max(72px,2.4em);padding:6px 4px;border:3px solid var(--edge);border-radius:22px;background:var(--key);color:var(--ink);
   font-size:var(--word);font-weight:800;line-height:1.1;display:grid;place-items:center;place-content:center;gap:4px;min-width:0}
 #simple button:active{background:var(--strong);color:var(--on-strong)}
