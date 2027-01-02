@@ -1,7 +1,5 @@
-// Package musiccast is Beam's driver for a Yamaha MusicCast speaker or receiver: a zone's
-// volume and mute, over Yamaha's Extended Control API (JSON over HTTP). It is a
-// port of the MusicCast half of speaker.py, the Python Beam had for it, and says what that
-// said byte for byte.
+// Package musiccast controls volume and mute for a zone on a Yamaha MusicCast speaker or receiver.
+// Yamaha's Extended Control API uses JSON over HTTP.
 //
 //	Yamaha Corporation, "Yamaha Extended Control API Specification (Basic)", Rev. 1.10
 //	(2016): section 3 for the base URL and response_code, 4.2 getFeatures, 5.1 getStatus,
@@ -103,8 +101,8 @@ func (s *Speaker) begin(ctx context.Context) (context.Context, context.CancelFun
 // scale is a zone's own volume range: it differs by model (0-60, 0-100, 0-161, ...).
 type scale struct{ lo, hi, step *big.Int }
 
-// sane says whether the numbers fit the arithmetic below, which is done in floats as
-// Python does it: a float ends at 2 to the 1024th, and the volume is multiplied by 100 first.
+// sane leaves room to multiply the volume by 100 before converting it to a float. Values near 2^1024
+// would overflow.
 func sane(numbers ...*big.Int) bool {
 	for _, n := range numbers {
 		if n.BitLen() > 1000 {
@@ -132,7 +130,7 @@ func (r scale) raw(percent int) *big.Int {
 	return n
 }
 
-// quo is a/b as Python divides ints: the float nearest to it.
+// quo rounds a/b once, after dividing the integers.
 func quo(a, b *big.Int) float64 {
 	f, _ := new(big.Rat).SetFrac(a, b).Float64()
 	return f
@@ -143,7 +141,7 @@ func float(n *big.Int) float64 {
 	return f
 }
 
-// roundFloat is Python's round(): to the nearest whole number, a half to the even one.
+// roundFloat rounds to the nearest whole number. Halfway values go to the even number.
 func roundFloat(f float64) *big.Int {
 	n, _ := big.NewFloat(math.RoundToEven(f)).Int(nil)
 	return n
@@ -318,8 +316,8 @@ func (s *Speaker) mute(ctx context.Context, on bool) error {
 	return err
 }
 
-// Status is the volume and the mute; when either is missing there's no status at all, as
-// with speaker.py. What plays is per input (netusb, tuner, ...), which the zone doesn't say.
+// Status needs both volume and mute. Only the input knows what's playing, and the zone cannot tell us
+// that.
 func (s *Speaker) Status(ctx context.Context) (device.SpeakerStatus, error) {
 	ctx, cancel, err := s.begin(ctx)
 	if err != nil {
