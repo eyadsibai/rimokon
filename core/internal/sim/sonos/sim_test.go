@@ -76,7 +76,7 @@ func soapCall(t *testing.T, s *Sim, svc, name, args string) (int, map[string]str
 	return status, out
 }
 
-// A test of Beam would use it like this: from the test's own process, through its methods.
+// Here the test runs the simulator in the same process and calls its methods directly.
 func TestFromGo(t *testing.T) {
 	simtest.Turn(t)
 	s := sonosOn(t, Options{})
@@ -125,7 +125,7 @@ func TestOptions(t *testing.T) {
 		st.UID != "RINCON_0200009A4A6D0"+strconv.Itoa(s.Port()) {
 		t.Errorf("%d %+v", s.Port(), st)
 	}
-	// The MAC and serial are the Python one's for the address
+	// The MAC and serial number are fixed for this address.
 	if status, out := soapCall(t, s, "DeviceProperties", "GetZoneInfo", ""); status != 200 || out["MACAddress"] != "02:00:00:9A:4A:6D" ||
 		out["SerialNumber"] != "02-00-00-9A-4A-6D:9" || out["IPAddress"] != "127.0.0.1" {
 		t.Errorf("%d %v", status, out)
@@ -201,8 +201,7 @@ func isTimeout(err error) bool {
 	return ok && ne.Timeout()
 }
 
-// A method http.server had no handler for gets its 501, and the connection ends; HEAD's has no
-// body.
+// An unsupported method gets 501 and closes the connection. HEAD gets only headers.
 func TestUnsupportedMethod(t *testing.T) {
 	simtest.Turn(t)
 	s := sonosOn(t, Options{})
@@ -236,7 +235,7 @@ func TestUnsupportedMethod(t *testing.T) {
 	}
 }
 
-// The bodies SOAP arguments come in, read as the Python one's regular expressions read them.
+// SOAP arguments keep the order of their first appearance and the last value of each name.
 func TestArguments(t *testing.T) {
 	for _, c := range []struct {
 		text string

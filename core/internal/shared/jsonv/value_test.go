@@ -60,3 +60,28 @@ func TestFileNamesThatArentUTF8(t *testing.T) {
 		}
 	}
 }
+
+// DumpsObjects keeps the keys' order, and writes ASCII only, on one line.
+func TestDumpsObjects(t *testing.T) {
+	for _, c := range []struct {
+		rows [][]Item
+		want string
+	}{
+		{nil, `[]`},
+		{[][]Item{{}}, `[{}]`},
+		{[][]Item{{{"name", "den"}, {"current", true}, {"host", ""}}, {{"b", false}, {"a", "1"}}},
+			`[{"name": "den", "current": true, "host": ""}, {"b": false, "a": "1"}]`},
+		{[][]Item{{{"caf\u00e9", "\"\\/\n\t\x01\x7f<&>\U0001F4FA\xff"}}},
+			`[{"caf\u00e9": "\"\\/\n\t\u0001\u007f<&>\ud83d\udcfa\udcff"}]`},
+	} {
+		if got := DumpsObjects(c.rows); got != c.want {
+			t.Errorf("DumpsObjects(%q) = %s, want %s", c.rows, got, c.want)
+		}
+	}
+	defer func() {
+		if recover() == nil {
+			t.Error("a number was taken: its callers have none")
+		}
+	}()
+	DumpsObjects([][]Item{{{"n", 1}}})
+}

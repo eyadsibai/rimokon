@@ -23,16 +23,15 @@ func portHolder(address string, port int) holder {
 	return holder{}
 }
 
-// programName is what a person would call the program with this command line: a script by its
-// own name, not its interpreter's ("python3 -B /usr/bin/cast daemon" is cast). Nothing else of
-// the command line is said: it may hold a file's name or a link.
+// programName returns the name of the script or executable. The rest of the command line may contain a
+// private file name or link.
 func programName(args []string) string {
 	if len(args) == 0 || args[0] == "" {
 		return ""
 	}
 	name := filepath.Base(args[0])
 	interpreter := strings.TrimRight(name, "0123456789.")
-	// The macOS Python framework launcher sets argv[0] to the bundle executable.
+	// The macOS framework launcher sets argv[0] to the bundle executable.
 	if strings.HasSuffix(args[0], "/Python.app/Contents/MacOS/Python") {
 		interpreter = "python"
 	}

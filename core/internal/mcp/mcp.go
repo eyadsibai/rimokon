@@ -1,15 +1,6 @@
-// Package mcp is beam mcp: a local MCP server over stdio, so that an AI app (Claude Desktop,
-// Cursor, VS Code, Claude Code, ...) can control the TVs. The app starts it and speaks JSON-RPC
-// 2.0 to it, one message per line on its stdin and stdout. Every tool runs a fixed beam command,
-// made from arguments that were checked, as a list of words and never through a shell, and
-// answers with what beam printed. There's no control logic here: beam does the work.
-//
-// It speaks both eras of the protocol: the current one, with no state (2026-07-28: each request
-// carries its version in _meta, and server/discover says what there is), and the earlier ones
-// that start with an initialize handshake (2024-11-05 to 2025-11-25).
-//
-// core/internal/contract/mcp holds it to what it was in Python, but for what
-// docs/go-redesign.md lists.
+// Package mcp serves TV commands over standard input and output. Each line is a JSON-RPC message.
+// Tools validate their arguments and pass them straight to the command without a shell.
+// Clients can send a version with each request or start with an initialize handshake.
 package mcp
 
 import (

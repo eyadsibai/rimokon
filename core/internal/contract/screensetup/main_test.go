@@ -3,7 +3,7 @@
 // Package screensetup is beam screen setup's and beam screen pair's contract (#103, D3): each
 // check in order and what it says to do, the steps it does after a yes, and pairing with
 // Sunshine: the PIN and the login go to Sunshine on this computer alone, once its certificate
-// has been checked, and nowhere else. It was tests/contract/test_screen_setup.py.
+// has been checked, and nowhere else.
 //
 // The TV is the LG simulator with Moonlight on it (internal/sim/lg), the desktop is
 // contract/desktop's pretend one, and Sunshine's web API is desktop.Sunshine, with a

@@ -444,8 +444,7 @@ func TestKeysPacedWithDelayedReceiver(t *testing.T) {
 		arrived[1].Sub(arrived[0]), arrived[2].Sub(arrived[1]))
 }
 
-// A refusal says the TV's event, as samsungtv did, and nothing else the TV sent; the old
-// token stays.
+// On refusal, report only the event and keep the saved token.
 func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -787,8 +786,8 @@ func TestOnlyKeysAndAppsOpenTheRemote(t *testing.T) {
 	}
 }
 
-// The TV's TLS is Python's: 1.2 at least, and Go's forward-secret suites, not the RSA key
-// exchange ws.TLSConfig adds for old LG TVs.
+// Require TLS 1.2 or later and forward secrecy. The RSA key exchange for older LG TVs must stay
+// disabled.
 func TestTLSIsTwelveAtLeast(t *testing.T) {
 	for _, h := range []string{"127.0.0.1", "tv.local"} {
 		cfg := tlsConfig(h)

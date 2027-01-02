@@ -119,7 +119,7 @@ func TestBundleNamesLikeStandIns(t *testing.T) {
 	}
 }
 
-// TestLongTextWithoutSpaces: the bash beam's redaction takes 25 s for some of these.
+// Long strings without word breaks must be quick to redact.
 func TestLongTextWithoutSpaces(t *testing.T) {
 	sandbox(t)
 	for _, unit := range []string{"0", "a/", "a.", "a:", "'", "/", "x", "ab:", "1.1.1.1.", "http://a", "~/", "a@", "\"a", "token=", "é", "%2"} {

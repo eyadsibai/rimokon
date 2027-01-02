@@ -3,16 +3,14 @@
 // Package screentv is beam screen's contract, the TV's half (#216): waking the TV, opening
 // Moonlight on it into the stream, and putting back what it showed. The desktop's half is in
 // contract/screen, and contract/desktop says how both are kept off this computer's own desktop.
-// It was tests/contract/test_screen_tv.py.
 //
 // The TVs are the simulators beam's other contract tests use, one of each test's own, and
 // what's checked is what they got, not how beam screen asked: an LG TV's (internal/sim/lg,
 // here with Moonlight on it) and an Android TV's (internal/sim/atvremote, and the stand-in adb,
 // contract/adb), both through their drivers.
 //
-// Where the Python tests stopped the simulator's process (SIGSTOP) to make a TV that stops
-// answering, these tell the simulator, which runs in the test's own process, to say nothing:
-// an LG TV leaves each WebSocket handshake unanswered, an Android TV each connection.
+// The simulator runs inside the test. To mimic a silent TV, leave the LG WebSocket
+// handshake or the Android TV connection unanswered.
 package screentv
 
 import (

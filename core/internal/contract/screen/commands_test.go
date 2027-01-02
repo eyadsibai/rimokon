@@ -414,8 +414,7 @@ func TestOnAndOff_WhatToMirror(t *testing.T) {
 
 func TestOnAndOff_OptionsAndSettings(t *testing.T) {
 	h := newHome(t)
-	// A scale that isn't whole: 0.75, where test_screen.py had 1.5, which the seal takes for an
-	// address, 1.0.0.5 (0.75 would be 0.0.0.75, which leads nowhere)
+	// Use a fractional scale below one. The address check reads 1.5 as an external host.
 	line := "TV is an extra screen: TV (1920x1080, scale 0.75) beside your display, audio: tv\n"
 	rule := "hyprctl keyword monitor TV,1920x1080@120,0x0,0.75"
 	mine := []string{"screen.mode = '1920x1080@120'", "screen.pos = '0x0'", "screen.scale = 0.75"}

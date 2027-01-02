@@ -8,10 +8,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 )
 
-// Typing on the letter grids Plex, Prime Video and Shahid draw (lggrid.py). They only take
-// arrow keys, so lgtv types as a person would: screenshot the TV, find the highlighted
-// key, walk the arrows to each letter and press OK. Positions are in the 960x540
-// screenshot; a grid is rows of 6 keys plus a bottom row of wide keys.
+// Plex, Prime Video and Shahid only accept arrow keys and OK on their letter grids. Find the
+// highlighted key in a 960x540 screenshot, then move to each letter and press OK. Rows have six keys,
+// with wider keys along the bottom.
 
 type bottomKey struct {
 	name   string
@@ -91,8 +90,8 @@ type gridAppInfo struct {
 var latin = []string{"abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890"}
 
 // gridApps are the letter grids as they were on a real LG: Plex's on 2027-01-02 (and its older one), the other two
-// on 2026-11-29 (#176). The apps' versions weren't noted. A new date goes into docs/using-beam.md ("Searching from
-// your computer or phone"), README.md and site/index.html too.
+// on 2026-11-29 (#176). The app versions were not recorded. Keep new dates in sync with the user
+// guide, README.md and site/index.html.
 var gridApps = func() []gridAppInfo {
 	plex := newGrid(latin, []int{82, 118, 154, 190, 226, 262}, []int{80, 116, 152, 188, 224, 260}, 296,
 		[]bottomKey{{"space", 0, 1, 100}, {"bksp", 2, 3, 172}, {"clear", 4, 5, 244}}, true, 11, 54)

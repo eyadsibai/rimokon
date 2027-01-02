@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// The records carry over from the Python lgtv: the same file, keys and rules.
+// Check how the LG driver records the app to go back to.
 func TestRecords(t *testing.T) {
 	state := t.TempDir()
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
