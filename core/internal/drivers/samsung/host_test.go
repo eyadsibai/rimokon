@@ -27,10 +27,10 @@ const (
 // which is then asked who it is. It returns how often one was made.
 func lan(t *testing.T, found string, macs map[string]string) *int {
 	t.Helper()
-	wasMAC, wasAgain := macOf, again
-	t.Cleanup(func() { macOf, again = wasMAC, wasAgain })
+	wasMAC, wasAgain := macWithin, again
+	t.Cleanup(func() { macWithin, again = wasMAC, wasAgain })
 	t.Setenv("BEAM_NO_DISCOVERY", "0") // nothing is asked: again is the test's
-	macOf = func(host string) string { return macs[host] }
+	macWithin = func(host string, _ time.Duration) string { return macs[host] }
 	searches := 0
 	again = func(ctx context.Context, is func(context.Context, string) bool) string {
 		searches++
@@ -337,20 +337,19 @@ func TestStatusNeverSearches(t *testing.T) {
 	}
 }
 
-// A TV that can't be told from another is used as it always was.
+// A TV that can't be told from another is used as it always was. (At another MAC address it may be the TV as
+// well, but its token isn't shown there: TestTheTVAtANewMACAddress.)
 func TestATVThatCantBeTold(t *testing.T) {
 	for name, tc := range map[string]struct {
 		mac, info string
 		macs      map[string]string
 		infos     int
 	}{
-		"no MAC address saved":           {"", "", map[string]string{"127.0.0.1": otherMAC}, 0},
-		"not a MAC address":              {"living", "", map[string]string{"127.0.0.1": otherMAC}, 0},
-		"its cable's, typed in":          {otherMAC, "", map[string]string{"127.0.0.1": otherMAC}, 0},
-		"its Wi-Fi's, but it's on cable": {tvMAC, "", map[string]string{"127.0.0.1": otherMAC}, 1},
-		"not in the neighbour table":     {otherMAC, "", nil, 1},
-		"it doesn't say":                 {otherMAC, "no_device", map[string]string{"127.0.0.1": tvMAC}, 1},
-		"it says none":                   {otherMAC, `={"device": {"wifiMac": "00:00:00:00:00:00"}}`, map[string]string{"127.0.0.1": tvMAC}, 1},
+		"no MAC address saved":       {"", "", map[string]string{"127.0.0.1": otherMAC}, 0},
+		"not a MAC address":          {"living", "", map[string]string{"127.0.0.1": otherMAC}, 0},
+		"only zeros saved":           {"00:00:00:00:00:00", "", map[string]string{"127.0.0.1": otherMAC}, 0},
+		"its cable's, typed in":      {otherMAC, "", map[string]string{"127.0.0.1": otherMAC}, 0},
+		"not in the neighbour table": {otherMAC, "", nil, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fresh(t, living)
@@ -488,7 +487,7 @@ func TestStoppedWhileAskingWhoItIs(t *testing.T) {
 	fresh(t, savedAt("127.0.0.1", otherMAC))
 	lan(t, "", nil)
 	ctx, stop := context.WithCancel(context.Background())
-	macOf = func(string) string { stop(); return tvMAC }
+	macWithin = func(string, time.Duration) string { stop(); return tvMAC }
 	d := newFakeTV(t).at("127.0.0.1", otherMAC)
 	d.Host(ctx)
 	if _, err := d.Host(context.Background()); !errors.Is(err, follow.ErrAnother) {

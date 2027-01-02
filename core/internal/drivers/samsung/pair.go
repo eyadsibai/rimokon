@@ -93,11 +93,11 @@ func (d *Driver) pairAt(ctx context.Context, addr string, out io.Writer) (string
 	at := *d
 	at.name, at.host, at.at = name, addr, &spot{}
 	at.tighten()
-	tmp, paired, err := at.pairTemp(ctx, at.mainToken(), out)
+	made, err := at.pairTemp(ctx, at.mainToken(), out)
 	if err != nil {
 		return "", err
 	}
-	defer os.Remove(tmp)
+	defer os.Remove(made.file)
 	// Into the config before its token is put in place: if it can't be saved, no token is
 	// left behind, nor one it had replaced
 	if at.name, err = config.AdoptTV("samsung", addr, d.name); err != nil {
@@ -109,12 +109,12 @@ func (d *Driver) pairAt(ctx context.Context, addr string, out io.Writer) (string
 			at.mac = all[at.name].Value("mac")
 		}
 	}
-	if err := at.place(tmp, at.mainToken(), addr, identity(in.dev), paired); err != nil {
+	if err := at.place(made, at.mainToken(), addr, identity(in.dev)); err != nil {
 		return "", err
 	}
 	os.Setenv("BEAM_TV", at.name) // the TV this run works on from here
 	at.remember(in.dev)
-	return pairedLine(paired) + stillPicks(at.name), nil
+	return pairedLine(made.token != "") + stillPicks(at.name), nil
 }
 
 // stillPicks is what to add when name, just adopted, isn't the current TV after all: a
@@ -135,34 +135,40 @@ func stillPicks(name string) string {
 // pairInto pairs, saving the token the TV issues to token: true if it issued one (false:
 // in without one, and any old token is removed).
 func (d *Driver) pairInto(ctx context.Context, h, token string, dev *jsonv.Object, out io.Writer) (bool, error) {
-	tmp, paired, err := d.pairTemp(ctx, token, out)
+	made, err := d.pairTemp(ctx, token, out)
 	if err != nil {
 		return false, err
 	}
-	defer os.Remove(tmp)
-	return paired, d.place(tmp, token, h, identity(dev), paired)
+	defer os.Remove(made.file)
+	return made.token != "", d.place(made, token, h, identity(dev))
+}
+
+// pairing is one that the TV accepted, before it's the TV's.
+type pairing struct {
+	file  string // where the token is for now
+	token string // "" when the TV issued none
+	mac   string // the TV's, where it was paired (peerMAC)
 }
 
 // pairTemp pairs, saving the token the TV issues to a new file beside token, for place (the
-// caller removes it): paired is whether it issued one.
-func (d *Driver) pairTemp(ctx context.Context, token string, out io.Writer) (tmp string, paired bool, err error) {
+// caller removes it).
+func (d *Driver) pairTemp(ctx context.Context, token string, out io.Writer) (made pairing, err error) {
 	dir := filepath.Dir(token)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", false, device.Errorf(device.ErrCantDo, "can't save the TV's token: "+osText(err))
+		return pairing{}, device.Errorf(device.ErrCantDo, "can't save the TV's token: "+osText(err))
 	}
 	f, err := os.CreateTemp(dir, filepath.Base(token)+".*.new") // 0600, and this run's alone
 	if err != nil {
-		return "", false, device.Errorf(device.ErrCantDo, "can't save the TV's token: "+osText(err))
+		return pairing{}, device.Errorf(device.ErrCantDo, "can't save the TV's token: "+osText(err))
 	}
-	made := f.Name()
 	f.Close()
 	defer func() {
 		if err != nil {
-			os.Remove(made)
+			os.Remove(f.Name())
 		}
 	}()
 	fmt.Fprintln(out, "Accept the prompt on the TV...")
-	s := &session{d: d, mode: device.PairAgain, pairInto: made}
+	s := &session{d: d, mode: device.PairAgain, pairInto: f.Name()}
 	_, err = s.open(ctx)
 	s.Close()
 	if _, has := pair.Load(token); saysNo(err) && !has { // a token there may still do
@@ -171,24 +177,29 @@ func (d *Driver) pairTemp(ctx context.Context, token string, out io.Writer) (tmp
 	}
 	var re *remoteErr
 	if errors.As(err, &re) {
-		return "", false, device.Wrap(re.kind, "pairing failed: "+re.why, err)
+		return pairing{}, device.Wrap(re.kind, "pairing failed: "+re.why, err)
 	}
 	if err != nil {
-		return "", false, err
+		return pairing{}, err
 	}
-	b, err := os.ReadFile(made)
+	b, err := os.ReadFile(f.Name())
 	if err != nil { // not "no token issued": the old token stays
-		return "", false, device.Errorf(device.ErrCantDo, "can't read the TV's new token: "+osText(err))
+		return pairing{}, device.Errorf(device.ErrCantDo, "can't read the TV's new token: "+osText(err))
 	}
-	return made, strings.TrimSpace(string(b)) != "", nil
+	return pairing{f.Name(), strings.TrimSpace(string(b)), s.mac}, nil
 }
 
-// place makes tmp the TV's token file; a TV that let Beam in without a token (not paired)
-// has none from then on: the old one goes, or it'd be sent on.
-func (d *Driver) place(tmp, token, h, tv string, paired bool) error {
+// place makes the token the TV issued the one in the file token, for the TV at the MAC address where it was paired.
+// A TV that let Rimokon in without one has none from then on: the old one goes, or it'd be sent on.
+func (d *Driver) place(made pairing, token, h, tv string) error {
 	kept, err := d.keep(token, func() error {
-		if paired {
-			return os.Rename(tmp, token)
+		if made.token != "" {
+			if known(made.mac) {
+				if err := pair.TookAt(token, made.token, config.NormMAC(made.mac)); err != nil {
+					return err
+				}
+			}
+			return os.Rename(made.file, token)
 		}
 		if err := os.Remove(token); !errors.Is(err, fs.ErrNotExist) {
 			return err
@@ -201,7 +212,7 @@ func (d *Driver) place(tmp, token, h, tv string, paired bool) error {
 	if !kept {
 		return errGone
 	}
-	if paired {
+	if made.token != "" {
 		pair.Taken(token)
 	} else {
 		pair.LetIn(token, tv, h)

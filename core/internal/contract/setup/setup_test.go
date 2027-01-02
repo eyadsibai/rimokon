@@ -70,7 +70,8 @@ var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "adb", "a
 // (shut: the port to pair at refuses, while the rest answers), then what it has of its own: mac=<address>
 // for a Samsung or an Android TV, and for an Android TV key=<file>, paired=<file> (a client's certificate
 // it knows) and heard=<file>, where it notes "certificate" for each one a client shows it and "key" for
-// each key. It says "ready" once it listens, and stays until it's stopped.
+// each key. A Samsung has token=<one it has issued before>, and notes the tokens it's shown in its heard=<file>.
+// It says "ready" once it listens, and stays until it's stopped.
 func sim(args []string) int {
 	pairing, shut, own := "accept", false, map[string]string{}
 	for len(args) > 2 {
@@ -92,7 +93,10 @@ func sim(args []string) int {
 		// Join: it hears SSDP on its network, as a TV does (and a simulator may be on the lab's)
 		_, err = lg.Start(lg.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut})
 	case "samsung":
-		_, err = samsung.Start(samsung.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut, MAC: own["mac"]})
+		opts := samsung.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut, MAC: own["mac"], Token: own["token"]}
+		if opts.Shown, err = noted(own["heard"]); err == nil {
+			_, err = samsung.Start(opts)
+		}
 	case "androidtv":
 		opts := atvremote.Options{Host: args[1], APIPort: 6466, PairPort: 6467, CtlPort: 6470, PairShut: shut}
 		if err = androidOptions(&opts, own); err == nil {

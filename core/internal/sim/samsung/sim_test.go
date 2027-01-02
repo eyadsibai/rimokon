@@ -13,7 +13,10 @@ import (
 	"net/http"
 	"reflect"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
 	"time"
@@ -463,5 +466,43 @@ func TestSet_NoJSONForm(t *testing.T) {
 	}
 	if after := s.State(); !reflect.DeepEqual(before, after) {
 		t.Errorf("it changed:\n%+v\n%+v", before, after)
+	}
+}
+
+// A TV whose 8001 is shut still has its remote control, and says which tokens that was shown. One it has issued
+// before lets a client in.
+func TestInfoShut(t *testing.T) {
+	simtest.Turn(t)
+	var mu sync.Mutex
+	var shown []string
+	s, err := Start(Options{Token: "12345678", Shown: func(token string) {
+		mu.Lock()
+		defer mu.Unlock()
+		shown = append(shown, token)
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for _, shut := range []bool{true, true, false, false, true} {
+		if err := s.Set(map[string]any{"info_shut": shut}); err != nil {
+			t.Fatal(err)
+		}
+		c, err := net.Dial("tcp", net.JoinHostPort(s.Host(), strconv.Itoa(wsPort)))
+		if err == nil {
+			c.Close()
+		}
+		if errors.Is(err, syscall.ECONNREFUSED) != shut || !shut && err != nil {
+			t.Errorf("8001, shut: %v: %v", shut, err)
+		}
+	}
+	hear(t, dial(t, s, "&token=12345678"), "ms.channel.connect")
+	if n := s.State().Prompts; n != 0 {
+		t.Errorf("%d prompts", n)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !slices.Equal(shown, []string{"12345678"}) {
+		t.Errorf("shown %q", shown)
 	}
 }

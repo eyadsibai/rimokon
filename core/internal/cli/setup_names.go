@@ -137,12 +137,11 @@ func compareTV(old *config.Dict, d discover.Device) (same bool, replacementMAC s
 	if saved == "" {
 		return false, ""
 	}
-	seen := macOf(d.IP)
-	if discover.SameMAC(saved, seen) {
+	if discover.SameMAC(saved, d.MAC) {
 		return true, ""
 	}
-	if toldApart(d.Kind) && old.Value("host") == d.IP && config.NormMAC(saved) != "" && config.NormMAC(seen) != "" {
-		return false, seen
+	if toldApart(d.Kind) && old.Value("host") == d.IP && config.NormMAC(saved) != "" && config.NormMAC(d.MAC) != "" {
+		return false, d.MAC
 	}
 	return false, ""
 }

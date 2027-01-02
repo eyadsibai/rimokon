@@ -21,10 +21,12 @@ func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inven
 		return device.Inventory{}
 	}
 	if saved := config.NormMAC(conf.Field("mac")); saved != "" {
-		mac, _ := in.dev.Get("wifiMac").(string)
 		// The one saved may be the TV's cable's, which the info doesn't have
-		if got := config.NormMAC(mac); got != "" && got != saved && config.NormMAC(macOf(conf.Host)) != saved {
-			return device.Inventory{}
+		if got := config.NormMAC(in.wifi()); got != "" && got != saved {
+			at := macOf(conf.Host)
+			if here := config.NormMAC(at); here != saved && (here != got || !d.tookAt(at)) {
+				return device.Inventory{}
+			}
 		}
 	}
 	power, _ := in.dev.Get("PowerState").(string)

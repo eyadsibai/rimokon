@@ -434,9 +434,6 @@ func TestPutBack(t *testing.T) {
 }
 
 func TestSameTV(t *testing.T) {
-	was := macOf
-	t.Cleanup(func() { macOf = was })
-	macOf = func(string) string { return "02:00:00:00:00:09" }
 	for _, c := range []struct {
 		line string
 		d    discover.Device
@@ -451,6 +448,7 @@ func TestSameTV(t *testing.T) {
 		{"androidtv 192.0.2.40", discover.Device{Kind: "androidtv"}, false},
 	} {
 		_, all := config.TVs(config.ParseSettings("BEAM_TV_den='" + c.line + "'\n"))
+		c.d.MAC = "02:00:00:00:00:09"
 		if got, _ := compareTV(all["den"], c.d); got != c.want {
 			t.Errorf("%s: %v", c.line, got)
 		}

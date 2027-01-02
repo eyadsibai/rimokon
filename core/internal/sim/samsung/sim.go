@@ -72,10 +72,13 @@ type Options struct {
 	Pairing string // what the person at the TV does with the prompt: "accept" (default), "deny", "timeout" (nothing)
 	// PromptTime is how long that person takes (0: 0.3 s)
 	PromptTime time.Duration
-	RemoteShut bool         // 8002 refuses connections while the rest answers (#758)
-	NoToken    bool         // an older TV: it lets a client in once the prompt is accepted, but issues no token
-	WOL        bool         // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
-	Gate       *simkit.Gate // stands before its ports, the control port (which is DLNA's) too
+	RemoteShut bool // 8002 refuses connections while the rest answers (#758)
+	// Shown runs as a client shows its remote control a token, whatever the TV makes of it
+	Shown   func(token string)
+	Token   string       // one it has issued before, which it takes
+	NoToken bool         // an older TV: it lets a client in once the prompt is accepted, but issues no token
+	WOL     bool         // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	Gate    *simkit.Gate // stands before its ports, the control port (which is DLNA's) too
 }
 
 // Defaults for Options' empty fields.
@@ -214,6 +217,7 @@ type Sim struct {
 	says    words
 	asked   int // GET /api/v2/s, for a test that the TV wasn't asked; not in State, which parity holds
 
+	info net.Listener // 8001's, nil while it's shut (info_shut)
 	tls  net.Listener // the TLS port's, nil while it's shut (tls_delay_ms)
 	cert tls.Certificate
 	api  simkit.Routes
@@ -310,7 +314,10 @@ func start(opts Options) (s *Sim, err error) {
 		{Path: "/api/v2/applications/{id}", Handle: s.application},
 		{Methods: "GET", Path: "/api/v2/channels/{name}", Handle: s.channel},
 	}
-	s.tls, s.cert, s.api = ls[1], cert, api
+	if opts.Token != "" {
+		s.tokens[opts.Token] = true
+	}
+	s.info, s.tls, s.cert, s.api = ls[0], ls[1], cert, api
 	s.server.Serve(ls[0], nil, api)
 	if opts.RemoteShut {
 		s.tls = nil
@@ -415,6 +422,7 @@ func checkPairing(v string) error {
 //   - "token_auth": false: its device info says that it gives no tokens (which issue_token decides);
 //   - "tls_delay_ms": n: when it comes on from standby, its TLS port (the remote, and the REST
 //     app API on it) takes connections only n ms later, as a TV that's still starting.
+//   - "info_shut": true: 8001, and the device info with it, refuses connections while the rest answers.
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
 	if err != nil {
@@ -427,7 +435,7 @@ func (s *Sim) set(changes *py.Object) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, says, apps := s.st, s.says, s.apps
-	power, refuse := "", s.player.State().Refuse
+	power, refuse, infoShut := "", s.player.State().Refuse, s.info == nil
 	var forget, clearLog, hangUp, cut bool
 	for _, k := range changes.Keys {
 		var err error
@@ -491,6 +499,8 @@ func (s *Sim) set(changes *py.Object) error {
 			if err == nil && (says.tlsDelayMS < 0 || says.tlsDelayMS > 120000) {
 				err = errors.New("tls_delay_ms must be between 0 and 120000")
 			}
+		case "info_shut":
+			err = simkit.SetBool(k, v, &infoShut)
 		case "refusal":
 			if says.refusal = py.AsObject(v); says.refusal == nil && v != "" {
 				err = errors.New(`refusal is an object, or ""`)
@@ -523,6 +533,9 @@ func (s *Sim) set(changes *py.Object) error {
 		if err != nil {
 			return err
 		}
+	}
+	if err := s.shutInfo(infoShut); err != nil {
+		return err
 	}
 	s.st, s.says, s.apps = st, says, apps
 	s.player.Refuse(refuse)
@@ -602,6 +615,23 @@ func (s *Sim) setPower(power string) {
 	if power != "on" && !s.says.holdsOn {
 		s.hangUp()
 	}
+}
+
+// shutInfo shuts 8001, or opens it again, with s.mu held.
+func (s *Sim) shutInfo(shut bool) error {
+	switch {
+	case shut && s.info != nil:
+		s.info.Close() // its server stops with it
+		s.info = nil
+	case !shut && s.info == nil:
+		l, err := simkit.Listen(s.opts.Host, wsPort)
+		if err != nil {
+			return err
+		}
+		s.info = l
+		s.server.Serve(l, nil, s.api)
+	}
+	return nil
 }
 
 // hangUp ends the remote control's connections, with s.mu held.
@@ -716,6 +746,9 @@ func (s *Sim) application(w http.ResponseWriter, r *http.Request, id string) {
 // ----- the remote control WebSocket -----
 
 func (s *Sim) channel(w http.ResponseWriter, r *http.Request, name string) {
+	if token := r.URL.Query().Get("token"); token != "" && s.opts.Shown != nil {
+		s.opts.Shown(token)
+	}
 	s.mu.Lock()
 	on, reason := s.st.Power == "on", s.says.reason
 	s.mu.Unlock()

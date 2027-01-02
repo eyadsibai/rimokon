@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
@@ -45,9 +46,22 @@ type to = map[string]any
 // home is a home whose TV, called living, is a simulator.
 type home struct {
 	*contract.Home
-	sim  *contract.Sim
-	host string
-	t    *testing.T
+	sim   *contract.Sim
+	host  string
+	t     *testing.T
+	shown *tokensShown
+}
+
+// tokensShown are the tokens that the TV's remote control was shown, whatever the TV made of them.
+type tokensShown struct {
+	mu  sync.Mutex
+	all []string
+}
+
+func (s *tokensShown) add(token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.all = append(s.all, token)
 }
 
 // newTV is a home whose only TV is a simulator of its own, on, and paired with it.
@@ -64,10 +78,11 @@ func newTV(t *testing.T) *home {
 func newUnpaired(t *testing.T) *home {
 	t.Helper()
 	t.Parallel()
+	shown := &tokensShown{}
 	sim := contract.NewSim(t, func() (contract.Simulator, error) {
-		return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
+		return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...), Shown: shown.add})
 	})
-	h := &home{Home: contract.New(t), sim: sim, host: sim.Host(), t: t}
+	h := &home{Home: contract.New(t), sim: sim, host: sim.Host(), t: t, shown: shown}
 	h.Stub("avahi-resolve", "exit 1") // mDNS finds no TV
 	h.tv(h.host)
 	return h
@@ -166,7 +181,8 @@ func (h *home) tokens() map[string]string {
 	must(h.t, err)
 	all := map[string]string{}
 	for _, f := range files {
-		if strings.HasSuffix(f.Name(), ".said") { // what the TV said to a token (pair.Refused), and none
+		// what the TV said to a token (pair.Refused), and where it took one (pair.TookAt): no tokens
+		if strings.HasSuffix(f.Name(), ".said") || strings.HasSuffix(f.Name(), ".macs") {
 			continue
 		}
 		all[f.Name()] = h.read("config/beam/keys/" + f.Name())
