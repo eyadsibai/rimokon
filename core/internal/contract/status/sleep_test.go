@@ -283,7 +283,7 @@ func TestSleep_SetShownAndCancelled(t *testing.T) {
 		t.Errorf("systemd-run wasn't given %s: %q", want, args)
 	}
 	at := slices.Index(args, "--")
-	if at < 0 || len(args[at+1:]) != 5 || args[at+1] != h.Path("install/bin/beam") || !slices.Equal(args[at+2:at+5], []string{"--sleep-timer", "fire", "living"}) {
+	if at < 0 || len(args[at+1:]) != 5 || args[at+1] != h.Dir+"/install/bin/beam" || !slices.Equal(args[at+2:at+5], []string{"--sleep-timer", "fire", "living"}) {
 		t.Errorf("systemd-run didn't target the installed Go rimokon for the timer: %q", args)
 	}
 	h.Beam("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")

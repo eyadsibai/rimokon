@@ -453,7 +453,7 @@ func (f *fixture) upgraded() {
 	must(f.t, err)
 	// Home's normal executable may be a hardlink to the common artifact. Replace
 	// only this private installation; never write through that hardlink.
-	f.File("install/bin/beam.new", string(data)+"\n# upgraded\n", 0o755)
+	f.File("install/bin/rimokon.new", string(data)+"\n# upgraded\n", 0o755)
 	must(f.t, os.Rename(path+".new", path))
 }
 

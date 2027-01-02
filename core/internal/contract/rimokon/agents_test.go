@@ -45,7 +45,7 @@ func TestAgentsFromInstalledBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := config.Servers["rimokon"]
-	if server.Command != h.Path("install/bin/rimokon") || len(server.Args) != 1 || server.Args[0] != "mcp" {
+	if server.Command != h.Path("bin/rimokon") || len(server.Args) != 1 || server.Args[0] != "mcp" {
 		t.Errorf("MCP server: %+v", server)
 	}
 	if _, err := os.Lstat(h.Path(".cursor")); !os.IsNotExist(err) {

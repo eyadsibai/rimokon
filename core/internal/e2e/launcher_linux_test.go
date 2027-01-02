@@ -102,7 +102,7 @@ fi
 [[ "$RIMOKON_E2E_SIM" = 1 && "$RIMOKON_CONTRACT_STRICT" = 1 && "$RIMOKON_TEST_OWN_NETWORK" = 1 && "$RIMOKON_NO_DISCOVERY" = 1 ]]
 [[ -z "${RIMOKON_E2E_REAL:-}${RIMOKON_E2E_HOST:-}${RIMOKON_E2E_SPEAKER:-}${RIMOKON_E2E_WOL:-}${RIMOKON_E2E_NETNS:-}${RIMOKON_TEST_ONE_LOOPBACK:-}" ]]
 [[ -z "${RIMOKON_E2E_GENERIC:-}${RIMOKON_E2E_SCREENSHOT:-}${RIMOKON_E2E_PUBLIC_YOUTUBE:-}${RIMOKON_E2E_DEVMODE:-}${RIMOKON_E2E_SKIP_DEVMODE:-}${RIMOKON_E2E_LATE_BOOT:-}${RIMOKON_E2E_RUN:-}${RIMOKON_E2E_4K:-}${RIMOKON_E2E_SHOTS:-}" ]]
-[[ "$RIMOKON_BIN" = /*/beam && "$(<"$RIMOKON_BIN")" = "release artifact" ]]
+[[ "$RIMOKON_BIN" = /*/rimokon && "$(<"$RIMOKON_BIN")" = "release artifact" ]]
 if [[ "$*" == *"./internal/e2e/real"* ]]; then
   [[ "$RIMOKON_E2E_REAL_TEST_SIM" = 1 && -z "${RIMOKON_E2E_SOCO_CLI:-}" ]]
   # Each of the four that run together waits for the others to start.

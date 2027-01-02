@@ -233,8 +233,8 @@ func (s *smoke) start(window string, extra ...string) {
 		s.t.Fatal(err)
 	}
 	s.proc = exec.Command(s.qs, "-p", s.app)
-	// beam starts the app on the TV the command named, or the default: here, living_room
-	s.proc.Env = append(append(slices.Clone(s.env), "BEAM_WINDOW="+window, "BEAM_TV=living_room"), extra...)
+	// rimokon starts the app on the TV the command named, or the default: here, living_room
+	s.proc.Env = append(append(slices.Clone(s.env), "BEAM_STARTED=1", "BEAM_WINDOW="+window, "BEAM_TV=living_room"), extra...)
 	s.proc.Stdout, s.proc.Stderr = log, log
 	s.proc.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := s.proc.Start(); err != nil {

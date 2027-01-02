@@ -81,7 +81,7 @@ func TestAScene(t *testing.T) {
 	must(t, os.Mkdir(h.Path("config/beam/scenes"), 0o700))
 	h.File("config/beam/scenes/evening", "on\nkey up\nadapters\ntv app x\n", 0o600)
 	h.Beam("evening").Want(2, "> beam on\n"+turnedOn+"> beam key up\n> beam adapters\n"+usb+"> beam tv app x\n",
-		"beam: the desk (cec) can't open apps\n")
+		"rimokon: the desk (cec) can't open apps\n")
 	h.wantSent(append([]string{"on 0"}, keyed("01")...)...)
 }
 

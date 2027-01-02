@@ -301,7 +301,7 @@ func TestRemoteOnASpeakerBesideATV(t *testing.T) {
 		t.Errorf("the caster moved to %q", state.Target)
 	}
 
-	s.wantBeam(beam, remote("-s", "attic"), 2, "", "beam: no speaker called 'attic' (known: kitchen, office)\n")
+	s.wantBeam(beam, remote("-s", "attic"), 2, "", "rimokon: no speaker called 'attic' (known: kitchen, office)\n")
 }
 
 // What beam says for each answer to a request for a speaker. A TV can have its name.

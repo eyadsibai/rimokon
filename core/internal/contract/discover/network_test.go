@@ -229,7 +229,7 @@ func TestNetwork_NothingFoundWhileAnotherProgramHasTheCastingPort(t *testing.T) 
 	if !slices.EqualFunc(b.found, [][]found{{}}, slices.Equal) {
 		t.Errorf("found %+v", b.found)
 	}
-	if w := searching + "beam: another program has UDP port 8765, which the search uses: a firewall may have hidden an LG TV\n"; b.said != w {
+	if w := searching + "rimokon: another program has UDP port 8765, which the search uses: a firewall may have hidden an LG TV\n"; b.said != w {
 		t.Errorf("said %q, want %q", b.said, w)
 	}
 	log := h.read(logFile)

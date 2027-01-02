@@ -54,7 +54,7 @@ func newHandoff(t *testing.T, old bool) (*smoke, string) {
 			t.Fatal(err)
 		}
 	}
-	return s, contract.New(t).Path("install/bin/beam")
+	return s, contract.New(t).Path("install/bin/rimokon")
 }
 
 type beamRun struct {
@@ -360,7 +360,7 @@ func TestHandoffOldAppIsAnError(t *testing.T) {
 	s.waitFor("remote on den", func(state appState) bool { return state.Connected && state.Target == "den" })
 	s.pressReaches("UP", "den", "bedroom")
 	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 1, "",
-		"beam: the Rimokon app that's running is older than this rimokon and can't be told which TV to use; close its windows, then run this again\n")
+		"rimokon: the Rimokon app that's running is older than this rimokon and can't be told which TV to use; close its windows, then run this again\n")
 	state := s.waitFor("still den", func(state appState) bool { return state.Connected })
 	if state.Target != "den" || state.Pending != "" {
 		t.Errorf("old app moved: %#v", state)

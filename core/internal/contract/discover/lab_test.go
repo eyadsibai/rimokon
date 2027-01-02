@@ -18,7 +18,7 @@ func TestNoNetwork_ItSaysSo(t *testing.T) {
 	h.Install("alone")
 	// In the lab's network, in one of its own without even loopback
 	r := h.lab.Run(h.on(), nil, "alone", h.Path("install/bin/beam"), "discover", "--json")
-	r.Want(0, "[]\n", searching+"beam: this computer isn't on a home network now (no Wi-Fi or cable with a private address)\n")
+	r.Want(0, "[]\n", searching+"rimokon: this computer isn't on a home network now (no Wi-Fi or cable with a private address)\n")
 }
 
 func TestNobody_EveryAddressOfANetworkWhereNobodyAnswers(t *testing.T) {

@@ -18,5 +18,5 @@ func TestWebDoesNotReturnPrivateSettingValues(t *testing.T) {
 	if !ok || strings.Contains(got, secret) {
 		t.Error("web status returned a private setting value or omitted the error")
 	}
-	equals(t, got, "beam: "+w.Path("config/beam/config.toml")+":2: invalid TOML settings")
+	equals(t, got, "rimokon: "+w.Path("config/beam/config.toml")+":2: invalid TOML settings")
 }

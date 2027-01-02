@@ -37,7 +37,10 @@ func TestACastsButtonsLeaveItOnItsTV(t *testing.T) {
 		{"cast next", object{"state": "playing", "index": 2}, []string{"BEAM_TV=bedroom"}},
 	} {
 		words := strings.Fields(c.line)
-		f.With(c.env...).Run(words[0], words[1:]...).Did("", "")
+		plain := f.Home
+		f.Home = plain.With(c.env...)
+		f.Run(words[0], words[1:]...).Did("", "") // (plain.Run would run the service's stand-in for rimokon)
+		f.Home = plain
 		c.want["tv"] = "living"
 		f.until(c.want)
 		if got := f.actions(bedroom); len(got) != 0 {

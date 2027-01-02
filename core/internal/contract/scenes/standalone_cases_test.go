@@ -136,7 +136,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 		}
 	}
 
-	const refused = "beam: the den (cec) can't use LG's Developer Mode\n"
+	const refused = "rimokon: the den (cec) can't use LG's Developer Mode\n"
 	for _, tc := range []struct {
 		current, line string
 		args          []string
