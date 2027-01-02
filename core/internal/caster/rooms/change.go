@@ -253,14 +253,18 @@ func (h *House) restore(ctx context.Context) *Back {
 		if slices.Contains(failed, do.room) || slices.Contains(but.taken, do.room) {
 			continue
 		}
+		if slices.ContainsFunc(steps[i:], func(o step) bool { return o.room == do.room && slices.Contains(failed, o.to) }) {
+			failed = append(failed, do.room) // it waits for the one that it belongs with
+			continue
+		}
 		if !same(s.groups.with(do.room), now.with(do.room)) || !same(s.groups.with(do.to), now.with(do.to)) {
 			but.taken, but.alone = append(but.taken, do.room), without(but.alone, []string{do.room}) // right now
 			now = s.groups
 			continue
 		}
 		rec.Doing = do.room
-		if err = errors.Join(h.keep(rec.copy()), ctx.Err()); err != nil {
-			return &Back{Err: err}
+		if wrong := errors.Join(h.keep(rec.copy()), ctx.Err()); wrong != nil {
+			return &Back{Err: wrong}
 		}
 		rec.Joined = without(rec.Joined, []string{do.room})
 		if wrong := s.does(ctx, do); wrong != nil {
