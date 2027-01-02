@@ -453,7 +453,7 @@ func isFull(shot *image.Shot) bool {
 
 // notice notes whether it's the question that a video waits for.
 func (w *youtubeWait) notice(ctx context.Context) {
-	if w.d.conf.account != "" || w.d.conf.elsewhere() || w.d.AskedWho() {
+	if w.d.conf.name == "" || w.d.conf.account != "" || w.d.conf.elsewhere() || w.d.AskedWho() {
 		return
 	}
 	s, err := w.open(ctx)
@@ -476,9 +476,8 @@ func (w *youtubeWait) notice(ctx context.Context) {
 	}
 }
 
-func (c tvConf) askedFile() string {
-	return filepath.Join(config.StateDir(), fmt.Sprintf("lg-asked-who-%x", sha256.Sum256([]byte(c.host+"\x00"+config.NormMAC(c.mac)))))
-}
+// askedFile is the note's, by the TV's name: its address may change, and its table in the settings is what it's about.
+func (c tvConf) askedFile() string { return filepath.Join(config.StateDir(), "lg-asked-who-"+c.name) }
 
 // AskedWho says whether YouTube on the TV was seen asking who's watching (device.AccountChooser).
 func (d *Driver) AskedWho() bool {
