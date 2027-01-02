@@ -331,7 +331,7 @@ func (s *session) Media(ctx context.Context, action string) error {
 	}
 	st := s.c.Receiver()
 	if st.TransportID != "" && st.HasNamespace(castv2.NSMedia) {
-		wait, cancel := context.WithTimeout(ctx, mediaWait)
+		wait, cancel := route.WithTimeout(ctx, s.c.Host(), mediaWait)
 		s.c.MediaStatus(wait, st.TransportID) // a session it has comes with the answer
 		cancel()
 	}
