@@ -101,7 +101,7 @@ func (c *command) atStartupVolume(ctx context.Context, session device.Session, a
 		later, err = c.launchAt(ctx, level, out, launch)
 		return err
 	})
-	if !locked && errors.Is(err, device.ErrUnknownOutput) {
+	if !locked && errors.Is(err, device.ErrVolumePolicy) { // it can't be told which output that is, or somebody else is at its volume
 		return out.unset(ctx, level, err)
 	}
 	if later != nil {
