@@ -1407,6 +1407,28 @@ rimokon mcp                    an MCP server on stdin/stdout, so AI apps (Claude
 
 </details>
 
+## In scripts
+
+Each command ends with an exit code that says what became of it:
+
+| Code | What it means |
+|---|---|
+| 0 | It's done |
+| 1 | It was tried, and it failed: the TV is off or refuses, a server doesn't answer, a file isn't there |
+| 2 | The command itself is the mistake (a wrong word, option, number or name), or that kind of TV or speaker can't do it at all. Trying again doesn't help |
+| 3 | Only from `rimokon notify`, `rimokon alert` and `rimokon message`: the TV is off, so nobody saw the message |
+
+What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+
+```sh
+before=$(rimokon vol)
+rimokon vol 8
+rimokon notify "Dinner is ready"
+rimokon vol "$before"
+```
+
+`rimokon status --json`, `rimokon tvs --json` and the other lists with `--json` are for programs to read.
+
 ## The log
 
 Every part of Rimokon writes one log, `~/.local/state/rimokon/beam.log` (under `$XDG_STATE_HOME` when it's set; the same path on a Mac), readable only by you. Past 1 MB it moves to `beam.log.1`, and one older file is kept. Each line is one event:

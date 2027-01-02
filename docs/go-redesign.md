@@ -55,7 +55,7 @@ to a speaker (`beam link`), `beam vol` sets the speaker. Every command that prin
 | `beam playing`, `beam seek <t>` on the TV's app | YouTube | | ✓ (ADB) | | ✓ | ✓ |
 | pointer (remote, bar touchpad) | ✓ | | D-pad | | | |
 
-A command the TV can't do fails with one message for every driver: `beam: the <tv> (<kind>) can't <thing>`, exit code 2. Unknown commands exit 1.
+A command the TV can't do fails with one message for every driver: `beam: the <tv> (<kind>) can't <thing>`, exit code 2. Unknown commands exit 2 too, as does every other mistake in the command itself ([In scripts](using-beam.md#in-scripts)).
 
 ### Casting, the screen, setup and the rest (already `beam`'s own)
 
