@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package simtest plays recorded traffic to a Go simulator and compares its replies with
-// the independent transcript captured from the simulator it replaced.
+// Package simtest sends recorded requests to a simulator and checks its replies
+// against the saved transcript.
 //
 // A scenario is a list of steps, a JSON object each. Its transcript is what came back, in
 // order: every HTTP reply (status and its text, headers, body), every WebSocket reply to a
@@ -22,8 +22,7 @@
 //   - a reply or a line past 64 KiB or 1500 bytes, but for its length and hash;
 //   - the certificate, but for the name on it.
 //
-// testdata/<scenario>.txt is the retired simulator's transcript. Check always compares the
-// Go simulator with it. The captured oracle is frozen; the test cannot regenerate it.
+// Check compares each run with testdata/<scenario>.txt. The test cannot overwrite it.
 package simtest
 
 import (
@@ -123,7 +122,7 @@ type Step struct {
 	Hex     string            `json:"hex,omitempty"`
 }
 
-// Sim is a running Go simulator.
+// Sim is a running simulator.
 type Sim interface {
 	Host() string
 	Close() error
@@ -182,8 +181,7 @@ func Load(t *testing.T, path string) []Step {
 	}
 }
 
-// Check plays the steps to the Go simulator, and fails unless it matches the captured
-// testdata/<name>.txt transcript.
+// Check replays the steps and compares the replies with testdata/<name>.txt.
 func (tv TV) Check(t *testing.T, name string, steps []Step) {
 	t.Helper()
 	golden := filepath.Join("testdata", name+".txt")
@@ -594,8 +592,8 @@ func (p *player) request(s Step) {
 	p.sayNamed(text)
 }
 
-// state says what changed in the TV's state since it was last asked, or all of it the first
-// time, and whenever it isn't written as Python writes JSON.
+// state prints the changes since the last reply. It prints the full state on the
+// first reply and whenever the JSON layout or key order changes.
 func (p *player) state(body string) {
 	if v, err := py.Load([]byte(body)); err == nil && py.AsObject(v) != nil {
 		p.clocks(py.AsObject(v))

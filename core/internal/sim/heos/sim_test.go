@@ -65,7 +65,7 @@ func ask(t *testing.T, s *Sim, command string) (map[string]string, json.RawMessa
 	return r.HEOS, r.Payload
 }
 
-// A test of Beam would use it like this: from the test's own process, through its methods.
+// Here the test runs the simulator in the same process and calls its methods directly.
 func TestFromGo(t *testing.T) {
 	simtest.Turn(t)
 	s := heosOn(t, Options{})
@@ -276,8 +276,8 @@ func TestCloseTwiceAtOnce(t *testing.T) {
 	}
 }
 
-// A method http.server had no handler for gets its 501 on /_sim/'s port, and the connection
-// ends; HEAD's has no body.
+// Unsupported methods get a 501 on the control port. HEAD gets only headers.
+// The speaker then closes the connection.
 func TestUnsupportedMethod(t *testing.T) {
 	simtest.Turn(t)
 	s := heosOn(t, Options{})
@@ -326,8 +326,7 @@ func TestSet_NoJSONForm(t *testing.T) {
 	}
 }
 
-// Control requests are the actual HTTP interface used by the retired Python
-// HEOS simulator tests, while ask above uses the separate HEOS TCP port.
+// Control requests use HTTP. The speaker commands in ask use a separate TCP port.
 func playerControl(t *testing.T, s *Sim, method, path, body string, wantStatus int) []byte {
 	t.Helper()
 	url := "http://" + net.JoinHostPort(s.Host(), strconv.Itoa(s.ControlPort())) + path

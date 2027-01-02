@@ -8,26 +8,18 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// This simulator answers as the Python one did (now retired): testdata has what
-// that said to the same traffic. Beyond what simtest leaves out, the two differ in this:
+// The tests replay recorded traffic. These rules affect how replies are compared:
 //
-//   - A /_sim/set body that JSON doesn't read is refused with "send a JSON object", as one that
-//     isn't an object is; the Python one said what its parser said. So is JSON that only Python
-//     reads: NaN, a byte-order mark, UTF-16, and text that isn't UTF-8. A lone surrogate in a
-//     string (\ud800) is U+FFFD here; Python kept it.
-//   - /_sim/set refuses true and false as a code; Python took them as 1 and 0, being ints to it.
-//   - Start, and so the program, refuses an address past this machine; the Python one took it.
-//   - A request package http refuses gets its 400 before the simulator sees it: an HTTP/1.1 one
-//     with no Host, a path with a % that isn't an escape, a header value with a control
-//     character, or a Content-Length that isn't a whole number. A chunked body is skipped, as
-//     the Python one skipped it, and the connection stays in step; so is a GET's body.
-//   - A header's value has its trailing spaces and tabs cut, as package http reads it; the
-//     Python one kept them in a User-Agent.
-//   - A silent answer's connection is closed after its 30 s; the Python one then read the next
-//     request on it.
+//   - /_sim/set requires a JSON object in UTF-8. It rejects NaN and a byte order mark.
+//     It replaces a lone surrogate with U+FFFD.
+//   - A boolean cannot set a response code.
+//   - Start rejects addresses outside this machine.
+//   - HTTP rejects malformed requests with 400. It drains chunked bodies and GET bodies
+//     so the next request starts in the right place.
+//   - The server trims trailing spaces and tabs from header values.
+//     A silent reply closes the connection after 30 seconds.
 //
-// A method that http.server had no handler for (HEAD, PUT, DELETE, OPTIONS) gets its 501, as
-// Python 3.14 writes it; sim_test.go has it, since the page differs between Python versions.
+// See sim_test.go for the exact 501 reply to unsupported methods.
 var tv = simtest.TV{
 	Start:   func() (simtest.Sim, error) { return Start(Options{Port: port}) },
 	Control: port,
@@ -35,12 +27,10 @@ var tv = simtest.TV{
 	Names:   func(string) [][2]string { return nil },
 }
 
-// port is the one both simulators serve on here: a real one's 80 needs root.
+// Use a high port so the tests can bind it without privileges.
 const port = 8080
 
-// The traffic of the suites that start the Python simulator, as it got it: the speakers'
-// contract suite (then tests/contract/test_beam_speakers.py) in both its modes, and the log's
-// (tests/test_log.py's SpeakerTextStaysOut).
+// Replay requests from both modes of the speaker tests and the log tests.
 func TestParity_Recorded(t *testing.T) {
 	simtest.Turn(t)
 	tv.Check(t, "recorded", simtest.Load(t, "testdata/recorded.jsonl"))

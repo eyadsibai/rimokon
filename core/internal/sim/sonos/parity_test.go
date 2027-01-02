@@ -10,32 +10,20 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// This simulator answers as the Python one did (now retired): testdata has what that
-// said to the same traffic. Beyond what simtest leaves out, the two differ in this:
+// The tests replay recorded traffic. These rules affect how replies are compared:
 //
-//   - A /_sim/set body that JSON doesn't read is refused with "send a JSON object", as one that
-//     isn't an object is; the Python one said what its parser said. So is JSON that only Python
-//     reads: NaN, a byte-order mark, UTF-16, and text that isn't UTF-8. A lone surrogate in a
-//     string (\ud800) is U+FFFD here; Python kept it.
-//   - /_sim/set refuses true and false as a volume or an error code; Python took them as 1 and
-//     0, being ints to it. It refuses a garbled kind that's a list or an object; the Python one
-//     failed there, and hung up with no answer.
-//   - Start, and so the program's --volume, refuses a volume out of 0-100, and an address past
-//     this machine; the Python one took both. An empty room name at the start is Den (Set can
-//     make it empty).
-//   - A request package http refuses gets its 400 before the simulator sees it: an HTTP/1.1 one
-//     with no Host, a path with a % that isn't an escape, a header value with a control
-//     character, or a Content-Length that isn't a whole number (the Python one read a negative
-//     one as "all there is", and hung up on one that wasn't a number). A chunked body is
-//     skipped, as the Python one skipped it, and the connection stays in step (the Python one
-//     read the chunks as the next request); so is a GET's body (the Python one never read it).
-//   - A header's value has its trailing spaces and tabs cut, as package http reads it; the
-//     Python one kept them in a User-Agent.
-//   - A silent answer's connection is closed after its 30 s; the Python one then read the next
-//     request on it.
+//   - /_sim/set requires a JSON object in UTF-8. It rejects NaN and a byte order mark.
+//     It replaces a lone surrogate with U+FFFD.
+//   - A boolean cannot set the volume or an error code. Lists and objects cannot
+//     select a garbled response.
+//   - Start rejects addresses outside this machine. It also checks the volume range (0 to 100).
+//     A room with an empty name at startup gets the default name. Set can clear it later.
+//   - HTTP rejects malformed requests with 400. It drains chunked bodies and GET bodies
+//     so the next request starts in the right place.
+//   - The server trims trailing spaces and tabs from header values.
+//     A silent reply closes the connection after 30 seconds.
 //
-// A method that http.server had no handler for (HEAD, PUT, DELETE, OPTIONS) gets its 501, as
-// Python 3.14 writes it; sim_test.go has it, since the page differs between Python versions.
+// See sim_test.go for the exact 501 reply to unsupported methods.
 var tv = simtest.TV{
 	Start:   func() (simtest.Sim, error) { return Start(Options{}) },
 	Control: DefaultPort,
@@ -46,10 +34,9 @@ var tv = simtest.TV{
 	},
 }
 
-// The traffic of the suites that start the Python simulator, as it got it: the speakers'
-// contract suite (then tests/contract/test_beam_speakers.py) in both its modes, and the log's
-// (tests/test_log.py's SpeakerTextStaysOut). The test's own User-Agent stands in for theirs,
-// and "junk" for "huge", whose 128 KiB TestHuge has.
+// Replay requests from both modes of the speaker tests and the log tests.
+// Use the test's own User-Agent. TestHuge covers the 128 KiB reply, so this
+// recording uses junk in its place.
 func TestParity_Recorded(t *testing.T) {
 	simtest.Turn(t)
 	steps := simtest.Load(t, "testdata/recorded.jsonl")
@@ -161,7 +148,7 @@ func TestParity_Actions(t *testing.T) {
 	tv.Check(t, "actions", steps)
 }
 
-// SOAPACTION and the body, written in every way the Python one read, and some it didn't.
+// Check which headers and bodies yield a SOAP action and arguments.
 func TestParity_SOAP(t *testing.T) {
 	simtest.Turn(t)
 	urn := "urn:schemas-upnp-org:service:RenderingControl:1"
