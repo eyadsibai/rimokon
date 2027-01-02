@@ -505,6 +505,7 @@ func TestGridAlphabetSwitch(t *testing.T) {
 	call, sock = onTV(t, tv, nil)
 	units = append([]unit(nil), alef...)
 	msg, err = gridType(context.Background(), call, sock, "net.mbc.shahid-lgapp", &units, nil)
+	sock.Close(10 * time.Second) // the TV has had every key then
 	if err != nil || msg != "" || len(units) != 0 {
 		t.Fatalf("%q, %v, left %v", msg, err, units)
 	}
@@ -725,6 +726,7 @@ func TestGridRetryKeepsLetterWhenToggleCaptureFails(t *testing.T) {
 		t.Fatalf("after toggle: %v, left %v", err, units)
 	}
 	msg, err := gridType(t.Context(), base, sock, "net.mbc.shahid-lgapp", &units, nil)
+	sock.Close(10 * time.Second) // the TV has had every key then
 	if msg != "" || err != nil || len(units) != 0 {
 		t.Fatalf("retry: %q, %v, left %v", msg, err, units)
 	}

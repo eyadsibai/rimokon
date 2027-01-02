@@ -17,6 +17,7 @@ func typeOnto(t *testing.T, tv *fakePlex, app string, units ...unit) (msg string
 	defer cancel()
 	call, sock := onTV(t, tv, nil)
 	msg, err := gridType(ctx, call, sock, app, &units, nil)
+	sock.Close(10 * time.Second) // the TV has had every key then
 	if err != nil {
 		t.Fatalf("typing: %v", err)
 	}

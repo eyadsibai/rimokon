@@ -39,6 +39,7 @@ func typing(t *testing.T, tv *fakePlex, app, text string) (why string, left int)
 	call, sock := onTV(t, tv, nil)
 	units := letters(text)
 	msg, err := gridType(ctx, call, sock, app, &units, nil)
+	sock.Close(10 * time.Second) // once it answers, the TV has had every key: typing waits for no box that it doesn't know
 	var fault gridFault
 	switch {
 	case errors.As(err, &fault):
