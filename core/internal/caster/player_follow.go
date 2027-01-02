@@ -412,6 +412,11 @@ func (p *queuePlayer) pollStart(l looked) {
 
 // makesJump has a TV that plays on after a pause go where it was told to meanwhile.
 func (p *queuePlayer) makesJump() {
+	if p.on.mode == "stream" { // it was moved to a TV that has it converted: that starts over, from there
+		p.asked.jumps = false
+		p.seek(clock(p.asked.pending))
+		return
+	}
 	if p.takesHeldJump(false) {
 		return
 	}

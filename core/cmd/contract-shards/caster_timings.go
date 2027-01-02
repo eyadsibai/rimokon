@@ -183,6 +183,7 @@ var casterTimings = []casterTiming{
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
 	{"TestMessageWhileAFilmWaits", 10, 10},
 	{"TestMovePlaybackCarriesAJumpThatWaits", 4, 1},
+	{"TestMovePlaybackCarriesAJumpThatWaitsIntoAConversion", 5, 1},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},

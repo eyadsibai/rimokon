@@ -165,3 +165,35 @@ func TestCastKeepsNoJumpForATVThatsGone(t *testing.T) {
 		t.Errorf("status says %v", subset(st, "state", "position", "jump_waits"))
 	}
 }
+
+// A song that an LG plays as it is may be converted for the TV that it's moved to. The jump is another conversion
+// there, from its place.
+func TestMovePlaybackCarriesAJumpThatWaitsIntoAConversion(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	f := bareFixture(t)
+	living, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, PausedSeekRefused: true, Sound: &lg.Sound{Takes: 300 * time.Millisecond}})
+	must(t, err)
+	t.Cleanup(func() { must(t, living.Close()) })
+	bed, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "bed"})
+	must(t, err)
+	t.Cleanup(func() { must(t, bed.Close()) })
+	f.configure(tvConfig{"living", "lg", living.Host()}, tvConfig{"bed", "dlna", bed.Host()})
+	t.Cleanup(f.end)
+	f.ok("play", f.video("song.flac", nil, musicProbe("flac", "flac")))
+	f.until(object{"state": "playing", "mode": "direct", "position": func(v any) bool { return num(v) >= 1 }})
+	f.ok("pause")
+	f.waitsFor(200, "3:20", "seek", "200")
+	player, err := dlna.FindPlayer(context.Background(), living.Host(), 0)
+	must(t, err)
+	f.ok("resume")
+	f.Until("the first TV to play on", func() bool { return player.State(context.Background()) == "PLAYING" })
+	if r := f.Run("rimokon", "-t", "=living", "move", "=bed"); r.Code != 0 {
+		t.Fatalf("exit %d, %q", r.Code, r.Err)
+	}
+	f.until(object{"state": "playing", "tv": "bed", "mode": "stream", "jump_waits": noWord, "position": func(v any) bool { return inRange(v, 200, 215) }})
+	if uri := bed.State().URI; !strings.Contains(uri, "?t=200&") {
+		t.Errorf("the second TV has %q", uri)
+	}
+}
