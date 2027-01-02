@@ -562,20 +562,16 @@ func TestScheduleSamsungOffChecksStandbyBeforePairing(t *testing.T) {
 	}
 }
 
-// A Fire TV answers while it's off too, and `rimokon app` turns it on first. Nobody may be looking when a schedule runs
-// or Home Assistant asks, so there only `on` does.
-func TestAScheduleTurnsOnAFireTVOnlyByOn(t *testing.T) {
-	sandbox(t, "")
+// pairedFireTV is a Fire TV that has allowed this computer: den, the only TV in the settings.
+func pairedFireTV(t *testing.T) *simfiretv.Sim {
+	t.Helper()
 	tv, err := simfiretv.Start(simfiretv.Options{Host: "127.0.0.1", Port: simfiretv.FreePort, DIALPort: simfiretv.FreePort, SSDPPort: simfiretv.FreePort,
 		TV: map[string]any{"prompt": simfiretv.Allowed}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { tv.Close() })
-	conf := fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", tv.Host(), tv.Port())
-	if err := os.WriteFile(config.ConfigFile(), []byte(conf), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	sandbox(t, fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", tv.Host(), tv.Port()))
 	settings, err := config.Settings()
 	if err != nil {
 		t.Fatal(err)
@@ -585,6 +581,17 @@ func TestAScheduleTurnsOnAFireTVOnlyByOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := drv.(device.Pairer).Pair(t.Context(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	return tv
+}
+
+// A Fire TV answers while it's off too, and `rimokon app` turns it on first. Nobody may be looking when a schedule runs
+// or Home Assistant asks, so there only `on` does.
+func TestAScheduleTurnsOnAFireTVOnlyByOn(t *testing.T) {
+	tv := pairedFireTV(t)
+	settings, err := config.Settings()
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := tv.Set(map[string]any{"power": "Asleep", "clear": true}); err != nil {
