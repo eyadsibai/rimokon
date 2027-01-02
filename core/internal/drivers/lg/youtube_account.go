@@ -52,8 +52,8 @@ const (
 	errAccountUnpaired = accountError("youtube_account needs this computer paired with the TV (rimokon pair)")
 )
 
-// errNotAsked is a TV that doesn't ask, or doesn't any more.
-var errNotAsked = errors.New("the TV doesn't ask")
+// errNotAsked is a TV that doesn't ask, or doesn't any more. One that asks in another way looks the same.
+var errNotAsked = errors.New("YouTube on the TV doesn't ask who's watching, or not in the way that Rimokon knows")
 
 // chooser is one go at the question on a TV.
 type chooser struct {
@@ -96,17 +96,24 @@ func (w *youtubeWait) chooseAccount(ctx context.Context, link *youtube.Link, loa
 	if err != nil && asked && in.Err() != nil && ctx.Err() == nil {
 		err = errAccountSlow
 	}
+	// It's all in the log too: the remotes say only that the video waits
+	log := func(level, safe, message string) {
+		rimokonlog.LogSafe("rimokon", level, "lg: youtube_account: "+safe, message)
+	}
 	switch {
 	case err == nil:
-		w.say("chose " + config.AccountWords(w.d.conf.account) + " in YouTube on the TV")
+		chose := "chose " + config.AccountWords(w.d.conf.account)
+		log("INFO", chose, "")
+		w.say(chose + " in YouTube on the TV")
 	case errors.As(err, &w.theirs):
-		// The remotes say only that the video waits
-		rimokonlog.LogSafe("rimokon", "WARN", "lg: youtube_account: "+err.Error(), "")
+		log("WARN", err.Error(), "")
 		if asked { // else it's said if the video waits
 			w.waits()
 		}
-	case !errors.Is(err, errNotAsked):
-		debug(fmt.Sprintf("couldn't choose an account: %v", err))
+	case errors.Is(err, errNotAsked):
+		log("DEBUG", err.Error(), "")
+	default:
+		log("DEBUG", "couldn't look at the TV", err.Error())
 	}
 }
 

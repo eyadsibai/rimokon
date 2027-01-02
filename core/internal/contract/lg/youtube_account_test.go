@@ -44,6 +44,20 @@ func (h *home) wantChosen(chosen, keys string) {
 	h.wantPlaying(baseYTVideo, 0)
 }
 
+// wantLogged checks what the log has of youtube_account: the level and the words of one line, "" for none.
+func (h *home) wantLogged(want string) {
+	h.t.Helper()
+	log, got := h.read("state/beam/beam.log"), ""
+	for line := range strings.Lines(log) {
+		if before, words, ours := strings.Cut(strings.TrimSuffix(line, "\n"), "lg: youtube_account: "); ours {
+			got += strings.Fields(before)[2] + " " + words
+		}
+	}
+	if got != want {
+		h.t.Errorf("the log has %q, want %q:\n%s", got, want, log)
+	}
+}
+
 func TestYouTubeAccount(t *testing.T) {
 	for name, c := range map[string]struct {
 		account      string
@@ -62,6 +76,7 @@ func TestYouTubeAccount(t *testing.T) {
 			if sent := slices.DeleteFunc(h.inLounge().Sent, func(s lgsim.LoungeSent) bool { return s.Command != "setPlaylist" }); len(sent) != 2 {
 				t.Errorf("the app was told %+v, want each video once", sent)
 			}
+			h.wantLogged("INFO " + strings.TrimSuffix(c.out, " in YouTube on the TV\n"))
 		})
 	}
 }
@@ -93,22 +108,24 @@ func TestYouTubeAccount_InDoubt(t *testing.T) {
 			h.sim.Set(to{"youtube_plays": nil, "remote": []string{"LEFT", "LEFT", "LEFT", "ENTER"}})
 			p.Wait().Want(0, c.why+pickAccount, "")
 			h.wantChosen("1", c.keys)
-			if why, log := strings.TrimSuffix(c.why, "; "), h.read("state/beam/beam.log"); !strings.Contains(log, why) || strings.Contains(log, " WARN ") != (why != "") {
-				t.Errorf("want %q in the log:\n%s", why, log)
+			if c.why != "" {
+				c.why = "WARN " + strings.TrimSuffix(c.why, "; ")
 			}
+			h.wantLogged(c.why)
 		})
 	}
 }
 
 // YouTube that DIAL starts doesn't ask, and goes on with the account that was used last: nothing is pressed, whatever
-// the setting says.
+// the setting says. Only the log's details tell of it.
 func TestYouTubeAccount_NotAsked(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", h.host, "youtube_account = 3"))
 	h.sim.Set(to{"youtube_accounts": to{"accounts": 3, "opened": true}})
-	h.lounged().Beam("youtube", baseYTVideo).Want(0, "", "")
+	h.lounged().with("RIMOKON_DEBUG=1").Beam("youtube", baseYTVideo).Want(0, "", "")
 	h.wantChosen("", "")
 	h.baseWantDIALLog("POST")
+	h.wantLogged("DEBUG YouTube on the TV doesn't ask who's watching, or not in the way that Rimokon knows")
 }
 
 // A TV that goes off while an account is being chosen isn't turned on again, and gets no other key.

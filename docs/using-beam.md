@@ -852,7 +852,8 @@ If Rimokon isn't sure, it presses no more keys and waits for you to choose, as i
 
 - YouTube doesn't always ask. On one LG it didn't when Rimokon had to start it. It goes on with the account that was used last then, whatever the setting says.
 - The number is a place in the row, not a name. Look at the row again after an account was added or removed.
-- This was tried on a simulated TV. Rimokon knows the question from screenshots of one LG (a C3), and another model may show it in another way. No account has been chosen on a real TV with it yet.
+- This was tried on a simulated TV. No account has been chosen on a real TV with it yet.
+- Rimokon knows the question from screenshots of one LG (a C3), and another model may show it in another way. After `RIMOKON_DEBUG=1 rimokon youtube <a video>`, `rimokon logs` says if Rimokon didn't find the question.
 
 ### Searching from your computer or phone
 
