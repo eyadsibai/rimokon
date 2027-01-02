@@ -408,6 +408,33 @@ func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 	})
 }
 
+// The service may stop a broadcast while its TV is still answering a jump.
+type stopDuringJump struct {
+	*room
+	stop context.CancelFunc
+}
+
+func (r stopDuringJump) seek(ctx context.Context, _ float64) (float64, error) {
+	r.stop()
+	return -1, ctx.Err()
+}
+
+func TestAStoppedBroadcastHasNoPlayAfterAJump(t *testing.T) {
+	w, _ := newWall(t, "den lg")
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	g := &broadcast{ctx: ctx, finder: w.finder, now: w.now, changed: func() {}}
+	m := &member{g: g, name: "den", state: "paused"}
+	r := w.rooms("den")["den"]
+	w.put(func() { r.shows(ourVideo, "paused", 0) })
+	m.app = &appWatch{tv: stopDuringJump{r, stop}}
+	m.on.app.jumps, m.asked.owes = true, true
+	m.steersApp(true, 60, false)
+	if slices.Contains(w.ran, "den|tv play|") {
+		t.Error("a play key went out after the broadcast was stopped")
+	}
+}
+
 // An app that's open but never plays the video says so, and counts as done with after a while.
 func TestAnAppThatNeverPlaysTheVideo(t *testing.T) {
 	w, to := newWall(t, "den androidtv")
