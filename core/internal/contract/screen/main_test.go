@@ -12,6 +12,7 @@ package screen
 import (
 	"encoding/json"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -85,11 +86,12 @@ func newHome(t *testing.T) *desktop.Home {
 // help is what beam screen --help says.
 func help(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(contract.Repo("tests", "fixtures", "screen", "help.txt"))
+	b, err := os.ReadFile(contract.Repo("core", "internal", "screen", "help.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	// the lines with an = are what the command's words are for, in a few words (rimokon help, the completions)
+	return regexp.MustCompile(`(?m)^= .*\n`).ReplaceAllString(string(b), "")
 }
 
 // screenStatus is beam screen status --json, in its order.

@@ -88,9 +88,9 @@ func TestAScene(t *testing.T) {
 func TestCommands_TheKeysTheRemotesAndCompletionsSend(t *testing.T) {
 	keys := []string{"UP", "DOWN", "LEFT", "RIGHT", "ENTER", "BACK", "HOME", "MENU", "INFO", "VOLUMEUP", "VOLUMEDOWN",
 		"MUTE", "PLAY", "PAUSE", "PLAYPAUSE"}
-	completion, err := os.ReadFile(contract.Repo(".local/share/bash-completion/completions/beam"))
+	completion, err := os.ReadFile(contract.Repo(".local/share/bash-completion/completions/rimokon"))
 	must(t, err)
-	offered := regexp.MustCompile(`_beam_cectv_keys="([^"]+)"`).FindSubmatch(completion)
+	offered := regexp.MustCompile(`_rimokon_cectv_keys="([^"]+)"`).FindSubmatch(completion)
 	if offered == nil {
 		t.Fatal("the completion offers no keys")
 	}

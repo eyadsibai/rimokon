@@ -340,7 +340,7 @@ func TestOnAndOff_WhatItNotesIsNotWhatIs(t *testing.T) {
 func TestOnAndOff_OffWhenItsOff(t *testing.T) {
 	h := newHome(t)
 	h.Screen("off").Want(0, off, "")
-	h.Screen("off", "now").Want(0, off, "")
+	h.Screen("off", "now").Want(2, "", "beam: usage: rimokon screen off\n")
 	acts(t, h)
 	h.Set(func(st *desktop.State) { st.Instances, st.Pactl = nil, false }) // with no Hyprland and no sound server either
 	h.Screen("off").Want(0, off, "")
@@ -423,9 +423,9 @@ func TestOnAndOff_OptionsAndSettings(t *testing.T) {
 	other := []string{"screen.mode = '1280x720@60'", "screen.pos = 'auto-left'", "screen.scale = 1"}
 	nines := []string{"TV_SCREEN_MODE=9", "TV_SCREEN_POS=9", "TV_SCREEN_SCALE=9"}
 	flags := []string{"--mode", "1920x1080@120", "--pos", "0x0", "--scale", "0.75"}
-	for _, c := range []struct { // an option, else the environment, else the config
+	for _, c := range []struct { // an option, else the config, else the environment
 		config, env, args []string
-	}{{mine, nil, nil}, {other, mineEnv, nil}, {other, nil, flags}, {other, nines, flags}} {
+	}{{mine, nil, nil}, {mine, nines, nil}, {nil, mineEnv, nil}, {other, nil, flags}, {other, nines, flags}} {
 		h.Reset(append(append([]string{}, desktop.OtherTV...), c.config...)...)
 		h.With(c.env...).Screen(append([]string{"on"}, c.args...)...).Want(0, line, "")
 		if got := h.Acts(); len(got) < 2 || got[1] != rule {

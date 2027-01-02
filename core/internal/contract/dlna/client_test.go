@@ -102,19 +102,19 @@ func TestClient_WhatItSends(t *testing.T) {
 	}
 }
 
-// The port it asks from is the settings', and the environment's before that.
+// The port it asks from is the environment's, and the settings' before that, as for every command.
 func TestClient_Port(t *testing.T) {
 	h := newClient(t)
 	other := contract.FreePort(t)
 	for other == h.port {
 		other = contract.FreePort(t)
 	}
+	h.Beam("vol").Want(0, "21\n", "")
 	h.ConfigTOML(fmt.Sprintf("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '%s'\n[cast]\ndlna_port = %d # comment\n", h.r.host, other))
-	h.Without("DLNA_PORT").Beam("vol").Want(0, "21\n", "")
 	h.Beam("vol").Want(0, "21\n", "")
 	searches, _, _, _ := h.r.recorded()
-	if len(searches) != 2 || searches[0].Port != other || searches[1].Port != h.port {
-		t.Errorf("ports in %+v, want %d then %d", searches, other, h.port)
+	if len(searches) != 2 || searches[0].Port != h.port || searches[1].Port != other {
+		t.Errorf("ports in %+v, want %d then %d", searches, h.port, other)
 	}
 }
 

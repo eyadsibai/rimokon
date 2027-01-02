@@ -41,5 +41,5 @@ Defaults in ~/.config/rimokon/config.toml:
   audio = "tv"       # tv streams audio to Moonlight/Sonos; local keeps laptop speakers
   layout = "extend"  # or mirror
 
-Environment overrides: TV_SCREEN_MODE, TV_SCREEN_POS, TV_SCREEN_SCALE,
-                       TV_SCREEN_AUDIO, TV_SCREEN_LAYOUT.
+Where config.toml says nothing, these count: TV_SCREEN_MODE, TV_SCREEN_POS,
+TV_SCREEN_SCALE, TV_SCREEN_AUDIO, TV_SCREEN_LAYOUT (environment variables).

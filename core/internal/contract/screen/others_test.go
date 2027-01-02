@@ -72,10 +72,10 @@ func TestRuntimeFolder_OneOthersCanRead(t *testing.T) {
 	}
 }
 
-func TestRuntimeFolder_HelpNeedsItToo(t *testing.T) {
+func TestRuntimeFolder_HelpNeedsNone(t *testing.T) {
 	h := newHome(t)
 	h.File("run/tv-screen", "", 0o600)
-	h.Screen("help").Want(1, "", "beam: won't use "+h.Runtime+": it isn't a folder of yours. Remove it, or set XDG_RUNTIME_DIR.\n")
+	h.Screen("help").Want(0, help(t), "")
 }
 
 // ---------- beam screen pair --web: Sunshine's own page ----------
