@@ -71,6 +71,7 @@ func unpairedWith(t *testing.T, fields map[string]string, options atvremote.Opti
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
+	set(t, s, map[string]any{"features": remotev2.ClientFeatures}) // (see aListener)
 	f := map[string]string{"api_port": strconv.Itoa(s.APIPort()), "pair_port": strconv.Itoa(s.PairPort()), "mac": s.MAC()}
 	for k, v := range fields {
 		f[k] = v

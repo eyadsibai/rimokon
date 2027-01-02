@@ -12,6 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/microphone"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -29,6 +30,7 @@ type pipeInput struct {
 	held    remotev2.KeyCode
 	release func() error
 	expires <-chan time.Time
+	talks   talks
 }
 
 func (in *pipeInput) letGo() error {
@@ -58,6 +60,8 @@ func (in *pipeInput) run(ctx context.Context, lines <-chan keypress.Line) (err e
 			if err := in.letGo(); err != nil {
 				return err
 			}
+		case news := <-in.talks.news:
+			in.hear(news)
 		case line, ok := <-lines:
 			if !ok {
 				return nil
@@ -86,6 +90,23 @@ func (in *pipeInput) run(ctx context.Context, lines <-chan keypress.Line) (err e
 	}
 }
 
+// hear says how talking goes. What went wrong is said also when the key is up again.
+func (in *pipeInput) hear(news talkNews) {
+	down := in.talks.down(news)
+	switch {
+	case errors.Is(news.err, microphone.ErrTap):
+		in.p.talk("tapped")
+		return
+	case down && news.listening:
+		in.p.talk("listening")
+	case down:
+		in.p.talk("over")
+	}
+	if news.err != nil {
+		in.p.say("voice: %v", news.err)
+	}
+}
+
 // answer says what became of a line, if it's numbered.
 func (in *pipeInput) answer(ctx context.Context, line keypress.Line, err error) {
 	if ctx.Err() != nil {
@@ -103,11 +124,14 @@ func (in *pipeInput) do(ctx context.Context, cmd, rest string) error {
 	// A delayed key-up must never let go of a different key. All other
 	// input ends a hold before waiting on the arrows or issuing a command.
 	if cmd == "release" {
-		if code, ok := keyCode(rest); ok && in.held == code {
+		if rest == voiceHold {
+			in.talks.letGo()
+		} else if code, ok := keyCode(rest); ok && in.held == code {
 			return in.letGo()
 		}
 		return nil
 	}
+	in.talks.letGo()
 	if err := in.letGo(); err != nil {
 		return err
 	}
@@ -127,6 +151,13 @@ func (in *pipeInput) do(ctx context.Context, cmd, rest string) error {
 	s := in.p.s
 	switch cmd {
 	case "hold":
+		if rest == voiceHold && s.canTalk() {
+			if err := keypress.Go(ctx); err != nil { // late, it would record what isn't meant for the TV
+				return err
+			}
+			in.talks.start()
+			return nil
+		}
 		code, err := nativeHoldCode(device.Key(rest))
 		if err != nil {
 			return err

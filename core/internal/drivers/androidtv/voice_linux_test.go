@@ -18,8 +18,7 @@ func TestTalk_TheNetworkGoes(t *testing.T) {
 	}
 	for _, done := range []bool{true, false} {
 		gate := simkit.NewGate()
-		tv, d := pairedWith(t, nil, atvremote.Options{Gate: gate})
-		set(t, tv, map[string]any{"voice_mode": "accept"})
+		tv, d := aListener(t, atvremote.Options{Gate: gate})
 		sound, ended := make(chan []byte, 2), make(chan error, 1)
 		sound <- spoken(t)
 		go func() { ended <- d.Talk(bg, sound, func() {}) }()

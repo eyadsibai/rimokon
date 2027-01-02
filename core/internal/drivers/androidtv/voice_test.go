@@ -36,8 +36,17 @@ func said(pieces ...[]byte) <-chan []byte {
 	return c
 }
 
-// talk has the TV listen, and says how often it was told that it does.
-func talk(ctx context.Context, d *Driver, sound <-chan []byte) (listened int, err error) {
+// aListener is aTV that listens to what's said. The other tests' don't: what a remote shows then depends on this
+// computer too, as a Mac has no recorder.
+func aListener(t *testing.T, options ...atvremote.Options) (*atvremote.Sim, *Driver) {
+	t.Helper()
+	tv, d := pairedWith(t, nil, append(options, atvremote.Options{})[0])
+	set(t, tv, map[string]any{"features": remotev2.ClientFeatures | remotev2.FeatureVoice, "voice_mode": "accept"})
+	return tv, d
+}
+
+// talkTo has the TV listen, and says how often it was told that it does.
+func talkTo(ctx context.Context, d *Driver, sound <-chan []byte) (listened int, err error) {
 	err = d.Talk(ctx, sound, func() { listened++ })
 	return listened, err
 }
@@ -53,8 +62,7 @@ func heard(t *testing.T, tv *atvremote.Sim) atvremote.VoiceState {
 }
 
 func TestTalk(t *testing.T) {
-	tv, d := aTV(t, nil)
-	set(t, tv, map[string]any{"voice_mode": "accept"})
+	tv, d := aListener(t)
 	sound := spoken(t)
 	// (the first piece waits with the rest, and nothing is asked of the TV before it's there)
 	late := make(chan []byte)
@@ -67,7 +75,7 @@ func TestTalk(t *testing.T) {
 		late <- sound[100:]
 		close(late)
 	}()
-	listened, err := talk(bg, d, late)
+	listened, err := talkTo(bg, d, late)
 	if err != nil || listened != 1 {
 		t.Fatalf("%v, and it was told %d times that the TV listens", err, listened)
 	}
@@ -95,12 +103,11 @@ func TestTalk_TVsThatDont(t *testing.T) {
 			"the TV didn't start to listen. Try again, or try the microphone of its own remote", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			tv, d := aTV(t, nil)
-			set(t, tv, map[string]any{"voice_mode": "accept"})
+			tv, d := aListener(t)
 			set(t, tv, c.tv)
 			var errs text
 			d.PromptTo(&errs)
-			listened, err := talk(bg, d, said(spoken(t)))
+			listened, err := talkTo(bg, d, said(spoken(t)))
 			says(t, err, c.kind, c.says)
 			if listened != 0 || tv.State().Voice != nil || (len(pressed(tv)) > 0) != c.asked || errs.String() != "" {
 				t.Errorf("it was told %d times that the TV listens: %+v, keys %v, and on stderr %q", listened, tv.State().Voice, pressed(tv), errs.String())
@@ -108,16 +115,15 @@ func TestTalk_TVsThatDont(t *testing.T) {
 		})
 	}
 	_, d := unpaired(t, nil)
-	if _, err := talk(bg, d, said(spoken(t))); !errors.Is(err, device.ErrNotPaired) {
+	if _, err := talkTo(bg, d, said(spoken(t))); !errors.Is(err, device.ErrNotPaired) {
 		t.Errorf("a TV that isn't paired: %v", err)
 	}
 }
 
 // With nothing recorded there's nothing to ask of the TV.
 func TestTalk_NothingSaid(t *testing.T) {
-	tv, d := aTV(t, nil)
-	set(t, tv, map[string]any{"voice_mode": "accept"})
-	if listened, err := talk(bg, d, said()); err != nil || listened != 0 || len(pressed(tv)) != 0 {
+	tv, d := aListener(t)
+	if listened, err := talkTo(bg, d, said()); err != nil || listened != 0 || len(pressed(tv)) != 0 {
 		t.Errorf("%v, it was told %d times that the TV listens, keys %v", err, listened, pressed(tv))
 	}
 }
@@ -126,10 +132,9 @@ func TestTalk_NothingSaid(t *testing.T) {
 func TestTalk_Stopped(t *testing.T) {
 	for _, when := range []string{"before anything was said", "before the TV listens", "while the TV listens"} {
 		t.Run(when, func(t *testing.T) {
-			tv, d := aTV(t, nil)
+			tv, d := aListener(t)
 			ctx, stop := context.WithCancel(bg)
 			defer stop()
-			set(t, tv, map[string]any{"voice_mode": "accept"})
 			sound := make(chan []byte, 1)
 			reached := func() bool { return tv.State().Open == 1 }
 			switch when {
@@ -163,13 +168,13 @@ func TestTalk_Stopped(t *testing.T) {
 
 // The TV has heard enough before the person is done. What was still on its way is refused, and nobody is told.
 func TestTalk_TheTVHasHeardEnough(t *testing.T) {
-	tv, d := aTV(t, nil)
-	set(t, tv, map[string]any{"voice_mode": "accept", "voice_enough": 1})
+	tv, d := aListener(t)
+	set(t, tv, map[string]any{"voice_enough": 1})
 	var errs text
 	d.PromptTo(&errs)
 	sound := make(chan []byte, 1) // never over
 	sound <- append(spoken(t), spoken(t)...)
-	if listened, err := talk(bg, d, sound); err != nil || listened != 1 || errs.String() != "" {
+	if listened, err := talkTo(bg, d, sound); err != nil || listened != 1 || errs.String() != "" {
 		t.Errorf("%v, it was told %d times that the TV listens, and on stderr %q", err, listened, errs.String())
 	}
 	if got := heard(t, tv); got.Phase != "ended" || got.Chunks != 1 {
@@ -182,8 +187,7 @@ func TestTalk_TheTVGoesAway(t *testing.T) {
 	for _, when := range []string{"before anything was said", "while it listens"} {
 		t.Run(when, func(t *testing.T) {
 			gate := simkit.NewGate()
-			tv, d := pairedWith(t, nil, atvremote.Options{Gate: gate})
-			set(t, tv, map[string]any{"voice_mode": "accept"})
+			tv, d := aListener(t, atvremote.Options{Gate: gate})
 			sound := make(chan []byte, 1)
 			reached := func() bool { return tv.State().Open == 1 }
 			if when == "while it listens" {

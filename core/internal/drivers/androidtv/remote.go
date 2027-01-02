@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -66,7 +67,15 @@ func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) error 
 // end of input (nil: EIO, a terminal that went away, is one too), ctx's end, the TV going away,
 // or a key it didn't take. A key that can't go out in time is dropped, and that's said.
 func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypress.Presses, out io.Writer) (err error) {
+	var tasks sync.WaitGroup
+	defer tasks.Wait()
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	voice := &voiceKey{talks: newTalks(ctx, s.d, &tasks), out: out}
 	enhanced := os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1"
+	if s.canTalk() {
+		voice.help(enhanced)
+	}
 	if enhanced {
 		restore, err := term.EnableRemoteKeyEvents(out)
 		if err != nil {
@@ -127,6 +136,8 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 					if err := held.Cancel(); err != nil {
 						return term.RemoteKeyEvent{}, err
 					}
+				case news := <-voice.news:
+					voice.hear(news)
 				}
 				continue
 			}
@@ -145,12 +156,23 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 		if err != nil {
 			return endOfTerminal(err)
 		}
+		if voice.takes(e, read.At) {
+			continue
+		}
 		mode := term.TapOnly
 		if e.Phase == term.KeyPress || e.Phase == term.KeyLegacyTap {
 			down = read.At
 			switch e.Key {
 			case "q", "\x03", "\x04":
 				return nil
+			case "v":
+				if err := held.Cancel(); err != nil {
+					return err
+				}
+				if s.canTalk() {
+					voice.press(e)
+				}
+				continue
 			case "t":
 				if err := held.Cancel(); err != nil {
 					return err

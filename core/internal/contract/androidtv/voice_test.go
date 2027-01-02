@@ -18,6 +18,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
@@ -49,11 +50,11 @@ func (h *home) hears() {
 	h.Until("the TV to hear something", func() bool { v := h.state().Voice; return v != nil && v.Bytes > 0 })
 }
 
-// wantHeard is that the TV heard all that was said, and then nothing but the silence that fills up the last piece; that
-// it was told when it was over; and that no recorder goes on.
-func (h *home) wantHeard() {
+// wantHeard is that the TV heard all that was said, and then nothing but the silence that fills up the last piece. The
+// rest is as for over.
+func (h *home) wantHeard(others int) {
 	h.t.Helper()
-	v := h.heardAll()
+	v := h.over(others)
 	said, err := os.ReadFile(spokenFile())
 	must(h.t, err)
 	if v.Bytes < len(said) {
@@ -65,12 +66,13 @@ func (h *home) wantHeard() {
 	}
 }
 
-// heardAll is what the TV had heard when it was told that it's over. No recorder goes on then.
-func (h *home) heardAll() atvremote.VoiceState {
+// over is what the TV had heard when it was told that it's over. By then no recorder goes on, and only the connections
+// that others need: a pipe's or a remote's.
+func (h *home) over(others int) atvremote.VoiceState {
 	h.t.Helper()
 	h.Until("the end of what the TV hears", func() bool {
-		v := h.state().Voice
-		return v != nil && v.Phase != "offered" && v.Phase != "streaming" && h.state().Open == 0
+		s := h.state()
+		return s.Voice != nil && s.Voice.Phase != "offered" && s.Voice.Phase != "streaming" && s.Open == others
 	})
 	h.wantQuiet()
 	v := *h.state().Voice
@@ -104,6 +106,14 @@ func (h *home) wantQuiet() {
 	for _, e := range h.records() {
 		h.Until(e.Name+" to end", func() bool { return !runs(e.PID) })
 	}
+}
+
+// noRecorder is what's said where there's none.
+func noRecorder() string {
+	if runtime.GOOS == "darwin" {
+		return "recording what you say needs pw-record or arecord, which a Mac doesn't have. It works on Linux"
+	}
+	return "recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: " + installhint.Recorder.Hint()
 }
 
 // runs says whether a process does: one that has ended is still there until its parent takes note.
@@ -142,7 +152,7 @@ func TestVoice(t *testing.T) {
 			tm.WaitFor(listening)
 			tm.Type("\r")
 			tm.WantEnd(0)
-			h.wantHeard()
+			h.wantHeard(0)
 			if got := h.recorded(); !slices.Equal(got, []string{c.used}) {
 				t.Errorf("%q recorded, want %s", got, c.used)
 			}
@@ -175,7 +185,7 @@ func TestVoice_TheEnd(t *testing.T) {
 			h.hears()
 			c.end(tm)
 			tm.WantEnd(c.code)
-			h.heardAll()
+			h.over(0)
 		})
 	}
 }
@@ -206,7 +216,7 @@ func TestVoice_WithoutATerminal(t *testing.T) {
 	h.hears()
 	p.Signal(syscall.SIGTERM)
 	p.Wait().Want(-int(syscall.SIGTERM), "The TV is listening, for half a minute at most.\n", "")
-	h.heardAll()
+	h.over(0)
 }
 
 // A TV may hear by itself when a sentence is over.
@@ -218,17 +228,13 @@ func TestVoice_TheTVHasHeardEnough(t *testing.T) {
 	if got, want := tm.Screen(), listening+"The TV has stopped listening.\r\n"; got != want {
 		t.Errorf("the terminal shows %q, want %q", got, want)
 	}
-	h.heardAll()
+	h.over(0)
 }
 
 // What goes wrong is said, with what to do about it, and nothing is left behind.
 func TestVoice_Trouble(t *testing.T) {
 	t.Parallel()
 	arecord := installhint.Recorder.Hint()
-	install := "recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: " + arecord
-	if runtime.GOOS == "darwin" {
-		install = "recording what you say needs pw-record or arecord, which a Mac doesn't have. It works on Linux"
-	}
 	for _, c := range []struct {
 		name string
 		have []string
@@ -236,7 +242,7 @@ func TestVoice_Trouble(t *testing.T) {
 		tv   to
 		want string
 	}{
-		{"no recorder", nil, "", nil, install},
+		{"no recorder", nil, "", nil, noRecorder()},
 		{"a PipeWire that only records to files", []string{"pw-record"}, "MIC_STUB_PIPEWIRE=0.3.48", nil,
 			"this pw-record is too old, as it can only record to a file. arecord (ALSA) may do it: " + arecord},
 		{"a PipeWire that isn't running", []string{"pw-record"}, "MIC_STUB_FAILS=pw-record", nil,
@@ -309,7 +315,7 @@ func TestVoice_TwoAtOnce(t *testing.T) {
 	h.Beam("voice").Want(1, "", errf("the TV refused to listen. Is another remote talking to it?"))
 	tm.Type("\r")
 	tm.WantEnd(0)
-	h.wantHeard()
+	h.wantHeard(0)
 }
 
 // Nothing of what was said is anywhere but on its way to the TV: not in the log, and not in a file, whatever happens.
@@ -319,7 +325,7 @@ func TestVoice_NothingIsKept(t *testing.T) {
 	tm.WaitFor(listening)
 	tm.Type("\r")
 	tm.WantEnd(0)
-	h.wantHeard()
+	h.wantHeard(0)
 	h.with("MIC_STUB_THEN=gone").Beam("voice")
 	h.sim.Set(to{"voice_mode": "refuse"})
 	h.Beam("voice")
@@ -353,5 +359,316 @@ func TestVoice_NothingIsKept(t *testing.T) {
 		if !strings.Contains(log, want) {
 			t.Errorf("the log has no %q: %q", want, log)
 		}
+	}
+}
+
+// ---------- the pipe ----------
+
+const (
+	readyToListen = `{"ready": true, "keyboard": true, "pad": "dpad", "hold_keys": ["UP", "DOWN", "LEFT", "RIGHT", "ENTER", "HOME", "BACK", "VOICE"]}`
+	talking       = `{"talk": "listening"}`
+	talkedOut     = `{"talk": "over"}`
+)
+
+// pipeThatTalks is the app's pipe to a TV that listens, ready.
+func (h *home) pipeThatTalks() *pipe {
+	h.t.Helper()
+	p := h.pipe()
+	p.expect(readyToListen, active, onLauncher)
+	return p
+}
+
+// A key of the app is held to talk: the TV hears what's said until it's let go, or until anything else is pressed.
+func TestPipe_Voice(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]string{"let go": "release VOICE", "another key": "key HOME"} {
+		t.Run(name, func(t *testing.T) {
+			h := newListener(t, "pw-record")
+			p := h.pipeThatTalks()
+			p.send("hold VOICE")
+			p.expect(talking)
+			p.send(end)
+			h.wantHeard(1)
+			p.send("key BACK")
+			h.Until("the last key", func() bool { return slices.Contains(h.keys(), "BACK") })
+			// Again, as often as one likes
+			h.sim.Set(to{"clear": true})
+			p.send("hold VOICE")
+			p.expect(talking)
+			p.send("release VOICE")
+			h.wantHeard(1)
+			if e := p.finish(); e != "" {
+				t.Errorf("stderr %q", e)
+			}
+		})
+	}
+}
+
+// A release that comes late is another key's: it doesn't cut what's being said.
+func TestPipe_ALateReleaseDoesntEndIt(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	p := h.pipeThatTalks()
+	p.send("hold HOME", "hold VOICE", "release HOME")
+	p.expect(talking)
+	h.hears()
+	had := h.state().Voice.Bytes
+	h.Until("more sound", func() bool { return h.state().Voice.Bytes > had })
+	p.send("release VOICE")
+	h.over(1)
+	p.finish()
+	h.wantKeys("HOME/1", "HOME/2", "SEARCH")
+}
+
+// One that's only tapped is too short for a word. The TV isn't asked, and the app is told, as it says what to do.
+func TestPipe_VoiceTapped(t *testing.T) {
+	h := newListener(t, "pw-record")
+	p := h.pipeThatTalks()
+	p.send("hold VOICE", "release VOICE")
+	p.expect(`{"talk": "tapped"}`)
+	if e := p.finish(); e != "" {
+		t.Errorf("stderr %q", e)
+	}
+	h.wantKeys()
+	h.wantQuiet()
+}
+
+// When it's over by itself, the app is told while its key is still down, and why, if something went wrong. The pipe goes
+// on.
+func TestPipe_VoiceEndsByItself(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		have string
+		env  string
+		tv   to
+		says []string
+		why  string
+	}{
+		{"the TV has heard enough", "pw-record", "MIC_STUB_THEN=noise", to{"voice_enough": 1}, []string{talking, talkedOut}, ""},
+		{"the TV refuses", "pw-record", "", to{"voice_mode": "refuse"}, []string{talkedOut}, "the TV refused to listen. Is another remote talking to it?"},
+		{"the microphone is pulled out", "pw-record", "MIC_STUB_THEN=gone", nil, []string{talking, talkedOut},
+			"the recording ended early: pw-record failed: stream node 57 error: no target node available"},
+		{"the recorder fails", "arecord", "MIC_STUB_FAILS=arecord", nil, []string{talkedOut},
+			"arecord failed: main:852: audio open error: No such file or directory"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newListener(t, c.have)
+			if c.env != "" {
+				h = h.with(c.env)
+			}
+			if c.tv != nil {
+				h.sim.Set(c.tv)
+			}
+			p := h.pipeThatTalks()
+			p.send("hold VOICE")
+			p.expect(c.says...)
+			p.send("release VOICE", "key HOME") // (it's let go at last)
+			h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
+			want := ""
+			if c.why != "" {
+				want = "androidtv pipe: voice: " + c.why + "\n"
+			}
+			if e := p.finish(); e != want {
+				t.Errorf("stderr %q, want %q", e, want)
+			}
+			h.wantQuiet()
+		})
+	}
+}
+
+// The app closes, or is killed, or the TV goes, while the key is down.
+func TestPipe_TheEndWhileTalking(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		end  func(*home, *pipe)
+		code int
+	}{
+		{"its input ends", func(_ *home, p *pipe) { p.CloseInput() }, 0},
+		{"SIGTERM", func(_ *home, p *pipe) { p.Signal(syscall.SIGTERM) }, -int(syscall.SIGTERM)},
+		{"the TV goes", func(h *home, _ *pipe) { h.sim.Set(to{"forget_client": true}) }, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+			p := h.pipeThatTalks()
+			p.send("hold VOICE")
+			p.expect(talking)
+			h.hears()
+			c.end(h, p)
+			if r := p.Wait(); r.Code != c.code {
+				t.Errorf("exit %d, want %d; stderr %q", r.Code, c.code, r.Err)
+			}
+			h.wantQuiet()
+			h.Until("the end of the connections", func() bool { return h.state().Open == 0 })
+			if v := h.state().Voice; c.code != 1 && v.Phase != "ended" {
+				t.Errorf("the TV wasn't told that it's over: %+v", v)
+			}
+		})
+	}
+}
+
+// Where nothing is installed the key is there all the same on Linux, and says what to install.
+func TestPipe_VoiceWithoutARecorder(t *testing.T) {
+	h := newListener(t)
+	p := h.pipe()
+	if runtime.GOOS == "darwin" {
+		p.expect(ready, active, onLauncher)
+		p.finish()
+		return
+	}
+	p.expect(readyToListen, active, onLauncher)
+	p.send("hold VOICE")
+	p.expect(talkedOut)
+	if e, want := p.finish(), "androidtv pipe: voice: "+noRecorder(); e != want+"\n" {
+		t.Errorf("stderr %q, want %q", e, want)
+	}
+	h.wantKeys()
+}
+
+// ---------- the remote in a terminal ----------
+
+// remoteThatTalks is the remote in a terminal, whose TV listens: how says how v is used there.
+func (h *home) remoteThatTalks(how string) *contract.Terminal {
+	h.t.Helper()
+	tm := h.Terminal("remote")
+	tm.WaitFor(remoteHelp)
+	tm.WaitFor("        v talk to the TV (" + how + ")\r\n")
+	tm.WaitRaw()
+	return tm
+}
+
+// A terminal says when a key is pressed, and again and again while it's held, but not when it's let go. So Enter is the
+// end, and it isn't an OK for the TV.
+func TestRemote_Voice(t *testing.T) {
+	h := newListener(t, "pw-record")
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("\r\nThe TV is listening. Press Enter when you're done.\r\n")
+	tm.Type("vvv")
+	h.hears()
+	tm.Type("\r")
+	h.wantHeard(1)
+	tm.Type("h")
+	h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
+	h.wantKeys("SEARCH", "HOME")
+	tm.Type("q")
+	tm.WantEnd(0)
+}
+
+// Any other key ends it too, and does what it does.
+func TestRemote_AnotherKeyEndsIt(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("The TV is listening.")
+	h.hears()
+	tm.Type("m")
+	h.over(1)
+	h.wantKeys("SEARCH", "VOLUME_MUTE")
+	tm.Type("v")
+	h.Until("the TV to listen again", func() bool { return strings.Count(tm.Screen(), "The TV is listening.") == 2 })
+	tm.Type("q")
+	tm.WantEnd(0)
+	h.over(0)
+}
+
+// With Kitty's key events it's held: a release is the end, and so is another window.
+func TestRemote_VoiceHeld(t *testing.T) {
+	t.Parallel()
+	for name, end := range map[string]string{"let go": "\x1b[118;1:3u", "another window": "\x1b[O"} {
+		t.Run(name, func(t *testing.T) {
+			h := newListener(t, "pw-record").with("RIMOKON_REMOTE_KEY_EVENTS=1")
+			tm := h.remoteThatTalks("hold it")
+			tm.Type("\x1b[118;1:1;118u\x1b[118;1:2;118u")
+			tm.WaitFor("\r\nThe TV is listening. Let go of v when you're done.\r\n")
+			tm.Type("\x1b[118;1:2;118u")
+			h.hears()
+			tm.Type(end)
+			h.wantHeard(1)
+			// Only tapped
+			tm.Type("\x1b[118;1:1;118u\x1b[118;1:3u")
+			tm.WaitFor("\r\nhold v while you talk\r\n")
+			tm.Type("\x1b[113;1:1;113u")
+			tm.WantEnd(0)
+			h.wantKeys("SEARCH")
+			h.wantQuiet()
+		})
+	}
+}
+
+// A TV that stops listening, while v is still held: that doesn't start it again.
+func TestRemote_TheTVHasHeardEnough(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	h.sim.Set(to{"voice_enough": 1})
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	for !strings.Contains(tm.Screen(), "\r\nThe TV has stopped listening.\r\n") && !tm.Ended() {
+		tm.Type("v")
+		time.Sleep(30 * time.Millisecond) // as a key that's held repeats
+	}
+	tm.Type("vvh")
+	h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
+	tm.Type("q")
+	tm.WantEnd(0)
+	h.wantKeys("SEARCH", "HOME")
+}
+
+// What goes wrong is said, and the remote goes on.
+func TestRemote_VoiceTrouble(t *testing.T) {
+	h := newListener(t, "pw-record")
+	h.sim.Set(to{"voice_mode": "refuse"})
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v")
+	tm.WaitFor("\r\nthe TV refused to listen. Is another remote talking to it?\r\n")
+	tm.Type("h")
+	h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
+	tm.Type("q")
+	tm.WantEnd(0)
+}
+
+// v is no key where the TV doesn't listen, and isn't spoken of.
+func TestRemote_ATVThatDoesntListen(t *testing.T) {
+	h := newTV(t)
+	h.Install("pw-record")
+	tm := h.remote()
+	tm.Type("vh")
+	h.Until("the next key", func() bool { return len(h.keys()) > 0 })
+	tm.Type("q")
+	tm.WantEnd(0)
+	h.wantKeys("HOME")
+	if strings.Contains(tm.Screen(), "talk") {
+		t.Errorf("the terminal shows %q", tm.Screen())
+	}
+}
+
+// Once something else was pressed, v is pressed anew, however soon.
+func TestRemote_VoiceAgainAtOnce(t *testing.T) {
+	h := newListener(t, "pw-record")
+	tm := h.remoteThatTalks("Enter when you're done")
+	tm.Type("v\r")
+	tm.WaitFor("\r\nnothing was said\r\n")
+	tm.Type("v\rv")
+	tm.WaitFor("The TV is listening.")
+	tm.Type("\r")
+	h.wantHeard(1)
+	tm.Type("q")
+	tm.WantEnd(0)
+	h.wantKeys("SEARCH")
+}
+
+// VOICE is a key only where the TV listens, and only to hold. Nothing is recorded for any other.
+func TestPipe_NoKeyForVoice(t *testing.T) {
+	h := newTV(t)
+	h.Install("pw-record")
+	h = h.with("MIC_STUB_LOG=" + h.Path("recorders"))
+	p := h.started()
+	p.send("hold VOICE", "release VOICE", "key VOICE", "key HOME")
+	h.Until("the next key", func() bool { return len(h.keys()) > 0 })
+	if e, want := p.finish(), "androidtv pipe: hold: unknown key\nandroidtv pipe: key: unknown key 'VOICE'\n"; e != want {
+		t.Errorf("stderr %q, want %q", e, want)
+	}
+	h.wantKeys("HOME")
+	if got := h.recorded(); got != nil {
+		t.Errorf("%q recorded", got)
 	}
 }

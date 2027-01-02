@@ -251,7 +251,7 @@ uses: no developer mode, no ADB. Pair once; the TV shows a code to type here.
                                This computer (Linux) needs pw-record or arecord. Nothing of
                                the sound is kept. It was only tried on a simulator
 = remote: interactive remote in this terminal
-  rimokon tv remote            interactive remote in this terminal
+  rimokon tv remote            interactive remote in this terminal (v: talk to a TV that listens)
 = pipe: drive one connection from stdin
   rimokon tv pipe              one connection driven from stdin, for the bar widget:
                                key NAME · text STR · enter · del [N] · wake · move DX DY ·

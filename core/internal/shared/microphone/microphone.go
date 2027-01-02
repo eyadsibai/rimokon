@@ -82,14 +82,22 @@ type Recording struct {
 	err            error         // why it's over (Err)
 }
 
-// Record starts to record, with the first recorder there is that works.
-func Record() (*Recording, error) {
-	var found []string
+// recorders are those there are here, by their paths.
+func recorders() (found []string) {
 	for _, name := range []string{"pw-record", "arecord"} {
 		if path, err := exec.LookPath(name); err == nil {
 			found = append(found, path)
 		}
 	}
+	return found
+}
+
+// Here says whether it can be recorded here, or could be once a recorder is installed.
+func Here() bool { return runtime.GOOS != "darwin" || recorders() != nil }
+
+// Record starts to record, with the first recorder there is that works.
+func Record() (*Recording, error) {
+	found := recorders()
 	if found == nil {
 		return nil, missing(runtime.GOOS)
 	}
