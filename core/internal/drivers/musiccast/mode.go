@@ -74,7 +74,7 @@ func (s *Speaker) SoundModes(ctx context.Context) (device.SoundModes, error) {
 	}
 	defer cancel()
 	programs, err := s.programs(ctx)
-	return device.SoundModes{Names: device.ModeNames(programs), FromSpeaker: true}, err
+	return device.SoundModes{IDs: programs, FromSpeaker: true}, err
 }
 
 func (s *Speaker) SoundMode(ctx context.Context) (string, error) {
@@ -84,7 +84,7 @@ func (s *Speaker) SoundMode(ctx context.Context) (string, error) {
 	}
 	defer cancel()
 	now, err := s.program(ctx)
-	return device.ModeName(now), err
+	return now, err
 }
 
 func (s *Speaker) SetSoundMode(ctx context.Context, name string) (string, error) {
@@ -97,13 +97,13 @@ func (s *Speaker) SetSoundMode(ctx context.Context, name string) (string, error)
 	if err != nil {
 		return "", err
 	}
-	id, ok := device.ModeNamed(name, programs)
-	if !ok {
-		return "", speaker.Fail(device.ErrNoSuchMode, "no such sound program (MusicCast)", nil)
+	id, err := device.ModeNamed(name, programs)
+	if err != nil {
+		return "", err
 	}
 	now, err := s.program(ctx)
 	if err != nil || now == id {
-		return device.ModeName(now), err
+		return now, err
 	}
 	if _, err := s.get(ctx, s.zone+"/setSoundProgram?program="+url.QueryEscape(id)); err != nil {
 		return "", err
@@ -114,5 +114,5 @@ func (s *Speaker) SetSoundMode(ctx context.Context, name string) (string, error)
 	if now != id {
 		return "", speaker.Fail(device.ErrBadReply, fmt.Sprintf("%s took %s, and is still at %s (MusicCast)", s.host, device.ModeName(id), device.ModeName(now)), nil)
 	}
-	return device.ModeName(now), nil
+	return now, nil
 }

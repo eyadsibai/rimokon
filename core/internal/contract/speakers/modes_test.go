@@ -46,7 +46,7 @@ func (h *home) programs(more to) {
 
 func modesJSON(t *testing.T, r *contract.Result) (got struct {
 	Speaker, Kind, Current string
-	Modes                  []string
+	Modes                  []struct{ ID, Name string }
 	From                   string `json:"modes_from"`
 }) {
 	t.Helper()
@@ -147,7 +147,7 @@ func TestModes_MusicCast(t *testing.T) {
 	h.Beam("sound-mode", "sci_fi").Want(0, "", "")
 	want(t, "the program", h.mc.State().Programs["main"], "sci-fi")
 	got := modesJSON(t, h.Beam("sound-mode", "--json"))
-	if got.Current != "sci_fi" || got.Speaker != "study" || got.Kind != "musiccast" || got.From != "speaker" || len(got.Modes) != 4 {
+	if got.Current != "sci-fi" || got.Speaker != "study" || got.Kind != "musiccast" || got.From != "speaker" || len(got.Modes) != 4 {
 		t.Errorf("--json: %+v", got)
 	}
 	h.Beam("-s", "upstairs", "sound-mode").Want(1, "", "beam: this zone (zone2) has no sound programs (MusicCast)\n")
@@ -178,7 +178,7 @@ func TestModes_Denon(t *testing.T) {
 		t.Errorf("a mode that isn't one to set:\n%s", out)
 	}
 	got := modesJSON(t, h.Beam("sound-mode", "--json"))
-	if got.Current != "dolby_pl2_c" || got.From != "document" || len(got.Modes) != 22 {
+	if got.Current != "DOLBY PL2 C" || got.From != "document" || len(got.Modes) != 22 {
 		t.Errorf("--json: %+v", got)
 	}
 	st := sim.State()
@@ -286,4 +286,31 @@ func TestModes_TheTVAndItsLinkedSpeaker(t *testing.T) {
 		t.Fatalf("asked the linked speaker: %v", calls)
 	}
 	h.Beam("-s", "arc", "sound-mode", "--list").Want(0, "* normal\n  night_sound\n  speech_enhancement\n  night_sound_and_speech\n", "")
+}
+
+// MusicCast gives the zone's own spellings. Two different programs
+// can have the same short name. Neither is safe to pick by that name.
+func TestModes_TheProgramsKeepTheirIDs(t *testing.T) {
+	h := newMusicCast(t)
+	h.programs(to{"programs": []any{"straight", "sci-fi", "sci_fi"}})
+	for _, input := range []string{"sci_fi", "Sci Fi", "sci-fi"} {
+		r := h.Beam("sound-mode", input)
+		if r.Code != 2 || !strings.Contains(r.Err, "more than one") {
+			t.Errorf("%q: exit %d, %q", input, r.Code, r.Err)
+		}
+	}
+	want(t, "nothing was set", h.mc.State().Programs["main"], "straight")
+	got := modesJSON(t, h.Beam("sound-mode", "--list", "--json"))
+	if len(got.Modes) != 3 || got.Modes[1].ID != "sci-fi" || got.Modes[2].ID != "sci_fi" || got.Modes[1].Name != got.Modes[2].Name {
+		t.Errorf("the two IDs: %+v", got.Modes)
+	}
+}
+
+func TestModes_TheListGivesTheIDAndName(t *testing.T) {
+	h := newMusicCast(t)
+	h.programs(nil)
+	got := modesJSON(t, h.Beam("sound-mode", "--json"))
+	if len(got.Modes) != 4 || got.Modes[1].ID != "sci-fi" || got.Modes[1].Name != "Sci Fi" {
+		t.Errorf("the programs: %+v", got.Modes)
+	}
 }

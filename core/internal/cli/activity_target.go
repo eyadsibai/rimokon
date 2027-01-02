@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -76,8 +75,8 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 			if err != nil {
 				return fmt.Errorf("line %d: %w", p.Line, err)
 			}
-			if !slices.Contains(modes.Names, p.Wanted) {
-				return fmt.Errorf("line %d: the speaker has no sound mode called %q", p.Line, p.Wanted)
+			if _, err = device.ModeNamed(p.Wanted, modes.IDs); err != nil {
+				return fmt.Errorf("line %d: %q: %w", p.Line, p.Wanted, err)
 			}
 		case "wait", "wait-tv":
 			continue
@@ -184,7 +183,8 @@ func (d *activityTarget) read(ctx context.Context, k string) (string, error) {
 		if !ok {
 			return "", errNoActivityMode
 		}
-		return teller.SoundMode(ctx)
+		id, err := teller.SoundMode(ctx)
+		return device.ModeName(id), err
 	case "app", "input":
 		app, err := d.session.Foreground(ctx)
 		if err != nil {

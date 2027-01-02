@@ -89,14 +89,16 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 	if name != "" {
 		now, err := c.sp.(device.SoundModeSetter).SetSoundMode(ctx, name)
 		switch {
+		case errors.Is(err, device.ErrAmbiguousMode):
+			return c.usage(err.Error() + ". Check the IDs with rimokon sound-mode --list --json.")
 		case errors.Is(err, device.ErrNoSuchMode):
 			return c.noSuchMode(name)
 		case err != nil:
 			return c.fail(err)
 		case json:
 			fmt.Fprintln(b.stdout, py.Dumps(out.Set("current", now), true))
-		case now != name:
-			fmt.Fprintln(b.stdout, "the receiver chose", now)
+		case device.ModeName(now) != name:
+			fmt.Fprintln(b.stdout, "the receiver chose", device.ModeName(now))
 		}
 		return 0
 	}
@@ -110,8 +112,8 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 	}
 	if json {
 		names, from := []any{}, "document"
-		for _, n := range modes.Names {
-			names = append(names, n)
+		for _, n := range modes.IDs {
+			names = append(names, py.NewObject().Set("id", n).Set("name", modeLabel(n)))
 		}
 		if modes.FromSpeaker {
 			from = "speaker"
@@ -119,19 +121,28 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 		fmt.Fprintln(b.stdout, py.Dumps(out.Set("current", now).Set("modes", names).Set("modes_from", from), true))
 		return 0
 	}
-	if !slices.Contains(modes.Names, now) { // one that it picks itself
-		modes.Names = append(modes.Names, now)
+	if !slices.Contains(modes.IDs, now) { // one that it picks itself
+		modes.IDs = append(modes.IDs, now)
 	}
-	for _, n := range modes.Names {
+	for _, n := range modes.IDs {
 		mark := " "
 		if n == now {
 			mark = "*"
 		}
-		fmt.Fprintln(b.stdout, mark, n)
+		fmt.Fprintln(b.stdout, mark, device.ModeName(n))
 	}
 	return 0
 }
 
 func (c *speakerCommand) noSuchMode(name string) int {
 	return c.usage(fmt.Sprintf("there's no sound mode called %q here; rimokon sound-mode lists them", name))
+}
+
+// modeLabel spells a mode for a menu. Keep the original ID alongside it.
+func modeLabel(id string) string {
+	words := strings.Fields(strings.ReplaceAll(device.ModeName(id), "_", " "))
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
 }
