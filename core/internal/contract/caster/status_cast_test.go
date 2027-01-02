@@ -8,12 +8,13 @@ import (
 )
 
 // status --json says what this computer casts, for a panel that asks nothing else: the video, which TV has it, where
-// it is and what's before and after it. Nothing of where it comes from, and no caster is started to find out.
+// it is and what's before and after it. Nothing of where it comes from, and no caster is started to find out. The windows
+// and the phone page follow the caster by themselves: with the controls that they ask for it isn't said, nor asked twice.
 func TestStatusSaysWhatIsCast(t *testing.T) {
 	f := newFixture(t)
-	cast := func() object {
+	cast := func(more ...string) object {
 		t.Helper()
-		r := f.Run("rimokon", "status", "--json")
+		r := f.Run("rimokon", append([]string{"status", "--json"}, more...)...)
 		var said object
 		if err := json.Unmarshal([]byte(r.Out), &said); err != nil || r.Code != 0 {
 			t.Fatalf("status --json: exit %d, %v, %q %q", r.Code, err, r.Out, r.Err)
@@ -27,6 +28,9 @@ func TestStatusSaysWhatIsCast(t *testing.T) {
 		t.Fatalf("with nothing cast: %v, services %v", now, f.services())
 	}
 	f.play(f.video("Holiday.mp4", nil, nil), f.video("Garden.mp4", nil, nil))
+	if now := cast("--remote-controls"); now != nil {
+		t.Errorf("for a remote's window: %v", now)
+	}
 	now := cast()
 	if at := num(now["position"]); at < 0 || at > 30 {
 		t.Errorf("position %v", now["position"])
