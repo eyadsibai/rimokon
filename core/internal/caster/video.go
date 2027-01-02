@@ -1,7 +1,7 @@
-// Package caster is the Go beam's own caster, in the making (docs/go-redesign.md, phase 8,
-// track C): what `cast` does in Python. Nothing uses it yet.
+// Package caster is what `rimokon cast` runs: it gets a video ready, serves it from this
+// computer, starts it on the TV and follows it there, with what comes next.
 //
-// This part gets a video ready: what's in it, whether the TV plays it as it is, how ffmpeg is
+// This file gets a video ready: what's in it, whether the TV plays it as it is, how ffmpeg is
 // to convert it when not, its subtitles, what a link stands for, and where it was stopped.
 package caster
 
