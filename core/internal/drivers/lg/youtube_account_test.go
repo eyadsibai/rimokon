@@ -20,7 +20,7 @@ import (
 
 type object = map[string]any
 
-func setTV(t *testing.T, tv *lgsim.Sim, changes object) {
+func setSim(t *testing.T, tv *lgsim.Sim, changes object) {
 	t.Helper()
 	if err := tv.Set(changes); err != nil {
 		t.Fatal(err)
@@ -47,7 +47,7 @@ func askingTV(t *testing.T, account string, question object) (*lgsim.Sim, *Drive
 	ytSettle = 0
 	t.Cleanup(func() { ytSettle = oldSettle })
 	screenOf(t, tv)
-	setTV(t, tv, object{"youtube_accounts": question})
+	setSim(t, tv, object{"youtube_accounts": question})
 	d := New(device.Config{Name: "den", Kind: "lg", Host: tv.Host(),
 		Fields: map[string]string{"mac": lgsim.DefaultMAC, "youtube_account": account}}).(*Driver)
 	openedOn(t, d)
@@ -94,6 +94,15 @@ func chooses(t *testing.T, tv *lgsim.Sim, d *Driver, before func(keys int) (pass
 		return before != nil && before(len(tv.State().Keys))
 	}}
 	return a.choose(t.Context(), false)
+}
+
+// tvSays is the TV's own word of what the app on its screen plays, from webOS 7 on: an app in this state, or none.
+func tvSays(state string) object {
+	apps := []object{}
+	if state != "" {
+		apps = append(apps, object{"appId": youtubeApp, "playState": state, "type": "media", "mediaId": "_1", "windowId": "_Window_Id_1"})
+	}
+	return object{"answers": object{whatPlays: object{"foregroundAppInfo": apps}}}
 }
 
 func wantKeys(t *testing.T, tv *lgsim.Sim, want string) {
@@ -161,6 +170,19 @@ func TestAccountIsChosen(t *testing.T) {
 	}
 }
 
+// A TV with webOS 7 or later says it too, and older ones refuse, as the simulated one does elsewhere here. What's
+// over, or paused, doesn't play.
+func TestAccountOnANewerTV(t *testing.T) {
+	for _, state := range []string{"", "paused", "unloaded"} {
+		tv, d := askingTV(t, "2", object{"accounts": 3})
+		setSim(t, tv, tvSays(state))
+		if err := chooses(t, tv, d, nil); err != nil {
+			t.Errorf("%q: %v", state, err)
+		}
+		wantKeys(t, tv, "RIGHT ENTER")
+	}
+}
+
 // What nobody needs to press a key to find out: none is pressed.
 func TestAccountIsLeftToThem(t *testing.T) {
 	const (
@@ -177,6 +199,10 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"one that's paused":          {object{"youtube_plays": object{"videoId": askedVideo, "state": "2"}}, errAccountPlays, 1},
 		"an ad":                      {object{"youtube_plays": object{"state": "1081"}}, errAccountPlays, 1},
 		"no answer to what plays":    {object{"youtube_plays": false}, errAccountSilent, 1},
+		"the TV says that it plays":  {tvSays("playing"), errAccountPlays, 1},
+		"and that it's about to":     {tvSays("loaded"), errAccountPlays, 1},
+		"and in a word not known":    {tvSays("streaming"), errAccountPlays, 1},
+		"or doesn't answer":          {object{"unanswered": []string{whatPlays}}, errAccountSilent, 1},
 		"no screenshot":              {object{"errors": object{"ssap://tv/executeOneShot": "401 insufficient permissions"}}, errAccountUnseen, -1},
 		"no button for a guest":      {object{"youtube_accounts": object{"accounts": 3, "no_guest": true}}, errNotAsked, 1},
 		"a page of YouTube's":        {object{"youtube_accounts": nil, "screenshot": light}, errNotAsked, 1},
@@ -187,7 +213,10 @@ func TestAccountIsLeftToThem(t *testing.T) {
 	} {
 		t.Run(what, func(t *testing.T) {
 			tv, d := askingTV(t, "2", object{"accounts": 3})
-			setTV(t, tv, tc.changes)
+			old := whatPlaysWait
+			whatPlaysWait = time.Second
+			defer func() { whatPlaysWait = old }()
+			setSim(t, tv, tc.changes)
 			if err := chooses(t, tv, d, nil); err != tc.want {
 				t.Errorf("got %v, want %v", err, tc.want)
 			}
@@ -236,6 +265,7 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 		keys    string
 	}{
 		"a video starts behind it":        {"3", plays, false, errAccountPlays, "RIGHT"},
+		"a sound that YouTube denies":     {"3", tvSays("playing"), false, errAccountPlays, "RIGHT"}, // (#149)
 		"YouTube says nothing any more":   {"3", object{"youtube_plays": false}, false, errAccountSilent, "RIGHT"},
 		"YouTube leaves the lounge":       {"3", object{"youtube_online": false}, false, gone, "RIGHT"},
 		"somebody goes to another app":    {"3", object{"app": "netflix"}, false, errNotAsked, "RIGHT"},
@@ -263,7 +293,7 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 					return false
 				}
 				if changed = true; tc.changes != nil {
-					setTV(t, tv, tc.changes)
+					setSim(t, tv, tc.changes)
 				}
 				return tc.passed
 			})
@@ -316,7 +346,7 @@ func played(t *testing.T, tv *lgsim.Sim, d *Driver, keys ...string) (said []stri
 		for asks := false; !asks && ctx.Err() == nil; time.Sleep(10 * time.Millisecond) {
 			_, asks = readQuestion(decoded(t, tv.Screen()))
 		}
-		setTV(t, tv, object{"remote": keys})
+		setSim(t, tv, object{"remote": keys})
 	})
 	return said, err
 }
@@ -362,14 +392,14 @@ func closed(t *testing.T, tv *lgsim.Sim) {
 	if err := dialStop(t.Context(), tv.Host(), "YouTube", 5*time.Second); err != nil {
 		t.Fatal(err)
 	}
-	setTV(t, tv, object{"screenshot": []int{9, 9, 9}})
+	setSim(t, tv, object{"screenshot": []int{9, 9, 9}})
 }
 
 // openedThere is YouTube opened on the TV itself: it names no screen over DIAL.
 func openedThere(t *testing.T, tv *lgsim.Sim) {
 	t.Helper()
 	closed(t, tv)
-	setTV(t, tv, object{"app": youtubeApp})
+	setSim(t, tv, object{"app": youtubeApp})
 }
 
 // With no account chosen for them the people there choose one, and the video plays then. Why is said with the hint.
@@ -392,7 +422,7 @@ func TestAccountTheyChoose(t *testing.T) {
 			tc.question["accounts"] = 3
 			tv, d := askingTV(t, tc.account, tc.question)
 			if tc.changes != nil {
-				setTV(t, tv, tc.changes)
+				setSim(t, tv, tc.changes)
 			}
 			if tc.question["loads"] != nil { // started for the video
 				closed(t, tv)
@@ -436,7 +466,7 @@ func TestAccountOnlyOnce(t *testing.T) {
 	if chosen := tv.State().Accounts.Chosen; chosen != "2" {
 		t.Fatalf("it chose %q", chosen)
 	}
-	setTV(t, tv, object{"youtube_accounts": object{"accounts": 3}})
+	setSim(t, tv, object{"youtube_accounts": object{"accounts": 3}})
 	w.chooseAccount(t.Context(), linkTo(t, tv), false)
 	if chosen := tv.State().Accounts.Chosen; chosen != "" || w.theirs != "" {
 		t.Errorf("it chose %q as well, and says %q", chosen, w.theirs)
@@ -528,7 +558,7 @@ func TestAskedWho(t *testing.T) {
 	} {
 		t.Run(what, func(t *testing.T) {
 			tv, d := askingTV(t, tc.account, object{"accounts": 3})
-			setTV(t, tv, tc.changes)
+			setSim(t, tv, tc.changes)
 			w := youtubeWait{d: d, host: tv.Host()}
 			if d.AskedWho() {
 				t.Error("there's a note already")

@@ -93,7 +93,7 @@ func TestYouTubeAccount_InDoubt(t *testing.T) {
 		"something plays": {"2", to{}, to{"youtube_plays": to{"videoId": otherVideo, "state": "1"}},
 			"something plays on the TV already, so no account was chosen; ", ""},
 		"YouTube doesn't say": {"'guest'", to{}, to{"youtube_plays": false},
-			"YouTube on the TV didn't say whether something plays, so no account was chosen; ", ""},
+			"the TV didn't say whether something plays, so no account was chosen; ", ""},
 		"fewer accounts": {"5", to{"at": 3}, to{},
 			"YouTube on the TV has only 3 accounts, and youtube_account is 5; ", "LEFT LEFT LEFT RIGHT RIGHT RIGHT"},
 		"no screenshots": {"2", to{}, to{"errors": to{"ssap://tv/executeOneShot": "401 insufficient permissions"}},

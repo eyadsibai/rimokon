@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -23,8 +24,9 @@ import (
 // The setting says which account to choose: 1 is the first from the left, "guest" the button under them. It's done
 // before the video is told, as one was once heard behind the question (#149), and a key is pressed only right after
 // twice: two screenshots in a row have the question for certain (youtube_question.go), and between them YouTube
-// said that it plays nothing (nothingPlays, #152). In a video the same keys would wind it and pause it. Whenever
-// something is in doubt no more keys are pressed, and the people at the TV choose, as they do without the setting.
+// said that it plays nothing, and the TV didn't say otherwise (nothingPlays, #152). In a video the same keys would
+// wind it and pause it. Whenever something is in doubt no more keys are pressed, and the people at the TV choose, as
+// they do without the setting.
 
 // How long things may take on the TV (the tests shorten them).
 var (
@@ -44,7 +46,7 @@ func (e accountError) Error() string { return string(e) }
 
 const (
 	errAccountPlays    = accountError("something plays on the TV already, so no account was chosen")
-	errAccountSilent   = accountError("YouTube on the TV didn't say whether something plays, so no account was chosen")
+	errAccountSilent   = accountError("the TV didn't say whether something plays, so no account was chosen")
 	errAccountOdd      = accountError("YouTube on the TV didn't do what was expected, so no account was chosen")
 	errAccountUnseen   = accountError("the TV gives no screenshot, so Rimokon can't choose an account")
 	errAccountKeys     = accountError("the TV refuses keys from this computer, so no account was chosen")
@@ -65,12 +67,15 @@ type chooser struct {
 	asked bool // it was there
 }
 
-// nothingPlays is nil when it's sure that nothing plays: YouTube on the TV says so, asked now. This is the only
-// place that says so (#152).
+// nothingPlays is nil when it's sure that nothing plays: YouTube on the TV says so, asked now, and a TV that can say
+// it doesn't say otherwise. This is the only place that says so (#152).
 func (a *chooser) nothingPlays(ctx context.Context) error {
 	plays, err := a.link.Plays(ctx)
+	if err == nil && !plays {
+		plays, err = a.tvPlays(ctx)
+	}
 	switch {
-	case errors.Is(err, youtube.ErrSilent):
+	case errors.Is(err, youtube.ErrSilent) || errors.Is(err, errNoAnswer):
 		return errAccountSilent
 	case err != nil:
 		return err
@@ -78,6 +83,30 @@ func (a *chooser) nothingPlays(ctx context.Context) error {
 		return errAccountPlays
 	}
 	return nil
+}
+
+// whatPlays has the TV say what the app on its screen plays, from webOS 7 on. LG doesn't document it. In
+// https://community.openhab.org/t/160043 an LG said starting, loaded, playing and paused while a film was on, and had
+// no app in its list for none. Older ones answered 404. Home Assistant goes by it too, and takes unloaded for idle.
+const whatPlays = "ssap://com.webos.media/getForegroundAppInfo"
+
+var whatPlaysWait = 3 * time.Second
+
+// tvPlays says whether the TV has sound or a picture from the app on its screen, whatever YouTube says: a video was
+// once heard behind the question, and YouTube wasn't clear about it (#149). An older TV refuses to say.
+func (a *chooser) tvPlays(ctx context.Context) (bool, error) {
+	said, err := a.tv.tv.callWithin(ctx, whatPlays, nil, whatPlaysWait)
+	var refused tvError
+	if errors.As(err, &refused) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	apps, _ := said.Get("foregroundAppInfo").([]any)
+	return slices.ContainsFunc(apps, func(app any) bool {
+		state := jsonv.AsObject(app).Get("playState")
+		return state != "paused" && state != "unloaded" // any word that isn't known may be one for playing
+	}), nil
 }
 
 // ----- choosing, as a part of playing a video -----
@@ -438,7 +467,7 @@ func (a *chooser) inFront(ctx context.Context) error {
 }
 
 func (a *chooser) shot(ctx context.Context) (*image.Shot, error) {
-	shot, err := tvScreenshot(func(uri string) (*py.Object, error) { return a.tv.tv.callWithin(ctx, uri, nil, 10*time.Second) })
+	shot, err := tvScreenshot(func(uri string) (*jsonv.Object, error) { return a.tv.tv.callWithin(ctx, uri, nil, 10*time.Second) })
 	var lost errLost
 	if err == nil || ctx.Err() != nil || errors.As(err, &lost) {
 		return shot, err
