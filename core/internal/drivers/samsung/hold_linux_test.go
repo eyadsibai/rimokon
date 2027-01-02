@@ -3,7 +3,6 @@ package samsung
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -134,7 +133,7 @@ func TestAKeyIsLetGoOnceTheTVIsBack(t *testing.T) {
 				t.Fatal(err)
 			}
 			began := time.Now()
-			if err := held.Up(); err == nil || !strings.HasSuffix(err.Error(), "closed before Rimokon let go of the key") {
+			if err := held.Up(); !errors.Is(err, device.ErrStillHeld) {
 				t.Errorf("it said %v", err)
 			}
 			if took := time.Since(began); took > 8*time.Second {

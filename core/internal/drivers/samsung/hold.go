@@ -22,8 +22,6 @@ var longPressKeys = []device.Key{"UP", "DOWN", "LEFT", "RIGHT", "ENTER", "HOME",
 // letGoWait is how long it may take to let go of a key on another connection.
 const letGoWait = 3 * time.Second
 
-var errStillHeld = device.Errorf(device.ErrUnreachable, "the connection to the TV closed before Rimokon let go of the key")
-
 // HoldKey is rimokon key --hold (device.KeyHolder).
 func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Duration) error {
 	d.tighten()
@@ -117,7 +115,7 @@ func (s *session) keyUp(ctx context.Context, c *channel) error {
 		return nil
 	}
 	if s.open(ctx); s.held != "" { // open lets go of it
-		return errStillHeld
+		return device.ErrStillHeld
 	}
 	return nil
 }

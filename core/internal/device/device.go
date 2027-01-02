@@ -206,6 +206,10 @@ type Held struct {
 	Lost <-chan struct{} // closes when the connection it was pressed on ends
 }
 
+// ErrStillHeld is a key that may still be down on the TV, which couldn't be told that it's up.
+var ErrStillHeld = Errorf(ErrUnreachable, "the connection to the TV closed before Rimokon let go of the key; "+
+	"if the TV goes on with it, press the key on the TV's own remote")
+
 // Leveler is a Session whose volume is set a step at a time (an HDMI-CEC audio system):
 // it may stop short of to (a level it can't reach, or a volume that doesn't move), and
 // returns the level it got to, which beam vol N prints.

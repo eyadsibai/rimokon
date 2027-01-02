@@ -214,7 +214,8 @@ func TestPipeHold_TheConnectionGoesWithThePairing(t *testing.T) {
 	h.Until("the failure to be said", func() bool { return strings.Contains(p.Err(), "\n") })
 	h.wantPrompts(0)
 	p.CloseInput()
-	p.Wait().WantMatch(0, anything, "samsungtv pipe: release: the connection to the TV closed before Rimokon let go of the key\n")
+	p.Wait().WantMatch(0, anything, "samsungtv pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
+		"if the TV goes on with it, press the key on the TV's own remote\n")
 	h.wantPrompts(0)
 }
 
