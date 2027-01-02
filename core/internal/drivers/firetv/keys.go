@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -129,16 +130,27 @@ func together[P interface {
 		_ = s.conn.Answers(group[n-1].by.In(ctx)) // without an answer they're all too late now, or the connection is gone
 	}
 	var codes []int
-	last := ctx
+	var oldest time.Time
+	var first int
 	for _, k := range group {
 		if in := k.by.In(ctx); keypress.Go(in) != nil {
 			late = append(late, k)
 		} else {
-			sent, codes, last = append(sent, k), append(codes, k.codes...), in
+			if made, ok := keypress.Made(in); ok && (oldest.IsZero() || made.Before(oldest)) {
+				oldest, first = made, len(sent)
+			}
+			sent, codes = append(sent, k), append(codes, k.codes...)
 		}
 	}
 	if len(sent) > 0 {
-		err = s.send(last, codes...)
+		// Check the oldest at the write. Only ErrLate means no part of the
+		// line went out, so the other keys can still go without it.
+		err = s.send(sent[first].by.In(ctx), codes...)
+		if errors.Is(err, keypress.ErrLate) && ctx.Err() == nil && len(sent) > 1 {
+			late = append(late, sent[first])
+			kept, dropped, err := together(ctx, s, slices.Delete(sent, first, first+1))
+			return kept, append(late, dropped...), err
+		}
 	}
 	return sent, late, err
 }

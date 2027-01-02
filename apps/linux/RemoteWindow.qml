@@ -717,7 +717,7 @@ FloatingWindow {
               required property var modelData
               Layout.fillWidth: true
               Layout.preferredWidth: 1
-              text: modelData.name.charAt(0).toUpperCase() + modelData.name.slice(1)
+              text: modelData.name.charAt(0).toUpperCase() + modelData.name.slice(1).replace(/_/g, " ")
               iconText: modelData.name === "off" ? "󰐥" : (modelData.name === "night" ? "󰖔" : (modelData.name === "movie" ? "󰿎" : "󰐊"))
               tooltipText: modelData.description || ""
               bordered: true

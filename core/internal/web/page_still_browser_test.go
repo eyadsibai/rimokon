@@ -1,6 +1,9 @@
 package web
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 // The keys are pressed without looking, so none moves under a finger when the TV goes on or off, says its level or is muted, or when
 // the line under its name gets longer: on neither layout, in either language. A sentence that asks for something on the computer may
@@ -41,6 +44,36 @@ func TestTheKeysStayWhereTheyAre(t *testing.T) {
 					t.Errorf("%s in %s, %d px wide, text %.2f: %s", layout.name, language, p.width, p.text, m)
 				}
 			}
+		}
+	}
+}
+
+// The demo's page says above its keys how loud the TV and the speaker are, and that stays one line whatever they do: no key moves as they
+// answer for the first time, or as the sample begins.
+func TestTheDemosKeysStayWhereTheyAre(t *testing.T) {
+	// They don't answer here, so the page stands as it opens until the test shows it what they say
+	demo, key, err := NewDemo(func(ctx context.Context, _ []string, _ string) (bool, string) { <-ctx.Done(); return false, "" }, func() any { return nil })
+	must(t, err)
+	address := serving(t, demo) + "/?t=" + key
+	b := startBrowser(t)
+	for _, width := range []int{320, 390} {
+		b.as(phone{width: width, text: 1})
+		b.open(address)
+		var moved []string
+		b.run(`(async () => {
+  await document.fonts.load("500 16px Rounded", "TV");
+  const tv = { id: "demo_tv", backend: "lg", on: true, reachable: true, volume: 12, app: "com.webos.app.livetv", app_name: "Live TV" }, speaker = { id: "demo_speaker", host: "192.0.2.1", reachable: true, volume: 25 };
+  const is = { power: "on", tv_volume: 12, speaker_volume: 25, app: "com.webos.app.livetv", cast_state: "STOPPED", cast_position: 0 }, player = "com.webos.app.mediadiscovery";
+  const does = { nothing: {}, "the sample": { app: player, cast_state: "PLAYING", cast_position: 14 }, "the sample, paused": { app: player, cast_state: "PAUSED_PLAYBACK", cast_position: 14 }, "all it can": { tv_volume: 100, speaker_volume: 100 } };
+  const where = () => Math.round($("ring").getBoundingClientRect().top + scrollY), first = where(), moved = [];
+  for (const what in does) {
+    render({ tv: { ...tv, app: does[what].app || tv.app }, speaker, demo_state: { ...is, ...does[what] } });
+    if (where() !== first) moved.push("with " + what + " the keys are at " + where() + " px, and not at " + first + ": " + $("demo-state").textContent);
+  }
+  return moved;
+})()`, &moved)
+		for _, m := range moved {
+			t.Errorf("%d px wide: %s", width, m)
 		}
 	}
 }

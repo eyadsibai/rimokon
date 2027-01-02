@@ -23,7 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"can_keys":true,"can_type":true,"can_youtube":true,"can_youtube_search":true,"can_level":true,"reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]}`
+const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"can_keys":true,"can_type":true,"can_youtube":true,"can_youtube_search":true,"can_level":true,"reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie_night","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]}`
 
 // fakeRimokon stands in for rimokon, a simulated receiver for each TV: status for a TV named with
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a
@@ -83,7 +83,7 @@ case "$*" in
     while [ -e "$HOME/hold-move" ]; do sleep 0.05; done
     if [ -e "$HOME/refuse-move" ]; then echo "rimokon: $tv shows HDMI 1, which can't be moved" >&2; exit 1; fi
     printf 'Moving playback…\nNetflix is open there. %s is paused.\n' "$tv"; warns ;;
-  movie) warns ;;
+  movie_night) warns ;;
   "tv off"|"tv app netflix"|"show family_night"|"show news"|"mute"|"unmute"|"vol 34"|"vol 35")
     if [ -e "$HOME/hold-actions" ]; then
       : > "$HOME/action-started"
@@ -235,7 +235,7 @@ func newSmoke(t *testing.T) *smoke {
 	s.write("cast", fakeCast, 0755)
 	s.write("status.json", fakeStatus, 0600)
 	s.write("calls.log", "", 0600)
-	s.write("config/rimokon/scenes/movie", "off\n", 0600) // fakeStatus has it, and on plain Qt the windows may only run one that's there
+	s.write("config/rimokon/scenes/movie_night", "off\n", 0600) // fakeStatus has it, and on plain Qt the windows may only run one that's there
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen:configfile=" + filepath.Join(home, "screen.json"), "LANG=C.UTF-8",

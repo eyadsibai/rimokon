@@ -279,6 +279,23 @@ func TestStopWithAMessageThatMayStay(t *testing.T) {
 	tv.goesOn()
 }
 
+// Next at the queue's last film, with a message over it: there's nothing to go on to. So the message stays for its time, and
+// the film waits under it.
+func TestNextWithAMessageOverTheLastFilm(t *testing.T) {
+	tv := filmOn(t, "dlna")
+	p := tv.showMessage()
+	message, _ := tv.on()
+	tv.fails("there's nothing after this one in the queue", "next")
+	if url, state := tv.on(); p.Ended() || url != message || state != "PLAYING" {
+		t.Errorf("the message has ended: %s %s", url, state)
+	}
+	tv.Beam("message", "--clear").Want(0, "", "")
+	if r := p.Wait(); r.Code != 0 || r.Err != "" {
+		t.Errorf("the message: %+v", r)
+	}
+	tv.goesOn()
+}
+
 // With no film there, a stop that ends the message passes on how it ended: here the message has gone, and the TV doesn't
 // open the input from before again.
 func TestStopWithAMessageAndNoFilm(t *testing.T) {

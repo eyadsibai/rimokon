@@ -177,6 +177,13 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 		add(&names, n, "speaker")
 		addresses = append(addresses, spks[n].Value("host"))
 	}
+	moved, err := config.Moved()
+	if err != nil {
+		return nil, nil, known, err
+	}
+	for _, m := range moved { // the config still has the one before, and the log may too
+		addresses = append(addresses, m.InConfig)
+	}
 	for _, a := range addresses {
 		h := py.Lower(bareHost(a))
 		if h != "" && !wholeIPv4.MatchString(h) && !strings.Contains(h, ":") && h != "localhost" &&
