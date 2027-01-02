@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: android or iphone (empty: both)
+        description: "android or iphone; empty is both"
         default: ""
 permissions:
   contents: read
