@@ -48,12 +48,14 @@ type Cloud struct {
 
 	mu      sync.Mutex
 	pins    map[int]*pin
-	devices map[string]device // by the client's id
-	tokens  map[string]*grant // the accounts' tokens
+	devices map[string]device   // by the client's id: the key that it signs with
+	signed  map[string]*Account // by the client's id: who is signed in there
+	tokens  map[string]*grant   // the accounts' tokens
 	nonces  map[string]time.Time
 	servers []*Server
 	players []*Player
 	atOnce  *Account // whoever links every code as soon as it's made
+	older   bool     // a code gives a token of the old sort
 	count   int
 }
 
@@ -93,7 +95,7 @@ func StartCloud(t testing.TB, opts ...CloudOptions) *Cloud {
 		t.Fatal(err)
 	}
 	c := &Cloud{front: newFront(), Viewer: &Account{ID: 1001, Name: "viewer"}, t: t, signs: signs, pins: map[int]*pin{},
-		devices: map[string]device{}, tokens: map[string]*grant{}, nonces: map[string]time.Time{}, count: 564964750}
+		devices: map[string]device{}, signed: map[string]*Account{}, tokens: map[string]*grant{}, nonces: map[string]time.Time{}, count: 564964750}
 	for _, o := range opts {
 		c.ca = o.CA
 	}
@@ -102,6 +104,7 @@ func StartCloud(t testing.TB, opts ...CloudOptions) *Cloud {
 	mux.HandleFunc("GET /api/v2/pins/{id}", c.pin)
 	mux.HandleFunc("GET /api/v2/auth/nonce", c.nonce)
 	mux.HandleFunc("POST /api/v2/auth/token", c.exchange)
+	mux.HandleFunc("POST /api/v2/auth/jwk", c.register)
 	mux.HandleFunc("GET /api/v2/user", c.user)
 	mux.HandleFunc("GET /api/v2/resources", c.resources)
 	c.url = serve(t, &c.server, "127.0.0.1", 0, c.ca, c.handler(mux.ServeHTTP))
@@ -129,9 +132,7 @@ func (c *Cloud) newPin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var asked struct {
-		JWK *struct {
-			Kty, Crv, X, Kid, Alg string
-		}
+		JWK    *jwk
 		Strong bool
 	}
 	if json.NewDecoder(r.Body).Decode(&asked) != nil {
@@ -139,21 +140,18 @@ func (c *Cloud) newPin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := &pin{client: client, until: time.Now().Add(codeLife)}
-	if k := asked.JWK; k != nil {
-		x, err := base64.RawURLEncoding.DecodeString(k.X)
-		if err != nil || len(x) != ed25519.PublicKeySize || k.Kty != "OKP" || k.Crv != "Ed25519" || k.Alg != "EdDSA" || k.Kid == "" {
+	if asked.JWK != nil {
+		var ok bool
+		if p.key, ok = asked.JWK.device(); !ok {
 			failure(w, http.StatusBadRequest, 1000, "Bad Request")
 			return
 		}
-		p.key = device{k.Kid, x}
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for other, d := range c.devices {
-		if other != client && p.key.kid != "" && (d.kid == p.key.kid || d.key.Equal(p.key.key)) {
-			failure(w, http.StatusUnprocessableEntity, 1000, "Thumbprint has already been taken")
-			return
-		}
+	if c.taken(client, p.key) {
+		failure(w, http.StatusUnprocessableEntity, 1000, "Thumbprint has already been taken")
+		return
 	}
 	c.count++
 	p.id, p.code = c.count, word(4)
@@ -165,6 +163,24 @@ func (c *Cloud) newPin(w http.ResponseWriter, r *http.Request) {
 	// The id and the code are documented; the rest of the answer is an ASSUMPTION, which Rimokon doesn't need
 	reply(w, http.StatusCreated, object{"id": p.id, "code": p.code, "product": r.Header.Get("X-Plex-Product"), "trusted": false,
 		"clientIdentifier": client, "expiresIn": int(codeLife.Seconds()), "expiresAt": p.until.UTC().Format(time.RFC3339), "authToken": nil})
+}
+
+// jwk is a client's public key, as it's sent.
+type jwk struct{ Kty, Crv, X, Kid, Alg string }
+
+func (k jwk) device() (device, bool) {
+	x, err := base64.RawURLEncoding.DecodeString(k.X)
+	return device{k.Kid, x}, err == nil && len(x) == ed25519.PublicKeySize && k.Kty == "OKP" && k.Crv == "Ed25519" && k.Alg == "EdDSA" && k.Kid != ""
+}
+
+// taken says whether another client has the key.
+func (c *Cloud) taken(client string, key device) bool {
+	for other, d := range c.devices {
+		if other != client && key.kid != "" && (d.kid == key.kid || d.key.Equal(key.key)) {
+			return true
+		}
+	}
+	return false
 }
 
 // pin says whether the code was linked. The token comes with the answer: the new sort when the client proves
@@ -180,15 +196,15 @@ func (c *Cloud) pin(w http.ResponseWriter, r *http.Request) {
 	}
 	if p.account != nil && p.token == "" {
 		p.token = word(20)
-		if proof := r.URL.Query().Get("deviceJWT"); p.key.kid != "" && proof != "" {
+		if proof := r.URL.Query().Get("deviceJWT"); p.key.kid != "" && proof != "" && !c.older {
 			if _, _, err := p.key.check(proof, p.client); err != nil {
 				failure(w, http.StatusUnprocessableEntity, 1000, err.Error())
 				return
 			}
-			p.token = c.signed(p.account, p.client)
+			p.token = c.token(p.account, p.client)
 			c.devices[p.client] = p.key
 		}
-		c.tokens[p.token] = &grant{account: p.account, client: p.client}
+		c.tokens[p.token], c.signed[p.client] = &grant{account: p.account, client: p.client}, p.account
 	}
 	token := any(nil)
 	if p.token != "" {
@@ -218,6 +234,13 @@ func (c *Cloud) LinkAtOnce(who *Account) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.atOnce = who
+}
+
+// OldTokens has each code give a token of the old sort, whatever the client proves.
+func (c *Cloud) OldTokens() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.older = true
 }
 
 // Expire ends the codes that weren't linked.
@@ -280,16 +303,40 @@ func (c *Cloud) exchange(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	delete(c.nonces, nonce)
-	for token, g := range c.tokens {
-		if g.client == client && strings.HasPrefix(token, "eyJ") {
+	for token, g := range c.tokens { // those before it are over, one of the old sort too
+		if g.client == client {
 			delete(c.tokens, token)
-			fresh := c.signed(g.account, client)
-			c.tokens[fresh] = &grant{account: g.account, client: client}
-			reply(w, http.StatusOK, object{"auth_token": fresh})
-			return
 		}
 	}
-	failure(w, http.StatusUnprocessableEntity, 1000, "Signature verification failed")
+	fresh := c.token(c.signed[client], client)
+	c.tokens[fresh] = &grant{account: c.signed[client], client: client}
+	reply(w, http.StatusOK, object{"auth_token": fresh})
+}
+
+// register gives a client that has a token of the old sort a key: "For Existing Apps" in the documentation.
+func (c *Cloud) register(w http.ResponseWriter, r *http.Request) {
+	who := c.signedIn(w, r)
+	if who == nil {
+		return
+	}
+	var asked struct{ JWK jwk }
+	client := r.Header.Get("X-Plex-Client-Identifier")
+	if json.NewDecoder(r.Body).Decode(&asked) != nil || client == "" {
+		failure(w, http.StatusBadRequest, 1000, "Bad Request")
+		return
+	}
+	key, ok := asked.JWK.device()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	switch {
+	case !ok:
+		failure(w, http.StatusBadRequest, 1000, "Bad Request")
+	case c.taken(client, key):
+		failure(w, http.StatusUnprocessableEntity, 1000, "Thumbprint has already been taken")
+	default:
+		c.devices[client], c.signed[client] = key, who
+		reply(w, http.StatusCreated, object{}) // ASSUMPTION: the answer
+	}
 }
 
 // check is what a client's own proof says, once its signature is good: the documentation's fields.
@@ -323,9 +370,9 @@ func (d device) check(proof, client string) (nonce, scope string, err error) {
 	return claims.Nonce, claims.Scope, nil
 }
 
-// signed is a token of the new sort: one that starts with eyJ, as Plex's people say. What's in it is an
+// token is one of the new sort: one that starts with eyJ, as Plex's people say. What's in it is an
 // ASSUMPTION, which Rimokon doesn't read.
-func (c *Cloud) signed(who *Account, client string) string {
+func (c *Cloud) token(who *Account, client string) string {
 	now := time.Now()
 	claims, _ := json.Marshal(object{"aud": []string{"plex.tv", client}, "iss": "plex.tv", "iat": now.Unix(),
 		"exp": now.Add(7 * 24 * time.Hour).Unix(), "jti": word(10), "user": object{"id": who.ID}})
@@ -350,6 +397,7 @@ func (c *Cloud) Revoke() {
 	defer c.mu.Unlock()
 	clear(c.tokens)
 	clear(c.devices)
+	clear(c.signed)
 	for _, s := range c.servers {
 		s.revoke()
 	}
