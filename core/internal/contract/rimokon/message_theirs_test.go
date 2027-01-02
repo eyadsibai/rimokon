@@ -72,7 +72,7 @@ func TestMessageLeavesAnothersVideoAlone(t *testing.T) {
 					}
 				}
 				messageRenderer(t, h)
-				p := h.Start("message", "--for", "10m", "Dinner")
+				p := h.Start("message", "--for", "1m", "Dinner")
 				waitScreen(t, h, p, "Showing message")
 				theirs := contract.PlaysTheirs(t, host)
 				code := ends(h, p, how)
@@ -117,7 +117,7 @@ func TestMessageCastInterrupt(t *testing.T) {
 			h, tv := castMessageHome(t, "chromecast")
 			messageRenderer(t, h)
 			tv.Set(map[string]any{"hold_load_reply": phase == "loading", "slow_launch": map[string]int{"starting its app": 600}[phase]})
-			p := h.Start("message", "--for", "10m", "Dinner")
+			p := h.Start("message", "--for", "1m", "Dinner")
 			if upTo := map[string]string{"starting its app": "LAUNCH", "loading": "LOAD"}[phase]; upTo != "" {
 				h.Within(30*time.Second, upTo, func() bool { return p.Ended() || slices.Contains(seen(tv).touched(), upTo) })
 			} else {

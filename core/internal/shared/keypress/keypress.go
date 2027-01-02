@@ -43,7 +43,7 @@ type Presses struct {
 	opening int       // connections being opened
 	began   time.Time // since when the last one was
 	opened  time.Time // when the last one was open
-	dropped time.Time // when a press was last too late
+	hung    time.Time // when the last press was given up that the TV had: it hung on it
 	said    time.Time // when it was last said that presses were dropped
 	sent    bool      // one was handed over since
 	ended   bool
@@ -129,12 +129,12 @@ func (p *Presses) start(k *Press) *Press {
 }
 
 // left is how long the press may still wait, with of.mu held. A press that waits for a connection may be older,
-// unless it's opened again only because the TV hung on an earlier press, which this one was behind.
+// unless that's opened again only because the TV hung on a press, and this one was behind it.
 func (k *Press) left() time.Duration {
 	p, wait := k.of, k.of.wait
 	unopened := p.opening > 0 || k.made.Before(p.opened)
-	hung := k.made.Before(p.dropped) && p.dropped.Before(p.began)
-	if k.behind || unopened && !hung {
+	behindOneThatHung := k.made.Before(p.hung) && p.hung.Before(p.began)
+	if k.behind || unopened && !behindOneThatHung {
 		wait = p.openWait
 	}
 	return max(wait-time.Since(k.made), p.wait-time.Since(k.underway))
@@ -160,14 +160,16 @@ func (k *Press) expire() {
 // drop makes the press late, with of.mu held; what it returns tells the person, without it. A press
 // made before they were last told is part of what they were told about.
 func (k *Press) drop() (tell func()) {
+	p := k.of
+	if k.state == sent {
+		p.hung = time.Now()
+	}
 	k.state = late
 	close(k.gone)
 	onLate := k.onLate
 	if onLate == nil {
 		onLate = func() {}
 	}
-	p := k.of
-	p.dropped = time.Now()
 	if p.ended || k.made.Before(p.said) || !p.sent && time.Since(p.said) < again {
 		return onLate
 	}
