@@ -92,11 +92,11 @@ case "$*" in
     if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit "$(cat "$HOME/pipe-code")"; fi
     if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
     held pipe
+    echo $$ > "$HOME/pipe.pid" # before it's ready: a test may end it from then on
     echo '{"ready": true}'
     if mv "$HOME/pipe-says-once" "$HOME/pipe-said" 2>/dev/null; then cat "$HOME/pipe-said" # only one pipe gets it
     elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     if [ -s "$HOME/pipe-drops" ]; then cat "$HOME/pipe-drops" >&2; fi
-    echo $$ > "$HOME/pipe.pid"
     if [ -d "$HOME/later" ]; then # more that it says, as the files come: tv-0, tv-1, ... on stdout, and why-0, ... on stderr
       later() { n=0; while kill -0 $$ 2>/dev/null; do if cat "$HOME/later/$1-$n" 2>/dev/null; then n=$((n+1)); else sleep 0.05; fi; done; }
       later tv &
