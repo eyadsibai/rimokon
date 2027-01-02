@@ -277,9 +277,12 @@ func (m *member) begin() error {
 			m.set("playing", "In its YouTube app")
 			return nil
 		}
-		g.log("INFO", "broadcast: "+m.name+": its YouTube app didn't take the video; casting it instead")
 		m.tv.screen = nil
 		m.do(func() { m.part.handed, m.on.mode = false, "" })
+		if device.About(m.kind).ControlOnly { // it can't be cast to
+			return errors.New("Its YouTube app didn't open the video")
+		}
+		g.log("INFO", "broadcast: "+m.name+": its YouTube app didn't take the video; casting it instead")
 	}
 	// No TV is woken for a link that can't be fetched, but a Cast device's YouTube app may take it
 	if g.item.Kind == "url" && (g.video == "" || !m.cast()) {

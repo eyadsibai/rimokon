@@ -2221,3 +2221,25 @@ func TestAnAndroidTVsOwnYouTubeAppInABroadcast(t *testing.T) {
 		t.Errorf("%q", w.ran)
 	}
 }
+
+// A Roku has its own YouTube app, and no other way to play anything: one whose app doesn't take the link says so, and
+// isn't cast to. The others play.
+func TestARokusOwnYouTubeAppInABroadcast(t *testing.T) {
+	w, to := newWall(t, "den roku", "old dlna")
+	w.prep.visit = nowhere
+	w.prep.resolve = func(context.Context, string, *Encoder) (*Link, error) {
+		return &Link{Title: "A song", Info: Info{Streams: []Stream{}}}, nil
+	}
+	w.do("play", to, aYouTubeLink)
+	w.states("den playing", "old playing")
+	if mode := text(w.row("den").Get("mode")); mode != "tvapp" {
+		t.Errorf("den is played to by %q", mode)
+	}
+	w.ok = false
+	w.do("play", to, aYouTubeLink)
+	w.states("den error", "old playing")
+	if m := text(w.row("den").Get("message")); m != "Its YouTube app didn't open the video" {
+		t.Error(m)
+	}
+	w.told("den")
+}

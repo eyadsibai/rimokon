@@ -48,7 +48,7 @@ func TestRemoteGroupLeavesCastableMembers(t *testing.T) {
 		if names != "" {
 			to = &names
 		}
-		m, skipped, err := c.group(to)
+		m, skipped, err := c.group(to, false)
 		if !strings.Contains(log.String(), "skipping den: it's reached over a remote route") {
 			t.Errorf("no clear reason: %v %s", err, log.String())
 		}

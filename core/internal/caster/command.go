@@ -478,7 +478,7 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	case isLibrary(srcs[0]):
 		return nil, exitcode.Wrong("a broadcast plays files and links; play a library item on one TV")
 	}
-	group, skipped, err := c.group(to)
+	group, skipped, err := c.group(to, ownAppVideo(srcs[0], flags["--transcode"], flags["--audio"]) != "")
 	if err != nil {
 		return nil, err
 	}
@@ -739,8 +739,9 @@ func groupNames(s *config.Dict, to *string) ([]string, map[string]*config.Dict, 
 }
 
 // group is a broadcast's TVs: those named in to (exactly, or by a start only one has), or all
-// there are. One that can't take a video is skipped, and said so.
-func (c *command) group(to *string) (members, skipped []any, err error) {
+// there are. inApps is for what the TVs' own YouTube apps open (ownAppVideo). A TV that can't take it is
+// skipped, and said so.
+func (c *command) group(to *string, inApps bool) (members, skipped []any, err error) {
 	s, err := config.Settings()
 	if err != nil {
 		return nil, nil, err
@@ -755,7 +756,7 @@ func (c *command) group(to *string) (members, skipped []any, err error) {
 		if kind == "" {
 			kind = config.DefaultKind
 		}
-		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote())
+		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote(), inApps)
 		if why != "" {
 			skipped = append(skipped, py.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
 			fmt.Fprintf(c.stderr, "cast: skipping %s: %s\n", name, why)
@@ -772,10 +773,11 @@ func (c *command) group(to *string) (members, skipped []any, err error) {
 const remoteSkip = "it's reached over a remote route"
 
 // groupRefusal is the offline condition that excludes a configured TV from
-// a broadcast, shared by the actual caster and its plan.
-func groupRefusal(kind, host string, remote bool) string {
+// a broadcast, shared by the actual caster and its plan. A kind that takes no video may have a YouTube
+// app of its own, for what a broadcast opens there (inApps).
+func groupRefusal(kind, host string, remote, inApps bool) string {
 	switch {
-	case device.About(kind).ControlOnly:
+	case device.About(kind).ControlOnly && !(inApps && device.About(kind).YouTube):
 		return device.About(kind).Name + " can't take a video"
 	case device.About(kind).NoNetwork:
 		return "it's controlled over HDMI-CEC, which can't take a video"

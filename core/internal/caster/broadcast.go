@@ -104,9 +104,7 @@ func (p *queuePlayer) newBroadcast(it item, to *py.Object, fromStart bool) *broa
 			}
 		})
 	}
-	if it.Kind == "url" && !it.Transcode && !it.Audio {
-		g.video = youtubeVideo(it.Src)
-	}
+	g.video = ownAppVideo(it.Src, it.Transcode, it.Audio)
 	if !fromStart && !it.fromStart {
 		g.began = p.prep.resumeAt(it)
 	}
