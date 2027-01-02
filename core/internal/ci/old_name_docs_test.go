@@ -75,6 +75,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"packaging/aur/README.md", `beam-tv, beam-tv-bin and beam-tv-git|check-upgrade\.sh takes beam-tv-bin`, "the packages that these take the place of"},
 	{"", `using-beam\.md`, "this guide's file name: released versions link to it"},
 	{"CONTRIBUTING.md", `called Beam until v0\.13\.0|a document says Beam`, "says what happened to the name, and what this check does"},
+	{"docs/install.md", `tv\.beam\.devmode-renew`, "the old launch agent, to be taken out"},
 	{"extension/README.md", `'beam_send'`, "the bookmarklet's window, as people have it saved"},
 	{"CONTRIBUTING.md", `BeamLog`, "a name in the code"},
 	{"core/cmd/rimokon-e2e-real/README.md", `<beam or tv>`, "what the timing checks print"},
