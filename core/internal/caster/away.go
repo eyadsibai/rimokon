@@ -32,10 +32,15 @@ var (
 	errAwayOff     = errors.New("the TV doesn't answer, and it couldn't be turned on from here. To see why, run: rimokon on")
 )
 
-// awayUnfound is for a TV of this kind that's on, and whose player isn't found over a remote route.
-func awayUnfound(kind string) error {
+// awayUnfound is err, in better words, for a TV of this kind that's on, and whose player isn't found over a remote
+// route. Nothing says whether one that can't be turned on from here is on, so err says what it may be.
+func awayUnfound(kind string, err error) error {
+	about := device.About(kind)
+	if !about.WakeOnLAN {
+		return err
+	}
 	why := "the TV's player didn't answer, and on a remote route its answer may not get through"
-	if device.About(kind).OpensLinks {
+	if about.OpensLinks {
 		why += ". To open the link on the TV instead, run: rimokon open <link>"
 	}
 	return errors.New(why)

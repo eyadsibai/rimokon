@@ -915,6 +915,9 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
+			if !device.About(f.kind(t.name)).WakeOnLAN { // nothing turns it on, so rimokon on knows no more
+				return why
+			}
 			return errAwayOff // no use in waiting for it
 		}
 	}

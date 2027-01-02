@@ -3,6 +3,7 @@ package caster
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -253,17 +254,28 @@ func TestAwayWhyALinkDidntPlay(t *testing.T) {
 // A TV that's on, and whose player isn't found: its answer comes from another port, and may not get through.
 func TestAwayAPlayerThatIsntFound(t *testing.T) {
 	k, web := awayTable(t), films(t)
-	k.finder.dlna = func(context.Context, string, int) (screen, error) { return nil, dlna.ErrDiscoveryTimeout }
-	for kind, more := range map[string]string{"samsung": ". To open the link on the TV instead, run: rimokon open <link>", "dlna": ""} {
-		k.prep.kind = func(string) string { return kind }
-		k.runs = nil
+	silent := fmt.Errorf("127.0.0.2 %w", dlna.ErrDiscoveryTimeout)
+	k.finder.dlna = func(context.Context, string, int) (screen, error) { return nil, silent }
+	play := func(kind, want string, ran ...string) {
+		t.Helper()
+		k.finder.kind = func(string) string { return kind }
+		k.prep.kind, k.runs = k.finder.kind, nil
 		k.do("play", on("127.0.0.2"), web.URL+"/video/mp4|film")
 		k.settle()
-		k.is("error", "the TV's player didn't answer, and on a remote route its answer may not get through"+more)
-		if want := []string{"tv2|tv on", "tv2|wait-tv 45"}; !slices.Equal(k.runs, want) {
-			t.Errorf("ran %q", k.runs)
+		k.is("error", want)
+		if !slices.Equal(k.runs, ran) {
+			t.Errorf("%s: ran %q", kind, k.runs)
 		}
 	}
+	play("samsung", "the TV's player didn't answer, and on a remote route its answer may not get through. To open the link on the TV instead, run: rimokon open <link>",
+		"tv2|tv on", "tv2|wait-tv 45")
+	// Nothing turns on a TV set up for casting only. Its player's silence is all there is to say
+	beam := k.finder.beam
+	k.finder.beam = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
+		beam(ctx, name, in, wait, args...)
+		return false
+	}
+	play("dlna", silent.Error(), "tv2|tv on")
 }
 
 // A TV that doesn't answer may be off. There's no use in waiting for one that nothing could turn on.

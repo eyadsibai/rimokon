@@ -234,7 +234,7 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 	}
 	t, err := p.finder.find(a.ctx, was, a.unasked, note)
 	if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
-		err = awayUnfound(p.prep.kind(was.name))
+		err = awayUnfound(p.prep.kind(was.name), err)
 	}
 	if err != nil {
 		failed(err)
