@@ -4,13 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
@@ -156,22 +159,68 @@ func (c *command) show(ctx context.Context, args []string) int {
 	if err != nil {
 		return c.die(err.Error())
 	}
+	return c.openShow(ctx, s)
+}
+
+// openBound opens the app or the saved show of a reviewed plan on exactly this saved TV, as its button does.
+// Nobody is at a terminal: it says nothing, and the TV never asks whether to let Rimokon in. settings has the
+// apps' startup volumes (nil: none is set).
+func openBound(ctx context.Context, settings, tv *config.Dict, a schedule.Action) error {
+	cfg := tvConfig(tv.Value("name"), tv)
+	drv, err := boundTV(cfg)
+	if err != nil {
+		return err
+	}
+	c := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	ctx = pair.ByItself(ctx)
+	code := 0
+	if a.Command == "show" {
+		code = c.openShow(ctx, shows.Title{Service: a.App, ID: a.Text})
+	} else {
+		code = c.openOnly(ctx, apps.Find(a.App), "")
+	}
+	if code != 0 {
+		return errors.New("the app didn't open")
+	}
+	return nil
+}
+
+// bindShow is a saved show in a reviewed plan. It has the title too: another one that's saved under the same
+// name later isn't what was reviewed.
+func bindShow(s *config.Dict, to schedule.Selection, name string) (schedule.Action, error) {
+	title, ok := config.Show(s, name)
+	if !ok {
+		return schedule.Action{}, errors.New("choose an exact saved show name")
+	}
+	d := scheduleDevice(s, to)
+	if to.Type != "tv" || d == nil || d.Value("host") == "" || !opensService(d.Value("kind"), apps.Find(title.Service)) {
+		return schedule.Action{}, errors.New("the TV has no known app for the saved show")
+	}
+	return schedule.Action{Target: targetOf(d, to), Command: "show", App: title.Service, Text: title.ID}, nil
+}
+
+// opensService says whether this kind of TV may have the service's app: by an ID that Rimokon knows, or by
+// its name in the TV's own list.
+func opensService(kind string, a *apps.App) bool {
+	about := device.About(kind)
+	return a != nil && about.OpensApps && (len(a.IDs(kind)) > 0 || about.ListsApps)
+}
+
+func (c *command) openShow(ctx context.Context, s shows.Title) int {
 	a := apps.Find(s.Service)
-	if a == nil || !device.About(c.kind).OpensApps || (len(a.IDs(c.kind)) == 0 && !device.About(c.kind).ListsApps) {
+	if !opensService(c.kind, a) {
 		return c.die("this TV has no known app for " + s.Service)
 	}
 	if notice := whyOnlyApp(s, c.kind); notice != "" {
-		if _, ok := c.drv.(device.AppOpener); ok { // it opens the package Beam knows, and no other
-			return c.launchApp(ctx, []string{s.Service}, notice)
-		}
-		return c.openService(ctx, a, notice)
+		return c.openOnly(ctx, a, notice)
 	}
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
 	}
+	var err error
 	if opener, ok := c.drv.(device.PreparedShowOpener); ok {
 		err = opener.OpenShowPrepared(ctx, s, c.appWithStartupVolume)
-	} else if p, ok := c.drv.(device.YouTubePlayer); ok && s.Service == "YouTube" {
+	} else if p, ok := c.drv.(device.YouTubePlayer); ok && s.Clip() {
 		if code := c.wakeForApp(ctx); code != 0 {
 			return code
 		}
@@ -204,9 +253,12 @@ func (c *command) show(ctx context.Context, args []string) int {
 	return 0
 }
 
-// openService opens a saved show's app, and no other: beam app also takes an app with the words in its
-// name, and a button mustn't open "Shahid Extras" when Shahid isn't there.
-func (c *command) openService(ctx context.Context, a *apps.App, notice string) int {
+// openOnly opens this app, and no other: beam app also takes an app with the words in its name, and a button
+// mustn't open "Shahid Extras" when Shahid isn't there. It says notice, if there's one.
+func (c *command) openOnly(ctx context.Context, a *apps.App, notice string) int {
+	if _, ok := c.drv.(device.AppOpener); ok { // it opens the package Beam knows, and no other
+		return c.launchApp(ctx, []string{a.Label}, notice)
+	}
 	tv, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
