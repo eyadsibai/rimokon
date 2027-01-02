@@ -61,8 +61,13 @@ func (s *session) pressWithin(ctx context.Context, name string) error {
 			return target.MuteVolume(ctx, false, unknownTVVolume, func(_ int, _ bool) error { return send() })
 		}
 		return target.ToggleMute(ctx, func(ctx context.Context) (device.Volume, bool, error) {
-			v, err := s.Volume(ctx)
-			return v, err == nil && v.Known, err
+			b, err := s.bus(ctx)
+			if err != nil {
+				return device.Volume{}, false, err
+			}
+			a, ok, err := b.audio(ctx)
+			// Without an audio system nobody knows. Then the key mutes, as that can't make it louder
+			return device.Volume{Level: a.level, Known: ok, Muted: ok && a.muted}, err == nil, err
 		}, func(on, explicit bool) error {
 			if explicit {
 				return s.mute(ctx, on)
