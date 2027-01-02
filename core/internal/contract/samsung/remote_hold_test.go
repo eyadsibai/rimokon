@@ -56,6 +56,7 @@ func TestRemoteHold_LetGo(t *testing.T) {
 // A hold never goes on by itself: the terminal's window loses the focus, another key is pressed, or the remote
 // ends. The release that comes after that doesn't tap.
 func TestRemoteHold_WhatElseLetsGo(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		name string
 		do   func(tm *contract.Terminal)

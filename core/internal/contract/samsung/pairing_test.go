@@ -74,6 +74,7 @@ func TestPairing_ASlowPromptThatClosesAfterTheToken(t *testing.T) {
 // The first connection to a TV can take long by itself (about 8 s were measured on a 2025 one), and the prompt
 // comes only after it. So both are waited for, on one connection: another would take the prompt away.
 func TestPairing_ASlowFirstConnection(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		args []string
 		out  string

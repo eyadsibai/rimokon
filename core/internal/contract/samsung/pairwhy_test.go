@@ -16,6 +16,7 @@ const forgetBeam = deviceList + ", then pair again. Deleting Rimokon's token doe
 
 // rimokon pair says what was seen, the likely cause where that's a guess, and one thing to do (#758).
 func TestPairSaysWhy(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		set  to

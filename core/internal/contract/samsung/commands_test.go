@@ -300,6 +300,7 @@ func TestKeys_InStandby(t *testing.T) {
 }
 
 func TestKeys_ATVThatNeverAnswers(t *testing.T) {
+	t.Parallel()
 	// Ten seconds for the connect message. It may hang, or have forgotten this computer and ask somebody again.
 	for what, set := range map[string]to{"it hangs": {"silent": []string{"ws"}}, "it asks again": {"forget": true, "pairing_delay_ms": 30000}} {
 		t.Run(what, func(t *testing.T) {
