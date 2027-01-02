@@ -17,12 +17,14 @@ var directName = lazy.Pattern(`(?i)^([0-9]{1,3}(?:-[0-9]{1,3}){3})\.[0-9a-f]+\.p
 
 // Direct has a client go to a plex.direct name's own address. The certificate is still checked for the whole name.
 func Direct(c *http.Client) {
-	t, ok := c.Transport.(*http.Transport)
-	if !ok || t.DialContext == nil {
-		return
+	if t, ok := c.Transport.(*http.Transport); ok && t.DialContext != nil {
+		t.DialContext = DialDirect(t.DialContext)
 	}
-	dial := t.DialContext
-	t.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+}
+
+// DialDirect is dial, but to a plex.direct name's own address.
+func DialDirect(dial func(ctx context.Context, network, addr string) (net.Conn, error)) func(context.Context, string, string) (net.Conn, error) {
+	return func(ctx context.Context, network, addr string) (net.Conn, error) {
 		return dial(ctx, network, direct(addr))
 	}
 }

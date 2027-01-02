@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -43,7 +44,7 @@ type Page struct {
 }
 
 // visitDial is how visit connects (a var for the tests, which see that none reaches the network).
-var visitDial = netdial.Dialer{}.DialContext
+var visitDial = plextv.DialDirect(netdial.Dialer{}.DialContext)
 
 // proxyOf is the user's proxy for a request, from the environment (a var for the tests, which
 // aren't the developer's to proxy).
