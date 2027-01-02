@@ -504,7 +504,7 @@ func (f *plexMove) cast(ctx context.Context, tv *config.Dict, why error, off boo
 		now = caster.Now()
 		return now.State != "preparing" && now.State != "starting"
 	}) && now.State == "playing" && slices.Contains(now.TVs, name) && now.Source == f.film.Src()
-	if !plays && code == 0 {
+	if !plays && (code == 0 || f.isCast()) {
 		f.b.casterWords(context.WithoutCancel(ctx), []string{"cast", "stop"})
 	}
 	f.b.exportSelection(f.from.saved())
@@ -516,4 +516,10 @@ func (f *plexMove) cast(ctx context.Context, tv *config.Dict, why error, off boo
 		return "", f.failed(ctx, fmt.Errorf("the film didn't start on %s", name))
 	}
 	return f.moved(ctx, ". Rimokon casts it there from its server: "+why.Error(), off)
+}
+
+// isCast says whether the cast's service has the film on: it may, when Ctrl-C came before it could say so.
+func (f *plexMove) isCast() bool {
+	now := caster.Now()
+	return now.Busy() && now.Source == f.film.Src()
 }

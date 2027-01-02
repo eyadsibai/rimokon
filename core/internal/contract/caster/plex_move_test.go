@@ -3,7 +3,9 @@
 package caster
 
 import (
+	"encoding/json"
 	"fmt"
+	"os"
 	"slices"
 	"syscall"
 	"testing"
@@ -148,6 +150,28 @@ func TestPlexMoveCastStopped(t *testing.T) {
 	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "Stopped; living goes on.\n")
 	f.told("playing", "pause", "play")
 	f.until(object{"state": "stopped"})
+}
+
+// Ctrl-C while the cast's service is asked for the film: it has it by then, and nobody heard that it took it.
+func TestPlexMoveCastStoppedWhileAsked(t *testing.T) {
+	f, _ := newPlexLeaves(t, "bedroom")
+	f.fails("nothing is playing", "next") // that starts a service, for what it says of itself
+	hello, err := json.Marshal(f.ask(object{"cmd": "hello"}))
+	must(t, err)
+	f.ok("quit")
+	f.Until("the service has ended", func() bool { return !f.socketOpen() })
+	must(t, os.RemoveAll(f.Path("run/cast/control.sock")))
+	service := f.other(string(hello), "takes library:home:100")
+	run := f.Start("-t", "=living", "move", "=bedroom")
+	f.Until("the service has the film", func() bool { return slices.Contains(f.asked(), "play") })
+	run.CtrlC()
+	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "Stopped; living goes on.\n")
+	f.told("playing", "pause", "play")
+	if got := f.asked(); got[len(got)-1] != "stop" {
+		t.Errorf("the service was asked %q, and has the film on", got)
+	}
+	f.ok("quit")
+	service.Wait()
 }
 
 // Rimokon casts one thing at a time. What's on a third TV isn't taken away for a move, and nothing is paused for nothing.

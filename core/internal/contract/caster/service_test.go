@@ -314,11 +314,16 @@ func TestServiceItsProgram(t *testing.T) {
 
 // oldCaster is the previous-install socket stand-in, in a separate tracked process.
 // It preserves the old hello/quit/status wire behavior, including a silent peer.
+// With "takes SRC" for its state it's idle until it's asked to play that, and never says that it took it.
 func oldCaster(args []string) int {
 	if len(args) != 2 {
 		return 2
 	}
 	hello, state := args[0], args[1]
+	film, takes := strings.CutPrefix(state, "takes ")
+	if takes {
+		state = "idle"
+	}
 	sock := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "cast", "control.sock")
 	l, err := net.Listen("unix", sock)
 	if err != nil {
@@ -363,7 +368,14 @@ func oldCaster(args []string) int {
 			c.Close()
 			return 1
 		}
+		if takes && req["cmd"] == "play" {
+			held, state = append(held, c), "preparing"
+			continue
+		}
 		st := object{"state": state, "message": "", "index": 0, "title": "old one", "position": 5, "duration": 60, "queue": []any{object{"title": "old one"}}}
+		if takes {
+			st["src"] = film
+		}
 		out := object{"ok": true, "state": st}
 		if req["cmd"] == "hello" {
 			if hello == "old" {
