@@ -257,7 +257,7 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 	// built, not parsed: the token is never in an error url.Parse would make of it
 	u := &url.URL{Scheme: "wss", Host: net.JoinHostPort(h, s.d.tlsPort),
 		Path: "/api/v2/channels/samsung.remote.control", RawQuery: q.Encode()}
-	rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: connecting", h)
+	rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: connecting", h)
 	dial, wait := dialWait, connectWait
 	if token == "" {
 		dial, wait = pairDialWait, pairWait
@@ -286,7 +286,7 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 		case err == nil && cmp.Or(issued, token) != "":
 			pair.Taken(tokenFile)
 			if err := s.d.noteMAC(tokenFile, cmp.Or(issued, token), s.mac); err != nil {
-				rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: couldn't note where the TV took its token", osText(err))
+				rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: couldn't note where the TV took its token", osText(err))
 			}
 		case err == nil:
 			s.d.noteLetIn(ctx, tokenFile, h)
@@ -468,6 +468,7 @@ func (s *session) press(ctx context.Context, code string) error {
 	})
 }
 
+// sendKey is errClosed when the TV had hung up before the key went.
 func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, error) {
 	c, err := s.open(ctx)
 	if err != nil {
@@ -503,6 +504,9 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 		s.lastMade, _ = keypress.Made(ctx)
 		return err
 	})
+	if sent == nil && errors.Is(err, keypress.ErrLost) {
+		err = errClosed
+	}
 	return sent, err
 }
 

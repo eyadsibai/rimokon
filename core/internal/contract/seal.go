@@ -198,8 +198,9 @@ func (r rules) sealedFiles(home string) error {
 	if resolved, err := filepath.EvalSymlinks(home); err == nil {
 		home = resolved
 	}
-	programs := []string{filepath.Join(home, "bin"), filepath.Join(home, "install")} // checked above, or the checkout's
-	path := filepath.Join(naming.Path(filepath.Join(home, "config")), "config.toml") // the one that beam reads
+	// Checked above, or the checkout's, or the harness's own links to it
+	programs := []string{filepath.Join(home, "bin"), filepath.Join(home, "install"), filepath.Join(home, "own")}
+	path := filepath.Join(home, "config", naming.New, "config.toml") // the one that it reads
 	target, _ := filepath.EvalSymlinks(path)
 	err := filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {
 		switch {
@@ -227,10 +228,12 @@ func (r rules) sealedFiles(home string) error {
 		if os.IsNotExist(err) || os.IsPermission(err) {
 			return nil
 		}
-		if err == nil && !isPicture(b) {
+		name := filepath.Base(path)
+		sourced := name == "config" || name == "learned" // by bash
+		if err == nil && (sourced || !isPicture(b)) {
 			err = r.safeFile(string(b))
 		}
-		if name := filepath.Base(path); err == nil && (name == "config" || name == "learned") { // bash sources them
+		if err == nil && sourced {
 			if found := changes.FindString(string(b)); found != "" {
 				err = fmt.Errorf("%q changes what is checked here: use With", found)
 			} else {
@@ -359,7 +362,7 @@ func (r rules) safeMalformedTOML(data []byte) error {
 	environment, _ := doc["environment"].(map[string]any)
 	for name, value := range environment {
 		if text, ok := value.(string); ok {
-			if err := r.safeSetting(name, text); err != nil {
+			if err := r.safeSetting(naming.Variable(name), text); err != nil {
 				return err
 			}
 		}
@@ -424,6 +427,7 @@ func (r rules) safeSettings(text string) error {
 		m := []string{text[at[0]:at[1]], text[at[2]:at[3]], text[at[4]:at[5]]}
 		name, adds := strings.CutSuffix(m[1], "+")
 		name, _, _ = strings.Cut(name, "[") // an element is the setting: bash's NAME is NAME[0]
+		name = naming.Variable(name)
 		if !namesHost(name) {
 			continue
 		}
@@ -622,6 +626,7 @@ func isURL(name string) bool {
 
 // namesHost is whether a setting can have a host in it.
 func namesHost(name string) bool {
+	name = naming.Variable(name)
 	return isHost(name) || isURL(name) || name == "BEAM_SPEAKER" || name == "BEAM_SONOS" ||
 		strings.HasPrefix(name, "BEAM_LIBRARY_") ||
 		strings.HasPrefix(name, config.TVPrefix) || strings.HasPrefix(name, config.SpeakerPrefix)
@@ -888,7 +893,7 @@ func numeric(text string) (netip.Addr, bool) {
 var localNames = []string{".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa", ".box"}
 
 // lgHomeScreen is an LG TV's Home screen, an app, which Beam notes as what a TV showed
-// (~/.local/state/beam/lg-previous.json): its name ends as a local one's does, but nothing
+// (~/.local/state/rimokon/lg-previous.json): its name ends as a local one's does, but nothing
 // looks it up.
 const lgHomeScreen = "com.webos.app.home"
 

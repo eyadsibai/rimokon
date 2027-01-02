@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WebRTC experiment</title>
+<style>
+  body { font: 16px system-ui; background: #171717; color: #eee; }
+  canvas, video { width: 46vw; height: auto; background: #333; }
+</style>
+<h1>Synthetic WebRTC sender and receiver</h1>
+<canvas id="source"></canvas>
+<video id="receiver" muted autoplay playsinline></video>
+<p id="status">Connecting loopback peers…</p>
+<script type="module" src="/page.mjs"></script>

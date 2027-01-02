@@ -5,12 +5,14 @@ package frontend
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
@@ -20,7 +22,11 @@ import (
 func macFake(t *testing.T) *contract.Home {
 	t.Helper()
 	h := contract.New(t)
-	h.Stub("rimokon", `printf '%s\n' "$*" >> "$HOME/calls"
+	h.Stub("rimokon", `if [ "$*" = "cast watch" ]; then
+  while cat "$HOME/cast.json" 2>/dev/null; do sleep 0.1; done
+  exit
+fi
+printf '%s\n' "$*" >> "$HOME/calls"
 [ -z "$RIMOKON_PRESS" ] || printf '%s %s\n' "$RIMOKON_PRESS" "$*" >> "$HOME/presses"
 late() { # the TV doesn't take a press in time
   [ -n "$RIMOKON_PRESS" ] && [ -e "$HOME/late" ] || return 0
@@ -67,22 +73,20 @@ case "$*" in
   *' unmute') late ;;
   *'tv rew'|*'tv ff') held key; late ;;
   *' vol '*) held vol; late ;;
+  *'tv on') if [ -s "$HOME/on-fails" ]; then cat "$HOME/on-fails" >&2; exit 1; fi ;;
   *'tv pipe'*)
+    printf '%s\n' "${RIMOKON_NO_PAIRING:-asks}" >> "$HOME/pipe-asks" # whether it may have the TV ask about the Mac
     trap '' TERM # it takes what it was sent last, and ends with its stdin
-    printf '%s\n' "${RIMOKON_NO_PAIRING:-0}" >> "$HOME/pipes-not-pairing"
-    if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit 1; fi
+    if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit "$(cat "$HOME/pipe-code")"; fi
     if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
     held pipe
     echo '{"ready": true}'
-    if [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
+    if mv "$HOME/pipe-says-once" "$HOME/pipe-said" 2>/dev/null; then cat "$HOME/pipe-said" # only one pipe gets it
+    elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     if [ -s "$HOME/pipe-drops" ]; then cat "$HOME/pipe-drops" >&2; fi
     echo $$ > "$HOME/pipe.pid"
     exec cat >> "$HOME/pipe-got"
     ;;
-esac`)
-	h.Stub("cast", `case "$1" in
-  watch) while cat "$HOME/cast.json" 2>/dev/null; do sleep 0.1; done ;;
-  *) printf 'cast %s\n' "$*" >> "$HOME/calls" ;;
 esac`)
 	return h
 }
@@ -105,10 +109,20 @@ func TestMacFake(t *testing.T) {
 	h.File("move-says", "moved\n", 0o600)
 	h.File("move-code", "1", 0o600)
 	h.Run("rimokon", "-t", "=living", "move", "=den").Want(1, "moved\n", "")
-	p := h.Run("rimokon", "-t", "=living", "tv", "pipe", "--target") // its stdin has ended
-	if p.Code != 0 || strings.Count(p.Out, "\n") != 3 {
-		t.Errorf("the pipe: exit %d, %q", p.Code, p.Out)
+	h.File("pipe-says-once", `{"power": "Active Standby"}`+"\n"+`{"power": "Active"}`+"\n", 0o600)
+	h.File("pipe-drops", "lgtv pipe: key: late\n", 0o600)
+	for i, h := range []*contract.Home{h, h.With("RIMOKON_NO_PAIRING=1")} {
+		p := h.Run("rimokon", "-t", "=living", "tv", "pipe", "--target") // its stdin has ended
+		if p.Code != 0 || strings.Count(p.Out, "\n") != 4-i || p.Err != "lgtv pipe: key: late\n" {
+			t.Errorf("pipe %d: exit %d, %q, %q", i, p.Code, p.Out, p.Err)
+		}
 	}
+	if got := written(t, h.Path("pipe-asks")); got != "asks\n1\n" {
+		t.Errorf("whether the pipes may have the TV ask: %q", got)
+	}
+	h.File("pipe-fails", "lost\n", 0o600)
+	h.File("pipe-code", "127", 0o600)
+	h.Run("rimokon", "-t", "=living", "tv", "pipe", "--target").Want(127, "", "lost\n")
 	h.File("inputs.json", `[{"id": "HDMI_1"}]`, 0o600)
 	h.File("hold-inputs", "", 0o600)
 	inputs := h.Program("rimokon", "-t", "=living", "tv", "input", "--json")
@@ -136,9 +150,12 @@ func TestMacFake(t *testing.T) {
 	h.Run("rimokon", "-s", "=den", "speaker", "join", "=kitchen").Want(0, "", "")
 	h.File("change-says", "den said no\n", 0o600)
 	h.Run("rimokon", "-s", "=den", "speaker", "leave").Want(1, "", "den said no\n")
-	h.Run("cast", "next").Want(0, "", "")
+	h.Run("rimokon", "tv", "on").Want(0, "", "")
+	h.File("on-fails", "no MAC address\n", 0o600)
+	h.Run("rimokon", "tv", "on").Want(1, "", "no MAC address\n")
+	h.Run("rimokon", "cast", "next").Want(0, "", "")
 	h.File("cast.json", "{}\n", 0o600)
-	watch := h.Program("cast", "watch")
+	watch := h.Program("rimokon", "cast", "watch")
 	h.Within(5*time.Second, "the cast's lines", func() bool { return strings.Count(watch.Out(), "{}\n") > 1 })
 	if err := os.Remove(h.Path("cast.json")); err != nil {
 		t.Fatal(err)
@@ -152,9 +169,9 @@ func TestMacFake(t *testing.T) {
 		t.Error(err)
 	}
 	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living vol 30\n-t =living vol up\n" +
-		"-t =living move =den\n-t =living tv pipe --target\n" +
+		"-t =living move =den\n-t =living tv pipe --target\n-t =living tv pipe --target\n-t =living tv pipe --target\n" +
 		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
-		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ncast next\n"
+		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ntv on\ntv on\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
 		t.Errorf("it wrote down %q", got)
 	}
@@ -169,10 +186,46 @@ func written(t *testing.T, path string) string {
 	return string(data)
 }
 
-// The app knows a dropped press by how the program says it.
+// The app knows a dropped press by how the program says it, and has the Linux remote's words for it.
 func TestMacKnowsADroppedPress(t *testing.T) {
-	source := written(t, contract.Repo("macos", "Sources", "Beam", "LineProcess.swift"))
-	if want := fmt.Sprintf("let lateReason = %q\n", keypress.ErrLate); !strings.Contains(source, want) {
-		t.Errorf("LineProcess.swift has no %s", want)
+	wants := []string{fmt.Sprintf("let lateReason = %q\n", keypress.ErrLate)}
+	words := fromFiles(t, "service.", "apps", "linux", "i18n")
+	for _, name := range []string{"keyLate", "speakerNoAnswer"} {
+		english, arabic := words[name][0], words[name][1]
+		if english == "" || arabic == "" {
+			t.Fatalf("the Linux remote's service.%s is %q", name, words[name])
+		}
+		wants = append(wants, strings.ReplaceAll(fmt.Sprintf(`localized("%s", "%s")`, english, arabic), "%1", `\(speaker)`))
+	}
+	source := read(t, "macos", "Sources", "Beam", "LineProcess.swift")
+	for _, want := range wants {
+		if !strings.Contains(source, want) {
+			t.Errorf("LineProcess.swift has no %s", want)
+		}
+	}
+}
+
+// The app stops a program that doesn't end in time. Opening an app may wake the TV first (#270), so what does that,
+// or starts a cast, isn't stopped before the program itself gives up.
+func TestMacWaitsForAnAppToOpen(t *testing.T) {
+	limit := regexp.MustCompile(`static let longest: TimeInterval = ([0-9]+)\n`).FindStringSubmatch(read(t, "macos", "Sources", "Beam", "Shell.swift"))
+	if limit == nil {
+		t.Fatal("Shell.swift has no limit named longest")
+	}
+	seconds, err := strconv.Atoi(limit[1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := time.Duration(seconds) * time.Second; got < device.AppLaunchWait {
+		t.Errorf("it stops a program after %v, and an app may take %v", got, device.AppLaunchWait)
+	}
+	for file, run := range map[string]string{
+		"Store.swift":         `Shell.run("rimokon", args, timeout: Shell.longest, pressed: pressed)`,
+		"RemoteSession.swift": `Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: Shell.longest, input: link`,
+		"Caster.swift":        `Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: Shell.longest, input: input)`,
+	} {
+		if !strings.Contains(read(t, "macos", "Sources", "Beam", file), run) {
+			t.Errorf("%s has no %s", file, run)
+		}
 	}
 }

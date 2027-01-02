@@ -47,10 +47,10 @@ final class Child: @unchecked Sendable {
     var exited: Bool { status != nil }
 
     /// Runs `tool args...` through env, on our PATH, with the given pipes (or
-    /// /dev/null for any that is nil) and `also` in its environment. Our copies of the child's
-    /// ends are closed after.
-    static func spawn(_ tool: String, _ args: [String], also: [String: String] = [:],
-                      stdin: Pipe? = nil, stdout: Pipe?, stderr: Pipe?) throws -> Child {
+    /// /dev/null for any that is nil). Our copies of the child's ends are closed after.
+    /// `environment` is added to our own.
+    static func spawn(_ tool: String, _ args: [String], stdin: Pipe? = nil, stdout: Pipe?, stderr: Pipe?,
+                      environment: [String: String] = [:]) throws -> Child {
         var actions: posix_spawn_file_actions_t?
         posix_spawn_file_actions_init(&actions)
         defer { posix_spawn_file_actions_destroy(&actions) }
@@ -83,10 +83,9 @@ final class Child: @unchecked Sendable {
         posix_spawnattr_setsigmask(&attr, &none)
         posix_spawnattr_setsigdefault(&attr, &defaults)
 
-        let executable = tool == "beam" ? (Shell.which(tool) ?? tool) : tool
-        let argv: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env", executable] + args).map { strdup($0) } + [nil]
-        let environment = Shell.environment.merging(also) { $1 }
-        let envp: [UnsafeMutablePointer<CChar>?] = environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
+        let argv: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env", tool] + args).map { strdup($0) } + [nil]
+        let variables = Shell.environment.merging(environment) { $1 }
+        let envp: [UnsafeMutablePointer<CChar>?] = variables.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { for p in argv + envp { free(p) } }
 
         var pid: pid_t = 0

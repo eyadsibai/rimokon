@@ -81,16 +81,16 @@ func TestAScene(t *testing.T) {
 	must(t, os.Mkdir(h.Path("config/beam/scenes"), 0o700))
 	h.File("config/beam/scenes/evening", "on\nkey up\nadapters\ntv app x\n", 0o600)
 	h.Beam("evening").Want(2, "> beam on\n"+turnedOn+"> beam key up\n> beam adapters\n"+usb+"> beam tv app x\n",
-		"beam: the desk (cec) can't open apps\n")
+		"rimokon: the desk (cec) can't open apps\n")
 	h.wantSent(append([]string{"on 0"}, keyed("01")...)...)
 }
 
 func TestCommands_TheKeysTheRemotesAndCompletionsSend(t *testing.T) {
 	keys := []string{"UP", "DOWN", "LEFT", "RIGHT", "ENTER", "BACK", "HOME", "MENU", "INFO", "VOLUMEUP", "VOLUMEDOWN",
 		"MUTE", "PLAY", "PAUSE", "PLAYPAUSE"}
-	completion, err := os.ReadFile(contract.Repo(".local/share/bash-completion/completions/beam"))
+	completion, err := os.ReadFile(contract.Repo(".local/share/bash-completion/completions/rimokon"))
 	must(t, err)
-	offered := regexp.MustCompile(`_beam_cectv_keys="([^"]+)"`).FindSubmatch(completion)
+	offered := regexp.MustCompile(`_rimokon_cectv_keys="([^"]+)"`).FindSubmatch(completion)
 	if offered == nil {
 		t.Fatal("the completion offers no keys")
 	}
@@ -210,7 +210,7 @@ func TestAdaptersCommand_Failures(t *testing.T) {
 func TestAdaptersCommand_ItsLineInTheLog(t *testing.T) {
 	h := newTV(t, "auto")
 	h.Beam("adapters").Want(0, usb, "")
-	if log := h.beamLog(); !regexp.MustCompile(`\A\S+ beam(?:-core)? INFO \[\d+\] adapters: exit 0 in \S+\n\z`).MatchString(log) {
+	if log := h.beamLog(); !regexp.MustCompile(`\A\S+ rimokon INFO \[\d+\] adapters: exit 0 in \S+\n\z`).MatchString(log) {
 		t.Errorf("the log says %q", log)
 	}
 }

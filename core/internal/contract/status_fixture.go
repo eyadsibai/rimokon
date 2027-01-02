@@ -10,8 +10,7 @@ import (
 )
 
 // InactiveScreenJSON is the screen part of beam status --json in a fresh
-// packaged test home. Linux has tv-screen installed but no running wireless
-// screen; on macOS tv-screen cannot report its status.
+// packaged test home: Linux has no running wireless screen; macOS can't have one.
 func InactiveScreenJSON() json.RawMessage {
 	if runtime.GOOS != "linux" {
 		return json.RawMessage(`{}`)
@@ -28,8 +27,8 @@ func InactiveScreenJSON() json.RawMessage {
 }
 
 // StatusGolden reads an exact status JSON fixture with the empty screen
-// placeholder filled in for the platform. Tests that stub tv-screen keep
-// their own screen expectations.
+// placeholder filled in for the platform. Tests that have a screen keep
+// their own expectations of it.
 func StatusGolden(t testing.TB, name string) string {
 	t.Helper()
 	s := Golden(t, name)

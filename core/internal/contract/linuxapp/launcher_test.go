@@ -63,10 +63,10 @@ func TestWindowDispatch(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"remote", "--window"}, "-p APP ipc call beam open remote||\n"},
-		{[]string{"cast", "--window", "--toggle"}, "-p APP ipc call beam toggle cast||\n"},
-		{[]string{"gui"}, "-p APP ipc call beam open cast||\n"},
-		{[]string{"-s", "den speaker", "remote", "--window"}, "-p APP ipc call beam open remote||den speaker\n"},
+		{[]string{"remote", "--window"}, "-p APP ipc call rimokon open remote||\n"},
+		{[]string{"cast", "--window", "--toggle"}, "-p APP ipc call rimokon toggle cast||\n"},
+		{[]string{"gui"}, "-p APP ipc call rimokon open cast||\n"},
+		{[]string{"-s", "den speaker", "remote", "--window"}, "-p APP ipc call rimokon open remote||den speaker\n"},
 	} {
 		wantChoices(t, h, tc.args, tc.want)
 	}
@@ -82,12 +82,12 @@ func TestWindowAfterTVPick(t *testing.T) {
 		args       []string
 		want, said string
 	}{
-		{[]string{"-t", "den", "remote", "--window"}, "-p APP ipc call beam request window=remote toggle=false tv=den kind=lg|den|\n", "the remote is controlling den\n"},
-		{[]string{"--tv=bedroom", "cast", "--window", "--toggle"}, "-p APP ipc call beam request window=cast toggle=true tv=bedroom kind=lg|bedroom|\n", "the caster is controlling bedroom\n"},
-		{[]string{"bed", "remote", "--window"}, "-p APP ipc call beam request window=remote toggle=false tv=bedroom kind=lg|bedroom|\n", "the remote is controlling bedroom\n"},
-		{[]string{"-t", "bed", "remote", "--window"}, "-p APP ipc call beam request window=remote toggle=false tv=bedroom kind=lg|bedroom|\n", "the remote is controlling bedroom\n"},
-		{[]string{"-t", "den", "gui"}, "-p APP ipc call beam request window=cast toggle=false tv=den kind=lg|den|\n", "the caster is controlling den\n"},
-		{[]string{"remote", "--window"}, "-p APP ipc call beam open remote|den|\n", ""},
+		{[]string{"-t", "den", "remote", "--window"}, "-p APP ipc call rimokon request window=remote toggle=false tv=den kind=lg|den|\n", "the remote is controlling den\n"},
+		{[]string{"--tv=bedroom", "cast", "--window", "--toggle"}, "-p APP ipc call rimokon request window=cast toggle=true tv=bedroom kind=lg|bedroom|\n", "the caster is controlling bedroom\n"},
+		{[]string{"bed", "remote", "--window"}, "-p APP ipc call rimokon request window=remote toggle=false tv=bedroom kind=lg|bedroom|\n", "the remote is controlling bedroom\n"},
+		{[]string{"-t", "bed", "remote", "--window"}, "-p APP ipc call rimokon request window=remote toggle=false tv=bedroom kind=lg|bedroom|\n", "the remote is controlling bedroom\n"},
+		{[]string{"-t", "den", "gui"}, "-p APP ipc call rimokon request window=cast toggle=false tv=den kind=lg|den|\n", "the caster is controlling den\n"},
+		{[]string{"remote", "--window"}, "-p APP ipc call rimokon open remote|den|\n", ""},
 	} {
 		wantChoicesSaid(t, h, tc.args, tc.want, tc.said)
 	}
@@ -104,7 +104,7 @@ func TestWindowAfterTVPick(t *testing.T) {
 func TestWindowRejectsInvalidSettingsBeforeDispatch(t *testing.T) {
 	h := choicesHome(t)
 	h.ConfigTOML("[cast\n")
-	want := "beam: " + h.Path("config/beam/config.toml") + ":1: invalid TOML settings\n"
+	want := "beam: " + h.Path("config/rimokon/config.toml") + ":1: invalid TOML settings\n"
 	for _, args := range [][]string{{"gui"}, {"remote", "--window"}, {"cast", "--window", "--toggle"}} {
 		h.Beam(args...).Want(2, "", want)
 	}
@@ -121,19 +121,6 @@ func TestWindowRejectsInvalidSettingsBeforeDispatch(t *testing.T) {
 	}
 }
 
-// With only the former settings file, a window waits for the conversion (exit 78),
-// as every other command does, before the app is asked for anything.
-func TestWindowWaitsForSettingsMigration(t *testing.T) {
-	h := choicesHome(t)
-	h.File("config/beam/config", "BEAM_TV=den\nBEAM_TV_den=\"lg 127.250.250.250\"\n", 0o600)
-	want := "beam: the old settings format is no longer read; run: rimokon settings migrate (or: rimokon settings migrate --print)\n"
-	for _, args := range [][]string{{"gui"}, {"remote", "--window"}, {"cast", "--window", "--toggle"}, {"-t", "den", "remote", "--window"}, {"den", "remote", "--window"}} {
-		h.Beam(args...).Want(78, "", want)
-	}
-	if _, err := os.Stat(h.Path("choices")); !os.IsNotExist(err) {
-		t.Errorf("a window opened before the settings were converted: %v", err)
-	}
-}
 func TestWindowUsage(t *testing.T) {
 	h := choicesHome(t)
 	h.Beam("remote", "--window", "--big").Want(2, "", "usage: rimokon remote --window [--toggle | --check]\n")
@@ -150,16 +137,13 @@ func TestWindowHelp(t *testing.T) {
 	if res.Code != 0 || !strings.Contains(res.Out, "--window --check") {
 		t.Fatalf("window capability missing from help: exit %d", res.Code)
 	}
-	if !strings.Contains(barService(t), "--window --check") {
-		t.Fatal("the widget does not probe the window capability")
-	}
 }
 
 func TestWindowFindsPackagedApp(t *testing.T) {
 	linuxOnly(t)
 	for _, tc := range []struct{ name, bin, app string }{
-		{"AUR, Homebrew and Nix", "lib/beam-tv/bin", "share/beam-tv/apps/linux"},
-		{".deb and .rpm (#773)", "bin", "share/rimokon/apps/linux"},
+		{"AUR and Nix", "lib/rimokon/bin", "share/rimokon/apps/linux"},
+		{"Homebrew, .deb and .rpm (#773)", "bin", "share/rimokon/apps/linux"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := choicesHome(t).Without("BEAM_APP_DIR")
@@ -170,15 +154,15 @@ func TestWindowFindsPackagedApp(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if err := os.Link(h.Path("install/bin/beam"), filepath.Join(bin, "beam")); err != nil {
+			if err := os.Link(h.Path("install/bin/beam"), filepath.Join(bin, "rimokon")); err != nil {
 				t.Fatal(err)
 			}
 			if err := os.WriteFile(filepath.Join(app, "shell.qml"), []byte("// stand-in\n"), 0644); err != nil {
 				t.Fatal(err)
 			}
-			h.Run("../install/usr/"+tc.bin+"/beam", "remote", "--window").Want(0, "", "")
+			h.Run("../install/usr/"+tc.bin+"/rimokon", "remote", "--window").Want(0, "", "")
 			got, err := os.ReadFile(h.Path("choices"))
-			if err != nil || string(got) != "-p "+app+" ipc call beam open remote||\n" {
+			if err != nil || string(got) != "-p "+app+" ipc call rimokon open remote||\n" {
 				t.Errorf("packaged app: %q (%v)", got, err)
 			}
 		})
@@ -188,11 +172,6 @@ func TestWindowFindsPackagedApp(t *testing.T) {
 func TestWindowFindsCheckoutApp(t *testing.T) {
 	linuxOnly(t)
 	h := choicesHome(t).Without("BEAM_APP_DIR")
-	alias := contract.Repo("apps", "linux", "open-window")
-	target, err := os.Readlink(alias)
-	if err != nil || target != "../../.local/bin/beam" {
-		t.Fatalf("checkout app lacks its native Rimokon alias: %q (%v)", target, err)
-	}
 	app := h.Path("apps/linux") // relative to the scratch executable in install/bin
 	if err := os.MkdirAll(app, 0700); err != nil {
 		t.Fatal(err)
@@ -200,7 +179,7 @@ func TestWindowFindsCheckoutApp(t *testing.T) {
 	h.File("apps/linux/shell.qml", "// stand-in\n", 0644)
 	h.Beam("remote", "--window").Want(0, "", "")
 	got, err := os.ReadFile(h.Path("choices"))
-	if err != nil || string(got) != "-p "+app+" ipc call beam open remote||\n" {
+	if err != nil || string(got) != "-p "+app+" ipc call rimokon open remote||\n" {
 		t.Errorf("checkout app: %q (%v)", got, err)
 	}
 }
@@ -267,54 +246,33 @@ esac`)
 	}
 }
 
-// The windows open the same by either name of the program, with either name of the variables.
-func TestWindowByEitherName(t *testing.T) {
+// An app that stayed open through an update can have another name for what it's asked: Quickshell says so,
+// and that the call went well.
+func TestAnAppFromBeforeAnUpdate(t *testing.T) {
+	linuxOnly(t)
+	h := choicesHome(t)
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n")
+	h.Stub("qs", `echo "Target not found."`)
+	const older, closeIt = "beam: the Rimokon app that's running is older than this rimokon", "; close its windows, then run this again\n"
+	h.Beam("remote", "--window").Want(1, "", older+closeIt)
+	h.Beam("cast", "--window", "--toggle").Want(1, "", older+closeIt)
+	h.Beam("-t", "den", "remote", "--window").Want(1, "", older+" and can't be told which TV to use"+closeIt)
+}
+
+// The windows open on the TV and the speaker that the variables name.
+func TestAWindowGoesByTheVariables(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		t.Skip("the windows are the Mac app's there")
 	}
-	for _, program := range []string{"beam", "rimokon"} {
-		for _, prefix := range []string{"BEAM_", "RIMOKON_"} {
-			t.Run(program+" "+prefix, func(t *testing.T) {
-				h := choicesHome(t)
-				h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.250'\n")
-				h = h.Without("BEAM_NO_DISCOVERY").With(prefix+"NO_DISCOVERY=1", prefix+"TV=bedroom", prefix+"SPEAKER=arc")
-				for _, window := range []string{"remote", "cast"} {
-					said := map[string]string{"remote": "the remote", "cast": "the caster"}[window] + " is controlling bedroom\n"
-					h.Run(program, window, "--window").Want(0, said, "")
-					want := "-p APP ipc call beam request window=" + window + " toggle=false tv=bedroom kind=lg|bedroom|arc\n"
-					got, err := os.ReadFile(h.Path("choices"))
-					if err != nil || strings.ReplaceAll(string(got), h.Path("install/app"), "APP") != want {
-						t.Errorf("%s: qs got %q, want %q (%v)", window, got, want, err)
-					}
-				}
-			})
+	h := choicesHome(t)
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.250'\n")
+	h = h.Person().With("RIMOKON_TV=bedroom", "RIMOKON_SPEAKER=arc")
+	for window, said := range map[string]string{"remote": "the remote", "cast": "the caster"} {
+		h.Run("rimokon", window, "--window").Want(0, said+" is controlling bedroom\n", "")
+		want := "-p APP ipc call rimokon request window=" + window + " toggle=false tv=bedroom kind=lg|bedroom|arc\n"
+		got, err := os.ReadFile(h.Path("choices"))
+		if err != nil || strings.ReplaceAll(string(got), h.Path("install/app"), "APP") != want {
+			t.Errorf("%s: qs got %q, want %q (%v)", window, got, want, err)
 		}
-	}
-}
-
-// The app keeps its touchpad speed in Beam's state folder, whichever name that has: it's told.
-func TestTheAppIsToldTheStateFolder(t *testing.T) {
-	linuxOnly(t)
-	for _, there := range []string{"beam", "rimokon"} {
-		t.Run(there, func(t *testing.T) {
-			h := appHome(t)
-			if there != "beam" {
-				if err := os.Rename(h.Path("state/beam"), h.Path("state", there)); err != nil {
-					t.Fatal(err)
-				}
-				h.File("state/rimokon/learned", "", 0o600)
-			}
-			h.Stub("qs", `case "$*" in
-  *" ipc call beam state") [ -e "$HOME/qs-up" ] || exit 255; printf '%s\n' '{"windows":["remote","cast"]}'; exit 0 ;;
-  *" ipc call "*) [ -e "$HOME/qs-up" ] || exit 255; exit 0 ;;
-esac
-printf '%s' "${BEAM_APP_STATE:-}" > "$HOME/app-state"
-: > "$HOME/qs-up"`)
-			h.Beam("remote", "--window").Want(0, "", "")
-			got, err := os.ReadFile(h.Path("app-state"))
-			if err != nil || string(got) != h.Path("state", there) {
-				t.Errorf("the app was told %q (%v), want %q", got, err, h.Path("state", there))
-			}
-		})
 	}
 }

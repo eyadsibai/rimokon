@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func tomlHome(t *testing.T) string {
@@ -36,7 +38,7 @@ host = "127.0.0.3"
 [cast]
 dlna_port = 8765
 `)
-	write(t, LearnedFile(), "BEAM_TV_bedroom='androidtv 127.0.0.1 mac=aa:bb:cc:dd:ee:ff adb=1 sonos=other'\nBEAM_SPEAKER_arc='heos 127.0.0.4'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_bedroom='androidtv 127.0.0.1 mac=aa:bb:cc:dd:ee:ff adb=1 sonos=other'\nRIMOKON_SPEAKER_arc='heos 127.0.0.4'\n")
 	s, err := Settings()
 	if err != nil {
 		t.Fatal(err)
@@ -196,16 +198,14 @@ func TestReadOnlyExplicitEmptySpeakerCannotBeOverridden(t *testing.T) {
 	if err != nil || LinkedSpeaker(s.Record("BEAM_TV_desk")) != "" {
 		t.Fatalf("read-only setting changed: %v", err)
 	}
-	if exists(LearnedFile()) {
+	if textfmt.Exists(LearnedFile()) {
 		t.Fatal("link wrote an ineffective learned override")
 	}
 }
 
 var testProcessNames = []string{
 	"BEAM_ANDROID_EMULATOR_TEST", "BEAM_ATV_API_PORT", "BEAM_BIN",
-	"BEAM_CAST_IMPL", "BEAM_CEC_VIVID", "BEAM_EMULATOR_HOME",
-	"BEAM_IMPL", "BEAM_NIX_DARWIN_WITNESS", "BEAM_PYTHON_SIM",
-	"BEAM_SIMTEST_CHECK_FIXTURE", "BEAM_WEB_NO_CORE", "BEAM_NO_CORE",
+	"BEAM_CEC_VIVID", "BEAM_EMULATOR_HOME", "BEAM_NIX_DARWIN_WITNESS", "BEAM_SIMTEST_CHECK_FIXTURE",
 }
 
 func TestTOMLRejectsAllTestProcessNames(t *testing.T) {
@@ -222,7 +222,7 @@ func TestTOMLFieldChangesKeepExplicitEmptyOverrides(t *testing.T) {
 	tomlHome(t)
 	before := "[tv.den]\nkind = 'androidtv'\nhost = '127.0.0.1'\nmac = '' # do not inherit\nspeaker = ''\n"
 	write(t, ConfigFile(), before)
-	write(t, LearnedFile(), "BEAM_TV_den='androidtv 127.0.0.1 mac=aa:bb:cc:dd:ee:ff sonos=other'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_den='androidtv 127.0.0.1 mac=aa:bb:cc:dd:ee:ff sonos=other'\n")
 	if err := SetTVFields("androidtv", "den", "", Field{"adb", "1"}); err != nil {
 		t.Fatal(err)
 	}
@@ -256,7 +256,7 @@ func TestTOMLForgetRefusesInlineFieldsThatWouldMoveToAnotherTV(t *testing.T) {
 func TestTOMLSetupKeepsAnExplicitUnlinkWhenTVChanges(t *testing.T) {
 	tomlHome(t)
 	write(t, ConfigFile(), "[tv.den]\nkind = 'lg'\nhost = '127.0.0.1'\nspeaker = '' # no linked speaker\n")
-	write(t, LearnedFile(), "BEAM_TV_den='lg 127.0.0.1 sonos=other'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_den='lg 127.0.0.1 sonos=other'\n")
 	if err := testSetup.AddTV("den", "androidtv", "127.0.0.2"); err != nil {
 		t.Fatal(err)
 	}

@@ -2,27 +2,60 @@ package cli
 
 import (
 	"context"
-	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"fmt"
 	"io"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const remoteRoom = "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.1'\nremote = true\n"
 
+// tailnetRoom has a TV at a name that Tailscale gives. That alone says that it's away from home.
+const tailnetRoom = "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = 'den.tail1234.ts.net'\n"
+
 func TestRemoteRefusesBeforeServing(t *testing.T) {
-	for _, args := range [][]string{{"cast", "play", "movie.mp4"}, {"screen", "mirror"}, {"on"}} {
-		t.Run(args[0], func(t *testing.T) {
-			setupBox(t, remoteRoom)
-			code, out, errout, _ := runBeam(t, args...)
-			if code == 0 || !strings.Contains(errout, "remote route") {
-				t.Fatalf("exit %d %s %s", code, out, errout)
-			}
-		})
+	for room, conf := range map[string]string{"its setting": remoteRoom, "its name": tailnetRoom} {
+		for _, args := range [][]string{{"cast", "play", "movie.mp4"}, {"screen", "mirror"}, {"on"}} {
+			t.Run(room+", "+args[0], func(t *testing.T) {
+				setupBox(t, conf)
+				code, out, errout, _ := runBeam(t, args...)
+				if code == 0 || !strings.Contains(errout, "remote route") {
+					t.Fatalf("exit %d %s %s", code, out, errout)
+				}
+			})
+		}
+	}
+}
+
+// The status says the way by the name alone, and what the TV can't do from here. The owner's word goes before
+// what the name says: for a router at home that carries the tunnel, say.
+func TestTheStatusSaysThatATailscaleNameIsAway(t *testing.T) {
+	for setting, want := range map[string]string{"": "false tailscale", "remote = false\n": "true <nil>"} {
+		setupBox(t, tailnetRoom+setting)
+		settings, err := config.Settings()
+		if err != nil {
+			t.Fatal(err)
+		}
+		tv, err := config.ResolveTV("den", settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out strings.Builder
+		there := answeringDriver{answering{info: device.Info{Kind: "lg", Name: "den"}, status: device.Status{Power: "Active", Answered: device.Answered{Power: true}}}}
+		c := &command{beam: &beam{stdout: &out, stderr: io.Discard, settings: settings}, drv: there, tv: "den", kind: "lg"}
+		code := c.statusJSON(t.Context(), tv, false, false)
+		v, err := py.Load([]byte(out.String()))
+		said := py.AsObject(py.AsObject(v).Get("tv"))
+		if got := fmt.Sprint(said.Get("can_cast"), " ", said.Get("via")); code != 0 || err != nil || got != want {
+			t.Errorf("with %q: exit %d, %v, %q, want %q", setting, code, err, got, want)
+		}
 	}
 }
 
@@ -33,8 +66,20 @@ func TestRemoteSetupStaysAtOneHost(t *testing.T) {
 		return nil, false, nil
 	}
 	code, _, errout, _ := runBeam(t, "setup", "--remote", "127.0.0.1", "--kind", "lg")
-	if code == 0 || !strings.Contains(errout, "didn't answer") || configNow(t) != "" {
+	if code == 0 || !strings.Contains(errout, "couldn't connect to 127.0.0.1") || configNow(t) != "" {
 		t.Fatalf("exit %d %s %s", code, errout, configNow(t))
+	}
+}
+
+// A kind that has no port to try can't be named by hand, and isn't among those to choose from.
+func TestRemoteSetupOffersTheKindsItTakes(t *testing.T) {
+	for _, kind := range []string{"dlna", "cec", "toaster"} {
+		setupBox(t, "")
+		code, _, errout, _ := runBeam(t, "setup", "127.0.0.1", "--kind", kind)
+		if code == 0 || !strings.Contains(errout, "choose a network TV kind from: ") || !strings.Contains(errout, "roku, samsung. ") ||
+			strings.Contains(errout, "dlna") || strings.Contains(errout, "cec") {
+			t.Errorf("%s: exit %d %s", kind, code, errout)
+		}
 	}
 }
 

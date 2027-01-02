@@ -109,9 +109,6 @@ func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
 func (b *beam) scheduleWorker(ctx context.Context) int {
 	b.logAs = "-"
 	store := schedule.UserStore()
-	if schedule.UnitDisablesDiscovery(store.Dir) {
-		os.Unsetenv("BEAM_NO_DISCOVERY")
-	}
 	timer := schedule.UserTimer(store.Dir, b.launcher(), true)
 	if goruntime.GOOS != "linux" && goruntime.GOOS != "darwin" {
 		return b.die("recurring schedules need Linux with a systemd user manager, or a Mac")
@@ -613,7 +610,7 @@ func ownDiscovery(own string, s *config.Dict) string {
 // never follows a process/global address override. Keep secrets in their usual
 // pairing files. This runs only in a process that does one thing at a time.
 func onlyScheduledEnv(s, d *config.Dict, typ string) (func(), error) {
-	values := map[string]string{"BEAM_NO_DISCOVERY": ownDiscovery(os.Getenv("BEAM_NO_DISCOVERY"), s), "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
+	values := map[string]string{"BEAM_NO_DISCOVERY": ownDiscovery(os.Getenv("BEAM_NO_DISCOVERY"), s), "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
 	for _, key := range config.AddressVariables() {
 		values[key] = ""
 	}

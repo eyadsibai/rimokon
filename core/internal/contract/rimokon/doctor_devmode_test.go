@@ -158,7 +158,7 @@ func TestDoctor_DeveloperMode(t *testing.T) {
 
 		// What the config sets counts (a proxy, say).
 		fromConfig := newLGDevModeServer(t, map[string]string{"result": "success", "errorMsg": "8:00:00"})
-		h.ConfigTOML("[tv.tv]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nLGTV_DEVMODE_URL = '" + (fromConfig.srv.URL) + "'\n")
+		h.ConfigTOML("[tv.tv]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_LG_DEVMODE_URL = '" + (fromConfig.srv.URL) + "'\n")
 		wantDoctorCheck(t, runDoctor(t, h), "screen", title, "ok",
 			"Developer Mode session: 8:00:00 remaining", "")
 

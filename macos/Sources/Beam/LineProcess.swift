@@ -25,7 +25,7 @@ private final class LastLine: @unchecked Sendable {
     }
 }
 
-/// A long-running command whose stdout arrives a line at a time (`beam tv pipe`,
+/// A long-running command whose stdout arrives a line at a time (`rimokon tv pipe`,
 /// `cast watch`, `cast thumbs`), optionally with a stdin to write to. Once it is
 /// stopped or restarted, the old run's lines and onExit are dropped: the owner
 /// already knows it ended.
@@ -52,16 +52,16 @@ final class LineProcess {
     var running: Bool { child.map { !$0.exited } ?? false }
 
     /// With `stdin`, write() sends it lines; with `input`, that goes to its stdin,
-    /// which is then closed (a search, kept out of `args`: see Shell.run).
-    /// `also` goes in its environment.
-    func start(_ tool: String, _ args: [String], also: [String: String] = [:], stdin: Bool = false, input: String? = nil) {
+    /// which is then closed (a search, kept out of `args`: see Shell.run). `environment`
+    /// is added to the app's own.
+    func start(_ tool: String, _ args: [String], stdin: Bool = false, input: String? = nil, environment: [String: String] = [:]) {
         stop()
         let run = self.run
         let out = Pipe(), err = Pipe()
         let inPipe = stdin || input != nil ? Shell.inputPipe() : nil
         let child: Child
         do {
-            child = try Child.spawn(tool, args, also: also, stdin: inPipe, stdout: out, stderr: err)
+            child = try Child.spawn(tool, args, stdin: inPipe, stdout: out, stderr: err, environment: environment)
         } catch {
             // Nothing started, so there is nothing to wait for.
             onExit(127, "\(tool): \(error.localizedDescription)")
@@ -158,8 +158,9 @@ final class LineProcess {
 let lateReason = "not sent, the TV is taking too long"
 func pressFailed(_ why: String, speaker: String? = nil) -> String {
     guard why.hasSuffix(lateReason) else { return why }
-    guard let speaker else { return "Not sent, the TV is taking too long" }
-    return "\(speaker.isEmpty ? "The speaker" : speaker) didn't answer"
+    guard let speaker else { return localized("Not sent, the TV is taking too long", "لم يُرسَل، التلفاز يتأخر في الاستجابة") }
+    if speaker.isEmpty { return localized("The speaker didn't answer", "لم تستجب السماعة") }
+    return localized("\(speaker) didn't answer", "لم يستجب \(speaker)")
 }
 
 /// Why, in a pipe's "<tool> pipe: <command>: <why>" line (a command the TV refused, said on

@@ -31,7 +31,7 @@ const (
 	market       = "market://launch?id="
 	pick         = "Moonlight opened on the TV: pick this computer, then Desktop (the first time: rimokon screen pair).\n"
 	setUp        = "With network debugging (rimokon tv adb setup) it goes straight into the stream.\n"
-	unreached    = "tv-screen: couldn't reach Moonlight over the TV's network debugging: "
+	unreached    = "beam: couldn't reach Moonlight over the TV's network debugging: "
 	into         = "am start -n com.limelight/.ShortcutTrampoline --es UUID " + uuid + " --es AppId 958645192 --es AppName Desktop"
 	forceStop    = "am force-stop com.limelight"
 	home3        = 3 // KEYCODE_HOME
@@ -292,7 +292,7 @@ func TestAndroidTV_NothingToGoBackTo(t *testing.T) {
 func TestAndroidTV_MoonlightIsntInstalled(t *testing.T) {
 	h, tv := newATV(t, true)
 	tv.adb(map[string]string{"installed": ""})
-	h.ok(extended+"rimokon: Moonlight isn't installed on the TV; install it from Google Play (Moonlight Game "+
+	h.ok(extended+"beam: Moonlight isn't installed on the TV; install it from Google Play (Moonlight Game "+
 		"Streaming)\nInstall Moonlight on the TV from Google Play (Moonlight Game Streaming), then pair once: rimokon "+
 		"screen pair\n", "", "on")
 	if !h.SunshineRuns() {
@@ -360,7 +360,7 @@ func stopped(t *testing.T, sig syscall.Signal, frozen bool) (*home, string, time
 	over := h.atvMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Hold("systemd-run", "before", 20)
-	p := h.Program("tv-screen", "mirror")
+	p := h.Program("beam", "screen", "mirror")
 	h.Within(60*time.Second, "the desktop's part", func() bool {
 		_, err := os.Stat(h.Desk + "/hanging")
 		return err == nil
@@ -472,7 +472,7 @@ func TestAndroidTV_OffWithAnAppTheTVWontOpen(t *testing.T) {
 func TestAndroidTV_OffWhileItWaitsForMoonlight(t *testing.T) {
 	h, tv := newATV(t, true)
 	h.paired()
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("tv-screen", "on") // for 20 s
+	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "on") // for 20 s
 	h.Within(60*time.Second, "Moonlight", func() bool { return slices.Contains(tv.shell(), into) })
 	tv.show(atvMoonlight)
 	// Once off stops Sunshine, on observes the stream end and takes the runtime
@@ -480,7 +480,7 @@ func TestAndroidTV_OffWhileItWaitsForMoonlight(t *testing.T) {
 	// the wait, rather than depending on which command the scheduler favors.
 	release := h.HoldUntilReleased("systemctl --user stop "+desktop.Unit, "after")
 	defer release()
-	q := h.Program("tv-screen", "off") // (the on may not have let go yet)
+	q := h.Program("beam", "screen", "off") // (the on may not have let go yet)
 	h.Within(60*time.Second, "on waiting for off", func() bool {
 		_, err := os.Stat(h.Path("desktop", "hanging"))
 		return err == nil && contains(p.Err(), desktop.Waits) || p.Ended() || q.Ended()
@@ -553,7 +553,7 @@ func TestAndroidTV_ATVThatNeverAnswers(t *testing.T) {
 	h.Reset("default = 'living'", "tv.living.kind = 'androidtv'", "tv.living.host = '127.250.250.250'")
 	h.paired()
 	r := h.Screen("on")
-	if r.Code != 0 || r.Err != noAnswerYet || !strings.HasPrefix(r.Out, extended+waiting+"rimokon: TV at ") ||
+	if r.Code != 0 || r.Err != noAnswerYet || !strings.HasPrefix(r.Out, extended+waiting+"beam: TV at ") ||
 		contains(r.Out, "Install") {
 		t.Errorf("on: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}

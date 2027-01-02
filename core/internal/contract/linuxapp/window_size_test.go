@@ -27,24 +27,26 @@ type sized struct {
 
 const noLimit = 16777215
 
+// edit changes one place in the test's own copy of the app.
+func (s *controls) edit(file, old, with string) {
+	s.t.Helper()
+	path := filepath.Join(s.app, file)
+	b, err := os.ReadFile(path)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if strings.Count(string(b), old) != 1 {
+		s.t.Fatalf("not one %q in %s", old, file)
+	}
+	if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, with, 1)), 0600); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
 func newSized(t *testing.T) *controls {
 	t.Helper()
 	s := newSpeakerRemote(t)
-	edit := func(file, old, with string) {
-		t.Helper()
-		path := filepath.Join(s.app, file)
-		b, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Count(string(b), old) != 1 {
-			t.Fatalf("not one %q in %s", old, file)
-		}
-		if err := os.WriteFile(path, []byte(strings.Replace(string(b), old, with, 1)), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	edit("RemoteWindow.qml", "  function key(name) {", `  property var testHeights: []
+	s.edit("RemoteWindow.qml", "  function key(name) {", `  property var testHeights: []
   Connections { target: win; function onHeightChanged() { win.testHeights = win.testHeights.concat([win.height]) } }
   function testSize() {
     let volume = volumeSlider.parent, top = volume.mapToItem(scope, 0, 0).y
@@ -56,7 +58,7 @@ func newSized(t *testing.T) *controls {
   }
   function testGiven(size) { scope.Window.window.height = size }
   function key(name) {`)
-	edit("shell.qml", "    function testHoldPad(): void {", `    function testSize(): string { return remoteLoader.item.testSize() }
+	s.edit("shell.qml", "    function testHoldPad(): void {", `    function testSize(): string { return remoteLoader.item.testSize() }
     function testGiven(size: int): void { remoteLoader.item.testGiven(size) }
     function testHelp(): int { remoteLoader.item.toggleHelp(); return 1 }
     function testHoldPad(): void {`)
@@ -127,7 +129,7 @@ func TestTheRemoteOpensForASlowSpeaker(t *testing.T) {
 	s.speakers("kitchen", "PLAYING", true)
 	s.write("hold-status-den", "", 0600)
 	s.start("remote", "BEAM_TV=den", "BEAM_WINDOW_SPEAKER=kitchen")
-	s.until("beam is asked", func() bool { return s.exists("status-started-den") })
+	s.until("the status is asked", func() bool { return s.exists("status-started-den") })
 	s.sees("remote", "that it's asking", func(l looked) bool { return l.text("Checking…") })
 	before, _ := s.settles("a small window", sized.fits)
 	s.write("release-status-den", "", 0600)
@@ -271,6 +273,145 @@ func TestTheRemoteMakesRoomForTheGroup(t *testing.T) {
 			s.one("testPress", "remote", "Group")
 			if is, _ := s.settles("the size before the group", func(is sized) bool { return is.Height == before.Height }); is.Top != before.Top {
 				t.Errorf("closed, the volume is at %v, not %v", is.Top, before.Top)
+			}
+			s.quit()
+		})
+	}
+}
+
+// With more devices than fit on a line the picker has several, and how many is known only once it's laid out. The
+// height that makes, just before the remote opens, is its own too, and not one that somebody gave it.
+func TestTheRemoteFollowsInABigHome(t *testing.T) {
+	t.Parallel()
+	s := newSized(t)
+	home := []string{"kitchen", "office", "bathroom", "hall", "garden", "upstairs", "workshop"}
+	s.write("status.json", speakerStatus("", "", true, home...), 0600)
+	s.write("speaker-kitchen.json", speakerStatus("kitchen", "PLAYING", true, home...), 0600)
+	s.start("remote", "BEAM_TV=den", "BEAM_WINDOW_SPEAKER=kitchen")
+	s.onSpeaker("kitchen", "Speaker")
+	fit, _ := s.settles("a speaker's size", sized.fits)
+	s.one("testPress", "remote", "den")
+	s.settles("room for the question", func(is sized) bool { return is.Height > fit.Height+50 })
+	s.one("testPress", "remote", "Switch to den")
+	s.settles("a TV's size", sized.isATVs)
+	s.quit()
+}
+
+// A frame that was under way when the remote asked for another height says only then that it's through. A desktop that
+// goes by a window's limits (Hyprland) hears of them with the next one, so they have to stay until that.
+func TestTheDesktopHearsOfEachHeight(t *testing.T) {
+	t.Parallel()
+	s := newSized(t)
+	s.edit("RemoteWindow.qml", "  function testGiven(size) {", `  property var testTold: []   // the limits, as each frame took them to the desktop
+  Connections {
+    target: scope.Window.window
+    function onAfterAnimating() {
+      let now = win.minimumSize.height + " to " + win.maximumSize.height
+      if (win.testTold[win.testTold.length - 1] !== now) win.testTold = win.testTold.concat([now])
+    }
+  }
+  Connections { target: win; function onHeightChanged() { if (scope.Window.window) scope.Window.window.frameSwapped() } }
+  function testGiven(size) {`)
+	s.edit("shell.qml", "    function testHelp(): int {", `    function testTold(): string { return JSON.stringify(remoteLoader.item.testTold) }
+    function testHelp(): int {`)
+	s.write("status.json", speakerStatus("", "", true, "kitchen", "office"), 0600)
+	s.speakers("kitchen", "PLAYING", true)
+	s.start("remote", "BEAM_TV=den")
+	s.waitFor("den", func(state appState) bool { return state.Connected })
+	s.picks("kitchen")
+	s.settles("a speaker's size", sized.fits)
+	s.picks("den")
+	s.settles("a TV's size again", sized.isATVs)
+	if told, err := s.ipc("testTold"); err != nil || !strings.Contains(told, `"780 to 780","680 to`) {
+		t.Errorf("the desktop never heard that it should be 780 high: %s (%v)", told, err)
+	}
+	s.quit()
+}
+
+// At a scale like 1.5 a desktop rounds: a point more or less is still the height that the remote asked for.
+func TestAPointMoreIsStillTheRemotesOwnHeight(t *testing.T) {
+	t.Parallel()
+	s := newSized(t)
+	s.write("status.json", speakerStatus("", "", true, "kitchen", "office"), 0600)
+	s.speakers("kitchen", "PLAYING", true)
+	s.start("remote", "BEAM_TV=den")
+	s.waitFor("den", func(state appState) bool { return state.Connected })
+	s.call("testGiven", "781")
+	s.settles("a point more", func(is sized) bool { return is.Height == 781 })
+	s.picks("kitchen")
+	s.settles("a speaker's size", sized.fits)
+	s.quit()
+}
+
+// On a low screen a TV's remote is lower too, with a little room round it and a desktop's bar: that's its own height
+// there, which it has again after a speaker's. So is it when it opens on a lower screen than the first.
+func TestTheRemoteFitsALowScreen(t *testing.T) {
+	for name, c := range map[string]struct {
+		first, then int // how high the screens are
+		want        float64
+	}{"800": {800, 0, 734}, "720": {720, 0, 680}, "the second": {1080, 800, 734}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			s := newSized(t)
+			s.screen(c.first)
+			s.edit("RemoteWindow.qml", "  readonly property int screenHeight: screen ?", `  property int testScreen: 0
+  readonly property int screenHeight: testScreen > 0 ? testScreen : screen ?`)
+			s.edit("shell.qml", "    function testHelp(): int {", `    function testScreen(height: int): void { remoteLoader.item.testScreen = height }
+    function testHelp(): int {`)
+			s.write("status.json", speakerStatus("", "", true, "kitchen", "office"), 0600)
+			s.speakers("kitchen", "PLAYING", true)
+			s.start("remote", "BEAM_TV=den")
+			s.waitFor("den", func(state appState) bool { return state.Connected })
+			if c.then > 0 {
+				s.settles("the first screen", sized.isATVs)
+				s.call("testScreen", fmt.Sprint(c.then))
+			}
+			low := func(is sized) bool { return is.Height == c.want && is.Least == 680 && is.Most >= noLimit }
+			s.settles("a TV's size on it", low)
+			s.picks("kitchen")
+			s.settles("a speaker's size", sized.fits)
+			s.picks("den")
+			s.settles("a TV's size again", low)
+			s.quit()
+		})
+	}
+}
+
+// The controls stand closer together then, as in a window that somebody made as low: the touchpad needs the room.
+func TestTheTouchpadKeepsItsRoomOnALowScreen(t *testing.T) {
+	t.Parallel()
+	pad := func(screen int, given string) float64 {
+		s := newSized(t)
+		s.screen(screen)
+		s.write("status.json", speakerStatus("", "", true, "kitchen", "office"), 0600)
+		s.start("remote", "BEAM_TV=den")
+		s.waitFor("den", func(state appState) bool { return state.Connected })
+		if given != "" {
+			s.call("testGiven", given)
+		}
+		s.settles("680 high", func(is sized) bool { return is.Height == 680 })
+		high := s.sees("remote", "the touchpad", func(l looked) bool { return l.Pad.Height > 0 }).Pad.Height
+		s.quit()
+		return high
+	}
+	if made, low := pad(1080, "680"), pad(720, ""); low != made {
+		t.Errorf("680 high on a low screen, the touchpad has %v, and %v where somebody made the window that low", low, made)
+	}
+}
+
+// The caster leaves room for a desktop's bar and its own title bar too.
+func TestTheCasterFitsALowScreen(t *testing.T) {
+	for screen, want := range map[int]string{1080: "1000 660", 720: "1000 624", 500: "1000 480"} {
+		t.Run(fmt.Sprint(screen), func(t *testing.T) {
+			t.Parallel()
+			s := newSpeakerRemote(t)
+			s.screen(screen)
+			s.edit("shell.qml", "    function testHoldPad(): void {", `    function testCaster(): string { return casterLoader.item.width + " " + casterLoader.item.height }
+    function testHoldPad(): void {`)
+			s.start("cast")
+			s.waitFor("the caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
+			if got, err := s.ipc("testCaster"); err != nil || got != want {
+				t.Errorf("on a screen %d high the caster is %q (%v), want %q", screen, got, err, want)
 			}
 			s.quit()
 		})

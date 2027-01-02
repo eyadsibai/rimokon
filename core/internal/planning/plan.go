@@ -109,13 +109,7 @@ func SpeakerWant(want string, settings *config.Dict) string {
 		want = settings.Value("BEAM_SPEAKER")
 	}
 	if want == "" {
-		want = settings.Value("BEAM_SONOS")
-	}
-	if want == "" {
 		want = os.Getenv("BEAM_SPEAKER")
-	}
-	if want == "" {
-		want = os.Getenv("BEAM_SONOS")
 	}
 	return want
 }

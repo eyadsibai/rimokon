@@ -92,7 +92,7 @@ func TestPostWakeCasterDiscoveryRetriesOnce(t *testing.T) {
 				return true
 			}
 			k.finder.settle = 0
-			got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: "dlna"}, func(string) {})
+			got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: "dlna"}, false, func(string) {})
 			if recovered {
 				if err != nil || got == nil || got.screen == nil {
 					t.Fatalf("discovery after wake: %v, %v", got, err)
@@ -121,7 +121,7 @@ func TestPostWakeLGMissingRendererHasABoundedDeadline(t *testing.T) {
 	}
 	k.finder.beam = func(context.Context, string, string, time.Duration, ...string) bool { return true }
 	start := time.Now()
-	if got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: "dlna"}, func(string) {}); got != nil || !errors.Is(err, dlna.ErrDiscoveryTimeout) {
+	if got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: "dlna"}, false, func(string) {}); got != nil || !errors.Is(err, dlna.ErrDiscoveryTimeout) {
 		t.Fatalf("persistent missing renderer: %v, %v", got, err)
 	}
 	if calls != 2 || time.Since(start) > time.Second {
@@ -146,7 +146,7 @@ func TestPostWakeDeadlinePreservesSavedDiscoveryError(t *testing.T) {
 		return nil, fmt.Errorf("can't find fixture.local: %w", ctx.Err())
 	}
 	k.finder.beam = func(context.Context, string, string, time.Duration, ...string) bool { return true }
-	got, err := k.finder.find(t.Context(), tv{name: "living", host: "fixture.local", via: "dlna"}, func(string) {})
+	got, err := k.finder.find(t.Context(), tv{name: "living", host: "fixture.local", via: "dlna"}, false, func(string) {})
 	if got != nil || !errors.Is(err, dlna.ErrDiscoveryTimeout) || calls != 2 {
 		t.Errorf("discovery: %v, %v, probes %d", got, err, calls)
 	}
@@ -171,7 +171,7 @@ func TestPostWakeDeadlineKeepsANewerError(t *testing.T) {
 		return nil, broken
 	}
 	k.finder.beam = func(context.Context, string, string, time.Duration, ...string) bool { return true }
-	got, err := k.finder.find(t.Context(), tv{name: "living", host: "192.0.2.1", via: "dlna"}, func(string) {})
+	got, err := k.finder.find(t.Context(), tv{name: "living", host: "192.0.2.1", via: "dlna"}, false, func(string) {})
 	if got != nil || !errors.Is(err, broken) || calls != 2 {
 		t.Errorf("discovery: %v, %v, probes %d", got, err, calls)
 	}

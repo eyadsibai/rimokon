@@ -146,28 +146,6 @@ func TestLaunchdLoadsAMovedLauncherAgain(t *testing.T) {
 	}
 }
 
-// The agents of December 2026 turn discovery off themselves. The next schedule takes that out.
-func TestLaunchdMakesAnOldAgentAnew(t *testing.T) {
-	m := newMac(t)
-	if err := m.add(); err != nil {
-		t.Fatal(err)
-	}
-	now := m.read("runs")
-	if UnitDisablesDiscovery(m.l.Dir) {
-		t.Errorf("the agent is\n%s", now)
-	}
-	old := strings.Replace(now, "\t</dict>\n\t<key>StartCalendarInterval<", "\t\t<key>BEAM_NO_DISCOVERY</key>\n\t\t<string>1</string>\n\t</dict>\n\t<key>StartCalendarInterval<", 1)
-	if err := os.WriteFile(m.plist(), []byte(old), 0o600); err != nil || old == now {
-		t.Fatal(err, old == now)
-	}
-	if !UnitDisablesDiscovery(m.l.Dir) {
-		t.Error("the worker would take an old agent's variable for the person's choice")
-	}
-	if err := m.add(); err != nil || m.read("runs") != now || m.loaded() != m.plist() {
-		t.Errorf("%v, loaded %q with\n%s", err, m.loaded(), m.read("runs"))
-	}
-}
-
 func TestLaunchdGoesWithTheLastSchedule(t *testing.T) {
 	for _, remove := range []bool{false, true} {
 		m := newMac(t)
@@ -245,7 +223,6 @@ func TestLaunchdLeavesWhatIsntItsOwn(t *testing.T) {
 		"another worker":    strings.Replace(mine, "schedule-worker", "other", 1),
 		"a second launcher": strings.Replace(mine, "\t\t<string>--sleep-timer</string>\n", "\t\t<string>x</string>\n\t\t<string>--sleep-timer</string>\n", 1),
 		"another variable":  strings.Replace(mine, "<key>PATH<", "<key>OTHER<", 1),
-		"discovery on":      strings.Replace(mine, "\t\t<key>PATH<", "\t\t<key>BEAM_NO_DISCOVERY</key>\n\t\t<string>0</string>\n\t\t<key>PATH<", 1),
 	} {
 		if text == mine {
 			t.Fatalf("%s: nothing changed", name)

@@ -17,66 +17,68 @@ const rootPackage = "github.com/eyadsibai/rimokon/core/internal/contract"
 const shardCount = 3
 const newPackageSeconds = 30
 
-// Rounded-up package durations from the exact #640 native run 50873060794
+// Rounded-up package durations from the native run 53277040898 on 2027-01-02
 // (three macOS contract jobs against the release-style binary). Refresh with
 // new native measurements after test and simulator changes.
 var seconds = map[string]int{
-	".":              12,
+	".":              16,
 	"adb":            1, // package is present on Darwin, with no test files
-	"androidtv":      34,
+	"androidtv":      50,
 	"appbuttons":     11,
 	"apps":           104,
-	"caster":         455,
+	"caster":         1135, // it took 1134; since then its tests take about 125 less (#742), and nineteen new ones 125
 	"castlauncher":   2,
 	"cec":            1,
 	"chromecast":     49,
-	"completions":    65,
-	"config":         6,
+	"completions":    121,
+	"config":         7,
+	"demo":           11,
 	"desktop":        2,
 	"discover":       1,
 	"dlna":           63,
 	"e2e":            1,
 	"emulator":       1,
-	"emulatorscript": 42,
+	"emulatorscript": 37,
 	"eureka":         1,
-	"frontend":       2,
-	"infokey":        3,
+	"frontend":       3,
+	"infokey":        4,
 	"lastact":        2,
-	"latekeys":       240, // not measured on a Mac yet: 105 s on Linux with two CPUs and one address
-	"lg":             431,
-	"library":        18,
-	"logs":           1,
-	"mcp":            7,
+	"latekeys":       104, // from run 53310953150, where it ran twice in 207 s
+	"lg":             595,
+	"library":        20,
+	"linuxapp":       2,
+	"logs":           2,
+	"mcp":            8,
 	"mpris":          1,
 	"plugin":         1,
 	"refusals":       2,
-	"renamed":        3,
-	"rimokon":        23,
-	"samsung":        334,
-	"scenes":         5,
+	"renamed":        12,
+	"rimokon":        208,
+	"roku":           19,
+	"samsung":        574,
+	"scenes":         16,
 	"screen":         1,
 	"screensetup":    1,
 	"screentv":       1,
 	"settings":       4,
-	"setup":          44,
-	"speakers":       115,
-	"status":         62,
-	"web":            29,
+	"setup":          46,
+	"speakers":       161,
+	"status":         71,
+	"web":            54,
 	"websend":        1,
 }
 
-// Additional job-specific steps measured in the same native run 50873060794.
+// Additional job-specific steps measured in the same native run.
 // Keep their names and runner indices aligned with ci.yml (the workflow test
 // checks both, including any newly conditional step).
 var extraSteps = map[string]struct{ index, seconds int }{
-	"Source-built contract harness installs the program and aliases": {1, 8},
-	"DASH-capable FFmpeg for the caster's Go tests":                  {2, 88},
-	"The caster's Go tests":                                          {2, 159},
-	"macOS app's Shell against real commands":                        {1, 15},
-	"beam runs":                 {1, 1},
-	"Install script round-trip": {1, 16},
-	// Not measured yet: 24 s with two CPUs on Linux, building included
-	"The message's Go tests": {2, 60},
+	"Source-built contract harness installs the program and aliases": {1, 7},
+	"DASH-capable FFmpeg for the caster's Go tests":                  {2, 1}, // the job has it by then, for message
+	"The caster's Go tests":                                          {2, 471},
+	"macOS app's Shell against real commands":                        {1, 91},
+	"rimokon runs":              {1, 1},
+	"Install script round-trip": {1, 18},
+	"The message's Go tests":    {2, 40},
 }
 
 func jobSeconds() [shardCount]int {
@@ -87,12 +89,16 @@ func jobSeconds() [shardCount]int {
 	return totals
 }
 
-func weight(pkg string) int {
-	name := "."
-	if pkg != rootPackage {
-		name = strings.TrimPrefix(pkg, rootPackage+"/")
+// shortName is a contract package's in seconds.
+func shortName(pkg string) string {
+	if pkg == rootPackage {
+		return "."
 	}
-	if elapsed, ok := seconds[name]; ok {
+	return strings.TrimPrefix(pkg, rootPackage+"/")
+}
+
+func weight(pkg string) int {
+	if elapsed, ok := seconds[shortName(pkg)]; ok {
 		return elapsed
 	}
 	return newPackageSeconds
@@ -178,8 +184,8 @@ func run(args []string) error {
 
 	// A missing RIMOKON_BIN must not silently exercise another source build.
 	artifact := os.Getenv("RIMOKON_BIN")
-	if !filepath.IsAbs(artifact) || !naming.IsCommand(filepath.Base(artifact)) || os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" {
-		return fmt.Errorf("run needs RIMOKON_CONTRACT_STRICT=1 and RIMOKON_BIN set to the absolute path of the built beam")
+	if !filepath.IsAbs(artifact) || filepath.Base(artifact) != naming.New || os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" {
+		return fmt.Errorf("run needs RIMOKON_CONTRACT_STRICT=1 and RIMOKON_BIN set to the absolute path of the built rimokon")
 	}
 	cmd = exec.Command("go", append([]string{"test", "-count=1", "-p", "1", "-timeout", "30m", "-v"}, packages...)...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

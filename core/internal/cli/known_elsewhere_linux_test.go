@@ -13,7 +13,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
+	simlg "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
@@ -83,7 +85,7 @@ func scheduled(t *testing.T, line string) error {
 	return runSchedulePlan(t.Context(), plan)
 }
 
-// Nor does it get an app's startup volume, and the app stays closed then.
+// Nor does it get an app's startup volume. The app opens, and a line says so.
 func TestAnotherSpeakerGetsNoStartupVolume(t *testing.T) {
 	sleepHome(t, `[tv.den]
 kind="lg"
@@ -107,13 +109,37 @@ app_startup={netflix=20}
 	if err != nil {
 		t.Fatal(err)
 	}
-	before := s.State().Volume
-	c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard, settings: settings}, drv: fakeDriver{s: &startupTV{t: t}}}
+	before, opened := s.State().Volume, 0
+	var stderr strings.Builder
+	c := &command{beam: &beam{stdout: io.Discard, stderr: &stderr, settings: settings}, drv: fakeDriver{s: &startupTV{t: t}}}
 	err = c.appWithStartupVolume(t.Context(), &startupTV{t: t}, device.App{ID: "netflix"}, func(context.Context) error {
-		t.Error("the app was opened")
+		opened++
 		return nil
 	})
-	if err == nil || !strings.Contains(err.Error(), "another device answers") || s.State().Volume != before {
-		t.Errorf("%v; the speaker went from %v to %v", err, before, s.State().Volume)
+	if said := stderr.String(); err != nil || opened != 1 || !strings.Contains(said, "couldn't set its startup volume (20)") || !strings.Contains(said, "another device answers") {
+		t.Errorf("%v, opened %d times, %q", err, opened, said)
+	}
+	if now := s.State(); now.Volume != before || len(now.Actions) != 0 {
+		t.Errorf("the other speaker went from %v to %v: %v", before, now.Volume, now.Actions)
+	}
+}
+
+// A schedule opens an app without the app's startup volume, as Home Assistant does, and leaves the volume alone.
+func TestAScheduledAppLeavesTheVolume(t *testing.T) {
+	sleepHome(t, scheduleConfig+"[volume_limits]\ntimezone = 'UTC'\n[volume_limits.tv.living]\napp_startup = {netflix = 20}\n")
+	if err := config.WritePrivate(pair.Path("lg", "living", "client-key"), []byte("saved-key")); err != nil {
+		t.Fatal(err)
+	}
+	tv, err := simlg.Start(simlg.Options{Host: "127.0.0.80", Key: "saved-key"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tv.Close()
+	before := tv.State()
+	if err := scheduled(t, "-t =living app netflix"); err != nil {
+		t.Error(err)
+	}
+	if st := tv.State(); st.App != "netflix" || st.Volume != before.Volume {
+		t.Errorf("the TV shows %q at %d, want netflix at %d", st.App, st.Volume, before.Volume)
 	}
 }

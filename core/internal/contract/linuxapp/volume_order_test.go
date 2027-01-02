@@ -58,7 +58,8 @@ const volumeDebounce = timer, errorHold = timer, delayedRefresh = timer, volumeE
 const volumeProcess = { on: false, get running() { return this.on }, set running(on) { this.on = on; if (on) sent.push(this.forTarget + " " + this.args.join(" ")) } };
 const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, target: "den", standaloneSpeaker: "", volumeAccepted: false,
   _muted: -1, _volume: -1, _reportedVolume: null, _waiting: [], _steps: [], _turn: 0, lastError: "", hasSonos: false, speakerBrand: "Sonos", outputName: "Sonos", get muted() { return this._muted === 1 },
-  targetedFor(name, args) { return args }, lastLine(text) { return text }, logFailure() {}, holdError(why) { this.lastError = why } };
+  targetedFor(name, args) { return args }, lastLine(text) { return text }, logFailure() {}, holdError(why) { this.lastError = why },
+  flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "" };
 with (root) {
 `+functions.String()+"finish = "+finish+`
 }

@@ -377,3 +377,14 @@ func Printable(s string) string {
 	}
 	return Strip(b.String())
 }
+
+// ASCIILower changes only the letters A to Z, even in a string with invalid UTF-8.
+func ASCIILower(s string) string {
+	b := []byte(s)
+	for i, c := range b {
+		if c >= 'A' && c <= 'Z' {
+			b[i] = c + 'a' - 'A'
+		}
+	}
+	return string(b)
+}

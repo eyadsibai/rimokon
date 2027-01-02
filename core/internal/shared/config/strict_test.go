@@ -10,10 +10,10 @@ func TestPlainWhy(t *testing.T) {
 	t.Setenv("HOME", "/home/me")
 	t.Setenv("NOT_ABOVE", "x")
 	for _, c := range []struct{ lines, why string }{
-		{"# a comment\n\nexport BEAM_TV=box\nBEAM_TV_box='dlna 127.0.0.9'  # mine\nX=\"a b\"\nY=a\"b c\"d\nZ=", ""},
+		{"# a comment\n\nexport RIMOKON_TV=box\nRIMOKON_TV_box='dlna 127.0.0.9'  # mine\nX=\"a b\"\nY=a\"b c\"d\nZ=", ""},
 		{`W='C:\x'`, ""},
-		{"PORT=8799\nDLNA_PORT=$PORT", "write it as DLNA_PORT=8799"},
-		{"TV=box\nBEAM_TV=\"$TV\"", "write it as BEAM_TV=box"},
+		{"PORT=8799\nRIMOKON_DLNA_PORT=$PORT", "write it as RIMOKON_DLNA_PORT=8799"},
+		{"TV=box\nRIMOKON_TV=\"$TV\"", "write it as RIMOKON_TV=box"},
 		{`CAST_DIR="${HOME}/My Films"`, `write it as CAST_DIR="/home/me/My Films"`},
 		{`CAST_DIR=$HOME/films`, `write it as CAST_DIR=/home/me/films`},
 		{`A=a\ b`, `write it as A="a b"`},
@@ -24,16 +24,16 @@ func TestPlainWhy(t *testing.T) {
 		{`A="$(touch x; echo y)"`, "write the value out, as A=value"},
 		{"A=`touch x`", "write the value out, as A=value"},
 		// The contract seal refuses ANSI-C quotes because they can spell another setting name.
-		{`BEAM_VIDEO_DIRS=$'a b'`, "write the value out, as BEAM_VIDEO_DIRS=value"},
+		{`RIMOKON_VIDEO_DIRS=$'a b'`, "write the value out, as RIMOKON_VIDEO_DIRS=value"},
 		{`A=${B:-c}`, "write the value out, as A=value"},
 		{"touch x", notALine},
 		{"A=1 B=2", notALine},
 		{`[ -n "$X" ] && A=1`, notALine},
 		{"A=1; B=2", notALine},
-		{"BEAM_VIDEO_DIRS=~/films", "write it as BEAM_VIDEO_DIRS=/home/me/films"},
-		{"BEAM_VIDEO_DIRS=~", "write it as BEAM_VIDEO_DIRS=/home/me"},
-		{"BEAM_VIDEO_DIRS=~bob/films", "write the value out, as BEAM_VIDEO_DIRS=value"},
-		{"\ufeffBEAM_TV=box", aBOM},
+		{"RIMOKON_VIDEO_DIRS=~/films", "write it as RIMOKON_VIDEO_DIRS=/home/me/films"},
+		{"RIMOKON_VIDEO_DIRS=~", "write it as RIMOKON_VIDEO_DIRS=/home/me"},
+		{"RIMOKON_VIDEO_DIRS=~bob/films", "write the value out, as RIMOKON_VIDEO_DIRS=value"},
+		{"\ufeffRIMOKON_TV=box", aBOM},
 		{"HOME=/x", "HOME is the environment's, not a setting; set it there instead"},
 		{"export XDG_CACHE_HOME=/tmp/c", "XDG_CACHE_HOME is the environment's, not a setting; set it there instead"},
 		{"HTTP_PROXY=http://127.0.0.1:3128", ""},
@@ -44,11 +44,14 @@ func TestPlainWhy(t *testing.T) {
 			"write it as https_proxy or HTTPS_PROXY"},
 		{"No_proxy=x", "No_proxy is read in small letters or in capitals: write it as no_proxy or NO_PROXY"},
 		{"http_proxy=$PROXY", "write the value out, as http_proxy=value"},
-		{"socks_proxy=x", "socks_proxy isn't a setting, as settings' names are in capitals (CAST_HWENC): remove the line"},
+		{"socks_proxy=x", "socks_proxy isn't a setting, as settings' names are in capitals (RIMOKON_CAST_HWENC): remove the line"},
 		{`A="open`, notALine},
-		{"size=1920x1080", "size isn't a setting, as settings' names are in capitals (CAST_HWENC): remove the line"},
-		{"export kind=lg", "kind isn't a setting, as settings' names are in capitals (CAST_HWENC): remove the line"},
-		{"BEAM_tv=x", ""},
+		{"size=1920x1080", "size isn't a setting, as settings' names are in capitals (RIMOKON_CAST_HWENC): remove the line"},
+		{"export kind=lg", "kind isn't a setting, as settings' names are in capitals (RIMOKON_CAST_HWENC): remove the line"},
+		{"RIMOKON_tv=x", ""},
+		// By the name it had until v0.14.0, whatever the value: never skipped without a word
+		{"RIMOKON_TV=den\nBEAM_TV_den='lg 192.0.2.1'", "BEAM_TV_den is called RIMOKON_TV_den now: rimokon settings move changes the names in this file"},
+		{"export LGTV_HOST=$(x)", "LGTV_HOST is called RIMOKON_LG_HOST now: rimokon settings move changes the names in this file"},
 	} {
 		values := map[string]string{}
 		lines := strings.Split(c.lines, "\n")
@@ -59,11 +62,24 @@ func TestPlainWhy(t *testing.T) {
 			}
 		}
 		want := c.why
-		if want != "" && want != notALine && want != aBOM {
+		if want != "" && want != notALine && want != aBOM && !strings.HasSuffix(want, "changes the names in this file") {
 			want = notRun + ": " + want
 		}
 		if why != want {
 			t.Errorf("%q:\n got %q\nwant %q", c.lines, why, want)
+		}
+	}
+}
+
+// What the log gets has no TV's name in it.
+func TestAnOldNameForTheLog(t *testing.T) {
+	for why, want := range map[string][2]string{
+		plainWhy("BEAM_TV_den='lg 192.0.2.1'", nil): {"BEAM_TV_den is called RIMOKON_TV_den now", "line 3 of the settings has an old name"},
+		plainWhy("den", nil):                        {"", "line 3 of the settings isn't a plain value"},
+	} {
+		e := NotPlain{Path: "learned", Line: 3, Why: why}
+		if got := [2]string{e.Renamed(), e.ForLog()}; got != want {
+			t.Errorf("%q: %q, want %q", why, got, want)
 		}
 	}
 }

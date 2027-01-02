@@ -251,13 +251,57 @@ func TestVolumePolicyAndroidAsLoudAsItGoes(t *testing.T) {
 	h.wantKeys("VOLUME_DOWN", "VOLUME_UP", "VOLUME_UP", "VOLUME_UP", "VOLUME_UP")
 }
 
-// An app's startup volume must be reached exactly, so it isn't tried with keys.
+// An app's startup volume must be reached exactly, or the volume stays as it is: then the app opens all the same, and
+// a line says so (#789). Only a level above the limit of right now keeps the app closed.
 func TestVolumePolicyAndroidAppStartupStaysStrict(t *testing.T) {
+	const within, above = `quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]`,
+		`quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]`
+	for _, tc := range []struct {
+		name  string
+		tv    to
+		rule  string
+		why   string // "" when the app stays closed
+		keys  []string
+		level any
+	}{
+		{"up, within a limit", to{"volume": 5}, within, "a volume limit is on, and the volume keys may not stop exactly there", nil, 5},
+		{"it doesn't say its volume", to{"volume": nil}, "", "the TV doesn't say its volume", nil, nil},
+		{"nor within a limit", to{"volume": nil}, within, "the TV doesn't say its volume", nil, nil},
+		{"its loudest is quieter", to{"max": 15, "volume": 5}, "", "the TV's volume ends at 15", nil, 5},
+		// The first press shows how far a key goes. That one is taken back
+		{"keys that miss it", to{"volume": 5, "volume_step": 2}, "", "the TV's volume keys go by 2, and don't stop at 30", []string{"VOLUME_UP", "VOLUME_DOWN"}, 5},
+		{"keys that miss it on the way down", to{"volume": 40, "volume_step": 4}, "", "the TV's volume keys go by 4, and don't stop at 30", []string{"VOLUME_DOWN", "VOLUME_UP"}, 40},
+		{"above the limit", to{"volume": 5}, above, "", nil, 5},
+		{"above the limit, and it doesn't say its volume", to{"volume": nil}, above, "", nil, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newTV(t)
+			h.ConfigTOML("default='living'\n" + h.table("living", line{}) + "[volume_limits]\ntimezone=\"UTC\"\n[volume_limits.tv.living]\n" +
+				tc.rule + "\napp_startup={\"com.netflix.ninja\"=30}\n")
+			h.sim.Set(tc.tv)
+			r := h.Beam("app", "Netflix")
+			if tc.why == "" {
+				r.Want(1, "", "beam: volume limit is 25 right now\n")
+				h.wantLaunches()
+			} else {
+				r.Want(0, "", "beam: warning: opened Netflix, but couldn't set its startup volume (30): "+tc.why+"\n")
+				h.wantLaunches(market + "com.netflix.ninja")
+			}
+			h.wantKeys(tc.keys...)
+			if got := h.state().Volume; (got == nil) != (tc.level == nil) || got != nil && *got != tc.level {
+				t.Errorf("the TV is at %v, want %v", got, tc.level)
+			}
+		})
+	}
+}
+
+// Down to its startup volume an app's keys may go within a limit too.
+func TestVolumePolicyAndroidAppStartupGoesDown(t *testing.T) {
 	h := androidLimit(t)
-	h.sim.Set(to{"volume": 5})
-	h.Beam("app", "Netflix").WantMatch(1, "^$", ".*volume limit is 50 right now.*\n")
-	h.wantKeys()
-	h.wantLaunches()
+	h.sim.Set(to{"volume": 33})
+	h.Beam("app", "Netflix").Want(0, "", "")
+	h.wantKeys("VOLUME_DOWN", "VOLUME_DOWN", "VOLUME_DOWN")
+	h.wantLaunches(market + "com.netflix.ninja")
 }
 
 func TestVolumePolicyAndroidPipeTurnsUp(t *testing.T) {

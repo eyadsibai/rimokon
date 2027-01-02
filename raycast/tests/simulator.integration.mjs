@@ -101,8 +101,8 @@ async function newHome(t, settings, scenes = {}) {
     XDG_RUNTIME_DIR: runtime,
     RIMOKON_NO_DISCOVERY: "1",
     RIMOKON_TEST_NO_WOL: "1",
-    DLNA_PORT: "0",
-    CAST_HWENC: "off",
+    RIMOKON_DLNA_PORT: "0",
+    RIMOKON_CAST_HWENC: "off",
   };
   for (const [key, value] of Object.entries(env))
     if (key.startsWith("XDG_") && key !== "XDG_RUNTIME_DIR")

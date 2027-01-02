@@ -46,23 +46,51 @@ struct TVAudioTarget: Equatable {
     let endpoint: String
 }
 
-/// What `beam status --json` says, and the actions the panel and windows take.
+/// Why the TV can't be controlled, by the reason in `rimokon status --json`.
+enum WhyNot: String, CaseIterable {
+    case off, unreachable, searching, other   // other: also one that this app doesn't know
+    case anotherDevice = "another_device"
+    case notPaired = "not_paired"
+    case pairingRefused = "pairing_refused"
+
+    /// The status line for it, in English and in Arabic
+    var lines: (english: String, arabic: String) {
+        switch self {
+        case .off: return ("Off", "مطفأ")
+        case .unreachable: return ("Can't reach the TV. It may be off", "يتعذّر الوصول إلى التلفاز. قد يكون مطفأ")
+        case .searching: return ("Looking for the TV on the network…", "جارٍ البحث عن التلفاز على الشبكة…")
+        case .anotherDevice: return ("Another device has the TV's address: run rimokon setup", "جهاز آخر يستخدم عنوان التلفاز: شغّل rimokon setup")
+        case .notPaired: return ("Not paired: run rimokon pair", "غير مقترن: شغّل rimokon pair")
+        case .pairingRefused: return ("No longer paired with this Mac: run rimokon pair", "لم يعد مقترنًا بجهاز Mac هذا: شغّل rimokon pair")
+        case .other: return ("Can't check the TV: run rimokon status", "تعذّر التحقق من التلفاز: شغّل rimokon status")
+        }
+    }
+
+    var line: String { localized(lines.english, lines.arabic) }
+}
+
+/// A line in the Mac's language
+func localized(_ english: String, _ arabic: String) -> String {
+    Locale.current.language.languageCode?.identifier == "ar" ? arabic : english
+}
+
+/// What `rimokon status --json` says, and the actions the panel and windows take.
 /// The same commands the Omarchy bar widget runs.
 @MainActor
 final class Store: ObservableObject {
-    @Published var missingCLI = Shell.which("beam") == nil
+    @Published var missingCLI = Shell.which("rimokon") == nil
     @Published var configured = true
     @Published var tvID = ""
     @Published var tvKind = ""
     @Published var controlOnly = false
     @Published private var volumeSteps = false
     @Published var reachable = false
-    @Published var notPaired = false  // the TV answers, but doesn't take keys from this Mac
+    @Published private(set) var why: WhyNot?   // why the TV can't be controlled; nil when it can be
     @Published var tvOn = false
     @Published var power = ""
     @Published var screenOff = false  // an LG TV in Screen Off: on, the panel dark (the switch turns it off)
     @Published var app = ""
-    @Published var appName = ""     // what beam calls the app on screen
+    @Published var appName = ""     // what rimokon calls the app on screen
     @Published var apps: [AppButton] = []
     @Published var hasSonos = false   // a speaker plays the TV's sound
     @Published var speakerBrand = ""
@@ -86,6 +114,9 @@ final class Store: ObservableObject {
     // Remote. The panel's existing TV selector still uses the saved default.
     private(set) var boundTVID: String?
     var mayWakeOnPipeOpen: Bool { boundTVID == nil }
+    /// The TV that the remote was last connected to for somebody: on opening it, going back to the TV in it or picking
+    /// another TV. One that isn't paired may ask about this Mac then. It doesn't for what the remote opens by itself.
+    var askedToPair: String?
     func tvArgs(_ words: [String]) -> [String] { pinned(words, to: boundTVID ?? "") }
 
     var speakerMode: Bool { selectedSpeakerID != nil }
@@ -115,7 +146,7 @@ final class Store: ObservableObject {
     @Published var actionError = ActionError()
     private var actionErrorClear: Timer?
     @Published var loaded = false
-    /// When the sleep timer (`beam tv off --in 45m`) turns the TV off, or nil
+    /// When the sleep timer (`rimokon tv off --in 45m`) turns the TV off, or nil
     @Published var sleepEnd: Date?
     /// What a schedule does next to the TV or the speaker that's shown, or nil
     @Published private(set) var comingUp: ComingUp?
@@ -202,7 +233,7 @@ final class Store: ObservableObject {
         if !lastError.isEmpty { return lastError }
         if !showNotice.isEmpty { return showNotice }
         if !loaded { return "Looking for the TV…" }
-        if notPaired { return "Not paired: run rimokon pair" }
+        if let why { return why.line }
         if !reachable { return "Can't reach the TV" }
         if !tvOn { return "Off" }
         if screenOff { return "On · screen off" }
@@ -238,7 +269,7 @@ final class Store: ObservableObject {
     private(set) var refreshing = false
     private var refreshQueued = false
     func refresh(reconcile: Bool = false) {
-        missingCLI = Shell.which("beam") == nil
+        missingCLI = Shell.which("rimokon") == nil
         guard !missingCLI else { return }
         if refreshing {
             if reconcile { refreshQueued = true }
@@ -249,7 +280,6 @@ final class Store: ObservableObject {
         let audioRevision = tvAudioRevision
         let selected = selectedSpeakerID
         let asked = changes
-        // An older rimokon ignores --remote-controls
         let args = tvArgs(SpeakerOutput.statusArgs(selected) + ["--target"]) + (pollWhenIdle || speakerMode ? [] : ["--remote-controls"])
         Task {
             defer {
@@ -259,11 +289,11 @@ final class Store: ObservableObject {
                     refresh()
                 }
             }
-            let r = await Shell.run("beam", args, timeout: 20)
+            let r = await Shell.run("rimokon", args, timeout: 20)
             if r.status == 2, let selected, revision == selectionRevision {
                 // Refresh available choices without selecting another output.
-                async let speakerList = Shell.run("beam", ["speakers", "--json"], timeout: 20)
-                async let tvList = Shell.run("beam", ["tvs", "--json"], timeout: 20)
+                async let speakerList = Shell.run("rimokon", ["speakers", "--json"], timeout: 20)
+                async let tvList = Shell.run("rimokon", ["tvs", "--json"], timeout: 20)
                 let (speakerRows, tvRows) = await (speakerList, tvList)
                 if speakerRows.ok, tvRows.ok, revision == selectionRevision {
                     let speakers = JSON.array(speakerRows.out)
@@ -347,14 +377,14 @@ final class Store: ObservableObject {
         tvEndpoint = tv.str("endpoint")
         wakeTarget = tv.str("wake_target")
         reachable = tv.bool("reachable")
-        notPaired = tv["paired"] as? Bool == false
+        why = tv.str("reason").isEmpty ? nil : WhyNot(rawValue: tv.str("reason")) ?? WhyNot.other
         power = tv.str("power")
         screenOff = tv.bool("screen_off")
         // sleep_at is the deadline itself; sleep_in was sampled before the TV answered
         sleepEnd = ISO8601DateFormatter().date(from: tv.str("sleep_at"))
             ?? (tv["sleep_in"] as? NSNumber).map { Date().addingTimeInterval($0.doubleValue) }
         app = tv.str("app")
-        // beam names the app on screen, the same as on Omarchy; the bare id if it doesn't
+        // rimokon names the app on screen, the same as on Omarchy; the bare id if it doesn't
         if tv.str("app_builtin") == "soundShare" && Locale.current.language.languageCode?.identifier == "ar" {
             appName = "مشاركة الصوت (مكبّر صوت بلوتوث)"
         } else {
@@ -367,8 +397,7 @@ final class Store: ObservableObject {
             powerHold = nil
             tvOn = tv.bool("on")
         }
-        // "speaker" since HEOS and MusicCast came; "sonos" before (the same object)
-        let sonos = s["speaker"] != nil ? s.obj("speaker") : s.obj("sonos")
+        let sonos = s.obj("speaker")
         let reported = SpeakerOutput(sonos)
         selectedSpeakerID = SpeakerOutput.initialSelection(selectedSpeakerID, hasTVs: !tvs.isEmpty,
                                                             speakers: speakers, reported: reported)
@@ -436,11 +465,11 @@ final class Store: ObservableObject {
     private var appsChecked = false
     private var loadingApps = false
     private var appsMadeReachable = false   // the TV answered when the list was made
-    private var forcePending = false        // asked for while one ran (BEAM_APPS may have changed)
+    private var forcePending = false        // asked for while one ran (RIMOKON_APPS may have changed)
 
-    /// Your favourites (BEAM_APPS) the TV can open. Asked again when the TV changes, and while
+    /// Your favourites (RIMOKON_APPS) the TV can open. Asked again when the TV changes, and while
     /// a window or the panel is open, when the TV answers after a list made without it or at
-    /// most once a minute (beam keeps the TV's own list for 10 minutes). force: now, e.g.
+    /// most once a minute (rimokon keeps the TV's own list for 10 minutes). force: now, e.g.
     /// when the remote opens.
     func refreshApps(force: Bool = false) {
         guard !speakerMode else { return }
@@ -458,7 +487,7 @@ final class Store: ObservableObject {
         // Pinned to the TV the status named, so a switch in the meantime can't answer for another
         let args = pinned(["apps", "--json"], to: tvID)
         Task {
-            let r = await Shell.run("beam", args, timeout: 40)
+            let r = await Shell.run("rimokon", args, timeout: 40)
             loadingApps = false
             let again = forcePending
             forcePending = false
@@ -527,7 +556,7 @@ final class Store: ObservableObject {
         inputsAsked = id
         let args = pinned(["tv", "input", "--json"], to: tvID)
         Task {
-            let r = await Shell.run("beam", args, timeout: 40)
+            let r = await Shell.run("rimokon", args, timeout: 40)
             guard inputsAsked == id else { return }   // closed, or something else is on
             inputsAsked = nil
             guard r.ok else { failed(r.reason); return }
@@ -543,7 +572,7 @@ final class Store: ObservableObject {
 
     // MARK: actions
 
-    /// Runs `beam args...`, saying what it does meanwhile and why it failed after. changesTV: what's
+    /// Runs `rimokon args...`, saying what it does meanwhile and why it failed after. changesTV: what's
     /// on the TV is another once it's done. then: what comes after, also when it failed.
     /// pressed: it's for a press of a key, and does nothing once that's too late.
     func beam(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "", pressed: Date? = nil,
@@ -554,7 +583,7 @@ final class Store: ObservableObject {
         let revision = selectionRevision
         let change = changesTV ? beginChange() : nil
         Task {
-            let r = await Shell.run("beam", args, timeout: 120, pressed: pressed)
+            let r = await Shell.run("rimokon", args, timeout: Shell.longest, pressed: pressed)
             if let change { endChange(change) }
             guard revision == selectionRevision else { return }
             busy = ""
@@ -591,7 +620,7 @@ final class Store: ObservableObject {
     func setPower(_ on: Bool) {
         tvOn = on
         screenOff = false
-        if !on { sleepEnd = nil }   // beam tv off cancels the sleep timer
+        if !on { sleepEnd = nil }   // rimokon tv off cancels the sleep timer
         powerHold = Date().addingTimeInterval(45)
         beam(tvArgs(["tv", on ? "on" : "off"]), saying: on ? "Turning the TV on…" : "Turning the TV off…", changesTV: true)
     }
@@ -658,7 +687,7 @@ final class Store: ObservableObject {
         let now = asks.remove(at: at)
         underWay[line] = now
         Task {
-            let r = await Shell.run("beam", now.args, timeout: 20, pressed: now.kind == .level ? nil : now.made)
+            let r = await Shell.run("rimokon", now.args, timeout: 20, pressed: now.kind == .level ? nil : now.made)
             underWay[line] = nil
             let replaced = now.kind != .press && asks.contains { $0.kind == now.kind && $0.line == line }
             if !r.ok, !replaced, now.selection == selectionRevision { failed(pressFailed(r.reason, speaker: now.speaker)) }
@@ -726,6 +755,7 @@ final class Store: ObservableObject {
             clearSelection()
             selectedSpeakerID = nil
             if !pollWhenIdle { boundTVID = tv.id }
+            askedToPair = nil
             loaded = false
             refresh()
         }
@@ -771,7 +801,7 @@ final class Store: ObservableObject {
         moveSaid = "Moving to \(tv.title)… \(tvTitle) goes on until it plays there."
         let args = pinned(["move", "=" + tv.id], to: tvID)
         Task {
-            let r = await Shell.run("beam", args, timeout: 240)
+            let r = await Shell.run("rimokon", args, timeout: 240)
             moving = false
             moveFailed = !r.ok
             moveSaid = r.ok ? r.out.split(separator: "\n").last.map(String.init) ?? "" : r.reason
@@ -814,7 +844,7 @@ final class Store: ObservableObject {
         groupAsked = id
         groupWaits = true
         Task {
-            let r = await Shell.run("beam", speaker.args(["speaker", "group", "--json"]), timeout: 40)
+            let r = await Shell.run("rimokon", speaker.args(["speaker", "group", "--json"]), timeout: 40)
             guard groupAsked == id else { return }   // closed, or another device is on
             groupAsked = nil
             groupWaits = false
@@ -850,5 +880,5 @@ final class Store: ObservableObject {
         newAction()
         ask(Ask(kind: .press, args: tvArgs(["tv", action]), line: Store.keys, holds: audioHolds, selection: selectionRevision))
     }
-    func setup() { Shell.inTerminal("\(Shell.which("rimokon") == nil ? "beam" : "rimokon") setup") }
+    func setup() { Shell.inTerminal("rimokon setup") }
 }

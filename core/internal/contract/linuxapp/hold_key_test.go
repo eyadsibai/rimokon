@@ -110,14 +110,14 @@ func newHand(t *testing.T, ready string) *hand {
     function testActive(): string { return String(remoteLoader.item.testActive) }
     function testHoldPad(): void {`)
 	const says, begins = `    echo '{"ready":true,"pad":"pointer"}'` + "\n", `  "tv pipe")` + "\n"
-	beam := strings.Replace(fakeBeam, begins, begins+`    echo $$ > "$HOME/pipe-$tv"`+"\n", 1)
+	beam := strings.Replace(fakeRimokon, begins, begins+`    echo $$ > "$HOME/pipe-$tv"`+"\n", 1)
 	if ready != "" {
 		beam = strings.Replace(beam, says, "    echo '"+ready+"'\n", 1)
 	}
 	if ready != "" && !strings.Contains(beam, ready) || !strings.Contains(beam, "pipe-$tv") {
 		t.Fatal("the fixture's pipe is another")
 	}
-	s.write("bin/beam", beam, 0755)
+	s.write("bin/rimokon", beam, 0755)
 	return s
 }
 
@@ -393,10 +393,10 @@ func TestAClosedRemoteLetsGoOnTheTV(t *testing.T) {
 				return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
 			})
 			tv.Set(map[string]any{"record_key_actions": true})
-			beam := contract.New(t).Path("install/bin/beam")
-			s.write("bin/beam", "#!/bin/sh\nexec '"+beam+"' \"$@\"\n", 0755)
-			s.write("config/beam/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
-			s.env = append(s.env, "BEAM_TEST_KEY_WAIT=3600")
+			beam := contract.New(t).Path("install/bin/rimokon")
+			s.write("bin/rimokon", "#!/bin/sh\nexec '"+beam+"' \"$@\"\n", 0755)
+			s.write("config/rimokon/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
+			s.env = append(s.env, "RIMOKON_TEST_KEY_WAIT=3600")
 			if r := s.runBeam(beam, "pair"); r.code != 0 {
 				t.Fatalf("pair: %+v", r)
 			}
@@ -434,10 +434,10 @@ func TestAClosedRemoteWaitsForItsPipe(t *testing.T) {
 		t.Helper()
 		s := newSmoke(t)
 		const begins = `  "tv pipe")` + "\n"
-		if strings.Count(fakeBeam, begins) != 1 {
+		if strings.Count(fakeRimokon, begins) != 1 {
 			t.Fatal("the fixture's pipe is another")
 		}
-		s.write("bin/beam", strings.Replace(fakeBeam, begins, begins+"    trap '"+onTERM+"' TERM\n", 1), 0755)
+		s.write("bin/rimokon", strings.Replace(fakeRimokon, begins, begins+"    trap '"+onTERM+"' TERM\n", 1), 0755)
 		s.start("remote")
 		s.waitFor("connection", func(state appState) bool { return state.Connected })
 		s.call("toggle", "remote")
@@ -453,7 +453,7 @@ func TestAClosedRemoteWaitsForItsPipe(t *testing.T) {
 		s.waitFor("another connection", func(state appState) bool { return state.Connected })
 		if calls := s.calls(); strings.Count(calls, " tv pipe\n") != 2 || strings.LastIndex(calls, " tv pipe\n") < strings.Index(calls, "ended\n") {
 			t.Errorf("not a new pipe after the old one:\n%s", calls)
-		} else if strings.Contains(calls, "beam log ") {
+		} else if strings.Contains(calls, "rimokon log ") {
 			t.Errorf("a pipe that was asked to end is logged as a failure:\n%s", calls)
 		}
 		s.quit()

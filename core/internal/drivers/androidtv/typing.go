@@ -66,7 +66,7 @@ func logEditor(action string, st remotev2.State, elapsed time.Duration) {
 	if !st.FieldUpdated.IsZero() {
 		age = time.Since(st.FieldUpdated).Milliseconds()
 	}
-	rimokonlog.LogSafe("beam-core", "DEBUG", fmt.Sprintf("androidtv: IME %s ime=%d field=%d focused=%t wait_ms=%d age_ms=%d",
+	rimokonlog.LogSafe("rimokon", "DEBUG", fmt.Sprintf("androidtv: IME %s ime=%d field=%d focused=%t wait_ms=%d age_ms=%d",
 		action, st.ImeCounter, st.FieldCounter, st.FieldSeen, elapsed.Milliseconds(), age), "")
 }
 

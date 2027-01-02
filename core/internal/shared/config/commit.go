@@ -19,6 +19,9 @@ func (c *change) commit() error {
 	if err := c.validate(); err != nil {
 		return err
 	}
+	if err := c.dropOldMoves(); err != nil {
+		return err
+	}
 	var temps []string
 	defer func() {
 		for _, t := range temps {
@@ -101,7 +104,7 @@ func (c *change) rollback() error {
 	return rollbackErr(errs)
 }
 
-// rollbackErr joins rollback errors on one line so beam.log's LastLine keeps the full message.
+// rollbackErr joins rollback errors on one line so rimokon.log's LastLine keeps the full message.
 type rollbackErr []error
 
 func (e rollbackErr) Error() string {

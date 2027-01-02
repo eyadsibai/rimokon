@@ -29,10 +29,10 @@ import (
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
 const (
-	config  = "config/beam/config.toml"
-	state   = "state/beam"
-	log     = state + "/beam.log"
-	older   = state + "/beam.log.1"
+	config  = "config/rimokon/config.toml"
+	state   = "state/rimokon"
+	log     = state + "/rimokon.log"
+	older   = state + "/rimokon.log.1"
 	learned = state + "/learned"
 )
 
@@ -44,7 +44,7 @@ const logsUsage = "usage: rimokon logs [-n N] [-f] [--component NAME] [--level D
 var line = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+0000 (\S+ \S+) \[\d+\] (.*)$`)
 
 // deviceTools are the programs a TV or a speaker is reached with: no command here runs one.
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
+var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
 // entry is the nth line of a log, at 10:mm:ss on 2026-12-11.
 func entry(n int, part, level, text string) string {
@@ -93,7 +93,7 @@ func (h *home) input(text string) *home {
 	return &with
 }
 
-// put is the log, these lines, and before the one before it (beam.log.1), if given.
+// put is the log, these lines, and before the one before it (rimokon.log.1), if given.
 func (h *home) put(lines []string, before ...string) {
 	h.t.Helper()
 	if err := os.MkdirAll(h.Path(state), 0o700); err != nil {

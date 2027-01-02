@@ -55,7 +55,7 @@
       "name": "run-scene",
       "title": "Run Scene",
       "subtitle": "Rimokon",
-      "description": "Run one of your Rimokon scenes. The selected TV is used for lines that don't name a TV. Cast controls use the current player. A saved CAST_HOST decides where cast play goes.",
+      "description": "Run one of your Rimokon scenes. The selected TV is used for lines that don't name a TV. Cast controls use the current player. A saved RIMOKON_CAST_HOST decides where cast play goes.",
       "mode": "view"
     },
     {

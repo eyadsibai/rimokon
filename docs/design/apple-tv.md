@@ -1,6 +1,6 @@
 # Native Apple TV support
 
-**Proposed, not approved**
+**Not built, and not decided.** This is a design for a later version.
 
 Proposed design for [#14](https://github.com/eyadsibai/rimokon/issues/14) and the shared AirPlay groundwork in [#38](https://github.com/eyadsibai/rimokon/issues/38). Protocol and source review, December 2026. Implementation awaits approval. All evidence here comes from public documentation and source inspection. Hardware compatibility still needs the maintainer's directed acceptance run.
 
@@ -78,4 +78,4 @@ Update the device matrix, README, configuration and usage docs, help/completions
 3. Approve a remote-first rollout (pairing/security, CLI and discovery, text and clients), then casting and now-playing. Document capability limits as each stage becomes available.
 4. Approve separate explicit Companion and AirPlay credentials and fail-closed verification, with no anonymous AirPlay fallback for configured Apple TVs. #38 can decide its policy for third-party receivers separately.
 5. Which tvOS versions and Apple TV models can the lead use for acceptance? Should support initially require tvOS 15 or newer, and should the first milestone include touch gestures and YouTube URL handling or add those after basic navigation is accepted?
-6. Should #14's initial release include MRP metadata or ship remote and URL casting earlier under separate milestones? Is #185's daemon a later optimization after demonstrating persistent remote sessions?
+6. Should #14's initial release include MRP metadata or ship remote and URL casting earlier under separate milestones?

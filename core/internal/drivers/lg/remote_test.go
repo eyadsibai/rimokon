@@ -5,6 +5,7 @@ import (
 	"net"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -89,6 +90,20 @@ func TestRemoteKeys(t *testing.T) {
 	}
 	if got := waitMessages(t, pointer, len(want)+1); got[len(got)-1] != "type:button\nname:MUTE\n\n" || len(got) != len(want)+1 {
 		t.Errorf("after q: %q", got)
+	}
+}
+
+// Whoever follows what becomes of what plays is told of each key as it's pressed (keypress.Telling): a TV that's paused
+// already says nothing of another Pause. What's typed there, and a click, are no keys.
+func TestRemoteTellsOfItsKeys(t *testing.T) {
+	r, _, _ := fakeRemote(t)
+	var told []string
+	ctx := keypress.Telling(t.Context(), func(key string) { told = append(told, key) })
+	if quit, err := r.keys(ctx, readOf(" ", "p", "\t", " ", "p", "\x1b", "c", " ", "\x1b")); quit || err != nil {
+		t.Fatal(quit, err)
+	}
+	if !slices.Equal(told, []string{"PAUSE", "PLAY"}) {
+		t.Errorf("it told of %q", told)
 	}
 }
 

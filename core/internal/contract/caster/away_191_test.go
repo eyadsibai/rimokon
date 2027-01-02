@@ -116,7 +116,6 @@ func TestAwayLinkThatNeedsThisComputer(t *testing.T) {
 	}
 	link := f.web.URL + "/media.mp4"
 	for _, words := range [][]string{{"play", "--transcode", link}, {"play", "--audio", link}, {"add", f.video("a.mp4", nil, nil)}, {"play", youtubeLink}} {
-		f.cast(words...).WantMatch(1, "", `cast: this TV uses a remote route\. Run Rimokon at home to serve files, .*\n`)
 		f.beamCast(words...).WantMatch(1, "", `beam: this TV uses a remote route\. Run Rimokon at home to serve files, .*\n`)
 	}
 	if got := f.actions(); slices.Contains(got, "SetAVTransportURI") {

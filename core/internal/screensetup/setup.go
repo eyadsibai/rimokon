@@ -37,7 +37,7 @@ var (
 const (
 	runLimit  = 10 * time.Second
 	appsLimit = 30 * time.Second // for the TV's list of apps
-	timer     = "lgtv-devmode-renew.timer"
+	timer     = "rimokon-devmode-renew.timer"
 )
 
 // Setup is what it's told, and what it does things with.
@@ -259,10 +259,10 @@ func (s *Setup) checkTimer(ctx context.Context, name string, consent func(contex
 	case state != "disabled": // not-found: its files come first
 		units := s.Units
 		if st, err := os.Stat(units); err != nil || !st.IsDir() {
-			units = "<beam-tv>/examples/systemd"
+			units = "<rimokon>/examples/systemd"
 		}
 		s.add(doctor.Warn, title, timer+" isn't installed, "+goesAway, "mkdir -p ~/.config/systemd/user && cp "+units+
-			"/lgtv-devmode-renew.* ~/.config/systemd/user/ && systemctl --user daemon-reload && "+enable)
+			"/rimokon-devmode-renew.* ~/.config/systemd/user/ && systemctl --user daemon-reload && "+enable)
 		return nil
 	}
 	token, err := os.Stat(filepath.Join(config.KeysDir(), name+".lg-devmode-token"))

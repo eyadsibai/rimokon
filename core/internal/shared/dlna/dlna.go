@@ -1,6 +1,6 @@
 // Package dlna is a small UPnP/DLNA client: what the drivers need of a TV (Volume, SetVolume,
-// GetMute, SetMute, State, Seek) and its Player, which a cast goes to. It returns errors and
-// never exits; an error's text is what the dlna command says after "dlna: ".
+// GetMute, SetMute, State, Seek) and its Player, which a cast goes to. An error's text is
+// what the person is told.
 package dlna
 
 import (
@@ -566,8 +566,8 @@ func VolumeForPolicy(ctx context.Context, host string) (device.Volume, error) {
 	return device.Volume{Level: int(n), Known: n >= 0 && n <= 100}, nil
 }
 
-// VolumeText is the TV's volume as the dlna command prints it: the digits of its
-// CurrentVolume, or "?" when its reply has none.
+// VolumeText is the TV's volume as it's printed: the digits of its CurrentVolume, or "?"
+// when its reply has none.
 func VolumeText(ctx context.Context, host string) (string, error) {
 	port, err := Port()
 	if err != nil {

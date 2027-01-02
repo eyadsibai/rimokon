@@ -35,7 +35,7 @@ func TestDocsAuditADBSetupInteractive(t *testing.T) {
 		tm.Type("37123\n")
 		tm.WantEnd(0)
 		h.wantFile(config, "default = 'living'\n"+h.table("living", line{adb: true})+"adbport = 37123\n")
-		h.wantADB([]string{"pair", h.host + ":37099", "123456"}, []string{"devices"}, []string{"connect", h.host + ":37123"}, []string{"devices"})
+		h.wantADB([]string{"pair", h.host + ":37099"}, []string{"devices"}, []string{"connect", h.host + ":37123"}, []string{"devices"})
 	})
 }
 

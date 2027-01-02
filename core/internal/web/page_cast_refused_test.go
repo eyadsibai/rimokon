@@ -24,7 +24,7 @@ func TestPage_SaysTheTVRefusedPrevious(t *testing.T) {
 	const before = pageCard + `
 let demoEnded = false, toastTimer = 0, view = 0, state = {}, pressed, refuses = true, at = 100;
 const demo = false, asked = [], timers = [];
-const buzz = () => {}, heardAt = () => {}, refreshControls = () => {};
+const buzz = () => {}, heardAt = () => {}, refreshControls = () => {}, inWords = (text) => text;
 globalThis.setTimeout = (f, ms) => timers.push([f, ms]);
 globalThis.clearTimeout = () => {};
 document.addEventListener = (_, on) => { pressed = on; };

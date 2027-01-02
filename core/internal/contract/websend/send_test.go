@@ -50,7 +50,7 @@ func castStub(args []string) int {
 		return 99
 	}
 	if bytes.Contains(in, []byte("fail.example")) {
-		fmt.Fprintln(os.Stderr, "cast: yt-dlp can't play this link")
+		fmt.Fprintln(os.Stderr, "rimokon: yt-dlp can't play this link")
 		return 1
 	}
 	return 0
@@ -69,7 +69,7 @@ func newWeb(t *testing.T) *web {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.bedroom]\nkind = 'androidtv'\nhost = '127.0.0.31'\n")
 	h.Install("cast")
-	for _, tool := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "dlna", "tv-screen", "chromecast"} {
+	for _, tool := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "dlna", "chromecast"} {
 		h.Stub(tool, "echo "+tool+` >> "$HOME/unexpected"; exit 99`)
 	}
 	t.Cleanup(func() {
@@ -135,7 +135,7 @@ func (w *web) ready(p *contract.Process) (bool, error) {
 		return false, err
 	}
 	req.Header.Set("Origin", extension)
-	req.Header.Set("X-Beam-Token", token)
+	req.Header.Set("X-Rimokon-Token", token)
 	resp, err := w.client.Do(req)
 	if err != nil {
 		return false, nil
@@ -170,14 +170,14 @@ func (w *web) request(method, path, origin, token string, body object) response 
 		r.Header.Set("Origin", origin)
 	}
 	if token != "" {
-		r.Header.Set("X-Beam-Token", token)
+		r.Header.Set("X-Rimokon-Token", token)
 	}
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
 	if method == http.MethodOptions {
 		r.Header.Set("Access-Control-Request-Method", "POST")
-		r.Header.Set("Access-Control-Request-Headers", "content-type,x-beam-token")
+		r.Header.Set("Access-Control-Request-Headers", "content-type,x-rimokon-token")
 	}
 	resp, err := w.client.Do(r)
 	must(w.t, err)
@@ -356,7 +356,7 @@ func TestALinkInTheQueryStringIsRefused(t *testing.T) {
 func TestWhatCastSaysWhenItFails(t *testing.T) {
 	w := newWeb(t)
 	w.cast(object{"url": "https://fail.example/v"}).want(t, 200,
-		`{"ok":false,"error":"cast: yt-dlp can't play this link","data":{"tv":null,"mode":"now"}}`)
+		`{"ok":false,"error":"rimokon: yt-dlp can't play this link","data":{"tv":null,"mode":"now"}}`)
 }
 
 func TestTheTVsAndThePreflight(t *testing.T) {
@@ -366,7 +366,7 @@ func TestTheTVsAndThePreflight(t *testing.T) {
 	r := w.request("OPTIONS", "/cast", extension, "", nil)
 	r.want(t, 204, "")
 	for header, want := range map[string]string{"Access-Control-Allow-Origin": extension,
-		"Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Rimokon-Token, X-Beam-Token"} {
+		"Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Rimokon-Token"} {
 		if got := r.head.Get(header); got != want {
 			t.Errorf("%s = %q, want %q", header, got, want)
 		}

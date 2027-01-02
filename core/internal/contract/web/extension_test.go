@@ -21,7 +21,7 @@ func TestAnExtensionMayAskAndReadTheAnswers(t *testing.T) {
 	for _, origin := range []string{extension, "moz-extension://0b7f6a2e-8c3d-4f5e-9a1b-2c3d4e5f6a7b"} {
 		r := w.req("OPTIONS", "/cast", nil, headers{
 			"Origin": origin, "Access-Control-Request-Method": "POST",
-			"Access-Control-Request-Headers": "content-type,x-beam-token", "Access-Control-Request-Private-Network": "true",
+			"Access-Control-Request-Headers": "content-type,x-rimokon-token", "Access-Control-Request-Private-Network": "true",
 		})
 		equals(t, r.code, 204)
 		got := headers{}
@@ -32,11 +32,10 @@ func TestAnExtensionMayAskAndReadTheAnswers(t *testing.T) {
 		}
 		equals(t, got, headers{
 			"Access-Control-Allow-Origin": origin, "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST",
-			"Access-Control-Allow-Headers": "Content-Type, X-Rimokon-Token, X-Beam-Token", "Access-Control-Max-Age": "600",
+			"Access-Control-Allow-Headers": "Content-Type, X-Rimokon-Token", "Access-Control-Max-Age": "600",
 			"Access-Control-Allow-Private-Network": "true",
 		})
-		equals(t, w.req("GET", "/tvs", nil, headers{"Origin": origin, "X-Rimokon-Token": w.token}).code, 200)
-		r = w.req("GET", "/tvs", nil, headers{"Origin": origin, "X-Beam-Token": w.token})
+		r = w.req("GET", "/tvs", nil, headers{"Origin": origin, "X-Rimokon-Token": w.token})
 		equals(t, r.code, 200)
 		equals(t, r.head.Get("Access-Control-Allow-Origin"), origin)
 		equals(t, r.head.Get("Vary"), "Origin")
@@ -58,7 +57,7 @@ func TestAnyOtherSiteIsRefusedWhateverItSends(t *testing.T) {
 		r := w.req("OPTIONS", "/cast", nil, headers{"Origin": origin, "Access-Control-Request-Method": "POST"})
 		equals(t, r.code, 403)
 		absentHeader(t, r.head, "Access-Control-Allow-Origin")
-		r = w.req("POST", "/cast", body, plus(w.cookie(), headers{"Origin": origin, "X-Beam-Token": w.token}))
+		r = w.req("POST", "/cast", body, plus(w.cookie(), headers{"Origin": origin, "X-Rimokon-Token": w.token}))
 		equals(t, r.code, 403)
 		equals(t, r.object(t)["error"], "only the Rimokon extension or this server's own pages can send")
 		absentHeader(t, r.head, "Access-Control-Allow-Origin")
@@ -74,7 +73,7 @@ func TestAnyOtherSiteIsRefusedWhateverItSends(t *testing.T) {
 
 func TestFromAnExtensionOnlyTheKeyInItsHeaderCounts(t *testing.T) {
 	w := running(t)
-	for _, extra := range []headers{nil, {"X-Beam-Token": "wrong"}, {"Cookie": "beam_web=" + w.token}} {
+	for _, extra := range []headers{nil, {"X-Rimokon-Token": "wrong"}, {"Cookie": "beam_web=" + w.token}} {
 		r := w.req("POST", "/cast", object{"url": "https://example.com/v.mp4"}, plus(plus(jsonHeader, headers{"Origin": extension}), extra))
 		equals(t, r.code, 403)
 		equals(t, r.object(t)["error"], "pairing rejected: the key is wrong or out of date")
@@ -179,7 +178,7 @@ func TestTheTVList(t *testing.T) {
 		object{"name": "living", "kind": "lg", "host": "127.0.0.20", "current": true},
 		object{"name": "bedroom", "kind": "androidtv"}, object{"kind": "odd"}, "x",
 	}})
-	h := headers{"Origin": extension, "X-Beam-Token": w.token}
+	h := headers{"Origin": extension, "X-Rimokon-Token": w.token}
 	jsonEqual(t, w.req("GET", "/tvs", nil, h).object(t), successful(object{
 		"tvs": []object{{"name": "living", "kind": "lg", "current": true, "can_cast": true}, {"name": "bedroom", "kind": "androidtv", "current": false, "can_cast": true}}, "pinned": "",
 	}))
@@ -189,7 +188,7 @@ func TestTheTVList(t *testing.T) {
 	}
 }
 
-// The example for scripts finds the key in the state folder in use, by either name.
+// The example for scripts finds the key in the state folder.
 func TestTheExampleFindsTheKey(t *testing.T) {
 	text, err := os.ReadFile(contract.Repo("extension/README.md"))
 	must(t, err)
@@ -197,32 +196,8 @@ func TestTheExampleFindsTheKey(t *testing.T) {
 	if header == nil {
 		t.Fatal("extension/README.md has no curl example that reads the key")
 	}
-	for _, c := range []struct {
-		name  string
-		keys  []string // the folders that have one
-		empty string   // a folder without one
-		link  bool     // the old name leads to the new one
-		want  string
-	}{
-		{"an upgraded install", []string{"beam"}, "", false, "beam"},
-		{"upgraded, with an empty new folder", []string{"beam"}, "rimokon", false, "beam"},
-		{"a new install", []string{"rimokon"}, "", false, "rimokon"},
-		{"moved", []string{"rimokon"}, "", true, "rimokon"},
-		{"both", []string{"beam", "rimokon"}, "", false, "rimokon"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			h := contract.New(t)
-			for _, name := range c.keys {
-				must(t, os.MkdirAll(h.Path(".local/state", name), 0o700))
-				h.File(".local/state/"+name+"/web-token", "key-of-"+name+"\n", 0o600)
-			}
-			if c.empty != "" {
-				must(t, os.MkdirAll(h.Path(".local/state", c.empty), 0o700))
-			}
-			if c.link {
-				must(t, os.Symlink("rimokon", h.Path(".local/state/beam")))
-			}
-			h.Run("bash", "-c", string(header[1])).Want(0, "X-Rimokon-Token: key-of-"+c.want+"\nContent-Type: application/json\n", "")
-		})
-	}
+	h := contract.New(t)
+	must(t, os.MkdirAll(h.Path(".local/state/rimokon"), 0o700))
+	h.File(".local/state/rimokon/web-token", "the-key\n", 0o600)
+	h.Run("bash", "-c", string(header[1])).Want(0, "X-Rimokon-Token: the-key\nContent-Type: application/json\n", "")
 }

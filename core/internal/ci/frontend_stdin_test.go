@@ -15,12 +15,12 @@ var (
 	pastedValues       = regexp.MustCompile(`\b(typed|query|q|video|path|urls)\b`)
 	quotedSource       = regexp.MustCompile(`"(?:\\.|[^"\\])*"`)
 	swiftInterpolation = regexp.MustCompile(`\\\([^)]*\b(typed|query|q|video|path|urls)\b[^)]*\)`)
-	swiftMedia         = regexp.MustCompile(`"(ytsearch|youtube)"|"cast", \[[^\]]*"(play|add)"`)
+	swiftMedia         = regexp.MustCompile(`"(ytsearch|youtube)"|"cast", "(play|add)"`)
 )
 
 var swiftStarts = []string{"Shell.run(", "Shell.fire(", ".start("}
 var qmlStarts = []string{"execDetached(", "command: ", ".command = ", "restartProc(ytSearch, ",
-	"restartProc(ytPlay, ", "castCmd(", "win.cast(", "run(["}
+	"restartProc(ytTv, ", "restartProc(ytPlay, ", "castCmd(", "win.cast(", "run(["}
 
 // sourceArguments finds the balanced arguments after each literal call prefix. For
 // QML it scans one argument, stopping at an un-nested comma, newline or closing
@@ -90,12 +90,14 @@ func TestSwiftStdinScannerSeesArguments(t *testing.T) {
 		src  string
 		want []string
 	}{
-		{`Shell.fire("cast", ["play", typed])`, []string{`"cast", ["play", typed]`}},
-		{`s.start("beam", ["tv", "ytsearch", q])`, []string{`"beam", ["tv", "ytsearch", q]`}},
-		{`Shell.fire("cast", ["play", "\(typed)"])`, []string{`"cast", ["play", "\(typed)"]`}},
-		{`Shell.run("cast", ["add", "/x.mkv"], timeout: 9)`, []string{`"cast", ["add", "/x.mkv"], timeout: 9`}},
-		{`Shell.fire("cast", ["play", "--stdin"], input: typed + "\n")`, nil},
-		{`Shell.run("beam", ["tv", "youtube", "--stdin"], timeout: 120, input: id + "\n")`, nil},
+		{`Shell.fire("rimokon", ["cast", "play", typed])`, []string{`"rimokon", ["cast", "play", typed]`}},
+		{`s.start("rimokon", ["tv", "ytsearch", q])`, []string{`"rimokon", ["tv", "ytsearch", q]`}},
+		{`Shell.fire("rimokon", ["cast", "play", "\(typed)"])`, []string{`"rimokon", ["cast", "play", "\(typed)"]`}},
+		{`Shell.run("rimokon", ["cast", "add", "/x.mkv"], timeout: 9)`, []string{`"rimokon", ["cast", "add", "/x.mkv"], timeout: 9`}},
+		{`Shell.run("rimokon", tvArgs(["cast", "play", link]))`, []string{`"rimokon", tvArgs(["cast", "play", link])`}},
+		{`Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), input: link + "\n")`, nil},
+		{`Shell.fire("rimokon", ["cast", "play", "--stdin"], input: typed + "\n")`, nil},
+		{`Shell.run("rimokon", ["tv", "youtube", "--stdin"], timeout: 120, input: id + "\n")`, nil},
 	} {
 		if got := swiftStdinLeaks(c.src); !slices.Equal(got, c.want) {
 			t.Errorf("scanner on %q: got %q, want %q", c.src, got, c.want)
@@ -209,6 +211,8 @@ const (
 	macFrontend = "../../../macos/Sources/Beam"
 )
 
+// This reads the source, as no window can be tried with every command that a later change may add. What
+// the ones of today are given is seen in the windows (linuxapp's tests of links, YouTube and the library).
 func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 	for _, dir := range []string{qmlFrontend, appFrontend, filepath.Join(appFrontend, "Rimokon")} {
 		for _, file := range frontendSources(t, dir, ".qml") {
@@ -228,7 +232,7 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 					}
 				}
 				for _, leak := range []*regexp.Regexp{
-					regexp.MustCompile(`\["cast", (add \? )?"(play|add)"`),
+					regexp.MustCompile(`"cast", (add \? )?"(play|add)"`),
 					regexp.MustCompile(`(castCmd|cast)\(\[[^\]]*"(play|add)"`),
 				} {
 					if leak.MatchString(src) {
@@ -238,19 +242,6 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 			})
 		}
 	}
-	service := frontendSource(t, appFrontend, "Service.qml")
-	// Both play and add use the accepted exact TV and keep the media on
-	// stdin. A queue command can start playback, so it cannot inherit the
-	// TV the app initially opened on.
-	castInput := sourceSection(t, service, "function castInput(args, targets)", "// ---- beam's log")
-	sourceOrder(t, castInput, `if (!canControlTV) return`, `command: beam(["cast"].concat(args, ["--stdin"]))`)
-	sourceHas(t, castInput, `input: targets.join("\n") + "\n"`)
-	sourceHas(t, frontendSource(t, appFrontend, "CastWindow.qml"), `"library", "search", "--json", "--library", source, "--stdin"]`)
-	for _, name := range []string{"Service.qml", "RemoteYouTube.qml"} {
-		sourceHas(t, frontendSource(t, appFrontend, name), "stdinEnabled = false")
-	}
-	// The bar still closes its own process stdin, even after the windows moved.
-	sourceHas(t, frontendSource(t, qmlFrontend, "Service.qml"), "stdinEnabled = false")
 }
 
 func TestMacAppKeepsPastedValuesOffArgv(t *testing.T) {
@@ -294,20 +285,4 @@ func TestMacAppOffersNoJumpInAQueueThatWaits(t *testing.T) {
 			t.Errorf("a jump button stays on while the queue waits: %s", j[0])
 		}
 	}
-}
-
-func TestPluginStdinJobRefusesLineBreaksAndCleansUp(t *testing.T) {
-	service := frontendSource(t, appFrontend, "Service.qml")
-	body := sourceSection(t, service, "function castInput", "function cast(path)")
-	sourceOrder(t, body, `/[\r\n]/.test(t)`, "createObject")
-	job := sourceSection(t, service, "id: stdinJob", "\n  }")
-	if !regexp.MustCompile(`onExited: (function\(code\) \{ .*; )?finish\(\)`).MatchString(job) {
-		t.Error("stdin job does not destroy itself on exit")
-	}
-	sourceHas(t, job, "onRunningChanged: if (!running && !began) finish()")
-	finish := sourceSection(t, job, "function finish()", "stdinEnabled:")
-	sourceOrder(t, finish, "if (done) return", "done = true")
-	sourceOrder(t, finish, "done = true", "root.stdinJobs = Math.max(0, root.stdinJobs - 1)")
-	sourceOrder(t, finish, "root.stdinJobs = Math.max(0, root.stdinJobs - 1)", "destroy()")
-	sourceHas(t, body, "if (job) { stdinJobs++; job.running = true }")
 }

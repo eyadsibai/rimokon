@@ -105,12 +105,12 @@ func TestStopped_AfterPairingTheSecondTV(t *testing.T) {
 }
 
 // Every question comes before the TVs are listed and setup says it's done.
-func TestSetup_TheBarWidgetIsAskedAboutBeforeItsDone(t *testing.T) {
+func TestSetup_TheDesktopIsAskedAboutBeforeItsDone(t *testing.T) {
 	h := newHome(t)
-	h.Stub("omarchy", `[ "$1 $2" = "plugin list" ] && echo "[]"; exit 0`)
-	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked("add Rimokon's widget to the Omarchy bar?", "n")})
+	h.onOmarchy("echo '[]'", "exit 0")
+	r := h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked(deskAsk, "n")})
 	ended(t, r)
-	question, listed, done := strings.Index(r.Out, "add Rimokon's widget"), strings.Index(r.Out, "\n* dlna "), strings.Index(r.Out, "\ndone. ")
+	question, listed, done := strings.Index(r.Out, deskAsk), strings.Index(r.Out, "\n* dlna "), strings.Index(r.Out, "\ndone. ")
 	if question < 0 || listed < question || done < listed {
 		t.Errorf("the terminal shows %q", r.Out)
 	}

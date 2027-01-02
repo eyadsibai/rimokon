@@ -82,7 +82,7 @@ func (b *beam) mqttCommand(ctx context.Context, args []string) int {
 	if mode != "withdraw" {
 		// For as long as this runs: commands and reads go on side by side
 		defer discover.NobodyThere()()
-		for k, v := range map[string]string{"BEAM_TV": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"} {
+		for k, v := range map[string]string{"BEAM_TV": "", "BEAM_SPEAKER": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"} {
 			if err := os.Setenv(k, v); err != nil {
 				return bad(err)
 			}

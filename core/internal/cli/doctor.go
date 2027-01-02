@@ -13,9 +13,6 @@ import (
 // doctor is beam doctor [--json] (internal/doctor). It reads the config itself, so it can say
 // what's wrong with one that stops every other command.
 func (b *beam) doctor(ctx context.Context, args []string) int {
-	if err := config.LegacyPending(); err != nil {
-		return b.failed(err)
-	}
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 		fmt.Fprintln(b.stderr, "usage: rimokon doctor [--json]")
 		return 2
@@ -25,6 +22,7 @@ func (b *beam) doctor(ctx context.Context, args []string) int {
 	d.Command = isCommand
 	d.DevMode = b.devModeStatus
 	d.InStandby = inStandby
+	d.Desk = b.deskChecks
 	r := d.Run(ctx)
 	if len(args) == 1 {
 		fmt.Fprintln(b.stdout, r.JSON())
