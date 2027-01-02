@@ -287,13 +287,16 @@ func fewerAccounts(has, want int) error {
 }
 
 // step presses LEFT or RIGHT, and returns the question as it is then, and whether the ring went there. It's pressed
-// once more if nothing moves: a TV loses a key now and then.
+// once more if nothing moves: a TV loses a key now and then. But the first may only be late. Then the second moves the
+// ring as well, as long after the first as it was pressed after it, and that's waited for.
 func (a *chooser) step(ctx context.Context, q question, key string) (question, bool, error) {
 	way := 1
 	if key == "LEFT" {
 		way = -1
 	}
-	for range 2 {
+	first := time.Now()
+	for again := false; ; again = true {
+		apart := time.Since(first)
 		if err := a.press(ctx, key); err != nil {
 			return q, false, err
 		}
@@ -302,13 +305,27 @@ func (a *chooser) step(ctx context.Context, q question, key string) (question, b
 			return q, false, err
 		}
 		switch went, sure := q.moved(next); {
+		case sure && went == way && again:
+			return next, true, a.rests(ctx, next, apart)
 		case sure && went == way:
 			return next, true, nil
 		case !sure || went != 0: // somebody has the TV's remote in hand, say
 			return q, false, errAccountOdd
+		case again:
+			return q, false, nil
 		}
 	}
-	return q, false, nil
+}
+
+// rests is nil if the question is still the same after this time.
+func (a *chooser) rests(ctx context.Context, q question, wait time.Duration) error {
+	if err := sleepCtx(ctx, wait); err != nil {
+		return err
+	}
+	if still, err := twice(ctx, a, q, readQuestion, question.same); still || err != nil {
+		return err
+	}
+	return errAccountOdd
 }
 
 // toGuest goes down to the button for a guest, over the gear if the ring is on an account. As in step, a key that does

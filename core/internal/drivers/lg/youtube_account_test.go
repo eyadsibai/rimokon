@@ -315,6 +315,29 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 	}
 }
 
+// A key that's only late isn't lost: pressed once more it goes two accounts on, and OK would choose the wrong one.
+func TestAccountOnATVThatIsLate(t *testing.T) {
+	for what, tc := range map[string]struct {
+		question      object
+		account, keys string
+	}{
+		"the second":             {object{"accounts": 3, "slow": 0.6}, "2", "RIGHT RIGHT"},
+		"from the middle":        {object{"accounts": 4, "at": 1, "slow": 0.6}, "3", ""},
+		"the last, from the end": {object{"accounts": 3, "at": 2, "slow": 0.6}, "3", ""},
+	} {
+		t.Run(what, func(t *testing.T) {
+			tv, d := askingTV(t, tc.account, tc.question)
+			err := chooses(t, tv, d, nil)
+			time.Sleep(time.Second) // what was pressed last has come
+			if st := tv.State(); err != errAccountOdd || st.Accounts.Chosen != "" || slices.Contains(st.Keys, "ENTER") {
+				t.Errorf("got %v, chose %q with %q", err, st.Accounts.Chosen, st.Keys)
+			} else if tc.keys != "" {
+				wantKeys(t, tv, tc.keys)
+			}
+		})
+	}
+}
+
 // OK is pressed once. A question that stays is left to the people there, and a TV that goes off after it isn't
 // asked again.
 func TestAccountOneOK(t *testing.T) {
