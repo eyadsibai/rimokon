@@ -178,22 +178,22 @@ func (b *beam) plexRenew(ctx context.Context, a *plex.Account, all []plex.Server
 	if err != nil {
 		return err
 	}
+	var failed error
 	for _, l := range libs {
 		if l.Account() == "" {
 			continue
 		}
 		if i := slices.IndexFunc(all, func(s plex.Server) bool { return s.ID == l.Server }); i >= 0 {
-			if err := l.Adopt(a, all[i]); err != nil {
-				return err
-			}
+			failed = errors.Join(failed, l.Adopt(a, all[i]))
 			continue
 		}
 		if err := l.DropWithAccount(); err != nil {
-			return err
+			failed = errors.Join(failed, err)
+			continue
 		}
 		fmt.Fprintf(b.stdout, "Removed the library %s: this account doesn't reach its server.\n", l.Name)
 	}
-	return nil
+	return failed
 }
 
 // plexStill is an error when the sign-in that a command began with isn't there any more, or is another one: what came with it

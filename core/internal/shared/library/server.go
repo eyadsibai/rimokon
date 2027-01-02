@@ -187,12 +187,16 @@ func (s *Server) get(ctx context.Context, path string, query urlopen.Form) (any,
 		path += "?" + query.Encode()
 	}
 	v, err := ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
-	if err != nil && s.account != "" && !s.asked && ctx.Value(quietly{}) == nil {
-		if err = s.findAgain(ctx, err); err == nil {
-			return ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
-		}
+	if err == nil || s.account == "" || ctx.Value(quietly{}) != nil {
+		return v, err
 	}
-	return v, err
+	if !s.asked {
+		if err = s.findAgain(ctx, err); err != nil {
+			return nil, err
+		}
+		v, err = ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+	}
+	return v, s.saysNo(err)
 }
 
 // object is get for a reply that's an object.
