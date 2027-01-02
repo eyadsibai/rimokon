@@ -109,7 +109,7 @@ func TestExplainRoutesLikeExecution(t *testing.T) {
 		{"TV volume bypasses link", setup("speaker = 'arc'\n"), "tv", "bedroom", "default", "configured", []string{"tv", "vol", "27"}, nil, 0},
 		{"unlinked default", setup(""), "tv", "bedroom", "default", "configured", []string{"vol", "27"}, nil, 0},
 		{"first configured TV", strings.TrimPrefix(setup(""), "default = 'bedroom'\n"), "tv", "bedroom", "first", "configured", []string{"vol", "27"}, nil, 0},
-		{"config host override", setup("") + "[environment]\nLGTV_HOST = " + contract.TOMLString(host) + "\n", "tv", "bedroom", "exact", "LGTV_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"LGTV_HOST=127.250.250.252"}, 0},
+		{"config host override", setup("") + "[environment]\nRIMOKON_LG_HOST = " + contract.TOMLString(host) + "\n", "tv", "bedroom", "exact", "LGTV_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"LGTV_HOST=127.250.250.252"}, 0},
 		{"explicit speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "arc", "vol", "27"}, nil, 0},
 		{"environment speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"vol", "27"}, []string{"BEAM_SPEAKER=arc"}, 0},
 		{"empty flag falls back to speaker environment", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "", "vol", "27"}, []string{"BEAM_SPEAKER=arc"}, 0},

@@ -131,7 +131,7 @@ how long it expects them to take, and how long each took:
   stay refused. It skips if the Web Browser is on screen already, or no MAC is saved.
 
 A cast has 75 s to play, as Beam's own error comes at 60 s: without that error, the
-TV didn't answer in time. The casters run with `CAST_DEBUG=1`. If anything fails
+TV didn't answer in time. The casters run with `RIMOKON_CAST_DEBUG=1`. If anything fails
 or is `WRONG`, and after each of the five starts, the TV's power and app follow, and what
 `daemon.log` and `beam.log` have had since the load, with the TV's answer to Play.
 Keep it all with `2>timing.log`. None of it gives an IPv4 address, a MAC or the

@@ -172,7 +172,7 @@ func TestGenericDeveloperModeReadsLocalTokenOnly(t *testing.T) {
 	cases := []journey{{"devmode_status_is_read_only", func(ctx context.Context, r *runner, diagnostic io.Writer) error {
 		// The explicit test fixture is the LG simulator's read-only
 		// HTTP stand-in. No production run inherits this override.
-		r.env["LGTV_DEVMODE_URL"] = fmt.Sprintf("http://%s:%d", f.tv.Host(), f.tv.ControlPort())
+		r.env["RIMOKON_LG_DEVMODE_URL"] = fmt.Sprintf("http://%s:%d", f.tv.Host(), f.tv.ControlPort())
 		return developerModeJourney(ctx, r, diagnostic)
 	}}}
 	var out, diag bytes.Buffer

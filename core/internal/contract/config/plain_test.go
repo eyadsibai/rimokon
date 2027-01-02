@@ -254,7 +254,7 @@ func TestTOMLEmptyArraysAreNotDefaults(t *testing.T) {
 
 func TestTOMLRejectsReservedEnvironmentKeys(t *testing.T) {
 	h := contract.New(t)
-	for _, key := range []string{"BEAM_TEST_NO_WOL", "RIMOKON_E2E_REAL", "RIMOKON_CONTRACT_STRICT", "RIMOKON_EMU_FIXTURE"} {
+	for _, key := range []string{"BEAM_TEST_NO_WOL", "RIMOKON_TEST_NO_WOL", "RIMOKON_E2E_REAL", "RIMOKON_CONTRACT_STRICT", "RIMOKON_EMU_FIXTURE"} {
 		h.ConfigTOML("[environment]\n" + key + " = '1'\n")
 		got := h.Beam("tvs")
 		if got.Code == 0 || !strings.Contains(got.Err, key) {
@@ -263,10 +263,25 @@ func TestTOMLRejectsReservedEnvironmentKeys(t *testing.T) {
 	}
 }
 
+// One by the name it had is said with its new name, and isn't passed over: the command would go to another TV.
+func TestTOMLRefusesTheOldNamesOfVariables(t *testing.T) {
+	h := contract.New(t)
+	for _, c := range []struct{ old, now string }{{"LGTV_HOST", "RIMOKON_LG_HOST"}, {"BEAM_SPEAKER", "RIMOKON_SPEAKER"}, {"DLNA_PORT", ""}} {
+		h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nMINE = '1'\n" + c.old + " = '127.0.0.8'\n")
+		why := c.old + " is called " + c.now + " now: write that instead"
+		if c.now == "" { // it has a setting of its own, [cast] dlna_port
+			why = "invalid or unknown TOML setting 'environment." + c.old + "'"
+		}
+		h.Beam("tvs").Want(2, "", "beam: "+h.Path("config/beam/config.toml")+":7: "+why+"\n")
+	}
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_LG_HOST = '127.0.0.8'\n")
+	h.Beam("tv", "host").Want(0, "127.0.0.8\n", "")
+}
+
 // Invalid names reserved for device tables must not slip into environment.
 func TestTOMLRejectsInvalidNamedEntries(t *testing.T) {
 	h := contract.New(t)
-	for _, key := range []string{"BEAM_TV_B", "BEAM_TV_", "BEAM_SPEAKER_Den", "BEAM_SONOS_Arc", "BEAM_LIBRARY_"} {
+	for _, key := range []string{"RIMOKON_TV_B", "RIMOKON_TV_", "RIMOKON_SPEAKER_Den", "RIMOKON_SONOS_Arc", "RIMOKON_LIBRARY_"} {
 		h.ConfigTOML("[environment]\n" + key + " = '127.0.0.1'\n")
 		result := h.Beam("tvs")
 		if result.Code != 2 || !strings.Contains(result.Err, key) {

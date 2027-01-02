@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // cecPlan is explain's exit code for a command of an HDMI-CEC TV that would go through: on a Mac none does,
@@ -47,7 +48,7 @@ func TestExplain_NamesTheVariableThatGivesTheAddress(t *testing.T) {
 			} {
 				plain, fromSettings := contract.New(t), contract.New(t)
 				plain.ConfigTOML(settings)
-				fromSettings.ConfigTOML(settings + "[environment]\n" + tc.variable + " = '" + c.value + "'\n")
+				fromSettings.ConfigTOML(settings + "[environment]\n" + naming.NewVariable(tc.variable) + " = '" + c.value + "'\n")
 				for where, h := range map[string]*contract.Home{"environment": plain.With(tc.variable + "=" + c.value), "settings": fromSettings} {
 					plan := readExplain(t, h.Beam("explain", "--json", "vol", "up"), code)
 					want := explainTarget{Role: "tv", Kind: tc.kind, Selection: "default", Name: c.name, SelectedName: c.selected,

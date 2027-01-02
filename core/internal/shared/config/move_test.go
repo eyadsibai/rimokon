@@ -165,11 +165,11 @@ func TestMoveFoldersFollowsLinksWithin(t *testing.T) {
 }
 
 func TestEnvironmentTableTakesTheNewNames(t *testing.T) {
-	d, err := parseTOML("config.toml", "[environment]\nRIMOKON_DEBUG = \"new\"\nBEAM_DEBUG = \"old\"\nBEAM_SONOS_PORT = \"1\"\nRIMOKON_FRESH = \"2\"\nDEBUG = \"mine\"\n")
+	d, err := parseTOML("config.toml", "[environment]\nRIMOKON_DEBUG = \"new\"\nRIMOKON_SONOS_PORT = \"1\"\nRIMOKON_LG_DEBUG = \"2\"\nDEBUG = \"mine\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"BEAM_DEBUG": "new", "BEAM_SONOS_PORT": "1", "BEAM_FRESH": "2", "DEBUG": "mine"} {
+	for key, want := range map[string]string{"BEAM_DEBUG": "new", "BEAM_SONOS_PORT": "1", "LGTV_DEBUG": "2", "DEBUG": "mine"} {
 		if got := d.Value(key); got != want {
 			t.Errorf("%s is %q, want %q", key, got, want)
 		}
@@ -177,7 +177,7 @@ func TestEnvironmentTableTakesTheNewNames(t *testing.T) {
 	if d.Has("RIMOKON_DEBUG") {
 		t.Error("RIMOKON_DEBUG is kept too: it would win in the programs rimokon runs")
 	}
-	for _, key := range []string{"RIMOKON_SCENES", "RIMOKON_TV", "RIMOKON_TEST_X"} { // as BEAM_SCENES and the like are
+	for _, key := range []string{"RIMOKON_SCENES", "RIMOKON_TV", "RIMOKON_TEST_X", "BEAM_SCENES", "BEAM_DEBUG", "BEAM_WHATEVER", "LGTV_DEBUG"} {
 		if _, err := parseTOML("config.toml", "[environment]\n"+key+" = \"x\"\n"); err == nil {
 			t.Errorf("%s was taken", key)
 		}

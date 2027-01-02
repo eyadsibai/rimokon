@@ -34,7 +34,7 @@ func sampleProfiles() (Profile, Profiles) {
 func TestWakeOnlyTheSelectedLG(t *testing.T) {
 	tv, profiles := sampleProfiles()
 	argv := []string{"/staged/beam", "on"}
-	env := map[string]string{"BEAM_NO_DISCOVERY": "1"}
+	env := map[string]string{"RIMOKON_NO_DISCOVERY": "1"}
 	calls := 0
 	command, wakeEnv, err := WakeCommand(argv, env, tv, func(beam string, gotEnv map[string]string) (Profiles, error) {
 		calls++
@@ -44,8 +44,8 @@ func TestWakeOnlyTheSelectedLG(t *testing.T) {
 	})
 	check(t, err)
 	same(t, command, []string{"/staged/beam", "-t", "living", "on"})
-	same(t, wakeEnv, map[string]string{"BEAM_NO_DISCOVERY": "0", "LGTV_HOST": tv.Host})
-	same(t, env, map[string]string{"BEAM_NO_DISCOVERY": "1"})
+	same(t, wakeEnv, map[string]string{"RIMOKON_NO_DISCOVERY": "0", "RIMOKON_LG_HOST": tv.Host})
+	same(t, env, map[string]string{"RIMOKON_NO_DISCOVERY": "1"})
 	same(t, calls, 1)
 }
 
@@ -54,7 +54,7 @@ func TestWakeRefusesOtherCommandsOrTargets(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			tv, profiles := sampleProfiles()
 			argv := []string{"/staged/beam", "on"}
-			env := map[string]string{"BEAM_NO_DISCOVERY": "1"}
+			env := map[string]string{"RIMOKON_NO_DISCOVERY": "1"}
 			switch name {
 			case "command":
 				argv[1] = "discover"
@@ -79,7 +79,7 @@ func TestWakeRefusesOtherCommandsOrTargets(t *testing.T) {
 			case "zero MAC":
 				tv.MAC = "00:00:00:00:00:00"
 			case "unguarded":
-				env["BEAM_NO_DISCOVERY"] = "0"
+				env["RIMOKON_NO_DISCOVERY"] = "0"
 			}
 			command, wakeEnv, err := WakeCommand(argv, env, tv, func(string, map[string]string) (Profiles, error) { return profiles, nil })
 			if err == nil || command != nil || wakeEnv != nil {

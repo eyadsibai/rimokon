@@ -45,7 +45,7 @@ type cecNode struct {
 func adapterName(adapter string) (string, error) {
 	name := filepath.Base(adapter)
 	if adapter != "/dev/"+name || !cecName.MatchString(name) {
-		return "", fmt.Errorf("CECTV_ADAPTER must be an exact /dev/cecN path")
+		return "", fmt.Errorf("RIMOKON_CEC_ADAPTER must be an exact /dev/cecN path")
 	}
 	return name, nil
 }
@@ -379,7 +379,7 @@ func mkdir(t *testing.T, dir string) {
 
 func newVividHome(t *testing.T) *vividHome {
 	t.Helper()
-	adapter := os.Getenv("CECTV_ADAPTER")
+	adapter := os.Getenv("RIMOKON_CEC_ADAPTER")
 	enabled, err := vividOptIn(os.Getenv("RIMOKON_CEC_VIVID"), adapter, os.Getenv("CI"), os.Getenv("GITHUB_ACTIONS"), os.Getenv("RUNNER_ENVIRONMENT"))
 	if err != nil {
 		t.Fatal(err)
@@ -440,7 +440,7 @@ func newVividHome(t *testing.T) *vividHome {
 	h := &vividHome{t: t, adapter: adapter, dir: dir, beam: beam, nodes: nodes,
 		env: []string{"HOME=" + dir, "PATH=" + filepath.Join(dir, "bin"), "XDG_CONFIG_HOME=" + filepath.Join(dir, "config"),
 			"XDG_STATE_HOME=" + filepath.Join(dir, "state"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "XDG_RUNTIME_DIR=" + filepath.Join(dir, "run"),
-			"XDG_DATA_HOME=" + filepath.Join(dir, "share"), "TMPDIR=" + filepath.Join(dir, "tmp"), "CECTV_ADAPTER=" + adapter, "BEAM_NO_DISCOVERY=1",
+			"XDG_DATA_HOME=" + filepath.Join(dir, "share"), "TMPDIR=" + filepath.Join(dir, "tmp"), "RIMOKON_CEC_ADAPTER=" + adapter, "RIMOKON_NO_DISCOVERY=1",
 			"LANG=C", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(dir, "run/bus"), "DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(dir, "run/bus"),
 			"http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9", "HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9"}}
 	caps := map[string]string{}

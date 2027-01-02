@@ -28,8 +28,8 @@ func keyAnswers(pairs int) func(context.Context, *runner, io.Writer) error {
 		if r.intent.run == nil {
 			return skipped{"set RIMOKON_E2E_RUN=key_answers to authorize the check of how soon the TV answers before a key (half a minute)"}
 		}
-		r.env["LGTV_DEBUG"] = "1"
-		defer delete(r.env, "LGTV_DEBUG")
+		r.env["RIMOKON_LG_DEBUG"] = "1"
+		defer delete(r.env, "RIMOKON_LG_DEBUG")
 		p, err := r.start(ctx, []string{"tv", "pipe"}, nil, childIO{keepInput: true})
 		if err != nil {
 			return err

@@ -112,10 +112,6 @@ func environmentKey(key string) bool {
 	return !slices.Contains([]string{"BEAM_BIN", "BEAM_CEC_VIVID", "BEAM_SCENES", "BEAM_SCENE_TV", "BEAM_SCENE_WORDS", "BEAM_IN_SLEEP_TIMER", "BEAM_STARTED"}, key)
 }
 
-// IsUsersVariable says whether an environment variable is one that people set, not one of a
-// process's own or the tests'.
-func IsUsersVariable(name string) bool { return environmentKey(name) }
-
 func environmentAlias(key string) bool {
 	if _, ok := specFor(key); ok {
 		return true
@@ -367,13 +363,14 @@ func parseTOML(path, text string) (*Dict, error) {
 			}
 			for _, name := range orderedKeys(m, order, key) {
 				v, ok := m[name].(string)
-				as := naming.Variable(name) // RIMOKON_X is BEAM_X here too, and wins over it
+				as := naming.Variable(name)
 				if !ok || !environmentKey(as) || environmentAlias(as) {
 					return bad(key, name)
 				}
-				if _, newer := m[naming.NewVariable(name)]; !newer {
-					out.Set(as, v)
+				if now := naming.NewVariable(name); now != "" {
+					return nil, NotPlain{Path: path, Line: lines[key+"\x00"+name], Why: name + " is called " + now + " now: write that instead"}
 				}
+				out.Set(as, v)
 			}
 			continue
 		}

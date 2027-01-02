@@ -171,7 +171,7 @@ enum BeamLog {
     private static let lock = NSLock()
 
     static var maxBytes: Int {
-        guard let max = Int(ProcessInfo.processInfo.environment["BEAM_LOG_MAX"] ?? ""), max > 0 else { return maxSize }
+        guard let max = Int(ProcessInfo.processInfo.environment["RIMOKON_LOG_MAX"] ?? ""), max > 0 else { return maxSize }
         return max
     }
 

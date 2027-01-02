@@ -167,7 +167,7 @@ esac
 			if err != nil {
 				t.Fatal(err)
 			}
-			if (string(env) == "CECTV_ADAPTER=/dev/cec1\n") != tc.success {
+			if (string(env) == "RIMOKON_CEC_ADAPTER=/dev/cec1\n") != tc.success {
 				t.Errorf("bus enabled = %q, want success %v", env, tc.success)
 			}
 		})

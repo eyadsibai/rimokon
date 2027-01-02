@@ -29,7 +29,7 @@ func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { sim.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", sim.Port()))
-	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nBEAM_SONOS = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_SONOS = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	scene(t, h, "movie", "vol 20\n")
 
 	for _, tc := range []struct {

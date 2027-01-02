@@ -290,10 +290,10 @@ func TestPortedSettingsEditor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := read(t, ConfigFile()); got != "# mine\n# BEAM_SONOS=1.2.3.4\ndefault = 'lg'\n[environment]\nBEAM_SONOS = '10.0.0.9'\nBEAM_TV_HOST = '10.0.0.2'\n" {
+	if got := read(t, ConfigFile()); got != "# mine\n# BEAM_SONOS=1.2.3.4\ndefault = 'lg'\n[environment]\nRIMOKON_SONOS = '10.0.0.9'\nRIMOKON_TV_HOST = '10.0.0.2'\n" {
 		t.Errorf("save = %q", got)
 	}
-	if err := changeSettings(func(c *change) error { return c.remove("BEAM_TV_HOST", "") }); err != nil || strings.Contains(read(t, ConfigFile()), "BEAM_TV_HOST") {
+	if err := changeSettings(func(c *change) error { return c.remove("BEAM_TV_HOST", "") }); err != nil || strings.Contains(read(t, ConfigFile()), "TV_HOST") {
 		t.Errorf("remove host: %v, %q", err, read(t, ConfigFile()))
 	}
 	if err := saveSetting("BEAM_VIDEO_DIRS", "$HOME/odd dir"); err != nil {

@@ -406,9 +406,9 @@ final class Store: ObservableObject {
     private var appsChecked = false
     private var loadingApps = false
     private var appsMadeReachable = false   // the TV answered when the list was made
-    private var forcePending = false        // asked for while one ran (BEAM_APPS may have changed)
+    private var forcePending = false        // asked for while one ran (RIMOKON_APPS may have changed)
 
-    /// Your favourites (BEAM_APPS) the TV can open. Asked again when the TV changes, and while
+    /// Your favourites (RIMOKON_APPS) the TV can open. Asked again when the TV changes, and while
     /// a window or the panel is open, when the TV answers after a list made without it or at
     /// most once a minute (rimokon keeps the TV's own list for 10 minutes). force: now, e.g.
     /// when the remote opens.

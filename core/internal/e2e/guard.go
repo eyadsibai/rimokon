@@ -49,7 +49,7 @@ var colonMAC = regexp.MustCompile(`(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$`)
 // It is a direct, explicit wake of the selected saved LG's MAC alone. The
 // reader must run the staged beam's config-only commands from scratch.
 func WakeCommand(argv []string, env map[string]string, info Profile, read ReadProfiles) ([]string, map[string]string, error) {
-	if len(argv) < 2 || !(slices.Equal(argv[1:], []string{"on"}) || slices.Equal(argv[1:], []string{"tv", "on"})) || env["BEAM_NO_DISCOVERY"] != "1" {
+	if len(argv) < 2 || !(slices.Equal(argv[1:], []string{"on"}) || slices.Equal(argv[1:], []string{"tv", "on"})) || env["RIMOKON_NO_DISCOVERY"] != "1" {
 		return nil, nil, errors.New("only an explicit LG wake can enable the WOL broadcast")
 	}
 	ip, err := netip.ParseAddr(info.Host)
@@ -70,8 +70,8 @@ func WakeCommand(argv []string, env map[string]string, info Profile, read ReadPr
 		return nil, nil, errors.New("real LG wake requires only the selected LG's unchanged address and MAC, no speaker")
 	}
 	childEnv := maps.Clone(env)
-	childEnv["LGTV_HOST"] = info.Host
-	childEnv["BEAM_NO_DISCOVERY"] = "0"
+	childEnv["RIMOKON_LG_HOST"] = info.Host
+	childEnv["RIMOKON_NO_DISCOVERY"] = "0"
 	return append([]string{argv[0], "-t", info.Name}, argv[1:]...), childEnv, nil
 }
 

@@ -1,10 +1,9 @@
-// Package naming is the bridge from Beam's name to its new one, Rimokon: the one place that
-// says what the command, the folders and the variables are called, and which of the old names
-// still work. (docs/design/rename-rimokon.md: for two releases and 60 days at least. What TVs
-// have paired with stays "Beam", and isn't here.)
+// Package naming is the one place that says what the command, the folders and the variables are called, and
+// what they were called before: the program was Beam until v0.13.0. (What TVs have paired with stays "Beam", and isn't here.)
 package naming
 
 import (
+	"cmp"
 	"errors"
 	"io"
 	"os"
@@ -20,11 +19,27 @@ const (
 	Old = "beam"
 )
 
-// The variables' prefixes. The code reads BEAM_X alone: Start makes it of a RIMOKON_X.
+// The variables' prefixes. Until the last of the renaming the code reads BEAM_X, which Start makes of RIMOKON_X; a
+// variable of the brands by its old name.
 const (
 	newPrefix = "RIMOKON_"
 	oldPrefix = "BEAM_"
 )
+
+// had are the variables that were BEAM_X until v0.13.0 and that people could set, by X. One that ends with _ is how
+// the names of a kind begin. (Other programs have a BEAM_X too, Apache Beam for one: that's no old name.)
+var had = []string{"APPS", "APP_DIR", "DEBUG", "LIBRARY_", "LOG_DEBUG", "LOG_MAX", "NO_DISCOVERY", "NO_PAIRING", "PRESS",
+	"REMOTE_KEY_EVENTS", "SHOW_", "SONOS", "SONOS_", "SPEAKER", "SPEAKER_", "TEST_", "TV", "TV_", "VIDEO_DIRS", "WEB_PORT"}
+
+// brands are the variables that had no BEAM_ either, by X of their new names.
+var brands = map[string]string{
+	"CAST_HOST": "CAST_HOST", "CAST_HWENC": "CAST_HWENC", "CAST_DEBUG": "CAST_DEBUG", "CAST_PROXY_DNS": "CAST_PROXY_DNS", "DLNA_PORT": "DLNA_PORT",
+	"SCREEN_LAYOUT": "TV_SCREEN_LAYOUT", "SCREEN_MODE": "TV_SCREEN_MODE", "SCREEN_SCALE": "TV_SCREEN_SCALE",
+	"SCREEN_POS": "TV_SCREEN_POS", "SCREEN_AUDIO": "TV_SCREEN_AUDIO",
+	"LG_HOST": "LGTV_HOST", "LG_DEBUG": "LGTV_DEBUG", "LG_DEVMODE_TOKEN": "LGTV_DEVMODE_TOKEN", "LG_DEVMODE_URL": "LGTV_DEVMODE_URL",
+	"LG_YT_DIAL": "LGTV_YT_DIAL", "LG_YT_START": "LGTV_YT_START", "LG_YT_SETTLE": "LGTV_YT_SETTLE",
+	"SAMSUNG_HOST": "SAMSUNGTV_HOST", "ANDROIDTV_HOST": "ANDROIDTV_HOST", "ROKU_HOST": "ROKUTV_HOST", "CEC_ADAPTER": "CECTV_ADAPTER",
+}
 
 // started is set for whatever this program runs: one that has it was started by another, not by a person
 // or their scripts.
@@ -89,16 +104,17 @@ func There(path string) bool {
 	return err == nil || !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR)
 }
 
-// Variable is the name the code reads a variable by: BEAM_X for RIMOKON_X, else its own.
+// Variable is the name the code reads a variable by: the old one for RIMOKON_X, else its own.
 func Variable(name string) string {
-	if rest, ok := strings.CutPrefix(name, newPrefix); ok && rest != "" {
-		return oldPrefix + rest
+	rest, ok := strings.CutPrefix(name, newPrefix)
+	if !ok || rest == "" {
+		return name
 	}
-	return name
+	return cmp.Or(brands[rest], oldPrefix+rest)
 }
 
-// used are the variables that the person, or their script, still sets by the old name: BEAM_X, with no
-// RIMOKON_X beside it.
+// used are the variables that the person, or their script, still sets by the old name, with none by the new one
+// beside it.
 var used []string
 
 // command is the name the whole command was run as.
@@ -123,9 +139,9 @@ func Start(name string) {
 	}
 }
 
-// settle makes RIMOKON_X the value of BEAM_X, whatever that had: set to nothing counts, as it
-// does for BEAM_X. RIMOKON_X then goes. Were it kept, it would win again in the programs this
-// one runs, over the BEAM_TV that they're told. It returns the old names set without a new one.
+// settle makes RIMOKON_X the value of the name that the code reads, whatever that had: set to nothing counts.
+// RIMOKON_X then goes. Were it kept, it would win again in the programs this one runs, over the TV that they're
+// told. It returns the old names that are set without the new one.
 func settle() (old []string) {
 	replaced := map[string]bool{}
 	all := os.Environ()
@@ -138,7 +154,7 @@ func settle() (old []string) {
 		}
 	}
 	for _, kv := range all {
-		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, oldPrefix) && !replaced[name] {
+		if name, _, _ := strings.Cut(kv, "="); IsOld(name) && !replaced[name] {
 			old = append(old, name)
 		}
 	}
@@ -146,10 +162,26 @@ func settle() (old []string) {
 	return old
 }
 
-// NewVariable is what an old variable is called now; "" for one that isn't old.
+// IsOld says whether a variable is one that people could set for Rimokon until v0.13.0, by the name it had.
+func IsOld(name string) bool {
+	rest, ok := strings.CutPrefix(name, oldPrefix)
+	if !ok {
+		return NewVariable(name) != ""
+	}
+	return slices.ContainsFunc(had, func(x string) bool {
+		return rest == x || strings.HasSuffix(x, "_") && strings.HasPrefix(rest, x) && rest != x
+	})
+}
+
+// NewVariable is what a variable is called now that had this name; "" for a name that Rimokon's never had.
 func NewVariable(old string) string {
-	if rest, ok := strings.CutPrefix(old, oldPrefix); ok {
+	if rest, ok := strings.CutPrefix(old, oldPrefix); ok && rest != "" {
 		return newPrefix + rest
+	}
+	for now, name := range brands {
+		if name == old {
+			return newPrefix + now
+		}
 	}
 	return ""
 }

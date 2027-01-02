@@ -231,30 +231,24 @@ func TestANewFolderWithAFile(t *testing.T) {
 	}
 }
 
-// What `explain` and `cast --plan` say is the same by either name of the folders and the variables; and they
-// only look.
+// What `explain` and `cast --plan` say is the same by either name of the folders; and they only look.
 func TestPlansByEitherName(t *testing.T) {
-	h := upgraded(t)
+	h := upgraded(t).Person()
 	file(t, h, "film.mp4", "not a film")
-	for _, args := range [][]string{{"explain", "--json", "vol", "5"}, {"living", "explain", "off"}, {"explain", "cast", "x"},
-		{"cast", "--plan", h.Path("film.mp4")}, {"explain", "--help"}} {
-		was := h.With("BEAM_TV=bed").Run("rimokon", args...)
-		now := h.With("RIMOKON_TV=bed").Run("rimokon", args...)
-		if was.Code != now.Code || was.Out != now.Out || was.Err != now.Err {
-			t.Errorf("%q: with BEAM_TV %+v, with RIMOKON_TV %+v", args, was, now)
-		}
-		if args[1] == "--json" {
-			mustSay(t, now.Out, `"bed"`)
-		}
+	var was []*contract.Result
+	plans := [][]string{{"explain", "--json", "vol", "5"}, {"living", "explain", "off"}, {"explain", "cast", "x"},
+		{"cast", "--plan", h.Path("film.mp4")}, {"explain", "--help"}}
+	for _, args := range plans {
+		was = append(was, h.Run("rimokon", args...))
 		wantThere(t, h, false, "config/rimokon", "state/rimokon", "cache/rimokon")
 	}
-	args := []string{"explain", "--json", "vol", "5"}
-	was := h.Run("rimokon", args...)
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {
 		t.Fatalf("settings move: %+v", r)
 	}
-	if now := h.Run("rimokon", args...); now.Out != was.Out || now.Code != was.Code {
-		t.Errorf("once the folders have moved: %+v, before %+v", now, was)
+	for i, args := range plans {
+		if now := h.Run("rimokon", args...); now.Out != was[i].Out || now.Code != was[i].Code {
+			t.Errorf("%q once the folders have moved: %+v, before %+v", args, now, was[i])
+		}
 	}
 }
 
@@ -507,7 +501,7 @@ func TestSettingsMoveUsage(t *testing.T) {
 // ---------- the variables ----------
 
 func TestVariables(t *testing.T) {
-	h := upgraded(t)
+	h := upgraded(t).Person()
 	file(t, h, "config/beam/scenes/hosts", "tv host\n-t living tv host\n")
 	const living, bed = "127.0.0.2\n", "127.0.0.3\n"
 	for _, c := range []struct {
@@ -516,21 +510,44 @@ func TestVariables(t *testing.T) {
 		args []string
 		want string
 	}{
-		{"the old one", []string{"BEAM_TV=bed"}, []string{"tv", "host"}, bed},
-		{"the new one", []string{"RIMOKON_TV=bed"}, []string{"tv", "host"}, bed},
-		{"both: the new one", []string{"BEAM_TV=living", "RIMOKON_TV=bed"}, []string{"tv", "host"}, bed},
-		{"an empty new one is set", []string{"BEAM_TV=bed", "RIMOKON_TV="}, []string{"tv", "host"}, living},
-		{"-t over the new one", []string{"RIMOKON_TV=bed"}, []string{"-t", "living", "tv", "host"}, living},
+		{"it", []string{"RIMOKON_TV=bed"}, []string{"tv", "host"}, bed},
+		{"with the name it had beside it", []string{"BEAM_TV=living", "RIMOKON_TV=bed"}, []string{"tv", "host"}, bed},
+		{"set to nothing, with the other", []string{"BEAM_TV=bed", "RIMOKON_TV="}, []string{"tv", "host"}, living},
+		{"-t over it", []string{"RIMOKON_TV=bed"}, []string{"-t", "living", "tv", "host"}, living},
 		// What Beam tells the programs it runs isn't undone by the one it was given itself
 		{"a scene's lines", []string{"RIMOKON_TV=bed"}, []string{"hosts"}, bed + living},
 		{"a scene for another TV", []string{"RIMOKON_TV=bed"}, []string{"-t", "living", "hosts"}, living + living},
 	} {
-		r := h.With(c.env...).Beam(c.args...)
+		r := h.With(c.env...).Run("rimokon", c.args...)
 		hosts := regexp.MustCompile("(?m)^> .*\n").ReplaceAllString(r.Out, "") // (a scene says each line)
 		if r.Code != 0 || hosts != c.want || r.Err != "" {
 			t.Errorf("%s: %+v, want %q", c.name, r, c.want)
 		}
 	}
+}
+
+// A variable by the name it had stops every command: with BEAM_TV=bed passed over, the command would go to another TV.
+func TestOldVariables(t *testing.T) {
+	h := upgraded(t).Person()
+	const one = "rimokon: the variable BEAM_TV is called RIMOKON_TV now; set that one instead\n"
+	old := h.With("BEAM_TV=bed")
+	for _, args := range [][]string{{"tv", "host"}, {"off"}, {"status", "--json"}, {"tvs"}, {"use", "bed"}, {"setup"}, {"scenes"}, {"cast", "stop"}, {"logs"},
+		{"nonsense"}, {"--complete", "tvs"}} {
+		old.Run("rimokon", args...).Want(2, "", one)
+	}
+	for _, args := range [][]string{{"--help"}, {"help", "vol"}, {"vol", "--help"}, {"--version"}} {
+		if r := old.Run("rimokon", args...); r.Code != 0 || r.Err != "" {
+			t.Errorf("%q: %+v", args, r)
+		}
+	}
+	h.With("LGTV_HOST=127.0.0.3", "BEAM_NO_PAIRING=1").Run("rimokon", "off").Want(2, "",
+		"rimokon: the variables BEAM_NO_PAIRING, LGTV_HOST are called RIMOKON_NO_PAIRING, RIMOKON_LG_HOST now; set those instead\n")
+	// One of another program's, and one of a unit's that v0.13.0 made
+	h.With("BEAM_RUNNER=direct").Run("rimokon", "tv", "host").Want(0, "127.0.0.2\n", "")
+	if r := old.Run("rimokon", "--sleep-timer", "fire", "living", "none"); strings.Contains(r.Err, "BEAM_TV") {
+		t.Errorf("a timer: %+v", r)
+	}
+	wantThere(t, h, false, "config/rimokon", "state/rimokon", "cache/rimokon")
 }
 
 // ---------- doctor ----------
@@ -544,9 +561,9 @@ func TestDoctorNamesWhatIsOld(t *testing.T) {
 		}
 	}
 	unit("beam")
-	r := h.With("BEAM_TV=living", "BEAM_TEST_NO_WOL=1").Run("rimokon", "doctor")
+	r := h.With("BEAM_TV=living", "LGTV_HOST=127.0.0.2").Run("rimokon", "doctor")
 	mustSay(t, r.Out, h.Path("config/beam"), h.Path("state/beam"), h.Path("cache/beam"), "rimokon settings move",
-		"BEAM_TV", "RIMOKON_TV", "BEAM_TEST_NO_WOL")
+		"the variables BEAM_TV, LGTV_HOST are called RIMOKON_TV, RIMOKON_LG_HOST now", "set those instead")
 	if goruntime.GOOS == "linux" {
 		mustSay(t, r.Out, "devmode.service runs beam")
 	}

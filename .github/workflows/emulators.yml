@@ -220,7 +220,7 @@ jobs:
             echo "vivid HDMI-CEC bus did not become ready"
             exit 1
           fi
-          echo "CECTV_ADAPTER=$player" >> "$GITHUB_ENV"
+          echo "RIMOKON_CEC_ADAPTER=$player" >> "$GITHUB_ENV"
 
       - uses: actions/setup-go@v5
         if: steps.vivid.outputs.loaded == '1'

@@ -148,7 +148,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			return r, err
 		}
 	}
-	r.env["DLNA_PORT"] = "8765"
+	r.env["RIMOKON_DLNA_PORT"] = "8765"
 	noProxy := "127.0.0.1,localhost," + intent.host
 	if r.selection.Speaker != nil {
 		speaker := r.selection.Speaker
@@ -282,7 +282,7 @@ func scratchEnv(root, path string) (map[string]string, error) {
 		"TMPDIR":                   filepath.Join(root, "tmp"),
 		"DBUS_SESSION_BUS_ADDRESS": "unix:path=" + filepath.Join(root, "run", "bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS":  "unix:path=" + filepath.Join(root, "run", "bus"),
-		"BEAM_NO_DISCOVERY":        "1", "HTTP_PROXY": deadProxy, "HTTPS_PROXY": deadProxy,
+		"RIMOKON_NO_DISCOVERY":     "1", "HTTP_PROXY": deadProxy, "HTTPS_PROXY": deadProxy,
 		"http_proxy": deadProxy, "https_proxy": deadProxy, "NO_PROXY": "", "no_proxy": "",
 	}
 	for _, key := range []string{"XDG_RUNTIME_DIR", "TMPDIR", "XDG_PICTURES_DIR"} {
@@ -295,11 +295,11 @@ func scratchEnv(root, path string) (map[string]string, error) {
 
 func (r *runner) readProfiles(ctx context.Context, beam string, env map[string]string) (acceptance.Profiles, error) {
 	safe := maps.Clone(env)
-	safe["BEAM_NO_DISCOVERY"] = "1"
+	safe["RIMOKON_NO_DISCOVERY"] = "1"
 	safe["NO_PROXY"], safe["no_proxy"] = "", ""
 	safe["HTTP_PROXY"], safe["HTTPS_PROXY"], safe["http_proxy"], safe["https_proxy"] = deadProxy, deadProxy, deadProxy, deadProxy
-	delete(safe, "BEAM_TV")
-	delete(safe, "LGTV_HOST")
+	delete(safe, "RIMOKON_TV")
+	delete(safe, "RIMOKON_LG_HOST")
 	profiles := acceptance.Profiles{}
 	for _, entry := range []struct {
 		command string
@@ -360,7 +360,7 @@ func (r *runner) verifySelection(ctx context.Context, env map[string]string) err
 	if _, err := r.privateProfilePath(false); err != nil {
 		return err
 	}
-	if env["BEAM_NO_DISCOVERY"] != "1" {
+	if env["RIMOKON_NO_DISCOVERY"] != "1" {
 		return errors.New("the real LG runner must keep discovery disabled")
 	}
 	profiles, err := r.readProfiles(ctx, r.beam, env)
@@ -474,8 +474,8 @@ func (r *runner) start(ctx context.Context, args []string, overrides map[string]
 	}
 	env := maps.Clone(r.env)
 	for name, value := range overrides {
-		if !(name == "BEAM_TV" && value == r.selection.TV.Name) &&
-			!(name == "BEAM_SPEAKER" && r.selection.Speaker != nil && value == r.selection.Speaker.Name && r.speakerLink == value) {
+		if !(name == "RIMOKON_TV" && value == r.selection.TV.Name) &&
+			!(name == "RIMOKON_SPEAKER" && r.selection.Speaker != nil && value == r.selection.Speaker.Name && r.speakerLink == value) {
 			return nil, errors.New("unsafe directed journey environment override")
 		}
 		env[name] = value

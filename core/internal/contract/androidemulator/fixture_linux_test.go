@@ -445,7 +445,7 @@ func newEmulator(t *testing.T) *emulator {
 	_, err = io.Copy(dst, src)
 	must(t, err)
 	must(t, dst.Close())
-	e.beamEnv = []string{"HOME=" + e.home, "PATH=" + bin, "BEAM_NO_DISCOVERY=1", "LANG=C.UTF-8",
+	e.beamEnv = []string{"HOME=" + e.home, "PATH=" + bin, "RIMOKON_NO_DISCOVERY=1", "LANG=C.UTF-8",
 		"XDG_CONFIG_HOME=" + filepath.Join(e.home, "config"), "XDG_STATE_HOME=" + filepath.Join(e.home, "state"),
 		"XDG_CACHE_HOME=" + filepath.Join(e.home, "cache"), "XDG_DATA_HOME=" + filepath.Join(e.home, "data"),
 		"XDG_RUNTIME_DIR=" + filepath.Join(e.home, "run"),

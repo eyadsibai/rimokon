@@ -186,14 +186,14 @@ func castTiming(actions func(context.Context, *timing) error) func(context.Conte
 }
 
 // timed is a journey that runs only when RIMOKON_E2E_RUN names it. Its casters log what the TV says as
-// a cast starts (CAST_DEBUG).
+// a cast starts (RIMOKON_CAST_DEBUG).
 func timed(run func(context.Context, *runner, io.Writer) error) func(context.Context, *runner, io.Writer) error {
 	return func(ctx context.Context, r *runner, diagnostic io.Writer) error {
 		if r.intent.run == nil {
 			return skipped{"set RIMOKON_E2E_RUN=timing to authorize the checks of cast status against the TV's own clock (about 12 minutes)"}
 		}
-		r.env["CAST_DEBUG"] = "1"
-		defer delete(r.env, "CAST_DEBUG")
+		r.env["RIMOKON_CAST_DEBUG"] = "1"
+		defer delete(r.env, "RIMOKON_CAST_DEBUG")
 		return run(ctx, r, diagnostic)
 	}
 }

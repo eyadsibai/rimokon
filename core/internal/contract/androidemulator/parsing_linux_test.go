@@ -216,7 +216,7 @@ func TestKeptEmulatorConfigRejectsOtherTargets(t *testing.T) {
 	}
 	for _, bad := range []string{
 		good + "[tv.other]\nkind = 'lg'\nhost = '192.0.2.20'\n",
-		good + "[environment]\nANDROIDTV_HOST = '192.0.2.20'\n",
+		good + "[environment]\nRIMOKON_ANDROIDTV_HOST = '192.0.2.20'\n",
 		"default = 'emulator'\n" + good,
 		good + "[tv.emulator]\nkind = 'androidtv'\nhost = '127.0.0.1'\n",
 		good + "api_port = 7001\n",

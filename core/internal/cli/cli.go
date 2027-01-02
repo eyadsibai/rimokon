@@ -71,7 +71,7 @@ type beam struct {
 	logErr   string         // the error for the log's line, when stderr's names what mustn't be logged
 	endBy    syscall.Signal // the signal Main ends this process by, when one stopped the command
 	logAs    string         // the component of the log's line ("": beam-core; "-": no line)
-	left     *config.Left   // an older version's settings, with none that this one reads (run): nothing is logged then
+	left     *config.Left   // what stops every command since an older version (run): nothing is logged then
 	undo     *undoable      // beam setup's, while a TV is half set up
 	byItself bool           // nobody typed it, so the TV doesn't ask whether to pair (nobodyTyped)
 	times    int            // how often a volume key was pressed, for beam web's vol up or down (0: once)
@@ -209,7 +209,10 @@ func (b *beam) run(ctx context.Context, args []string) int {
 	if !ok {
 		return 2
 	}
-	if b.left = config.LeftBehind(); b.left != nil && !worksWithout(words) {
+	if b.left = config.LeftBehind(); b.left == nil && (len(words) == 0 || words[0] != sleeptimer.Hidden) { // (v0.13.0's units have the old names)
+		b.left = config.OldVariables()
+	}
+	if b.left != nil && !worksWithout(words, b.left.Setup) {
 		b.die(b.left.What + "; " + b.left.Do)
 		return 2
 	}
@@ -223,13 +226,13 @@ func (b *beam) run(ctx context.Context, args []string) int {
 	return b.carryOut(ctx, r)
 }
 
-// worksWithout says whether the words are a command that an older version's settings (config.LeftBehind)
-// don't stop: help, the version, the check of everything, and the ways on.
-func worksWithout(words []string) bool {
+// worksWithout says whether the words are a command that what's left of an older version (config.Left) doesn't stop:
+// help, the version, the check of everything, the move of the folders, and setup when that's the way on.
+func worksWithout(words []string, setup bool) bool {
 	if len(words) == 0 || helpFlag(words) != "" {
 		return true
 	}
-	return slices.Contains([]string{"", "help", "version", "--version", "doctor", "setup"}, words[0]) ||
+	return slices.Contains([]string{"", "help", "version", "--version", "doctor"}, words[0]) || setup && words[0] == "setup" ||
 		words[0] == "settings" && len(words) > 1 && words[1] == "move"
 }
 

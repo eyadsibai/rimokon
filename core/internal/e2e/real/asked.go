@@ -52,14 +52,14 @@ func expected(journeys []journey) string {
 }
 
 // asked is a journey that runs only when RIMOKON_E2E_RUN names it. Its casts are logged with what the
-// TV answers to Play (CAST_DEBUG).
+// TV answers to Play (RIMOKON_CAST_DEBUG).
 func asked(run func(context.Context, *runner, io.Writer) error) func(context.Context, *runner, io.Writer) error {
 	return func(ctx context.Context, r *runner, diagnostic io.Writer) error {
 		if r.intent.run == nil {
 			return skipped{"it runs only when RIMOKON_E2E_RUN names it"}
 		}
-		r.env["CAST_DEBUG"] = "1"
-		defer delete(r.env, "CAST_DEBUG")
+		r.env["RIMOKON_CAST_DEBUG"] = "1"
+		defer delete(r.env, "RIMOKON_CAST_DEBUG")
 		return run(ctx, r, diagnostic)
 	}
 }

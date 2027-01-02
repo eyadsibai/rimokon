@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"slices"
@@ -8,6 +9,8 @@ import (
 
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // Only owned expressions are spliced. Table headers and original byte ranges
@@ -339,7 +342,7 @@ func editTOMLSetting(text, key, value string, remove bool) (string, error) {
 	if !environmentKey(key) || environmentAlias(key) {
 		return "", fmt.Errorf("invalid setting name %s", key)
 	}
-	next, err := editTOMLKey(text, []string{"environment", key}, value, remove)
+	next, err := editTOMLKey(text, []string{"environment", cmp.Or(naming.NewVariable(key), key)}, value, remove)
 	if err != nil || !remove {
 		return next, err
 	}

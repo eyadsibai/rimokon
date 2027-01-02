@@ -21,7 +21,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/version"
@@ -169,7 +168,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkScreen(ctx, r, h, answered)
 	}
 	checkLog(r, logPath)
-	checkNames(r, naming.OldVariables())
+	checkNames(r)
 	return r
 }
 

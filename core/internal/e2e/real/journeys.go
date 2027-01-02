@@ -468,7 +468,7 @@ func deviceFirst(ctx context.Context, r *runner, _ io.Writer) error {
 	}{
 		{[]string{"-t", prefix, "vol", strconv.Itoa(base + 1)}, nil, base + 1},
 		{[]string{"-t", name, "vol", strconv.Itoa(base - 1)}, nil, base - 1},
-		{[]string{"vol", strconv.Itoa(base + 2)}, map[string]string{"BEAM_TV": name}, base + 2},
+		{[]string{"vol", strconv.Itoa(base + 2)}, map[string]string{"RIMOKON_TV": name}, base + 2},
 	} {
 		result, err = r.beamResult(ctx, 90*time.Second, step.env, step.args...)
 		if err != nil {

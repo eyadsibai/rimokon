@@ -98,7 +98,7 @@ let logHome = NSTemporaryDirectory() + "beamlog-\(UUID().uuidString)"
 let logPath = logHome + "/rimokon/beam.log"
 try FileManager.default.createDirectory(atPath: logHome, withIntermediateDirectories: true,
                                       attributes: [.posixPermissions: 0o700])
-guard setenv("XDG_STATE_HOME", logHome, 1) == 0, unsetenv("BEAM_LOG_MAX") == 0 else {
+guard setenv("XDG_STATE_HOME", logHome, 1) == 0, unsetenv("RIMOKON_LOG_MAX") == 0 else {
     report("FAIL could not set up the scratch log environment")
     exit(1)
 }
@@ -289,7 +289,7 @@ check(logMode(logPath) == 0o600, "the new log is 0600")
 // Zero, negative or invalid overrides leave the normal limit in force.
 for limit in ["0", "-1", "invalid"] {
     progress.begin("BeamLog limit \(limit)")
-    setenv("BEAM_LOG_MAX", limit, 1)
+    setenv("RIMOKON_LOG_MAX", limit, 1)
     check(BeamLog.maxBytes == BeamLog.maxSize, "log limit \(limit) uses the default")
     let before = try String(contentsOfFile: logPath, encoding: .utf8)
     BeamLog.write("mac", "INFO", "limit \(limit)")
@@ -297,7 +297,7 @@ for limit in ["0", "-1", "invalid"] {
     check(after.hasPrefix(before) && after.hasSuffix("] limit \(limit)\n"), "log limit \(limit) keeps the existing records")
 }
 check(!FileManager.default.fileExists(atPath: logPath + ".1"), "nonpositive limits do not rotate the log")
-unsetenv("BEAM_LOG_MAX")
+unsetenv("RIMOKON_LOG_MAX")
 
 // Existing logs may have been created with looser permissions.
 progress.begin("BeamLog permission repair")
@@ -324,7 +324,7 @@ let afterWriteOnlyAppend = try String(contentsOfFile: logPath, encoding: .utf8)
 check(logMode(logPath) == 0o600 && afterWriteOnlyAppend.hasPrefix(afterAppend) && afterWriteOnlyAppend.hasSuffix("] write-only append\n"),
       "appending also repairs a write-only log")
 try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: logPath)
-setenv("BEAM_LOG_MAX", "1", 1)
+setenv("RIMOKON_LOG_MAX", "1", 1)
 check(BeamLog.maxBytes == 1, "positive log limits still take effect")
 progress.begin("BeamLog rotation")
 BeamLog.write("mac", "INFO", "new log")
@@ -341,7 +341,7 @@ progress.begin("BeamLog inspect write-only rotation")
 let writeOnlyRotated = try String(contentsOfFile: logPath + ".1", encoding: .utf8)
 check(logMode(logPath + ".1") == 0o600 && writeOnlyRotated == newLog,
       "rotation repairs a write-only log and keeps its records")
-unsetenv("BEAM_LOG_MAX")
+unsetenv("RIMOKON_LOG_MAX")
 
 // A FIFO can have no other endpoint, a reader that isn't draining it, or a ready reader.
 // All three log calls must return, and the last one should still deliver the record.

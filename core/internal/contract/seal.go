@@ -358,7 +358,7 @@ func (r rules) safeMalformedTOML(data []byte) error {
 	environment, _ := doc["environment"].(map[string]any)
 	for name, value := range environment {
 		if text, ok := value.(string); ok {
-			if err := r.safeSetting(name, text); err != nil {
+			if err := r.safeSetting(naming.Variable(name), text); err != nil {
 				return err
 			}
 		}

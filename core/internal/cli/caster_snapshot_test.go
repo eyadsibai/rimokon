@@ -35,7 +35,7 @@ func TestCasterUsesOneSettingsSnapshot(t *testing.T) {
 	}
 	// Replace the path while the first read still has the original file open.
 	replacement := path + ".next"
-	if err := os.WriteFile(replacement, []byte("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.8'\n[environment]\nCAST_HOST = '127.0.0.7'\n"), 0o600); err != nil {
+	if err := os.WriteFile(replacement, []byte("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.8'\n[environment]\nRIMOKON_CAST_HOST = '127.0.0.7'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
@@ -50,7 +50,7 @@ func TestCasterUsesOneSettingsSnapshot(t *testing.T) {
 			done <- err
 			return
 		}
-		_, err = fmt.Fprint(f, "default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n[environment]\nCAST_HOST = '127.0.0.6'\n")
+		_, err = fmt.Fprint(f, "default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_CAST_HOST = '127.0.0.6'\n")
 		done <- err
 	}()
 	var out, errs bytes.Buffer

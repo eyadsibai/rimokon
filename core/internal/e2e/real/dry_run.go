@@ -16,6 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/cli"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 const (
@@ -47,6 +48,7 @@ func dryProfileChild(args []string, get Lookup, diagnostic io.Writer) int {
 			return 2
 		}
 	}
+	naming.Start(naming.New)
 	return cli.Main([]string{args[2], "--json"})
 }
 
