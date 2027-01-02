@@ -33,9 +33,8 @@ import (
 )
 
 // statusJSON is beam status --json, for the bar, the Mac app and the web remote: the TV,
-// the speaker, the wireless screen, the sleep timers, and what's set up. The TV, the
-// speaker, the screen and the timers are asked at once; an unreachable TV or speaker is
-// reported, not fatal.
+// the speaker, the wireless screen, the sleep timers, what this computer casts, and what's
+// set up. All of them are asked at once; an unreachable TV or speaker is reported, not fatal.
 func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, withControls bool) int {
 	var (
 		wg            sync.WaitGroup
@@ -43,11 +42,12 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		tvStatus      device.Status
 		notPaired     bool
 		onScreen, slp any
+		cast          *py.Object
 	)
 	snames, sall := config.Speakers(c.settings)
 	speakerOnly := tv == nil && len(snames) > 0
 	said, canPlayPause, speakerDevice := c.askSpeaker(ctx)
-	wg.Add(1)
+	wg.Add(2)
 	onScreen = py.NewObject()
 	// LGTV_HOST can explicitly select an unconfigured TV. Keep honoring it.
 	if !speakerOnly || config.OtherAddress(config.DefaultKind) != "" {
@@ -75,6 +75,10 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	go func() {
 		defer wg.Done()
 		slp = c.sleeping(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		cast = castNow(ctx)
 	}()
 	wg.Wait()
 	answers := answersOf(tvStatus)
@@ -205,8 +209,8 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
-	if now := castNow(ctx); now != nil {
-		out.Set("cast", now)
+	if cast != nil {
+		out.Set("cast", cast)
 	}
 	// The bar polls this too. Do not ask the TV for its app list on
 	// every poll. Reuse what apps --json last learnt, if available.
