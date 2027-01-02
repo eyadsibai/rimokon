@@ -271,7 +271,7 @@ let demo=false;
 const elements={}, $=id=>elements[id]??=Object.assign(mock(),{id});
 function mock(){return {children:[],dataset:{},style:{},classList:{toggle(){}},querySelector:()=>mock(),querySelectorAll:()=>[],append(){},setAttribute(k,v){this[k]=v},toggleAttribute(){},addEventListener(k,f){this[k]=f},replaceChildren(...kids){this.children=kids},focus(){textFocused=true}}}
 const document={createElement:mock,createElementNS:mock,querySelector:mock};
-const showAbilities=()=>{},simple=false,renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
+const showAbilities=()=>{},renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
 const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");
@@ -368,7 +368,7 @@ assert(row.children.some(k=>k.textContent==="Inputs"));
 const listed=(late,then)=>{let answer;reply=new Promise(r=>answer=r);row.children.find(k=>k.textContent==="Inputs").click();if(late)switches++;answer({data:[{id:"HDMI_1",label:"PC"}]});setImmediate(()=>then($("inputs").hidden))};
 listed(true,hidden=>{assert(hidden,"the menu of the TV before was shown");listed(false,hidden=>{assert(!hidden,"no input list");console.log("done")})});
 `
-	code := pageSection(t, html, "function nextText(", "// ---- end of what's next") + pageSection(t, html, "function el(", "async function poll")
+	code := inWords(t) + pageSection(t, html, "function nextText(", "// ---- end of what's next") + pageSection(t, html, "function el(", "async function poll")
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-e", journey[:strings.Index(journey, "const show=")]+code+journey[strings.Index(journey, "const show="):])

@@ -489,13 +489,7 @@ const navigator = { language: "en" }, scrollTo = () => {};
 `
 
 // guestScript is the JavaScript of the guests' page: that of its simple layout comes first, as in a browser.
-func guestScript() string {
-	var all strings.Builder
-	for _, m := range regexp.MustCompile(`(?s)<script>\n"use strict";(.*?)</script>`).FindAllSubmatch(forGuests(guestPage), -1) {
-		all.Write(m[1])
-	}
-	return all.String()
-}
+func guestScript() string { return script(forGuests(guestPage)) }
 
 func TestTheGuestPageRuns(t *testing.T) {
 	node, err := exec.LookPath("node")

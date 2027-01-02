@@ -591,9 +591,9 @@ FloatingWindow {
             spacing: Style.space(8)
             Text {
               textFormat: Text.PlainText
-              text: !win.queryHasVideo ? "󰗃  " + win.svc.youTubeNoVideoMessage(win.query)
-                  : win.youTubeApp ? "󰗃  " + strings.t(win.svc.tvCasts || win.broadcasting ? "cast.link.youtubeHint" : "remote.link.youtube")
-                  : "󰌹  " + strings.t("cast.link.hint")
+              text: !win.queryHasVideo ? I18n.marked("󰗃", win.svc.youTubeNoVideoMessage(win.query))
+                  : win.youTubeApp ? I18n.marked("󰗃", strings.t(win.svc.tvCasts || win.broadcasting ? "cast.link.youtubeHint" : "remote.link.youtube"))
+                  : I18n.marked("󰌹", strings.t("cast.link.hint"))
               color: win.queryHasVideo ? win.foreground : win.urgent
               font.family: win.fontFamily
               font.pixelSize: Style.font.bodySmall
@@ -624,7 +624,7 @@ FloatingWindow {
             visible: win.svc.youtubeStatus !== ""
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: "󰗃  " + win.svc.youtubeStatus
+            text: I18n.marked("󰗃", I18n.apart(win.svc.youtubeStatus))
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
@@ -1082,7 +1082,9 @@ FloatingWindow {
                 }
                 Text {
                   textFormat: Text.PlainText
-                  text: (qRow.modelData.kind === "url" ? "󰌹 " : qRow.modelData.kind === "library" ? "󰒋 " : "") + qRow.modelData.title + (qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : "")
+                  readonly property string sign: qRow.modelData.kind === "url" ? "󰌹" : qRow.modelData.kind === "library" ? "󰒋" : ""
+                  readonly property string artist: qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : ""
+                  text: sign ? I18n.marked(sign, I18n.apart(qRow.modelData.title) + artist) : qRow.modelData.title + artist
                   horizontalAlignment: Text.AlignLeft
                   color: win.foreground
                   font.family: win.fontFamily

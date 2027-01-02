@@ -129,7 +129,7 @@ const said = {
     ok: "موافق", play: "تشغيل", pause: "إيقاف مؤقت", tv: "التلفاز", off: "إطفاء التلفاز", on: "تشغيل التلفاز", isOn: "يعمل", isOff: "مطفأ", away: "لا يجيب", wait: "جارٍ الاتصال…",
     level: "الصوت", least: "الأدنى", muted: "الصوت مكتوم", until: "حتى", full: "كل الأزرار", large: "أزرار كبيرة", other: "English" },
 };
-// What the pages themselves say. What the computer says of a TV comes in English
+// What the pages say by themselves. What the computer says of a TV comes in English
 const arabic = {
   "Signed out: open the link rimokon web printed": "انتهى الدخول: افتح الرابط الذي عرضه rimokon web",
   "No answer from the computer running rimokon web": "لا جواب من الحاسوب الذي يشغّل rimokon web",
@@ -137,11 +137,43 @@ const arabic = {
   "The TV isn't answering": "التلفاز لا يجيب",
   "That didn't work": "لم ينجح ذلك",
   "bad answer": "جواب غير مفهوم",
-  "Not paired: run rimokon pair": "غير مقترن: شغّل rimokon pair",
+  "Another TV was picked before that was sent": "اختير تلفاز آخر قبل إرسال ذلك",
+  "The text is on the TV, but its Enter wasn't sent": "النص على التلفاز، لكن Enter بعده لم يُرسَل",
+  "the TV took too long to answer": "استغرق التلفاز وقتًا أطول من اللازم ليجيب",
+  "the speaker controls changed; try again": "تغيّرت أزرار السماعة؛ حاول مجددًا",
   "On · screen off": "يعمل · الشاشة مطفأة",
   "Turning on…": "جارٍ تشغيل التلفاز…",
   "Turning off…": "جارٍ إطفاء التلفاز…",
+  "Sound Share (Bluetooth speaker)": "مشاركة الصوت (مكبّر صوت بلوتوث)",
+  // why the TV can't be controlled
+  "Off": "مطفأ",
+  "No answer. It's off or out of reach": "لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه",
+  "Looking for it on the network…": "جارٍ البحث عنه على الشبكة…",
+  "Another device has its address. On the computer, run: rimokon setup": "جهاز آخر يستخدم عنوانه. شغّل على الحاسوب: rimokon setup",
+  "Not paired. On the computer, run: rimokon pair": "غير مقترن. شغّل على الحاسوب: rimokon pair",
+  "No longer paired. On the computer, run: rimokon pair": "لم يعد مقترنًا. شغّل على الحاسوب: rimokon pair",
+  "Can't check it. On the computer, run: rimokon status": "تعذّر التحقق منه. شغّل على الحاسوب: rimokon status",
+  "This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.":
+    "هذا التلفاز على شبكة أخرى، لذلك لا يستطيع هذا الحاسوب بث الملفات إليه. الرابط المباشر إلى فيديو يعمل، وكذلك تطبيقات التلفاز نفسه.",
+  // a video on its way, and the rest that's asked for on the usual page: its end may come once the large keys are shown
+  "The TV is off: turning it on, then starting the video…": "التلفاز مطفأ: جارٍ تشغيله ثم تشغيل الفيديو…",
+  "Waiting for YouTube on the TV: if it asks who's watching, pick an account": "بانتظار YouTube على التلفاز: إن سأل عمّن يشاهد، فاختر حسابًا",
+  "Starting it on the TV…": "جارٍ تشغيله على التلفاز…",
+  "Playing on the TV": "يُعرض على التلفاز",
+  "Casting…": "جارٍ البث…",
+  "Casting to every TV…": "جارٍ البث إلى كل أجهزة التلفاز…",
+  "%1 goes on until it plays on %2": "يستمر %1 إلى أن يبدأ العرض على %2",
+  "Searching on the TV…": "جارٍ البحث على التلفاز…",
+  "You left YouTube on the TV, so the search wasn't sent": "غادرت YouTube على التلفاز، لذا لم يُرسَل البحث",
+  "Asked YouTube on the TV to search; check the TV": "طُلب من YouTube على التلفاز البحث؛ تحقق من التلفاز",
+  "The results are on the TV: pick one with the arrows": "النتائج على التلفاز: اختر منها بالأسهم",
+  "The TV listed no inputs": "لم يذكر التلفاز أي مداخل",
+  "No other speaker is there to play along": "لا توجد سماعة أخرى يمكن ضمّها",
+  // and in the demo
   "Demo ended": "انتهى العرض التجريبي",
+  "Links aren't available in the demo": "الروابط غير متاحة في العرض التجريبي",
+  "Sending to the simulated TV…": "جارٍ الإرسال إلى التلفاز التجريبي…",
+  "The simulated TV received your search. The demo stays offline.": "وصل بحثك إلى التلفاز التجريبي. لا يتصل العرض التجريبي بالإنترنت.",
   // and to a guest (guest.go has some of these)
   "Connecting…": "جارٍ الاتصال…",
   "Can't reach Rimokon. Is this phone on the Wi-Fi?": "تعذّر الوصول إلى ريموكون. هل هذا الهاتف متصل بشبكة Wi-Fi؟",
@@ -158,10 +190,12 @@ const kept = (name) => { try { return localStorage.getItem(name) || ""; } catch 
 const keep = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
 const pageAt = location.pathname.startsWith("/guest") ? "/guest" : "";  // each page has the simple layout at an address of its own
 let simple = location.pathname === pageAt + "/simple" || kept("layout") === "simple";
-let language = kept("language") || ((navigator.language || "").startsWith("ar") ? "ar" : "en");
+const phones = () => (navigator.language || "").split("-")[0] === "ar" ? "ar" : "en";
+let language = kept("language") || phones();
 const word = (name) => (said[language] || said.en)[name];
-// One of the pages' own sentences, as it reads in the layout that's shown
-const inWords = (text) => simple && language === "ar" && arabic[text] || text;
+// One of the pages' own sentences in the page's language: the one chosen for the large keys while they're shown, and the phone's on
+// the usual page. Anything else is said as it is
+const inWords = (text, large = simple) => (large ? language : phones()) === "ar" && arabic[text] || text;
 function setLayout() {
   $("simple").hidden = !simple;
   $("full").hidden = simple;
@@ -175,17 +209,16 @@ function setLayout() {
   $("s-language").lang = language === "ar" ? "en" : "ar";
   $("to-simple").textContent = word("large");
   $("to-simple").lang = language;
-  const says = $("says")?.dataset.says;  // (what a guest was told last)
-  if (says) $("says").textContent = inWords(says);
   if (drawn) renderSimple(drawn); else $("s-state").textContent = word("wait");
 }
-// The page calls it once, as soon as it's ready
-function startSimple() {
-  const choose = (large) => () => { simple = large; keep("layout", large ? "simple" : "full"); setLayout(); scrollTo(0, 0); };
+// The page calls it once, as soon as it's ready. sayAgain says once more what the page says now, whenever its language may be another
+function startSimple(sayAgain) {
+  const show = () => { setLayout(); sayAgain(); };
+  const choose = (large) => () => { simple = large; keep("layout", large ? "simple" : "full"); show(); scrollTo(0, 0); };
   $("to-simple").addEventListener("click", choose(true));
   $("s-full").addEventListener("click", choose(false));
-  $("s-language").addEventListener("click", () => { language = language === "ar" ? "en" : "ar"; keep("language", language); setLayout(); });
-  setLayout();
+  $("s-language").addEventListener("click", () => { language = language === "ar" ? "en" : "ar"; keep("language", language); show(); });
+  show();
 }
 let drawn = null;  // what it shows: written again in the other language
 // A speaker on its own has no arrows. A TV for casting only (noKeys) has none either, and nothing turns it off. A guest
@@ -221,11 +254,7 @@ function renderSimple(now) {
   $("s-apps").hidden = speaker || !apps.length;
   rebuild("s-apps", apps.slice(0, 4), (a) => [a.id, a.label], (a) => {
     const b = el("button", { type: "button", dir: "auto" }, (a.label || a.id).replace(/\S{16}(?=\S)/g, "$&\u200b"));  // a word wider than the page may break there
-    b.addEventListener("click", async () => {
-      b.disabled = true;   // as on the other layout: a second tap would open it again
-      await act("app", { app: a.id });
-      b.disabled = false;
-    });
+    b.addEventListener("click", () => openApp(b, a.id));
     return b;
   });
 }

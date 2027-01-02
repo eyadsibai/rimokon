@@ -30,14 +30,17 @@ var planned = []string{"Fire TV", "doesn't need Quickshell", "Windows tray"}
 var calledPlanned = regexp.MustCompile(`\b(planned|future|is next|preview|isn't supported yet)\b`)
 
 // peoplesPages are what people read of Rimokon as they choose it and set it up, by file: the README, the guides, the
-// website, the agents' skill, the command's help, and what the remotes say. Each is without its tags, and with straight
-// apostrophes. What tells the history of a design isn't among them.
+// website, the agents' skill, the command's help, what the remotes say, and what the packages say of themselves (a Mac
+// asks about the network with the words in build-app.sh). Each is without its tags, and with straight apostrophes. What
+// tells the history of a design isn't among them.
 func peoplesPages(t *testing.T) map[string]string {
 	t.Helper()
 	root := packagingRoot(t)
 	files := []string{"README.md", "extension/README.md", "skills/rimokon/SKILL.md", "core/internal/cli/help.txt", "core/internal/cli/help-all.txt",
-		"core/internal/cli/setup.go", "core/internal/cli/menu.go", "packaging/homebrew/Formula/rimokon.rb",
-		".config/omarchy/plugins/eyad.rimokon/i18n/en.json", "apps/linux/i18n/en.json"}
+		"core/internal/cli/setup.go", "core/internal/cli/menu.go", "packaging/homebrew/Formula/rimokon.rb", "packaging/homebrew/Casks/rimokon.rb",
+		".config/omarchy/plugins/eyad.rimokon/i18n/en.json", ".config/omarchy/plugins/eyad.rimokon/manifest.json", "packaging/omarchy-plugin/README.md",
+		"apps/linux/i18n/en.json", ".local/share/applications/rimokon.desktop", "packaging/aur/rimokon/PKGBUILD", "packaging/aur/rimokon-bin/PKGBUILD",
+		"packaging/linux/nfpm.yaml", "flake.nix", "install.sh", "macos/build-app.sh", "raycast/README.md", "raycast/package.json", "extension/manifest.json"}
 	for _, pattern := range []string{"docs/*.md", "site/*.html", "site/tv/*.html", "macos/Sources/*/*.swift"} {
 		found, err := filepath.Glob(filepath.Join(root, pattern))
 		if err != nil || len(found) == 0 {

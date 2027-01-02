@@ -45,6 +45,7 @@ func ciPlanRead(t *testing.T, name string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	readsDocument(t, path)
 	return string(data)
 }
 

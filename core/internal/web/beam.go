@@ -21,7 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
-	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -149,8 +149,16 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 	return b.follow(env, argv, timeout, input, nil)
 }
 
-// follow is runWith for a command that says something before it ends: said gets each line.
+// follow is runWith for a command that says something before it ends: said gets each line. Why it failed is the sentence alone,
+// without the program's name: whoever reads it has typed no command.
 func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
+	if ok, out = b.ended(env, argv, timeout, input, said); !ok {
+		out = strings.TrimPrefix(out, naming.New+": ")
+	}
+	return ok, out
+}
+
+func (b *Beam) ended(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
 	b.running.Add(1)
 	defer b.running.Add(-1)
 	if b.demoRun != nil {
@@ -186,10 +194,7 @@ func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, s
 		return true, py.Strip(py.Strip(r.Out) + "\n" + warnings(r.Err))
 	}
 	if lines := py.SplitLines(py.Strip(r.Err)); len(lines) > 0 {
-		if last := lines[len(lines)-1]; !strings.HasSuffix(last, pair.ErrDidntAsk.Error()) {
-			return false, last
-		}
-		return false, pair.ErrDidntAsk.Error()
+		return false, lines[len(lines)-1]
 	}
 	return false, "exit " + strconv.Itoa(r.Code)
 }

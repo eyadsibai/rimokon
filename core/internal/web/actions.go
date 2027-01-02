@@ -216,7 +216,7 @@ func (b *Beam) media(body object) (answer, error) {
 		if _, stamped := body["source"]; stamped {
 			s, err := b.destination(body, remotecontrol.Action(cmd))
 			if err != nil || s.Route != "speaker" || cmd != "play" && cmd != "pause" {
-				return answer{msg: "the speaker controls changed; try again"}
+				return answer{msg: controlsChanged}
 			}
 			defer b.forgetStatus()
 			return b.pressCommand(t, 1, "-s", "="+s.Target, "sonos", cmd)
@@ -257,7 +257,7 @@ func (b *Beam) volume(body object) (answer, error) {
 			}
 			selected, err := b.destination(body, action)
 			if err != nil || selected.Route != "speaker" {
-				return answer{msg: "the speaker controls changed; try again"}
+				return answer{msg: controlsChanged}
 			}
 			args = append([]string{"-s", "=" + selected.Target}, args...)
 		}
