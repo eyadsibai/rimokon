@@ -211,6 +211,14 @@ const (
 	panelTV      = `"tv":{"id":"den","backend":"lg","reachable":true,"on":true,"volume":12},"tvs":[{"id":"den","kind":"lg","host":"d","default":true}],`
 )
 
+func TestPanelShowsSoundShareWithoutGuessingAConnection(t *testing.T) {
+	tv := strings.Replace(panelTV, `"volume":12`, `"volume":12,"app":"com.webos.app.btspeakerapp","app_builtin":"soundShare"`, 1)
+	looks, _ := usePanel(t, map[string]string{"": "{" + tv + `"speaker":{},` + panelRest + "}"}, nil, "TV ON · SOUND SHARE (BLUETOOTH SPEAKER)")
+	if !looks[0].has("TV ON · SOUND SHARE (BLUETOOTH SPEAKER)") {
+		t.Fatalf("foreground label: %v", looks[0].Texts)
+	}
+}
+
 func TestPanelInAHomeWithOnlySpeakers(t *testing.T) {
 	looks, calls := usePanel(t, map[string]string{
 		"": "{" + panelNoTV + panelKitchen + "," + panelRest + "}", "-kitchen": "{" + panelNoTV + panelKitchen + "," + panelRest + "}",

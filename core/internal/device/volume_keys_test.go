@@ -23,9 +23,13 @@ func (k *keyed) Volume(context.Context) (Volume, error) {
 	return Volume{Level: k.level, Known: !k.unknown}, nil
 }
 
-func (k *keyed) VolumeUp(context.Context, int) (Volume, error) {
+func (k *keyed) VolumeKey(_ context.Context, _ int, up bool) (Volume, error) {
 	n := len(k.levels)
-	k.level += k.steps[min(n, len(k.steps)-1)]
+	step := k.steps[min(n, len(k.steps)-1)]
+	if !up {
+		step = -step
+	}
+	k.level = max(0, k.level+step)
 	k.levels = append(k.levels, k.level)
 	if k.pressed != nil {
 		k.pressed(n + 1)
@@ -43,8 +47,7 @@ timezone = "UTC"
 quiet_hours = [{from="00:00", to="12:00", max=MAX}, {from="12:00", to="00:00", max=MAX}]
 `
 
-// Within a limit, volume keys are pressed one at a time and the level is read after each: never
-// past the limit, for a moment either, whatever one press does (#789).
+// Check every intermediate level and both halves of the measurement (#789).
 func TestVolumeKeysWithinALimit(t *testing.T) {
 	limit := func(t *testing.T, max string) { volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", max)) }
 	up, to := VolumeChange{Step: 1}, func(n int) VolumeChange { return VolumeChange{To: n} }
@@ -55,26 +58,37 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 		levels []int
 		err    string // "" for none
 	}{
-		{"up", up, keyed{level: 5, steps: []int{1}}, []int{6}, ""},
-		{"three up", VolumeChange{Step: 3}, keyed{level: 5, steps: []int{2}}, []int{7, 9, 11}, ""},
-		{"up, just enough room", up, keyed{level: 40, steps: []int{10}}, []int{50}, ""},
-		{"up, too near", up, keyed{level: 41, steps: []int{1}}, nil, "volume limit is 50 right now, and the volume is 41"},
-		{"up, at the limit", up, keyed{level: 50, steps: []int{1}}, nil, "volume limit is 50 right now"},
-		{"up, no level", up, keyed{unknown: true, steps: []int{1}}, nil, "without a known level"},
-		{"to a level", to(10), keyed{level: 5, steps: []int{1}}, []int{6, 7, 8, 9, 10}, ""},
-		{"to a level that steps of 2 miss", to(10), keyed{level: 5, steps: []int{2}}, []int{7, 9}, ""},
-		{"to the limit, steps of 1", to(50), keyed{level: 40, steps: []int{1}}, []int{41, 42, 43, 44, 45, 46, 47, 48, 49}, ""},
-		{"to the limit, steps of 2", to(50), keyed{level: 40, steps: []int{2}}, []int{42, 44, 46, 48}, ""},
-		{"to the limit, steps of 7", to(50), keyed{level: 5, steps: []int{7}}, []int{12, 19, 26, 33, 40}, ""},
-		{"the largest step counts", to(50), keyed{level: 30, steps: []int{1, 2, 4, 1}}, []int{31, 33, 37, 38, 39, 40, 41, 42, 43}, ""},
+		{"up", up, keyed{level: 5, steps: []int{1}}, []int{4, 5, 6}, ""},
+		{"three up", VolumeChange{Step: 3}, keyed{level: 5, steps: []int{2}}, []int{3, 5, 7, 9, 11}, ""},
+		{"one full step fits", up, keyed{level: 40, steps: []int{10}}, []int{30, 40, 50}, ""},
+		{"too near", up, keyed{level: 41, steps: []int{10}}, []int{31, 41}, "volume limit is 50 right now, and the volume is 41"},
+		{"at the limit", up, keyed{level: 50, steps: []int{1}}, nil, "volume limit is 50 right now"},
+		{"above the limit", up, keyed{level: 55, steps: []int{1}}, nil, "volume limit is 50 right now"},
+		{"no level", up, keyed{unknown: true, steps: []int{1}}, nil, "without a known level"},
+		{"from zero", up, keyed{steps: []int{1}}, nil, "set a level once by hand"},
+		{"zero after an exact step", up, keyed{level: 5, steps: []int{5}}, []int{0}, "set a level once by hand"},
+		{"zero hides the step", up, keyed{level: 5, steps: []int{11}}, []int{0}, "remove the limit for this device"},
+		{"to a level", to(10), keyed{level: 5, steps: []int{1}}, []int{4, 5, 6, 7, 8, 9, 10}, ""},
+		{"a level missed by steps of 2", to(10), keyed{level: 5, steps: []int{2}}, []int{3, 5, 7, 9}, ""},
+		{"a step misses the target", to(41), keyed{level: 40, steps: []int{4}}, []int{36, 40}, ""},
+		{"to the limit, steps of 1", to(50), keyed{level: 40, steps: []int{1}}, []int{39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49}, ""},
+		{"to the limit, steps of 2", to(50), keyed{level: 40, steps: []int{2}}, []int{38, 40, 42, 44, 46, 48}, ""},
+		{"to the limit, steps of 7", to(50), keyed{level: 12, steps: []int{7}}, []int{5, 12, 19, 26, 33, 40}, ""},
 		{"past the limit", to(51), keyed{level: 5, steps: []int{1}}, nil, "volume limit is 50 right now"},
-		{"the first press goes too far", to(50), keyed{level: 5, steps: []int{11}}, []int{16}, "from 5 to 16, further than the 10 allowed for"},
-		{"one step goes too far", up, keyed{level: 40, steps: []int{25}}, []int{65}, "from 40 to 65, further than the 10 allowed for"},
-		{"a later press goes too far", to(50), keyed{level: 5, steps: []int{2, 5}}, []int{7, 12}, "from 7 to 12, further than the 4 allowed for"},
-		{"no report after the first", to(50), keyed{level: 5, steps: []int{1}, silent: 1}, []int{6}, "no louder level was reported in time"},
-		{"no report after the third", to(50), keyed{level: 5, steps: []int{1}, silent: 3}, []int{6, 7, 8}, "no louder level was reported in time"},
-		{"as loud as it goes", to(20), keyed{level: 5, steps: []int{2, 2, 0}}, []int{7, 9, 9}, ""},
-		{"it got quieter", to(20), keyed{level: 5, steps: []int{2, -4}}, []int{7, 3}, "no louder level was reported in time"},
+		{"no down answer", up, keyed{level: 5, steps: []int{2}, silent: 1}, []int{3}, "no lower level"},
+		{"no change down", up, keyed{level: 5, steps: []int{0}}, []int{5}, "no lower level"},
+		{"no return answer", up, keyed{level: 5, steps: []int{1}, silent: 2}, []int{4, 5}, "couldn't confirm the return"},
+		{"no change on the return", up, keyed{level: 5, steps: []int{2, 0}}, []int{3, 3}, "couldn't confirm the return"},
+		{"return too loud, go down only", up, keyed{level: 40, steps: []int{2, 3, 2}}, []int{38, 41, 39}, "equal, constant steps"},
+		{"return exceeds the start and the correction isn't confirmed", up, keyed{level: 40, steps: []int{2, 3, 2}, silent: 3}, []int{38, 41, 39}, "check the volume by hand"},
+		{"partial return", up, keyed{level: 5, steps: []int{2, 1}}, []int{3, 4}, "equal, constant steps"},
+		{"a changed first up", up, keyed{level: 30, steps: []int{1, 1, 2}}, []int{29, 30, 32}, "equal, constant steps"},
+		{"a smaller step", to(50), keyed{level: 30, steps: []int{2, 2, 2, 1}}, []int{28, 30, 32, 33}, "equal, constant steps"},
+		{"a larger step", to(50), keyed{level: 30, steps: []int{1, 1, 1, 3}}, []int{29, 30, 31, 34}, "equal, constant steps"},
+		{"no report after the first up", to(50), keyed{level: 5, steps: []int{1}, silent: 3}, []int{4, 5, 6}, "no louder level was reported in time"},
+		{"no report after three ups", to(50), keyed{level: 5, steps: []int{1}, silent: 5}, []int{4, 5, 6, 7, 8}, "no louder level was reported in time"},
+		{"as loud as it goes", to(20), keyed{level: 5, steps: []int{2, 2, 2, 0}}, []int{3, 5, 7, 7}, ""},
+		{"it got quieter", to(20), keyed{level: 5, steps: []int{2, 2, 2, -4}}, []int{3, 5, 7, 3}, "equal, constant steps"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			limit(t, "50")
@@ -85,25 +99,35 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 			}
 		})
 	}
+	t.Run("the limit changes before the return", func(t *testing.T) {
+		limit(t, "50")
+		tv := keyed{level: 40, steps: []int{12}, pressed: func(n int) {
+			if n == 1 {
+				limit(t, "35")
+			}
+		}}
+		_, err := raiseWith(t, t.Context(), up, &tv)
+		wantKeyed(t, &tv, []int{28}, err, "volume limit is 35 right now")
+	})
 	t.Run("the limit goes down meanwhile", func(t *testing.T) {
 		limit(t, "50")
 		tv := keyed{level: 5, steps: []int{1}, pressed: func(n int) {
-			if n == 3 {
+			if n == 5 {
 				limit(t, "12")
 			}
 		}}
 		_, err := raiseWith(t, t.Context(), to(40), &tv)
-		wantKeyed(t, &tv, []int{6, 7, 8}, err, "volume limit is 12 right now")
+		wantKeyed(t, &tv, []int{4, 5, 6, 7, 8}, err, "volume limit is 12 right now")
 	})
 	t.Run("the limit ends meanwhile", func(t *testing.T) {
 		limit(t, "50")
-		tv := keyed{level: 38, steps: []int{4}, silent: 2, pressed: func(n int) {
+		tv := keyed{level: 38, steps: []int{4}, silent: 4, pressed: func(n int) {
 			if n == 1 {
 				volumePolicyHome(t, "[tv.den]\nkind = 'androidtv'\nhost = '127.0.0.2'\n[volume_limits]\ntimezone = 'UTC'\n")
 			}
 		}}
 		_, err := raiseWith(t, t.Context(), to(50), &tv)
-		wantKeyed(t, &tv, []int{42, 46}, err, "no louder level was reported in time")
+		wantKeyed(t, &tv, []int{34, 38, 42, 46}, err, "no louder level was reported in time")
 		if err != nil && strings.Contains(err.Error(), "limit") {
 			t.Errorf("%v: there's no limit any more", err)
 		}
@@ -143,11 +167,15 @@ func raiseWith(t *testing.T, ctx context.Context, change VolumeChange, tv *keyed
 
 // raiseFrom is raiseWith where the level looked like seen before the TV was asked again.
 func raiseFrom(t *testing.T, ctx context.Context, seen int, change VolumeChange, tv *keyed) (int, error) {
+	return raiseKeys(t, ctx, seen, change, tv, tv)
+}
+
+func raiseKeys(t *testing.T, ctx context.Context, seen int, change VolumeChange, tv *keyed, keys VolumeKeys) (int, error) {
 	target := AudioTarget{Output: "tv", Info: Info{Kind: "androidtv", Name: "den", Host: "127.0.0.2"}}
 	return target.ChangeVolumeByKeys(ctx, change, func(context.Context) (Volume, error) {
 		return Volume{Level: seen, Known: !tv.unknown}, nil
 	}, func(ctx context.Context, use func(context.Context, VolumeKeys) error) error {
-		return use(ctx, tv)
+		return use(ctx, keys)
 	}, func(VolumeChange, int, bool) error {
 		t.Error("sent without looking at the level")
 		return nil
@@ -161,5 +189,47 @@ func wantKeyed(t *testing.T, tv *keyed, levels []int, err error, want string) {
 	}
 	if want == "" && err != nil || want != "" && (err == nil || !strings.Contains(err.Error(), want) || !errors.Is(err, ErrVolumePolicy)) {
 		t.Errorf("error %v, want %q", err, want)
+	}
+}
+
+func TestNeverRaiseAnUnmeasuredStep(t *testing.T) {
+	volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", "50"))
+	for _, step := range []int{12, 25} {
+		for _, change := range []VolumeChange{{Step: 1}, {To: 50}} {
+			tv := keyed{level: 40, steps: []int{step}}
+			_, err := raiseWith(t, t.Context(), change, &tv)
+			if !errors.Is(err, ErrVolumePolicy) || tv.level != 40 || !slices.Equal(tv.levels, []int{40 - step, 40}) {
+				t.Errorf("step %d, request %+v: levels %v, want down and back to 40, then refuse, got %v", step, change, tv.levels, err)
+			}
+		}
+	}
+}
+
+// rounded is an output whose own steps don't fit the scale that it says its level on: presses of one size come out one apart.
+type rounded struct{ *keyed }
+
+func (rounded) RoundsVolume() {}
+
+// HDMI-CEC says a level as 0 to 100, so the equal steps of an audio system with 60 of them read 2, 1, 2 (#738). That's no
+// reason to stop, and the limit still holds for the largest that the next one can be.
+func TestStepsThatAreRounded(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change VolumeChange
+		tv     keyed
+		levels []int
+		err    string
+	}{
+		{"2, 1, 2", VolumeChange{To: 30}, keyed{level: 20, steps: []int{2, 2, 2, 1, 2, 2}}, []int{18, 20, 22, 23, 25, 27, 29}, ""},
+		{"up to the limit", VolumeChange{To: 50}, keyed{level: 42, steps: []int{1, 1, 2, 1, 2}}, []int{41, 42, 44, 45, 47, 49}, ""},
+		{"the next may be one more than the measured", VolumeChange{Step: 1}, keyed{level: 49, steps: []int{1}}, []int{48, 49}, "one press can turn it up by 2"},
+		{"two more isn't rounding", VolumeChange{To: 50}, keyed{level: 20, steps: []int{2, 2, 4}}, []int{18, 20, 24}, "equal, constant steps"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", "50"))
+			tv := tc.tv
+			_, err := raiseKeys(t, t.Context(), tv.level, tc.change, &tv, rounded{&tv})
+			wantKeyed(t, &tv, tc.levels, err, tc.err)
+		})
 	}
 }

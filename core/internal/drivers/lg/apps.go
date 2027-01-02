@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -71,7 +72,7 @@ func listApps(ctx context.Context, tv *TV) ([]app, error) {
 }
 
 // Apps the TV opens but leaves out of its launch points, by the name it shows
-var systemTitles = map[string]string{"com.webos.app.livetv": "Live TV", homeApp: "Home"}
+var systemTitles = map[string]string{"com.webos.app.livetv": "Live TV", homeApp: "Home", apps.SoundShare: "Sound Share"}
 
 var hdmiApp = lazy.Pattern(`^com\.webos\.app\.hdmi(\d+)$`)
 

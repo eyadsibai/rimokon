@@ -67,6 +67,8 @@ rimokon status --all
 
 The first looks for compatible TVs and speakers on your network, and pairs the one you pick. The second says whether the TV is on, what it's showing and how loud it is. The third shows all configured TVs and speakers together.
 
+On LG, the remote names the [Sound Share screen](docs/using-beam.md#sound-share-on-lg). `rimokon close "Sound Share"` asks to leave it. Only the TV can tell you whether a phone is still connected.
+
 Run `rimokon setup` again for each other TV. It saves the speakers it finds by itself. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
 
 - **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
