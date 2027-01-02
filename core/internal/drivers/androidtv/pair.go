@@ -19,11 +19,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam pair [address]: pair this machine with the TV, as androidtv pair did. The TV shows
-// a 6-character code, which the user types here. The code and the secret made from it
-// are never printed or logged.
+// To pair, type the six characters shown on the TV. Keep the code and the resulting secret out of
+// output and logs.
 
-// stepTimeout is how long pairing waits for each of the TV's answers (the library's 10 s).
+// stepTimeout limits the wait for each reply during pairing.
 var stepTimeout = 10 * time.Second
 
 // codeTries is how many codes pairing takes before it gives up.
@@ -33,7 +32,7 @@ const codeTries = 3
 // in (device.CodePairer): it makes this machine's certificate if there's none it can use,
 // reads the TV's name and MAC address from its certificate, and asks for the code up to
 // three times. Then the TV at address becomes the current one, with its MAC address
-// saved, unless ANDROIDTV_HOST names another TV than the one set up and no address was
+// saved, unless RIMOKON_ANDROIDTV_HOST names another TV than the one set up and no address was
 // given: that pairing is for this command alone.
 func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader, out io.Writer) (string, error) {
 	tighten()
@@ -66,14 +65,14 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 		switch {
 		case errors.As(err, &status): // the TV said no
 			why = fmt.Sprintf("Received status: %d", status.Status)
-		case errors.Is(err, remotev2.ErrNoResponse): // the library's words, its 10 s a float
+		case errors.Is(err, remotev2.ErrNoResponse): // Show the timeout in seconds, including the fractional part.
 			why = "No response from the Android TV within " + jsonv.FloatRepr(stepTimeout.Seconds()) + " seconds"
 		case errors.Is(err, remotev2.ErrPairingClosed):
 			why = "Connection has been lost"
 		case errors.Is(err, syscall.ECONNREFUSED):
 			why = "connection refused"
 		}
-		return device.Wrap(device.ErrUnreachable, route.Lost(h, fmt.Sprintf("can't reach an Android TV at %s (%s). Is it on?", h, why)), err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(h, fmt.Sprintf("can't reach the Android TV (%s). Is it on?", why)), err)
 	}
 	name, mac, err := c.PeerIdentity(ctx, addr)
 	if err != nil {
@@ -128,7 +127,7 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 		return "", device.Errorf(device.ErrRefused, "pairing didn't finish")
 	}
 	if address == "" && d.elsewhere() {
-		return "paired; not saved, since ANDROIDTV_HOST names a TV other than the one set up " +
+		return "paired; not saved, since RIMOKON_ANDROIDTV_HOST names a TV other than the one set up " +
 			"(rimokon setup <ip> sets it up)", nil
 	}
 	opened := config.OpenedTV{Kind: "androidtv", Host: h, Ports: &config.TVPorts{}}
@@ -166,11 +165,11 @@ func (d *Driver) ended(err error) error {
 	case status != nil || errors.Is(err, remotev2.ErrNoResponse):
 		why = nil
 	}
-	return device.Wrap(device.ErrRefused, said+"; try again: "+d.beam("pair"), errors.Join(err, why))
+	return device.Wrap(device.ErrRefused, said+"; try again: "+d.rimokon("pair"), errors.Join(err, why))
 }
 
-// readLine is a line typed in reply to a prompt, as Python's input(): without its line
-// end; ok is false at the end of input with nothing typed. ctx ending stops the wait.
+// readLine returns the answer without its line ending. It returns false at EOF if nothing was typed.
+// Cancelling ctx stops the wait.
 func readLine(ctx context.Context, r *bufio.Reader) (string, bool) {
 	type line struct {
 		s  string

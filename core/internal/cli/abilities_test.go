@@ -20,7 +20,7 @@ func TestWhatStatusSaysEachKindCanDo(t *testing.T) {
 	var lines []string
 	for _, kind := range append(slices.DeleteFunc(slices.Clone(recordedKinds), func(k string) bool { return k == "unknown" }), invented) {
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+kind+"'\nhost = '127.0.0.9'\n")
-		_, out, errs, _ := runBeam(t, "status", "--json")
+		_, out, errs, _ := runRimokon(t, "status", "--json")
 		var said struct {
 			TV  map[string]any   `json:"tv"`
 			TVs []map[string]any `json:"tvs"`

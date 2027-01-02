@@ -309,7 +309,7 @@ func newEncoderFixture(t *testing.T) *fixture {
 func (f *fixture) encodeWith(encoders, fails []string, v, pix, hwenc string) [][]string {
 	f.setPlan(object{"encoders": encoders, "stream": object{"fails": fails}})
 	film := f.video("a.avi", nil, mediaInfo(mediaAVI, v, "aac", mediaPixmap(pix)))
-	f.With("CAST_HWENC="+hwenc).Run("cast", "play", film).Did("", "")
+	f.With("RIMOKON_CAST_HWENC="+hwenc).Run("cast", "play", film).Did("", "")
 	f.until(object{"state": "playing", "mode": "stream"})
 	f.fetched()
 	return f.conversions()
@@ -375,44 +375,6 @@ func afterArg(t *testing.T, run []string, arg string) []string {
 	return run[i+1:]
 }
 
-func TestMediaDLNAFormatMatrix(t *testing.T) {
-	t.Run("as it is", func(t *testing.T) {
-		atOnce(t)
-		f := newFixture(t)
-		for i, probe := range []object{
-			mediaDefault(),
-			mediaInfo(mediaMP4, "hevc", "aac", mediaPixmap("yuv420p10le")),
-			mediaInfo(mediaMKV, "vp9", "opus"),
-			mediaInfo(mediaTS, "h264", "ac3"),
-			mediaInfo(mediaMP4, "h264", ""),
-			mediaInfo(mediaMP4, "h264", "mp2"),
-			mediaInfo(mediaMP4, "h264", "aac", mediaSize(7680, 4320)),
-			mediaInfo(mediaMKV, "h264", "vorbis"),
-		} {
-			name := fmt.Sprintf("d%d.mkv", i)
-			mediaPlay(f, object{"title": name, "mode": "direct"}, f.video(name, nil, probe))
-		}
-		mediaEqual(t, len(f.conversions()), 0)
-	})
-	t.Run("converted", func(t *testing.T) {
-		atOnce(t)
-		f := newFixture(t)
-		for i, c := range []struct {
-			probe object
-			v, a  []string
-		}{
-			{mediaInfo(mediaAVI, "h264", "aac"), copyVideo, copyAudio}, {mediaInfo(mediaMP4, "h264", "dts"), copyVideo, aacAudio},
-			{mediaInfo(mediaMKV, "av1", "opus"), onCPU, aacAudio}, {mediaInfo(mediaMKV, "vp9", "flac"), onCPU, aacAudio},
-			{mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv420p10le")), onCPU, copyAudio},
-			{mediaInfo(mediaAVI, "hevc", "eac3", mediaPixmap("yuv420p10le")), copyVideo, copyAudio}, {mediaInfo(mediaMKV, "mpeg2video", ""), onCPU, aacAudio}} {
-			name := fmt.Sprintf("c%d.mkv", i)
-			mediaPlay(f, object{"title": name, "mode": "stream"}, f.video(name, nil, c.probe))
-			run := f.conversion(i)
-			mediaEqual(t, afterArg(t, run, "0:a:0?"), slices.Concat(c.v, c.a, matroska))
-		}
-	})
-}
-
 func TestMediaConvertsHDRBeforeServingTheVideo(t *testing.T) {
 	f := newFixture(t)
 	info := mediaInfo(mediaMKV, "hevc", "aac", mediaPixmap("yuv420p10le"), func(v object) { v["color_transfer"] = "smpte2084" })
@@ -435,7 +397,7 @@ func TestMediaHDRPlaysWithoutTheToneMappingFilters(t *testing.T) {
 	if graph := afterArg(t, f.conversion(0), "-vf")[0]; strings.Contains(graph, "zscale") || strings.Contains(graph, "tonemap") {
 		t.Fatalf("used filters that this ffmpeg lacks: %s", graph)
 	}
-	if log := f.beamText(); !strings.Contains(log, "colours will look dull") || !strings.Contains(log, "zscale and tonemap") {
+	if log := f.rimokonText(); !strings.Contains(log, "colours will look dull") || !strings.Contains(log, "zscale and tonemap") {
 		t.Fatalf("the log doesn't say why its colours are dull: %s", log)
 	}
 }
@@ -468,68 +430,24 @@ func castConversion(f *fixture, sim *contract.Sim, name string, probe object) []
 	return afterArg(f.t, f.conversion(n), "0:a:0?")
 }
 
-func TestMediaCastFormatMatrix(t *testing.T) {
-	t.Run("as it is", func(t *testing.T) {
-		atOnce(t)
-		f, sim := newCastFixture(t)
-		for _, c := range []struct {
-			name  string
-			probe object
-		}{
-			{"a.mp4", mediaDefault()},
-			{"b.m4v", mediaInfo(mediaMP4, "h264", "mp3")},
-			{"c.mov", mediaDefault()},
-			{"d.webm", mediaInfo(mediaMKV, "vp9", "opus")},
-			{"e.webm", mediaInfo(mediaMKV, "vp8", "vorbis")},
-			{"f.mp4", mediaInfo(mediaMP4, "h264", "", mediaPixmap("yuvj420p"))}} {
-			mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, c.probe))
-			mime := "video/mp4"
-			if strings.HasSuffix(c.name, "webm") {
-				mime = "video/webm"
-			}
-			mediaEqual(t, castMedia(t, sim)["contentType"], mime)
-		}
-	})
-	t.Run("converted", func(t *testing.T) {
-		atOnce(t)
-		f, sim := newCastFixture(t)
-		small := mediaX264(mediaInto(1920, 1080))
-		for _, c := range []struct {
-			name  string
-			probe object
-			v, a  []string
-		}{
-			{"g.mkv", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}, {"h.mp4", mediaInfo(mediaMP4, "h264", "ac3"), copyVideo, aacAudio},
-			{"i.mp4", mediaInfo(mediaMP4, "hevc", "aac"), small, copyAudio}, {"j.mp4", mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv422p")), small, copyAudio},
-			{"k.mp4", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}} {
-			mediaEqual(t, castConversion(f, sim, c.name, c.probe), slices.Concat(c.v, c.a, fragments))
-		}
-	})
+// What a TV gets as it is, and how the rest is converted, is internal/caster's TestItDecidesAsRecorded: each codec,
+// size and sound, for DLNA and for every Cast model. The two below are what a Cast device is told and given.
+func TestMediaCastFormats(t *testing.T) {
+	f, sim := newCastFixture(t)
+	for _, c := range []struct {
+		name, mime string
+		probe      object
+	}{{"a.mov", "video/mp4", mediaDefault()}, {"b.webm", "video/webm", mediaInfo(mediaMKV, "vp8", "vorbis")}} {
+		mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, c.probe))
+		mediaEqual(t, castMedia(t, sim)["contentType"], c.mime)
+	}
 }
 
 func TestMediaCastModelLimits(t *testing.T) {
 	f, sim := newCastFixture(t)
-	uhd := mediaInfo(mediaMP4, "h264", "aac", mediaSize(3840, 2160))
+	sim.Set(object{"model": "Google Nest Hub Max"})
 	hd60 := mediaInfo(mediaMP4, "h264", "aac", mediaSize(1280, 720), mediaFPS("60/1"))
-	for _, c := range []struct {
-		model string
-		probe object
-		scale string
-	}{
-		{"Google Nest Hub", mediaInfo(mediaMP4, "h264", "aac", mediaSize(1920, 1080)), mediaInto(1280, 720)},
-		{"Chromecast HD", uhd, mediaInto(1920, 1080)}, {"Google Nest Hub Max", hd60, mediaInto(1280, 720) + ",fps=30"}} {
-		f.end()
-		sim.Set(object{"model": c.model})
-		mediaEqual(t, castConversion(f, sim, "a.mp4", c.probe), slices.Concat(mediaX264(c.scale), copyAudio, fragments))
-	}
-	for _, c := range []struct {
-		model string
-		probe object
-	}{{"Chromecast Ultra", uhd}, {"Chromecast", uhd}, {"Google Nest Hub", hd60}, {"Google Nest Hub Max", mediaInfo(mediaMP4, "h264", "aac", mediaFPS("30000/1001"))}} {
-		f.end()
-		sim.Set(object{"model": c.model})
-		mediaPlay(f, object{"mode": "direct"}, f.video("a.mp4", nil, c.probe))
-	}
+	mediaEqual(t, castConversion(f, sim, "a.mp4", hd60), slices.Concat(mediaX264(mediaInto(1280, 720)+",fps=30"), copyAudio, fragments))
 }
 
 func TestMediaCastRefusedHighResolution(t *testing.T) {
@@ -571,12 +489,12 @@ func TestMediaCastWebVTT(t *testing.T) {
 
 func TestMediaSubtitleOffsetAndRecent(t *testing.T) {
 	f := newFixture(t)
-	f.beamCast("recent", "enable").Want(0, "", "")
+	f.rimokonCast("recent", "enable").Want(0, "", "")
 	film := f.mediaFilm(mediaInfo(mediaAVI, "mpeg4", "aac"), object{"srt": mediaSRT})
 	f.play(film)
 	before := f.mediaPath()
 	actions := f.actions()
-	f.beamCast("sub-offset", "+0.5").Want(0, "Subtitle offset +0.500 s. This player cannot replace captions live. To apply now, run rimokon cast stop, then rimokon cast resume. This keeps your place from 30 s in until the last minute.\n", "")
+	f.rimokonCast("sub-offset", "+0.5").Want(0, "Subtitle offset +0.500 s. This player cannot replace captions live. To apply now, run rimokon cast stop, then rimokon cast resume. This keeps your place from 30 s in until the last minute.\n", "")
 	mediaEqual(t, f.mediaPath(), before)
 	mediaEqual(t, f.actions(), actions)
 	_, beforeSubs := f.subs()
@@ -586,13 +504,13 @@ func TestMediaSubtitleOffsetAndRecent(t *testing.T) {
 	token := mediaToken(t, f.mediaPath())
 	_, _, b := f.get("/subs/" + token + "/t101/subtitles.srt")
 	mediaEqual(t, string(b), "2\n00:00:00,000 --> 00:00:04,500\nLater\n")
-	r := f.beamCast("recent", "--json")
+	r := f.rimokonCast("recent", "--json")
 	r.Want(0, r.Out, "")
 	if strings.Count(r.Out, `"played_at"`) != 1 || !strings.Contains(r.Out, `"device":"living"`) || strings.Contains(r.Out, film) {
 		t.Fatal("recent list missing confirmed play, repeated after seek, or exposed source")
 	}
-	f.beamCast("recent", "disable", "--purge").Want(0, "", "")
-	f.beamCast("recent", "--json").Want(0, "{\"enabled\":false,\"items\":[]}\n", "")
+	f.rimokonCast("recent", "disable", "--purge").Want(0, "", "")
+	f.rimokonCast("recent", "--json").Want(0, "{\"enabled\":false,\"items\":[]}\n", "")
 }
 
 func TestMediaSubtitleOffsetStopResume(t *testing.T) {
@@ -608,16 +526,16 @@ func TestMediaSubtitleOffsetStopResume(t *testing.T) {
 			f.play(film)
 			f.ok("seek", "120")
 			f.until(object{"state": "playing", "position": func(v any) bool { return num(v) >= 120 }})
-			reply := f.beamCast("sub-offset", "+0.5")
+			reply := f.rimokonCast("sub-offset", "+0.5")
 			reply.Did(reply.Out, "")
 			f.until(object{"subtitle_offset_pending": true})
 			old := f.mediaPath()
-			f.beamCast("stop").Want(0, "", "")
+			f.rimokonCast("stop").Want(0, "", "")
 			saved := obj(f.saved("positions.json")[film])["pos"]
 			if !inRange(saved, 120, 150) {
 				t.Fatalf("stopped at %v, expected about two minutes", saved)
 			}
-			f.beamCast("resume").Did("", "")
+			f.rimokonCast("resume").Did("", "")
 			f.until(object{"state": "playing", "resumed_from": saved, "subtitle_offset_pending": false, "subtitle_offset_ms": 500})
 			uri := f.mediaPath()
 			if uri == old {

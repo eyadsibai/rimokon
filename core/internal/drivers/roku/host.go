@@ -44,13 +44,13 @@ func known(c device.Config) *follow.Known {
 		Save:  func(from, to string) bool { return follow.Remember("roku", c.Name, from, to) }}
 }
 
-// elsewhere says whether ROKUTV_HOST gives another address than the one saved.
+// elsewhere says whether RIMOKON_ROKU_HOST gives another address than the one saved.
 func (d *Driver) elsewhere() bool {
 	other := config.OtherAddress("roku")
 	return other != "" && other != d.cfg.Host
 }
 
-// where is the Roku's address now (follow.Known.Where). One that ROKUTV_HOST gives, or a pinned one, is never left
+// where is the Roku's address now (follow.Known.Where). One that RIMOKON_ROKU_HOST gives, or a pinned one, is never left
 // for another.
 func (d *Driver) where(ctx context.Context, look bool) (string, error) {
 	host := cmp.Or(config.OtherAddress("roku"), d.cfg.Host)

@@ -20,9 +20,9 @@ func TestReceiverPowerRespectsAddressOverride(t *testing.T) {
 	}
 	t.Cleanup(sim.Close)
 	for _, tc := range []struct{ kind, host, variable, override string }{
-		{"cec", "/dev/cec0", "CECTV_ADAPTER", "/dev/cec1"},
-		{"lg", "127.0.0.5", "LGTV_HOST", "127.0.0.6"},
-		{"", "127.0.0.5", "LGTV_HOST", "127.0.0.6"},
+		{"cec", "/dev/cec0", "RIMOKON_CEC_ADAPTER", "/dev/cec1"},
+		{"lg", "127.0.0.5", "RIMOKON_LG_HOST", "127.0.0.6"},
+		{"", "127.0.0.5", "RIMOKON_LG_HOST", "127.0.0.6"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			sandbox(t, fmt.Sprintf("[tv.den]\nkind = '%s'\nhost = '%s'\nspeaker = 'avr'\nspeaker_power = true\nspeaker_input = 'TV'\n[speaker.avr]\nkind = 'denon-avr'\nhost = '%s'\nport = %d\n", tc.kind, tc.host, sim.Host(), sim.Port()))
@@ -32,8 +32,8 @@ func TestReceiverPowerRespectsAddressOverride(t *testing.T) {
 				t.Fatal(err)
 			}
 			_, tvs := config.TVs(settings)
-			b := &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}
-			cmd := &command{beam: b}
+			b := &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}
+			cmd := &command{rimokon: b}
 			before := len(sim.State().Calls)
 			if code := cmd.linkedReceiverPower(context.Background(), tvs["den"], true); code != 0 || len(sim.State().Calls) != before {
 				t.Fatalf("TV override was accompanied by selected TV's receiver requests: %d, %v", code, sim.State().Calls)

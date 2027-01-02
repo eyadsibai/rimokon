@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
@@ -32,8 +32,8 @@ func TestWhatCountsAsRefusingAKey(t *testing.T) {
 			file := filepath.Join(t.TempDir(), "key")
 			tv := &TV{host: "10.0.0.1", shown: "k", events: make(chan message, 1), done: make(chan struct{}), say: io.Discard}
 			if tc.reply != "" {
-				v, _ := py.Load([]byte(tc.reply))
-				tv.events <- py.AsObject(v)
+				v, _ := jsonv.Load([]byte(tc.reply))
+				tv.events <- jsonv.AsObject(v)
 			}
 			if tc.ends {
 				tv.readErr = io.EOF

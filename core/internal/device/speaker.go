@@ -1,19 +1,21 @@
 package device
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A speaker isn't a TV: it has a volume and a mute, and says what it plays, and that's all
-// beam asks of it. So it has its own small interface and registry, beside the TV's Driver
+// rimokon asks of it. So it has its own small interface and registry, beside the TV's Driver
 // and Session.
 
-// SpeakerConfig is a speaker as it's set up in Beam's settings: BEAM_SPEAKER_<name>="<kind>
-// <host> k=v ..." (or the old BEAM_SONOS_<name>=<host>), or one given by address with -s
+// SpeakerConfig is a speaker as it's set up in Rimokon's settings: RIMOKON_SPEAKER_<name>="<kind>
+// <host> k=v ..." (or the old RIMOKON_SONOS_<name>=<host>), or one given by address with -s
 // (Name "" then).
 type SpeakerConfig struct {
 	Name, Kind, Host string
@@ -49,8 +51,8 @@ type SpeakerAudioOutput interface {
 // request of its own: there's no session to open or close.
 //
 // Errors are *Error values whose Msg is the whole sentence to tell the user, in the kind's
-// voice (cli's speaker voices). That sentence may quote the speaker (a refusal's text, a
-// reply that isn't what was asked), so it goes to stderr only: beam's log gets Beam's own
+// words. That sentence may quote the speaker (a refusal's text, a
+// reply that isn't what was asked), so it goes to stderr only: rimokon's log gets Rimokon's own
 // words for what kind of failure it was, from the Error's Kind:
 //
 //   - ErrNoAnswer: no reply (nothing at the address, no answer in time, a reply that
@@ -85,14 +87,14 @@ type SpeakerStatus struct {
 // SpeakerAnswered says which parts of a SpeakerStatus the speaker answered.
 type SpeakerAnswered struct{ Volume, Mute, Playback bool }
 
-// SpeakerReader is a Speaker whose mute and what plays can each be asked alone, as beam
-// sonos and beam-core speaker do.
+// SpeakerReader is a Speaker whose mute and what plays can each be asked alone, as rimokon sonos
+// does.
 type SpeakerReader interface {
 	Muted(ctx context.Context) (bool, error)
 	Playback(ctx context.Context) (string, error) // "" when it won't say
 }
 
-// SonosCommander is a Speaker with beam sonos's own commands: what SpeakerReader reads, and
+// SonosCommander is a Speaker with rimokon sonos's own commands: what SpeakerReader reads, and
 // a relative volume (signed points).
 type SonosCommander interface {
 	SpeakerReader
@@ -127,6 +129,8 @@ type SpeakerKind struct {
 	ValidMode                      func(name string) bool
 	// Groups: its driver is a SpeakerGrouper.
 	Groups bool
+	// Casts is what a cast gives these speakers as it is: nil when their driver is no SpeakerCaster.
+	Casts *SpeakerFormats
 	// NativeDB marks receivers whose master level is not a percentage.
 	NativeDB bool
 	New      SpeakerFactory
@@ -180,6 +184,30 @@ func HasSpeaker(kind string) bool {
 
 // SpeakerKinds are the kinds of speaker that have a driver, sorted.
 func SpeakerKinds() []string { return speakers.kinds() }
+
+// SpeakerBrands are the kinds that this is true of, for a sentence: "HEOS and Sonos".
+func SpeakerBrands(is func(SpeakerKind) bool) string {
+	var names []string
+	for _, kind := range SpeakerKinds() {
+		if k := AboutSpeaker(kind); is(k) {
+			names = append(names, cmp.Or(k.Brand, kind))
+		}
+	}
+	return textfmt.And(names)
+}
+
+// SpeakerOf is the speaker on this line of the settings: false when it has no address.
+func SpeakerOf(line *config.Dict) (SpeakerConfig, bool) {
+	if line == nil || line.Value("host") == "" {
+		return SpeakerConfig{}, false
+	}
+	c := SpeakerConfig{Name: line.Value("name"), Kind: cmp.Or(line.Value("kind"), config.DefaultSpeakerKind), Host: line.Value("host"),
+		Fields: map[string]string{}, Given: line.ByAddress()}
+	for _, k := range line.Keys() {
+		c.Fields[k] = line.Value(k)
+	}
+	return c, true
+}
 
 // OpenSpeaker is the speaker as set up: an Error of kind ErrCantDo when its kind has no
 // driver, or the driver's own error.

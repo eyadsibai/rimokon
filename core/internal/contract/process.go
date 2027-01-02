@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,7 +23,7 @@ import (
 // limit is how long a run may take: far longer than any does, so only a stuck one meets it.
 const limit = 90 * time.Second
 
-// Process is a beam that's running (Home.Start), or a script that runs it (Home.Script). It
+// Process is a rimokon that's running (Home.Start), or a script that runs it (Home.Script). It
 // leads a process group of its own, as a command typed in a terminal does.
 type Process struct {
 	t        testing.TB
@@ -39,13 +40,13 @@ type Process struct {
 	terminalScreen func() string // the transcript for a terminal, needed if the process hangs
 }
 
-// Start starts beam with these arguments. Its stdin stays open: Write to it, or CloseInput.
+// Start starts rimokon with these arguments. Its stdin stays open: Write to it, or CloseInput.
 func (h *Home) Start(args ...string) *Process {
 	h.t.Helper()
-	return h.start("beam "+strings.Join(args, " "), append([]string{h.asBeam()}, args...), files{})
+	return h.start("rimokon "+strings.Join(args, " "), append([]string{h.Path("install/bin/rimokon")}, args...), files{})
 }
 
-// Script starts a bash script that may run beam by name, as one of the user's would: a
+// Script starts a bash script that may run rimokon by name, as one of the user's would: a
 // loop, say, which a Ctrl-C must end.
 func (h *Home) Script(script string) *Process {
 	h.t.Helper()
@@ -95,7 +96,7 @@ func (h *Home) UnreadProgram(name string, args ...string) *Process {
 	return p
 }
 
-// Unread is Start, but nobody reads what beam writes to stdout, as once `| head -1` has its
+// Unread is Start, but nobody reads what rimokon writes to stdout, as once `| head -1` has its
 // line.
 func (h *Home) Unread(args ...string) *Process {
 	h.t.Helper()
@@ -103,7 +104,7 @@ func (h *Home) Unread(args ...string) *Process {
 	h.must(err)
 	defer w.Close()
 	h.must(r.Close())
-	return h.start("beam "+strings.Join(args, " ")+", unread", append([]string{h.asBeam()}, args...), files{out: w})
+	return h.start("rimokon "+strings.Join(args, " ")+", unread", append([]string{h.Path("install/bin/rimokon")}, args...), files{out: w})
 }
 
 // files are what a program is started on, where it isn't a pipe the test has the other end of.
@@ -133,6 +134,9 @@ func (h *Home) startIfSealed(what string, argv []string, on files) (*Process, er
 	p.cmd.Dir = h.Dir
 	for k, v := range h.env {
 		p.cmd.Env = append(p.cmd.Env, k+"="+v)
+	}
+	if slices.Contains(ownTools, filepath.Base(argv[0])) { // (only Rimokon runs these, in a test by a link on the PATH too)
+		p.cmd.Env = append(p.cmd.Env, "RIMOKON_STARTED=1")
 	}
 	// A group, not a session: on macOS the end of a session's leader takes its terminal away,
 	// and a test couldn't look at the terminal's settings any more

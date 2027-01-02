@@ -18,10 +18,10 @@ func TestVolumePolicyLGLaterMuteThroughAliasWins(t *testing.T) {
 	h.appendConfig(tvCaps)
 	bytes := netip.MustParseAddr(h.host).As4()
 	alias := fmt.Sprint(binary.BigEndian.Uint32(bytes[:]))
-	direct := h.with("LGTV_HOST=" + alias)
+	direct := h.with("RIMOKON_LG_HOST=" + alias)
 	// Pair the second spelling first, so neither request's ordering
 	// is delayed by a pairing prompt.
-	direct.Beam("vol").Want(0, "12\n", prompt)
+	direct.Rimokon("vol").Want(0, "12\n", prompt)
 	h.sim.Set(to{"volume": 12, "muted": true})
 	unlock := h.lock()
 	defer unlock()
@@ -32,7 +32,7 @@ func TestVolumePolicyLGLaterMuteThroughAliasWins(t *testing.T) {
 		return strings.Contains(string(b), "State:\tT")
 	})
 	unlock()
-	direct.Beam("mute").Want(0, "", "")
+	direct.Rimokon("mute").Want(0, "", "")
 	h.wantMuted(true)
 	h.signal(older, "older unmute", syscall.SIGCONT)
 	older.Wait().Want(0, "", "")
@@ -43,12 +43,12 @@ func TestVolumePolicyLGNoRulesRetainsOriginalMuteOrdering(t *testing.T) {
 	h := newTV(t)
 	bytes := netip.MustParseAddr(h.host).As4()
 	alias := fmt.Sprint(binary.BigEndian.Uint32(bytes[:]))
-	direct := h.with("LGTV_HOST=" + alias)
-	direct.Beam("vol").Want(0, "12\n", prompt)
-	direct.Beam("mute").Want(0, "", "")
+	direct := h.with("RIMOKON_LG_HOST=" + alias)
+	direct.Rimokon("vol").Want(0, "12\n", prompt)
+	direct.Rimokon("mute").Want(0, "", "")
 	h.wantMuted(true)
 	for _, suffix := range []string{".want", ".lock"} {
-		if _, err := os.Stat(h.Path("state/beam/lg-" + alias + suffix)); err != nil {
+		if _, err := os.Stat(h.Path("state/rimokon/lg-" + alias + suffix)); err != nil {
 			t.Errorf("no-policy command lost its original ordering path: %v", err)
 		}
 	}

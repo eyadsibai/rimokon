@@ -33,16 +33,16 @@ func samsungHome(t *testing.T) *contract.Home {
 		samsungSet(t, map[string]any{"pairing": "accept", "power": "on", "list_apps": true})
 	})
 	samsungSet(t, map[string]any{"pairing": "accept", "power": "on", "list_apps": true})
-	beamOK(t, h, "setup", Samsung)
+	rimokonOK(t, h, "setup", Samsung)
 	samsungSet(t, map[string]any{"clear": true, "pairing": "accept", "power": "on", "list_apps": true, "app": ""})
 	return h
 }
 
-func beamOK(t *testing.T, h *contract.Home, args ...string) *contract.Result {
+func rimokonOK(t *testing.T, h *contract.Home, args ...string) *contract.Result {
 	t.Helper()
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	if r.Code != 0 {
-		t.Fatalf("beam %v exited %d: stdout %q, stderr %q", args, r.Code, r.Out, r.Err)
+		t.Fatalf("rimokon %v exited %d: stdout %q, stderr %q", args, r.Code, r.Out, r.Err)
 	}
 	return r
 }
@@ -72,7 +72,7 @@ func samsungRead(t *testing.T, path string) string {
 
 func TestSamsungSetupPairedWithAPrivateToken(t *testing.T) {
 	h := samsungHome(t)
-	token := h.Path("config/beam/keys/samsung.samsung-token")
+	token := h.Path("config/rimokon/keys/samsung.samsung-token")
 	info, err := os.Stat(token)
 	if err != nil {
 		t.Fatal(err)
@@ -81,12 +81,12 @@ func TestSamsungSetupPairedWithAPrivateToken(t *testing.T) {
 	if value := samsungRead(t, token); !regexp.MustCompile(`^\d{8}\n?$`).MatchString(value) {
 		t.Fatal("pairing token is not eight digits")
 	}
-	samsungContains(t, samsungRead(t, h.Path("config/beam/config.toml")), "[tv.samsung]\nkind = 'samsung'\nhost = '"+Samsung+"'\nmac = '02:00:00:00:00:30'")
+	samsungContains(t, samsungRead(t, h.Path("config/rimokon/config.toml")), "[tv.samsung]\nkind = 'samsung'\nhost = '"+Samsung+"'\nmac = '02:00:00:00:00:30'")
 	prompts, ok := samsungState(t)["prompts"].(float64)
 	if !ok {
 		t.Fatal("simulator did not report a numeric prompt count before using the saved token")
 	}
-	beamOK(t, h, "tv", "key", "UP")
+	rimokonOK(t, h, "tv", "key", "UP")
 	after, ok := samsungState(t)["prompts"].(float64)
 	if !ok {
 		t.Fatal("simulator did not report a numeric prompt count after using the saved token")
@@ -96,10 +96,10 @@ func TestSamsungSetupPairedWithAPrivateToken(t *testing.T) {
 
 func TestSamsungRefusedPairingKeepsOldToken(t *testing.T) {
 	h := samsungHome(t)
-	token := h.Path("config/beam/keys/samsung.samsung-token")
+	token := h.Path("config/rimokon/keys/samsung.samsung-token")
 	before := samsungRead(t, token)
 	samsungSet(t, map[string]any{"pairing": "deny"})
-	r := h.Beam("tv", "pair")
+	r := h.Rimokon("tv", "pair")
 	if r.Code == 0 {
 		t.Fatal("pair unexpectedly succeeded")
 	}
@@ -111,20 +111,20 @@ func TestSamsungRefusedPairingKeepsOldToken(t *testing.T) {
 
 func TestSamsungStatusAndVolume(t *testing.T) {
 	h := samsungHome(t)
-	beamOK(t, h, "tv", "vol", "27")
-	beamOK(t, h, "tv", "vol", "up")
-	out := beamOK(t, h, "tv", "status").Out
+	rimokonOK(t, h, "tv", "vol", "27")
+	rimokonOK(t, h, "tv", "vol", "up")
+	out := rimokonOK(t, h, "tv", "status").Out
 	for _, want := range []string{"[TV] Samsung Q60 Series (55) QE55Q60AAUXXU", "power:   on", "volume:  28"} {
 		samsungContains(t, out, want)
 	}
-	beamOK(t, h, "tv", "mute")
+	rimokonOK(t, h, "tv", "mute")
 	samsungEqual(t, samsungState(t)["muted"], true)
-	beamOK(t, h, "tv", "unmute")
+	rimokonOK(t, h, "tv", "unmute")
 	samsungEqual(t, samsungState(t)["muted"], false)
 	var report struct {
 		TV map[string]any `json:"tv"`
 	}
-	if err := json.Unmarshal([]byte(beamOK(t, h, "status", "--json").Out), &report); err != nil {
+	if err := json.Unmarshal([]byte(rimokonOK(t, h, "status", "--json").Out), &report); err != nil {
 		t.Fatal(err)
 	}
 	samsungEqual(t, report.TV["backend"], "samsung")
@@ -134,9 +134,9 @@ func TestSamsungStatusAndVolume(t *testing.T) {
 
 func TestSamsungKeysAndInputs(t *testing.T) {
 	h := samsungHome(t)
-	beamOK(t, h, "tv", "key", "up", "back", "volumeup")
-	beamOK(t, h, "tv", "input", "2")
-	beamOK(t, h, "tv", "pause")
+	rimokonOK(t, h, "tv", "key", "up", "back", "volumeup")
+	rimokonOK(t, h, "tv", "input", "2")
+	rimokonOK(t, h, "tv", "pause")
 	state := samsungState(t)
 	samsungEqual(t, state["keys"], []any{"KEY_UP", "KEY_RETURN", "KEY_VOLUP", "KEY_HDMI2", "KEY_PAUSE"})
 	samsungEqual(t, state["source"], "HDMI2")
@@ -153,30 +153,30 @@ func samsungLaunch(t *testing.T, want map[string]any) {
 
 func TestSamsungApps(t *testing.T) {
 	h := samsungHome(t)
-	samsungContains(t, beamOK(t, h, "tv", "apps").Out, "Prime Video")
-	r := beamOK(t, h, "tv", "app", "netflix")
+	samsungContains(t, rimokonOK(t, h, "tv", "apps").Out, "Prime Video")
+	r := rimokonOK(t, h, "tv", "app", "netflix")
 	samsungContains(t, r.Out, "launched Netflix")
 	samsungEqual(t, r.Err, "")
 	samsungLaunch(t, map[string]any{"appId": "3201907018807", "via": "rest"})
-	beamOK(t, h, "tv", "youtube", "https://youtu.be/dQw4w9WgXcQ")
+	rimokonOK(t, h, "tv", "youtube", "https://youtu.be/dQw4w9WgXcQ")
 	samsungLaunch(t, map[string]any{"appId": "111299001912", "action_type": "DEEP_LINK", "metaTag": "v=dQw4w9WgXcQ"})
-	beamOK(t, h, "tv", "open", "https://example.com/")
+	rimokonOK(t, h, "tv", "open", "https://example.com/")
 	samsungLaunch(t, map[string]any{"appId": "org.tizen.browser", "action_type": "NATIVE_LAUNCH", "metaTag": "https://example.com/"})
 }
 
 func TestSamsungAppsWhenTVWillNotListThem(t *testing.T) {
 	h := samsungHome(t)
 	samsungSet(t, map[string]any{"list_apps": false})
-	out := beamOK(t, h, "tv", "apps").Out
+	out := rimokonOK(t, h, "tv", "apps").Out
 	samsungContains(t, out, "org.tizen.browser")
 	samsungContains(t, out, "Spotify")
 }
 
 func TestSamsungStandbyAndWakeOnLAN(t *testing.T) {
 	h := samsungHome(t)
-	beamOK(t, h, "tv", "off")
+	rimokonOK(t, h, "tv", "off")
 	samsungEqual(t, samsungState(t)["power"], "standby")
-	samsungContains(t, beamOK(t, h, "tv", "off").Out, "already off")
+	samsungContains(t, rimokonOK(t, h, "tv", "off").Out, "already off")
 	keys, ok := samsungState(t)["keys"].([]any)
 	if !ok {
 		t.Fatal("missing key trace")
@@ -188,17 +188,17 @@ func TestSamsungStandbyAndWakeOnLAN(t *testing.T) {
 		}
 	}
 	samsungEqual(t, count, 1)
-	down := h.Beam("tv", "status")
+	down := h.Rimokon("tv", "status")
 	samsungEqual(t, down.Code, 1)
 	samsungContains(t, down.Out, "power:   standby")
-	samsungContains(t, beamOK(t, h, "tv", "on").Out, "wake packet sent")
+	samsungContains(t, rimokonOK(t, h, "tv", "on").Out, "wake packet sent")
 	Wait(t, "Wake-on-LAN to wake it", func() bool { return samsungState(t)["power"] == "on" })
-	samsungContains(t, beamOK(t, h, "tv", "on").Out, "already on")
+	samsungContains(t, rimokonOK(t, h, "tv", "on").Out, "already on")
 }
 
 func TestSamsungIsDiscovered(t *testing.T) {
 	h := samsungHome(t)
-	out := beamOK(t, h, "discover").Out
+	out := rimokonOK(t, h, "discover").Out
 	if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(Samsung) + ` +samsung .*\bQE55Q60AAUXXU\b`).MatchString(out) {
 		t.Fatalf("discovery did not report the Samsung model: %q", out)
 	}

@@ -41,8 +41,8 @@ func TestSetupAnnouncesRollbackWhenPairingCancelsBeforeTheSignalWatcher(t *testi
 	defer tv.Close()
 	conf := fmt.Sprintf("[tv.attic]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nspeaker = 'den'\n", tv.Host(), tv.APIPort(), tv.PairPort())
 	setupBox(t, conf)
-	t.Setenv("BEAM_TV_KIND", "")
-	t.Setenv("BEAM_TV_HOST", "")
+	t.Setenv("RIMOKON_TV_KIND", "")
+	t.Setenv("RIMOKON_TV_HOST", "")
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
 	// A signal cancels pairing before the watcher runs its setup callback. Keep that
@@ -53,7 +53,7 @@ func TestSetupAnnouncesRollbackWhenPairingCancelsBeforeTheSignalWatcher(t *testi
 		staged, readErr = os.ReadFile(config.ConfigFile())
 		cancel(gotSignal{syscall.SIGINT})
 	}, notice: func() { atNotice, noticeErr = os.ReadFile(config.ConfigFile()) }}
-	b := &beam{stdout: io.Discard, stderr: terminal, undo: &undoable{}}
+	b := &rimokon{stdout: io.Discard, stderr: terminal, undo: &undoable{}}
 	d := discover.Device{IP: tv.Host(), Kind: "androidtv", Name: tv.Name()}
 	if _, err := b.setUpTV(ctx, d, "attic", nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("setup returned %v before the code prompt; terminal shows %q", err, terminal.String())
@@ -81,7 +81,7 @@ func TestSetupAnnouncesAnInterruptWhileRestoringAfterAPairingError(t *testing.T)
 	t.Cleanup(func() { restoreTime = previousTimeout })
 	restoreTime = time.Hour
 	var terminal bytes.Buffer
-	b := &beam{stdout: io.Discard, stderr: &terminal}
+	b := &rimokon{stdout: io.Discard, stderr: &terminal}
 	restoring, release := make(chan struct{}), make(chan struct{})
 	result := make(chan int, 1)
 	go func() {
@@ -139,7 +139,7 @@ func TestSetupStoppedBeforeATVIsSavedDoesntTouchTheSettings(t *testing.T) {
 	ctx, cancel := context.WithCancelCause(context.Background())
 	cancel(gotSignal{syscall.SIGINT})
 	var terminal bytes.Buffer
-	b := &beam{stdout: io.Discard, stderr: &terminal, undo: &undoable{}}
+	b := &rimokon{stdout: io.Discard, stderr: &terminal, undo: &undoable{}}
 	b.undo.stop(func() {})
 	_, err = b.setUpTV(ctx, discover.Device{IP: "127.250.250.250", Kind: "androidtv", Name: "Attic"}, "attic", nil)
 	after, statErr := os.Stat(config.ConfigFile())
@@ -151,7 +151,7 @@ func TestSetupStoppedBeforeATVIsSavedDoesntTouchTheSettings(t *testing.T) {
 	}
 }
 
-// With what reads beam's output gone there's nobody to tell.
+// With what reads rimokon's output gone there's nobody to tell.
 func TestSetupThatNobodyReadsSaysNothingOfTheRollback(t *testing.T) {
 	host := refuseSetupPorts(t, 3001)
 	conf := "[tv.den]\nkind = 'lg'\nhost = '" + host + "'\nspeaker = 'den'\n"
@@ -161,7 +161,7 @@ func TestSetupThatNobodyReadsSaysNothingOfTheRollback(t *testing.T) {
 		var terminal bytes.Buffer
 		// The signal comes while the TV is asked
 		stderr := &interruptAt{Writer: &terminal, at: "connecting (", interrupt: func() { cancel(gotSignal{sig}) }}
-		b := &beam{stdout: io.Discard, stderr: stderr, undo: &undoable{}}
+		b := &rimokon{stdout: io.Discard, stderr: stderr, undo: &undoable{}}
 		_, err := b.setUpTV(ctx, discover.Device{IP: host, Kind: "lg", Name: "Den"}, "den", nil)
 		if err == nil || configNow(t) != conf || strings.Contains(terminal.String(), "putting your settings back") != says {
 			t.Errorf("%v: setup returned %v, the config is %q; the terminal shows %q", sig, err, configNow(t), terminal.String())
@@ -183,7 +183,7 @@ func (w *interruptAt) Write(p []byte) (int, error) {
 	return w.Writer.Write(p)
 }
 
-// Until a TV's settings are back a second signal waits: only then may it end beam outright.
+// Until a TV's settings are back a second signal waits: only then may it end rimokon outright.
 func TestSetupLetsASecondSignalEndItOnlyOnceTheSettingsAreBack(t *testing.T) {
 	tv, err := atvremote.Start(atvremote.Options{})
 	if err != nil {
@@ -192,11 +192,11 @@ func TestSetupLetsASecondSignalEndItOnlyOnceTheSettingsAreBack(t *testing.T) {
 	defer tv.Close()
 	conf := fmt.Sprintf("[tv.attic]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nspeaker = 'den'\n", tv.Host(), tv.APIPort(), tv.PairPort())
 	setupBox(t, conf)
-	t.Setenv("BEAM_TV_KIND", "")
-	t.Setenv("BEAM_TV_HOST", "")
+	t.Setenv("RIMOKON_TV_KIND", "")
+	t.Setenv("RIMOKON_TV_HOST", "")
 	ctx, cancel := context.WithCancelCause(context.Background())
 	defer cancel(nil)
-	b := &beam{stdout: io.Discard, undo: &undoable{}}
+	b := &rimokon{stdout: io.Discard, undo: &undoable{}}
 	var atReset []string
 	half := false
 	b.stderr = &interruptAtCode{interrupt: func() {
@@ -208,6 +208,6 @@ func TestSetupLetsASecondSignalEndItOnlyOnceTheSettingsAreBack(t *testing.T) {
 		t.Fatalf("setup returned %v; the TV was half set up at the signal: %v", err, half)
 	}
 	if len(atReset) != 1 || atReset[0] != conf {
-		t.Errorf("a second signal could end beam with the settings at %q; want them back, once, as %q", atReset, conf)
+		t.Errorf("a second signal could end rimokon with the settings at %q; want them back, once, as %q", atReset, conf)
 	}
 }

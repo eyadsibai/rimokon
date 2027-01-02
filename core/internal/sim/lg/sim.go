@@ -1,14 +1,13 @@
 //go:build linux || darwin
 
-// Package lg is a simulated LG webOS TV: the TV's side of SSAP, its second-screen API, for
-// testing Beam's LG support without a TV. Test-only: nothing shipped uses it.
+// Package lg simulates the TV side of SSAP on an LG webOS TV.
 //
 //	sim, err := lg.Start(lg.Options{})                  // on an address of its own
 //	sim.Set(map[string]any{"app": "netflix"})           // as POST /_sim/set
 //	sim.State().Launches                                // as GET /_sim/state
 //	sim.Close()
 //
-// It serves what LG's phone apps and Beam talk to:
+// It serves these interfaces for the driver and LG's phone apps:
 //   - SSAP over WebSocket on 3000 (ws) and 3001 (wss, self-signed): the register handshake, with
 //     a pairing PROMPT that issues a client-key, then requests and subscriptions to ssap:// URIs
 //     (volume, power, apps, inputs, toasts, the keyboard, media keys), and the read-only ones a
@@ -27,24 +26,22 @@
 //     and names its screen; and what DIAL launched, SSAP's system.launcher/close is refused
 //     with "403 access denied", while DIAL's DELETE stops it;
 //   - YouTube's lounge on 1817 (lounge.go), which is how a remote tells that app what to play, and
-//     the app asking who's watching first;
+//     the app asking who's watching first, also as its screen has it (accounts.go);
 //   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
-//   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
+//   - with Options.DLNA, a MediaRenderer for video playback:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
 //     video's first bytes, as a TV does.
 //
 // And for tests, on 1817: GET /_sim/state (State) and POST /_sim/set (Set), and what stands in
 // for developer.lge.com's Developer Mode session calls (/secure/CheckDevModeSession.dev and
-// ResetDevModeSession.dev, with LGTV_DEVMODE_URL=http://<host>:1817).
+// ResetDevModeSession.dev, with RIMOKON_LG_DEVMODE_URL=http://<host>:1817).
 //
 // The message shapes follow the client libraries that speak this protocol to real TVs, and the
 // responses they captured: aiowebostv (github.com/home-assistant-libs/aiowebostv), pywebostv
 // (github.com/supersaiyanmode/PyWebOSTV) and LGWebOSRemote (github.com/klattimer/LGWebOSRemote),
-// and were checked against a real webOS TV's replies (#91; the values here are generic). This
-// tests Beam's side of the protocol; it isn't LG's firmware. It was Python first
-// and answers as that did: testdata retains the recorded Python replies, and parity_test.go
-// says where this one differs on purpose.
+// and were checked against a real webOS TV (#91). The values here are generic.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package lg
 
 import (
@@ -62,7 +59,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -105,25 +102,24 @@ type Options struct {
 	PromptTime time.Duration
 	// RemoteShut has 3000 and 3001 refuse connections while the rest answers (#758). Which ports a
 	// real LG shuts with "LG Connect Apps" off wasn't recorded.
-	RemoteShut      bool
-	DLNA            bool          // also the TV's DLNA MediaRenderer
-	DLNAWakeDelay   time.Duration // time after waking from off before the renderer answers
-	AudioWakeDelay  time.Duration // time after wake before audio writes are accepted
-	DLNAStreamReads bool          // consume a conversion continuously instead of sampling its first bytes
-	Moonlight       bool          // Moonlight is sideloaded on it (com.limelight.webos), as the wireless screen needs
-	DottedAppName   bool          // a launcher title containing a dot, distinct from its ID
-	ExtraApp        [2]string     // one more app in the launcher, by its ID and title
-	ExtraInput      [2]string     // one more input, by its ID and label
-	HomeDashboard   bool          // the launcher lists Home Dashboard, but not the Home screen
-	WOL             bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	RemoteShut     bool
+	DLNA           bool          // also the TV's DLNA MediaRenderer
+	DLNAWakeDelay  time.Duration // time after waking from off before the renderer answers
+	AudioWakeDelay time.Duration // time after wake before audio writes are accepted
+	Moonlight      bool          // Moonlight is sideloaded on it (com.limelight.webos), as the wireless screen needs
+	DottedAppName  bool          // a launcher title containing a dot, distinct from its ID
+	ExtraApp       [2]string     // one more app in the launcher, by its ID and title
+	ExtraInput     [2]string     // one more input, by its ID and label
+	HomeDashboard  bool          // the launcher lists Home Dashboard, but not the Home screen
+	WOL            bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
 	// Late is how long it takes to answer a search (simkit.SSDP).
 	Late time.Duration
 	// LoadTransition is what the renderer says while it loads a video it's told to play from its
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
 	LoadTransition Load
-	// PausedSeekRefused has the renderer refuse a Seek while it's paused, as a real LG C1 paused at the
-	// TV itself seemed to (#782). Its answer wasn't recorded: here it's UPnP's 701.
+	// PausedSeekRefused has the renderer refuse a Seek while it's paused, with UPnP's 501, as a real LG C1
+	// did all eight times on 2027-01-02: 1 s and 6 s after a pause from here, and after its own remote's (#782).
 	PausedSeekRefused bool
 	// PlayFault is what goes wrong when the renderer is told to play a video from its beginning (#770).
 	// None was seen on a real TV: they're what the caster has to cope with.
@@ -268,7 +264,10 @@ type Launch struct {
 	ContentID string         `json:"contentId,omitempty"`
 	ID        string         `json:"id"`
 	Params    map[string]any `json:"params"`
-	said      any            // the params, as the client wrote them
+	// Power is the TV's state when that was standby: nobody sees the app then. A real LG in standby took a cast that
+	// way, and its player came up with the screen off (2027-01-02).
+	Power string `json:"power,omitempty"`
+	said  any    // the params, as the client wrote them
 }
 
 // MarshalJSON is the launch with what the client said of it.
@@ -277,16 +276,19 @@ func (l Launch) MarshalJSON() ([]byte, error) {
 	if l.ContentID != "" {
 		obj.Set("contentId", l.ContentID)
 	}
+	if l.Power != "" {
+		obj.Set("power", l.Power)
+	}
 	return []byte(simkit.JSON(obj)), nil
 }
 
 // Pointer is a message on the pointer input socket that isn't a button: a move, click or scroll.
 type Pointer struct {
-	Type string     `json:"type"`
-	DX   string     `json:"dx"`
-	DY   string     `json:"dy"`
-	Down string     `json:"down"`
-	said *py.Object // every field of it
+	Type string        `json:"type"`
+	DX   string        `json:"dx"`
+	DY   string        `json:"dy"`
+	Down string        `json:"down"`
+	said *jsonv.Object // every field of it
 }
 
 // MarshalJSON is the fields the client sent.
@@ -344,8 +346,9 @@ type State struct {
 	MuteDelay        MuteDelay              `json:"mute_delay"`
 	QuickStart       bool                   `json:"quick_start"`
 	MoonlightInstall *MoonlightInstallState `json:"moonlight_install,omitempty"`
-	Lounge           *LoungeState           `json:"lounge,omitempty"`      // nil until it's used
-	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"` // Plex's search, nil when it isn't open
+	Lounge           *LoungeState           `json:"lounge,omitempty"`           // nil until it's used
+	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"`      // Plex's search, nil when it isn't open
+	Accounts         *Accounts              `json:"youtube_accounts,omitempty"` // YouTube asking who's watching, on its screen
 	DevMode          DevModeState           `json:"devmode"`
 	DLNA             *DLNAState             `json:"dlna"` // nil without Options.DLNA
 }
@@ -416,6 +419,7 @@ type Sim struct {
 	dlnaReadyAt  time.Time       // renderer availability after a full wake
 	audioReadyAt time.Time       // audio write availability after wake
 	loading      loading         // the load under way (Options.LoadTransition)
+	titled       string          // what the video its renderer was given last is called (Titled)
 	played       map[string]bool // the videos its renderer has been told to play, by file name
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
@@ -423,6 +427,9 @@ type Sim struct {
 	hangs        int                     // so many starts are to hang (HangStarts)
 	hung         bool                    // the video it has does
 	names        func(uri string) string // how its renderer names what's on (Names)
+	behind       *Behind                 // and what it does with another app over its video (BehindAnApp)
+	covered      bool                    // there is one
+	walled       string                  // it reaches no video at this port (Walled)
 	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
 	isSound      bool                    // what its renderer was given last is (Options.Sound)
 	listening    *listening              // the sound it's reading, before it plays
@@ -453,9 +460,10 @@ type Sim struct {
 
 // settings are what only /_sim/set sees.
 type settings struct {
-	errors         *py.Object // State.Errors, in the order they were given
-	screen         string     // the image on screen
-	removed        string     // the launcher's app that the owner deleted
+	errors         *jsonv.Object // State.Errors, in the order they were given
+	answers        *jsonv.Object // what it says to requests, by their URIs, in place of its own answers
+	screen         string        // the image on screen
+	removed        string        // the launcher's app that the owner deleted
 	name, model    string
 	devToken       string
 	devInstallMode string
@@ -467,6 +475,7 @@ type settings struct {
 	allowSoundShareClose  bool
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
+	wakesAfter            int       // once so many answers have said that it's in standby, it's on (0: none do that)
 	dialStopRace          bool      // YouTube exits just before the next DIAL DELETE
 	mediaDelay            Seconds   // how long an app takes for play or pause, after the TV's answer
 	mediaIgnored          bool      // and it never does them
@@ -539,7 +548,7 @@ func start(opts Options) (*Sim, error) {
 func newSim(opts Options) *Sim {
 	s := &Sim{opts: opts, pointer: "/resources/" + randomHex(20) + "/netinput.pointer.sock", player: simkit.NewPlayer(opts.Host),
 		done: make(chan struct{}), running: map[string]bool{}, keys: map[string]bool{}, sockets: map[*simkit.WS]string{},
-		more: settings{errors: py.NewObject(), screen: solidJPEG(24, 32, 48), name: opts.Name, model: opts.Model},
+		more: settings{errors: jsonv.NewObject(), screen: solidJPEG(24, 32, 48), name: opts.Name, model: opts.Model},
 		st: State{Power: active, Volume: 12, App: liveTV, Pairing: opts.Pairing, MAC: opts.MAC, Inputs: map[string]Input{},
 			SoundOutput: "tv_speaker", DIAL: DIALState{Reattach: true, Screens: true, Standby: true}}}
 	if opts.Demo == nil {
@@ -788,7 +797,7 @@ func (s *Sim) load() Load {
 	return s.opts.LoadTransition
 }
 
-// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.
+// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere, as it plays too.
 func (s *Sim) RefuseSeeks(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -836,6 +845,14 @@ func (s *Sim) Played() int {
 	return s.player.State().Position
 }
 
+// Titled is what the video that its renderer was given last is called, by what came with it: an LG shows that as the
+// video starts. "" for one that came without a title.
+func (s *Sim) Titled() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.titled
+}
+
 // DemoBytes is the number of media bytes actually read in the demo.
 func (s *Sim) DemoBytes() int64 { return s.demoBytes.Load() }
 
@@ -856,6 +873,7 @@ func (s *Sim) state() State {
 	}
 	st.Lounge = st.Lounge.clone()
 	st.LetterGrid = st.LetterGrid.clone()
+	st.Accounts = st.Accounts.clone()
 	st.Paired = len(s.keys)
 	st.Keys, st.Pointer, st.Toasts = slices.Clone(st.Keys), slices.Clone(st.Pointer), slices.Clone(st.Toasts)
 	st.Alerts = slices.Clone(st.Alerts)
@@ -887,14 +905,14 @@ func (s *Sim) stateJSON() any {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st := s.state()
-	v, _ := py.Load([]byte(simkit.JSON(st)))
-	o := py.AsObject(v)
+	v, _ := jsonv.Load([]byte(simkit.JSON(st)))
+	o := jsonv.AsObject(v)
 	o.Set("errors", s.more.errors) // replaced whole by a set, never changed in place
 	if !s.searched {
 		o.Set("youtube_search", nil)
 	}
 	if st.DIAL.Screen == "" {
-		py.AsObject(o.Get("dial")).Set("screen", nil)
+		jsonv.AsObject(o.Get("dial")).Set("screen", nil)
 	}
 	return o
 }
@@ -909,10 +927,11 @@ func (s *Sim) clear() {
 	clear(s.running)
 	s.running[s.st.App] = true
 	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay, s.more.keyboardDelay = 0, 0, 0, 0
-	s.more.leaveOnceSeen = [2]string{}
+	s.more.leaveOnceSeen, s.more.wakesAfter = [2]string{}, 0
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
 	s.st.Lounge, s.lounge.offline = nil, false
+	s.st.Accounts, s.lounge.says = nil, nil
 	s.st.DevMode, s.more.devEcho = DevModeState{}, false
 	if st := s.st.MoonlightInstall; st != nil {
 		// The recording is cleared. The staged file and installed apps remain.
@@ -923,8 +942,11 @@ func (s *Sim) clear() {
 	s.loading, s.played = loading{}, map[string]bool{}
 }
 
-// forgetYouTube is what's left of it once it stops.
+// forgetYouTube is what's left of it once it stops. Started again, it asks who's watching again.
 func (s *Sim) forgetYouTube() {
+	if s.st.Accounts != nil {
+		s.st.Accounts.Chosen = ""
+	}
 	s.st.YouTubeSearch, s.searched = "", false
 	s.st.DIAL.Started, s.st.DIAL.Screen, s.fresh = false, "", false
 	s.leaveLounge()
@@ -949,6 +971,7 @@ func checkPairing(v string) error {
 //   - "errors": {"<uri>": "<text>"}: requests to that URI answer an error with that text, as
 //     current firmware refuses some with "401 insufficient permissions"; "unanswered":
 //     ["<uri>"]: they get no answer at all, as from a TV too busy to reply;
+//   - "answers": {"<uri>": {...}}: requests to that URI are answered with this, as by a webOS with more of them;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
 //   - "removed": "<app>": an app of the launcher that the owner deleted: no list has it, and a
@@ -963,6 +986,8 @@ func checkPairing(v string) error {
 //     hear of it. Nothing else waits for that;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
+//   - "wakes_after": N: it has been woken from standby, but still says standby the next N times it's asked for its
+//     power. Then it's on;
 //   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
 //     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
 //     "media_ignored": true: they never do;
@@ -980,11 +1005,17 @@ func checkPairing(v string) error {
 //   - "youtube_picker": ["RIGHT", "ENTER"]: YouTube asks who's watching until these keys are pressed
 //     one after the other, and its lounge says nothing of what plays until then (lounge.go); []: an
 //     account was chosen some other way;
+//   - "youtube_accounts": {"accounts": 2}: YouTube asks who's watching, with so many accounts, while it's on
+//     the screen. A screenshot has the question, and LEFT, RIGHT and OK work on it. What else can be said of it
+//     is in accounts.go, as "at": 1 (the ring is on the second). null: an account was chosen some other way;
+//   - "youtube_plays": {"videoId": "x", "state": "2"}: what YouTube answers to a remote that asks what plays,
+//     whatever does; false: it doesn't answer; null: what's true;
 //   - "youtube_online": false: the TV's YouTube app can't reach YouTube, so the lounge doesn't know it,
 //     and the links to it are gone;
 //   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
 //     a client do, and aren't among State's keys;
-//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//   - "letter_grid": {}: Plex has its search open, with today's keyboard as it is on a real LG, while it's the app on
+//     screen; {"older": true}: with the one it had in November 2026;
 //     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
 //     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
 //     two are lost (lettergrid.go); null: it's closed;
@@ -1001,13 +1032,14 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-func (s *Sim) set(changes *py.Object) error {
+func (s *Sim) set(changes *jsonv.Object) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, more := s.st, s.more
 	st.Inputs = maps.Clone(st.Inputs)
 	var power, app, dismissedAlert string
 	var picker, remote []string
+	var plays any
 	online := true
 	var forget, clearLog bool
 	for _, k := range changes.Keys {
@@ -1046,6 +1078,8 @@ func (s *Sim) set(changes *py.Object) error {
 			more.errors, err = errorTexts(v)
 		case "unanswered":
 			st.Unanswered, err = uris(v)
+		case "answers":
+			more.answers, err = answersFrom(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
 		case "removed":
@@ -1064,6 +1098,8 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &more.allowSoundShareClose)
 		case "leave_once_seen":
 			more.leaveOnceSeen, err = appToApp(v)
+		case "wakes_after":
+			err = count(k, v, &more.wakesAfter)
 		case "mute_delay":
 			st.MuteDelay, err = muteDelay(v)
 		case "playing":
@@ -1088,6 +1124,10 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &st.DIAL.Standby)
 		case "youtube_picker":
 			picker, err = keyNames(k, v)
+		case "youtube_accounts":
+			st.Accounts, err = accountsFrom(v)
+		case "youtube_plays":
+			plays, err = youtubePlaysFrom(v)
 		case "youtube_online":
 			err = simkit.SetBool(k, v, &online)
 		case "remote":
@@ -1166,8 +1206,16 @@ func (s *Sim) set(changes *py.Object) error {
 			s.leaveLounge()
 		}
 	}
+	if changes.Has("youtube_plays") {
+		s.lounge.says = plays
+	}
 	if changes.Has("youtube_picker") {
 		s.askWho(picker)
+	}
+	if changes.Has("youtube_accounts") && s.st.Accounts == nil {
+		s.saysWhatPlays(slices.Collect(maps.Values(s.lounge.links))...)
+	} else if app := s.st.Lounge; changes.Has("youtube_accounts") && app != nil { // a real one asks once a video is over
+		app.Video, app.Start = "", 0
 	}
 	for _, key := range remote {
 		s.press(key)
@@ -1189,7 +1237,7 @@ func count(name string, v any, to *int) error {
 }
 
 func seconds(v any, to *Seconds, usage string) error {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if f := n.Float(); ok && f >= 0 && f < 1e6 {
 		*to = Seconds(f)
 		return nil
@@ -1199,7 +1247,7 @@ func seconds(v any, to *Seconds, usage string) error {
 
 // appToApp is leave_once_seen's {"<app>": "<other app>"}.
 func appToApp(v any) (pair [2]string, err error) {
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil || len(o.Keys) != 1 {
 		return pair, errors.New(`leave_once_seen: {"<app>": "<other app>"}`)
 	}
@@ -1212,7 +1260,7 @@ func appToApp(v any) (pair [2]string, err error) {
 
 func muteDelay(v any) (d MuteDelay, err error) {
 	const usage = `mute_delay: seconds, or {"on": seconds, "off": seconds}`
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil {
 		err = seconds(v, &d.On, usage)
 		d.Off = d.On
@@ -1233,13 +1281,13 @@ func muteDelay(v any) (d MuteDelay, err error) {
 
 func setInputs(v any, to map[string]Input) error {
 	bad := errors.New(`inputs is {"HDMI_1": {"connected": true, "hdmiPlugIn": true}, ...}`)
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil {
 		return bad
 	}
 	for _, id := range o.Keys {
 		in, ok := to[id]
-		flags := py.AsObject(o.Get(id))
+		flags := jsonv.AsObject(o.Get(id))
 		if !ok || flags == nil {
 			return bad
 		}
@@ -1259,8 +1307,8 @@ func setInputs(v any, to map[string]Input) error {
 	return nil
 }
 
-func errorTexts(v any) (*py.Object, error) {
-	o := py.AsObject(v)
+func errorTexts(v any) (*jsonv.Object, error) {
+	o := jsonv.AsObject(v)
 	ok := o != nil
 	if ok {
 		for _, k := range o.Keys {
@@ -1270,6 +1318,21 @@ func errorTexts(v any) (*py.Object, error) {
 	}
 	if !ok {
 		return nil, errors.New(`errors is {"ssap://...": "401 insufficient permissions", ...}`)
+	}
+	return o, nil
+}
+
+// answersFrom is an object by its URI, for each request that's to be answered with one.
+func answersFrom(v any) (*jsonv.Object, error) {
+	o := jsonv.AsObject(v)
+	ok := o != nil
+	if ok {
+		for _, k := range o.Keys {
+			ok = ok && jsonv.AsObject(o.Get(k)) != nil
+		}
+	}
+	if !ok {
+		return nil, errors.New(`answers is {"ssap://...": {"volume": 7}, ...}`)
 	}
 	return o, nil
 }
@@ -1393,6 +1456,10 @@ func (s *Sim) foreground(app string) {
 	s.running[app] = true
 	if app != s.st.App {
 		s.st.App = app
+		if app == youTube {
+			s.lounge.opened = time.Now()
+		}
+		s.cover()
 		s.notify(foregroundApp)
 	}
 }

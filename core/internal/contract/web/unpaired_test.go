@@ -18,7 +18,7 @@ func TestPressesNeverPair(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			w := newRemote(t)
-			w.Home = w.Without("BEAM_TEST_KEY_WAIT")
+			w.Home = w.Without("RIMOKON_TEST_KEY_WAIT")
 			var prompts func() int
 			host := ""
 			contract.NewSim(t, func() (contract.Simulator, error) {

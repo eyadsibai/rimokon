@@ -124,6 +124,11 @@ func (r *remote) listen(aid int) <-chan heardPiece {
 
 const playing = "nowPlaying onStateChange "
 
+// listed is the app's word on a video that it has in its list while it asks who's watching.
+func listed(video string) heardPiece {
+	return heardPiece{"playlistModified ", video, ""}
+}
+
 func wantHeard(t *testing.T, heard <-chan heardPiece, want heardPiece) {
 	t.Helper()
 	select {
@@ -166,6 +171,7 @@ func setTV(t *testing.T, s *Sim, changes map[string]any) {
 
 // A remote tells the app what to play, and the app says to every remote that it does.
 func TestLounge_Plays(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	r, _ := linked(t, s)
 	other, _ := linked(t, s)
@@ -175,10 +181,10 @@ func TestLounge_Plays(t *testing.T) {
 	}
 	wantHeard(t, heard, heardPiece{playing, "jNQXAC9IVRw", "1"})
 	wantHeard(t, too, heardPiece{playing, "jNQXAC9IVRw", "1"})
-	r.tell("getNowPlaying", "", "")
+	r.tell("pause", "", "") // the simulated app doesn't know it
 	wantSilence(t, heard)
 	want := LoungeState{Picker: []string{}, Links: 2, Video: "jNQXAC9IVRw", Start: 42, Sent: []LoungeSent{
-		{Remote: "test", Command: "setPlaylist", Video: "jNQXAC9IVRw", Start: 42}, {Remote: "test", Command: "getNowPlaying"}}}
+		{Remote: "test", Command: "setPlaylist", Video: "jNQXAC9IVRw", Start: 42}, {Remote: "test", Command: "pause"}}}
 	if got, _ := json.Marshal(s.State().Lounge); string(got) != string(must(json.Marshal(want))) {
 		t.Errorf("the lounge is %s", got)
 	}
@@ -195,21 +201,25 @@ func must(b []byte, err error) []byte {
 	return b
 }
 
-// Asking who's watching, the app plays the video behind its accounts, and nobody is told before one
-// is chosen: with the whole row of keys, pressed in YouTube, whoever presses them.
+// Asking who's watching, the app plays the video behind its accounts, and nobody is told that it plays before
+// one is chosen: with the whole row of keys, pressed in YouTube, whoever presses them.
 func TestLounge_AsksWhosWatching(t *testing.T) {
+	simtest.Alone(t)
 	for _, by := range []string{"the TV's remote", "a client"} {
 		t.Run(by, func(t *testing.T) {
 			s := tvOn(t)
 			setTV(t, s, map[string]any{"youtube_picker": []string{"RIGHT", "ENTER"}})
 			r, _ := linked(t, s)
 			heard := r.listen(2)
-			r.tell("setPlaylist", "jNQXAC9IVRw", "0")
+			for range 2 {
+				r.tell("setPlaylist", "jNQXAC9IVRw", "0")
+				wantHeard(t, heard, listed("jNQXAC9IVRw"))
+			}
 			wantSilence(t, heard)
 			if got := s.State().Lounge; got.Video != "jNQXAC9IVRw" || len(got.Picker) != 2 {
 				t.Errorf("the lounge is %+v, want the video behind the accounts", got)
 			}
-			if _, opening := linked(t, s); strings.Contains(opening, "nowPlaying") {
+			if _, opening := linked(t, s); strings.Contains(opening, "nowPlaying") || !strings.Contains(opening, `"firstVideoId":"jNQXAC9IVRw"`) {
 				t.Errorf("a new link opens with %s", opening)
 			}
 			press := func(keys ...string) {
@@ -237,11 +247,13 @@ func TestLounge_AsksWhosWatching(t *testing.T) {
 
 // An account that's chosen without keys.
 func TestLounge_ChosenAnotherWay(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	setTV(t, s, map[string]any{"youtube_picker": []string{"ENTER"}})
 	r, _ := linked(t, s)
 	heard := r.listen(2)
 	r.tell("setPlaylist", "jNQXAC9IVRw", "0")
+	wantHeard(t, heard, listed("jNQXAC9IVRw"))
 	setTV(t, s, map[string]any{"youtube_picker": []string{}})
 	wantHeard(t, heard, heardPiece{playing, "jNQXAC9IVRw", "1"})
 }
@@ -249,6 +261,7 @@ func TestLounge_ChosenAnotherWay(t *testing.T) {
 // With the app closed, or out of YouTube's reach, its links are gone and its screen isn't known. With
 // the TV off, nothing is said.
 func TestLounge_TheAppGoes(t *testing.T) {
+	simtest.Alone(t)
 	for name, changes := range map[string]map[string]any{
 		"closed": nil, "not online": {"youtube_online": false},
 	} {
@@ -297,6 +310,7 @@ func TestLounge_TheAppGoes(t *testing.T) {
 }
 
 func TestLounge_SetRefuses(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	for _, changes := range []map[string]any{
 		{"youtube_picker": "ENTER"}, {"youtube_picker": []any{1}}, {"remote": []string{""}}, {"youtube_online": "no"},

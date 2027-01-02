@@ -20,7 +20,7 @@ func TestOnNow(t *testing.T) {
 		name  string
 		says  map[string]any // nil: it doesn't answer
 		key   time.Duration  // since when it's saved
-		other string         // LGTV_HOST
+		other string         // RIMOKON_LG_HOST
 		on    device.Power
 		asked []string
 	}{
@@ -41,7 +41,7 @@ func TestOnNow(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("LGTV_HOST", tc.other)
+			t.Setenv("RIMOKON_LG_HOST", tc.other)
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				var req struct{ Type, ID string }
 				if json.Unmarshal([]byte(text), &req) != nil {

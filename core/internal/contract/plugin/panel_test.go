@@ -111,7 +111,7 @@ func runInstall(t *testing.T, tools []string, wantCode int) (calls []string, std
 	return calls, string(out)
 }
 
-func TestInstallBeam_ArchTakesTheAURPackage(t *testing.T) {
+func TestInstallRimokon_ArchTakesTheAURPackage(t *testing.T) {
 	calls, _ := runInstall(t, []string{"pacman", "yay", "paru"}, 0)
 	equal(t, "package manager", calls, []string{"yay -S --needed rimokon-bin"})
 	calls, _ = runInstall(t, []string{"pacman", "paru", "nix"}, 0)
@@ -123,7 +123,7 @@ func TestInstallBeam_ArchTakesTheAURPackage(t *testing.T) {
 	contains(t, out, "aur.archlinux.org/packages/rimokon-bin")
 }
 
-func TestInstallBeam_ElsewhereNixThenHomebrewThenTheGuide(t *testing.T) {
+func TestInstallRimokon_ElsewhereNixThenHomebrewThenTheGuide(t *testing.T) {
 	calls, _ := runInstall(t, []string{"nix", "brew"}, 0)
 	equal(t, "package manager", calls, []string{"nix profile install github:eyadsibai/rimokon"})
 	calls, _ = runInstall(t, []string{"brew"}, 0)

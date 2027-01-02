@@ -17,8 +17,8 @@ func TestRelocation187AnotherLGAtSavedAddress(t *testing.T) {
 	must(t, os.MkdirAll(h.Path(keys), 0700))
 	h.File(keys+"/den.lg-client-key", "saved-pairing", 0600)
 	h.Stub("ip", `echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
-	r := h.lab.Beam(h.Home, []contract.Device{tv("lg", lgIP)}, "-t", "den", "vol", "30")
-	want(t, r, 1, "", "beam: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
+	r := h.lab.Rimokon(h.Home, []contract.Device{tv("lg", lgIP)}, "-t", "den", "vol", "30")
+	want(t, r, 1, "", "rimokon: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
 	if h.read(keys+"/den.lg-client-key") != "saved-pairing" {
 		t.Error("the replacement changed the pairing")
 	}
@@ -54,7 +54,7 @@ func TestRelocation187FollowsTheSavedLG(t *testing.T) {
             `+lgIP+`) echo "$3 dev lan0 lladdr `+claim+` REACHABLE";;
             esac`)
 			h.Stub("avahi-resolve", `echo query >>'`+h.Path("queries")+`'; printf '%s\t`+lgIP+`\n' "$3"`)
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, "-t", "den", "vol", "30")
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), devices, "-t", "den", "vol", "30")
 			if n := len(h.lines("queries")); n != 1 {
 				t.Errorf("mDNS queries: %d, want one", n)
 			}
@@ -64,7 +64,7 @@ func TestRelocation187FollowsTheSavedLG(t *testing.T) {
 					t.Fatal("did not remember the matching TV's new address")
 				}
 			} else {
-				want(t, r, 1, "", "beam: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
+				want(t, r, 1, "", "rimokon: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
 				if h.conf() != before || len(h.keyFiles()) != 0 {
 					t.Fatal("changed settings or paired another device")
 				}
@@ -88,7 +88,7 @@ func TestRelocation187ReplaceAtSameAddress(t *testing.T) {
 			h.Stub("ip", `echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 			devices := []contract.Device{tv("lg", lgIP)}
 			if tc == "pair" {
-				r := h.lab.Beam(h.Home, devices, "-t", "den", "pair")
+				r := h.lab.Rimokon(h.Home, devices, "-t", "den", "pair")
 				if r.Code != 1 || !strings.Contains(r.Err, "Run rimokon setup") {
 					t.Fatalf("pair exit %d, stderr %q", r.Code, r.Err)
 				}
@@ -113,7 +113,7 @@ echo "$3 dev lan0 lladdr $mac REACHABLE"`)
 				} else {
 					h.Stub("replace-lg", run)
 				}
-				r := h.lab.RunOnATerminal(h.With("BEAM_NO_DISCOVERY="), devices, answers, "replace-lg", h.Path("install/bin/rimokon"), lgIP)
+				r := h.lab.RunOnATerminal(h.With("RIMOKON_NO_DISCOVERY="), devices, answers, "replace-lg", h.Path("install/bin/rimokon"), lgIP)
 				if tc == "yes" {
 					if r.Code != 0 || !strings.Contains(r.Out, "volume-set") {
 						t.Fatalf("exit %d, terminal %q, stderr %q", r.Code, r.Out, r.Err)
@@ -148,8 +148,8 @@ func TestRelocation187AnActivityFollowsTheLG(t *testing.T) {
 	h.write(at(lgIP, lg.DefaultMAC))
 	h.File("old.toml", at(old, lg.DefaultMAC), 0o600)
 	h.File("another.toml", at(old, "aa:bb:cc:dd:ee:ff"), 0o600)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/movie", "vol 28\n", 0o644)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/movie", "vol 28\n", 0o644)
 	h.Stub("ip", `[ "$3" != `+lgIP+` ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	h.Stub("avahi-resolve", `printf '%s\t`+lgIP+`\n' "$3"`)
 	h.Stub("evening", `conf='`+h.Path(config)+`'
@@ -165,7 +165,7 @@ grep -q "`+lgIP+`" "$conf" || exit 15
 cp "$HOME/another.toml" "$conf"
 "$1" -t =den activity stop && exit 18
 exit 0`)
-	r := h.lab.Run(h.With("BEAM_NO_DISCOVERY="), []contract.Device{tv("lg", lgIP)}, "evening", h.Path("install/bin/rimokon"))
+	r := h.lab.Run(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{tv("lg", lgIP)}, "evening", h.Path("install/bin/rimokon"))
 	if r.Code != 0 || strings.Count(r.Out, "volume 12 -> 28: restored") != 2 || !strings.Contains(r.Err, "the TV or linked speaker changed") {
 		t.Fatalf("exit %d\n%s\n%s", r.Code, r.Out, r.Err)
 	}
@@ -178,8 +178,8 @@ func TestAnActivityLearnsTheTVsMAC(t *testing.T) {
 	h := newHome(t)
 	h.write(conf)
 	h.File("another.toml", conf+"mac = 'aa:bb:cc:dd:ee:ff'\n", 0o600)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/movie", "vol 28\napp netflix\n", 0o644)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/movie", "vol 28\napp netflix\n", 0o644)
 	h.Stub("ip", `[ ! -f "$HOME/known" ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	h.Stub("arp", "exit 1")
 	h.Stub("evening", `conf='`+h.Path(config)+`'

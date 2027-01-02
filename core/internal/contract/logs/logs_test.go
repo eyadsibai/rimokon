@@ -1,18 +1,13 @@
 //go:build linux || darwin
 
-// Package logs is beam's contract for beam log and beam logs (Go core phase 8, part A1 for A2,
-// #103): what each prints, its exit code, and what's in Beam's log after.
+// Package logs checks the output, exit status and log entries of both log commands.
 //
-// The Omarchy plugin and the Mac app write to Beam's log through `beam log <part> <level>
-// --stdin`, and people read it with `beam logs`; its line format is what doctor and the bundle
+// The Omarchy plugin and the Mac app write to Rimokon's log through `rimokon log <part> <level>
+// --stdin`, and people read it with `rimokon logs`; its line format is what doctor and the bundle
 // read. What is redacted, and how, is the corpus's (tests/redact_corpus.json), which the
 // CLI and rimokonlog unit tests run in full; here a few of each kind go the whole way.
 //
 // No command here reaches a TV or a speaker: their tools are tripwires.
-//
-// It replaced tests/contract/test_beam_logs.py test for test, under the same names
-// (test_whats_refused in the class Read is TestRead_WhatsRefused). Its HandedBack class never
-// ran (beam-core has had these since part A2), so it has no test here.
 package logs
 
 import (
@@ -36,7 +31,7 @@ const (
 	learned = state + "/learned"
 )
 
-const logUsage = "beam: usage: rimokon log COMPONENT DEBUG|INFO|WARN|ERROR --stdin | MESSAGE...\n"
+const logUsage = "rimokon: usage: rimokon log COMPONENT DEBUG|INFO|WARN|ERROR --stdin | MESSAGE...\n"
 const logsUsage = "usage: rimokon logs [-n N] [-f] [--component NAME] [--level DEBUG|INFO|WARN|ERROR] | " +
 	"--bundle [FILE] [--keep-ips] | --debug-on | --debug-off | --path\n"
 

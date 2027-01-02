@@ -28,7 +28,7 @@ func TestVolumePolicyLGLaterKeyMuteSurvivesFailedCompletionMarker(t *testing.T) 
 	}
 	before := h.muteSequence()
 	older := h.start("unmute")
-	path := h.Path("state/beam/lg-" + h.host + ".want")
+	path := h.Path("state/rimokon/lg-" + h.host + ".want")
 	// It writes its place in the order down before it lets go of that file: stopped in between, it
 	// would keep the file locked for the later key.
 	h.Within(5*time.Second, "older unmute reserves before policy lock", func() bool {

@@ -18,11 +18,11 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // house is what's set up.
@@ -138,19 +138,23 @@ func (d *Doctor) checkConfig(r *Report) house {
 		} else {
 			fix := "rimokon use <tv>   (see: rimokon tvs)"
 			if d.TV != "" {
-				fix += "; BEAM_TV is set in the environment or by -t"
+				fix += "; RIMOKON_TV is set in the environment or by -t"
 			}
 			r.add("config", Fail, "commands go to", err.Error(), fix)
 		}
 	}
 	for _, tv := range h.tvs {
 		checkTVLine(r, tv, h)
+		if c := YouTubeAccount(tv); c.Status != "" && (c.Status != Skip || d.AskedWho != nil && d.AskedWho(tv)) {
+			c.Group, c.Title = "config", tv.Value("name")
+			r.Checks = append(r.Checks, c)
+		}
 	}
 	for _, sp := range h.speakers {
 		name := sp.Value("name")
 		switch {
 		case !device.HasSpeaker(sp.Value("kind")):
-			r.add("config", Fail, "speaker "+name, "unknown kind "+py.Repr(sp.Value("kind")), "use "+config.OneOf(config.OwnSpeakerKinds))
+			r.add("config", Fail, "speaker "+name, "unknown kind "+textfmt.Repr(sp.Value("kind")), "use "+config.OneOf(config.OwnSpeakerKinds))
 		case sp.Value("host") == "":
 			r.add("config", Fail, "speaker "+name, "no address", "rimokon setup")
 		case speakerPort(sp) == 0:
@@ -202,11 +206,11 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 	}
 	switch {
 	case !device.Has(kind):
-		r.add("config", Fail, name, "unknown kind "+py.Repr(kind), "use "+config.OneOf(config.OwnKinds))
+		r.add("config", Fail, name, "unknown kind "+textfmt.Repr(kind), "use "+config.OneOf(config.OwnKinds))
 	case tv.Value("host") == "":
 		r.add("config", Fail, name, "no address", "rimokon setup")
 	case device.About(kind).Cast != device.ByCastField && config.CastOn(tv.Value("cast")):
-		r.add("config", Warn, name, "the cast field is ignored on a "+kind+" TV (only androidtv takes it)", "remove cast from [tv."+name+"] or set cast = \"no\" there")
+		r.add("config", Warn, name, "the cast field is ignored on this TV (kind = "+kind+"): only androidtv takes it", "remove cast from [tv."+name+"] or set cast = \"no\" there")
 	}
 	for _, key := range device.About(kind).PortFields {
 		if _, ok := port(tv.Value(key)); !ok {
@@ -226,6 +230,25 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 	r.add("config", Fail, name, "linked to a speaker that isn't set up: "+linked, "rimokon -t "+name+" link <speaker|none>")
 }
 
+// YouTubeAccount is what a TV's youtube_account does when YouTube asks who's watching. Skip is a TV without one that
+// could have it, and no check at all a TV that has nothing to do with it.
+func YouTubeAccount(tv *config.Dict) Check {
+	const asks = "when YouTube asks who's watching, "
+	kind, account := tv.Value("kind"), tv.Value("youtube_account")
+	can := device.Has(kind) && device.About(kind).YouTubeAccounts
+	switch {
+	case can && account == "":
+		return Check{Status: Skip, Detail: asks + "somebody chooses an account on the TV",
+			Fix: "youtube_account = 1 under [tv." + tv.Value("name") + "] in config.toml has Rimokon choose the first one"}
+	case can:
+		return Check{Status: OK, Detail: asks + "Rimokon chooses " + config.AccountWords(account)}
+	case account == "" || !device.Has(kind):
+		return Check{}
+	}
+	return Check{Status: Warn, Detail: "youtube_account does nothing on this TV (kind = " + kind + ")",
+		Fix: "remove youtube_account from [tv." + tv.Value("name") + "] in " + config.ConfigFile()}
+}
+
 // files are the files in a folder that match, a name's first dot included, and links followed.
 func files(dir string) (names []string) {
 	entries, _ := os.ReadDir(dir) // (sorted; none when it isn't there)
@@ -237,7 +260,7 @@ func files(dir string) (names []string) {
 	return names
 }
 
-// checkScenes is about scenes called like one of beam's commands, which can't be run by name.
+// checkScenes is about scenes called like one of rimokon's commands, which can't be run by name.
 func (d *Doctor) checkScenes(r *Report) {
 	dir := filepath.Join(config.ConfigDir(), "scenes")
 	for _, name := range files(dir) {
@@ -245,10 +268,10 @@ func (d *Doctor) checkScenes(r *Report) {
 			continue
 		}
 		path := filepath.Join(dir, name)
-		fix := fmt.Sprintf("mv %s %s   (then: rimokon %s-scene)", py.ShellQuote(path), py.ShellQuote(path+"-scene"), name)
+		fix := fmt.Sprintf("mv %s %s   (then: rimokon %s-scene)", textfmt.ShellQuote(path), textfmt.ShellQuote(path+"-scene"), name)
 		detail := "`rimokon " + name + "` is a rimokon command, so it runs instead " +
 			"(the bar's and the Mac app's scene buttons too), and rimokon web and the MCP server hide the scene"
-		if name == "youtube" { // beam youtube alone still runs it
+		if name == "youtube" { // rimokon youtube alone still runs it
 			detail = "`rimokon youtube` is a rimokon command; with nothing after it, it " +
 				"still runs the scene, but rimokon web and the MCP server hide it"
 		}
@@ -256,17 +279,22 @@ func (d *Doctor) checkScenes(r *Report) {
 	}
 }
 
-// checkKeys is about pairing keys that others on this computer can read.
+// List the files alone. A wildcard would also take the right to enter
+// the folders that keep the Plex account and the libraries.
 func checkKeys(r *Report) {
 	dir := config.KeysDir()
-	var loose []string
-	for _, name := range files(dir) {
-		if st, err := os.Stat(filepath.Join(dir, name)); err == nil && st.Mode().Perm()&0o077 != 0 {
-			loose = append(loose, name)
+	var loose, paths []string
+	for _, folder := range []string{"", "library", "plex"} {
+		for _, name := range files(filepath.Join(dir, folder)) {
+			path := filepath.Join(dir, folder, name)
+			if st, err := os.Stat(path); err == nil && st.Mode().Perm()&0o077 != 0 {
+				loose = append(loose, filepath.Join(folder, name))
+				paths = append(paths, textfmt.ShellQuote(path))
+			}
 		}
 	}
 	if len(loose) > 0 {
-		r.add("config", Fail, "pairing keys", "others can read "+strings.Join(loose, ", "), "chmod 600 "+dir+"/*")
+		r.add("config", Fail, "pairing keys", "others can read "+strings.Join(loose, ", "), "chmod 600 "+strings.Join(paths, " "))
 	}
 }
 

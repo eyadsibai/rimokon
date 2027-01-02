@@ -33,7 +33,7 @@ type mqttTarget struct {
 	plan       schedule.Plan
 	allowed    map[string]bool
 	generation string
-	discovery  string          // BEAM_NO_DISCOVERY, as the service was given it
+	discovery  string          // RIMOKON_NO_DISCOVERY, as the service was given it
 	looked     caster.Playback // the last look's
 	playback   caster.Playback // the one shown, which the buttons are for
 }
@@ -44,7 +44,7 @@ func mqttTargets(p mqtt.Profile) ([]mqtt.Target, error) {
 		owners[e.Kind+"/"+e.Name] = true
 	}
 	targets := make([]mqtt.Target, 0, len(p.Export))
-	discovery := os.Getenv("BEAM_NO_DISCOVERY")
+	discovery := os.Getenv("RIMOKON_NO_DISCOVERY")
 	for _, e := range p.Export {
 		d := &mqttTarget{entry: e, selection: schedule.Selection{Type: e.Kind, Name: e.Name}, allowed: owners, discovery: discovery}
 		if e.Kind == "scene" {
@@ -307,7 +307,8 @@ func (d *mqttTarget) Observe(ctx context.Context) map[string]string {
 		if !row.Reachable && ctx.Err() == nil && mqttCanWake(rec) {
 			values["power"] = "OFF"
 		}
-		if row.On != nil && *row.On && row.Speaker == "" && (row.Volume == nil || row.Muted == nil) && device.About(row.Kind).Remote {
+		facts := device.About(row.Kind)
+		if row.On != nil && *row.On && row.Speaker == "" && (row.Volume == nil || row.Muted == nil) && facts.Remote && !facts.NoLevel {
 			d.readPairedLevel(ctx, rec, &row)
 		}
 	} else {
@@ -417,7 +418,7 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 		return err
 	}
 	// The same for every device, so it can change while others are read
-	os.Setenv("BEAM_NO_DISCOVERY", ownDiscovery(d.discovery, settings))
+	os.Setenv("RIMOKON_NO_DISCOVERY", ownDiscovery(d.discovery, settings))
 	var plan schedule.Plan
 	switch key {
 	case "pause_cast", "resume_cast", "stop_cast":

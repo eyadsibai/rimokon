@@ -24,12 +24,12 @@ func machineDeviceID(t *testing.T) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// The password, complete sign-in request, token file, check request and log line
-// are held here as in test_jellyfin_with_a_password in the former Python suite.
+// The password, the complete sign-in request, the token file, the check request and the log line
+// are held here.
 func TestJellyfinPasswordSignIn(t *testing.T) {
 	l := newLibraries(t)
-	conf := l.h.Path("config/beam/config.toml")
-	l.beam(l.h.Input(user+"\n"+password+"\n"), "add", "jellyfin", l.jf.URL).Want(0,
+	conf := l.h.Path("config/rimokon/config.toml")
+	l.rimokon(l.h.Input(user+"\n"+password+"\n"), "add", "jellyfin", l.jf.URL).Want(0,
 		"added Home as the library jellyfin (saved in "+conf+"); try: rimokon library recent\n", "")
 	wantConfig := libraryTOML("jellyfin", "jellyfin", l.jf.URL, "u1", "jf-1")
 	if got, err := os.ReadFile(conf); err != nil || string(got) != wantConfig {
@@ -68,7 +68,7 @@ func TestJellyfinPasswordSignIn(t *testing.T) {
 	if err := json.Unmarshal(signIn.Body, &body); err != nil || len(body) != 2 || body["Username"] != user || body["Pw"] != password {
 		t.Error("the sign-in did not carry the given credentials in JSON")
 	}
-	who := fmt.Sprintf(`MediaBrowser Client="Beam", Device="Beam", DeviceId="%s", Version="1"`, device)
+	who := fmt.Sprintf(`MediaBrowser Client="Rimokon", Device="Rimokon", DeviceId="%s", Version="1"`, device)
 	if signIn.Method != "POST" || signIn.Path != "/Users/AuthenticateByName" ||
 		signIn.Header.Get("Content-Type") != "application/json" || signIn.Header.Get("Authorization") != who {
 		t.Error("the sign-in method, destination or headers were wrong")
@@ -78,7 +78,7 @@ func TestJellyfinPasswordSignIn(t *testing.T) {
 		check.Header.Get("Accept") != "application/json" {
 		t.Error("the check method, destination or headers were wrong")
 	}
-	log, err := os.ReadFile(l.h.Path("state/beam/beam.log"))
+	log, err := os.ReadFile(l.h.Path("state/rimokon/rimokon.log"))
 	if err != nil || !regexp.MustCompile(`(?m) rimokon INFO \[\d+\] library add: exit 0 in `).Match(log) {
 		t.Error("the successful library add did not have its log line")
 	}

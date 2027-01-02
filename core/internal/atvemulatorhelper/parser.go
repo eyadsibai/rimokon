@@ -18,6 +18,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Run handles the development launcher parser commands.
@@ -71,9 +73,8 @@ func readCatalogue(in io.Reader) (*xmlNode, error) {
 		buffer.Discard(3) // UTF-8 XML documents may start with a BOM.
 	}
 	decoder := xml.NewDecoder(buffer)
-	// The previous Python parser read stdin as Unicode before parsing XML,
-	// so the encoding declaration did not reinterpret the already-decoded
-	// UTF-8 text. The XML reader still rejects invalid UTF-8 bytes.
+	// Read the text as UTF-8 even if the XML declaration says otherwise. The decoder still checks the
+	// bytes.
 	decoder.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
 	var root *xmlNode
 	firstToken, seenDoctype := true, false
@@ -296,10 +297,8 @@ func flakePin(path string) (string, error) {
 var textAttr = regexp.MustCompile(`text="([^"]*)"`)
 var numericEntity = regexp.MustCompile(`&#(?:[0-9]+|[xX][0-9a-fA-F]+);?`)
 
-// Python's html.unescape dropped invalid numeric control/noncharacter
-// references, replaced out-of-range values, and decoded a reference once.
-// Go's html.UnescapeString alone can also overflow on a huge numeric entity.
-// Decode numeric references separately and retain the standard named entities.
+// Decode each reference once. Read numbers separately so a huge value cannot overflow. Drop invalid
+// controls and noncharacters. Replace values outside Unicode.
 func unescapeDumpText(text string) string {
 	var out strings.Builder
 	prev := 0
@@ -332,8 +331,7 @@ func numericReference(value string) string {
 	return string(rune(n))
 }
 
-func isWord(r rune) bool      { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
-func pythonSpace(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f }
+func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
 
 func hexCode(text string, length int) bool {
 	if len(text) != length {
@@ -358,7 +356,7 @@ func pairCode(dump string) string {
 				continue
 			}
 		}
-		text := strings.TrimFunc(unescapeDumpText(dump[match[2]:match[3]]), pythonSpace)
+		text := strings.TrimFunc(unescapeDumpText(dump[match[2]:match[3]]), textfmt.IsSpace)
 		if text != "" {
 			texts = append(texts, text)
 		}

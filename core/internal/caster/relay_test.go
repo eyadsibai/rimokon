@@ -17,7 +17,7 @@ import (
 	"time"
 	"unsafe"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // web is the servers a link's media comes from, by address, with what each was asked.
@@ -173,8 +173,8 @@ func pageFor(m Media, page string) *Page {
 	return nil
 }
 
-func headers(kv ...string) *py.Object {
-	o := py.NewObject()
+func headers(kv ...string) *jsonv.Object {
+	o := jsonv.NewObject()
 	for i := 0; i < len(kv); i += 2 {
 		o.Set(kv[i], kv[i+1])
 	}
@@ -392,7 +392,7 @@ func TestAHeaderWithALineBreak(t *testing.T) {
 	asked := false
 	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
 	defer srv.Close()
-	for _, h := range []*py.Object{headers("Referer", "x\r\nX-Evil: 1"), headers("X-A", "x\ny"), headers("X-A\r\nX-Evil", "1"), headers("", "1")} {
+	for _, h := range []*jsonv.Object{headers("Referer", "x\r\nX-Evil: 1"), headers("X-A", "x\ny"), headers("X-A\r\nX-Evil", "1"), headers("", "1")} {
 		path, get, _ := relaying(t, Media{URL: srv.URL + "/v.mp4", Headers: h}, "")
 		if got := get("GET", path); got.Code != 502 || asked {
 			t.Errorf("%q: %d, asked: %v", h.Vals, got.Code, asked)

@@ -91,7 +91,7 @@ func TestAURDefaultInstallKeepsFFmpegAndOptionalExtractor(t *testing.T) {
 				pkg, _, _ := strings.Cut(item, ":")
 				optional = append(optional, pkg)
 			}
-			packagingRequireAll(t, optional, "yt-dlp", "iproute2", "quickshell", "ttf-jetbrains-mono-nerd")
+			packagingRequireAll(t, optional, "yt-dlp", "iproute2", "quickshell")
 		})
 	}
 	if packageField(aurPKGBUILD(t, "rimokon"), "checkdepends") != nil {
@@ -204,8 +204,7 @@ func TestAURMessageSaysWhatToDoNext(t *testing.T) {
 			t.Fatal(result.err)
 		}
 		packagingRequireContains(t, result.out, "https://github.com/eyadsibai/rimokon/blob/main/"+moved, "rimokon setup",
-			"rimokon omarchy install", "rimokon remote --window, rimokon cast --window", "ttf-jetbrains-mono-nerd",
-			"/usr/share/rimokon/skills/rimokon/SKILL.md")
+			"rimokon omarchy install", "rimokon remote --window, rimokon cast --window", "/usr/share/rimokon/skills/rimokon/SKILL.md")
 		said := map[string]bool{}
 		for _, line := range strings.Split(result.out, "\n") {
 			if said[line] && strings.HasPrefix(line, "==> ") {

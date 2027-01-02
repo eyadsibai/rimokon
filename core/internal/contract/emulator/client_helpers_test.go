@@ -46,8 +46,8 @@ func clientEnv(t *testing.T, h *contract.Home) map[string]string {
 func TestEmulatorClientHomeDropsAmbientTargets(t *testing.T) {
 	clientFixture(t)
 	for key, value := range map[string]string{
-		"LGTV_HOST": "192.0.2.99", "SAMSUNGTV_HOST": "192.0.2.98", "BEAM_TV": "den",
-		"BEAM_TV_HOST": "192.0.2.97", "BEAM_SONOS_HOST": "192.0.2.96", "CECTV_ADAPTER": "/dev/cec9",
+		"RIMOKON_LG_HOST": "192.0.2.99", "RIMOKON_SAMSUNG_HOST": "192.0.2.98", "RIMOKON_TV": "den",
+		"RIMOKON_TV_HOST": "192.0.2.97", "RIMOKON_SONOS_HOST": "192.0.2.96", "RIMOKON_CEC_ADAPTER": "/dev/cec9",
 	} {
 		t.Setenv(key, value)
 	}
@@ -55,15 +55,15 @@ func TestEmulatorClientHomeDropsAmbientTargets(t *testing.T) {
 	// explicitly passes its validated virtual adapter, not an ambient one.
 	h := NewHome(t)
 	vars := clientEnv(t, h)
-	for _, name := range []string{"LGTV_HOST", "SAMSUNGTV_HOST", "BEAM_TV", "BEAM_TV_HOST", "BEAM_SONOS_HOST", "CECTV_ADAPTER"} {
+	for _, name := range []string{"RIMOKON_LG_HOST", "RIMOKON_SAMSUNG_HOST", "RIMOKON_TV", "RIMOKON_TV_HOST", "RIMOKON_SONOS_HOST", "RIMOKON_CEC_ADAPTER"} {
 		if _, inherited := vars[name]; inherited {
 			t.Errorf("scratch home inherited %s", name)
 		}
 	}
-	if got := clientEnv(t, h.With("LGTV_HOST="+LG))["LGTV_HOST"]; got != LG {
+	if got := clientEnv(t, h.With("RIMOKON_LG_HOST="+LG))["RIMOKON_LG_HOST"]; got != LG {
 		t.Fatalf("explicit synthetic target %q, want %q", got, LG)
 	}
-	if _, inherited := clientEnv(t, h)["LGTV_HOST"]; inherited {
+	if _, inherited := clientEnv(t, h)["RIMOKON_LG_HOST"]; inherited {
 		t.Fatal("explicit target leaked into the original home")
 	}
 }

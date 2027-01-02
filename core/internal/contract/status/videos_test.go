@@ -2,7 +2,7 @@
 
 package status
 
-// beam videos: what the caster lists, newest first.
+// rimokon videos: what the caster lists, newest first.
 
 import (
 	"encoding/json"
@@ -30,10 +30,10 @@ func (h *home) video(path string, mtime int64, size int) {
 	must(h.t, os.Chtimes(h.Path(path), at, at))
 }
 
-// names is beam videos' names, in order.
+// names is rimokon videos' names, in order.
 func (h *home) videoNames(env ...string) []string {
 	h.t.Helper()
-	r := h.with(env...).Beam("videos")
+	r := h.with(env...).Rimokon("videos")
 	r.WantMatch(0, `\[\n(?s:.*)`, "")
 	var got []struct{ Name string }
 	must(h.t, json.Unmarshal([]byte(r.Out), &got))
@@ -58,10 +58,10 @@ func TestVideos_NewestFirstWithSubtitles(t *testing.T) {
 	must(t, os.Symlink(h.Path("Elsewhere/x.mkv"), h.Path("Videos/link.mkv")))
 	row := func(mtime, size int, subs bool, folder, name string) string {
 		return fmt.Sprintf("  {\n    \"mtime\": %d,\n    \"size\": %d,\n    \"subtitles\": %v,\n    \"path\": %s,\n"+
-			"    \"name\": %s,\n    \"folder\": %s\n  }", mtime, size, subs, pyString(h.Dir+"/"+folder+"/"+name), pyString(name),
-			pyString("~/"+folder))
+			"    \"name\": %s,\n    \"folder\": %s\n  }", mtime, size, subs, quoted(h.Dir+"/"+folder+"/"+name), quoted(name),
+			quoted("~/"+folder))
 	}
-	h.Beam("videos").Want(0, "[\n"+strings.Join([]string{row(3000, 3, false, "Downloads/a/b/c", "Néw.MP4"),
+	h.Rimokon("videos").Want(0, "[\n"+strings.Join([]string{row(3000, 3, false, "Downloads/a/b/c", "Néw.MP4"),
 		row(2000, 3, true, "Movies", "Mid.webm"), row(1000, 5, true, "Videos", "Old [1].mkv")}, ",\n")+"\n]\n", "")
 }
 
@@ -92,7 +92,7 @@ func TestVideos_AFolderOutsideHome(t *testing.T) {
 	h.video("Videos/in.mkv", 3000, 3)
 	h.video("Videos/sub/in.mkv", 2000, 3)
 	h.video("Videos2/out.mkv", 1000, 3)
-	r := h.with("HOME="+home, "BEAM_VIDEO_DIRS="+home+":"+home+"2").Beam("videos")
+	r := h.with("HOME="+home, "RIMOKON_VIDEO_DIRS="+home+":"+home+"2").Rimokon("videos")
 	var got []struct{ Folder, Path string }
 	must(t, json.Unmarshal([]byte(r.Out), &got))
 	want := []struct{ Folder, Path string }{{"~", home + "/in.mkv"}, {"~/sub", home + "/sub/in.mkv"}, {home + "2", home + "2/out.mkv"}}
@@ -103,9 +103,9 @@ func TestVideos_AFolderOutsideHome(t *testing.T) {
 
 func TestVideos_None(t *testing.T) {
 	h := newVideos(t)
-	h.Beam("videos").Want(0, "[]\n", "")
+	h.Rimokon("videos").Want(0, "[]\n", "")
 	h.mkdir("Videos")
-	h.Beam("videos").Want(0, "[]\n", "")
+	h.Rimokon("videos").Want(0, "[]\n", "")
 }
 
 func TestVideos_The500Newest(t *testing.T) {

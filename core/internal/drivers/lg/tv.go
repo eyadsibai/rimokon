@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/connect"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -38,7 +38,7 @@ var permissions = []string{
 	"SEARCH", "UPDATE_FROM_REMOTE_APP",
 }
 
-// openWS opens url with a staggered second attempt, and says how it went with LGTV_DEBUG.
+// openWS opens url with a staggered second attempt, and says how it went with RIMOKON_LG_DEBUG.
 func openWS(ctx context.Context, url string, deadline time.Duration, what string) (*ws.Conn, error) {
 	conn, info, err := connect.Staggered(ctx, func(ctx context.Context) (*ws.Conn, error) { return ws.Dial(ctx, url) },
 		1500*time.Millisecond, deadline)
@@ -51,7 +51,7 @@ func openWS(ctx context.Context, url string, deadline time.Duration, what string
 // ---------- the SSAP connection ----------
 
 // message is one message from the TV.
-type message = *py.Object
+type message = *jsonv.Object
 
 // errLost is the connection to the TV going while a request waits.
 type errLost struct{ why error }
@@ -61,7 +61,7 @@ func (e errLost) Error() string { return "lost the connection to the TV" }
 // errNoAnswer is a request the TV didn't answer in time.
 var errNoAnswer = errors.New("the TV didn't answer")
 
-// tvError is a request the TV refused (Python's RuntimeError with its text).
+// tvError holds the reason the TV gave for refusing a request.
 type tvError struct{ text, code string }
 
 func (e tvError) Error() string { return e.text }
@@ -123,8 +123,8 @@ func (tv *TV) read() {
 			tv.readErr = err
 			return
 		}
-		v, err := py.Load([]byte(raw))
-		msg := py.AsObject(v)
+		v, err := jsonv.Load([]byte(raw))
+		msg := jsonv.AsObject(v)
 		if err != nil || msg == nil {
 			continue
 		}
@@ -166,15 +166,14 @@ func (tv *TV) read() {
 	}
 }
 
-// dial connects and pairs. A TV that doesn't answer is a device.ErrUnreachable saying
-// so as lgtv does; pairing failures are ErrNotPaired or ErrRefused.
+// dial connects and pairs. A TV that stays silent gives ErrUnreachable. Pairing can fail with
+// ErrNotPaired or ErrRefused.
 func (tv *TV) dial(ctx context.Context) error {
 	t0 := time.Now()
 	if err := tv.connectWithin(ctx, 14*time.Second); err != nil {
 		debug(fmt.Sprintf("connect failed after %.2fs: %v", time.Since(t0).Seconds(), err))
-		port, _ := strconv.Atoi(tv.port)
-		what := fmt.Sprintf("TV at %s not reachable (%s).", tv.host, connect.Describe(err, tv.host, port))
-		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // beam pair says what to try then (pairWords)
+		what := fmt.Sprintf("TV not reachable (%s).", connect.Describe(err))
+		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // The pairing command explains what to try when this port is closed.
 			what += " Is it on? Try: rimokon on"
 		}
 		return device.Wrap(device.ErrUnreachable, route.Lost(tv.host, what), err)
@@ -373,7 +372,7 @@ func (tv *TV) register(ctx context.Context, quiet bool) error {
 		return err
 	}
 	if data, err := os.ReadFile(keyfile); err == nil && !tv.forcePair {
-		tv.shown = py.Strip(string(data))
+		tv.shown = textfmt.Strip(string(data))
 		if !pair.MayAsk(ctx) && pair.NotPaired(keyfile, tv.shown, tv.host) {
 			return errNotPaired
 		}
@@ -407,7 +406,7 @@ func (tv *TV) awaitRegistration(quiet bool, keyfile string, wait time.Duration) 
 			return device.Wrap(device.ErrUnreachable, "", errLost{tv.readErr})
 		}
 		if msg.Get("type") == "registered" {
-			key, _ := py.AsObject(msg.Get("payload")).Get("client-key").(string)
+			key, _ := jsonv.AsObject(msg.Get("payload")).Get("client-key").(string)
 			kept := config.HasPrivate(keyfile, []byte(key)) // each connection gives it: the settings aren't locked for that
 			if !kept {
 				var err error
@@ -422,7 +421,7 @@ func (tv *TV) awaitRegistration(quiet bool, keyfile string, wait time.Duration) 
 			}
 			return nil
 		}
-		prompts := py.AsObject(msg.Get("payload")).Get("pairingType") == "PROMPT"
+		prompts := jsonv.AsObject(msg.Get("payload")).Get("pairingType") == "PROMPT"
 		if prompts && tv.shown != "" {
 			pair.Refused(keyfile, tv.shown, tv.host)
 		}
@@ -430,7 +429,7 @@ func (tv *TV) awaitRegistration(quiet bool, keyfile string, wait time.Duration) 
 			return errNotPaired
 		}
 		if msg.Get("type") == "error" {
-			said := py.Str(msg.Get("error"))
+			said := jsonv.Str(msg.Get("error"))
 			if quiet && (strings.HasPrefix(said, "401 ") || strings.HasPrefix(said, "403 ")) {
 				return errNotPaired
 			}
@@ -515,43 +514,43 @@ func (tv *TV) requestWithin(ctx context.Context, id, uri string, payload any, wa
 	}
 }
 
-// refusal is the error in an answer, as lgtv's call raises it: the message's error, the
-// payload's errorText, or the whole answer. nil when the TV did it.
+// refusal checks the error field, then the payload's errorText, then the whole reply. It returns nil
+// on success.
 func refusal(resp message) error {
-	payload := py.AsObject(resp.Get("payload"))
+	payload := jsonv.AsObject(resp.Get("payload"))
 	if resp.Get("type") == "error" || payload.Has("returnValue") && payload.Get("returnValue") == false {
 		code := ""
 		if value := payload.Get("errorCode"); value != nil {
-			code = py.Str(value)
+			code = jsonv.Str(value)
 		}
 		for _, v := range []any{resp.Get("error"), payload.Get("errorText")} {
-			if py.Truthy(v) {
-				return tvError{text: textfmt.Printable(py.Str(v)), code: code}
+			if jsonv.Truthy(v) {
+				return tvError{text: textfmt.Printable(jsonv.Str(v)), code: code}
 			}
 		}
-		return tvError{text: py.ValueRepr(resp), code: code}
+		return tvError{text: jsonv.Repr(resp), code: code}
 	}
 	return nil
 }
 
 // payloadOf is the answer's payload (an empty one when it has none).
-func payloadOf(resp message) *py.Object {
-	if p := py.AsObject(resp.Get("payload")); p != nil {
+func payloadOf(resp message) *jsonv.Object {
+	if p := jsonv.AsObject(resp.Get("payload")); p != nil {
 		return p
 	}
-	return py.NewObject()
+	return jsonv.NewObject()
 }
 
 // call makes a request and returns its payload; a refusal is a tvError.
-func (tv *TV) call(uri string, payload any) (*py.Object, error) {
+func (tv *TV) call(uri string, payload any) (*jsonv.Object, error) {
 	return tv.callWait(uri, payload, 15*time.Second)
 }
 
-func (tv *TV) callWait(uri string, payload any, wait time.Duration) (*py.Object, error) {
+func (tv *TV) callWait(uri string, payload any, wait time.Duration) (*jsonv.Object, error) {
 	return tv.callWithin(context.Background(), uri, payload, wait)
 }
 
-func (tv *TV) callWithin(ctx context.Context, uri string, payload any, wait time.Duration) (*py.Object, error) {
+func (tv *TV) callWithin(ctx context.Context, uri string, payload any, wait time.Duration) (*jsonv.Object, error) {
 	tv.mu.Lock()
 	tv.n++
 	id := "req" + strconv.Itoa(tv.n)
@@ -567,10 +566,10 @@ func (tv *TV) callWithin(ctx context.Context, uri string, payload any, wait time
 }
 
 // callAny tries several URIs (they differ between webOS versions); the first that works.
-func (tv *TV) callAny(uris []string, payload any) (*py.Object, error) {
+func (tv *TV) callAny(uris []string, payload any) (*jsonv.Object, error) {
 	var err error
 	for _, uri := range uris {
-		var p *py.Object
+		var p *jsonv.Object
 		p, err = tv.call(uri, payload)
 		if err == nil {
 			return p, nil
@@ -638,10 +637,10 @@ func (tv *TV) buttonsCtx(ctx context.Context) (*ws.Conn, error) {
 	}
 }
 
-// keyError is Python's KeyError: str() of it is the key's repr.
+// keyError quotes the missing key.
 type keyError struct{ key string }
 
-func (e keyError) Error() string { return py.Repr(e.key) }
+func (e keyError) Error() string { return textfmt.Repr(e.key) }
 
 func press(sock *ws.Conn, name string) error {
 	return sock.Send("type:button\nname:" + name + "\n\n")
@@ -657,8 +656,8 @@ func scroll(sock *ws.Conn, dy int) error {
 	return sock.Send(fmt.Sprintf("type:scroll\ndx:0\ndy:%d\n\n", dy))
 }
 
-// The long-lived pointer connections use the same 20-second ping and pong timeouts
-// as the original websocket client. Tests use shorter intervals.
+// Use 20 seconds for both ping and pong on a long-lived pointer connection. Tests use shorter
+// intervals.
 var pointerPingEvery, pointerPongWait = 20 * time.Second, 20 * time.Second
 
 // pointerWatch owns the reader of a long-lived pointer connection. Short commands

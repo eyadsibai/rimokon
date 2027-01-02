@@ -9,7 +9,7 @@ import (
 
 func TestAllInventoryCastDoesNotLaunchReceiver(t *testing.T) {
 	h := newCast(t)
-	r := h.With("CAST_HOST=127.0.0.99").Beam("status", "--all", "--json")
+	r := h.With("RIMOKON_CAST_HOST=127.0.0.99").Rimokon("status", "--all", "--json")
 	var out struct {
 		TVs []struct {
 			ID        string

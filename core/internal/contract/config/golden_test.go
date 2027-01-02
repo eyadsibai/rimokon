@@ -23,7 +23,7 @@ type outcome struct {
 	Learned *string `json:",omitempty"`
 }
 
-// golden is the recorded contract by case in testdata/<test>.json, ported from the original pre-cutover behavioral snapshots to native TOML.
+// golden is the recorded contract by case in testdata/<test>.json.
 type golden struct {
 	file     string
 	mu       sync.Mutex
@@ -103,7 +103,7 @@ func (g *golden) missing(keys map[string]bool) []string {
 	return missed
 }
 
-// check holds a run to the ported outcome in the same case.
+// check holds a run to the recorded outcome of the same case.
 func (g *golden) check(t *testing.T, key string, got outcome) {
 	t.Helper()
 	g.mu.Lock()
@@ -135,14 +135,14 @@ func show(o outcome) string {
 }
 
 const (
-	configFile  = "config/beam/config.toml"
-	learnedFile = "state/beam/learned"
+	configFile  = "config/rimokon/config.toml"
+	learnedFile = "state/rimokon/learned"
 )
 
 // settle writes the config, and the learned file (none when nil).
 func settle(t *testing.T, h *contract.Home, config string, learned *string) {
 	t.Helper()
-	for _, dir := range []string{"config/beam", "state/beam"} {
+	for _, dir := range []string{"config/rimokon", "state/rimokon"} {
 		if err := os.MkdirAll(h.Path(dir), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -156,10 +156,10 @@ func settle(t *testing.T, h *contract.Home, config string, learned *string) {
 	}
 }
 
-// run is beam <args> in h, and what it left.
+// run is rimokon <args> in h, and what it left.
 func run(t *testing.T, h *contract.Home, args ...string) outcome {
 	t.Helper()
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	dirs := []string{h.Dir}
 	if real, err := filepath.EvalSymlinks(h.Dir); err == nil && real != h.Dir {
 		dirs = append([]string{real}, dirs...)

@@ -12,7 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -20,7 +20,7 @@ func (f *fixture) drawsMessages() {
 	f.t.Helper()
 	ff, err := message.FFmpeg(context.Background())
 	contract.Need(f.t, err == nil, "message needs FFmpeg")
-	f.Stub("ffmpeg", "exec "+py.ShellQuote(ff)+` "$@"`)
+	f.Stub("ffmpeg", "exec "+textfmt.ShellQuote(ff)+` "$@"`)
 }
 
 func (f *fixture) showMessage() *contract.Process {
@@ -47,7 +47,7 @@ func TestMessageOverFilm(t *testing.T) {
 				f.ok("pause")
 			}
 			before := f.tv.State()
-			if r := f.Beam("message", "Dinner"); r.Code != 1 || !strings.Contains(r.Err, "--over") || f.tv.State().URI != before.URI || f.tv.State().State != before.State {
+			if r := f.Rimokon("message", "Dinner"); r.Code != 1 || !strings.Contains(r.Err, "--over") || f.tv.State().URI != before.URI || f.tv.State().State != before.State {
 				t.Errorf("active film not protected: %+v", r)
 			}
 			p := f.showMessage()
@@ -61,7 +61,7 @@ func TestMessageOverFilm(t *testing.T) {
 			if which == "stopped meanwhile" {
 				f.ok("stop")
 			}
-			f.Beam("message", "--clear").Want(0, "", "")
+			f.Rimokon("message", "--clear").Want(0, "", "")
 			r := p.Wait()
 			if which == "failed resume" {
 				if r.Code != 1 || !strings.Contains(r.Err, "paused") || !strings.Contains(r.Err, "resume") {
@@ -97,7 +97,7 @@ func TestMessageRefusedOverFilm(t *testing.T) {
 	f.Until("film at 200", func() bool { return inRange(f.status()["position"], 200, 215) })
 	f.drawsMessages()
 	sim.FailLoads(3, lg.PlayRefused) // as often as it's offered the message
-	if r := f.Beam("message", "--over", "Dinner"); r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message (HTTP 500, UPnP error 701)") {
+	if r := f.Rimokon("message", "--over", "Dinner"); r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message (HTTP 500, UPnP error 701)") {
 		t.Errorf("message: %+v", r)
 	}
 	if st := f.until(object{"state": "playing", "src": film}); !inRange(st["position"], 200, 230) {
@@ -110,7 +110,7 @@ func TestMessageRefusesBroadcast(t *testing.T) {
 	f.ok("play", f.video("film.mp4", nil, nil), "--to", "living,bedroom")
 	f.groupStates(object{"living": "playing", "bedroom": "playing"})
 	for _, args := range [][]string{{"message", "Dinner"}, {"message", "--over", "Dinner"}} {
-		r := f.Beam(args...)
+		r := f.Rimokon(args...)
 		if r.Code != 1 || !strings.Contains(r.Err, "broadcast") {
 			t.Errorf("expected broadcast refusal: %+v", r)
 		}
@@ -130,7 +130,7 @@ func TestMessageDoesNotResumeAReplacementItem(t *testing.T) {
 	f.Until("seek", func() bool { return inRange(f.tv.State().Position, 200, 220) })
 	p := f.showMessage()
 	f.ok("next")
-	f.Beam("message", "--clear").Want(0, "", "")
+	f.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 {
 		t.Fatalf("changed item: %+v", r)
 	}
@@ -148,7 +148,7 @@ func TestMessageOverChromecastFilm(t *testing.T) {
 	f.Until("cast film sought", func() bool { return inRange(f.status()["position"], 150, 165) })
 	p := f.showMessage()
 	equal(t, f.status()["state"], "paused")
-	f.Beam("message", "--clear").Want(0, "", "")
+	f.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 {
 		t.Fatalf("message failed: %+v", r)
 	}
@@ -168,7 +168,7 @@ func TestMessageReleasesThePortWhenAnIdleCasterStarts(t *testing.T) {
 	f.ok("play", film)
 	f.Within(12*time.Second, "new film", func() bool { st := f.status(); return st["state"] == "playing" && p.Ended() || st["state"] == "error" })
 	if !p.Ended() {
-		f.Beam("message", "--clear")
+		f.Rimokon("message", "--clear")
 		t.Fatalf("message held the port: %v", f.status()["state"])
 	}
 	if r := p.Wait(); r.Code != 0 || f.status()["state"] != "playing" || f.tv.State().State != "PLAYING" {
@@ -183,7 +183,7 @@ func TestMessageOverAFilmOnACastTVThatsOff(t *testing.T) {
 	film := f.video("film.mp4", nil, nil)
 	f.play(film)
 	tv.Set(object{"standby": true})
-	r := f.Beam("message", "--over", "Dinner")
+	r := f.Rimokon("message", "--over", "Dinner")
 	if r.Code != 3 || r.Out != "" || !strings.HasSuffix(r.Err, "the kitchen TV is off, so the message wasn't shown. Turn it on with its own remote.\n") {
 		t.Errorf("%+v", r)
 	}
@@ -211,7 +211,7 @@ func TestMessageOverAFilmLeavesACastTVOff(t *testing.T) {
 			}
 			p := f.showMessage()
 			tv.Set(object{"standby": true})
-			f.Beam("message", "--clear").Want(0, "", "")
+			f.Rimokon("message", "--clear").Want(0, "", "")
 			r := p.Wait()
 			if paused && (r.Code != 0 || r.Err != "") {
 				t.Errorf("nothing was to go on: %+v", r)
@@ -249,7 +249,7 @@ func TestMessageFilmReturnsOnlyToATVThatsOn(t *testing.T) {
 		p := f.showMessage()
 		before := len(deviceLoads(tv))
 		tv.Set(object{"standby_after": n}) // once it has said n more times that it's on
-		f.Beam("message", "--clear").Want(0, "", "")
+		f.Rimokon("message", "--clear").Want(0, "", "")
 		r := p.Wait()
 		tv.Set(object{"standby_after": 0})
 		if len(deviceLoads(tv)) > before {

@@ -26,7 +26,7 @@ import (
 // TestMain gives every test here a scratch home, and none of the user's settings: nothing
 // in this package can read the real config, or reach a real device through it.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "beam-chromecast-test-")
+	home, err := os.MkdirTemp("", "rimokon-chromecast-test-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -34,7 +34,7 @@ func TestMain(m *testing.M) {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_DATA_HOME": filepath.Join(home, "share"),
 		"XDG_CACHE_HOME": filepath.Join(home, "cache"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
-		"BEAM_TV": "", "CAST_HOST": "", "BEAM_NO_DISCOVERY": "1"} {
+		"RIMOKON_TV": "", "RIMOKON_CAST_HOST": "", "RIMOKON_NO_DISCOVERY": "1"} {
 		os.Setenv(k, v)
 	}
 	code := m.Run()
@@ -83,7 +83,7 @@ func TestStatus(t *testing.T) {
 	if err != nil || st != want {
 		t.Errorf("no eureka, idle: %+v %v", st, err)
 	}
-	// round(level * 100), as Python rounds: 0.29 is 28.999...
+	// Round to the nearest percent. For example, 0.29 times 100 falls just short of 29.
 	d.Mu.Lock()
 	d.Level = 0.29
 	d.Mu.Unlock()
@@ -112,16 +112,16 @@ func TestUnreachable(t *testing.T) {
 	d, drv := fakeDevice(t)
 	d.Close()
 	_, err := drv.Connect(context.Background(), device.PairIfNeeded)
-	if err == nil || err.Error() != "can't reach the Cast device at 127.0.0.1" || !errors.Is(err, device.ErrUnreachable) {
+	if err == nil || err.Error() != "can't reach the Cast device" || !errors.Is(err, device.ErrUnreachable) {
 		t.Errorf("%v", err)
 	}
-	if err := drv.PlayYouTube(context.Background(), "dQw4w9WgXcQ", nil); err == nil || err.Error() != "can't reach the Cast device at 127.0.0.1" {
+	if err := drv.PlayYouTube(context.Background(), "dQw4w9WgXcQ", nil); err == nil || err.Error() != "can't reach the Cast device" {
 		t.Errorf("youtube: %v", err)
 	}
 }
 
 func TestCastHost(t *testing.T) {
-	t.Setenv("CAST_HOST", "127.0.0.9")
+	t.Setenv("RIMOKON_CAST_HOST", "127.0.0.9")
 	drv := New(device.Config{Name: "kitchen", Kind: "chromecast", Host: "10.0.0.3"})
 	if got := drv.Info(); got != (device.Info{Kind: "chromecast", Name: "kitchen", Host: "127.0.0.9"}) {
 		t.Errorf("%+v", got)
@@ -156,7 +156,7 @@ func TestVolume(t *testing.T) {
 	if v, _ := s.Volume(context.Background()); !v.Muted {
 		t.Error("muted, not said")
 	}
-	// a device that doesn't answer: pychromecast's words
+	// The device takes the connection but stays silent.
 	d.Mu.Lock()
 	d.Silent = true
 	d.Mu.Unlock()
@@ -326,9 +326,8 @@ func TestCant(t *testing.T) {
 	}
 }
 
-// fakeLounge is YouTube's lounge as casttube used it: a token, a bind (RID 0), then
-// setPlaylist (RID 1); or, with down, failing every request. It returns what it was told
-// so far, as a copy.
+// fakeLounge records the YouTube token, bind and playlist requests in order. Return a copy of the
+// calls so far. With down set, fail each request.
 func fakeLounge(t *testing.T, down bool) func() []string {
 	var mu sync.Mutex
 	var told []string
@@ -414,7 +413,7 @@ func TestYouTube(t *testing.T) {
 	}
 }
 
-// A device's refusal is said in Beam's words: its reason is its own text, whatever is in it.
+// The TV may include private data in its refusal. Omit the device's explanation.
 func TestRefusalReasonIsntSaid(t *testing.T) {
 	d, drv := fakeDevice(t)
 	fakeLounge(t, false)

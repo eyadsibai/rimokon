@@ -62,7 +62,7 @@ type clipStart struct {
 	twice bool // it was given to the TV once more
 }
 
-// play tells the TV to play it. The log has the answer, with CAST_DEBUG.
+// play tells the TV to play it. The log has the answer, with RIMOKON_CAST_DEBUG.
 func (c *clipStart) play(ctx context.Context, p *dlna.Player) {
 	waits, asked, log := &toPlay{none: true}, time.Now(), clipLog()
 	c.said.Store(waits)
@@ -147,9 +147,9 @@ func refusedWith(err error) string {
 	return ""
 }
 
-// clipLog writes in the caster's own log, with CAST_DEBUG (nil without), as the service does of its videos.
+// clipLog writes in the caster's own log, with RIMOKON_CAST_DEBUG (nil without), as the service does of its videos.
 func clipLog() func(level, line string) {
-	if os.Getenv("CAST_DEBUG") != "1" {
+	if os.Getenv("RIMOKON_CAST_DEBUG") != "1" {
 		return nil
 	}
 	return func(_, line string) {

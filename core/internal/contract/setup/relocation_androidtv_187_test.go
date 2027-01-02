@@ -28,9 +28,9 @@ const (
 	atvElse  = "192.0.2.17"
 	atvOther = "02:00:00:00:00:41"
 	atvPrint = keys + "/den.androidtv-fingerprint"
-	atvGone  = "beam: a different device answers at " + atvOld + " than the one saved for den. " +
+	atvGone  = "rimokon: den: a different device answers at the TV's address than the one saved. " +
 		"If it's the right TV, pair it again with: rimokon -t den pair\n"
-	atvOff = "beam: TV at " + atvOld + " not reachable (Couldn't connect to " + atvOld + ":6466). Is it on? Try: rimokon on\n"
+	atvOff = "rimokon: den: TV not reachable (connection refused). Is it on? Try: rimokon on\n"
 )
 
 // androidOptions are what a simulated Android TV has of its own (sim).
@@ -185,7 +185,7 @@ func TestRelocation187FollowsTheSavedAndroidTV(t *testing.T) {
 				h.File(atvPrint, tc.print, 0o600)
 			}
 			devices := tc.devices(h)
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="+tc.off), devices, "-t", "den", "key", "HOME")
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="+tc.off), devices, "-t", "den", "key", "HOME")
 			after := h.before
 			if tc.found {
 				after = strings.Replace(after, atvOld, atvIP, 1)
@@ -230,11 +230,11 @@ func TestRelocation187AnotherKeyAtTheSavedAddress(t *testing.T) {
 			d := h.twin(atvOld)
 			d.Run = slices.DeleteFunc(d.Run, func(arg string) bool { return strings.HasPrefix(arg, "paired=") })
 			return d
-		}, 1, "beam: the TV doesn't know this machine any more; pair again: rimokon -t den pair\n", "certificate"},
+		}, 1, "rimokon: den: the TV doesn't know this machine any more; pair again: rimokon -t den pair\n", "certificate"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := androidHome(t)
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{tc.tv(h), h.theDens(atvIP)}, "-t", "den", "key", "HOME")
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{tc.tv(h), h.theDens(atvIP)}, "-t", "den", "key", "HOME")
 			want(t, r, tc.code, "", tc.err)
 			if h.conf() != h.before || h.read(atvPrint) != h.saved || len(r.Heard[atvIP].MDNS) != 0 ||
 				h.heardAt(atvOld) != tc.heard || h.heardAt(atvIP) != "" {
@@ -249,7 +249,7 @@ func TestRelocation187AndroidStatusNeverSearches(t *testing.T) {
 	h := androidHome(t)
 	devices := []contract.Device{h.other(atvOld), h.theDens(atvIP)}
 	for _, words := range [][]string{{"-t", "den", "status"}, {"-t", "den", "tv", "status"}, {"status", "--all"}, {"-t", "den", "status", "--json"}, {"tvs"}} {
-		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)
+		r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), devices, words...)
 		for _, d := range devices {
 			if len(r.Heard[d.IP].MDNS) != 0 || h.heardAt(d.IP) != "" {
 				t.Errorf("%q: %s heard %v, %q", words, d.IP, r.Heard[d.IP].MDNS, h.heardAt(d.IP))
@@ -264,12 +264,12 @@ func TestRelocation187AndroidStatusNeverSearches(t *testing.T) {
 	}
 }
 
-// An address given for one command is never left for another.
+// An address given for one command is never left for another. The TV's name stands only with its own address.
 func TestRelocation187AnAndroidTVsAddressGivenIsntLeft(t *testing.T) {
 	h := androidHome(t)
-	for _, address := range []string{atvOld, atvElse} {
-		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY=", "ANDROIDTV_HOST="+address), []contract.Device{h.theDens(atvIP)}, "-t", "den", "key", "HOME")
-		want(t, r, 1, "", strings.ReplaceAll(atvOff, atvOld, address))
+	for address, says := range map[string]string{atvOld: atvOff, atvElse: strings.Replace(atvOff, "den: ", "", 1)} {
+		r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_ANDROIDTV_HOST="+address), []contract.Device{h.theDens(atvIP)}, "-t", "den", "key", "HOME")
+		want(t, r, 1, "", says)
 		if h.conf() != h.before || len(r.Heard[atvIP].MDNS) != 0 {
 			t.Errorf("the config is %q; heard %v", h.conf(), r.Heard[atvIP].MDNS)
 		}
@@ -285,7 +285,7 @@ timezone = "UTC"
 quiet_hours = [{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 `)
 	for _, command := range []string{"the one that finds it there", "the next one"} {
-		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{h.theDens(atvIP)}, "-t", "den", "vol", "up")
+		r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{h.theDens(atvIP)}, "-t", "den", "vol", "up")
 		if r.Code != 1 || !strings.Contains(r.Err, "volume limit is 20 right now") || h.heardAt(atvIP) != "certificate" {
 			t.Errorf("%s: exit %d, %q, %q; the TV heard %q", command, r.Code, r.Out, r.Err, h.heardAt(atvIP))
 		}
@@ -311,7 +311,7 @@ func TestRelocation187TheFirstConnectionSavesTheKey(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := androidHome(t)
 			must(t, os.Remove(h.Path(atvPrint)))
-			h.lab.Beam(h.With("BEAM_NO_DISCOVERY=", "ANDROIDTV_HOST="+tc.env), []contract.Device{tc.device(h, tc.ip)}, "-t", "den", "key", "HOME")
+			h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_ANDROIDTV_HOST="+tc.env), []contract.Device{tc.device(h, tc.ip)}, "-t", "den", "key", "HOME")
 			st, err := os.Stat(h.Path(atvPrint))
 			switch {
 			case !tc.saves:
@@ -351,7 +351,7 @@ func TestRelocation187SetupSavesTheAndroidTVsKey(t *testing.T) {
 			if tc != "is paired already" {
 				d.Run = slices.DeleteFunc(d.Run, func(arg string) bool { return strings.HasPrefix(arg, "paired=") })
 			}
-			r := h.lab.RunOnATerminal(h.With("BEAM_NO_DISCOVERY=", "RIMOKON_CONTRACT_QUESTION_WAIT=30s"), []contract.Device{d}, answers,
+			r := h.lab.RunOnATerminal(h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_CONTRACT_QUESTION_WAIT=30s"), []contract.Device{d}, answers,
 				h.Path("install/bin/rimokon"), "setup", atvIP)
 			if tc == "pairing is given up" {
 				if r.Code != 1 || h.conf() != conf || h.read(atvPrint) != h.saved {
@@ -368,7 +368,7 @@ func TestRelocation187SetupSavesTheAndroidTVsKey(t *testing.T) {
 				t.Errorf("the fingerprint is %q (%v), want %q", h.read(atvPrint), st.Mode(), fresh)
 			}
 			if tc == "the TV is taken out" {
-				want(t, h.lab.Beam(h.Home, nil, "forget", "den"), 0, regexp.MustCompile(""), "")
+				want(t, h.lab.Rimokon(h.Home, nil, "forget", "den"), 0, regexp.MustCompile(""), "")
 				if left, _ := filepath.Glob(h.Path(keys + "/den.*")); len(left) != 0 {
 					t.Errorf("left: %q", left)
 				}

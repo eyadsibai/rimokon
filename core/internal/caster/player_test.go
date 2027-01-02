@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The player with a TV and a clock of the tests' own. What it does with a (simulated) TV over
@@ -36,7 +36,7 @@ type table struct {
 	tvs      map[string]*stage // by address
 	model    string
 	settings map[string]*tv // the TVs in them
-	runs     []string       // of beam
+	runs     []string       // of rimokon
 	lines    []string
 }
 
@@ -51,6 +51,7 @@ type stage struct {
 	refuse  error
 	off     bool
 	noSeeks int
+	still   bool // it takes no jump while it's paused, as a real LG (#782)
 	closed  chan bool
 	slow    time.Duration // how long it takes to say where it is
 	unknown bool          // it doesn't say where it is
@@ -88,6 +89,9 @@ func (s *stage) answers(context.Context) bool { return !s.off }
 func (s *stage) close()                       { s.closed <- true }
 func (s *stage) seek(to float64) bool {
 	s.tell(fmt.Sprint("seek ", to))
+	if s.still && s.say.state == "PAUSED_PLAYBACK" {
+		return false
+	}
 	if s.noSeeks > 0 {
 		s.noSeeks--
 		return false
@@ -131,7 +135,7 @@ func newTable(t *testing.T) *table {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("CAST_HWENC", "off")
+	t.Setenv("RIMOKON_CAST_HWENC", "off")
 	bin := filepath.Join(dir, "bin")
 	os.Mkdir(bin, 0o700)
 	script(t, bin, "ffprobe", probed)
@@ -167,7 +171,7 @@ func (k *table) begin() {
 				s, err := open(host)
 				return s, k.model, err
 			},
-			beam: func(_ context.Context, name, _ string, _ time.Duration, args ...string) bool {
+			rimokon: func(_ context.Context, name, _ string, _ time.Duration, args ...string) bool {
 				k.posted <- func() { k.runs = append(k.runs, name+"|"+strings.Join(args, " ")) }
 				return true
 			},
@@ -187,7 +191,7 @@ func (k *table) begin() {
 		queueFile: filepath.Join(k.dir, "queue.json"), now: func() time.Time { return k.clock },
 		nap: func(d time.Duration) { k.clock = k.clock.Add(d); k.shown.Store(k.clock.UnixNano()) },
 	})
-	k.pace = pace{look: 2 * time.Millisecond, command: 2 * time.Second, models: time.Second}
+	k.pace = pace{look: 2 * time.Millisecond, command: 2 * time.Second, models: time.Second, apps: 2 * time.Millisecond}
 	k.t.Cleanup(k.queuePlayer.End)
 }
 
@@ -199,11 +203,11 @@ func (k *table) film(name string) string {
 	return path
 }
 
-func on(host string) *py.Object {
-	return py.NewObject().Set("host", host).Set("tv", "tv"+host[len(host)-1:])
+func on(host string) *jsonv.Object {
+	return jsonv.NewObject().Set("host", host).Set("tv", "tv"+host[len(host)-1:])
 }
 
-func (k *table) do(cmd string, opts *py.Object, args ...string) {
+func (k *table) do(cmd string, opts *jsonv.Object, args ...string) {
 	k.t.Helper()
 	var list []any
 	for _, a := range args {
@@ -249,7 +253,7 @@ func (k *table) after(d time.Duration) {
 }
 
 // plays starts these on a TV, and has the first playing there.
-func (k *table) plays(opts *py.Object, films ...string) *stage {
+func (k *table) plays(opts *jsonv.Object, films ...string) *stage {
 	k.t.Helper()
 	k.do("play", opts, films...)
 	k.settle()
@@ -291,7 +295,7 @@ func (k *table) stopsBy(tv *stage, why string) {
 	}
 }
 
-func cast(o *py.Object) *py.Object { return o.Set("via", "chromecast") }
+func cast(o *jsonv.Object) *jsonv.Object { return o.Set("via", "chromecast") }
 
 // A competitor can claim the table's candidate before the asynchronous player opens it.
 func TestTablePlayerDoesNotSelectAndReleaseAPort(t *testing.T) {
@@ -389,20 +393,21 @@ func TestHowAVideoEnds(t *testing.T) {
 	for _, c := range []struct {
 		name           string
 		cast, app      bool
-		at             float64
+		at, of         float64
 		l              looked
 		state, message string
 	}{
-		{"DLNA, near the end", false, false, 580, looked{state: "STOPPED"}, "idle", "Finished"},
-		{"DLNA, in the middle", false, false, 300, looked{state: "STOPPED"}, "stopped", gone},
-		{"DLNA, nothing there", false, false, 300, looked{state: "NO_MEDIA_PRESENT"}, "stopped", gone},
-		{"Cast, the end", true, false, 300, looked{state: "STOPPED", why: "FINISHED"}, "idle", "Finished"},
-		{"Cast, another's video near the end", true, false, 590, looked{state: "STOPPED", why: "INTERRUPTED"}, "stopped", gone},
-		{"Cast, no reason near the end", true, false, 590, looked{state: "STOPPED"}, "stopped", gone},
-		{"Cast, an error", true, false, 300, looked{state: "STOPPED", why: "ERROR"}, "error", failed},
-		{"YouTube's app, no reason near the end", true, true, 590, looked{state: "STOPPED"}, "idle", "Finished"},
-		{"YouTube's app, no reason in the middle", true, true, 300, looked{state: "STOPPED"}, "stopped", gone},
-		{"YouTube's app, another app near the end", true, true, 590, looked{state: "STOPPED", taken: true}, "stopped", gone},
+		{"DLNA, near the end", false, false, 580, 600, looked{state: "STOPPED"}, "idle", "Finished"},
+		{"DLNA, one that's no longer than what counts as near the end", false, false, 3, 4, looked{state: "STOPPED"}, "idle", "Finished"},
+		{"DLNA, in the middle", false, false, 300, 600, looked{state: "STOPPED"}, "stopped", gone},
+		{"DLNA, nothing there", false, false, 300, 600, looked{state: "NO_MEDIA_PRESENT"}, "stopped", gone},
+		{"Cast, the end", true, false, 300, 600, looked{state: "STOPPED", why: "FINISHED"}, "idle", "Finished"},
+		{"Cast, another's video near the end", true, false, 590, 600, looked{state: "STOPPED", why: "INTERRUPTED"}, "stopped", gone},
+		{"Cast, no reason near the end", true, false, 590, 600, looked{state: "STOPPED"}, "stopped", gone},
+		{"Cast, an error", true, false, 300, 600, looked{state: "STOPPED", why: "ERROR"}, "error", failed},
+		{"YouTube's app, no reason near the end", true, true, 590, 600, looked{state: "STOPPED"}, "idle", "Finished"},
+		{"YouTube's app, no reason in the middle", true, true, 300, 600, looked{state: "STOPPED"}, "stopped", gone},
+		{"YouTube's app, another app near the end", true, true, 590, 600, looked{state: "STOPPED", taken: true}, "stopped", gone},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			k := newTable(t)
@@ -415,7 +420,7 @@ func TestHowAVideoEnds(t *testing.T) {
 			if c.app {
 				k.on.mode = "app"
 			}
-			tv.at, tv.length = c.at, 600
+			tv.at, tv.length = c.at, c.of
 			k.after(time.Second)
 			tv.say = c.l
 			k.after(time.Second)
@@ -424,7 +429,7 @@ func TestHowAVideoEnds(t *testing.T) {
 			k.after(time.Second)
 			k.is(c.state, c.message)
 			p, ok := k.positions.store().Get(a)
-			if watched := c.state == "idle" || c.at >= 570; !ok || p.Watched != watched || !watched && p.ResumeAt() != int(c.at) {
+			if watched := c.state == "idle" || c.at >= c.of-30; !ok || p.Watched != watched || !watched && p.ResumeAt() != int(c.at) {
 				t.Errorf("what's remembered of it: %+v", p)
 			}
 			if k.attempt != nil || len(k.server.doors) != 0 {
@@ -492,7 +497,7 @@ func TestATVThatPlaysButSaysTransitioning(t *testing.T) {
 	}
 }
 
-// With CAST_DEBUG=1, what a TV says while it starts is logged as it changes, to see why one
+// With RIMOKON_CAST_DEBUG=1, what a TV says while it starts is logged as it changes, to see why one
 // that plays isn't taken for playing.
 func TestWhatATVSaysWhileItStarts(t *testing.T) {
 	k := newTable(t)
@@ -784,7 +789,7 @@ func TestTheQueue(t *testing.T) {
 			t.Error(c.cmd, err)
 		}
 	}
-	if err := k.Do("play", []any{k.film("a")}, on("192.0.2.1").Set("start", py.Number("4"))); err == nil || err.Error() != "there's no video 5 to start with" || k.state != "idle" {
+	if err := k.Do("play", []any{k.film("a")}, on("192.0.2.1").Set("start", jsonv.Number("4"))); err == nil || err.Error() != "there's no video 5 to start with" || k.state != "idle" {
 		t.Error(err, k.state)
 	}
 }
@@ -861,6 +866,120 @@ func TestAJumpToTheStartOnACastDevice(t *testing.T) {
 	k.told(tv, "load", "seek 0")
 }
 
+// Next at the queue's last video, or a song: there's nothing after it, and the command says so, whatever that one does. It
+// goes on as it was, and the TV is told nothing.
+func TestNextAtTheLastVideo(t *testing.T) {
+	k := newTable(t)
+	none := func(when string) {
+		t.Helper()
+		state, message, at, index := k.state, k.message, k.where(), k.index
+		var no refusal
+		if err := k.Do("next", nil, nil); !errors.As(err, &no) || no != "there's nothing after this one in the queue" {
+			t.Errorf("%s: %v", when, err)
+		}
+		if k.is(state, message); k.index != index || k.where() != at {
+			t.Errorf("%s: then it's at %d, %v", when, k.index, k.where())
+		}
+	}
+	k.do("play", on("192.0.2.1"), k.film("a.mp4"))
+	k.is("preparing", "Getting ready…")
+	none("while it's got ready")
+	k.settle()
+	tv := k.tvs["192.0.2.1"]
+	none("while it's starting")
+	k.told(tv, "load")
+	k.begins(tv)
+	none("while it plays")
+	k.do("pause", nil)
+	k.told(tv, "pause")
+	none("while it's paused")
+	k.told(tv)
+
+	// Once another is added there's one to go on to
+	k.do("add", nil, k.film("b.mp4"))
+	k.do("next", nil)
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if k.index != 1 {
+		t.Errorf("with one added it's at %d", k.index)
+	}
+	k.do("stop", nil)
+	none("once it's stopped")
+	tv.refuse = errors.New("no")
+	k.do("resume", nil)
+	k.settle()
+	k.is("error", "no")
+	none("once it has failed")
+
+	k.do("clear", nil)
+	var no refusal
+	if err := k.Do("next", nil, nil); !errors.As(err, &no) || no != "nothing is playing" {
+		t.Errorf("with an empty queue: %v", err)
+	}
+}
+
+// Previous at the queue's first video: there's none before it, and the command says so unless that one plays.
+// One that's starting, and was to go on from further in, goes to its own start, as one that plays does.
+func TestPreviousAtTheFirstVideo(t *testing.T) {
+	k := newTable(t)
+	a, b := k.film("a.mp4"), k.film("b.mp4")
+	none := func(when string) {
+		t.Helper()
+		state, message := k.state, k.message
+		var no refusal
+		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's nothing before this one in the queue" {
+			t.Errorf("%s: %v", when, err)
+		}
+		if k.is(state, message); k.index != 0 {
+			t.Errorf("%s: then it's at %d", when, k.index)
+		}
+	}
+	k.do("play", on("192.0.2.1"), a, b)
+	k.is("preparing", "Getting ready…")
+	none("while it's got ready")
+	k.settle()
+	tv := k.tvs["192.0.2.1"]
+	none("while it's starting")
+	k.told(tv, "load")
+	k.begins(tv)
+	k.do("prev", nil) // it's as good as at its start
+	k.told(tv)
+	k.do("stop", nil)
+	none("once it's stopped")
+	tv.refuse = errors.New("no")
+	k.do("play", on("192.0.2.1"), a, b)
+	k.settle()
+	k.is("error", "no")
+	none("once it has failed")
+	tv.refuse, tv.told = nil, nil
+
+	k.positions.Remember(a, 300, 600)
+	k.do("play", on("192.0.2.1"), a, b)
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if at := k.where(); at != 300 {
+		t.Fatalf("it's to go on from %v", at)
+	}
+	k.do("prev", nil)
+	k.is("starting", "Starting on the TV…")
+	if at := k.where(); at != 0 || k.index != 0 {
+		t.Errorf("then it's to start at %v, at %d", at, k.index)
+	}
+	tv.say = looked{state: "PLAYING"}
+	k.after(time.Second)
+	k.told(tv, "load", "seek 0")
+
+	// The second one has a video before it, wherever it was to start
+	k.positions.Remember(b, 300, 600)
+	k.do("jump", nil, "2")
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	k.do("prev", nil)
+	if k.index != 0 {
+		t.Errorf("from the second it's at %d", k.index)
+	}
+}
+
 // A jump the TV refuses leaves the video where it was, and that's where it goes on from.
 func TestARefusedJump(t *testing.T) {
 	k := newTable(t)
@@ -877,38 +996,29 @@ func TestARefusedJump(t *testing.T) {
 }
 
 // Nor does it hold up what the TV says: a pause from its own remote shows at the next look (#782), with
-// no 4 s of not believing it. It's the same for a jump to the start, and for a paused TV.
+// no 4 s of not believing it. It's the same for a jump to the start. (A paused TV's waits: paused_jump_test.go.)
 func TestARefusedJumpHidesNothing(t *testing.T) {
 	for _, words := range [][]string{{"seek", "70"}, {"seek", "+30"}, {"prev"}} {
-		for _, paused := range []bool{false, true} {
-			k := newTable(t)
-			tv := k.plays(on("192.0.2.1"), k.film("a.mp4"))
-			tv.at, tv.length = 116, 600
-			k.after(graceLoad)
-			if paused {
-				k.do("pause", nil)
-				k.after(graceSeek + time.Second)
-			}
-			state, at := k.state, k.pos.at
-			tv.noSeeks = 1
-			k.refused(words[0], words[1:]...)
-			if k.state != state || k.pos.at != at || !k.now().After(k.heard.graceEnd) {
-				t.Errorf("%q, paused %t: it's %s at %v, not %s at %v; its grace ends at %v", words, paused, k.state, k.pos.at, state, at, k.heard.graceEnd)
-			}
-			tv.say = looked{state: "PAUSED_PLAYBACK"}
-			for range 2 {
-				k.after(time.Second)
-			}
-			k.is("paused", "")
-			if got, _ := k.Status().State.Get("position").(int); got != 116 && got != 117 { // a second ahead at most, as after any pause
-				t.Errorf("%q, paused %t: status says %d", words, paused, got)
-			}
-			tv.say = looked{state: "PLAYING"}
+		k := newTable(t)
+		tv := k.plays(on("192.0.2.1"), k.film("a.mp4"))
+		tv.at, tv.length = 116, 600
+		k.after(graceLoad)
+		at := k.pos.at
+		tv.noSeeks = 1
+		k.refused(words[0], words[1:]...)
+		if k.state != "playing" || k.pos.at != at || !k.now().After(k.heard.graceEnd) {
+			t.Errorf("%q: it's %s at %v, not playing at %v; its grace ends at %v", words, k.state, k.pos.at, at, k.heard.graceEnd)
+		}
+		tv.say = looked{state: "PAUSED_PLAYBACK"}
+		for range 2 {
 			k.after(time.Second)
-			k.do("seek", nil, "70") // and the next one goes there
-			if k.pos.at != 70 {
-				t.Errorf("%q, paused %t: then it's at %v", words, paused, k.pos.at)
-			}
+		}
+		k.waits("paused", 117, false) // a second ahead, as after any pause
+		tv.say = looked{state: "PLAYING"}
+		k.after(time.Second)
+		k.do("seek", nil, "70") // and the next one goes there
+		if k.pos.at != 70 {
+			t.Errorf("%q: then it's at %v", words, k.pos.at)
 		}
 	}
 }
@@ -994,7 +1104,7 @@ func TestYouTubeOnACastDevice(t *testing.T) {
 // deaf is a Cast device that takes nothing, and says so with a link in it.
 type deaf struct{}
 
-func (deaf) Do(time.Duration, *py.Object) (*py.Object, error) {
+func (deaf) Do(time.Duration, *jsonv.Object) (*jsonv.Object, error) {
 	return nil, errors.New("it can't get http://192.0.2.9/secret")
 }
 func (deaf) Gone() bool { return false }
@@ -1020,11 +1130,11 @@ func TestSubtitlesOfAFile(t *testing.T) {
 		t.Error(tv.last.subs)
 	}
 	k.do("stop", nil)
-	if !py.Truthy(k.Status().State.Get("subtitles")) {
+	if !jsonv.Truthy(k.Status().State.Get("subtitles")) {
 		t.Error("it had none, it says once it's stopped")
 	}
 	k.plays(on("192.0.2.1").Set("no_subs", true), a)
-	if tv.last.subs != "" || py.Truthy(k.Status().State.Get("subtitles")) {
+	if tv.last.subs != "" || jsonv.Truthy(k.Status().State.Get("subtitles")) {
 		t.Error(tv.last.subs)
 	}
 }
@@ -1052,7 +1162,7 @@ func (s *oneVideo) FetchSubs(_ context.Context, _ *LibrarySubs, dir string) stri
 	return path
 }
 
-// faulty is a library whose subtitles bring out a fault in Beam.
+// faulty is a library whose subtitles bring out a fault in Rimokon.
 type faulty struct{ oneVideo }
 
 func (*faulty) FetchSubs(_ context.Context, _ *LibrarySubs, dir string) string {
@@ -1147,20 +1257,30 @@ func TestTheEndOfAConversionInTheQueue(t *testing.T) {
 	script(t, filepath.Join(k.dir, "bin"), "ffmpeg", "echo converted")
 	k.finder.stands = func(context.Context, string) []string { return []string{"192.0.2.1", "127.0.0.1"} }
 	a := k.film("old.mp4")
-	tv := k.plays(on("192.0.2.1"), a)
+	tv := k.plays(on("192.0.2.1"), a, k.film("old too.mp4"))
 	tv.at, tv.length = 100, 9 // what a TV says of a stream's length is what it has so far
 	k.after(time.Second)
 	k.after(saveEvery + time.Second)
 	if k.on.length != 600 || k.positions.Saved(a) != 100 {
 		t.Error(k.on.length, k.positions.Saved(a))
 	}
-	resp, err := http.Get(tv.last.url)
-	if err != nil {
-		t.Fatal(err)
+	ends := func() {
+		t.Helper()
+		resp, err := http.Get(tv.last.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		k.stopsBy(tv, "")
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
-	k.stopsBy(tv, "")
+	ends()
+	k.settle()
+	k.begins(tv)
+	if k.index != 1 {
+		t.Errorf("it's at %d of the queue", k.index)
+	}
+	ends()
 	k.is("idle", "Finished")
 }
 

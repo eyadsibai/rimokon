@@ -48,20 +48,20 @@ func TestAHold(t *testing.T) {
 	quietFor(t, time.Minute)
 	for _, c := range []struct {
 		name string
-		then func(*Beam)
+		then func(*Rimokon)
 		want string // what the page is told after that
 		more []string
 	}{
-		{"it goes on", func(*Beam) {}, "held", nil},
-		{"the finger leaves", func(b *Beam) { press(t, b.release, object{"id": "one"}) }, "not held", []string{"release_UP"}},
-		{"another finger leaves", func(b *Beam) { press(t, b.release, object{"id": "two"}) }, "held", nil},
-		{"a tap", func(b *Beam) { press(t, b.key, object{"key": "left"}) }, "not held", []string{"key_LEFT"}},
-		{"text", func(b *Beam) { press(t, b.typeText, object{"text": "hi"}) }, "not held", []string{"text_hi"}},
-		{"another hold", func(b *Beam) { held(t, b.hold, object{"key": "down", "id": "two"}) }, "not held", []string{"hold_DOWN"}},
-		{"play, which isn't for the pipe", func(b *Beam) { press(t, b.media, object{"cmd": "play"}) }, "not held", []string{"release_UP"}},
-		{"the volume", func(b *Beam) { press(t, b.volume, object{"step": "up"}) }, "held", nil},
-		{"another TV", (*Beam).forgetTV, "not held", nil}, // the pipe lets go as it's closed
-		{"the end", (*Beam).Close, "not held", nil},
+		{"it goes on", func(*Rimokon) {}, "held", nil},
+		{"the finger leaves", func(b *Rimokon) { press(t, b.release, object{"id": "one"}) }, "not held", []string{"release_UP"}},
+		{"another finger leaves", func(b *Rimokon) { press(t, b.release, object{"id": "two"}) }, "held", nil},
+		{"a tap", func(b *Rimokon) { press(t, b.key, object{"key": "left"}) }, "not held", []string{"key_LEFT"}},
+		{"text", func(b *Rimokon) { press(t, b.typeText, object{"text": "hi"}) }, "not held", []string{"text_hi"}},
+		{"another hold", func(b *Rimokon) { held(t, b.hold, object{"key": "down", "id": "two"}) }, "not held", []string{"hold_DOWN"}},
+		{"play, which isn't for the pipe", func(b *Rimokon) { press(t, b.media, object{"cmd": "play"}) }, "not held", []string{"release_UP"}},
+		{"the volume", func(b *Rimokon) { press(t, b.volume, object{"step": "up"}) }, "held", nil},
+		{"another TV", (*Rimokon).forgetTV, "not held", nil}, // the pipe lets go as it's closed
+		{"the end", (*Rimokon).Close, "not held", nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, b := lgTV(t)
@@ -163,7 +163,7 @@ func TestWhatCantBeHeld(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, b := lgTV(t)
-			t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+			t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 			lines := beginning(t, b, c.first, c.does)
 			if got := held(t, b.hold, object{"key": c.key, "id": "one"}); got != c.want {
 				t.Errorf("the page is told %q, want %q", got, c.want)
@@ -178,7 +178,7 @@ func TestWhatCantBeHeld(t *testing.T) {
 		})
 	}
 	f, b := newFake(t) // nobody has said yet which TV it is, and so whether it has a pipe
-	if got := held(t, b.hold, object{"key": "up", "id": "one"}); got != "not held" || !slices.Equal(f.ran, []string{"beam tv key UP"}) {
+	if got := held(t, b.hold, object{"key": "up", "id": "one"}); got != "not held" || !slices.Equal(f.ran, []string{"rimokon tv key UP"}) {
 		t.Errorf("without a pipe the page is told %q, and %q ran", got, f.ran)
 	}
 	for _, bad := range []object{{"key": "volumeup", "id": "one"}, {"key": "up"}, {"key": "up", "id": "a b"}, {"key": "up", "id": 3}} {
@@ -230,7 +230,7 @@ func TestAFingerThatLeavesEarly(t *testing.T) {
 }
 
 // lastInTurn is what came last into the keys' queue.
-func (b *Beam) lastInTurn() chan struct{} {
+func (b *Rimokon) lastInTurn() chan struct{} {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.keys == nil {

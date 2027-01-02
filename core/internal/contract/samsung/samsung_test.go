@@ -1,13 +1,10 @@
 //go:build linux || darwin
 
-// Package samsung is beam's contract on a Samsung TV: what every command prints, its exit
+// Package samsung is rimokon's contract on a Samsung TV: what every command prints, its exit
 // code, and what the TV got. Each test has a simulated TV of its own (internal/sim/samsung).
 //
-// Beam ran a Python tool, samsungtv, for these once. It's gone, and what it said is kept here
-// byte for byte, but for the differences docs/go-redesign.md lists.
-//
 // This file is what the tests share. The commands are in commands_test.go and apps_test.go;
-// beam tv <command> and beam's own commands in
+// rimokon tv <command> and rimokon's own commands in
 // tv_test.go; pairing, setup and keeping the token secret in pairing_test.go.
 package samsung
 
@@ -35,8 +32,8 @@ const (
 	standby = "tv:      " + tv + "\npower:   standby\n"
 	woken   = "wake packet sent (needs TV setting: General or Connection > Network > Expert Settings > Power On with Mobile)\n"
 	prompt  = "Accept the prompt on the TV...\n"
-	noWOL   = "BEAM_TEST_NO_WOL=1" // the wake packet is made, not sent
-	nowhere = "127.0.0.9"          // a loopback address nothing answers on
+	noWOL   = "RIMOKON_TEST_NO_WOL=1" // the wake packet is made, not sent
+	nowhere = "127.0.0.9"             // a loopback address nothing answers on
 	video   = "dQw4w9WgXcQ"
 )
 
@@ -69,7 +66,7 @@ func newTV(t *testing.T) *home {
 	t.Helper()
 	h := newUnpaired(t)
 	h.sim.Set(to{"next_token": "10203040"})
-	h.Beam("tv", "pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("tv", "pair").Want(0, prompt+"paired.\n", "")
 	h.sim.Set(to{"clear": true, "next_token": ""})
 	return h
 }
@@ -169,15 +166,15 @@ func (h *home) read(path string) string {
 	return string(b)
 }
 
-const config = "config/beam/config.toml"
+const config = "config/rimokon/config.toml"
 
 // token is where a TV's token is kept.
-func token(tv string) string { return "config/beam/keys/" + tv + ".samsung-token" }
+func token(tv string) string { return "config/rimokon/keys/" + tv + ".samsung-token" }
 
 // tokens are the tokens there are, by file name.
 func (h *home) tokens() map[string]string {
 	h.t.Helper()
-	files, err := os.ReadDir(h.Path("config/beam/keys"))
+	files, err := os.ReadDir(h.Path("config/rimokon/keys"))
 	must(h.t, err)
 	all := map[string]string{}
 	for _, f := range files {
@@ -185,7 +182,7 @@ func (h *home) tokens() map[string]string {
 		if strings.HasSuffix(f.Name(), ".said") || strings.HasSuffix(f.Name(), ".macs") {
 			continue
 		}
-		all[f.Name()] = h.read("config/beam/keys/" + f.Name())
+		all[f.Name()] = h.read("config/rimokon/keys/" + f.Name())
 	}
 	return all
 }
@@ -224,15 +221,13 @@ func must(t *testing.T, err error) {
 // name is a subtest's name for these arguments.
 func name(args []string) string { return strings.Join(args, " ") }
 
-// Words beam says in more than one test.
+// Words rimokon says in more than one test.
 
-func notReachable(host string) string {
-	return "beam: TV at " + host + " not reachable. Is it on? Try: rimokon on\n"
-}
+const notReachable = "rimokon: TV not reachable. Is it on? Try: rimokon on\n"
 
 // didntTake is a pattern: why is one for the reason.
-func didntTake(host, why string) string {
-	return `beam: TV at ` + regexp.QuoteMeta(host) + ` didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
+func didntTake(why string) string {
+	return `rimokon: the TV didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
 }
 
 // deviceList is where the TV has the computers it was asked about: one that it was told No to stays refused there.
@@ -246,9 +241,9 @@ const (
 		", then run: rimokon -t living pair\n"
 )
 
-func doesntHave(app string) string { return "beam: the TV doesn't have " + app + "\n" }
+func doesntHave(app string) string { return "rimokon: the TV doesn't have " + app + "\n" }
 
-func cant(what string) string { return "beam: the living (samsung) can't " + what + "\n" }
+func cant(what string) string { return "rimokon: the living (samsung) can't " + what + "\n" }
 
 func contains(s string) string { return "(?s).*" + regexp.QuoteMeta(s) + ".*" }
 
@@ -257,7 +252,7 @@ const anything = "(?s).*"
 // app is an app and one of its IDs.
 type app struct{ id, name string }
 
-// listed are the simulator's apps as beam lists them, by name; known are the IDs Beam knows.
+// listed are the simulator's apps as rimokon lists them, by name; known are the IDs Rimokon knows.
 var (
 	listed = []app{{"org.tizen.browser", "Internet"}, {"3201907018807", "Netflix"}, {"3201512006963", "Plex"},
 		{"3201910019365", "Prime Video"}, {"111299001912", "YouTube"}}
@@ -271,7 +266,7 @@ var (
 	}()
 )
 
-// table is a list of apps as beam app prints it.
+// table is a list of apps as rimokon app prints it.
 func table(list []app) string {
 	var b strings.Builder
 	for _, a := range list {
@@ -280,7 +275,7 @@ func table(list []app) string {
 	return b.String()
 }
 
-// toolJSON is a list of apps as beam tv apps --json prints it.
+// toolJSON is a list of apps as rimokon tv apps --json prints it.
 func toolJSON(isListed bool, list []app) string {
 	var items []string
 	for _, a := range list {

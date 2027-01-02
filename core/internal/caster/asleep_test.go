@@ -4,12 +4,13 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // asleepLG has the table's TVs be LGs in standby, whose player answers all the same. `rimokon tv on` turns them on,
@@ -27,12 +28,12 @@ func asleepLG(k *table, wakes *int) {
 		}
 		return device.On
 	}
-	beam := k.finder.beam
-	k.finder.beam = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
+	rimokon := k.finder.rimokon
+	k.finder.rimokon = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
 		if strings.Join(args, " ") == "tv on" {
 			*wakes++
 		}
-		return beam(ctx, name, in, wait, args...)
+		return rimokon(ctx, name, in, wait, args...)
 	}
 }
 
@@ -85,32 +86,39 @@ func TestAnLGThatSaysNothingOfItsPower(t *testing.T) {
 		t.Errorf("%+v, %v after %v", got, err, took)
 	}
 	if k.drain(); len(k.runs) != 0 {
-		t.Errorf("beam was run: %q", k.runs)
+		t.Errorf("rimokon was run: %q", k.runs)
 	}
 }
 
-// What it said is heard however long the search beside the question takes.
+// What it said is heard however long the search beside the question takes. Eight times, as an answer that
+// comes beside the end of the wait for it may be lost only now and then; and at once, as each takes that wait.
 func TestAnLGsAnswerIsntLostInTheSearch(t *testing.T) {
 	k := newTable(t)
-	k.finder.kind = func(string) string { return "lg" }
-	k.finder.on = func(context.Context, string, string) device.Power { return device.On }
-	searches := 0
-	k.finder.dlna = func(ctx context.Context, host string, _ int) (screen, error) {
-		if searches++; searches == 1 {
-			pause(ctx, onWait+200*time.Millisecond)
-			return nil, dlna.ErrDiscoveryTimeout
-		}
-		return k.tvs[host], nil
-	}
+	var all sync.WaitGroup
 	for range 8 {
-		searches = 0
-		got, err := k.finder.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
-		if err != nil || !got.late {
-			t.Fatalf("%+v, %v", got, err)
-		}
+		searches := 0
+		f := &finder{facing: k.finder.facing, stands: k.finder.stands, rimokon: k.finder.rimokon,
+			kind: func(string) string { return "lg" },
+			on:   func(context.Context, string, string) device.Power { return device.On },
+			dlna: func(ctx context.Context, host string, _ int) (screen, error) {
+				if searches++; searches == 1 {
+					pause(ctx, onWait+200*time.Millisecond)
+					return nil, dlna.ErrDiscoveryTimeout
+				}
+				return k.tvs[host], nil
+			}}
+		all.Add(1)
+		go func() {
+			defer all.Done()
+			got, err := f.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
+			if err != nil || !got.late {
+				t.Errorf("%+v, %v", got, err)
+			}
+		}()
 	}
+	all.Wait()
 	if k.drain(); len(k.runs) != 0 {
-		t.Errorf("beam was run: %q", k.runs)
+		t.Errorf("rimokon was run: %q", k.runs)
 	}
 }
 
@@ -172,7 +180,7 @@ func TestTheQueueDoesntTurnTheTVOnAgain(t *testing.T) {
 				t.Errorf("the TV was told %q", tv.told)
 			}
 			if k.drain(); len(k.runs) != 0 {
-				t.Fatalf("beam was run: %q", k.runs)
+				t.Fatalf("rimokon was run: %q", k.runs)
 			}
 
 			tv.off = false
@@ -187,7 +195,7 @@ func TestTheQueueDoesntTurnTheTVOnAgain(t *testing.T) {
 			k.settle()
 			k.is("starting", "Starting on the TV…")
 			if woken := slices.Contains(k.runs, "tv2|tv on"); woken != (tc.says == "The TV was turned off") {
-				t.Errorf("beam was run: %q", k.runs)
+				t.Errorf("rimokon was run: %q", k.runs)
 			}
 		})
 	}
@@ -209,11 +217,13 @@ func TestTheQueueBelievesACastDevicesStandby(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		saidOn, anew bool // it said that the TV is on; but another queue was started since, in which it didn't
+		asleep       bool // it says standby at the first video's end
 		stops        bool
 	}{
-		{"it was on", true, false, true},
-		{"it never said so", false, false, false},
-		{"it was on in the queue before", true, true, false},
+		{"it was on", true, false, true, true},
+		{"it's still on", true, false, false, false},
+		{"it never said so", false, false, true, false},
+		{"it was on in the queue before", true, true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			k := newTable(t)
@@ -235,7 +245,7 @@ func TestTheQueueBelievesACastDevicesStandby(t *testing.T) {
 			k.after(9 * time.Second)
 			tv.length, tv.at, tv.told = 600, 590, nil
 			k.after(time.Second)
-			s.asleep = true
+			s.asleep = tc.asleep
 			s.saidOn = false // what it says now; what it said before is for the queue to remember
 			k.stopsBy(tv, "FINISHED")
 			k.settle()
@@ -265,7 +275,7 @@ func TestAMessageDoesntTurnAnLGOnAgain(t *testing.T) {
 	tv.at, tv.length = 70, 600
 	k.after(time.Second)
 	s := Service{player: k.queuePlayer}
-	o := py.NewObject().Set("name", "tv2").Set("host", host).Set("cast", false).Set("over", true).
+	o := jsonv.NewObject().Set("name", "tv2").Set("host", host).Set("cast", false).Set("over", true).
 		Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 	for _, cmd := range []string{messageCheck, messageHold} {
 		if err := s.do(cmd, nil, o); err != nil {
@@ -301,6 +311,6 @@ func TestAReplacedCommandDoesntWakeAnLG(t *testing.T) {
 	k.finder.on = func(context.Context, string, string) device.Power { cancel(); return device.Asleep }
 	k.finder.find(ctx, tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
 	if k.drain(); len(k.runs) != 0 {
-		t.Errorf("beam was run: %q", k.runs)
+		t.Errorf("rimokon was run: %q", k.runs)
 	}
 }

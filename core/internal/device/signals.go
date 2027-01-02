@@ -2,11 +2,11 @@ package device
 
 import "sync/atomic"
 
-// held counts the moments a signal that ends beam must wait for (HoldSignals).
+// held counts the moments a signal that ends rimokon must wait for (HoldSignals).
 var held atomic.Int32
 
 // HoldSignals marks a moment that a signal mustn't cut short, as a key held down on the TV,
-// which must be let go first: beam ends by a Ctrl-C, SIGTERM or SIGHUP that comes meanwhile
+// which must be let go first: rimokon ends by a Ctrl-C, SIGTERM or SIGHUP that comes meanwhile
 // only once release is called. The driver holds the signal back itself, and sends it again.
 func HoldSignals() (release func()) {
 	held.Add(1)

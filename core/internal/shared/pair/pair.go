@@ -6,12 +6,12 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// Path is the file a TV's key is kept in: keys/<tv>.<kind>-<what>, as the Python tools
-// keep it (keys/living.lg-client-key, say). With no TV set up, <tv> is the kind.
+// Path names the saved key as keys/<tv>.<kind>-<what>. If the TV has no name yet,
+// use its kind in place of <tv>.
 func Path(kind, tv, what string) string {
 	if tv == "" {
 		tv = kind
@@ -25,7 +25,7 @@ func Load(path string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return py.Strip(string(data)), true
+	return textfmt.Strip(string(data)), true
 }
 
 // Save keeps a key, private to this user.

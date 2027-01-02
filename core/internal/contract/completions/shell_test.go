@@ -13,8 +13,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// test_completions.py's configuration, with its original hosts on loopback
-// so no real TV, speaker or library can be reached.
+// The configuration that the completions are tried with. Its hosts are on loopback, so no real
+// TV, speaker or library can be reached.
 const plain = `default = "bedroom"
 [tv.living_room]
 kind = "lg"
@@ -65,18 +65,21 @@ type shellHome struct {
 func newShellHome(t *testing.T) *shellHome {
 	t.Helper()
 	h := contract.New(t)
-	for _, dir := range []string{"config/rimokon/scenes", "state/rimokon", "videos", "cwd"} {
+	for _, dir := range []string{"config/rimokon/scenes/evenings", "state/rimokon", "videos", "cwd", "dotfiles"} {
 		must(t, os.MkdirAll(h.Path(dir), 0o700))
 	}
 	h.File("config/rimokon/config.toml", plain, 0o600)
 	h.File("state/rimokon/learned", learned, 0o600)
 	h.File("config/rimokon/scenes/movie night", "tv on\n", 0o600)
 	h.File("config/rimokon/scenes/morning", "tv on\n", 0o600)
+	// A link to a file is a scene too, as Home Manager puts them there. A folder (evenings) isn't
+	h.File("dotfiles/evening", "tv on\n", 0o600)
+	must(t, os.Symlink(h.Path("dotfiles/evening"), h.Path("config/rimokon/scenes/evening")))
 	h.File("videos/movie.mkv", "", 0o600)
 	h.File("videos/status", "", 0o600)
 	subs := helpSets(t, h)
 	h.File("config/rimokon/config.toml", plain+nonplain, 0o600)
-	log := h.Path("state/rimokon/beam.log")
+	log := h.Path("state/rimokon/rimokon.log")
 	before := ifPresent(t, log)
 	t.Cleanup(func() {
 		if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
@@ -99,8 +102,8 @@ func ifPresent(t *testing.T, path string) string {
 	return string(b)
 }
 
-// The original Bash test simulates COMP_WORDBREAKS: = and : are separate words,
-// and a trailing space is an empty current word.
+// Bash splits words at COMP_WORDBREAKS: = and : are words of their own, and a trailing space is
+// an empty current word.
 func bashWords(line string) []string {
 	w := strings.Fields(strings.NewReplacer("=", " = ", ":", " : ").Replace(line))
 	if strings.HasSuffix(line, " ") || strings.HasSuffix(line, ":") {
@@ -239,6 +242,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	exact(t, "rimokon --tv=of", office, words("office"))
 	noneOf(t, "rimokon tv type -t", c("rimokon tv type -t "), tvs)
 	subset(t, "rimokon mo", c("rimokon mo"), words("morning"))
+	matches(t, c, "rimokon even", "evening")
+	matches(t, c, "rimokon activity even", "evening")
 	matches(t, c, "rimokon speaker ", "power input group join leave")
 	matches(t, c, "rimokon -s arc speaker join ", "arc den")
 	matches(t, c, "rimokon -s arc speaker leave ", "")
@@ -278,7 +283,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
 	matches(t, c, "rimokon screen audio ", "tv local toggle")
-	const castOptions = "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+	const planOptions = "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
+	const castOptions = planOptions + " --speakers --all-speakers"
 	matches(t, c, "rimokon cast play --", castOptions)
 	subset(t, "rimokon cast", c("rimokon cast "), h.subs["rimokon cast"].without(castInternal))
 	subset(t, "rimokon cast controls", c("rimokon cast "), words("recent history sub-offset"))
@@ -286,7 +292,10 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	line := "rimokon cast " + h.Path("videos/mo")
 	subset(t, line, fileNames(c(line)), words("movie.mkv"))
 	matches(t, c, "rimokon cast --", castOptions+" --plan --window")
-	matches(t, c, "rimokon cast --plan --", castOptions+" --json")
+	matches(t, c, "rimokon cast --plan --", planOptions+" --json")
+	matches(t, c, "rimokon cast --speakers ", "arc den")
+	matches(t, c, "rimokon cast vol ", "up down")
+	matches(t, c, "rimokon cast speakers --", "--all-speakers --json")
 	// The standalone Linux windows get window-only options.
 	matches(t, c, "rimokon remote --", "--window")
 	matches(t, c, "rimokon remote --window --", "--toggle --check")
@@ -297,7 +306,11 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "rimokon cast history --", "--clear")
 
 	for _, tc := range []struct{ line, want string }{
-		{"rimokon library ", "add list remove search recent browse discover"},
+		{"rimokon firewall ", "remove"},
+		{"rimokon firewall --", "--speakers --all-speakers"},
+		{"rimokon firewall --speakers ", "arc den"},
+		{"rimokon firewall --all-speakers ", "remove"},
+		{"rimokon library ", "add list remove search recent continue browse discover"},
 		{"rimokon library discover ", "dlna"},
 		{"rimokon library discover dlna --", "--json"},
 		{"rimokon library add dlna http://nas/description.xml --", "--name"},
@@ -311,13 +324,22 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 		{"rimokon library add plex http://px:32400 --", "--name"},
 		{"rimokon library remove ", "home plex"},
 		{"rimokon library search news --library ", "home plex"},
-		{"rimokon library recent --", "--json --library --limit"},
+		{"rimokon library recent --", "--json --library --limit --begun-first"},
+		{"rimokon library continue --", "--json --library --limit"},
 		{"rimokon library search --", "--json --library --limit --stdin"},
 		{"rimokon apps --", "--json --refresh --all"},
 		{"rimokon -t box apps --r", "--refresh"},
 		{lg + " vol ", "up down"},
 	} {
 		matches(t, c, tc.line, tc.want)
+	}
+	matches(t, c, "rimokon plex ", "login servers use continue resume bind unbind titles logout")
+	matches(t, c, "rimokon plex servers --", "--json")
+	matches(t, c, "rimokon plex continue --", "--json")
+	matches(t, c, "rimokon plex use attic --", "--name")
+	matches(t, c, "rimokon plex titles living_room ", "on off")
+	for sub := range words("resume bind unbind titles") {
+		exact(t, "rimokon plex "+sub, c("rimokon plex "+sub+" "), tvs)
 	}
 	// A similarly named file in the current directory cannot turn a cast command into a path.
 	exact(t, "rimokon cast status in videos", c("rimokon -t box cast status --", "COMPLETE_CWD="+h.Path("videos")), words("--json"))
@@ -363,6 +385,16 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, roku+" find --", "--json")
 	matches(t, c, roku+" apps --", "--json")
 	subset(t, roku+" key", c(roku+" key "), words("UP OK BACKSPACE InstantReplay"))
+
+	h.File("config/rimokon/config.toml", plain+nonplain+"\n[tv.fire_room]\nkind='firetv'\nhost='127.0.0.1'\n", 0o600)
+	subset(t, firetv, c(firetv+" "), h.subs[firetv])
+	noneOf(t, firetv, c(firetv+" "), words("cast input open adb notify gridtype"))
+	matches(t, c, firetv+" vol ", "up down")
+	matches(t, c, firetv+" apps --", "--json")
+	matches(t, c, firetv+" playing --", "--json")
+	matches(t, c, firetv+" youtube --", "--stdin")
+	subset(t, firetv+" type", c(firetv+" type --"), words("--enter"))
+	subset(t, firetv+" key", c(firetv+" key "), words("UP ENTER BACK SETTINGS PLAYPAUSE"))
 
 	h.File("config/rimokon/config.toml", plain+nonplain, 0o600)
 }
@@ -471,12 +503,12 @@ func TestInvalidTOMLDoesNotRunOrComplete(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + `touch "$HOME/ran"` + "\n")
 	for _, list := range []string{"tvs", "speakers", "libraries"} {
-		h.Beam("--complete", list).Want(1, "", "")
+		h.Rimokon("--complete", list).Want(1, "", "")
 	}
 	if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
 		t.Errorf("a completion ran the config: %v", err)
 	}
-	if _, err := os.Stat(h.Path("state/rimokon/beam.log")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("state/rimokon/rimokon.log")); !os.IsNotExist(err) {
 		t.Errorf("a completion logged: %v", err)
 	}
 }

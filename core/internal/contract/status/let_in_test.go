@@ -28,7 +28,7 @@ func letsIn(t *testing.T, more to) forgotten {
 func (f forgotten) page() (ok bool, asked int) {
 	f.t.Helper()
 	before := f.asked()
-	r := f.With("BEAM_NO_PAIRING=1").Beam("tv", "key", "UP")
+	r := f.With("RIMOKON_NO_PAIRING=1").Rimokon("tv", "key", "UP")
 	return r.Code == 0, f.asked() - before
 }
 
@@ -42,7 +42,7 @@ func (f forgotten) wantPage(when string, want bool) {
 // asOlderVersion removes what a version before this one didn't write.
 func (f forgotten) asOlderVersion() {
 	f.t.Helper()
-	notes, _ := filepath.Glob(filepath.Join(f.Path("config/beam/keys"), "*.said"))
+	notes, _ := filepath.Glob(filepath.Join(f.Path("config/rimokon/keys"), "*.said"))
 	if len(notes) != 1 {
 		f.t.Fatalf("notes: %q", notes)
 	}

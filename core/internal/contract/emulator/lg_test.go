@@ -75,8 +75,7 @@ func lgTVHome(t *testing.T, pair bool) *contract.Home {
 	h := NewHome(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nmac = '" + (lgMAC) + "'\nkind = 'lg'\nhost = '" + (LG) + "'\n")
 	if pair {
-		// The original suite shared a home and its saved pairing key. Pair each
-		// independent home first, then reset the TV as the original setUp did.
+		// Each test has a home of its own: pair it first, then put the TV back as it was.
 		lgOK(t, lgTV(h, "status"))
 		lgReset(t)
 	}
@@ -84,7 +83,7 @@ func lgTVHome(t *testing.T, pair bool) *contract.Home {
 }
 
 func lgTV(h *contract.Home, args ...string) *contract.Result {
-	return h.Beam(append([]string{"tv"}, args...)...)
+	return h.Rimokon(append([]string{"tv"}, args...)...)
 }
 
 func lgOK(t *testing.T, r *contract.Result) *contract.Result {
@@ -160,12 +159,12 @@ func TestLG_SetupPairsOnceAndKeepsTheKeyPrivate(t *testing.T) {
 	if !ok {
 		t.Fatal("the simulator did not report its pairing prompt count")
 	}
-	r := h.Beam("setup", LG)
+	r := h.Rimokon("setup", LG)
 	if r.Code != 0 {
 		t.Fatalf("setup failed: exit %d", r.Code)
 	}
 	lgEqual(t, "pairing prompts", lgState(t)["prompts"], prompts+1)
-	key := h.Path("config/beam/keys/lg.lg-client-key")
+	key := h.Path("config/rimokon/keys/lg.lg-client-key")
 	st, err := os.Stat(key)
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +175,7 @@ func TestLG_SetupPairsOnceAndKeepsTheKeyPrivate(t *testing.T) {
 		t.Fatal("the issued pairing key appeared in the setup output, or was empty")
 	}
 	lgContains(t, r.Out, "LG webOS: full control")
-	if r := h.Beam("status"); r.Code != 0 {
+	if r := h.Rimokon("status"); r.Code != 0 {
 		t.Fatalf("status with the saved key failed: exit %d", r.Code)
 	}
 	lgEqual(t, "pairing prompts after status", lgState(t)["prompts"], prompts+1)
@@ -188,7 +187,7 @@ func TestLG_RefusedPairingSaysSo(t *testing.T) {
 	h.ConfigTOML("default = 'tv'\n[tv.tv]\nkind = 'lg'\nhost = '" + (LG) + "'\n")
 	lgSet(t, lgFields{"pairing": "deny"})
 	lgFails(t, lgTV(h, "status"), "pairing refused: 403 User denied access")
-	if _, err := os.Stat(h.Path("config/beam/keys/tv.lg-client-key")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("config/rimokon/keys/tv.lg-client-key")); !os.IsNotExist(err) {
 		t.Errorf("refused pairing left a key or the key could not be checked: %v", err)
 	}
 }
@@ -205,7 +204,7 @@ func TestLG_StatusVolumeAndMute(t *testing.T) {
 	}
 	lgOK(t, lgTV(h, "unmute"))
 	lgEqual(t, "muted", lgState(t)["muted"], false)
-	tv := lgObject(t, lgJSON(t, lgOK(t, h.Beam("status", "--json")).Out)["tv"])
+	tv := lgObject(t, lgJSON(t, lgOK(t, h.Rimokon("status", "--json")).Out)["tv"])
 	for k, want := range (lgFields{"backend": "lg", "reachable": true, "on": true, "volume": float64(34)}) {
 		lgEqual(t, k, tv[k], want)
 	}
@@ -315,18 +314,18 @@ func TestLG_OffThenWakeOnLAN(t *testing.T) {
 	lgOK(t, lgTV(h, "off"))
 	Wait(t, "the TV to turn off", func() bool { return lgState(t)["power"] == "off" })
 	lgFails(t, lgTV(h, "status"), "not reachable")
-	// The real Beam command must send its magic packet inside the synthetic
+	// The real Rimokon command must send its magic packet inside the synthetic
 	// network, and the simulator's actual Wake-on-LAN receiver must wake it.
-	lgContains(t, lgOK(t, h.Beam("tv", "on")).Out, "wake packet sent")
+	lgContains(t, lgOK(t, h.Rimokon("tv", "on")).Out, "wake packet sent")
 	Wait(t, "Wake-on-LAN to wake it", func() bool { return lgState(t)["power"] == "Active" })
-	Wait(t, "beam wait-tv", func() bool { return h.Beam("wait-tv", "10").Code == 0 })
+	Wait(t, "rimokon wait-tv", func() bool { return h.Rimokon("wait-tv", "10").Code == 0 })
 	lgOK(t, lgTV(h, "status"))
 }
 
 func lgPNG(t *testing.T, data []byte) (image.Point, [3]uint8) {
 	t.Helper()
-	// Retain the original 8-bit RGB/RGBA PNG header assertion as well as
-	// decoding the actual top-left pixel and dimensions.
+	// The PNG's header has to say 8-bit RGB or RGBA. Then the picture is decoded, for its
+	// size and its top-left pixel.
 	if len(data) < 33 || !bytes.Equal(data[:8], []byte("\x89PNG\r\n\x1a\n")) ||
 		string(data[12:16]) != "IHDR" || data[24] != 8 || (data[25] != 2 && data[25] != 6) {
 		t.Fatal("screenshot is not an 8-bit RGB/RGBA PNG")
@@ -389,8 +388,8 @@ func TestLG_SettingsTheSimCantTakeGetA400(t *testing.T) {
 	}
 }
 
-// lgSSAP is the bare WebSocket client of the original emulator test, independent
-// of the Beam driver. It requests real firmware-style read-only calls and captures
+// lgSSAP is a bare WebSocket client of these tests' own, independent of the
+// Rimokon driver. It requests real firmware-style read-only calls and captures
 // over the plain simulator port, using masked client JSON frames.
 type lgSSAP struct {
 	t    *testing.T
@@ -573,7 +572,7 @@ func TestLG_ADroppedHandshakeCostsTheStaggerNotATimeout(t *testing.T) {
 	h := lgTVHome(t, false)
 	lgSet(t, lgFields{"stall_handshakes": 1})
 	start := time.Now()
-	r := lgOK(t, lgTV(h.With("LGTV_DEBUG=1"), "status"))
+	r := lgOK(t, lgTV(h.With("RIMOKON_LG_DEBUG=1"), "status"))
 	took := time.Since(start)
 	lgContains(t, r.Out, "power:   Active")
 	lgContains(t, r.Err, "attempt 2 of 2 won")
@@ -774,7 +773,7 @@ func TestLG_DescriptionIsXMLWhateverTheName(t *testing.T) {
 		Name string
 		IP   string
 	}
-	if err := json.Unmarshal([]byte(lgOK(t, h.Beam("discover", "--json")).Out), &found); err != nil {
+	if err := json.Unmarshal([]byte(lgOK(t, h.Rimokon("discover", "--json")).Out), &found); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.ContainsFunc(found, func(d struct {

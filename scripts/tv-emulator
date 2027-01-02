@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# tv-emulator — TVs to test Beam against, in a private network of their own (Linux only).
+# tv-emulator — TVs to test Rimokon against, in a private network of their own (Linux only).
 #
 #   scripts/tv-emulator <dlna|lg|samsung|roku|all> start|stop|status
 #   scripts/tv-emulator status              what's running
@@ -132,7 +132,7 @@ ns_start() {
     done
     # A TV answers a search from its own address. gmrender-resurrect leaves its address to the
     # system, which here, with every device on one computer, takes the one it answers to
-    # ($1.1): Beam then hears an answer from this computer, not from the renderer. So what
+    # ($1.1): Rimokon then hears an answer from this computer, not from the renderer. So what
     # goes from port 1900 to $1.1 with no address of its own gets that of the renderer (the
     # simulators give theirs). The rule has to come before the one for local addresses.
     ip route add local "$1.1" dev lo table 100 src "$1.10"
@@ -221,7 +221,7 @@ start() { # start <kind>
       bin="$(gmediarender_bin)" || exit 1   # it has said why
       ns_start
       # fakesink sync=true plays at real speed (a plain fakesink finishes a video at once)
-      cmd=("$bin" -I dlna0 -p 49494 -f "Rimokon Test Renderer" -u "beam-test-renderer-0001"
+      cmd=("$bin" -I dlna0 -p 49494 -f "Rimokon Test Renderer" -u "rimokon-test-renderer-0001"
            --gstout-audiopipe "fakesink sync=true" --gstout-videopipe "fakesink sync=true"
            --logfile stdout) ;;
     lg|samsung|roku)

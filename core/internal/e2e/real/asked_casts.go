@@ -92,7 +92,7 @@ func castSoundOnly(ctx context.Context, r *runner, diagnostic io.Writer) (err er
 // countsUp waits until the TV's own clock has gone on for 3 s, and cast status's too.
 func (r *runner) countsUp(ctx context.Context, player *dlna.Player, index int) error {
 	const goesOn = 3
-	tvFrom, beamFrom, tvAt, beamAt := -1, -1, -1, -1
+	tvFrom, rimokonFrom, tvAt, rimokonAt := -1, -1, -1, -1
 	err := waitFor(ctx, 25*time.Second, "both clocks to count up", func(ctx context.Context) (bool, error) {
 		if state, second := tvClock(ctx, player); state == "PLAYING" && second >= 0 {
 			if tvAt = second; tvFrom < 0 || second < tvFrom {
@@ -104,18 +104,18 @@ func (r *runner) countsUp(ctx context.Context, player *dlna.Player, index int) e
 			return false, err
 		}
 		if s.State == "playing" && s.Index == index {
-			if beamAt = s.Position; beamFrom < 0 || beamAt < beamFrom {
-				beamFrom = beamAt
+			if rimokonAt = s.Position; rimokonFrom < 0 || rimokonAt < rimokonFrom {
+				rimokonFrom = rimokonAt
 			}
 		}
-		if tvFrom >= 0 && tvAt >= tvFrom+goesOn && beamFrom >= 0 && beamAt >= beamFrom+goesOn {
+		if tvFrom >= 0 && tvAt >= tvFrom+goesOn && rimokonFrom >= 0 && rimokonAt >= rimokonFrom+goesOn {
 			return true, nil
 		}
 		r.pause(ctx, timingGap)
 		return false, nil
 	})
 	if err != nil && ctx.Err() == nil {
-		return fmt.Errorf("%w: the TV's own went from %d to %d s, and cast status's from %d to %d s", err, tvFrom, tvAt, beamFrom, beamAt)
+		return fmt.Errorf("%w: the TV's own went from %d to %d s, and cast status's from %d to %d s", err, tvFrom, tvAt, rimokonFrom, rimokonAt)
 	}
 	return err
 }
@@ -261,7 +261,7 @@ func activityPlanAndStart(ctx context.Context, r *runner, _ io.Writer) (err erro
 	return nil
 }
 
-// knownMAC gives the scratch profile the TV's saved MAC back, until restore. Without it Beam would save
+// knownMAC gives the scratch profile the TV's saved MAC back, until restore. Without it Rimokon would save
 // the MAC as it connects, which an activity takes for a change of the TV. The TV is on, on and off stay
 // refused (allowedArgs), and no other journey's command has it.
 func (r *runner) knownMAC() (restore func() error, err error) {
@@ -270,7 +270,7 @@ func (r *runner) knownMAC() (restore func() error, err error) {
 		return nothing, nil
 	}
 	if r.savedMAC == "" {
-		return nothing, skipped{"the saved profile has no MAC: Beam saves it as it connects, and an activity takes that for a change of the TV"}
+		return nothing, skipped{"the saved profile has no MAC: Rimokon saves it as it connects, and an activity takes that for a change of the TV"}
 	}
 	r.selection.TV.MAC, r.withholdMAC = r.savedMAC, false
 	restore = func() error {

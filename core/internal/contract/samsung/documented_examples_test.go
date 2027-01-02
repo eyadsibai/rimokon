@@ -11,7 +11,7 @@ import (
 func TestDocumentedHoldKey(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"record_key_actions": true})
-	h.Beam("tv", "key", "--hold", "1s", "RIGHT").Want(0, "", "")
+	h.Rimokon("tv", "key", "--hold", "1s", "RIGHT").Want(0, "", "")
 	edges := h.wantKeyActions(
 		samsung.KeyAction{Command: "Press", Key: "KEY_RIGHT"},
 		samsung.KeyAction{Command: "Release", Key: "KEY_RIGHT"},

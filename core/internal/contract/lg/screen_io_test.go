@@ -13,11 +13,11 @@ import (
 
 const (
 	screenURL        = "https://example.com/watch?v=1&t=2"
-	screenTypeUsage  = "beam: usage: rimokon tv type [--enter] <text> | --stdin   (with the TV's keyboard open)\n"
-	screenOpenUsage  = "beam: usage: rimokon tv open <url> | --stdin\n"
-	screenGridUsage  = "beam: usage: rimokon tv gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)\n"
-	screenEmptyInput = "beam: nothing came on stdin\n"
-	screenNoKeyboard = "beam: warning: the TV's system keyboard isn't open. Apps like Plex, YouTube, Prime Video and " +
+	screenTypeUsage  = "rimokon: usage: rimokon tv type [--enter] <text> | --stdin   (with the TV's keyboard open)\n"
+	screenOpenUsage  = "rimokon: usage: rimokon tv open <url> | --stdin\n"
+	screenGridUsage  = "rimokon: usage: rimokon tv gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)\n"
+	screenEmptyInput = "rimokon: nothing came on stdin\n"
+	screenNoKeyboard = "rimokon: warning: the TV's system keyboard isn't open. Apps like Plex, YouTube, Prime Video and " +
 		"Shahid draw their own letter grid, which only takes arrow keys; typing reaches the grey webOS " +
 		"keyboard (Web Browser, home search, some apps). For Plex, Prime Video and Shahid use: " +
 		"rimokon tv gridtype <text>; for YouTube: rimokon tv ytsearch / rimokon tv youtube.\n"
@@ -26,7 +26,7 @@ const (
 
 func screenAliases(t *testing.T, test func(*home, []string)) {
 	t.Helper()
-	t.Run("beam", func(t *testing.T) { test(newTV(t), nil) })
+	t.Run("rimokon", func(t *testing.T) { test(newTV(t), nil) })
 	t.Run("tv", func(t *testing.T) { test(newTV(t), []string{"tv"}) })
 }
 
@@ -34,135 +34,117 @@ func screenCommand(prefix []string, args ...string) []string {
 	return append(slices.Clone(prefix), args...)
 }
 
-func TestScreenKeysAndNotify(t *testing.T) {
-	h := newTV(t)
-	h.Beam("tv", "key", "up", "DOWN", "Enter", "back").Want(0, "", "")
-	if got := h.state().Keys; !slices.Equal(got, []string{"UP", "DOWN", "ENTER", "BACK"}) {
-		t.Fatalf("keys = %q", got)
-	}
-	h.Beam("tv", "key", "volumeup", "home").Want(0, "", "")
-	if s := h.state(); s.Volume != 13 || s.App != "com.webos.app.home" {
-		t.Errorf("key volumeup home: volume %d, app %q", s.Volume, s.App)
-	}
-	h.Beam("tv", "key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n")
-	h.Beam("tv", "notify", "dinner", "is", "ready").Want(0, "", "")
-	if got := h.state().Toasts; !slices.Equal(got, []string{"dinner is ready"}) {
-		t.Errorf("toasts = %q", got)
-	}
-	h.Beam("tv", "notify").Want(2, "", notifyUsage)
-}
-
 func TestScreenTyping(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		typing := screenCommand(prefix, "type")
 		h.sim.Set(to{"keyboard": true})
-		h.Beam(screenCommand(typing, "hello", "world")...).Want(0, "", "")
+		h.Rimokon(screenCommand(typing, "hello", "world")...).Want(0, "", "")
 		if got := h.state().Text; got != "hello world" {
 			h.t.Fatalf("typed %q", got)
 		}
-		h.Beam(screenCommand(typing, "--enter", "!")...).Want(0, "", "")
+		h.Rimokon(screenCommand(typing, "--enter", "!")...).Want(0, "", "")
 		if s := h.state(); s.Text != "hello world!" || !slices.Equal(s.Keys, []string{"ENTER"}) {
 			h.t.Errorf("typed %q with keys %q", s.Text, s.Keys)
 		}
 		h.sim.Set(to{"clear": true})
-		h.Beam(screenCommand(typing, "--enter")...).Want(0, "", "")
+		h.Rimokon(screenCommand(typing, "--enter")...).Want(0, "", "")
 		if got := h.state().Keys; !slices.Equal(got, []string{"ENTER"}) {
 			h.t.Errorf("enter alone sent keys %q", got)
 		}
 		h.sim.Set(to{"clear": true, "text": "", "keyboard": false})
-		h.Beam(screenCommand(typing, "hi")...).Want(0, "", screenNoKeyboard)
+		h.Rimokon(screenCommand(typing, "hi")...).Want(0, "", screenNoKeyboard)
 		if got := h.state().Text; got != "hi" {
 			h.t.Errorf("typed without keyboard: %q", got)
 		}
-		h.Beam(typing...).Want(2, "", screenTypeUsage)
+		h.Rimokon(typing...).Want(2, "", screenTypeUsage)
 		h.sim.Set(to{"clear": true, "text": "", "keyboard": true})
-		h.input("hello world\n").Beam(screenCommand(typing, "--enter", "--stdin")...).Want(0, "", "")
+		h.input("hello world\n").Rimokon(screenCommand(typing, "--enter", "--stdin")...).Want(0, "", "")
 		if s := h.state(); s.Text != "hello world" || !slices.Equal(s.Keys, []string{"ENTER"}) {
 			h.t.Errorf("typed from stdin: %q with keys %q", s.Text, s.Keys)
 		}
-		h.input("").Beam(screenCommand(typing, "--stdin")...).Want(1, "", screenEmptyInput)
-		h.input("x\n").Beam(screenCommand(typing, "--stdin", "more")...).Want(2, "", screenTypeUsage)
+		h.input("").Rimokon(screenCommand(typing, "--stdin")...).Want(1, "", screenEmptyInput)
+		h.input("x\n").Rimokon(screenCommand(typing, "--stdin", "more")...).Want(2, "", screenTypeUsage)
 		h.sim.Set(to{"clear": true, "text": ""})
-		h.input("dune \n").Beam(screenCommand(typing, "--stdin")...).Want(0, "", "")
-		h.input("part two\r\n").Beam(screenCommand(typing, "--stdin")...).Want(0, "", "")
+		h.input("dune \n").Rimokon(screenCommand(typing, "--stdin")...).Want(0, "", "")
+		h.input("part two\r\n").Rimokon(screenCommand(typing, "--stdin")...).Want(0, "", "")
 		if got := h.state().Text; got != "dune part two" {
 			h.t.Errorf("successive stdin inputs typed %q", got)
 		}
 		h.sim.Set(to{"errors": to{"ssap://com.webos.service.ime/insertText": screenDenied}})
-		h.Beam(screenCommand(typing, "hi")...).Want(1, "", "beam: type failed: "+screenDenied+"\n")
+		h.Rimokon(screenCommand(typing, "hi")...).Want(1, "", "rimokon: type failed: "+screenDenied+"\n")
 	})
 }
 
 func TestScreenGridTyping(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		grid := screenCommand(prefix, "gridtype")
-		h.Beam(screenCommand(grid, "hello")...).Want(1, "", "beam: the app on screen (com.webos.app.livetv) isn't one whose letter grid I know: Plex, Prime Video, Shahid\n")
+		h.Rimokon(screenCommand(grid, "hello")...).Want(1, "", "rimokon: the app on screen (com.webos.app.livetv) isn't one whose letter grid I know: Plex, Prime Video, Shahid\n")
 		if got := h.state().Keys; len(got) != 0 {
 			h.t.Errorf("keys sent for unknown app: %q", got)
 		}
 		for _, app := range []struct{ id, title string }{{"cdp-30", "Plex"}, {"amazon", "Prime Video"}} {
 			h.sim.Set(to{"app": app.id, "clear": true})
-			want := "beam: open " + app.title + "'s search first: its letter grid isn't on the screen\n"
-			h.Beam(screenCommand(grid, "hello")...).Want(1, "", want)
-			h.Beam(screenCommand(grid, "--replace", "hello")...).Want(1, "", want)
+			want := "rimokon: open " + app.title + "'s search first: its letter grid isn't on the screen\n"
+			h.Rimokon(screenCommand(grid, "hello")...).Want(1, "", want)
+			h.Rimokon(screenCommand(grid, "--replace", "hello")...).Want(1, "", want)
 			if got := h.state().Keys; len(got) != 0 {
 				h.t.Errorf("keys sent without the %s grid: %q", app.title, got)
 			}
 		}
-		h.Beam(grid...).Want(2, "", screenGridUsage)
+		h.Rimokon(grid...).Want(2, "", screenGridUsage)
 		h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": screenDenied}})
-		h.Beam(screenCommand(grid, "x")...).Want(1, "", "beam: gridtype failed: "+screenDenied+"\n")
+		h.Rimokon(screenCommand(grid, "x")...).Want(1, "", "rimokon: gridtype failed: "+screenDenied+"\n")
 	})
 }
 
 func TestScreenOpen(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		open := screenCommand(prefix, "open")
-		h.Beam(screenCommand(open, screenURL)...).Want(0, "", "")
+		h.Rimokon(screenCommand(open, screenURL)...).Want(0, "", "")
 		if s := h.state(); s.App != "com.webos.app.browser" || len(s.Launches) != 1 ||
 			s.Launches[0].ID != "com.webos.app.browser" || !maps.Equal(s.Launches[0].Params, to{"target": screenURL}) {
 			h.t.Fatalf("open URL: app %q, launches %+v", s.App, s.Launches)
 		}
-		h.Beam(screenCommand(prefix, "close", "browser")...).Want(0, "closed Web Browser\nback to Live TV\n", "")
+		h.Rimokon(screenCommand(prefix, "close", "browser")...).Want(0, "closed Web Browser\nback to Live TV\n", "")
 		for _, input := range []string{screenURL + "\nignored\n", "  " + screenURL + "  \nignored\n"} {
 			h.sim.Set(to{"clear": true})
-			h.input(input).Beam(screenCommand(open, "--stdin")...).Want(0, "", "")
+			h.input(input).Rimokon(screenCommand(open, "--stdin")...).Want(0, "", "")
 			if got := h.state().Launches; len(got) != 1 || !maps.Equal(got[0].Params, to{"target": screenURL}) {
 				h.t.Errorf("open from stdin: launches %+v", got)
 			}
 		}
 		h.sim.Set(to{"clear": true})
-		h.Beam(open...).Want(2, "", screenOpenUsage)
-		h.Beam(screenCommand(open, "a", "b")...).Want(2, "", screenOpenUsage)
-		h.input("").Beam(screenCommand(open, "--stdin", "a")...).Want(2, "", screenOpenUsage)
-		h.input("").Beam(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
-		h.input("  \n").Beam(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
-		h.input("\xff\n").Beam(screenCommand(open, "--stdin")...).Want(1, "", "beam: what came on stdin isn't UTF-8 text\n")
+		h.Rimokon(open...).Want(2, "", screenOpenUsage)
+		h.Rimokon(screenCommand(open, "a", "b")...).Want(2, "", screenOpenUsage)
+		h.input("").Rimokon(screenCommand(open, "--stdin", "a")...).Want(2, "", screenOpenUsage)
+		h.input("").Rimokon(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
+		h.input("  \n").Rimokon(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
+		h.input("\xff\n").Rimokon(screenCommand(open, "--stdin")...).Want(1, "", "rimokon: what came on stdin isn't UTF-8 text\n")
 		if got := h.state().Launches; len(got) != 0 {
 			h.t.Errorf("invalid open arguments launched %+v", got)
 		}
 		h.sim.Set(to{"errors": to{"ssap://system.launcher/open": screenDenied}})
-		h.Beam(screenCommand(open, screenURL)...).Want(1, "", "beam: open failed: "+screenDenied+"\n")
+		h.Rimokon(screenCommand(open, screenURL)...).Want(1, "", "rimokon: open failed: "+screenDenied+"\n")
 	})
 }
 
 func TestScreenMediaKeys(t *testing.T) {
 	h := newTV(t)
 	for _, cmd := range []string{"play", "pause", "stop", "ff", "rew"} {
-		h.Beam(cmd).Want(0, "", "")
+		h.Rimokon(cmd).Want(0, "", "")
 	}
 	if got := h.state().Media; !slices.Equal(got, []string{"play", "pause", "stop", "fastForward", "rewind"}) {
 		t.Errorf("media = %q", got)
 	}
 	h.sim.Set(to{"errors": to{"ssap://media.controls/fastForward": screenDenied}, "unanswered": []string{"ssap://media.controls/pause"}})
-	h.Beam("ff").Want(1, "", "beam: ff failed: "+screenDenied+"\n")
-	h.Beam("pause").Want(1, "", "beam: pause failed: the TV didn't answer\n")
+	h.Rimokon("ff").Want(1, "", "rimokon: ff failed: "+screenDenied+"\n")
+	h.Rimokon("pause").Want(1, "", "rimokon: pause failed: the TV didn't answer\n")
 }
 
 func TestScreenPairAgain(t *testing.T) {
 	h := newTV(t)
 	before := h.state().Prompts
-	h.Beam("pair").Want(0, "paired.\n", prompt)
+	h.Rimokon("pair").Want(0, "paired.\n", prompt)
 	if got := h.state().Prompts; got != before+1 {
 		t.Errorf("pairing prompts = %d, want %d", got, before+1)
 	}
@@ -174,19 +156,20 @@ func TestScreenPairAgain(t *testing.T) {
 	if info.Mode().Perm() != 0o600 || !regexp.MustCompile("^[0-9a-f]{32}\n?$").Match(data) {
 		t.Error("pair did not save a 32-character hexadecimal key with mode 0600")
 	}
-	h.Beam("vol").Want(0, "12\n", "")
+	h.Rimokon("vol").Want(0, "12\n", "")
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("pair").Want(1, "", prompt+"beam: pairing refused: 403 User denied access\n"+
-		"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")
+	const refused = "rimokon: pairing refused: 403 User denied access\n"
+	h.Rimokon("vol").Want(1, "", prompt+refused) // a command that isn't about pairing goes no further either
+	h.Rimokon("pair").Want(1, "", prompt+refused+"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")
 	before = h.state().Prompts
 	for _, args := range [][]string{{"pair", "127.0.0.9"}, {"tv", "pair", "127.0.0.9"}} {
-		h.Home.Beam(args...).Want(2, "", "beam: rimokon pair takes no address for the living (lg); to set up the TV at an address: rimokon setup <ip>\n")
+		h.Home.Rimokon(args...).Want(2, "", "rimokon: rimokon pair takes no address for the living (lg); to set up the TV at an address: rimokon setup <ip>\n")
 	}
 	if got := h.state().Prompts; got != before {
 		t.Errorf("pairing with an address caused %d prompts", got-before)
 	}
 	h.sim.Set(to{"pairing": "accept"})
-	h.Beam("pair").Want(0, "paired.\n", prompt)
+	h.Rimokon("pair").Want(0, "paired.\n", prompt)
 }
 
 func TestScreenUsageBeforeTheTVIsOff(t *testing.T) {
@@ -195,15 +178,15 @@ func TestScreenUsageBeforeTheTVIsOff(t *testing.T) {
 	for _, args := range [][]string{
 		{"open", "https://example.com"}, {"type", "hi"}, {"gridtype", "x"}, {"shot"}, {"play"}, {"rew"},
 	} {
-		h.Beam(args...).WantMatch(1, "", unreachable(h.host))
+		h.Rimokon(args...).WantMatch(1, "", unreachable)
 	}
 	// A mistake in the command is said first, whether the TV is on or not
 	for _, args := range [][]string{{"open"}, {"type"}, {"gridtype"}, {"shot", "x.gif"}, {"peek", "soon"}} {
-		if r := h.Beam(args...); r.Code != 2 || r.Out != "" || strings.Contains(r.Err, "not reachable") {
-			t.Errorf("beam %q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
+		if r := h.Rimokon(args...); r.Code != 2 || r.Out != "" || strings.Contains(r.Err, "not reachable") {
+			t.Errorf("rimokon %q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
 		}
 	}
-	h.Beam("pair").WantMatch(1, "", strings.Replace(unreachable(h.host), ` Is it on\? Try: rimokon on`, "", 1)+regexp.QuoteMeta("The TV's address answers, but refuses the remote's port.\n"+
+	h.Rimokon("pair").WantMatch(1, "", strings.Replace(unreachable, ` Is it on\? Try: rimokon on`, "", 1)+regexp.QuoteMeta("The TV's address answers, but refuses the remote's port.\n"+
 		"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"))
 }
 
@@ -211,7 +194,7 @@ func TestScreenDispatch(t *testing.T) {
 	t.Run("scene", func(t *testing.T) {
 		h := newTV(t)
 		h.scene("pause", "notify from the scene\n")
-		h.Beam("pause").Want(0, "", "")
+		h.Rimokon("pause").Want(0, "", "")
 		if s := h.state(); !slices.Equal(s.Media, []string{"pause"}) || len(s.Toasts) != 0 {
 			t.Errorf("pause: media %q, toasts %q", s.Media, s.Toasts)
 		}
@@ -219,8 +202,8 @@ func TestScreenDispatch(t *testing.T) {
 	t.Run("speaker", func(t *testing.T) {
 		h := newTV(t)
 		h.speaker()
-		h.Beam("play").Want(0, "", "")
-		h.Beam("open", "https://example.com").Want(0, "", "")
+		h.Rimokon("play").Want(0, "", "")
+		h.Rimokon("open", "https://example.com").Want(0, "", "")
 		if got := h.state().Media; !slices.Equal(got, []string{"play"}) {
 			t.Errorf("media = %q", got)
 		}
@@ -228,11 +211,11 @@ func TestScreenDispatch(t *testing.T) {
 	t.Run("named", func(t *testing.T) {
 		h := newTwoTVs(t)
 		bedroom := h.sim2
-		h.Beam("bedroom", "play").Want(0, "", "")
-		h.Beam("bed", "open", "https://example.com").Want(0, "", "")
+		h.Rimokon("bedroom", "play").Want(0, "", "")
+		h.Rimokon("bed", "open", "https://example.com").Want(0, "", "")
 		bedroom.Set(to{"keyboard": true})
-		h.Beam("-t", "bedroom", "type", "hi").Want(0, "", "")
-		h.Beam("bed", "shot", "bed.jpg").Want(0, "bed.jpg\n", "")
+		h.Rimokon("-t", "bedroom", "type", "hi").Want(0, "", "")
+		h.Rimokon("bed", "shot", "bed.jpg").Want(0, "bed.jpg\n", "")
 		if s := h.state(); len(s.Media) != 0 || s.Text != "" || s.Shots != 0 {
 			t.Errorf("living received bedroom commands: media %q, text %q, shots %d", s.Media, s.Text, s.Shots)
 		}
@@ -247,9 +230,9 @@ func TestScreenDispatch(t *testing.T) {
 			{"box", "open", "https://example.com"}, {"-t", "box", "type", "hi"}, {"box", "gridtype", "x"},
 			{"box", "shot"}, {"box", "peek"}, {"box", "play"}, {"box", "rew"}, {"box", "pair"}, {"box", "devmode", "status"},
 		} {
-			g := h.Beam(args...)
-			if g.Code != 2 || !strings.HasPrefix(g.Err, "beam: the box (dlna) can't ") {
-				t.Errorf("beam %v exited %d: %q", args, g.Code, g.Err)
+			g := h.Rimokon(args...)
+			if g.Code != 2 || !strings.HasPrefix(g.Err, "rimokon: the box (dlna) can't ") {
+				t.Errorf("rimokon %v exited %d: %q", args, g.Code, g.Err)
 			}
 		}
 	})

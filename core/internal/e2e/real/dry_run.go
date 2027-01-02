@@ -28,7 +28,7 @@ func isDryProfileChild(args []string) bool {
 	return len(args) > 1 && args[1] == dryProfileArg
 }
 
-// The artifact-free dry-run uses the same native Beam profile commands
+// The artifact-free dry-run uses the same native Rimokon profile commands
 // built into this test executable. The helper can run only config-only
 // commands, after identifying its private scratch and replacing the env.
 func dryProfileChild(args []string, get Lookup, diagnostic io.Writer) int {
@@ -48,7 +48,7 @@ func dryProfileChild(args []string, get Lookup, diagnostic io.Writer) int {
 			return 2
 		}
 	}
-	naming.Start(naming.New)
+	naming.Start()
 	return cli.Main([]string{args[2], "--json"})
 }
 
@@ -60,7 +60,7 @@ func dryProfileEnvironment(args []string, get Lookup) error {
 	if err := validateScratchIdentity(root, get(watchdogToken)); err != nil {
 		return err
 	}
-	if home != root && (filepath.Dir(home) != root || !strings.HasPrefix(filepath.Base(home), "beam-e2e-profile-")) {
+	if home != root && (filepath.Dir(home) != root || !strings.HasPrefix(filepath.Base(home), "rimokon-e2e-profile-")) {
 		return errors.New("the dry-run profile helper needs its own scratch home")
 	}
 	canonical, err := filepath.EvalSymlinks(home)
@@ -71,7 +71,7 @@ func dryProfileEnvironment(args []string, get Lookup) error {
 	if err != nil || !stat.IsDir() || stat.Mode().Perm() != 0o700 || !owned(stat) {
 		return errors.New("the dry-run profile home isn't private and owned")
 	}
-	// The CLI can migrate settings and write a command log; never
+	// The program can move settings and write a command log; never
 	// allow a copied path (including legacy paths) to escape this home.
 	return filepath.WalkDir(home, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -95,9 +95,9 @@ func dryProfileEnvironment(args []string, get Lookup) error {
 }
 
 func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out io.Writer) (err error) {
-	artifactPath := get("RIMOKON_E2E_BEAM")
+	artifactPath := get("RIMOKON_E2E_BIN")
 	if artifactPath == "" && get("RIMOKON_E2E_REAL") == "1" && strings.TrimSpace(get("RIMOKON_E2E_HOST")) != "" {
-		return errors.New("hardware mode needs RIMOKON_E2E_BEAM=/path/to/staged/beam")
+		return errors.New("hardware mode needs RIMOKON_E2E_BIN=/path/to/staged/rimokon")
 	}
 	pattern, err := journeyPattern(get("RIMOKON_E2E_RUN"))
 	if err != nil {
@@ -111,7 +111,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 	var artifact *os.File
 	if artifactPath != "" {
 		if !filepath.IsAbs(artifactPath) {
-			return errors.New("RIMOKON_E2E_BEAM must be an absolute staged executable")
+			return errors.New("RIMOKON_E2E_BIN must be an absolute staged executable")
 		}
 		artifact, err = openArtifact(artifactPath)
 		if err != nil {
@@ -127,11 +127,11 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 	defer func() { err = errors.Join(err, r.close()) }()
 	parserPath := "/nonexistent"
 	if artifact != nil {
-		r.beam = filepath.Join(root, "install", "bin", "rimokon")
-		if err = installBeam(artifact, r.beam); err != nil {
+		r.rimokon = filepath.Join(root, "install", "bin", "rimokon")
+		if err = installRimokon(artifact, r.rimokon); err != nil {
 			return err
 		}
-		parserPath = filepath.Dir(r.beam)
+		parserPath = filepath.Dir(r.rimokon)
 	}
 	profiles, err := acceptance.ReadProfileFiles(root, filepath.Join(sources.ConfigDir, "config.toml"), sources.LearnedFile,
 		func(path string) error {
@@ -144,7 +144,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 			if err != nil {
 				return acceptance.Profiles{}, err
 			}
-			return r.readProfiles(ctx, r.beam, env)
+			return r.readProfiles(ctx, r.rimokon, env)
 		})
 	if err != nil {
 		return err

@@ -98,21 +98,21 @@ func TestHistory(t *testing.T) {
 	f.ok("seek", "200")
 	f.ok("quit")
 	f.setTV(f.tv, object{"clear": true})
-	config := f.Path("config/beam/config.toml")
+	config := f.Path("config/rimokon/config.toml")
 	was, err := os.ReadFile(config)
 	must(t, err)
 	must(t, os.WriteFile(config, []byte("not = = toml"), 0o600))
 	line := regexp.MustCompile(`^\d{4}-\d\d-\d\d \d\d:\d\d  3:2\d of 10:00  a\.mp4\n$`)
-	for name, got := range map[string]*contract.Result{"cast": f.cast("history"), "beam": f.beamCast("history")} {
+	for name, got := range map[string]*contract.Result{"cast": f.cast("history"), "rimokon": f.rimokonCast("history")} {
 		if got.Code != 0 || got.Err != "" || !line.MatchString(got.Out) {
 			t.Errorf("%s: %d %q %q", name, got.Code, got.Out, got.Err)
 		}
 	}
-	f.beamCast("history", "--all").Want(2, "", "beam: usage: rimokon cast history [--clear]\n")
-	if got := f.beamCast("history", "--clear"); got.Code != 0 || !strings.Contains(got.Out, "The history is empty") {
+	f.rimokonCast("history", "--all").Want(2, "", "rimokon: usage: rimokon cast history [--clear]\n")
+	if got := f.rimokonCast("history", "--clear"); got.Code != 0 || !strings.Contains(got.Out, "The history is empty") {
 		t.Errorf("%d %q %q", got.Code, got.Out, got.Err)
 	}
-	f.beamCast("history").Want(0, "Nothing has been cast yet.\n", "")
+	f.rimokonCast("history").Want(0, "Nothing has been cast yet.\n", "")
 	equal(t, f.tv.State().Actions, []string{})
 	if socks, _ := filepath.Glob(f.Path("run/*/cast*/*.sock")); len(socks) != 0 {
 		t.Error("it started a service:", socks)

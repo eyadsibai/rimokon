@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -20,7 +20,7 @@ type Casting struct{ handle string }
 const whatever = "whatever"
 
 // forTheCall is the State of what a call leaves alone: it may be the call's own sound, or what's shown to
-// the others.
+// the others; or it's on a TV away from home, where somebody else watches.
 const forTheCall = "left alone"
 
 // How long the service may take to say what it casts, to begin with a pause, and to be done with it: a TV
@@ -40,7 +40,7 @@ func (c *Casting) Now(ctx context.Context) (*device.Playing, error) {
 	if dir, err := runtime.Find("cast"); err == nil && dir != "" && presents(ctx, dir) {
 		return &device.Playing{App: "cast", State: forTheCall, Position: -1}, nil
 	}
-	said, err := controlWithin(ctx, watchCast, py.NewObject().Set(whatever, true), castSays, castSays)
+	said, err := controlWithin(ctx, watchCast, jsonv.NewObject().Set(whatever, true), castSays, castSays)
 	if errors.Is(err, noService) {
 		return nil, ctx.Err()
 	}
@@ -73,20 +73,26 @@ func (c *Casting) Tell(ctx context.Context, play bool) error {
 	if play {
 		verb = "resume"
 	}
-	_, err := controlWithin(ctx, controlCast, py.NewObject().Set(whatever, true).Set("handle", c.handle).Set("verb", verb), castBegins, castDoes)
+	_, err := controlWithin(ctx, controlCast, jsonv.NewObject().Set(whatever, true).Set("handle", c.handle).Set("verb", verb), castBegins, castDoes)
 	return err
 }
 
 func (c *Casting) Close() error { return nil }
 
+// leftAloneOnCall is asked again when the call's command comes: somebody can mark the TV as away from home
+// after the first look, while the same film is still on.
+func (st *status) leftAloneOnCall() bool {
+	return text(st.State.Get("kind")) == computerSound || remoteReceiver(st.TV, st.Host)
+}
+
 // castSummary is the service's word on it: with no playing when it casts nothing.
-func castSummary(st *status) *py.Object {
-	out := py.NewObject().Set("ok", true)
+func castSummary(st *status) *jsonv.Object {
+	out := jsonv.NewObject().Set("ok", true)
 	starting := st != nil && (st.doing() == "preparing" || st.doing() == "starting")
 	switch {
 	case !starting && !underway(st):
 		return out
-	case text(st.State.Get("kind")) == computerSound:
+	case st.leftAloneOnCall():
 		return out.Set("playing", forTheCall)
 	case starting:
 		return out.Set("playing", "starting")

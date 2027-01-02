@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const documentBytes = 200 << 20
@@ -35,7 +35,7 @@ type pages struct {
 
 // presentationPages reads the photos or the document at path, before anything is asked of the TV.
 func presentationPages(ctx context.Context, path, scratch string, out io.Writer) (pages, error) {
-	path = py.ExpandUser(path)
+	path = textfmt.ExpandUser(path)
 	info, err := os.Stat(path)
 	if err != nil {
 		return pages{}, errors.New("can't open that folder or file")

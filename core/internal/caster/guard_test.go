@@ -29,13 +29,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// What a link's server can't have Beam fetch: anything on this computer or the home network,
+// What a link's server can't have Rimokon fetch: anything on this computer or the home network,
 // unless the link itself is there.
 
 var homeForms = []string{
@@ -246,7 +246,7 @@ func TestWhatIsFetched(t *testing.T) {
 	}
 }
 
-// Every way a link's server could send Beam home: nothing is asked there, the reason is kept, and
+// Every way a link's server could send Rimokon home: nothing is asked there, the reason is kept, and
 // the log doesn't say where it led.
 func TestWhatIsKeptFromHome(t *testing.T) {
 	nas := netip.MustParseAddr("192.168.1.5")
@@ -720,12 +720,12 @@ func TestAHomeServerOverHTTPS(t *testing.T) {
 }
 
 // Through the user's proxy, a name whose DNS leads home isn't fetched from: the proxy would go
-// there. With CAST_PROXY_DNS=1, where the user says the proxy looks names up itself, one the DNS
+// there. With RIMOKON_CAST_PROXY_DNS=1, where the user says the proxy looks names up itself, one the DNS
 // doesn't answer is the proxy's to find, and an address that a VPN or proxy app made up for
 // every name is its own, as that app is the proxy: the proxy is given those names. A name the
 // DNS answers is given as its address, a CONNECT, as without the setting (guard_rebind_test.go).
 func TestANameThatLeadsHomeThroughAProxy(t *testing.T) {
-	t.Setenv("CAST_PROXY_DNS", "1")
+	t.Setenv("RIMOKON_CAST_PROXY_DNS", "1")
 	d := named(t)
 	var mu sync.Mutex
 	var asked []string
@@ -943,6 +943,21 @@ func TestACastStoppedDuringAProxiedNamesLookup(t *testing.T) {
 	}
 }
 
+// The relay goes to the address that's in the name of a Plex server's certificate, without asking for the name. So a link's
+// server can't send it to a device at home by such a name either.
+func TestAPlexNameThatLeadsHome(t *testing.T) {
+	device := hosting(t, "127.0.0.1", "0", map[string]string{"/v.mp4": "film"})
+	link := "http://127-0-0-1.0123456789abcdef.plex.direct:" + device.port + "/v.mp4"
+	s, get, _ := relayServer(t, &Page{URL: "https://media.example/w"}, Media{URL: link})
+	got := follow(get, s.relays[0].address("v", link))
+	if why := s.Refused(); !slices.Equal(got, []string{"403"}) || why == nil || !strings.HasPrefix(why.Message, "the link's video leads to 127.0.0.1,") {
+		t.Errorf("%q, %v", got, why)
+	}
+	if n := device.conns.Load(); n != 0 {
+		t.Errorf("%d connections to the device", n)
+	}
+}
+
 // An HTTPS link by a public name at home (split DNS: films.mydomain.com, with its certificate,
 // behind Caddy) is at home when the address visit connected to shows a certificate for that
 // name: whoever points a name at a home address can't have a device there show one.
@@ -1054,8 +1069,8 @@ func TestAProxyFromTheEnvironment(t *testing.T) {
 	}))
 	defer proxy.Close()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestAProxyFromTheEnvironment$", "-test.v")
-	// (CAST_PROXY_DNS=1: the proxy finds the names, which this computer's DNS doesn't know)
-	cmd.Env = append(os.Environ(), "RIMOKON_TEST_PROXIED=1", "http_proxy="+proxy.URL, "HTTP_PROXY="+proxy.URL, "no_proxy=", "NO_PROXY=", "CAST_PROXY_DNS=1")
+	// (RIMOKON_CAST_PROXY_DNS=1: the proxy finds the names, which this computer's DNS doesn't know)
+	cmd.Env = append(os.Environ(), "RIMOKON_TEST_PROXIED=1", "http_proxy="+proxy.URL, "HTTP_PROXY="+proxy.URL, "no_proxy=", "NO_PROXY=", "RIMOKON_CAST_PROXY_DNS=1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
 	}
@@ -1885,7 +1900,7 @@ func TestAddressesThatAVPNMakesUp(t *testing.T) {
 }
 
 // wallOfLinks has TVs that are off, and a server on the web and one here.
-func wallOfLinks(t *testing.T, tvs ...string) (w *wall, to *py.Object, out, inner *host) {
+func wallOfLinks(t *testing.T, tvs ...string) (w *wall, to *jsonv.Object, out, inner *host) {
 	web := onTheWeb(t)
 	inner = hosting(t, "127.0.0.1", "0", map[string]string{"/v.mp4": "film"})
 	out = hosting(t, web, "0", map[string]string{"/v.mp4": "film", "/to": "-> " + inner.url + "/v.mp4", "/v.mpd": mpd})
@@ -1986,7 +2001,9 @@ func TestABroadcastOfALink(t *testing.T) {
 		g.mu.Lock()
 		var inputs []string
 		for _, f := range g.formats {
-			inputs = append(inputs, f.video.convert.Inputs...)
+			if f.video != nil { // (none of these Cast devices needed it in 1080p)
+				inputs = append(inputs, f.video.convert.Inputs...)
+			}
 		}
 		g.mu.Unlock()
 		if len(inputs) != 2 {

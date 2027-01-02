@@ -1,13 +1,10 @@
 //go:build linux || darwin
 
-// Package settings is beam's contract on its settings commands: tvs, speakers, use, link and
-// forget, the shells' completions (beam --complete), and the move from the layout before
-// Beam. beam web and the MCP server read beam tvs --json (and the MCP server beam speakers
-// --json) before every call that names a TV, the Omarchy bar and beam web run beam use, and
+// Package settings is rimokon's contract on its settings commands: tvs, speakers, use, link and
+// forget, the shells' completions (rimokon --complete), and the move from the layout before
+// Rimokon. rimokon web and the MCP server read rimokon tvs --json (and the MCP server rimokon speakers
+// --json) before every call that names a TV, the Omarchy bar and rimokon web run rimokon use, and
 // the shells' completions list the TVs and speakers. How the files are read is shared/config's.
-//
-// It was tests/contract/test_beam_settings.py. Its hosts were 192.0.2.x; the seal has them on
-// loopback, and the text past ASCII that was a host is a field.
 package settings
 
 import (
@@ -21,10 +18,10 @@ import (
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
 const (
-	configFile  = "config/beam/config.toml"
-	learnedFile = "state/beam/learned"
-	logFile     = "state/beam/beam.log"
-	keys        = "config/beam/keys"
+	configFile  = "config/rimokon/config.toml"
+	learnedFile = "state/rimokon/learned"
+	logFile     = "state/rimokon/rimokon.log"
+	keys        = "config/rimokon/keys"
 )
 
 const usual = `# The TVs at home
@@ -71,7 +68,7 @@ const (
 // deviceTools are what a TV or a speaker is reached with: none of these commands runs one.
 var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
-// home is a scratch home with beam installed, with the device tools replaced by tripwires.
+// home is a scratch home with rimokon installed, with the device tools replaced by tripwires.
 type home struct {
 	*contract.Home
 	t *testing.T
@@ -140,7 +137,7 @@ func (h *home) write(config string, learned *string) {
 	h.t.Helper()
 	h.File(configFile, config, 0o600)
 	if learned != nil {
-		h.mkdir("state/beam", 0o700)
+		h.mkdir("state/rimokon", 0o700)
 		h.File(learnedFile, *learned, 0o600)
 	}
 }
@@ -175,7 +172,7 @@ func (h *home) readOnly(config string, learned *string) string {
 		h.t.Fatal(err)
 	}
 	if learned != nil {
-		h.mkdir("state/beam", 0o700)
+		h.mkdir("state/rimokon", 0o700)
 		h.File(learnedFile, *learned, 0o600)
 	}
 	return real
@@ -195,6 +192,6 @@ func (h *home) mode(name string) os.FileMode {
 
 // readOnlyWhy is what a change to a read-only config that sets it says.
 func (h *home) readOnlyWhy(what string) string {
-	return "beam: your config (" + h.Path(configFile) + ") is read-only (e.g. managed by home-manager) and " + what +
+	return "rimokon: your config (" + h.Path(configFile) + ") is read-only (e.g. managed by home-manager) and " + what +
 		"; edit it there\n"
 }

@@ -8,11 +8,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
-// cipherSuites are the TLS 1.2 suites this client offers: those of OpenSSL's defaults (what
-// androidtvremote2's ssl.SSLContext(PROTOCOL_TLS_CLIENT) offers) that Go has. ECDHE with
-// GCM or ChaCha20-Poly1305, and ECDHE with AES-CBC and SHA-256; no RSA key exchange and no
-// SHA-1, which OpenSSL's defaults leave out too. (OpenSSL's DHE suites and its CBC
-// SHA-384 ones Go hasn't got.) TLS 1.3's suites aren't configurable, nor need to be.
+// cipherSuites are the TLS 1.2 suites this client offers: those of OpenSSL's defaults that Go
+// has. ECDHE with GCM or ChaCha20-Poly1305, and ECDHE with AES-CBC and SHA-256; no RSA key
+// exchange and no SHA-1, which OpenSSL's defaults leave out too. (OpenSSL's DHE suites and its
+// CBC SHA-384 ones Go hasn't got.) TLS 1.3's suites aren't configurable, nor need to be.
 var cipherSuites = []uint16{
 	tls.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
 	tls.TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
@@ -24,11 +23,10 @@ var cipherSuites = []uint16{
 	tls.TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,
 }
 
-// tlsConfig is androidtvremote2's TLS context: TLS 1.2 or 1.3, the TV's certificate not
-// checked (CERT_NONE, no host name check: it's self-signed), and the client's identity
-// sent whatever the TV asks for. (With Certificates, Go sends a certificate only when it
-// was issued by one of the CAs the TV's request names, and a self-signed one never is;
-// OpenSSL sends it regardless, and so must this.)
+// tlsConfig is how the connection is encrypted: TLS 1.2 or 1.3, the TV's certificate not checked (nor
+// its host name: it's self-signed), and the client's identity sent whatever the TV asks for. (With
+// Certificates, Go sends a certificate only when it was issued by one of the CAs the TV's request
+// names, and a self-signed one never is; OpenSSL sends it regardless, and so must this.)
 //
 // Check is asked first: the client's certificate goes out only once it, and the TV's proof that it has
 // its certificate's key, are fine.

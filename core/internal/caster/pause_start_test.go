@@ -61,6 +61,14 @@ func TestAPauseBeforeItPlays(t *testing.T) {
 				k.is(state, "")
 				k.told(tv, told...)
 				if tc.paused {
+					tv.say.state = "PLAYING" // from its own remote: the pause was made, and isn't made again
+					k.after(time.Second)
+					k.after(time.Second)
+					k.is("playing", "")
+					k.told(tv)
+					tv.say.state = "PAUSED_PLAYBACK"
+					k.after(time.Second)
+					k.is("paused", "")
 					k.do("resume", nil)
 					k.is("playing", "")
 				}
@@ -130,7 +138,7 @@ func TestAPauseAsAConversionJumps(t *testing.T) {
 	}
 }
 
-// shortOne has the first of these be over on a Cast device before Beam saw it play, paused before that.
+// shortOne has the first of these be over on a Cast device before Rimokon saw it play, paused before that.
 func shortOne(t *testing.T, films ...string) (*table, *stage) {
 	t.Helper()
 	k := newTable(t)

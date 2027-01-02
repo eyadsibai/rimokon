@@ -108,7 +108,7 @@ func TestYoutubeSearchTarget(t *testing.T) {
 }
 
 func TestSearchYouTube(t *testing.T) {
-	t.Setenv("LGTV_YT_SETTLE", "0")
+	t.Setenv("RIMOKON_LG_YT_SETTLE", "0")
 	target := ytSearch + "rain"
 	for _, c := range []struct {
 		name     string
@@ -140,7 +140,7 @@ func TestSearchYouTube(t *testing.T) {
 }
 
 func TestSearchYouTubeFailures(t *testing.T) {
-	t.Setenv("LGTV_YT_START", "0.3")
+	t.Setenv("RIMOKON_LG_YT_START", "0.3")
 	f := &fakeLauncher{app: "netflix", screens: []string{"netflix"}} // it never comes on screen
 	if _, err := launcherSession(t, f).SearchYouTube(context.Background(), "rain", noSay(t)); err != errYTNotUp {
 		t.Errorf("never on screen: %v", err)
@@ -151,7 +151,7 @@ func TestSearchYouTubeFailures(t *testing.T) {
 		t.Errorf("refused: %v", err)
 	}
 	// ctx's end stops the settle at once
-	t.Setenv("LGTV_YT_SETTLE", "60")
+	t.Setenv("RIMOKON_LG_YT_SETTLE", "60")
 	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	began := time.Now()
@@ -167,16 +167,26 @@ func TestSearchYouTubeFailures(t *testing.T) {
 func TestYTSeconds(t *testing.T) {
 	for v, want := range map[string]time.Duration{"": 8 * time.Second, "x": 8 * time.Second, " 1.5 ": 1500 * time.Millisecond,
 		"0": 0, "-3": 0, "nan": 0, "1_0": 10 * time.Second, "inf": 1e9 * time.Second} {
-		t.Setenv("LGTV_YT_SETTLE", v)
-		if got := ytSeconds("LGTV_YT_SETTLE", ytSettleWait); got != want {
-			t.Errorf("LGTV_YT_SETTLE=%q: %v, want %v", v, got, want)
+		t.Setenv("RIMOKON_LG_YT_SETTLE", v)
+		if got := ytSeconds("RIMOKON_LG_YT_SETTLE", ytSettleWait); got != want {
+			t.Errorf("RIMOKON_LG_YT_SETTLE=%q: %v, want %v", v, got, want)
+		}
+	}
+}
+
+func TestYTDialWait(t *testing.T) {
+	const usual = 45 * time.Second
+	for v, want := range map[string]time.Duration{"": usual, "x": usual, "0": usual, "-5": usual, "nan": usual, "inf": usual, " 1.5 ": 1500 * time.Millisecond} {
+		t.Setenv("RIMOKON_LG_YT_DIAL", v)
+		if got := ytDialWait(); got != want {
+			t.Errorf("RIMOKON_LG_YT_DIAL=%q: %v, want %v", v, got, want)
 		}
 	}
 }
 
 func TestAwaitOnWithoutAMAC(t *testing.T) {
 	serveDIAL(t, &fakeDIAL{errors: 1000}) // the TV's own port may be somebody else's on this computer
-	t.Setenv("LGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.1")
 	old := dialPort
 	dialPort = 1 // another package's simulated LG may have the usual one
 	t.Cleanup(func() { dialPort = old })
@@ -204,7 +214,7 @@ func noSay(t *testing.T) func(string) {
 }
 
 func TestSearchYouTubeLeavesATVThatWontSayItsPowerAsItIs(t *testing.T) {
-	t.Setenv("LGTV_YT_SETTLE", "0")
+	t.Setenv("RIMOKON_LG_YT_SETTLE", "0")
 	for _, refuse := range []string{"", "ssap://com.webos.service.tvpower/power/getPowerState"} {
 		f := &fakeLauncher{app: youtubeApp, refuse: refuse}
 		s := launcherSession(t, f)
@@ -216,7 +226,7 @@ func TestSearchYouTubeLeavesATVThatWontSayItsPowerAsItIs(t *testing.T) {
 }
 
 func TestSearchYouTubeWakingFromStandbyLosesItsConnection(t *testing.T) {
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 	f := &fakeLauncher{app: youtubeApp, power: []string{"Active Standby"}}
 	s := launcherSession(t, f)
 	s.tv.conf.mac = "a0:b1:c2:d3:e4:f5"

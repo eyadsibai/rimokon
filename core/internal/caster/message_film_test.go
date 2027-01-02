@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 type ignoresMessagePause struct{ screen }
@@ -21,7 +21,7 @@ func TestMessageOnlyHoldsTheCheckedFilm(t *testing.T) {
 			a, b := k.film("a.mp4"), k.film("b.mp4")
 			tv := k.plays(cast(on(host)), a)
 			s := Service{player: k.queuePlayer}
-			o := py.NewObject().Set("name", "tv1").Set("host", host).Set("cast", true).Set("over", true).
+			o := jsonv.NewObject().Set("name", "tv1").Set("host", host).Set("cast", true).Set("over", true).
 				Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 			if err := s.do(messageCheck, nil, o); err != nil {
 				t.Fatal(err)
@@ -96,7 +96,7 @@ func TestMessageOnlyAutomaticReturnAvoidsWaking(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			o := py.NewObject().Set("name", "tv1").Set("host", host).Set("cast", true).Set("over", true).
+			o := jsonv.NewObject().Set("name", "tv1").Set("host", host).Set("cast", true).Set("over", true).
 				Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 			for _, cmd := range []string{messageCheck, messageHold} {
 				if err := s.do(cmd, nil, o); err != nil {
@@ -138,7 +138,7 @@ func TestMessageAnotherTVExplainsBeforeOfferingOver(t *testing.T) {
 		cast bool
 	}{{"tv2", true}, {"tv1", false}} {
 		for _, over := range []bool{false, true} {
-			o := py.NewObject().Set("name", other.tv).Set("host", k.settings[other.tv].host).Set("cast", other.cast).Set("over", over).
+			o := jsonv.NewObject().Set("name", other.tv).Set("host", k.settings[other.tv].host).Set("cast", other.cast).Set("over", over).
 				Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 			err := s.do(messageCheck, nil, o)
 			if err == nil || !strings.Contains(err.Error(), "another TV") || !strings.Contains(err.Error(), "until") || strings.Contains(err.Error(), "--over") {
@@ -171,7 +171,7 @@ func TestTheFilmAfterAMessageLeavesAnothersVideoAlone(t *testing.T) {
 					}
 				}
 				s := Service{player: k.queuePlayer}
-				o := py.NewObject().Set("name", "den").Set("host", k.tv.host).Set("cast", via == "Cast").Set("over", true).
+				o := jsonv.NewObject().Set("name", "den").Set("host", k.tv.host).Set("cast", via == "Cast").Set("over", true).
 					Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test").Set("url", shown)
 				for _, cmd := range []string{messageCheck, messageHold} {
 					if err := s.do(cmd, nil, o); err != nil {
@@ -203,6 +203,21 @@ func TestTheFilmAfterAMessageLeavesAnothersVideoAlone(t *testing.T) {
 				k.settle()
 				k.is("starting", "Starting on the TV…")
 			})
+		}
+	}
+}
+
+func TestMessageWhileSpeakersPlay(t *testing.T) {
+	k := newTable(t)
+	k.plays(cast(on(k.settings["tv1"].host)), k.film("film.mp4"))
+	k.tv.speakers = &speakers{named: []speaker{{name: "kitchen"}}}
+	s := Service{player: k.queuePlayer}
+	for _, over := range []bool{false, true} {
+		o := jsonv.NewObject().Set("name", "tv1").Set("host", k.settings["tv1"].host).Set("cast", true).Set("over", over).
+			Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
+		err := s.do(messageCheck, nil, o)
+		if err == nil || err.Error() != "message: a cast plays on the speakers; a message can't be shown until it has ended" {
+			t.Errorf("over=%v: %v", over, err)
 		}
 	}
 }

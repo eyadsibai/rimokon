@@ -96,7 +96,7 @@ func TestSetup(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			setupBox(t, c.conf, c.found...)
-			code, out, errs, _ := runBeam(t, append([]string{"setup"}, c.args...)...)
+			code, out, errs, _ := runRimokon(t, append([]string{"setup"}, c.args...)...)
 			if code != c.code || !strings.Contains(out, c.stdout) || !strings.Contains(errs, c.says) {
 				t.Errorf("exit %d\n%s\n%s", code, out, errs)
 			}
@@ -120,7 +120,7 @@ func TestSetupKeepsAndReportsMissingSpeaker(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			setupBox(t, conf)
-			_, out, errs, _ := runBeam(t, append([]string{"setup"}, tc.args...)...)
+			_, out, errs, _ := runRimokon(t, append([]string{"setup"}, tc.args...)...)
 			if got := configNow(t); got != conf {
 				t.Fatalf("saved speaker changed: %q", got)
 			}
@@ -135,7 +135,7 @@ func TestSetupKeepsAndReportsMissingSpeaker(t *testing.T) {
 func TestSetupKeepsSavedMemberOfDiscoveredSpeakerGroup(t *testing.T) {
 	const conf = "[speaker.den]\nkind = 'sonos'\nhost = '127.77.0.2'\n"
 	setupBox(t, conf, discover.Device{IP: "127.77.0.3", Kind: "sonos", Name: "Lounge", Members: []discover.Member{{IP: "127.77.0.2", Name: "Den"}}})
-	code, out, errs, _ := runBeam(t, "setup")
+	code, out, errs, _ := runRimokon(t, "setup")
 	if code != 0 || configNow(t) != conf || strings.Contains(out+errs, "wasn't found") || strings.Contains(out, "save the speakers found") {
 		t.Fatalf("known group member was treated as a new or missing speaker: code %d, config %q\n%s\n%s", code, configNow(t), out, errs)
 	}
@@ -158,7 +158,7 @@ func TestSetupOfOneThatDoesntAnswer(t *testing.T) {
 	for _, kind := range []string{"lg", "samsung", "androidtv"} {
 		for _, conf := range []string{"", "[tv.box]\nkind = 'dlna'\nhost = '192.0.2.40'\n", "[tv.old]\nkind = '" + kind + "'\nhost = '" + host + "'\nspeaker = 'den'\n"} {
 			setupBox(t, conf, discover.Device{IP: host, Kind: kind, Name: "TV"})
-			code, _, errs, _ := runBeam(t, "setup")
+			code, _, errs, _ := runRimokon(t, "setup")
 			if got := configNow(t); code != 1 || got != conf || !strings.Contains(errs, "run rimokon setup again\n") {
 				t.Errorf("%s: exit %d, %q\n%s", kind, code, got, errs)
 			}
@@ -166,7 +166,7 @@ func TestSetupOfOneThatDoesntAnswer(t *testing.T) {
 	}
 }
 
-// A paired Android TV that takes longer to answer than beam status gives it isn't asked to pair.
+// A paired Android TV that takes longer to answer than rimokon status gives it isn't asked to pair.
 func TestSetupOfASlowAndroidTV(t *testing.T) {
 	cert, key, err := remotev2.MakeIdentity("Beam")
 	if err != nil {
@@ -218,7 +218,7 @@ func TestSetupOfASlowAndroidTV(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	code, _, errs, _ := runBeam(t, "setup")
+	code, _, errs, _ := runRimokon(t, "setup")
 	// Setup may read which TV is there at the pair port (#252); it asks no pairing
 	if got := configNow(t); code != 0 || got != conf || strings.Contains(errs, "pairing") || tv.State().PairRequests != 0 {
 		t.Errorf("exit %d, %d pairing requests\n%s\n%s", code, tv.State().PairRequests, errs, got)
@@ -233,7 +233,7 @@ func TestSetupOfAnotherTVAtTheAddress(t *testing.T) {
 	tv := discover.Device{IP: "127.0.0.1", Kind: "samsung", Name: "TV"}
 	setupBox(t, old, tv)
 	// Nobody answers there, so it isn't paired
-	if code, _, errs, _ := runBeam(t, "setup"); code != 1 || !strings.Contains(errs, "setting up TV (127.0.0.1) as samsung\n") || configNow(t) != old {
+	if code, _, errs, _ := runRimokon(t, "setup"); code != 1 || !strings.Contains(errs, "setting up TV (127.0.0.1) as samsung\n") || configNow(t) != old {
 		t.Errorf("exit %d\n%s\n%s", code, errs, configNow(t))
 	}
 	s := readTestSettings(t, old+"[tv.samsung]\nkind = 'samsung'\nhost = '127.0.0.1'\n")
@@ -321,11 +321,11 @@ func TestFirewallWithoutUfw(t *testing.T) {
 	}{
 		{[]string{"firewall"}, 0, want, ""}, {[]string{"firewall", "remove"}, 0, want, ""},
 		{[]string{"-t", "desk", "firewall"}, 0, "desk is controlled over HDMI-CEC, with no network, so there's nothing to let through.\n", ""},
-		{[]string{"firewall", "open"}, 2, "", "rimokon: usage: rimokon firewall [remove]\n"},
+		{[]string{"firewall", "open"}, 2, "", "rimokon: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n"},
 		{[]string{"wait-tv", "-1"}, 2, "", "rimokon: usage: rimokon wait-tv [seconds]\n"},
 		{[]string{"wait-tv", "1.5"}, 2, "", "rimokon: usage: rimokon wait-tv [seconds]\n"}, // the contract tests' seal reads 1.5 as 1.0.0.5
 	} {
-		if code, out, errs, _ := runBeam(t, c.args...); code != c.code || out != c.want || errs != c.says {
+		if code, out, errs, _ := runRimokon(t, c.args...); code != c.code || out != c.want || errs != c.says {
 			t.Errorf("%v: exit %d, %q %q", c.args, code, out, errs)
 		}
 	}
@@ -351,16 +351,16 @@ func TestFirewallOnlyAnAddressInNumbers(t *testing.T) {
 		if err := os.WriteFile(config.ConfigFile(), []byte("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = "+strconv.Quote(host)+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		code, out, errs, _ := runBeam(t, "firewall")
+		code, out, errs, _ := runRimokon(t, "firewall")
 		if want := "rimokon: box is set up as " + host + "; a firewall rule needs its address, in numbers (or run: rimokon setup)\n"; code != 1 || out != "" || errs != want {
 			t.Errorf("%s: exit %d, %q %q", host, code, out, errs)
 		}
-		t.Setenv("CAST_HOST", host)
-		code, out, errs, _ = runBeam(t, "firewall")
-		if want := "rimokon: CAST_HOST is " + host + "; a firewall rule needs an address in numbers\n"; code != 1 || out != "" || errs != want {
-			t.Errorf("CAST_HOST=%s: exit %d, %q %q", host, code, out, errs)
+		t.Setenv("RIMOKON_CAST_HOST", host)
+		code, out, errs, _ = runRimokon(t, "firewall")
+		if want := "rimokon: RIMOKON_CAST_HOST is " + host + "; a firewall rule needs an address in numbers\n"; code != 1 || out != "" || errs != want {
+			t.Errorf("RIMOKON_CAST_HOST=%s: exit %d, %q %q", host, code, out, errs)
 		}
-		t.Setenv("CAST_HOST", "")
+		t.Setenv("RIMOKON_CAST_HOST", "")
 		if _, err := os.Stat(ran); err == nil {
 			t.Fatalf("%s: sudo ran", host)
 		}
@@ -370,7 +370,7 @@ func TestFirewallOnlyAnAddressInNumbers(t *testing.T) {
 // What's shown before sudo asks for a password is the command, word for word.
 func TestSudoSaysWhatItRuns(t *testing.T) {
 	setupBox(t, "")
-	b := &beam{stdout: io.Discard, stderr: &strings.Builder{}}
+	b := &rimokon{stdout: io.Discard, stderr: &strings.Builder{}}
 	if b.sudo(context.Background(), io.Discard, "ufw", "allow", "a b", "$(id)") {
 		t.Error("there's no sudo here")
 	}
@@ -380,7 +380,7 @@ func TestSudoSaysWhatItRuns(t *testing.T) {
 }
 
 // Once a TV is half set up, signals after the first are dropped until everything is back; before
-// and after that, the next one ends beam.
+// and after that, the next one ends rimokon.
 func TestUndoable(t *testing.T) {
 	resets := 0
 	reset := func() { resets++ }
@@ -428,7 +428,7 @@ func TestPutBack(t *testing.T) {
 			restoreTime = 20 * time.Millisecond
 		}
 		errs := &strings.Builder{}
-		(&beam{stderr: errs}).putBack(c.restore, "den", "192.0.2.40", c.isNew)
+		(&rimokon{stderr: errs}).putBack(c.restore, "den", "192.0.2.40", c.isNew)
 		if errs.String() != c.says {
 			t.Errorf("%q", errs)
 		}
@@ -449,7 +449,7 @@ func TestSameTV(t *testing.T) {
 		{"androidtv 192.0.2.40 cast=yes", discover.Device{Kind: "androidtv", Cast: "yes"}, false},
 		{"androidtv 192.0.2.40", discover.Device{Kind: "androidtv"}, false},
 	} {
-		_, all := config.TVs(config.ParseSettings("BEAM_TV_den='" + c.line + "'\n"))
+		_, all := config.TVs(config.ParseSettings("RIMOKON_TV_den='" + c.line + "'\n"))
 		c.d.MAC = "02:00:00:00:00:09"
 		if got, _ := compareTV(all["den"], c.d); got != c.want {
 			t.Errorf("%s: %v", c.line, got)
@@ -472,7 +472,7 @@ func TestTVThatReplacesAnother(t *testing.T) {
 		{"samsung 192.0.2.40", "lg", "192.0.2.40", "", false},                                   // whose key is another file
 		{"androidtv 192.0.2.40", "androidtv", "192.0.2.40", "", false},                          // known by its certificate
 	} {
-		_, all := config.TVs(config.ParseSettings("BEAM_TV_den='" + c.line + "'\n"))
+		_, all := config.TVs(config.ParseSettings("RIMOKON_TV_den='" + c.line + "'\n"))
 		if _, got := compareTV(all["den"], discover.Device{Kind: c.kind, IP: c.host, MAC: c.mac}); got != c.want {
 			t.Errorf("%s, and %s at %s with %q: %v", c.line, c.kind, c.host, c.mac, got)
 		}
@@ -492,7 +492,7 @@ func TestNameTaken(t *testing.T) {
 		{"chromecast 192.0.2.7", "chromecast", "192.0.2.8", "den is already saved (chromecast at 192.0.2.7). Is this the same TV, at a new address?"},
 		{"lg", "androidtv", "192.0.2.7", "you already have a TV named den (lg). Replace it with this one?"},
 	} {
-		_, all := config.TVs(config.ParseSettings("BEAM_TV_den='" + c.line + "'\n"))
+		_, all := config.TVs(config.ParseSettings("RIMOKON_TV_den='" + c.line + "'\n"))
 		found := discover.Device{Kind: c.kind, IP: c.host}
 		if got := nameTaken("den", all["den"], found); got != c.want {
 			t.Errorf("%s: %q", c.line, got)
@@ -516,7 +516,7 @@ func TestSetupWhenNothingAnswers(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			setupBox(t, "")
 			findDevices = func(context.Context, string, io.Writer) ([]discover.Device, bool, error) { return nil, tc.quiet, nil }
-			if code, _, errs, _ := runBeam(t, append([]string{"setup"}, tc.args...)...); code != 1 || errs != tc.want {
+			if code, _, errs, _ := runRimokon(t, append([]string{"setup"}, tc.args...)...); code != 1 || errs != tc.want {
 				t.Errorf("exit %d, %q", code, errs)
 			}
 		})

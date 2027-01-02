@@ -68,33 +68,40 @@ func TestPausesAndResumesDontTakeStatusAhead(t *testing.T) {
 	}
 }
 
-// resumes plays for so long and pauses for so long, six times, looking each second from first.
+// resumes plays for so long and pauses for so long, six times, looking each second from first. Between
+// two looks or commands status only counts on, so it's read each tenth of a second there, and just
+// before and after each of them, where it could go back.
 func resumes(t *testing.T, at func(*testing.T, string, float64, float64, said) follower, kind string, late, plays, stands, first float64) {
 	t.Helper()
-	const step = 0.02
+	const apart = 0.1
 	tv := &stopper{lg: kind == "lg", at: 100, late: late}
 	f := at(t, kind, 300, 100, tv.says)
 	x, next, last, off, most, trace := 0.0, first, 100.0, 0.0, 0.0, ""
+	reads := func(since float64) {
+		_, its := tv.says(x)
+		got := f.shows()
+		if got != last {
+			trace += fmt.Sprintf(" %.2f:%g(%g)", x, got, its)
+		}
+		if got < last {
+			t.Fatalf("plays %g s, stands %g, looks from %.2f: back from %g to %g, the TV at %g:%s", plays, stands, first, last, got, its, trace)
+		}
+		if math.Abs(got-its) > 1 {
+			off += since
+		}
+		last = got
+	}
 	pass := func(d float64) {
-		for end := x + d; x < end; {
-			x += step
-			f.pass(time.Duration(step * float64(time.Second)))
-			if x >= next {
+		for end := x + d; x < end-1e-9; {
+			by := min(apart, end-x, next-x)
+			x += by
+			f.pass(time.Duration(math.Round(by * float64(time.Second))))
+			reads(by)
+			if x >= next-1e-9 {
 				f.look()
 				next++
+				reads(0)
 			}
-			_, its := tv.says(x)
-			got := f.shows()
-			if got != last {
-				trace += fmt.Sprintf(" %.2f:%g(%g)", x, got, its)
-			}
-			if got < last {
-				t.Fatalf("plays %g s, stands %g, looks from %.2f: back from %g to %g, the TV at %g:%s", plays, stands, first, last, got, its, trace)
-			}
-			if math.Abs(got-its) > 1 {
-				off += step
-			}
-			last = got
 		}
 		most, off = max(most, off), 0
 	}
@@ -104,6 +111,7 @@ func resumes(t *testing.T, at func(*testing.T, string, float64, float64, said) f
 		tv.pause(x)
 		f.do("pause")
 		trace += fmt.Sprintf(" [%.2f pause]", x)
+		reads(0)
 		pass(stands)
 		if ahead := f.shows() - math.Floor(tv.at+1e-9); stands > graceSeek.Seconds()+1 && (ahead < 0 || ahead > 1) {
 			t.Fatalf("plays %g s, stands %g, looks from %.2f: pause %d ends %g ahead:%s", plays, stands, first, i+1, ahead, trace)
@@ -111,6 +119,7 @@ func resumes(t *testing.T, at func(*testing.T, string, float64, float64, said) f
 		tv.resume(x)
 		f.do("resume")
 		trace += fmt.Sprintf(" [%.2f resume]", x)
+		reads(0)
 		pass(plays)
 	}
 	if most > 1 {
@@ -156,7 +165,7 @@ func TestAResumeGoesByWhereTheTVWasPaused(t *testing.T) {
 	}
 }
 
-// A TV that didn't answer for a while may be further on than status when beam pauses it. Paused,
+// A TV that didn't answer for a while may be further on than status when rimokon pauses it. Paused,
 // status doesn't leap there in the grace; but resumed then, the TV goes on from where it said it
 // was, and that's kept, not a place that only status came to (#666).
 func TestAResumeKeepsNoPlaceTheTVNeverSaid(t *testing.T) {
@@ -215,7 +224,7 @@ func TestAResumeAfterASeekIsntFromTheOldPlace(t *testing.T) {
 	}
 }
 
-// An LG goes on from the start of its second: a place inside one that beam asked for, or counted
+// An LG goes on from the start of its second: a place inside one that rimokon asked for, or counted
 // to, isn't where it was paused, as only what it says then is (#666).
 func TestGoesOnFrom(t *testing.T) {
 	for _, c := range []struct {

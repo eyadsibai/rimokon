@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 const groupUsage = "usage: rimokon speaker group [--json] | join SPEAKER | leave"
@@ -34,7 +34,7 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 	case cfg.Host == "":
 		return other, exitcode.Wrong("pick the speaker with -s <name>")
 	case device.HasSpeaker(cfg.Kind) && !device.AboutSpeaker(cfg.Kind).Groups:
-		return other, exitcode.Wrong("Rimokon can't group %s: it groups %s speakers", or(cfg.Name, cfg.Host), groupedKinds())
+		return other, exitcode.Wrong("Rimokon can't group %s: it groups %s speakers", or(cfg.Name, thisSpeaker), groupedKinds())
 	case !join:
 		return other, nil
 	}
@@ -48,25 +48,16 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 	case !ok:
 		return other, errors.New(hasNoAddress(that))
 	case this == that:
-		return other, exitcode.Wrong("%s can't join itself", this)
+		return other, exitcode.Wrong("%s can't join itself", or(cfg.Name, thisSpeaker))
 	case other.Kind != cfg.Kind:
-		return other, exitcode.Wrong("%s is another kind of speaker than %s: only speakers of one kind play together", that, this)
+		return other, exitcode.Wrong("%s is another kind of speaker than %s: only speakers of one kind play together", or(other.Name, "that speaker"), or(cfg.Name, thisSpeaker))
 	}
 	return other, nil
 }
 
-// groupedKinds are the kinds that have groups, as in "HEOS and Sonos".
+// groupedKinds are the kinds that have groups.
 func groupedKinds() string {
-	var names []string
-	for _, kind := range device.SpeakerKinds() {
-		if k := device.AboutSpeaker(kind); k.Groups {
-			names = append(names, or(k.Brand, kind))
-		}
-	}
-	if last := len(names) - 1; last > 0 {
-		return strings.Join(names[:last], ", ") + " and " + names[last]
-	}
-	return strings.Join(names, "")
+	return device.SpeakerBrands(func(k device.SpeakerKind) bool { return k.Groups })
 }
 
 // groupMates are the other speakers set up that this one could play along with: those of its kind, when that
@@ -86,13 +77,12 @@ func groupMates(cfg device.SpeakerConfig, settings *config.Dict) (mates []device
 
 // speakerGroup is rimokon speaker group, join and leave: who plays along with a speaker, and having it play
 // along with another one, or on its own. Nothing else asks a speaker for its group.
-func (b *beam) speakerGroup(ctx context.Context, args []string, spk *config.Dict) int {
+func (b *rimokon) speakerGroup(ctx context.Context, args []string, spk *config.Dict) int {
 	cfg, has := speakerOf(spk)
 	with, err := groupWith(cfg, args, b.settings)
 	switch {
 	case errors.Is(err, errGroupUsage):
-		fmt.Fprintln(b.stderr, err)
-		return exitcode.Mistake
+		return b.usage(groupUsage)
 	case err != nil && spk != nil && !has:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case err != nil:
@@ -158,13 +148,13 @@ func (c *speakerCommand) listGroup(ctx context.Context, sp device.SpeakerGrouper
 	if json {
 		rows, more := []any{}, []any{}
 		for i, m := range mates {
-			rows = append(rows, py.NewObject().Set("id", m.Name).Set("with", places[i] == device.Along).
+			rows = append(rows, jsonv.NewObject().Set("id", m.Name).Set("with", places[i] == device.Along).
 				Set("can_join", places[i] == device.Along || places[i] == device.Apart))
 		}
 		for _, name := range group.More {
 			more = append(more, name)
 		}
-		fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("speaker", c.cfg.Name).Set("kind", c.cfg.Kind).
+		fmt.Fprintln(c.stdout, jsonv.Dumps(jsonv.NewObject().Set("speaker", c.cfg.Name).Set("kind", c.cfg.Kind).
 			Set("speakers", rows).Set("others", more), true))
 		return 0
 	}

@@ -11,19 +11,19 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
-// -s, --speaker and BEAM_SPEAKER pick the speaker, whatever the TV's link. (--sonos and RIMOKON_SONOS did too, until
+// -s, --speaker and RIMOKON_SPEAKER pick the speaker, whatever the TV's link. (--sonos and RIMOKON_SONOS did too, until
 // v0.14.0: they're refused, and no speaker hears of it.)
 
-// failsWith is beam <args> exiting code, printing nothing and saying err.
+// failsWith is rimokon <args> exiting code, printing nothing and saying err.
 func (h *home) failsWith(code int, err string, args ...string) {
 	h.t.Helper()
-	h.Beam(args...).Want(code, "", err)
+	h.Rimokon(args...).Want(code, "", err)
 }
 
 const sonosLine = "sonos:   volume 25, PLAYING\n"
 
 func TestSonosPicked_WithoutALinkVolIsTheTVs(t *testing.T) {
-	// (the TV's own volume, said as lgtv said it)
+	// (the TV's own volume)
 	h := newLinked(t, "")
 	h.ok("12\n", "vol")
 	want(t, "actions", actions(h.sonos), []string{})
@@ -42,20 +42,20 @@ func TestSonosPicked_ByNamePrefixAndAddress(t *testing.T) {
 
 func TestSonosPicked_FromTheEnvironment(t *testing.T) {
 	h := newLinked(t, "")
-	h.with("BEAM_SPEAKER=arc").ok("", "vol", "33")
+	h.with("RIMOKON_SPEAKER=arc").ok("", "vol", "33")
 	want(t, "the volume", h.sonosVolume(), 33)
 	h.tvUntouched()
 }
 
 func TestSonosPicked_NotByTheOtherNamesItHad(t *testing.T) {
 	h := newLinked(t, "")
-	const unknown = "beam: unknown command or scene '%s' (rimokon --help, rimokon scenes)\n"
+	const unknown = "rimokon: unknown command or scene '%s' (rimokon --help, rimokon scenes)\n"
 	h.failsWith(2, fmt.Sprintf(unknown, "--sonos"), "--sonos", "arc", "vol", "33")
 	h.failsWith(2, fmt.Sprintf(unknown, "--sonos=arc"), "--sonos=arc", "vol", "33")
-	h.Person().With("RIMOKON_SONOS=arc").Run("rimokon", "vol", "33").Want(2, "",
+	h.With("RIMOKON_SONOS=arc").Run("rimokon", "vol", "33").Want(2, "",
 		"rimokon: the variable RIMOKON_SONOS is called RIMOKON_SPEAKER now; set that one instead\n")
 	h.configured("", h.speakerLines(), "[environment]\nRIMOKON_SONOS = 'arc'\n")
-	if r := h.Beam("vol", "33"); r.Code != 2 || !strings.Contains(r.Err, "RIMOKON_SONOS is called RIMOKON_SPEAKER now: write that instead") {
+	if r := h.Rimokon("vol", "33"); r.Code != 2 || !strings.Contains(r.Err, "RIMOKON_SONOS is called RIMOKON_SPEAKER now: write that instead") {
 		t.Errorf("in config.toml: %+v", r)
 	}
 	want(t, "what the speaker was asked", actions(h.sonos), []string{})
@@ -98,7 +98,7 @@ func TestSonosPicked_ItsStatusLineToo(t *testing.T) {
 func TestSonosPicked_NoSuchSpeaker(t *testing.T) {
 	h := newLinked(t, "")
 	for _, cmd := range []string{"vol", "status"} {
-		h.failsWith(2, "beam: no speaker called 'nosuch' (known: arc, den, study, upstairs)\n", "-s", "nosuch", cmd)
+		h.failsWith(2, "rimokon: no speaker called 'nosuch' (known: arc, den, study, upstairs)\n", "-s", "nosuch", cmd)
 	}
 	h.tvUntouched()
 }
@@ -115,7 +115,7 @@ func TestSonosPicked_AStatusLineForThePickedSpeaker(t *testing.T) {
 // or RIMOKON_TEST_ONE_LOOPBACK=1) it's skipped, even under RIMOKON_CONTRACT_STRICT: there's no
 // second address to have.
 func newSecondSonos(t *testing.T) (*home, *sonos.Sim) {
-	if contract.OneLoopback() { // not a test's want: the system's (as Python's skipUnless was)
+	if contract.OneLoopback() { // not a test's want: the system's
 		t.Skip(contract.TwoSimulators)
 	}
 	h := newHome(t)
@@ -151,13 +151,12 @@ func TestSecondSonos_JSONSaysWhich(t *testing.T) {
 	j := h.status(speaker("kitchen", "sonos", 40, false, "PLAYING"))
 	j.Speaker.Host, j.Speaker.CanGroup = kitchen.Host(), true // with arc
 	// Native tables retain source order. The kitchen was appended last.
-	j.Speakers = append(j.Speakers, speakerEntry{ID: "kitchen", Kind: "sonos", Name: "Sonos", Host: kitchen.Host(), Current: true})
+	j.Speakers = append(j.Speakers, speakerEntry{ID: "kitchen", Kind: "sonos", Name: "Sonos", Host: kitchen.Host(), CanCast: true, Current: true})
 	h.ok(jq(t, j), "-s", "kitchen", "status", "--json")
 }
 
-// The speaker needs no TV of Go's kind, nor any TV: vol, mute and unmute through a speaker
-// linked to a Samsung TV (samsungtv mustn't run: it's gone, and the home's is a tripwire), or
-// picked with -s when no TV is set up; beam sonos with no TV.
+// The speaker needs no LG TV, nor any TV: vol, mute and unmute through a speaker linked to a
+// Samsung TV, or picked with -s when no TV is set up; rimokon sonos with no TV.
 
 func (h *home) heosVolume() (int, bool) {
 	s := h.heos.State()
@@ -232,7 +231,7 @@ func TestOtherTVs_NoTVSetUpAndASonos(t *testing.T) {
 	set(t, h.sonos, to{"muted": true})
 	h.ok("", "-s", "arc", "unmute")
 	h.ok("25\n", "-s", "arc", "sonos", "volume")
-	h.with("BEAM_SPEAKER=arc").ok("", "vol", "35")
+	h.with("RIMOKON_SPEAKER=arc").ok("", "vol", "35")
 	h.ok("35\n", "-s", "127.0.0.1", "vol")
 	if s := h.sonos.State(); s.Volume != 35 || s.Muted {
 		t.Errorf("the Sonos's volume %d (muted %v), want 35, not muted", s.Volume, s.Muted)
@@ -240,7 +239,7 @@ func TestOtherTVs_NoTVSetUpAndASonos(t *testing.T) {
 	h.tvUntouched()
 }
 
-func TestOtherTVs_BeamSonosWithNoTV(t *testing.T) {
+func TestOtherTVs_RimokonSonosWithNoTV(t *testing.T) {
 	h := newHome(t)
 	h.ConfigTOML("[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	h.ok("25\n", "sonos", "volume")
@@ -248,6 +247,6 @@ func TestOtherTVs_BeamSonosWithNoTV(t *testing.T) {
 	want(t, "muted", h.sonos.State().Muted, true)
 	h.failsWith(2, sonosUsage, "sonos")
 	h.ConfigTOML("")
-	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
+	h.fails("rimokon: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
 	h.tvUntouched()
 }

@@ -32,11 +32,11 @@ func TestAppNamesFromATVArePrintable(t *testing.T) {
 		return !strings.Contains(s, `\u001b[2Japp`) && !strings.ContainsFunc(s, func(r rune) bool { return r != '\n' && unicode.IsControl(r) })
 	}
 	for _, tv := range []string{"living", "bed"} {
-		if code, _, errs, _ := runBeam(t, "-t", tv, "tv", "pair"); code != 0 {
+		if code, _, errs, _ := runRimokon(t, "-t", tv, "tv", "pair"); code != 0 {
 			t.Fatalf("pair %s: %s", tv, errs)
 		}
 		for _, args := range [][]string{{"app"}, {"apps", "--all"}, {"apps", "--all", "--json"}, {"app", "Bad"}} {
-			code, out, errs, _ := runBeam(t, append([]string{"-t", tv}, args...)...)
+			code, out, errs, _ := runRimokon(t, append([]string{"-t", tv}, args...)...)
 			all := out + errs
 			if code != 0 || !strings.Contains(all, "app living is paused.") || !clean(all) {
 				t.Errorf("%s, %v: exit %d, %q", tv, args, code, all)
@@ -46,7 +46,7 @@ func TestAppNamesFromATVArePrintable(t *testing.T) {
 	if err := lg.Set(map[string]any{"app": title}); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errs, _ := runBeam(t, "-t", "living", "tv", "foreground"); code != 0 || !clean(out+errs) || strings.Count(out, "\n") != 1 {
+	if code, out, errs, _ := runRimokon(t, "-t", "living", "tv", "foreground"); code != 0 || !clean(out+errs) || strings.Count(out, "\n") != 1 {
 		t.Errorf("foreground: exit %d, %q, %q", code, out, errs)
 	}
 }

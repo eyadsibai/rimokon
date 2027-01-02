@@ -52,7 +52,7 @@ func TestRelocation187TheRightLGOfTwo(t *testing.T) {
 		other string // where the other one is
 		named string // the address that the name leads to, "" for none
 		late  string // den's answer to the search
-		off   string // BEAM_NO_DISCOVERY
+		off   string // RIMOKON_NO_DISCOVERY
 		found bool
 	}{
 		"the name is the other's":                       {lgOther, lgOther, "late=300ms", "", true},
@@ -72,7 +72,7 @@ func TestRelocation187TheRightLGOfTwo(t *testing.T) {
 			h.Install("asked-to-register")
 			h.Stub("moved", `"$1" -t den vol 30; code=$?; asked-to-register "$2" "$3"; exit $code`)
 			hears := contract.Device{IP: "192.0.2.14", SSDP: []contract.SSDP{{ST: webos, Location: "http://192.0.2.14:1/"}}}
-			r := h.lab.Run(h.With("BEAM_NO_DISCOVERY="+tc.off), []contract.Device{tv("lg", tc.other), tv("lg", lgIP, tc.late), hears},
+			r := h.lab.Run(h.With("RIMOKON_NO_DISCOVERY="+tc.off), []contract.Device{tv("lg", tc.other), tv("lg", lgIP, tc.late), hears},
 				"moved", h.Path("install/bin/rimokon"), lgIP, tc.other)
 			asked, code, host := "1, volume 30", 0, lgIP
 			if !tc.found {

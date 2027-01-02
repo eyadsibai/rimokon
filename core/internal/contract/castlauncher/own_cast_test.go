@@ -26,7 +26,7 @@ func TestRimokonRunsItsOwnCast(t *testing.T) {
 		{[]string{"tv", "cast", missing}, 1, "no such file: " + missing},
 		{[]string{"cast", "status", "--json"}, 0, `"state"`},
 	} {
-		r := h.Beam(c.words...)
+		r := h.Rimokon(c.words...)
 		if r.Code != c.code || !strings.Contains(r.Out+r.Err, c.says) {
 			t.Errorf("rimokon %s: exit %d, %q %q, want %d and %q", strings.Join(c.words, " "), r.Code, r.Out, r.Err, c.code, c.says)
 		}

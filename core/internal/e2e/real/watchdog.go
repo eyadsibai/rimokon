@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	scratchPrefix = "beam-real-e2e-"
+	scratchPrefix = "rimokon-real-e2e-"
 	watchdogName  = "rimokon-e2e-real-watchdog"
 	watchdogToken = "RIMOKON_E2E_WATCHDOG_TOKEN"
 	ownerMarker   = ".e2e-cleanup"

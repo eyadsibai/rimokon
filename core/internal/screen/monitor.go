@@ -129,7 +129,7 @@ func (s *Screen) create(ctx context.Context, undo *undoList) (string, error) {
 	return "", failure("Hyprland didn't create a headless output")
 }
 
-// own is the monitor noted as Beam's, and since when it isn't known what Hyprland called it
+// own is the monitor noted as Rimokon's, and since when it isn't known what Hyprland called it
 // ("TV? HEADLESS-1": it was asked for TV, and HEADLESS-1 was there before) those there were.
 func (s *Screen) own() (name string, before []string, pending bool) {
 	l := strings.Fields(noted(s.outFile()))
@@ -141,7 +141,7 @@ func (s *Screen) own() (name string, before []string, pending bool) {
 }
 
 // strays tells of the monitors that an older Hyprland, which names them itself, may have made
-// for Beam without Beam learning which: none is removed on a guess.
+// for Rimokon without Rimokon learning which: none is removed on a guess.
 func (s *Screen) strays(mons []Monitor) {
 	_, before, pending := s.own()
 	if !pending || slices.Contains(names(mons), monitor) {

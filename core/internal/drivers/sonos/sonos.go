@@ -1,7 +1,6 @@
 // Package sonos is the Sonos speaker driver: a speaker's volume, mute and what it plays,
-// over its own UPnP (SOAP on port 1400). It's a port of sonos.py, the Python Beam had for
-// it, and says what that said, byte for byte. The extended native transport commands
-// act through the Sonos group's coordinator, like soco-cli.
+// over its own UPnP (SOAP on port 1400). The extended native transport commands act through the
+// Sonos group's coordinator, like soco-cli.
 package sonos
 
 import (
@@ -14,13 +13,13 @@ import (
 	"sync"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func init() {
 	device.RegisterSpeaker("sonos", device.SpeakerKind{Label: "Sonos", Brand: "Sonos", New: New, Port: defaultPort, ID: ID, Search: Search, ActivityAudio: true, Transport: true,
-		ListsModes: true, SaysMode: true, SetsMode: true, ValidMode: ValidMode, Groups: true})
+		ListsModes: true, SaysMode: true, SetsMode: true, ValidMode: ValidMode, Groups: true, Casts: &formats})
 }
 
 const defaultPort = 1400 // UPnP
@@ -33,24 +32,24 @@ type Speaker struct {
 	same bool // it was followed to its address, so it's the one of its name (SpeakerConfig.Found)
 }
 
-// Port is the UPnP port: 1400, Sonos's own, or BEAM_SONOS_PORT (for tests; one port for
-// every Sonos, as sonos.py had it).
+// Port is the UPnP port: 1400, Sonos's own, or RIMOKON_SONOS_PORT (for tests; one port for every
+// Sonos).
 func Port() (int, error) {
 	if demo := demomode.Active(); demo != nil {
 		return int(demo.Endpoints().Speaker.Port()), nil
 	}
-	v := os.Getenv("BEAM_SONOS_PORT")
+	v := os.Getenv("RIMOKON_SONOS_PORT")
 	if v == "" {
 		return defaultPort, nil
 	}
-	n, err := strconv.Atoi(py.Strip(v))
+	n, err := strconv.Atoi(textfmt.Strip(v))
 	if err != nil || n < 0 || n > 65535 {
-		return 0, fmt.Errorf("BEAM_SONOS_PORT isn't a port: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_SONOS_PORT isn't a port: %s", textfmt.Repr(v))
 	}
 	return n, nil
 }
 
-// New is the Sonos at c.Host. Its error is a BEAM_SONOS_PORT that isn't a port.
+// New is the Sonos at c.Host. Its error is a RIMOKON_SONOS_PORT that isn't a port.
 func New(c device.SpeakerConfig) (device.Speaker, error) {
 	if demo := demomode.Active(); demo != nil && c.Host != demo.Endpoints().Speaker.Addr().String() {
 		return nil, demomode.ErrOutside
@@ -107,8 +106,7 @@ func (s *Speaker) audioTarget() device.AudioTarget {
 	return device.AudioTarget{Output: "speaker", Info: s.info, ConfirmedName: s.same}
 }
 
-// SetVolume is SetVolume, held to 0-100 as sonos.py held it, or SetRelativeVolume for a
-// step.
+// SetVolume is SetVolume, held to 0-100, or SetRelativeVolume for a step.
 func (s *Speaker) SetVolume(ctx context.Context, change device.VolumeChange) error {
 	return s.audioTarget().ChangeVolume(ctx, change, 1, s.Volume, func(ch device.VolumeChange, _ int, _ bool) error {
 		return s.setVolume(ctx, ch)
@@ -179,8 +177,8 @@ func (s *Speaker) Playback(ctx context.Context) (string, error) {
 	return field(xml, "CurrentTransportState")
 }
 
-// Status asks the volume, the mute and what plays at once, each on a connection of its
-// own, as sonos.py's status did; a part that fails is left out.
+// Status asks the volume, the mute and what plays at once, each on a connection of its own; a
+// part that fails is left out.
 func (s *Speaker) Status(ctx context.Context) (device.SpeakerStatus, error) {
 	var (
 		st                    device.SpeakerStatus

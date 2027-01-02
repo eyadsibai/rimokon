@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-// Package web runs the installed Beam web remote on loopback and drives it over HTTP.
+// Package web runs the installed Rimokon web remote on loopback and drives it over HTTP.
 package web
 
 import (
@@ -30,9 +30,9 @@ import (
 const (
 	extension = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
 	notJSON   = "rimokon status didn't return its usual JSON"
-	tokenFile = "state/beam/web-token"
-	logFile   = "state/beam/beam.log"
-	launcher  = "install/bin/beam"
+	tokenFile = "state/rimokon/web-token"
+	logFile   = "state/rimokon/rimokon.log"
+	launcher  = "install/bin/rimokon"
 )
 
 type object = map[string]any
@@ -47,7 +47,7 @@ func plus[K comparable, V any](a, b map[K]V) map[K]V {
 }
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"web-beam": standIn, "cast": standIn})
+	contract.Main(m, contract.Programs{"web-rimokon": standIn, "cast": standIn})
 }
 
 type call struct {
@@ -57,13 +57,13 @@ type call struct {
 	PID  int      `json:"pid,omitempty"`
 }
 
-// standIn is a separate process invoked in place of beam or cast. It cannot talk to a TV.
+// standIn is a separate process invoked in place of rimokon or cast. It cannot talk to a TV.
 // Its app lists, status, and errors are set by the test that owns its scratch home.
 func standIn(args []string) int {
 	dir := filepath.Join(os.Getenv("HOME"), "stand-in")
 	exe := filepath.Base(os.Args[0])
-	if exe == "web-beam" {
-		exe = "beam"
+	if exe == "web-rimokon" {
+		exe = "rimokon"
 	}
 	argv := append([]string{exe}, args...)
 	env := map[string]string{}
@@ -131,7 +131,7 @@ func standIn(args []string) int {
 		Fails *string `json:"fails"`
 	}
 	if json.Unmarshal(answer, &failure) == nil && failure.Fails != nil {
-		fmt.Fprintln(os.Stderr, "beam: first\n"+*failure.Fails)
+		fmt.Fprintln(os.Stderr, "rimokon: first\n"+*failure.Fails)
 		return 1
 	}
 	var said string
@@ -165,13 +165,13 @@ var buttons = []object{{"id": "netflix", "label": "Netflix"}, {"id": "amazon", "
 
 func defaultAnswers() map[string]any {
 	return map[string]any{
-		"beam status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true}, "tvs": []any{}, "scenes": []any{}},
-		"beam tvs --json": []object{
+		"rimokon status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true}, "tvs": []any{}, "scenes": []any{}},
+		"rimokon tvs --json": []object{
 			{"name": "living", "kind": "lg", "host": "127.0.0.20", "current": true},
 			{"name": "bedroom", "kind": "lg", "host": "127.0.0.30", "current": false},
 		},
 		"cast status --json": object{"state": "idle"},
-		"beam -t living apps --json": object{"tv": "living", "kind": "lg", "checked": true, "apps": []object{
+		"rimokon -t living apps --json": object{"tv": "living", "kind": "lg", "checked": true, "apps": []object{
 			{"name": "Netflix", "label": "Netflix", "id": "netflix", "available": true},
 			{"name": "Prime", "label": "Prime Video", "id": "amazon", "available": true},
 			{"name": "Shahid", "label": "Shahid", "id": "", "available": false, "reason": "not installed"},
@@ -194,9 +194,9 @@ type remote struct {
 
 func newRemote(t *testing.T) *remote {
 	t.Helper()
-	h := contract.New(t).With("BEAM_DEBUG=1")
+	h := contract.New(t).With("RIMOKON_DEBUG=1")
 	h.ForbidTools("adb", "avahi-resolve", "cast", "cec-client", "sonos", "soco", "uv")
-	h.File("config/beam/config.toml", config, 0o600)
+	h.File("config/rimokon/config.toml", config, 0o600)
 	must(t, os.MkdirAll(h.Path("stand-in"), 0o700))
 	transport := &http.Transport{DisableKeepAlives: true}
 	w := &remote{
@@ -206,7 +206,7 @@ func newRemote(t *testing.T) *remote {
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
 	}
-	must(t, os.Link(h.Path(launcher), h.Path("install/bin/.saved-beam")))
+	must(t, os.Link(h.Path(launcher), h.Path("install/bin/.saved-rimokon")))
 	w.answer(nil)
 	t.Cleanup(w.nothingLeaked)
 	return w
@@ -275,10 +275,10 @@ func (w *remote) answer(overrides map[string]any) {
 func (w *remote) standIn() {
 	w.t.Helper()
 	w.Install("cast")
-	w.Install("web-beam")
-	// The server finds the installed beam again for each operation.
-	w.Home.File("install/bin/.beam-web", "#!/bin/sh\nexec \"$HOME/bin/web-beam\" \"$@\"\n", 0o755)
-	must(w.t, os.Rename(w.Path("install/bin/.beam-web"), w.Path(launcher)))
+	w.Install("web-rimokon")
+	// The server finds the installed rimokon again for each operation.
+	w.Home.File("install/bin/.rimokon-web", "#!/bin/sh\nexec \"$HOME/bin/web-rimokon\" \"$@\"\n", 0o755)
+	must(w.t, os.Rename(w.Path("install/bin/.rimokon-web"), w.Path(launcher)))
 }
 
 // ownPrograms has the home's cast be Rimokon again, which newRemote forbids.
@@ -289,8 +289,8 @@ func (w *remote) ownPrograms() {
 
 func (w *remote) restore() {
 	w.t.Helper()
-	must(w.t, os.Link(w.Path("install/bin/.saved-beam"), w.Path("install/bin/.beam-web")))
-	must(w.t, os.Rename(w.Path("install/bin/.beam-web"), w.Path(launcher)))
+	must(w.t, os.Link(w.Path("install/bin/.saved-rimokon"), w.Path("install/bin/.rimokon-web")))
+	must(w.t, os.Rename(w.Path("install/bin/.rimokon-web"), w.Path(launcher)))
 }
 
 func (w *remote) calls() []call {
@@ -395,9 +395,9 @@ func (w *remote) env() map[string]string {
 
 func (w *remote) scene(names ...string) {
 	w.t.Helper()
-	must(w.t, os.MkdirAll(w.Path("config/beam/scenes"), 0o700))
+	must(w.t, os.MkdirAll(w.Path("config/rimokon/scenes"), 0o700))
 	for _, name := range names {
-		w.File("config/beam/scenes/"+name, "tv on\n", 0o600)
+		w.File("config/rimokon/scenes/"+name, "tv on\n", 0o600)
 	}
 }
 
@@ -423,7 +423,7 @@ func (w *remote) start(opts startWeb) {
 		}
 		switch {
 		case opts.inConfig:
-			w.File("config/beam/config.toml", config+"[web]\nport = "+port+"\n", 0o600)
+			w.File("config/rimokon/config.toml", config+"[web]\nport = "+port+"\n", 0o600)
 		case opts.oneWord:
 			args = append(args, "--port="+port)
 		default:
@@ -432,7 +432,7 @@ func (w *remote) start(opts startWeb) {
 		var p *contract.Process
 		if opts.link {
 			// The caller used PATH's symlink, as when a package moves the install.
-			p = home.Script("exec beam " + strings.Join(args, " "))
+			p = home.Script("exec rimokon " + strings.Join(args, " "))
 		} else {
 			p = home.Start(args...)
 		}

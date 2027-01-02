@@ -8,8 +8,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // modeWords are what follows sound-mode: the mode's name ("": list them), and whether --json is
@@ -49,8 +50,8 @@ func tvModeMessage(o op, kind string) string {
 }
 
 // Sound follows the linked speaker unless the command starts with tv.
-// Picture always belongs to the TV.
-func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *config.Dict) int {
+// Picture always belongs to the TV, which messages call tv.
+func (b *rimokon) mode(ctx context.Context, o op, args []string, tv, kind string, spk *config.Dict) int {
 	name, json, ok := modeWords(args)
 	if !ok {
 		command := "sound-mode"
@@ -63,16 +64,18 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 		if b.explicitSpSet {
 			return b.usage("A picture mode needs a TV, so leave out -s.")
 		}
-		return b.usage(tvModeMessage(o, kind))
+		say(b.stderr, tvModeMessage(o, kind), tv)
+		return exitcode.Mistake
 	}
 	cfg, ok := speakerOf(spk)
 	switch {
 	case !ok && spk != nil:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case !ok:
-		return b.usage(tvModeMessage(o, kind))
+		say(b.stderr, tvModeMessage(o, kind), tv)
+		return exitcode.Mistake
 	case !canMode(cfg.Kind, name):
-		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, cfg.Host) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
+		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, thisSpeaker) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {
@@ -87,7 +90,7 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 	if err := c.find(ctx, true); err != nil {
 		return c.fail(err)
 	}
-	out := py.NewObject().Set("speaker", cfg.Name).Set("kind", cfg.Kind)
+	out := jsonv.NewObject().Set("speaker", cfg.Name).Set("kind", cfg.Kind)
 	if name != "" {
 		now, err := c.sp.(device.SoundModeSetter).SetSoundMode(ctx, name)
 		switch {
@@ -98,7 +101,7 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 		case err != nil:
 			return c.fail(err)
 		case json:
-			fmt.Fprintln(b.stdout, py.Dumps(out.Set("current", now), true))
+			fmt.Fprintln(b.stdout, jsonv.Dumps(out.Set("current", now), true))
 		case device.ModeName(now) != name:
 			fmt.Fprintln(b.stdout, "the receiver chose", device.ModeName(now))
 		}
@@ -115,12 +118,12 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 	if json {
 		names, from := []any{}, "document"
 		for _, n := range modes.IDs {
-			names = append(names, py.NewObject().Set("id", n).Set("name", modeLabel(n)))
+			names = append(names, jsonv.NewObject().Set("id", n).Set("name", modeLabel(n)))
 		}
 		if modes.FromSpeaker {
 			from = "speaker"
 		}
-		fmt.Fprintln(b.stdout, py.Dumps(out.Set("current", now).Set("modes", names).Set("modes_from", from), true))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(out.Set("current", now).Set("modes", names).Set("modes_from", from), true))
 		return 0
 	}
 	if !slices.Contains(modes.IDs, now) { // one that it picks itself

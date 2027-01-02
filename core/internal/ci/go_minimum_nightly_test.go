@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// go.mod's go line is the oldest Go that builds Beam. A pull request builds
+// go.mod's go line is the oldest Go that builds Rimokon. A pull request builds
 // and vets with exactly that release, so a call into a newer standard
 // library fails there instead of on main (#610).
 func TestPullRequestsBuildWithGoModMinimum(t *testing.T) {

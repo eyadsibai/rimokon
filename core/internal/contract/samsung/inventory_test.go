@@ -11,9 +11,9 @@ import (
 func TestAllInventorySamsungWithoutPairing(t *testing.T) {
 	h := newUnpaired(t)
 	h.noMAC()
-	before := h.read("config/beam/config.toml")
+	before := h.read("config/rimokon/config.toml")
 	h.sim.Set(to{"power": "standby", "clear": true})
-	r := h.with("SAMSUNGTV_HOST=127.0.0.99").Beam("status", "--all", "--json")
+	r := h.with("RIMOKON_SAMSUNG_HOST=127.0.0.99").Rimokon("status", "--all", "--json")
 	var out struct {
 		TVs []struct {
 			ID        string
@@ -34,10 +34,32 @@ func TestAllInventorySamsungWithoutPairing(t *testing.T) {
 	if st.Paired != 0 || st.Prompts != 0 || len(st.Clients) != 0 || len(st.Keys) != 0 || len(st.Launches) != 0 || st.Power != "standby" {
 		t.Fatalf("Samsung was paired, woken, opened or controlled")
 	}
-	if h.read("config/beam/config.toml") != before {
+	if h.read("config/rimokon/config.toml") != before {
 		t.Error("inventory changed settings")
 	}
-	if _, err := os.Stat(h.Path("state/beam/learned")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("state/rimokon/learned")); !os.IsNotExist(err) {
 		t.Fatalf("inventory changed learned settings: %v", err)
 	}
+}
+
+// The TV says over DLNA whether it's muted, and is opened for neither that nor its volume (#759).
+func TestAllInventorySamsungMuted(t *testing.T) {
+	h := newTV(t)
+	for _, muted := range []bool{true, false} {
+		h.sim.Set(to{"muted": muted})
+		var out struct {
+			TVs []struct {
+				Volume *int
+				Muted  *bool
+			}
+		}
+		r := h.Rimokon("status", "--all", "--json")
+		if err := json.Unmarshal([]byte(r.Out), &out); r.Code != 0 || err != nil || len(out.TVs) != 1 {
+			t.Fatalf("inventory: %d %q %q (%v)", r.Code, r.Out, r.Err, err)
+		}
+		if row := out.TVs[0]; row.Volume == nil || *row.Volume != 15 || row.Muted == nil || *row.Muted != muted {
+			t.Errorf("muted is %v, and it says %s", muted, r.Out)
+		}
+	}
+	h.wantUntouched()
 }

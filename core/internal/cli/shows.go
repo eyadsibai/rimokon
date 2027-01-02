@@ -22,7 +22,7 @@ import (
 const showsUsage = "usage: rimokon shows [add NAME [--kind movie|series|episode] | remove NAME]"
 const showUsage = "usage: rimokon show NAME  (see rimokon shows)"
 
-func (b *beam) shows(args []string) int {
+func (b *rimokon) shows(args []string) int {
 	if len(args) > 0 && args[0] == "add" && len(args) != 2 && !(len(args) == 4 && args[2] == "--kind") {
 		return b.usage(showsUsage + "; paste the link when asked, never on the command line")
 	}
@@ -62,7 +62,7 @@ func (b *beam) shows(args []string) int {
 }
 
 // addShow asks for a show's link, and saves what it names.
-func (b *beam) addShow(ctx context.Context, name, kind string) error {
+func (b *rimokon) addShow(ctx context.Context, name, kind string) error {
 	if err := config.ShowAddable(b.settings, name); err != nil { // before asking for anything
 		return err
 	}
@@ -88,7 +88,7 @@ func (b *beam) addShow(ctx context.Context, name, kind string) error {
 }
 
 // askShowKind asks what a title is, when its link doesn't say it and a TV may have to know.
-func (b *beam) askShowKind(ctx context.Context, s shows.Title) (shows.Title, error) {
+func (b *rimokon) askShowKind(ctx context.Context, s shows.Title) (shows.Title, error) {
 	kinds := s.Kinds()
 	if len(kinds) == 0 {
 		return s, nil
@@ -111,7 +111,7 @@ func (b *beam) askShowKind(ctx context.Context, s shows.Title) (shows.Title, err
 	return s, exitcode.Wrong("there's no such kind; nothing is saved")
 }
 
-func (b *beam) namedShow(args []string) (shows.Title, error) {
+func (b *rimokon) namedShow(args []string) (shows.Title, error) {
 	if len(args) != 1 {
 		return shows.Title{}, errors.New(showUsage)
 	}
@@ -161,7 +161,7 @@ func openBound(ctx context.Context, settings, tv *config.Dict, a schedule.Action
 	if err != nil {
 		return err
 	}
-	c := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard, warn: warn, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	c := &command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard, warn: warn, logAs: "-"}, drv: drv, tv: cfg.Name, kind: cfg.Kind}
 	ctx = pair.ByItself(ctx)
 	code := 0
 	if a.Command == "show" {
@@ -202,6 +202,30 @@ func opensService(kind string, a *apps.App) bool {
 	return a != nil && about.OpensApps && (len(a.IDs(kind)) > 0 || about.ListsApps)
 }
 
+// connectOn is connect to a TV that's on, for a saved show: one that's off is turned on first, as for a YouTube video.
+func (c *command) connectOn(ctx context.Context) (device.Session, int) {
+	drv, ok := c.drv.(device.OnConnector)
+	if !ok {
+		return c.connect(ctx, c.stderr)
+	}
+	tv, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) {
+		return drv.ConnectOn(ctx, device.PairIfNeeded, c.turningOn)
+	})
+	if err != nil {
+		return nil, c.say(err)
+	}
+	return tv, 0
+}
+
+// turningOn says that the TV is being turned on. Once: one that was off can answer in standby first, and is woken from
+// that too.
+func (c *command) turningOn(line string) {
+	if !c.woke {
+		fmt.Fprintln(c.stdout, line)
+	}
+	c.woke = true
+}
+
 func (c *command) openShow(ctx context.Context, s shows.Title) int {
 	a := apps.Find(s.Service)
 	if !opensService(c.kind, a) {
@@ -220,7 +244,7 @@ func (c *command) openShow(ctx context.Context, s shows.Title) int {
 		if code := c.wakeForApp(ctx); code != 0 {
 			return code
 		}
-		// Not through beam youtube, which has no startup volume, and takes an ID like -abc for an option
+		// Not through rimokon youtube, which has no startup volume, and takes an ID like -abc for an option
 		said := false
 		if err := c.appWithStartupVolume(ctx, nil, device.App{ID: a.IDs(c.kind)[0], Name: s.Service}, func(ctx context.Context) error {
 			return p.PlayYouTube(ctx, s.ID, func(line string) { said = true; fmt.Fprintln(c.stdout, line) })
@@ -231,7 +255,7 @@ func (c *command) openShow(ctx context.Context, s shows.Title) int {
 			return 0
 		}
 	} else {
-		tv, code := c.connect(ctx, c.stderr)
+		tv, code := c.connectOn(ctx)
 		if code != 0 {
 			return code
 		}
@@ -252,13 +276,17 @@ func (c *command) openShow(ctx context.Context, s shows.Title) int {
 	return 0
 }
 
-// openOnly opens this app, and no other: beam app also takes an app with the words in its name, and a button
-// mustn't open "Shahid Extras" when Shahid isn't there. It says notice, if there's one.
+// openOnly opens this app, and no other: rimokon app also takes an app with the words in its name, and a button
+// mustn't open "Shahid Extras" when Shahid isn't there. It says notice, which a saved show has.
 func (c *command) openOnly(ctx context.Context, a *apps.App, notice string) int {
-	if _, ok := c.drv.(device.AppOpener); ok { // it opens the package Beam knows, and no other
+	if _, ok := c.drv.(device.AppOpener); ok { // it opens the package Rimokon knows, and no other
 		return c.launchApp(ctx, []string{a.Label}, notice)
 	}
-	tv, code := c.connect(ctx, c.stderr)
+	connect := c.connectOn
+	if notice == "" {
+		connect = func(ctx context.Context) (device.Session, int) { return c.connect(ctx, c.stderr) }
+	}
+	tv, code := connect(ctx)
 	if code != 0 {
 		return code
 	}

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="text-scale" content="scale">
 <meta name="theme-color" content="#bcdccb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#240a23" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/icon.svg">
@@ -53,6 +54,11 @@ header p{margin:0;color:var(--soft)}
 .rocker b{display:block;font-size:1.45rem;font-variant-numeric:tabular-nums}
 .rocker span{display:block;font-size:.9rem}
 .group{display:grid;gap:8px}
+.foot{display:flex;gap:8px}
+.foot button{flex:1}
+/* The keys stand where a remote has them, also on the Arabic page */
+.row,.rocker{direction:ltr}
+[dir=rtl] #most{direction:rtl}
 #says{max-width:430px;margin:18px auto 0;min-height:2.8em;text-align:center;text-wrap:balance}
 #says.no{color:var(--ink);font-weight:800;position:sticky;bottom:0;background:var(--bg);padding:8px 0} /* in sight on a short phone */
 </style>
@@ -100,7 +106,7 @@ header p{margin:0;color:var(--soft)}
     <section class="group" aria-label="Volume">
       <div class="rocker">
         <button type="button" data-step="down" aria-label="Volume down"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
-        <div><b id="vol">–</b><span id="most"></span></div>
+        <div><b id="vol">Volume</b><span id="most"></span></div>
         <button type="button" id="up" data-step="up" aria-label="Volume up"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
       </div>
       <div id="mutes" class="row">
@@ -109,7 +115,10 @@ header p{margin:0;color:var(--soft)}
       </div>
     </section>
   </div>
-  <button type="button" id="to-simple">Large buttons</button>
+  <div class="foot">
+    <button type="button" id="to-simple">Large buttons</button>
+    <button type="button" id="language" lang="ar" hidden>العربية</button>
+  </div>
 </main>
 <p id="says" role="status" dir="auto" data-says="Connecting…">Connecting…</p>
 <script>
@@ -130,6 +139,7 @@ function say(text, no) {
 
 function end() {
   over = true;
+  told = null;
   $("controls").hidden = true;
   $("until").textContent = "";
   renderSimple(nothing);
@@ -155,26 +165,31 @@ async function ask(action, body) {
 
 // What the simple layout (simple.html) shows before the first answer, and when the link is over
 const nothing = { until: "", plays: [], noKeys: true, noVolume: true };
-let about = nothing;
+let about = nothing, told = null; // told is what Rimokon said last, to be said again in the other language
 
 function showVolume(d) {
+  told &&= { ...told, ...d };
   renderSimple({ ...about, level: d.volume, muted: d.muted });
   if (!level) return; // the TV never says it
-  $("vol").textContent = d.volume == null ? "–" : d.volume;
-  $("most").textContent = d.muted ? "muted" : "up to " + most;
+  $("vol").textContent = d.volume ?? inWords("Volume");
+  $("most").textContent = d.muted ? inWords("muted") : inWords("up to %1", most);
 }
 
 function show(d) {
+  told = d;
   $("tv").textContent = d.tv.replace(/_/g, " ");
   const ends = new Date(d.expires), today = ends.toDateString() === new Date().toDateString();
-  const until = ends.toLocaleString([], today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
-  $("until").textContent = "Guest remote, until " + until;
+  // (as the phone writes it, if that's the page's language, but in the digits that the volume has. A year is no help, and "03/01/2027" is
+  // a wide word in large letters)
+  const until = ends.toLocaleString(language === phones() ? [] : language,
+    { ...!today && { month: "short", day: "numeric" }, hour: "numeric", minute: "2-digit", numberingSystem: "latn" });
+  $("until").textContent = inWords("Guest remote, until %1", until);
   $("keys").hidden = !d.can_keys;
   $("media").hidden = !d.can_media;
   most = d.max_volume;
   level = d.can_level;
   $("up").hidden = $("mutes").hidden = !level;
-  if (!level) $("vol").textContent = "Volume", $("most").textContent = "down only";
+  if (!level) $("vol").textContent = inWords("Volume"), $("most").textContent = inWords("down only");
   $("controls").hidden = false;
   about = { name: $("tv").textContent, until, noKeys: !d.can_keys, downOnly: !level,
     plays: d.can_keys || !d.can_media ? [] : [{ action: "play" }, { action: "pause" }] };
@@ -230,7 +245,7 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 renderSimple(nothing);
-startSimple();
+startSimple(() => { if (told) show(told); $("says").textContent = inWords($("says").dataset.says); });
 status();
 setInterval(status, EVERY);
 </script>

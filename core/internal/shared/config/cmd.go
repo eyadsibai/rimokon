@@ -5,10 +5,11 @@ import (
 	"io"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// pad is Python's f"{s:<n}": left-aligned, padded to n characters.
+// pad adds spaces on the right until s has at least n characters.
 func pad(s string, n int) string {
 	if c := len([]rune(s)); c < n {
 		return s + strings.Repeat(" ", n-c)
@@ -16,7 +17,7 @@ func pad(s string, n int) string {
 	return s
 }
 
-// ListSpeakers prints the speakers set up (beam speakers [--json]), one empty line for none.
+// ListSpeakers prints the speakers set up (rimokon speakers [--json]), one empty line for none.
 func ListSpeakers(asJSON bool, out io.Writer) error {
 	s, err := Settings()
 	if err != nil {
@@ -29,15 +30,15 @@ func ListSpeakers(asJSON bool, out io.Writer) error {
 func ListSpeakersFrom(s *Dict, asJSON bool, out io.Writer) error {
 	names, spk := Speakers(s)
 	if asJSON {
-		rows := make([][]py.Item, 0, len(names))
+		rows := make([][]jsonv.Item, 0, len(names))
 		for _, n := range names {
-			var row []py.Item
+			var row []jsonv.Item
 			for _, k := range spk[n].Keys() {
-				row = append(row, py.Item{Key: k, Val: spk[n].Value(k)})
+				row = append(row, jsonv.Item{Key: k, Val: spk[n].Value(k)})
 			}
 			rows = append(rows, row)
 		}
-		fmt.Fprintln(out, py.DumpsObjects(rows))
+		fmt.Fprintln(out, jsonv.DumpsObjects(rows))
 		return nil
 	}
 	lines := make([]string, 0, len(names))
@@ -48,7 +49,7 @@ func ListSpeakersFrom(s *Dict, asJSON bool, out io.Writer) error {
 	return nil
 }
 
-// ListTVs prints the TVs set up (beam tvs [--json]), the current one marked.
+// ListTVs prints the TVs set up (rimokon tvs [--json]), the current one marked.
 func ListTVs(asJSON bool, out io.Writer) error {
 	s, err := Settings()
 	if err != nil {
@@ -64,26 +65,26 @@ func ListTVsFrom(s *Dict, asJSON bool, out io.Writer) error {
 		current, hasCurrent = tv.Value("name"), true
 	}
 	names, tvs := TVs(s)
-	// A TV's own name= field wins over its key, as in Python's {"name": key} | parse_tv(v)
+	// An explicit name on the TV's line takes precedence over the key.
 	isCurrent := func(n string) bool { return hasCurrent && tvs[n].Value("name") == current }
 	if asJSON {
-		rows := make([][]py.Item, 0, len(names))
+		rows := make([][]jsonv.Item, 0, len(names))
 		for _, n := range names {
-			var row []py.Item
+			var row []jsonv.Item
 			seen := false
 			for _, k := range tvs[n].Keys() {
 				var v any = tvs[n].Value(k)
 				if k == "current" { // t | {"current": ...} keeps the key where it was
 					v, seen = isCurrent(n), true
 				}
-				row = append(row, py.Item{Key: k, Val: v})
+				row = append(row, jsonv.Item{Key: k, Val: v})
 			}
 			if !seen {
-				row = append(row, py.Item{Key: "current", Val: isCurrent(n)})
+				row = append(row, jsonv.Item{Key: "current", Val: isCurrent(n)})
 			}
 			rows = append(rows, row)
 		}
-		fmt.Fprintln(out, py.DumpsObjects(rows))
+		fmt.Fprintln(out, jsonv.DumpsObjects(rows))
 		return nil
 	}
 	for _, n := range names {
@@ -104,7 +105,7 @@ func ListTVsFrom(s *Dict, asJSON bool, out io.Writer) error {
 		}
 		line := fmt.Sprintf("%s %s %s %s %s", mark, pad(t.Value("name"), 14), pad(kind, 10), pad(t.Value("host"), 16),
 			strings.Join(extra, "  "))
-		fmt.Fprintln(out, py.RStrip(line))
+		fmt.Fprintln(out, textfmt.RStrip(line))
 	}
 	return nil
 }

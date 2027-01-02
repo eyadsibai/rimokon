@@ -86,7 +86,7 @@ func TestRemoteGroupsSpeakers(t *testing.T) {
 
 	// Where the kind has no groups, or there's no other speaker to play along
 	says(nil, true)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	s.onSpeaker("kitchen", "Speaker")
 	for _, can := range []any{nil, false} {
 		says(can, true)
@@ -181,7 +181,7 @@ func TestRemoteGroupGoesWithTheSpeaker(t *testing.T) {
 	s.write("speaker-office.json", strings.Replace(speakerStatus("office", "", false, "kitchen", "office"), `"can_level":true`, `"can_group":true,"can_level":true`, 1), 0600)
 	s.write("group-kitchen.json", denAlong, 0600)
 	s.write("group-office.json", `{"speaker":"office","kind":"heos","speakers":[{"id":"study","with":true,"can_join":true}],"others":[]}`, 0600)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	s.sees("remote", "the Group button", func(l looked) bool { return slices.Contains(l.Buttons, "Group") })
 	s.one("testPress", "remote", "Group")
 	s.sees("remote", "who plays along", func(l looked) bool { return slices.Contains(l.Chosen, "den") })
@@ -227,7 +227,7 @@ func TestRemoteGroupsRealSpeakers(t *testing.T) {
 	}
 	s.write("config/rimokon/config.toml", table("den", "-1234")+table("kitchen", "77"), 0600)
 	s.realRimokon()
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	s.sees("remote", "the Group button", func(l looked) bool { return slices.Contains(l.Buttons, "Group") })
 	s.one("testPress", "remote", "Group")
 	// kitchen is in the picker above too: what can be pressed twice is found by what it does

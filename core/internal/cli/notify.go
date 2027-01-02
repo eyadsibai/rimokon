@@ -113,14 +113,14 @@ func (c *command) notify(ctx context.Context, args []string) int {
 	}
 	args, wake := wakeOption(args)
 	if options, _ := splitAtDelimiter(args); len(options) > 0 && isOption(options[0]) && options[0] != "--stdin" {
-		return c.usage(c.voice().usage("notify")) // (a message that begins so goes after --)
+		return c.usage(c.wording().usage("notify")) // (a message that begins so goes after --)
 	}
 	msg, err := notificationText(args, os.Stdin)
 	if err != nil {
 		if errors.Is(err, errNotifyUsage) {
-			return c.usage(c.voice().usage("notify"))
+			return c.usage(c.wording().usage("notify"))
 		}
-		return c.die(err.Error())
+		return c.rimokon.die(err.Error())
 	}
 	direct := notificationFromStdin(args)
 	if wake {

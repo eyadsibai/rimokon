@@ -22,7 +22,7 @@ import (
 )
 
 // The programs themselves. Each run is in a process group of its own, so that a terminal's
-// Ctrl-C reaches beam alone, which then ends what's running and undoes the rest; and has a
+// Ctrl-C reaches rimokon alone, which then ends what's running and undoes the rest; and has a
 // limit on how long it may take, so that one that hangs can't keep the undo from its end.
 
 const (
@@ -143,7 +143,7 @@ func (h *Hyprctl) RuleLua(ctx context.Context, name, mode, pos, scale string) st
 	return r.out + r.err
 }
 
-// sessionEnv is what leads to the desktop's session, for beam run from outside it (over
+// sessionEnv is what leads to the desktop's session, for rimokon run from outside it (over
 // SSH): the newest Hyprland that answers (one that crashed leaves its folder and socket
 // behind), or the newest with a socket, and its Wayland display.
 func sessionEnv(ctx context.Context) []string {

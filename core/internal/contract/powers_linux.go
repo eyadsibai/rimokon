@@ -44,7 +44,7 @@ func cover(paths []string) error {
 }
 
 // dropPowers clears the ambient capabilities this thread was started with, so what it
-// execs doesn't get them. fully also makes what runs an ordinary user's, as beam is, that
+// execs doesn't get them. fully also makes what runs an ordinary user's, as rimokon is, that
 // can't become more (no_new_privs: a real sudo, run by mistake, gets nothing), and keeps no
 // capability to be inherited either (an executable with file capabilities could take
 // them). A thread's powers are its own: call it on the locked thread that execs.

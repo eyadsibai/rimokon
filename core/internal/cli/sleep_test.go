@@ -27,17 +27,17 @@ func sleepHome(t *testing.T, conf string) (home string, run func(args ...string)
 	}
 	bin := t.TempDir()
 	for name, script := range map[string]string{"systemd-run": `for a; do echo "$a"; done > ` + filepath.Join(home, "unit"),
-		"systemctl": "exit 0", "beam": "exit 0"} {
+		"systemctl": "exit 0", "rimokon": "exit 0"} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Setenv("PATH", bin)
-	sleeptimer.Self = []string{filepath.Join(bin, "no-beam")} // none is needed: systemd answers
+	sleeptimer.Self = []string{filepath.Join(bin, "no-rimokon")} // none is needed: systemd answers
 	t.Cleanup(func() { sleeptimer.Self = nil })
 	return home, func(args ...string) (int, string, string) {
 		var out, errs bytes.Buffer
-		b := &beam{executable: filepath.Join(bin, "beam"), stdout: &out, stderr: &errs}
+		b := &rimokon{executable: filepath.Join(bin, "rimokon"), stdout: &out, stderr: &errs}
 		code := b.run(context.Background(), args)
 		return code, out.String(), errs.String()
 	}
@@ -80,7 +80,7 @@ func TestSleepTimerWords(t *testing.T) {
 		{"tv off --cancel now", `^$`, "rimokon: usage: rimokon tv off --cancel\n", 2},
 		{"-t box off --in 5", `^$`, "rimokon: the box (dlna) can't turn off\n", 2},
 		{"kit off --in 5", `^$`, "rimokon: the kit (chromecast) can't turn off\n", 2},
-		{"odd off --in 5", `^$`, "rimokon: TV 'odd' has an unknown kind 'lgg' (lg, samsung, androidtv, roku, chromecast, dlna or cec)\n", 1},
+		{"odd off --in 5", `^$`, "rimokon: TV 'odd' has an unknown kind 'lgg' (lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec)\n", 1},
 		{"-t odd off --cancel", `^odd has no sleep timer\n$`, "", 0},
 		{"-t den off --in 5", `^$`, "rimokon: no TV called 'den' (known: living, desk, box, kit, odd)\n", 2},
 	} {
@@ -99,7 +99,7 @@ func TestSleepOffWithSettingsThatArentPlain(t *testing.T) {
 		t.Fatal(code, out, errs)
 	}
 	tok := token(t, home)
-	rewrite(t, home, "X=$(printf x > \"$HOME/config-ran\")\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
+	rewrite(t, home, "X=$(printf x > \"$HOME/config-ran\")\nRIMOKON_TV_living=\"lg 127.0.0.8\"\n")
 	code, out, errs := run(sleeptimer.Hidden, "off", "living", tok)
 	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	if want := "rimokon: " + conf + ":1: invalid TOML settings\n"; code != 1 || out != "" || errs != want {
@@ -133,7 +133,7 @@ func TestSleepOffDoesntSuggestSettingsValuesInTheJournal(t *testing.T) {
 		t.Fatal(code, out, errs)
 	}
 	const private = "timer-fixture-secret"
-	rewrite(t, home, "TOKEN="+private+"\nCAST_DIR=$TOKEN\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
+	rewrite(t, home, "TOKEN="+private+"\nCAST_DIR=$TOKEN\nRIMOKON_TV_living=\"lg 127.0.0.8\"\n")
 	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	want := "rimokon: " + conf + ":1: invalid TOML settings\n"
 	if code, out, errs := run(sleeptimer.Hidden, "off", "living", token(t, home)); code != 1 || out != "" || errs != want {

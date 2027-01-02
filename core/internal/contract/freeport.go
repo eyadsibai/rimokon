@@ -12,7 +12,7 @@ import (
 
 // FreePort is a port that's free on 127.0.0.1 just now, for TCP and UDP. Another program can
 // take it before the test's own does: use it only for what doesn't listen as it starts (a
-// DLNA_PORT, say), and WebOnFreePort for what does.
+// RIMOKON_DLNA_PORT, say), and WebOnFreePort for what does.
 func FreePort(t testing.TB) int {
 	t.Helper()
 	for range 20 {

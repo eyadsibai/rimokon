@@ -7,11 +7,12 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 )
 
-// Libraries is the media libraries that beam library sets up, for the caster.
+// Libraries is the media libraries that rimokon library sets up, for the caster.
 type Libraries struct{}
 
 func (Libraries) Describe(ctx context.Context, srcs []string, folder bool) ([]Titled, error) {
@@ -51,7 +52,7 @@ func (Libraries) Playable(ctx context.Context, src string) (*LibraryVideo, error
 }
 
 func libraryVideo(p *library.Playable) *LibraryVideo {
-	v := &LibraryVideo{Resource: p.Resource, Title: p.Title, Duration: float64(p.Duration), Position: float64(p.Position), MIME: p.MIME, TVURL: p.TVURL,
+	v := &LibraryVideo{Resource: p.Resource, Title: p.Title, Duration: float64(p.Duration), Position: float64(p.Position), Watched: p.Watched, MIME: p.MIME, TVURL: p.TVURL,
 		Media: Media{URL: p.URL, Headers: headersObject(p.Headers)}}
 	if p.Info != nil {
 		v.Info = &Info{Format: p.Info.Format, Duration: v.Duration}
@@ -81,8 +82,8 @@ func (Libraries) FetchSubs(ctx context.Context, subs *LibrarySubs, dir string) s
 }
 
 // headersObject is headers as the relay takes a link's.
-func headersObject(h http.Header) *py.Object {
-	o := py.NewObject()
+func headersObject(h http.Header) *jsonv.Object {
+	o := jsonv.NewObject()
 	for _, k := range slices.Sorted(maps.Keys(h)) {
 		if len(h[k]) > 0 {
 			o.Set(k, h[k][0])
@@ -91,12 +92,16 @@ func headersObject(h http.Header) *py.Object {
 	return o
 }
 
-// libraryError keeps what a library's error says for the log, when the message names what that
-// mustn't.
+// libraryError keeps what a library's error says for the log, or one of the Plex account that it came with, when the message
+// names what that mustn't.
 func libraryError(err error) error {
 	var e *library.Error
 	if errors.As(err, &e) && e.ForLog != "" {
 		return &Error{e.Msg, e.ForLog}
+	}
+	var account *plextv.Error
+	if errors.As(err, &account) && account.Log != "" {
+		return &Error{account.Msg, account.Log}
 	}
 	return err
 }

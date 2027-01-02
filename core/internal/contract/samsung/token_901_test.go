@@ -46,8 +46,8 @@ func onACable(t *testing.T) *home {
 	h := newUnpaired(t)
 	h.at(mac)
 	h.sim.Set(to{"next_token": "10203040"})
-	h.Beam("pair").Want(0, prompt+"paired.\n", "")
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantShown("on Wi-Fi", "10203040")
 	h.sim.Set(to{"clear": true, "next_token": "34567890"})
 	h.at(cable)
@@ -63,21 +63,21 @@ func TestToken901StaysHereAtAnotherMACAddress(t *testing.T) {
 			before := h.read(config)
 			for _, words := range [][]string{{"key", "up"}, {"tv", "key", "home"}, {"open", "youtube"}, {"off"}} {
 				if says == nil || words[0] != "off" { // which isn't for what gives no device info
-					h.Beam(words...).WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
+					h.Rimokon(words...).WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
 				}
 			}
 			// the remotes' connection, which goes on
-			h.input("key up\nkey down\n").Beam("tv", "pipe").WantMatch(1, "", "(?s).*"+regexp.QuoteMeta(newMAC)+".*")
+			h.input("key up\nkey down\n").Rimokon("tv", "pipe").WantMatch(1, "", "(?s).*"+regexp.QuoteMeta(newMAC)+".*")
 			h.wantShown("at another MAC address")
 			h.wantKeys()
-			h.Beam("vol", "20").Want(0, "", "") // what the TV does for anyone
-			h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+			h.Rimokon("vol", "20").Want(0, "", "") // what the TV does for anyone
+			h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "")
 			h.wantLaunches(overREST("3201907018807"))
 			// The TV's own list would need the token: the apps that Rimokon knows are listed, and why
-			why := "(?s).*" + regexp.QuoteMeta(newMAC+"(these are the apps that Rimokon knows, not the TV's own list)\n")
-			h.Beam("app").WantMatch(0, regexp.QuoteMeta(table(known)), why)
-			h.Beam("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), why)
-			h.Beam("apps", "--all").WantMatch(1, "", "(?s).*"+regexp.QuoteMeta(newMAC))
+			why := "(?s).*" + regexp.QuoteMeta(newMAC+"rimokon: these are the apps that Rimokon knows, not the TV's own list\n")
+			h.Rimokon("app").WantMatch(0, regexp.QuoteMeta(table(known)), why)
+			h.Rimokon("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), why)
+			h.Rimokon("apps", "--all").WantMatch(1, "", "(?s).*"+regexp.QuoteMeta(newMAC))
 			h.wantShown("for its apps")
 			h.wantTokens(map[string]string{"living.samsung-token": "10203040"})
 			if got := h.read(config); got != before {
@@ -85,7 +85,7 @@ func TestToken901StaysHereAtAnotherMACAddress(t *testing.T) {
 			}
 			h.at(mac)
 			h.sim.Set(to{"garbled": nil})
-			h.Beam("key", "up").Want(0, "", "")
+			h.Rimokon("key", "up").Want(0, "", "")
 			h.wantShown("at its own again", "10203040")
 			h.wantPrompts(0)
 		})
@@ -97,13 +97,13 @@ func TestToken901StaysHereAtAnotherMACAddress(t *testing.T) {
 func TestToken901OfATVThatStarts(t *testing.T) {
 	h := onACable(t)
 	h.sim.Set(to{"info_shut": true})
-	h.Beam("key", "up").WantMatch(1, "", ".*doesn't say which TV it is, so the pairing token wasn't sent. If the TV is starting, try again in a minute\n")
+	h.Rimokon("key", "up").WantMatch(1, "", ".*doesn't say which TV it is, so the pairing token wasn't sent. If the TV is starting, try again in a minute\n")
 	h.wantShown("with only its remote's port open")
 	h.sim.Set(to{"info_shut": false})
 	h.confirm().WantMatch(0, "(?s).*", "(?s).*")
 	h.wantShown("in setup", "10203040")
 	h.sim.Set(to{"info_shut": true})
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantShown("known on its cable", "10203040")
 }
 
@@ -112,11 +112,11 @@ func TestToken901OfATVPairedOnItsCable(t *testing.T) {
 	h := newUnpaired(t)
 	h.at(cable)
 	h.sim.Set(to{"next_token": "10203040"})
-	h.Beam("pair").Want(0, prompt+"paired.\n", "")
-	h.Beam("key", "up").Want(0, "", "")
-	h.Beam("setup", h.host).WantMatch(0, "(?s).*", "(?s).*")
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("key", "up").Want(0, "", "")
+	h.Rimokon("setup", h.host).WantMatch(0, "(?s).*", "(?s).*")
 	h.at(mac)
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantShown("where it was paired, and on Wi-Fi", "10203040", "10203040", "10203040")
 	h.wantPrompts(1)
 }
@@ -139,12 +139,12 @@ func TestToken901SetupConfirmsTheTV(t *testing.T) {
 		t.Errorf("setup says %q", r.Out)
 	}
 	h.wantShown("in setup", "10203040")
-	h.Beam("key", "up").Want(0, "", "")
-	h.Beam("setup", h.host).WantMatch(0, "(?s).*", "(?s).*")
+	h.Rimokon("key", "up").Want(0, "", "")
+	h.Rimokon("setup", h.host).WantMatch(0, "(?s).*", "(?s).*")
 	h.at(mac)
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.at(cable)
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantShown("from then on", "10203040", "10203040", "10203040", "10203040")
 	h.wantPrompts(0)
 	h.wantTokens(map[string]string{"living.samsung-token": "10203040"})
@@ -152,7 +152,7 @@ func TestToken901SetupConfirmsTheTV(t *testing.T) {
 		t.Errorf("the config is %q", got)
 	}
 	h.at("02:00:00:00:00:34")
-	h.Beam("key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
+	h.Rimokon("key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
 	h.wantShown("at yet another MAC address")
 }
 
@@ -175,7 +175,7 @@ func TestToken901SetupWithoutAYes(t *testing.T) {
 			before := h.read(config)
 			var r *contract.Result
 			if tc.answers == nil {
-				r = h.Beam("setup", h.host)
+				r = h.Rimokon("setup", h.host)
 			} else {
 				r = h.OnATerminal(tc.answers, "setup", h.host)
 			}
@@ -196,7 +196,7 @@ func TestToken901SetupWithoutAYes(t *testing.T) {
 				t.Error("the TV was shown living's token")
 			}
 			h.shown.mu.Unlock()
-			h.Beam("-t", "living", "key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
+			h.Rimokon("-t", "living", "key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
 		})
 	}
 }
@@ -208,7 +208,7 @@ func TestToken901AYesIsTakenBack(t *testing.T) {
 	h.confirm().WantMatch(1, "(?s).*", "(?s).*")
 	h.wantShown("in setup", "10203040")
 	h.sim.Set(to{"pairing": "accept"})
-	h.Beam("key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
+	h.Rimokon("key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
 	h.wantShown("after it")
 }
 
@@ -222,8 +222,8 @@ func TestToken901OfATVThatWasReplaced(t *testing.T) {
 				h.noMAC()
 			}
 			h.sim.Set(to{"next_token": "10203040", "garbled": "no_device"}) // it doesn't say one either
-			h.Beam("key", "up").Want(0, "", "")
-			h.Beam("key", "up").Want(0, "", "")
+			h.Rimokon("key", "up").Want(0, "", "")
+			h.Rimokon("key", "up").Want(0, "", "")
 			h.wantShown("the first TV", "10203040", "10203040")
 
 			h.sim.Set(to{"forget": true, "next_token": "34567890", "garbled": nil})
@@ -232,7 +232,7 @@ func TestToken901OfATVThatWasReplaced(t *testing.T) {
 				{After: "[samsung] ", Type: "living"}, {After: "Replace it with this one? [y/N] ", Type: "y"}}, "setup", h.host).
 				WantMatch(0, "(?s).*paired\\.\n.*", "")
 			h.wantShown("in setup")
-			h.Beam("key", "up").Want(0, "", "")
+			h.Rimokon("key", "up").Want(0, "", "")
 			h.wantShown("the one that replaced it", "34567890")
 			h.wantTokens(map[string]string{"living.samsung-token": "34567890"})
 		})
@@ -244,13 +244,13 @@ func TestToken901OfAReplacedTVBehindARouter(t *testing.T) {
 	h := newUnpaired(t)
 	h.Stub("ip", "")
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + h.host + "'\nmac = '" + cable + "'\n")
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
 	h.File(token("living"), "10203040", 0o600) // the first TV's
 	h.sim.Set(to{"next_token": "34567890"})
 	h.OnATerminal([]contract.Answer{{After: "[samsung] ", Type: "living"}, {After: "Replace it with this one? [y/N] ", Type: "y"}}, "setup", h.host).
 		WantMatch(0, "(?s).*paired\\.\n.*", "")
 	h.wantShown("in setup")
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantShown("the one that replaced it", "34567890")
 	h.wantTokens(map[string]string{"living.samsung-token": "34567890"})
 	if got := h.read(config); strings.Contains(got, cable) || !strings.Contains(got, mac) {

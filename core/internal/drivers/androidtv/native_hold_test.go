@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
@@ -38,7 +39,7 @@ func TestHoldReleasesAfterUncertainStart(t *testing.T) {
 }
 
 func TestHoldPipeDeadlines(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	p := keypress.New(func(string) {})
 	lines, stop := p.Lines(strings.NewReader("hold HOME\nrelease HOME\n"))
 	defer stop()
@@ -50,13 +51,13 @@ func TestHoldPipeDeadlines(t *testing.T) {
 }
 
 func TestHoldPipeLateStart(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	tv, d := aTV(t, nil)
 	s := open(t, d)
 	defer s.Close()
 	p := keypress.New(func(string) {})
 	defer p.End()
-	input := &pipeInput{p: &pipe{s: s}, arrows: newArrowQueue()}
+	input := &pipeInput{p: &pipe{s: s}, arrows: androidshell.NewArrows()}
 	late := p.At("hold", time.Now().Add(-time.Minute))
 	defer late.Done()
 	if err := input.do(late.In(bg), "hold", "HOME"); !errors.Is(err, keypress.ErrLate) {

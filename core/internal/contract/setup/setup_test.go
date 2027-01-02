@@ -1,9 +1,8 @@
 //go:build linux || darwin
 
-// Package setup is beam's contract on `beam setup`, `beam firewall` and `beam wait-tv`. Part
-// A1 of Go core phase 8 (#103), for part A4.
+// Package setup checks setup, firewall and wait-tv (#103).
 //
-// setup runs on a lab's network (contract.Lab, Linux only), as beam discover does in
+// setup runs on a lab's network (contract.Lab, Linux only), as rimokon discover does in
 // ../discover, with the simulated TVs there that have to be paired: the LG, Samsung and
 // Android TV simulators, run in the lab as its devices (sim, below). What it asks is
 // answered on a terminal (Network.OnATerminal); without one it takes the answer that asks
@@ -13,12 +12,10 @@
 // No command here runs a device's tool (adb, for the one test that sets it up, is a stand-in).
 //
 // OnThisComputer and WaitTV need no lab: the LG simulator is on a loopback address, which
-// setup asks even with BEAM_NO_DISCOVERY=1, so they run on macOS too.
+// setup asks even with RIMOKON_NO_DISCOVERY=1, so they run on macOS too.
 //
-// Pairing a Samsung or an Android TV is beam-core's (../samsung and ../androidtv, and the
-// emulator tests), and HDMI-CEC's offer is in ../cec.
-//
-// It was tests/contract/test_beam_setup.py.
+// Pairing a Samsung or an Android TV is tested in ../samsung and ../androidtv and on the
+// emulators, and HDMI-CEC's offer in ../cec.
 package setup
 
 import (
@@ -45,10 +42,10 @@ func TestMain(m *testing.M) {
 }
 
 const (
-	config      = "config/beam/config.toml"
-	learned     = "state/beam/learned"
-	logFile     = "state/beam/beam.log"
-	keys        = "config/beam/keys"
+	config      = "config/rimokon/config.toml"
+	learned     = "state/rimokon/learned"
+	logFile     = "state/rimokon/rimokon.log"
+	keys        = "config/rimokon/keys"
 	sudoRuns    = "sudo-runs"
 	search      = "searching the network for TVs and speakers...\n"
 	renderer    = "urn:schemas-upnp-org:device:MediaRenderer:1"
@@ -62,8 +59,7 @@ const (
 	firewallAsk = "your firewall (ufw) would block casting; allow the TV to reach this machine? (asks for sudo) [Y/n] "
 )
 
-// deviceTools are what a TV or a speaker is reached with: setup runs none (the harness's own
-// tripwires have the old TV tools). There's no cec-client at all: no HDMI-CEC here.
+// deviceTools must never run during setup. The test home has no cec-client either.
 var deviceTools = []string{"cast", "sonos", "uv", "adb", "avahi-resolve"}
 
 // sim is a simulated TV, as a lab's device: sim lg|samsung|androidtv <address> [deny|timeout|shut],
@@ -125,7 +121,7 @@ func tv(kind, ip string, pairing ...string) contract.Device {
 	return contract.Device{IP: ip, Run: append([]string{"sim", kind, ip}, pairing...), Ready: "ready"}
 }
 
-// home is a scratch home with beam installed, a lab of its own, and stand-ins for sudo, ufw,
+// home is a scratch home with rimokon installed, a lab of its own, and stand-ins for sudo, ufw,
 // systemctl and omarchy as a test makes them (never this computer's).
 type home struct {
 	*contract.Home
@@ -133,7 +129,7 @@ type home struct {
 	lab   *contract.Network
 	heard map[string]contract.Heard // what the devices heard in the last setup
 	// etc stands for /etc/ufw: out of the home, as the real one is. Its rules say 0.0.0.0/0,
-	// which the seal refuses in the home, but beam only reads them, through sudo's stand-in.
+	// which the seal refuses in the home, but rimokon only reads them, through sudo's stand-in.
 	etc string
 }
 
@@ -168,14 +164,14 @@ func (h *home) with(env ...string) *home {
 	return &with
 }
 
-// setup is beam setup <args> in the lab, the search on. With answers (none: an empty list),
+// setup is rimokon setup <args> in the lab, the search on. With answers (none: an empty list),
 // it's on a terminal, and what's shown there is in Out.
 func (h *home) setup(devices []contract.Device, answers []contract.Answer, args ...string) *contract.LabResult {
 	h.t.Helper()
-	on := h.With("BEAM_NO_DISCOVERY=")
+	on := h.With("RIMOKON_NO_DISCOVERY=")
 	var r *contract.LabResult
 	if answers == nil {
-		r = h.lab.Beam(on, devices, append([]string{"setup"}, args...)...)
+		r = h.lab.Rimokon(on, devices, append([]string{"setup"}, args...)...)
 	} else {
 		r = h.lab.OnATerminal(on, devices, answers, append([]string{"setup"}, args...)...)
 	}

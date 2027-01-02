@@ -29,7 +29,7 @@ func ShowName(s string) bool {
 	return true
 }
 
-const ShowPrefix = "BEAM_SHOW_"
+const ShowPrefix = "RIMOKON_SHOW_"
 
 func savedShow(record *Dict) shows.Title {
 	return shows.Title{Service: record.Value("service"), ID: record.Value("id")}

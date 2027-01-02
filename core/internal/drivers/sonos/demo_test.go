@@ -16,9 +16,9 @@ import (
 )
 
 func TestDemoSpeakerUsesOwnedEndpoint(t *testing.T) {
-	if os.Getenv("BEAM_SONOS_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_SONOS_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoSpeakerUsesOwnedEndpoint$")
-		cmd.Env = append(os.Environ(), "BEAM_SONOS_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_SONOS_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)
@@ -46,7 +46,7 @@ func TestDemoSpeakerUsesOwnedEndpoint(t *testing.T) {
 	if err := demomode.Activate(p); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BEAM_SONOS_PORT", "1400")
+	t.Setenv("RIMOKON_SONOS_PORT", "1400")
 	sp, err := New(device.SpeakerConfig{Name: "demo_speaker", Kind: "sonos", Host: s.Host()})
 	if err != nil {
 		t.Fatal(err)

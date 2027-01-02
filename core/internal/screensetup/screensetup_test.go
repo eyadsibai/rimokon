@@ -103,7 +103,7 @@ func TestSunshineThatHasGone(t *testing.T) {
 }
 
 // What Sunshine says is for the user's eyes, without its control characters; the log gets
-// Beam's words.
+// Rimokon's words.
 func TestSunshinesWordsStayOutOfTheLog(t *testing.T) {
 	a := sunshine(t, setupIn(t, ""), func(w http.ResponseWriter, r *http.Request) {
 		if r.Host == "" || r.Header.Get("Authorization") != "" {

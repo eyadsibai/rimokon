@@ -69,7 +69,7 @@ func TestDemoStartsOnlyItself(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, "demo")
 	cmd.Dir = root
-	cmd.Env = []string{"HOME=" + root, "TMPDIR=" + root, "PATH=" + root, "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + root, "TMPDIR=" + root, "PATH=" + root, "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Stdin = strings.NewReader("rimokon status\nrimokon tv vol up\nrimokon key left\nrimokon sonos volume\nrimokon cast sample.mp4\nrimokon cast status\nexit\n")
 	out, err := cmd.CombinedOutput()
 	if err != nil || bytes.Contains(out, []byte("exit 1")) {

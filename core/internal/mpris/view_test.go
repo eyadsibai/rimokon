@@ -55,7 +55,7 @@ func TestParseTVStatus(t *testing.T) {
 func TestApps(t *testing.T) {
 	for id, want := range map[string]string{"youtube.leanback.v4": "YouTube", "com.webos.app.hdmi2": "HDMI 2",
 		"com.example.coolStream": "CoolStream", "?": "", "": "", " netflix ": "Netflix", "plain": "Plain",
-		"com.example.élan": "Élan"} {
+		"com.example.élan": "Élan", "com.amazon.firetv.youtube": "YouTube", "com.amazon.firebat": "Prime Video"} {
 		if got := prettyApp(id); got != want {
 			t.Errorf("prettyApp(%q) = %q, want %q", id, got, want)
 		}
@@ -65,7 +65,7 @@ func TestApps(t *testing.T) {
 			t.Errorf("%q isn't a media app", id)
 		}
 	}
-	for _, id := range []string{"com.webos.app.home", "com.webos.app.hdmi1", "com.limelight.webos",
+	for _, id := range []string{"com.webos.app.home", "com.webos.app.hdmi1", "com.limelight.webos", "com.webos.app.btspeakerapp",
 		"com.webos.app.externalinput.av1", "com.google.android.tvlauncher", "com.sony.dtv.HDMI3"} {
 		if isMediaApp(id) {
 			t.Errorf("%q is a media app", id)
@@ -83,6 +83,8 @@ func TestDecide_NothingToControl(t *testing.T) {
 		{castState{"state": "idle"}, tvStatus{known: true, reachable: true, app: "netflix"}, true},
 		{castState{"state": "stopped"}, tvStatus{known: true, reachable: true, on: true, app: "com.limelight.webos"}, true},
 		{nil, tvNetflix, false}, // a TV with no remote shows only what's cast
+		{casting("playing", "mode", "bluetooth"), tvNetflix, true}, // a player here makes that sound, and has the keys
+		{casting("preparing", "mode", "bluetooth"), tvNetflix, true},
 	} {
 		if v := decide(c.cast, c.tv, c.remote, "Playing", false); v != nil {
 			t.Errorf("%v, %+v, a remote %v: %+v", c.cast, c.tv, c.remote, v)
@@ -100,6 +102,13 @@ func TestDecide_TheCastWinsOverTheTV(t *testing.T) {
 		canPrev: true} // past 0:10, previous goes back to the start
 	if !reflect.DeepEqual(v, want) {
 		t.Errorf("got  %+v\nwant %+v", v, want)
+	}
+}
+
+// What plays on speakers is theirs, and not the TV's.
+func TestDecide_ACastOnSpeakers(t *testing.T) {
+	if v := decide(casting("playing", "speakers", []any{"kitchen", "bath"}), tvNetflix, true, "", false); v.artist != "kitchen and bath" || v.source != "cast" {
+		t.Errorf("%+v", v)
 	}
 }
 
@@ -139,7 +148,7 @@ func TestDecide_CastStates(t *testing.T) {
 	odd := decide(castState{"state": "playing", "src": "rel/a b.mkv", "position": "12", "duration": 7.9, "index": -3.0},
 		tvStatus{}, true, "", false)
 	if odd.url != "" || odd.title != "a b.mkv" || odd.position != 12_000_000 || odd.length != 7_000_000 ||
-		odd.track != "/io/github/eyadsibai/rimokon/cast/0" || !odd.canNext || !odd.canPrev { // (-3+1 < 0 items: next, as Python had it)
+		odd.track != "/io/github/eyadsibai/rimokon/cast/0" || !odd.canNext || !odd.canPrev { // (-3+1 < 0 items: there's a next one all the same)
 		t.Errorf("odd: %+v", odd)
 	}
 	if v := decide(castState{"state": "preparing"}, tvStatus{}, true, "", false); v.title != "Casting" || v.track != "/io/github/eyadsibai/rimokon/cast/0" {
@@ -165,7 +174,7 @@ func TestDecide_TheTV(t *testing.T) {
 	if !reflect.DeepEqual(v, want) {
 		t.Errorf("got  %+v\nwant %+v", v, want)
 	}
-	if v := decide(nil, tvNetflix, true, "Playing", true); v.hasVol { // a speaker: beam vol is the speaker's
+	if v := decide(nil, tvNetflix, true, "Playing", true); v.hasVol { // a speaker: rimokon vol is the speaker's
 		t.Errorf("a speaker, and volume: %+v", v)
 	}
 	noVolume := tvNetflix
@@ -449,7 +458,7 @@ func TestClean(t *testing.T) {
 			t.Errorf("clean(%q) = %q, want %q", in, got, want)
 		}
 	}
-	// What beam tv status said, as it came, reaches the bus cleaned
+	// What rimokon tv status said, as it came, reaches the bus cleaned
 	st := parseTVStatus("tv: Den\xff\x00TV\napp: com.example.b\xe4d\x00\n", 0)
 	v := decide(nil, st, true, "Playing", false)
 	for _, f := range metadataFields(v) {
@@ -484,7 +493,7 @@ func TestSeekTo(t *testing.T) {
 	}
 }
 
-// Once closed (beam mpris is ending), the name is neither asked for nor given up: giving it up
+// Once closed (rimokon mpris is ending), the name is neither asked for nor given up: giving it up
 // then fails ("couldn't release"), with the bus going too. Run closes it before it stops the rest.
 func TestName_NothingAfterClose(t *testing.T) {
 	nt := newNameTest(t)

@@ -31,20 +31,18 @@ func TestDemoEntryBeforeSettingsAndLogging(t *testing.T) {
 	if err := os.MkdirAll(h.Path("state/rimokon"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("state/rimokon/beam.log", "sentinel log\n", 0600)
+	h.File("state/rimokon/rimokon.log", "sentinel log\n", 0600)
 	for _, args := range [][]string{{"demo", "--help"}, {"help", "demo"}} {
 		r := h.Run("rimokon", args...)
 		if r.Code != 0 || !strings.Contains(r.Out, "Usage: rimokon demo") || !strings.Contains(r.Out, "simulated") || !strings.Contains(r.Out, "sample.mp4") || r.Err != "" {
 			t.Fatalf("demo help before settings: code=%d, stderr=%q", r.Code, r.Err)
 		}
 	}
-	if r := h.Run("rimokon", "demo", "unexpected"); r.Code != 2 || !strings.Contains(r.Err, "Usage: rimokon demo") {
-		t.Fatalf("invalid demo options returned %d", r.Code)
+	h.Run("rimokon", "demo", "unexpected").Want(2, "", "rimokon: usage: rimokon demo\n")
+	if r := h.Run("rimokon", "--rimokon-demo-child"); r.Code != 1 || !strings.HasPrefix(r.Err, "rimokon: ") || !strings.Contains(r.Err, "demo channel") {
+		t.Fatalf("unauthenticated child entry returned %d and %q", r.Code, r.Err)
 	}
-	if r := h.Run("rimokon", "--rimokon-demo-child"); r.Code != 1 || !strings.Contains(r.Err, "demo channel") {
-		t.Fatalf("unauthenticated child entry returned %d", r.Code)
-	}
-	if got, err := os.ReadFile(h.Path("state/rimokon/beam.log")); err != nil || string(got) != "sentinel log\n" {
+	if got, err := os.ReadFile(h.Path("state/rimokon/rimokon.log")); err != nil || string(got) != "sentinel log\n" {
 		t.Fatal("demo entry touched live log")
 	}
 
@@ -143,7 +141,7 @@ func TestDemoInstalledCommandTourAndBrowser(t *testing.T) {
 	if err := os.MkdirAll(h.Path("state/rimokon"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("state/rimokon/beam.log", "sentinel log\n", 0600)
+	h.File("state/rimokon/rimokon.log", "sentinel log\n", 0600)
 	h.ForbidTools("ffprobe", "ffmpeg", "yt-dlp", "sonos", "omarchy-shell", "qs", "open", "xdg-open")
 	p := h.Script(`cd "$HOME" && exec rimokon demo`)
 	h.Within(12*time.Second, "demo prompt", func() bool { return strings.Contains(p.Out(), "demo> ") || p.Ended() })
@@ -181,7 +179,7 @@ func TestDemoInstalledCommandTourAndBrowser(t *testing.T) {
 	if got, err := os.ReadFile(h.Path("config/rimokon/keys/den")); err != nil || string(got) != "user-owned\n" {
 		t.Fatal("tour touched a live key")
 	}
-	if got, err := os.ReadFile(h.Path("state/rimokon/beam.log")); err != nil || string(got) != "sentinel log\n" {
+	if got, err := os.ReadFile(h.Path("state/rimokon/rimokon.log")); err != nil || string(got) != "sentinel log\n" {
 		t.Fatal("live log changed")
 	}
 }
@@ -252,7 +250,7 @@ func TestDemoCanCastOnlyTheBundledSample(t *testing.T) {
 	p.Write("rimokon cast https://example.invalid/movie?v=one&lang=en\n")
 	p.Write("exit\n")
 	r := p.Wait()
-	if r.Code != 0 || r.Err != strings.Repeat("The demo can cast only sample.mp4. To cast your own files, run rimokon setup.\n", 6) {
+	if r.Code != 0 || r.Err != strings.Repeat("rimokon: The demo can cast only sample.mp4. To cast your own files, run rimokon setup.\n", 6) {
 		t.Errorf("expected one refusal per file, got exit %d and %q", r.Code, r.Err)
 	}
 	if got, err := os.ReadFile(h.Path("sample.mp4")); err != nil || string(got) != "same name in the caller's folder" {
@@ -446,7 +444,7 @@ func TestDemoChangesRemoteControlsWithTheSimulatedSource(t *testing.T) {
 func TestDemoUnavailableCommandPointsToHelp(t *testing.T) {
 	h := contract.New(t)
 	r := h.Input("rimokon discover\nexit\n").Run("rimokon", "demo")
-	if r.Code != 0 || r.Err != "command is unavailable in the demo. Type help to see what works.\n" {
+	if r.Code != 0 || r.Err != "rimokon: command is unavailable in the demo. Type help to see what works.\n" {
 		t.Fatalf("refusal: code %d and %q", r.Code, r.Err)
 	}
 }

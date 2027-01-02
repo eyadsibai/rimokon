@@ -103,7 +103,7 @@ func TestStartedForATVAndSpeaker(t *testing.T) {
 			h := f.Home
 			options := []string{"-t", "bedroom", "-s", "arc"}
 			if byEnv {
-				h = h.With("BEAM_TV=bedroom", "BEAM_SPEAKER=arc")
+				h = h.With("RIMOKON_TV=bedroom", "RIMOKON_SPEAKER=arc")
 				options = nil
 			}
 			c := f.launch(h, options...)
@@ -152,7 +152,7 @@ func TestOneRequestThenEOFStillGetsTheReply(t *testing.T) {
 	f.ConfigTOML("[tv.a]\nkind = 'lg'\nhost = '127.0.0.1'\n")
 	msg := string(encode(t, object{"jsonrpc": rpcVersion, "id": 1, "method": "tools/call", "params": object{"name": "list_tvs"}}))
 	for _, suffix := range []string{"\n", ""} {
-		r := f.Input(msg + suffix).Beam("mcp")
+		r := f.Input(msg + suffix).Rimokon("mcp")
 		line := strings.TrimSuffix(r.Out, "\n")
 		if r.Code != 0 || r.Err != "" || strings.Contains(line, "\n") {
 			t.Fatalf("want exactly one successful reply before EOF: %+v", r)
@@ -168,7 +168,7 @@ func TestOneRequestThenEOFStillGetsTheReply(t *testing.T) {
 func TestMCPHelpAndExtraArguments(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	r := f.With("COLUMNS=80").Beam("mcp", "--help")
+	r := f.With("COLUMNS=80").Rimokon("mcp", "--help")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("mcp --help: %+v", r)
 	}
@@ -177,22 +177,18 @@ func TestMCPHelpAndExtraArguments(t *testing.T) {
 			t.Errorf("mcp --help omitted %q: %s", phrase, r.Out)
 		}
 	}
-	for _, name := range []string{"beam", "rimokon"} {
-		f.With("COLUMNS=80").Run(name, "mcp", "serve").Want(2, "", "usage: rimokon mcp [-h]\n"+name+" mcp: error: unrecognized arguments: serve\n")
-	}
+	f.With("COLUMNS=80").Rimokon("mcp", "serve").Want(2, "", "rimokon: unrecognized arguments: serve; see: rimokon mcp --help\n")
 }
 
 // Started by hand, in a terminal, it says what it is.
 func TestMCPInATerminal(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	for _, name := range []string{"beam", "rimokon"} {
-		tm := f.OutputTerminal(name, "mcp")
-		tm.Type("\x04") // the end of its input
-		r := tm.End()
-		if want := name + " mcp: this is an MCP server: an AI app starts it and talks to it on stdin. See rimokon mcp --help.\n"; r.Code != 0 || r.Err != want {
-			t.Errorf("%s mcp: exit %d, stderr %q, want %q", name, r.Code, r.Err, want)
-		}
+	tm := f.OutputTerminal("rimokon", "mcp")
+	tm.Type("\x04") // the end of its input
+	r := tm.End()
+	if want := "rimokon: this is an MCP server: an AI app starts it and talks to it on stdin. See rimokon mcp --help.\n"; r.Code != 0 || r.Err != want {
+		t.Errorf("exit %d, stderr %q, want %q", r.Code, r.Err, want)
 	}
 }
 
@@ -217,7 +213,7 @@ func TestMCPLogRecordsTheCommandWithoutPrivateArguments(t *testing.T) {
 	wantError(t, c.recv(), -32700)
 	c.p.CloseInput()
 	r := c.p.Wait()
-	b, err := os.ReadFile(f.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(f.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	if r.Code != 0 || !regexp.MustCompile(` rimokon INFO \[\d+\] mcp: exit 0 in \d+\.\d\ds \(tv `).Match(b) {
 		t.Errorf("MCP log omitted successful exit: %s", b)
@@ -238,7 +234,7 @@ func TestSignalEndsMCP(t *testing.T) {
 			if r := c.p.Wait(); r.Code != -int(sig) {
 				t.Errorf("MCP did not exit via %s: %+v", sig, r)
 			}
-			b, err := os.ReadFile(f.Path("state/beam/beam.log"))
+			b, err := os.ReadFile(f.Path("state/rimokon/rimokon.log"))
 			must(t, err)
 			pattern := fmt.Sprintf(` rimokon INFO \[\d+\] mcp: exit %d in .*: stopped by a signal\n`, 128+sig)
 			if !regexp.MustCompile(pattern).Match(b) || strings.Contains(string(b), " ERROR ") {
@@ -260,7 +256,7 @@ func TestAppThatStopsReadingEndsMCP(t *testing.T) {
 func TestMCPFollowsLauncherWhenAnUpdateMovesIt(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	c := startClient(t, f.Home, f.Script("exec beam mcp"))
+	c := startClient(t, f.Home, f.Script("exec rimokon mcp"))
 	c.ping()
 	f.standIn()
 	same(t, c.ok("power_on", nil), "ok: tv on")
@@ -270,8 +266,8 @@ func TestMCPFollowsLauncherWhenAnUpdateMovesIt(t *testing.T) {
 	if got := content(t, r); !strings.Contains(got, "No such file or directory") {
 		t.Errorf("while updating the launcher: %q", got)
 	}
-	must(t, os.Remove(f.Path("bin/beam")))
-	must(t, os.Symlink(f.Path("install-2/bin/beam"), f.Path("bin/beam")))
+	must(t, os.Remove(f.Path("bin/rimokon")))
+	must(t, os.Symlink(f.Path("install-2/bin/rimokon"), f.Path("bin/rimokon")))
 	same(t, c.ok("power_on", nil), "ok: tv on")
 }
 
@@ -281,17 +277,17 @@ func realLG(t *testing.T, f *fixture, current string) *contract.Sim {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	f.ConfigTOML("default = '" + (current) + "'\n[tv.living]\nkind = 'lg'\nhost = '" + (sim.Host()) + "'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.0.0.9'\n")
-	if r := f.Beam("-t", "living", "tv", "status"); r.Code != 0 { // a person pairs it: an app's calls don't
+	if r := f.Rimokon("-t", "living", "tv", "status"); r.Code != 0 { // a person pairs it: an app's calls don't
 		t.Fatalf("tv status, to pair: exit %d %q", r.Code, r.Err)
 	}
 	return sim
 }
 
-func TestRealBeamListsTVsSetsVolumeAndCastsAFile(t *testing.T) {
+func TestRealRimokonListsTVsSetsVolumeAndCastsAFile(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	sim := realLG(t, f, "living")
-	f.Stub("cast", `echo "$BEAM_TV cast $* $(cat)" >>"$HOME/tool-calls"`)
+	f.Stub("cast", `echo "$RIMOKON_TV cast $* $(cat)" >>"$HOME/tool-calls"`)
 	f.File("film.mkv", "x", 0o600)
 	c := f.launch(f.Home)
 	var tvs []struct {
@@ -323,7 +319,7 @@ func TestOpenAppOnASleepingTV(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { tv.Close() })
 	f.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + tv.Host() + "'\n")
-	f.Beam("status") // which has its MAC address saved, to wake it by
+	f.Rimokon("status") // which has its MAC address saved, to wake it by
 	must(t, tv.Set(object{"power": "standby"}))
 	c := f.launch(f.Home.With("RIMOKON_TEST_NO_WOL=1")) // (the wake packet is made, not sent)
 	asked := tv.InfoAsks()
@@ -341,9 +337,9 @@ func TestGoneCurrentTVDoesNotStopANamedTVOrScene(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
 	sim := realLG(t, f, "gone")
-	must(t, os.Mkdir(f.Path("config/beam/scenes"), 0o700))
-	f.File("config/beam/scenes/night", "tv off\n", 0o600)
-	f.File("config/beam/scenes/off", "tv on\n", 0o600)
+	must(t, os.Mkdir(f.Path("config/rimokon/scenes"), 0o700))
+	f.File("config/rimokon/scenes/night", "tv off\n", 0o600)
+	f.File("config/rimokon/scenes/off", "tv on\n", 0o600)
 	c := f.launch(f.Home, "-t", "living")
 	c.ok("list_tvs", nil)
 	r := c.call("volume", object{"action": "up", "tv": "nope"})
@@ -391,7 +387,7 @@ func TestMCPActualToolFailuresStayPrivateInTheLog(t *testing.T) {
 	if r.Code != 0 {
 		t.Fatalf("mcp: exit %d, stderr %q", r.Code, r.Err)
 	}
-	b, err := os.ReadFile(f.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(f.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	log := string(b)
 	if !strings.Contains(log, "mcp: exit 0") || strings.Contains(log, secret) || strings.Contains(log, "dQw4w9WgXcQ") {
@@ -404,7 +400,7 @@ func TestAlertMCPActualExpiryAndCancellation(t *testing.T) {
 	f := newFixture(t)
 	sim := realLG(t, f, "living")
 	// Pair the simulated TV first. The alert itself may only reuse this key.
-	if r := f.Beam("-t", "living", "vol"); r.Code != 0 {
+	if r := f.Rimokon("-t", "living", "vol"); r.Code != 0 {
 		t.Fatal("could not pair simulated TV")
 	}
 	c := f.launch(f.Home)
@@ -438,7 +434,7 @@ func TestAlertMCPActualExpiryAndCancellation(t *testing.T) {
 	})
 	c.p.CloseInput()
 	r := c.p.Wait()
-	log, err := os.ReadFile(f.Path("state/beam/beam.log"))
+	log, err := os.ReadFile(f.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	if r.Code != 0 || strings.Contains(r.Out+r.Err+string(log), text) {
 		t.Error("MCP alert leaked private text or failed")

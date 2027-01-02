@@ -4,16 +4,16 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestPipePointerDeltaMustFitInt(t *testing.T) {
 	for _, arg := range []string{"1e30", "-1e30", "9223372036854775808", "-9223372036854775808"} {
-		if n, ok := pyIntOfFloat(arg); ok {
+		if n, ok := wholePart(arg); ok {
 			t.Errorf("pointer delta %s was accepted as %d", arg, n)
 		}
 	}
-	if n, ok := pyIntOfFloat("2.6"); !ok || n != 2 {
+	if n, ok := wholePart("2.6"); !ok || n != 2 {
 		t.Errorf("ordinary fractional delta = %d, %t, want 2, true", n, ok)
 	}
 }
@@ -21,7 +21,7 @@ func TestPipePointerDeltaMustFitInt(t *testing.T) {
 func TestScreenshotRetriesAnUnansweredCapture(t *testing.T) {
 	refused := errors.New("second request was refused")
 	calls := 0
-	_, err := tvScreenshot(func(uri string) (*py.Object, error) {
+	_, err := tvScreenshot(func(uri string) (*jsonv.Object, error) {
 		if uri != "ssap://tv/executeOneShot" {
 			t.Errorf("screenshot requested %s", uri)
 		}

@@ -12,14 +12,15 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidkeys"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// session is one remote connection to the TV, as androidtv's TV(): it says what the TV
-// said, presses keys and opens links.
+// session is one remote connection to the TV: it says what the TV said, presses keys and opens
+// links.
 type session struct {
 	d             *Driver
 	host          string
@@ -65,7 +66,7 @@ func (s *session) event(e remotev2.Event) {
 	case len(e.Refused) > 0:
 		s.ev.errs = append(s.ev.errs, " (it refused "+strings.Join(e.Refused, ", ")+")")
 	default:
-		s.ev.errs = append(s.ev.errs, "") // nothing Beam knows the name of
+		s.ev.errs = append(s.ev.errs, "") // nothing Rimokon knows the name of
 	}
 	if s.ev.live {
 		s.tell()
@@ -79,16 +80,15 @@ func (s *session) tell() {
 	}
 	if s.d.stderr != nil {
 		for _, e := range s.ev.errs {
-			fmt.Fprintf(s.d.stderr, "%s: the TV reported an error%s\n", naming.Command(), e)
+			fmt.Fprintf(s.d.stderr, "%sthe TV reported an error%s\n", naming.Front(s.d.called), e)
 		}
 	}
 	s.ev.refused, s.ev.errs = 0, nil
 }
 
-// Close waits for the TV to take what was sent, closes the connection, then says what
-// else the TV reported as an error: by the refused request's fields alone, never what
-// was in it (androidtvremote2's log line, which androidtv printed, carried a link or the
-// text typed).
+// Close waits for the TV to take what was sent, closes the connection, then says what else the TV
+// reported as an error: by the refused request's fields alone, never what was in it (a link, say,
+// or the text typed).
 func (s *session) Close() error {
 	wait := closeQuiet
 	if s.pressed.Load() {
@@ -151,7 +151,7 @@ func (s *session) gone() error {
 }
 
 // settle waits for the TV's first word of something after connecting (up to settleWait, and while
-// it's connected), as androidtv's settle: true once it's said.
+// it's connected): true once it's said.
 func (s *session) settle(ctx context.Context, said func(remotev2.State) bool) bool {
 	end := time.Now().Add(settleWait)
 	for {
@@ -198,7 +198,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		out.Answered.Volume = true
 	}
 	if st.On && s.d.adb() {
-		out.Playing = s.d.statusPlaying(ctx)
+		out.Playing = s.d.statusPlaying(ctx).InFront(st.App)
 	}
 	s.d.remember(s.host)
 	if !st.On {
@@ -439,7 +439,7 @@ var infoHold = 700 * time.Millisecond
 // PacesKeys: Key waits keyGap itself (device.KeyPacer).
 func (s *session) PacesKeys() {}
 
-// Key presses a key by beam's name for it, or Android's (keyCode), then waits keyGap.
+// Key presses a key by rimokon's name for it, or Android's (keyCode), then waits keyGap.
 func (s *session) Key(ctx context.Context, k device.Key) error {
 	if err := s.arrived(ctx, s.press(ctx, string(k))); err != nil {
 		return err
@@ -450,47 +450,32 @@ func (s *session) Key(ctx context.Context, k device.Key) error {
 
 // press presses a key by name, and waits for nothing but a long press's hold.
 func (s *session) press(ctx context.Context, name string) error {
-	if isInfo(name) {
+	// Google's own remotes have no Info key, and their help says "Long press the select button to view
+	// details and actions"; few apps act on KEYCODE_INFO, which is still sent by that name. On a real
+	// TV, not yet checked
+	if androidkeys.IsInfo(name) {
 		return s.longPress(ctx, remotev2.KeyDpadCenter)
 	}
 	code, ok := keyCode(name)
 	if !ok {
-		return unknownKey(name)
+		return androidkeys.Unknown(name)
 	}
 	return s.policyKey(ctx, code)
-}
-
-// unknownKey says that there's no key called name. Other tools type what follows text: (it may be a password), however
-// it's spelled: " text:", KEYCODE_text:. So that's never repeated.
-func unknownKey(name string) error {
-	if strings.Contains(strings.ToLower(name), "text:") {
-		name = "text:..."
-	}
-	return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
 }
 
 // CheckKeys checks every key's name before the TV is asked anything (device.KeyChecker).
 func (d *Driver) CheckKeys(keys []device.Key) error {
 	for _, k := range keys {
-		if _, ok := keyCode(string(k)); !ok && !isInfo(string(k)) {
-			return unknownKey(string(k))
+		if _, ok := keyCode(string(k)); !ok {
+			return androidkeys.Unknown(string(k))
 		}
 	}
 	return nil
 }
 
-// isInfo says whether a key name is beam's INFO (any case, spaces around), which is a long
-// press of OK: Google's own remotes have no Info key, and their help says "Long press the
-// select button to view details and actions"; few apps act on KEYCODE_INFO, which is still
-// sent by that name (KEYCODE_INFO). On a real TV, not yet checked.
-func isInfo(name string) bool {
-	n, android := keyName(name)
-	return !android && strings.ReplaceAll(n, "_", "") == "INFO"
-}
-
-// longPress holds a key down for infoHold. Beam ended meanwhile (Ctrl-C, SIGTERM as the Mac
+// longPress holds a key down for infoHold. Rimokon ended meanwhile (Ctrl-C, SIGTERM as the Mac
 // remote ends its pipe, SIGHUP from a closed terminal) lets go of the key first, so the TV isn't
-// left with it held: the signal is held back until then, and then ends beam as it would have.
+// left with it held: the signal is held back until then, and then ends rimokon as it would have.
 // The hold isn't cut short, which the TV would take for a press of the key.
 func (s *session) longPress(ctx context.Context, code remotev2.KeyCode) error {
 	defer device.HoldSignals()() // (let go of after the signal held back is sent again)
@@ -523,12 +508,11 @@ func raise(sig syscall.Signal) { _ = syscall.Kill(os.Getpid(), sig) } // (it can
 
 // Media presses a media key: play, pause, stop, ff, rew, next or prev (device.MediaKeys).
 func (s *session) Media(ctx context.Context, action string) error {
-	name, ok := mediaVerbs[action]
+	code, ok := androidkeys.Media(action)
 	if !ok {
 		return device.Unsupported(action)
 	}
-	code, _ := keyCode(name)
-	return s.arrived(ctx, s.r.Link().Send(ctx, func() error { return s.send(code) }))
+	return s.arrived(ctx, s.r.Link().Send(ctx, func() error { return s.send(remotev2.KeyCode(code)) }))
 }
 
 // Apps: the remote can't list what's installed (Driver.ListApps does, over adb).

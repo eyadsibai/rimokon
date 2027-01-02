@@ -12,7 +12,7 @@ import (
 // TestNotSavedIsSaidOnce for each kind of TV, whatever else is logged between.
 func TestNotSavedIsSaidOnce(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	err := config.Unsafe{Path: "config", Why: "line 2 would still decide BEAM_TV_annas_room", Setting: "BEAM_TV_annas_room"}
+	err := config.Unsafe{Path: "config", Why: "line 2 would still decide RIMOKON_TV_annas_room", Setting: "RIMOKON_TV_annas_room"}
 	for _, kind := range []string{"one", "two", "one"} {
 		if !NotSaved(kind, err) {
 			t.Error(kind)

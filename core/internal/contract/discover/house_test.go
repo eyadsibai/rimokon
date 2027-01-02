@@ -4,6 +4,7 @@ package discover
 
 import (
 	"encoding/hex"
+	"fmt"
 	"maps"
 	"strings"
 	"testing"
@@ -36,13 +37,13 @@ func houseHome(t *testing.T) *home {
 
 func TestHouse_EveryKindAsJSON(t *testing.T) {
 	h := houseHome(t)
-	r := h.beam(house, "discover", "--json")
+	r := h.rimokon(house, "discover", "--json")
 	want(t, decode(t, r.Out), houseFound)
 	// ... and as jq lays it out, two spaces a level, its text as it is
 	r.Want(0, asJQ(t, houseFound), searching)
 	all := map[[2]string]bool{}
 	for _, how := range []string{"multicast", "unicast"} {
-		for _, st := range []string{renderer, webos, samsung, heos, "roku:ecp"} {
+		for _, st := range []string{renderer, webos, samsung, heos, "roku:ecp", dial} {
 			all[[2]string{how, st}] = true
 		}
 	}
@@ -65,7 +66,7 @@ func TestHouse_EveryKindAsJSON(t *testing.T) {
 
 func TestHouse_EveryKindAsText(t *testing.T) {
 	h := houseHome(t)
-	r := h.beam(house, "discover")
+	r := h.rimokon(house, "discover")
 	// For people: the spaces `column` may leave at a line's end aren't part of it
 	var out strings.Builder
 	for line := range strings.Lines(r.Out) {
@@ -150,5 +151,64 @@ func TestRecognised_AnLGFromBeforeWebOS(t *testing.T) {
 		dev("192.0.2.9", "dlna", "TV [LG]47LA620V-ZA", "LG Electronics.", "LG TV"),
 		dev("192.0.2.10", "dlna", "TV 32LM620S-ZE", "LG Electronics", "LG TV"),
 		dev("192.0.2.11", "dlna", "60PZ575S-ZB", "LG Electronics", "MediaRenderer"),
+	})
+}
+
+// A Samsung from before 2016 has another remote than Rimokon speaks, and can be cast to. Its player says which year's it
+// is, and so does the page that a set of 2014 or later has at port 8001. The texts are those of real sets, without their IDs:
+//   - 2010, a UN40C5000: https://github.com/mmende/homebridge-samsungtv-control2/issues/6
+//   - 2011, a UE32D6100: https://github.com/cherezov/dlnap/issues/9, and 2016, a UA65KU6300: .../issues/5
+//   - 2014, a UE55H6400: https://github.com/home-assistant/core/tree/dev/tests/components/samsungtv/fixtures,
+//     and its page: https://github.com/kdschlosser/samsungctl/issues/40. The pages of 2015 and 2016 are in the fixtures too
+//   - 2015, a UE32J5200: https://github.com/home-assistant/core/issues/117694
+//   - 2015 with Tizen, a UE48J6300: https://github.com/home-assistant/supervisor/issues/4025
+//   - 2018, a UE43LS03N: https://github.com/kdschlosser/samsungctl/issues/94. Its player says 2018 and its remote 2017,
+//     so that what the remote says of the year doesn't count.
+func TestRecognised_ASamsungFromBefore2016(t *testing.T) {
+	h := newHome(t)
+	set := func(ip, st, name, model, more string, services ...string) contract.Device {
+		return upnp(ip, st, page(describe(name, "Samsung Electronics", model, more, services...)), func(d *contract.Device) { d.HTTPPort = 8001 })
+	}
+	player := func(ip, name, model, more string) contract.Device {
+		return set(ip, renderer, name, model, "<modelDescription>Samsung TV DMR</modelDescription>"+more, "AVTransport", "RenderingControl")
+	}
+	remote := func(ip, name, model, can string) contract.Device {
+		return set(ip, samsung, name, model, "<modelDescription>Samsung DTV RCR</modelDescription><sec:ProductCap>"+can+"</sec:ProductCap>", "MultiScreenService")
+	}
+	paged := func(d contract.Device, platform string) contract.Device { // with what its page says
+		d.HTTPPort = 8001
+		if d.Pages == nil {
+			d.Pages = map[string]contract.Page{}
+		}
+		d.Pages["/api/v2/"] = page(fmt.Sprintf(`{"device": {"name": "[TV] Its page", "modelName": "Its model", "model": %q}}`, platform))
+		return d
+	}
+	both := player("192.0.2.11", "[TV]Samsung LED55", "UE55H6400", "<serialNumber>20110517DMR</serialNumber><sec:ProductCap>Y2014,WebURIPlayable,SeekTRACK_NR,NavigateInPause</sec:ProductCap>")
+	both.SSDP = append(both.SSDP, contract.SSDP{ST: samsung, Location: "/rcr.xml"})
+	both.Pages["/rcr.xml"] = remote("", "[TV]Samsung LED55", "UE55H6400", "Resolution:1920X1080,ImageZoom,ImageRotate,Y2014,ENC").Pages["/dd.xml"]
+	got, _ := h.discover(
+		player("192.0.2.9", "[TV]Samsung LED40", "Samsung DTV DMR", "<serialNumber>20081224DMR</serialNumber>"),
+		player("192.0.2.10", "[TV]UE32D6100", "UE32D6100", "<serialNumber>20081224DMR</serialNumber>"),
+		both,
+		player("192.0.2.12", "[TV] Samsung", "UE32J5200", "<sec:ProductCap>Y2014,WebURIPlayable,SeekTRACK_NR,NavigateInPause</sec:ProductCap>"),
+		player("192.0.2.13", "[TV] UE48J6302", "UE48J6300", "<sec:ProductCap>Tizen,Y2015,WebURIPlayable,NavigateInPause</sec:ProductCap>"),
+		// Nothing but its port is found, or nothing but its remote
+		paged(contract.Device{IP: "192.0.2.14"}, "15_HAWKM_UHD_2D"),
+		paged(remote("192.0.2.15", "[TV]Samsung LED55", "UE55H6400", "Resolution:1920X1080,ImageZoom,ImageRotate,Y2014,ENC"), "14_X14_BT"),
+		// Newer ones
+		player("192.0.2.16", "[TV] Samsung 6 Series (65)", "UA65KU6300", "<serialNumber>20160113DMR</serialNumber><sec:ProductCap>Tizen,Y2016,WebURIPlayable,NavigateInPause</sec:ProductCap>"),
+		paged(contract.Device{IP: "192.0.2.17"}, "16_JAZZL_UHD_BASIC"),
+		remote("192.0.2.18", "[TV] Samsung Frame Series (43)", "UE43LS03N", "Resolution:1920X1080,Tizen,Y2017"))
+	want(t, got, []found{
+		dev("192.0.2.16", "samsung", "TV Samsung 6 Series (65)", "Samsung Electronics", "UA65KU6300", control),
+		dev("192.0.2.17", "samsung", "[TV] Its page", "Samsung", "Its model", control),
+		dev("192.0.2.18", "samsung", "TV Samsung Frame Series (43)", "Samsung Electronics", "UE43LS03N", control),
+		dev("192.0.2.9", "dlna", "TV Samsung LED40", "Samsung Electronics", "Samsung DTV DMR"),
+		dev("192.0.2.10", "dlna", "TV UE32D6100", "Samsung Electronics", "UE32D6100"),
+		dev("192.0.2.11", "dlna", "TV Samsung LED55", "Samsung Electronics", "UE55H6400"),
+		dev("192.0.2.12", "dlna", "TV Samsung", "Samsung Electronics", "UE32J5200"),
+		dev("192.0.2.13", "dlna", "TV UE48J6302", "Samsung Electronics", "UE48J6300"),
+		dev("192.0.2.14", "dlna", "[TV] Its page", "Samsung", "Its model"),
+		dev("192.0.2.15", "dlna", "TV Samsung LED55", "Samsung Electronics", "UE55H6400"),
 	})
 }

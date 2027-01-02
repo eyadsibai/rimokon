@@ -32,10 +32,11 @@ type movePair struct {
 	from, to *command
 	words    bytes.Buffer
 	notice   io.Writer
+	warned   []string // the warnings that the user has been told
 	sawAd    bool
 }
 
-func (b *beam) movePair(from, to string) (*movePair, error) {
+func (b *rimokon) movePair(from, to string) (*movePair, error) {
 	cfg, err := config.Settings()
 	if err != nil {
 		return nil, err
@@ -54,9 +55,9 @@ func (b *beam) movePair(from, to string) (*movePair, error) {
 	return m, nil
 }
 
-func (m *movePair) command(b *beam, cfg *config.Dict, name string, line *config.Dict) (*command, error) {
+func (m *movePair) command(b *rimokon, cfg *config.Dict, name string, line *config.Dict) (*command, error) {
 	if line == nil {
-		return nil, fmt.Errorf("no TV is called %s; see: %s tvs", name, naming.Command())
+		return nil, fmt.Errorf("no TV is called %s; see: %s tvs", name, naming.New)
 	}
 	kind := line.Value("kind")
 	if other := config.OtherAddress(kind); other != "" && other != line.Value("host") { // it would be both TVs' address
@@ -73,23 +74,25 @@ func (m *movePair) command(b *beam, cfg *config.Dict, name string, line *config.
 	}
 	quiet := *b
 	quiet.settings, quiet.stdout, quiet.stderr = cfg, io.Discard, &m.words
-	return &command{beam: &quiet, drv: drv, tv: name, kind: kind}, nil
+	return &command{rimokon: &quiet, drv: drv, tv: name, kind: kind}, nil
 }
 
-// why is what a command of one of the TVs said last, without its tool's name.
+// why is what a command of one of the TVs said last, without how it begins: the sentence around it has the TV's name.
 func (m *movePair) why() string {
 	lines := strings.Split(strings.TrimSpace(m.words.String()), "\n")
-	last := lines[len(lines)-1]
-	if _, rest, ok := strings.Cut(last, ": "); ok {
-		last = rest
+	last := strings.TrimPrefix(lines[len(lines)-1], naming.Front())
+	for _, c := range []*command{m.from, m.to} {
+		last = strings.TrimPrefix(last, c.tv+": ")
 	}
 	return cmp.Or(last, "it didn't say why")
 }
 
-// passOnWarnings tells the user what a command of one of the TVs warned of, though it did its work.
+// passOnWarnings tells the user what a command of one of the TVs warned of, though it did its work. Each is told once, as a move
+// may open an app twice.
 func (m *movePair) passOnWarnings() {
 	for line := range strings.Lines(m.words.String()) {
-		if strings.Contains(line, ": warning: ") {
+		if strings.Contains(line, ": warning: ") && !slices.Contains(m.warned, line) {
+			m.warned = append(m.warned, line)
 			fmt.Fprint(m.notice, line)
 		}
 	}
@@ -142,6 +145,7 @@ func (c *command) isAppID(id string) bool {
 type movedApp struct {
 	id, name string
 	known    *apps.App // nil for one that Rimokon doesn't know
+	only     string    // why the app is all that moves, where what it plays might have
 }
 
 func (a movedApp) youtube() bool { return a.known != nil && a.known.Label == "YouTube" }
@@ -198,7 +202,7 @@ func (c *command) movable(ctx context.Context, s device.Session) (movedApp, erro
 
 // moveApp moves what Rimokon didn't cast: the video in a TV's YouTube app, or another app. The first
 // TV is left alone until the second shows it.
-func (b *beam) moveApp(ctx context.Context, from, to string, off bool) (string, error) {
+func (b *rimokon) moveApp(ctx context.Context, from, to string, off bool) (string, error) {
 	said, err := b.movingApp(ctx, from, to, off)
 	if err != nil {
 		err = printable{err}
@@ -212,7 +216,7 @@ type printable struct{ error }
 func (p printable) Error() string { return textfmt.Printable(p.error.Error()) }
 func (p printable) Unwrap() error { return p.error }
 
-func (b *beam) movingApp(ctx context.Context, from, to string, off bool) (string, error) {
+func (b *rimokon) movingApp(ctx context.Context, from, to string, off bool) (string, error) {
 	m, err := b.movePair(from, to)
 	if err != nil {
 		return "", err
@@ -235,12 +239,12 @@ func (b *beam) movingApp(ctx context.Context, from, to string, off bool) (string
 				return m.youtube(ctx, f, off)
 			}
 		}
+		if app.plex() {
+			return b.movePlex(ctx, m, s, app, off)
+		}
 		return m.app(ctx, s, app, off)
 	}
-	if f, ok := m.from.drv.(device.YouTubeFollower); ok {
-		return m.youtube(ctx, f, off)
-	}
-	return "", fmt.Errorf("Rimokon casts nothing to %s, and that TV can't say what's on its screen", from)
+	return b.moveUnseen(ctx, m, off)
 }
 
 // youtube opens the video that plays in the first TV's YouTube app on the second one, from where it is.
@@ -275,7 +279,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	at := int(video.Position / time.Second)
 	link := "https://www.youtube.com/watch?" + url.Values{"v": {video.ID}, "t": {fmt.Sprint(at)}}.Encode()
 	start, sent := *video, time.Now()
-	said := func(line string) { fmt.Fprintf(m.notice, "%s: %s\n", to, line) } // an account may have to be chosen there
+	said := func(line string) { say(m.notice, line, to) } // an account may have to be chosen there
 	if err := player.PlayYouTube(ctx, link, said); err != nil {
 		return "", fmt.Errorf("%s didn't take the video, and %s goes on: %w", to, from, err)
 	}
@@ -286,7 +290,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	}
 	if !plays {
 		return "", fmt.Errorf("the video was opened on %s, but Rimokon couldn't confirm that it plays there from %s, so %s was left as it is. If it does: %s -t '=%s' pause",
-			to, clock, from, naming.Command(), from)
+			to, clock, from, naming.New, from)
 	}
 	if video, err = sameVideo(ctx, app, video.ID); err != nil {
 		return "", fmt.Errorf("the video plays on %s; %s was left alone, as it %w", to, from, err)
@@ -376,7 +380,7 @@ func (m *movePair) playsYouTube(ctx context.Context, id string, at int, sent tim
 		}
 		if p.State == "ad" && !m.sawAd && look.Err() == nil {
 			m.sawAd = true
-			fmt.Fprintf(m.notice, "An ad plays on %s first; %s goes on until the video starts.\n", m.to.tv, m.from.tv)
+			say(m.notice, fmt.Sprintf("an ad plays on %s first; %s goes on until the video starts", m.to.tv, m.from.tv))
 		}
 		// It may have played all along while the first few looks failed,
 		// or only just started from the requested time after an ad.
@@ -427,19 +431,8 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	if err := m.free(ctx); err != nil {
 		return "", err
 	}
-	if id != "" {
-		err = m.to.openID(ctx, id)
-	} else if m.to.app(ctx, []string{app.known.Label}) != 0 { // the driver tries each of its IDs
-		err = errors.New(m.why())
-	}
-	if err == nil {
-		m.passOnWarnings()
-	}
-	if ctx.Err() != nil {
-		return "", ctx.Err()
-	}
-	if err != nil {
-		return "", fmt.Errorf("%s didn't open %s, and %s goes on: %w", to, app.name, from, err)
+	if err := m.opens(ctx, app, id); err != nil {
+		return "", cmp.Or(ctx.Err(), fmt.Errorf("%s didn't open %s, and %s goes on: %w", to, app.name, from, err))
 	}
 	opened := false
 	if device.About(m.to.kind).SaysApp {
@@ -458,7 +451,7 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	}
 	if !opened {
 		return "", fmt.Errorf("%s was asked to open %s but didn't say that it's on its screen, so %s was left as it is. If it is: %s -t '=%s' pause",
-			to, app.name, from, naming.Command(), from)
+			to, app.name, from, naming.New, from)
 	}
 	if fg, err := s.Foreground(ctx); err != nil || fg.ID != app.id {
 		return "", fmt.Errorf("%s is open on %s; %s was left alone, as something else is on its screen now", app.name, to, from)
@@ -469,10 +462,29 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 		err = k.Media(ctx, "pause")
 	}
 	said := fmt.Sprintf("%s is open on %s. Find the show in its own list of what to continue watching", app.name, to)
+	if app.only != "" {
+		said = fmt.Sprintf("Only opened %s on %s: %s. Find the film in its own list of what to continue watching", app.name, to, app.only)
+		if takesVideo(m.to.saved()) {
+			said += ", or cast it: rimokon plex resume " + to
+		}
+	}
 	if app.youtube() {
 		said = fmt.Sprintf("YouTube is open on %s, but %s didn't say which video it's at. Find it in YouTube's history", to, from)
 	}
 	return m.done(ctx, said, err, off)
+}
+
+// opens opens the app on the second TV, by the ID that appThere gave, and passes on what it warned of.
+func (m *movePair) opens(ctx context.Context, app movedApp, id string) error {
+	if id != "" {
+		if err := m.to.openID(ctx, id); err != nil {
+			return err
+		}
+	} else if m.to.app(ctx, []string{app.known.Label}) != 0 { // the driver tries each of its IDs
+		return errors.New(m.why())
+	}
+	m.passOnWarnings()
+	return ctx.Err()
 }
 
 // appThere is the app's ID on the second TV, or an error when it hasn't got it: "" for one that Rimokon
@@ -555,7 +567,7 @@ func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
 	if tv == nil || tv.Value("kind") != m.from.kind || !config.SameTV(before[from], tv) {
 		return "", fmt.Errorf("%s The settings for %s changed during the move, so it was left on", said, from)
 	}
-	source, err := m.command(m.from.beam, cfg, from, tv)
+	source, err := m.command(m.from.rimokon, cfg, from, tv)
 	if err != nil {
 		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
 	}
@@ -566,7 +578,7 @@ func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
 }
 
 // offSource checks before moving whether Rimokon can turn the first TV off.
-func (b *beam) offSource(tv string) (*movePair, error) {
+func (b *rimokon) offSource(tv string) (*movePair, error) {
 	m, err := b.movePair(tv, tv)
 	if err == nil && !device.About(m.from.kind).Remote {
 		err = fmt.Errorf("Rimokon can't turn %s off; move without --off", tv)

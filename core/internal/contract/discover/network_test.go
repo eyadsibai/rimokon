@@ -53,14 +53,14 @@ func untouched(t *testing.T, ip string, heard contract.Heard, ports ...int) {
 	}
 }
 
-// logged are the lines of beam's log.
+// logged are the lines of rimokon's log.
 func (h *home) logged() []string { return h.lines(logFile) }
 
 func TestNetwork_NothingFound(t *testing.T) {
 	h := newHome(t)
-	h.beam(nil, "discover").Want(0, "nothing found (see: rimokon setup --help)\n", searching)
-	h.beam(nil, "discover", "--json").Want(0, "[]\n", searching)
-	// In beam's log, the second time left out as the same
+	h.rimokon(nil, "discover").Want(0, "nothing found (see: rimokon setup --help)\n", searching)
+	h.rimokon(nil, "discover", "--json").Want(0, "[]\n", searching)
+	// In rimokon's log, the second time left out as the same
 	lines := h.logged()
 	if len(lines) != 1 || !regexp.MustCompile(` rimokon INFO \[\d+\] discover: exit 0 in \d+\.\d\ds$`).MatchString(lines[0]) {
 		t.Errorf("rimokon's log: %q", lines)
@@ -70,9 +70,9 @@ func TestNetwork_NothingFound(t *testing.T) {
 func TestNetwork_NowhereToWriteTheList(t *testing.T) {
 	h := newHome(t)
 	for _, args := range [][]string{{"discover"}, {"discover", "--json"}} {
-		r := h.lab.Run(h.on(), []contract.Device{bravia}, append([]string{"bash", "-c", `"$@" >/dev/full`, "bash", h.Path("install/bin/beam")}, args...)...)
+		r := h.lab.Run(h.on(), []contract.Device{bravia}, append([]string{"bash", "-c", `"$@" >/dev/full`, "bash", h.Path("install/bin/rimokon")}, args...)...)
 		if r.Code != 1 || !strings.Contains(strings.ToLower(r.Err), "no space left on device") {
-			t.Errorf("beam %s >/dev/full: exit %d, %q", strings.Join(args, " "), r.Code, r.Err)
+			t.Errorf("rimokon %s >/dev/full: exit %d, %q", strings.Join(args, " "), r.Code, r.Err)
 		}
 	}
 }
@@ -82,7 +82,7 @@ func TestNetwork_Stopped(t *testing.T) {
 	h.Install("stopped")
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		os.Remove(h.Path(logFile))
-		r := h.lab.Run(h.on(), []contract.Device{bravia}, "stopped", strconv.Itoa(int(sig)), h.Path("install/bin/beam"), "discover")
+		r := h.lab.Run(h.on(), []contract.Device{bravia}, "stopped", strconv.Itoa(int(sig)), h.Path("install/bin/rimokon"), "discover")
 		if r.Out != fmt.Sprintf("%d\n", -int(sig)) || r.Err != searching {
 			t.Errorf("%v: %q, %q", sig, r.Out, r.Err)
 		}
@@ -96,8 +96,8 @@ func TestNetwork_Stopped(t *testing.T) {
 func TestNetwork_TheSwitchKeepsEveryPacketHome(t *testing.T) {
 	h := newHome(t)
 	for _, devices := range [][]contract.Device{nil, house} {
-		r := h.lab.Beam(h.Home, devices, "discover", "--json") // BEAM_NO_DISCOVERY=1, as every home has it
-		r.Want(0, "[]\n", searching+"discover: not searching the network (BEAM_NO_DISCOVERY is set)\n")
+		r := h.lab.Rimokon(h.Home, devices, "discover", "--json") // RIMOKON_NO_DISCOVERY=1, as every home has it
+		r.Want(0, "[]\n", searching+"rimokon: not searching the network (RIMOKON_NO_DISCOVERY is set)\n")
 		for ip, heard := range r.Heard {
 			connected := slices.ContainsFunc(slices.Collect(maps.Values(heard.TCP)), func(n int) bool { return n > 0 })
 			if len(heard.SSDP)+len(heard.MDNS)+len(heard.HTTP) > 0 || connected {
@@ -112,7 +112,7 @@ func TestNetwork_TheSwitchKeepsARokusFindHome(t *testing.T) {
 	h := newHome(t)
 	h.write("[tv.box]\nkind = 'roku'\nhost = '192.0.2.10'\n")
 	asked := func(in *contract.Home) (n int) {
-		r := h.lab.Beam(in, house, "tv", "find", "--json")
+		r := h.lab.Rimokon(in, house, "tv", "find", "--json")
 		if r.Code != 0 {
 			t.Errorf("exit %d, %q", r.Code, r.Err)
 		}
@@ -124,7 +124,7 @@ func TestNetwork_TheSwitchKeepsARokusFindHome(t *testing.T) {
 		}
 		return n
 	}
-	if n := asked(h.Home); n > 0 { // BEAM_NO_DISCOVERY=1, as every home has it
+	if n := asked(h.Home); n > 0 { // RIMOKON_NO_DISCOVERY=1, as every home has it
 		t.Errorf("the devices heard %d things with the search off", n)
 	}
 	if asked(h.on()) == 0 {
@@ -145,11 +145,11 @@ func askedFrom(heard map[string]contract.Heard) map[int]bool {
 
 func TestNetwork_TheSearchComesFromTheCastingPort(t *testing.T) {
 	h := newHome(t)
-	// The port `beam firewall` opens for the TV: a firewall lets an answer to it in
+	// The port `rimokon firewall` opens for the TV: a firewall lets an answer to it in
 	for _, c := range []struct {
 		env, conf string
 		port      int
-	}{{"", "", 8765}, {"DLNA_PORT=8799", "", 8799}, {"", "[cast]\ndlna_port = 8798\n", 8798}, {"DLNA_PORT=8799", "[cast]\ndlna_port = 8798\n", 8798}} {
+	}{{"", "", 8765}, {"RIMOKON_DLNA_PORT=8799", "", 8799}, {"", "[cast]\ndlna_port = 8798\n", 8798}, {"RIMOKON_DLNA_PORT=8799", "[cast]\ndlna_port = 8798\n", 8798}} {
 		h.write(c.conf)
 		in := h.on()
 		if c.env != "" {
@@ -177,14 +177,14 @@ type besides struct {
 
 var answerLate = []contract.Device{with(bravia, late(0.5)), with(chromecast, late(0.5))}
 
-func (h *home) beside(when string, ports []int, beams int, devices []contract.Device, in *contract.Home) besides {
+func (h *home) beside(when string, ports []int, rimokons int, devices []contract.Device, in *contract.Home) besides {
 	h.t.Helper()
 	h.Install("neighbour")
 	list, _ := json.Marshal(ports)
 	if ports == nil {
 		list = []byte("[]")
 	}
-	r := h.lab.Run(in, devices, "neighbour", when, string(list), strconv.Itoa(beams), h.Path("install/bin/beam"), "discover", "--json")
+	r := h.lab.Run(in, devices, "neighbour", when, string(list), strconv.Itoa(rimokons), h.Path("install/bin/rimokon"), "discover", "--json")
 	if r.Code != 0 {
 		h.t.Fatalf("the neighbour: exit %d, %q", r.Code, r.Err)
 	}
@@ -196,7 +196,7 @@ func (h *home) beside(when string, ports []int, beams int, devices []contract.De
 	if err := json.Unmarshal([]byte(r.Out), &got); err != nil {
 		h.t.Fatalf("the neighbour: %v: %q", err, r.Out)
 	}
-	if beams == 1 && len(got.Failed) != 0 {
+	if rimokons == 1 && len(got.Failed) != 0 {
 		h.t.Fatalf("one search failed: %v, %q", got.Failed, r.Err)
 	}
 	return besides{found: got.Found, sent: got.Sent, from: askedFrom(r.Heard), said: r.Err, failed: got.Failed}
@@ -225,7 +225,7 @@ func TestNetwork_AnotherProgramHasTheCastingPort(t *testing.T) {
 func TestNetwork_NothingFoundWhileAnotherProgramHasTheCastingPort(t *testing.T) {
 	h := newHome(t)
 	// A firewall lets an LG TV answer there only, so it's said, and kept with the log's DEBUG lines
-	b := h.beside("before", []int{8765}, 1, nil, h.on("BEAM_LOG_DEBUG=1"))
+	b := h.beside("before", []int{8765}, 1, nil, h.on("RIMOKON_LOG_DEBUG=1"))
 	if !slices.EqualFunc(b.found, [][]found{{}}, slices.Equal) {
 		t.Errorf("found %+v", b.found)
 	}
@@ -238,7 +238,7 @@ func TestNetwork_NothingFoundWhileAnotherProgramHasTheCastingPort(t *testing.T) 
 	}
 }
 
-func TestNetwork_BeamCastIsServingAVideo(t *testing.T) {
+func TestNetwork_RimokonCastIsServingAVideo(t *testing.T) {
 	h := newHome(t)
 	b := h.beside("casting", nil, 1, answerLate, h.on())
 	if !slices.EqualFunc(b.found, [][]found{both()}, slices.Equal) || !maps.Equal(b.from, map[int]bool{8765: true}) {
@@ -336,8 +336,8 @@ func TestNetwork_ACurrentTVThatsGoneStopsIt(t *testing.T) {
 	h := newHome(t)
 	// Like every command but setup, use and forget
 	h.write("default = 'garage'\n[tv.living]\nkind = 'lg'\nhost = '192.0.2.10'\n")
-	r := h.beam([]contract.Device{bravia}, "discover")
-	r.Want(2, "", "beam: no TV called 'garage' (known: living)\n")
+	r := h.rimokon([]contract.Device{bravia}, "discover")
+	r.Want(2, "", "rimokon: no TV called 'garage' (known: living)\n")
 	if s := r.Heard["192.0.2.9"].SSDP; len(s) > 0 {
 		t.Errorf("searched: %+v", s)
 	}

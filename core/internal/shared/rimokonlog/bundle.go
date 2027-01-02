@@ -15,14 +15,14 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/version"
 )
 
-// The log for a bug report (beam logs --bundle): tvcommon.log_bundle's replacements, and what it
-// missed (docs/go-redesign.md, "The settings and the log").
+// The log for a bug report (rimokon logs --bundle): what's replaced in it (docs/go-redesign.md,
+// "The settings and the log").
 
 // word is a character of a word, as re's \w for text.
 const word = `\p{L}\p{N}_`
@@ -51,9 +51,9 @@ var (
 	clockRe   = lazy.Pattern(`^\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?$`)
 	hexCharRe = lazy.Pattern(`[0-9a-fA-F]`)
 	entryRe   = lazy.Pattern(`^(\S+) (\S+) (\S+) (\[\p{Nd}+\]) ?(.*)$`)
-	// What beam web answers: the paths its log lines may name (internal/web's routes)
+	// What rimokon web answers: the paths its log lines may name (internal/web's routes)
 	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|group|hold|holding|inputs|key|link|log|` +
-		`media|move|power|present|release|scene|search|show|sleep|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
+		`media|move|power|present|release|scene|search|show|sleep|speakers|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
 		`/guest(?:/owner|/simple|/api/(?:key|media|status|volume))?|/simple|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
 )
 
@@ -94,7 +94,7 @@ func (a *aliases) next(kind string) string {
 
 func (a *aliases) sub(kind string) func(string) string {
 	return func(what string) string {
-		key := kind + " " + py.Lower(what)
+		key := kind + " " + textfmt.Lower(what)
 		if a.of[key] == "" {
 			a.of[key] = a.next(kind)
 		}
@@ -115,7 +115,7 @@ func (a *aliases) ipv6(s string) string {
 
 // bareHost is a configured address without its port: "receiver:8080" is "receiver".
 func bareHost(h string) string {
-	h = py.Strip(h)
+	h = textfmt.Strip(h)
 	if rest, ok := strings.CutPrefix(h, "["); ok {
 		h, _, _ = strings.Cut(rest, "]")
 	} else if strings.Count(h, ":") == 1 {
@@ -156,7 +156,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	tvNames, tvs := config.TVs(s)
 	spkNames, spks := config.Speakers(s)
 	add := func(to *[]stand, name, kind string) {
-		known.taken[py.Lower(name)] = true
+		known.taken[textfmt.Lower(name)] = true
 		*to = append(*to, stand{name, kind})
 	}
 	// Old log entries can still name a device now commented out. Collect
@@ -177,8 +177,15 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 		add(&names, n, "speaker")
 		addresses = append(addresses, spks[n].Value("host"))
 	}
+	moved, err := config.Moved()
+	if err != nil {
+		return nil, nil, known, err
+	}
+	for _, m := range moved { // the config still has the one before, and the log may too
+		addresses = append(addresses, m.InConfig)
+	}
 	for _, a := range addresses {
-		h := py.Lower(bareHost(a))
+		h := textfmt.Lower(bareHost(a))
 		if h != "" && !wholeIPv4.MatchString(h) && !strings.Contains(h, ":") && h != "localhost" &&
 			!slices.Contains(hosts, stand{h, "tvhost"}) {
 			add(&hosts, h, "tvhost")
@@ -197,7 +204,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	return names, hosts, known, nil
 }
 
-// userName is whoever runs this, as Python's getpass.getuser finds it.
+// userName is whoever runs this: by the environment, or else by the system.
 func userName() string {
 	for _, v := range []string{"LOGNAME", "USER", "LNAME", "USERNAME"} {
 		if u := os.Getenv(v); u != "" {
@@ -242,7 +249,7 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 		}
 		return strings.TrimSuffix(s, m[2]) + as
 	}
-	home := strings.TrimRight(py.PathStr(py.ExpandUser("~")), "/")
+	home := strings.TrimRight(textfmt.PathStr(textfmt.ExpandUser("~")), "/")
 	var me *regexp.Regexp
 	you := "user"
 	if u := userName(); utf8.RuneCountInString(u) > 1 {
@@ -252,7 +259,7 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 		}
 	}
 	var out []string
-	for _, raw := range py.SplitLines(text) {
+	for _, raw := range textfmt.SplitLines(text) {
 		line := ""
 		if m := entryRe.FindStringSubmatch(raw); m != nil {
 			msg, kept := m[5], ""
@@ -294,7 +301,7 @@ func Bundle(out string, keepIPs bool) (string, error) {
 	text := ""
 	for _, p := range []string{Path() + ".1", Path()} {
 		if b, err := os.ReadFile(p); err == nil {
-			text += py.DecodeReplace(b)
+			text += textfmt.DecodeReplace(b)
 		}
 	}
 	lines, unread := BundleLines(text, keepIPs)
@@ -311,13 +318,13 @@ func Bundle(out string, keepIPs bool) (string, error) {
 		head += "# The settings couldn't be read: the names of TVs and speakers, and host names of one word, are NOT replaced\n"
 	}
 	if old := config.OldFile(); old != "" {
-		head += "# " + strings.ReplaceAll(old, strings.TrimRight(py.PathStr(py.ExpandUser("~")), "/"), "~") +
+		head += "# " + strings.ReplaceAll(old, strings.TrimRight(textfmt.PathStr(textfmt.ExpandUser("~")), "/"), "~") +
 			" is from v0.10 or older and isn't read: names that only it has are NOT replaced\n"
 	}
 	if out == "" {
-		out = filepath.Join(py.ExpandUser("~"), "rimokon-log-"+time.Now().Format("20060102-150405")+".txt")
+		out = filepath.Join(textfmt.ExpandUser("~"), "rimokon-log-"+time.Now().Format("20060102-150405")+".txt")
 	} else {
-		out = py.PathStr(py.ExpandUser(out))
+		out = textfmt.PathStr(textfmt.ExpandUser(out))
 	}
 	st, err := os.Stat(out)
 	if err == nil && st.IsDir() {
@@ -338,7 +345,7 @@ func Bundle(out string, keepIPs bool) (string, error) {
 		why := err.Error()
 		var errno syscall.Errno
 		if errors.As(err, &errno) {
-			why = py.Strerror(errno)
+			why = textfmt.Strerror(errno)
 		}
 		return "", BundleError(fmt.Sprintf("can't write the bundle to %s: %s", out, why))
 	}

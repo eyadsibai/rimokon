@@ -146,7 +146,7 @@ func TestHyprlandDiscoveryHonorsDeadlineAndRetries(t *testing.T) {
 	// Nix's TMPDIR (and the package's scratch home below it) can be too
 	// long for Unix socket addresses. Only the fake runtime sockets need
 	// a short path, in a new private directory owned by this test.
-	dir, err := os.MkdirTemp("/tmp", "beam-hypr-")
+	dir, err := os.MkdirTemp("/tmp", "rimokon-hypr-")
 	if err != nil {
 		t.Fatal(err)
 	}

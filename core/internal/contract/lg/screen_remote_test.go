@@ -18,9 +18,9 @@ const screenRemotePrompt = "\r\x1b[K🎮 remote keys"
 func TestScreenRemoteRequiresTerminal(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		remote := screenCommand(prefix, "remote")
-		h.input("").Beam(remote...).Want(1, "", "beam: remote needs a terminal\n")
+		h.input("").Rimokon(remote...).Want(1, "", "rimokon: remote needs a terminal\n")
 		h.sim.Set(to{"power": "off"})
-		h.Beam(remote...).WantMatch(1, "", unreachable(h.host))
+		h.Rimokon(remote...).WantMatch(1, "", unreachable)
 	})
 }
 
@@ -99,7 +99,7 @@ func TestScreenRemoteMatchesTVCommand(t *testing.T) {
 	h.sim.Set(to{"clear": true, "app": liveTV, "volume": 12, "keyboard": false})
 	tvOut := screenRemoteSession(h, []string{"tv"}, true)
 	if out != tvOut {
-		t.Errorf("remote screens differ:\nbeam: %q\nbeam tv: %q", out, tvOut)
+		t.Errorf("remote screens differ:\nrimokon: %q\nrimokon tv: %q", out, tvOut)
 	}
 }
 
@@ -181,7 +181,7 @@ func TestScreenRemoteInterrupt(t *testing.T) {
 	})
 	t.Run("key", func(t *testing.T) {
 		h := newTV(t)
-		term := h.ScriptInTerminal("beam remote; echo \"went on: $?\"")
+		term := h.ScriptInTerminal("rimokon remote; echo \"went on: $?\"")
 		term.WaitFor(screenRemotePrompt)
 		term.Type("\x03")
 		term.WantEnd(0)

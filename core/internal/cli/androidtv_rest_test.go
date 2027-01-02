@@ -23,7 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 )
 
-// adbDriver is a driver that does everything itself, with no session of beam's, as Android
+// adbDriver is a driver that does everything itself, with no session of rimokon's, as Android
 // TV's does: it notes what it's asked.
 type adbDriver struct {
 	did    *[]string
@@ -110,7 +110,7 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 		"close alone":      {run: func(c *command) int { return c.closeApp(ctx, nil) }, code: 2, err: "rimokon: usage: rimokon tv close <name|package>\n"},
 		"close fails":      {run: func(c *command) int { return c.closeApp(ctx, []string{"x"}) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: "close x"},
 		"apps":             {run: func(c *command) int { return c.appsAll(ctx, false) }, d: adbDriver{apps: apps}, out: "Ay                       com.a\nzed                      com.z\néa                       com.é\n", did: "list false"},
-		"apps known":       {run: func(c *command) int { return c.tvApps(ctx, nil) }, d: adbDriver{apps: apps[:2], note: "(known)"}, out: "zed            com.z\nAy             com.a\n", err: "(known)\n", did: "list false"},
+		"apps known":       {run: func(c *command) int { return c.tvApps(ctx, nil) }, d: adbDriver{apps: apps[:2], note: "known"}, out: "zed            com.z\nAy             com.a\n", err: "rimokon: known\n", did: "list false"},
 		"apps fail":        {run: func(c *command) int { return c.tvApps(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: "list false"},
 		"tv apps --json":   {run: func(c *command) int { return c.tvApps(ctx, []string{"--json"}) }, d: adbDriver{apps: apps[2:]}, out: `[{"id": "com.é", "name": "éa"}]` + "\n", did: "list true"},
 		"apps --all json":  {run: func(c *command) int { return c.appsAll(ctx, true) }, d: adbDriver{apps: apps[:1]}, out: "[\n  {\n    \"id\": \"com.z\",\n    \"title\": \"zed\"\n  }\n]\n", did: "list true"},
@@ -122,7 +122,7 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 		"type fails":       {run: func(c *command) int { return c.typeText(ctx, []string{"x"}) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: `type "x" false false`},
 		"shot":             {run: func(c *command) int { return c.shot(ctx, []string{dir + "/a.jpg"}) }, d: adbDriver{shot: []byte("png")}, out: dir + "/a.jpg\n", did: "shot"},
 		"shot -":           {run: func(c *command) int { return c.shot(ctx, []string{"-"}) }, d: adbDriver{shot: []byte("png")}, out: "png", did: "shot"},
-		"shot black":       {run: func(c *command) int { return c.shot(ctx, []string{"-"}) }, d: adbDriver{shot: black}, out: string(black), err: "note: " + image.BlackNote + "\n", did: "shot"},
+		"shot black":       {run: func(c *command) int { return c.shot(ctx, []string{"-"}) }, d: adbDriver{shot: black}, out: string(black), err: "rimokon: " + image.BlackNote + "\n", did: "shot"},
 		"shot nowhere":     {run: func(c *command) int { return c.shot(ctx, []string{dir + "/no/a.png"}) }, d: adbDriver{shot: []byte("x")}, code: 1, err: "rimokon: can't save the screenshot to " + dir + "/no/a.png: No such file or directory\n", did: "shot"},
 		"shot fails":       {run: func(c *command) int { return c.shot(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: "shot"},
 		"playing":          {run: func(c *command) int { return c.playing(ctx, nil) }, d: adbDriver{play: film}, out: "app:      Film (a.film)\ntitle:    Amélie\nchannel:  One\nstate:    playing\nposition: 1:02:05\n"},
@@ -149,7 +149,7 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 			var out, errOut bytes.Buffer
 			d := c.d
 			d.did = &did
-			code := c.run(&command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "androidtv", drv: &d})
+			code := c.run(&command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "androidtv", drv: &d})
 			if code != c.code || out.String() != c.out || errOut.String() != c.err || strings.Join(did, ",") != c.did {
 				t.Errorf("exit %d, %q, stderr %q, did %v", code, out.String(), errOut.String(), did)
 			}
@@ -163,7 +163,7 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", dir+"/config")
 	t.Setenv("XDG_PICTURES_DIR", "")
 	var out bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
 	if code := c.shot(ctx, nil); code != 0 || !strings.HasPrefix(out.String(), dir) || filepath.Ext(strings.TrimSpace(out.String())) != ".png" {
 		t.Errorf("%d %q", code, out.String())
 	}
@@ -174,7 +174,7 @@ func TestPeekOnADriver(t *testing.T) {
 	run := func(d *adbDriver) (int, string) {
 		var errOut bytes.Buffer
 		d.did = new([]string)
-		code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(context.Background(), nil)
+		code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(context.Background(), nil)
 		return code, errOut.String()
 	}
 	d := &adbDriver{}
@@ -186,9 +186,9 @@ func TestPeekOnADriver(t *testing.T) {
 	if code, said := run(d); code != 1 || said != "rimokon: no adb\n" || !reflect.DeepEqual(*d.did, []string{"check"}) {
 		t.Errorf("no adb: %d %q %v", code, said, *d.did)
 	}
-	// A signal while adb is asked (which then fails, killed) ends beam: nothing is said
+	// A signal while adb is asked (which then fails, killed) ends rimokon: nothing is said
 	takeSignals(t)
-	c := &command{beam: &beam{stdout: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string),
+	c := &command{rimokon: &rimokon{stdout: io.Discard}, kind: "androidtv", drv: &adbDriver{did: new([]string),
 		err: device.Errorf(device.ErrCantDo, "adb was killed"), check: func(ctx context.Context) {
 			syscall.Kill(os.Getpid(), syscall.SIGHUP)
 			select {
@@ -274,7 +274,7 @@ func TestADriverSaysWhatTheTVReports(t *testing.T) {
 	} {
 		var errOut bytes.Buffer
 		d := &promptedDriver{adbDriver: adbDriver{did: new([]string)}, to: io.Discard}
-		c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}
 		if code := run(c); code != 0 || errOut.String() != "said\n" {
 			t.Errorf("%s: %d %q", name, code, errOut.String())
 		}
@@ -288,7 +288,7 @@ func (noStdout) Write([]byte) (int, error) { return 0, errors.New("gone") }
 
 func TestAShotThatCantBeWritten(t *testing.T) {
 	var errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: noStdout{}, stderr: &errOut}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
+	c := &command{rimokon: &rimokon{stdout: noStdout{}, stderr: &errOut}, kind: "androidtv", drv: &adbDriver{did: new([]string), shot: []byte("x")}}
 	if code := c.shot(context.Background(), []string{"-"}); code != 1 {
 		t.Errorf("to a closed stdout: %d %q", code, errOut.String())
 	}
@@ -315,7 +315,7 @@ func TestTypeFromStdin(t *testing.T) {
 		os.Stdin = r
 		d := &adbDriver{did: new([]string)}
 		var errOut bytes.Buffer
-		code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).typeText(context.Background(), []string{"--stdin", "--enter"})
+		code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).typeText(context.Background(), []string{"--stdin", "--enter"})
 		os.Stdin = old
 		r.Close()
 		if got := strings.Join(*d.did, ","); got != want || (code != 0) != (want == "") || (errOut.Len() != 0) != (want == "") {
@@ -400,7 +400,7 @@ func TestPeekFrames(t *testing.T) {
 					mpv.wantFrame(t, n, data)
 					verified = n
 				}}
-			code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"0"})
+			code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"0"})
 			if verified != len(d.sent) {
 				t.Errorf("verified %d of %d successful frames", verified, len(d.sent))
 			}
@@ -416,13 +416,13 @@ func TestPeekFrames(t *testing.T) {
 	defer cancel()
 	var errOut bytes.Buffer
 	d := &adbDriver{did: new([]string)}
-	code := (&command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"soon"})
+	code := (&command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", drv: d}).peek(ctx, []string{"soon"})
 	if code == 0 || !strings.Contains(errOut.String(), "usage: ") || len(*d.did) != 0 {
 		t.Errorf("not a number: %d %q %v", code, errOut.String(), *d.did)
 	}
 }
 
-// What a driver doesn't do is said, whichever way it's asked, never handed back: beam on too,
+// What a driver doesn't do is said, whichever way it's asked, never handed back: rimokon on too,
 // for a driver that can't wake its TV and whose kind has no words for one that's off.
 func TestWhatOtherDriversCantDo(t *testing.T) {
 	for name, run := range map[string]func(*command) int{
@@ -430,7 +430,7 @@ func TestWhatOtherDriversCantDo(t *testing.T) {
 		"seek":    func(c *command) int { return c.seek(context.Background(), []string{"5"}) },
 	} {
 		var errOut bytes.Buffer
-		c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "roku", drv: fakeDriver{}}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "roku", drv: fakeDriver{}}
 		if code := run(c); code == 0 || code == 127 || !strings.Contains(errOut.String(), "can't") {
 			t.Errorf("%s: %d %q", name, code, errOut.String())
 		}

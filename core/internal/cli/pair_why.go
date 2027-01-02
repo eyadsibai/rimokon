@@ -30,7 +30,7 @@ func (c *command) cantPairWith(ctx context.Context, address string, err error) i
 
 // advise adds what to do about err, from pairing or connecting with the TV of this kind ("": it
 // isn't known) at address. It goes past the log, whose line is the last one that was said: err.
-func (b *beam) advise(ctx context.Context, kind, address string, err error) {
+func (b *rimokon) advise(ctx context.Context, kind, address string, err error) {
 	var way func() device.Way
 	if err == nil || errors.Is(err, device.ErrUnreachable) || errors.Is(err, device.ErrNoAnswer) {
 		way = func() device.Way { return doctor.WayTo(ctx, kind, address) }
@@ -38,7 +38,7 @@ func (b *beam) advise(ctx context.Context, kind, address string, err error) {
 	b.sayAdvice(device.PairFailed(kind, err, way))
 }
 
-func (b *beam) sayAdvice(lines []string) {
+func (b *rimokon) sayAdvice(lines []string) {
 	out := b.stderr
 	if last, ok := out.(*rimokonlog.LastLine); ok {
 		out = last.W

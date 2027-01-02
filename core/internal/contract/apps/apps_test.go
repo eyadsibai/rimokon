@@ -1,18 +1,16 @@
 //go:build linux || darwin
 
-// Package apps is beam's contract on what the remotes ask it for besides the status: the
-// favourite apps (beam apps, and which of them the TV can open), the name of the app on
-// screen in beam status --json, the videos to cast (beam videos) and a YouTube search listed
-// here (beam youtube search). Part A5 of Go core phase 8 (#103).
+// Package apps checks the lists remotes use for favourite apps, the app on screen,
+// local videos and search results.
 //
-// Who depends on it: the Omarchy bar, the Mac app, beam web and the MCP server draw their
-// app buttons from `beam apps --json` and name what's on screen from `beam status --json`;
-// the caster lists `beam videos`; the remotes search YouTube with `beam youtube search`.
+// Who depends on it: the Omarchy bar, the Mac app, rimokon web and the MCP server draw their
+// app buttons from `rimokon apps --json` and name what's on screen from `rimokon status --json`;
+// the caster lists `rimokon videos`; the remotes search YouTube with `rimokon youtube search`.
 //
 // The TV fixtures are the Samsung simulator, an LG TV that doesn't answer (with,
 // or without, the cached app list), and the kinds that need no TV to answer.
 //
-// This file is what the tests share, and beam apps; search_test.go is the search,
+// This file is what the tests share, and rimokon apps; search_test.go is the search,
 // status_test.go the app on screen, videos_test.go the videos.
 package apps
 
@@ -38,11 +36,11 @@ const (
 	samsungOff = "127.0.9.42"
 )
 
-// others are TVs of every kind that needs no answer for beam apps.
+// others are TVs of every kind that needs no answer for rimokon apps.
 var others = []string{"[tv.box]\nkind = 'dlna'\nhost = '" + boxHost + "'", "[tv.desk]\nkind = 'cec'\nhost = 'auto'",
 	"[tv.bed]\nkind = 'androidtv'\nhost = '127.0.9.43'", "[tv.kitchen]\nkind = 'chromecast'\nhost = '127.0.9.44'"}
 
-// row is one favourite, as beam apps --json has it.
+// row is one favourite, as rimokon apps --json has it.
 type row struct {
 	Name      string  `json:"name"`
 	Label     string  `json:"label"`
@@ -52,7 +50,7 @@ type row struct {
 	Reason    string  `json:"reason"`
 }
 
-// result is all of beam apps --json.
+// result is all of rimokon apps --json.
 type result struct {
 	TV      string `json:"tv"`
 	Kind    string `json:"kind"`
@@ -60,17 +58,17 @@ type result struct {
 	Apps    []row  `json:"apps"`
 }
 
-// favourites is beam apps --json with these arguments too: it succeeds, says nothing on
+// favourites is rimokon apps --json with these arguments too: it succeeds, says nothing on
 // stderr, and prints one line of JSON.
 func favourites(t *testing.T, h *contract.Home, args ...string) result {
 	t.Helper()
-	r := h.Beam(append(args, "--json")...)
+	r := h.Rimokon(append(args, "--json")...)
 	if r.Code != 0 || r.Err != "" || strings.Count(r.Out, "\n") != 1 || !strings.HasSuffix(r.Out, "\n") {
-		t.Fatalf("beam %s --json: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
+		t.Fatalf("rimokon %s --json: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
 	}
 	var got result
 	if err := json.Unmarshal([]byte(r.Out), &got); err != nil {
-		t.Fatalf("beam %s --json: %v: %q", strings.Join(args, " "), err, r.Out)
+		t.Fatalf("rimokon %s --json: %v: %q", strings.Join(args, " "), err, r.Out)
 	}
 	return got
 }
@@ -101,7 +99,7 @@ func wantList(t *testing.T, what string, got, want []string) {
 // pairs has the TV paired, as a person does: apps --json doesn't.
 func pairs(t *testing.T, h *contract.Home) {
 	t.Helper()
-	if r := h.Beam("pair"); r.Code != 0 {
+	if r := h.Rimokon("pair"); r.Code != 0 {
 		t.Fatalf("pair: exit %d %q", r.Code, r.Err)
 	}
 }
@@ -124,9 +122,7 @@ func asks(t *testing.T, sim *contract.Sim) int {
 	return st.AppListAsks
 }
 
-// saved is the list of a TV's apps as Beam keeps it for ten minutes:
-// ~/.local/state/beam/apps/<tv>.json. A Beam from before the Go one wrote it the same way, so
-// an update keeps it.
+// saved is the TV's app list. The ten-minute cache survives updates.
 type saved struct {
 	Kind string  `json:"kind"`
 	Host string  `json:"host"`
@@ -138,10 +134,10 @@ type saved struct {
 }
 
 func cacheFile(h *contract.Home, tv string) string {
-	return h.Path("state", "beam", "apps", tv+".json")
+	return h.Path("state", "rimokon", "apps", tv+".json")
 }
 
-// save writes the list of a TV's apps as Beam saved it, ago seconds ago.
+// save writes the list of a TV's apps as Rimokon saved it, ago seconds ago.
 func save(t *testing.T, h *contract.Home, tv, kind, host string, ago float64, apps ...[2]string) {
 	t.Helper()
 	list := []map[string]string{}
@@ -156,7 +152,7 @@ func save(t *testing.T, h *contract.Home, tv, kind, host string, ago float64, ap
 	if err := os.MkdirAll(filepath.Dir(cacheFile(h, tv)), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.File(filepath.Join("state", "beam", "apps", tv+".json"), string(b), 0o600)
+	h.File(filepath.Join("state", "rimokon", "apps", tv+".json"), string(b), 0o600)
 }
 
 func readSaved(t *testing.T, h *contract.Home, tv string) (saved, bool) {
@@ -175,15 +171,15 @@ func readSaved(t *testing.T, h *contract.Home, tv string) (saved, bool) {
 	return s, true
 }
 
-// lgApps are what an LG TV lists (lgtv_sim.py's, and a real one's ids).
+// lgApps gives the simulator the app IDs used by real LG TVs.
 var lgApps = [][2]string{{"netflix", "Netflix"}, {"youtube.leanback.v4", "YouTube"},
 	{"net.mbc.shahid-lgapp", "Shahid"}, {"spotify-beehive", "Spotify - Music and Podcasts"},
 	{"com.webos.app.livetv", "Live TV"}}
 
 // ---------- with no TV that answers ----------
 
-// The whole of what it prints, to the byte: the JSON on one line, as Python's json.dumps
-// wrote it (", " and ": ", the icons as they are), and the table.
+// Compare both formats byte for byte. The JSON fits on one line with spaces after
+// commas and colons. The icons stay as they are.
 func TestApps_NoTVSetUp(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
@@ -191,10 +187,10 @@ func TestApps_NoTVSetUp(t *testing.T) {
 		return `{"name": "` + name + `", "label": "` + name + `", "id": "", "available": false, "icon": "` + icon +
 			`", "reason": "no TV set up (rimokon setup)"}`
 	}
-	h.Beam("apps", "--json").Want(0, `{"tv": "", "kind": "", "checked": true, "apps": [`+
+	h.Rimokon("apps", "--json").Want(0, `{"tv": "", "kind": "", "checked": true, "apps": [`+
 		row("Netflix", "\U000f0746")+", "+row("YouTube", "\U000f05c3")+", "+row("Prime Video", "\uf270")+", "+
 		row("Plex", "\U000f06ba")+"]}\n", "")
-	h.Beam("apps").Want(0, "favourites (apps) on no TV\n"+
+	h.Rimokon("apps").Want(0, "favourites (apps) on no TV\n"+
 		"  --  Netflix          no TV set up (rimokon setup)\n"+
 		"  --  YouTube          no TV set up (rimokon setup)\n"+
 		"  --  Prime Video      no TV set up (rimokon setup)\n"+
@@ -212,17 +208,17 @@ func TestApps_KindsThatCantOpenApps(t *testing.T) {
 		}
 		wantList(t, tv, idOrReason(got.Apps), []string{reason, reason})
 	}
-	// An app Beam doesn't know is called what it was given, with no icon
+	// An app Rimokon doesn't know is called what it was given, with no icon
 	got := favourites(t, h, "-t", "box", "apps").Apps[1]
 	if got != (row{Name: "nosuchapp", Label: "nosuchapp", Reason: "this TV is for casting only"}) {
 		t.Errorf("an unknown app: %+v", got)
 	}
-	h.Beam("-t", "desk", "apps").Want(0, "favourites (apps) on desk (cec)\n"+
+	h.Rimokon("-t", "desk", "apps").Want(0, "favourites (apps) on desk (cec)\n"+
 		"  --  Netflix          HDMI-CEC can't open apps\n"+
 		"  --  nosuchapp        HDMI-CEC can't open apps\n", "")
 }
 
-// An Android TV is never asked: an app Beam knows has its package, and a package written
+// An Android TV is never asked: an app Rimokon knows has its package, and a package written
 // out is taken as it is.
 func TestApps_AndroidTV(t *testing.T) {
 	t.Parallel()
@@ -239,14 +235,14 @@ func TestApps_AndroidTV(t *testing.T) {
 	if got.Apps[3].Label != "Prime Video" || got.Apps[1].Label != "com.example.player" {
 		t.Errorf("labels: %q, %q", got.Apps[3].Label, got.Apps[1].Label)
 	}
-	h.Beam("apps").Want(0, "favourites (apps) on bed (androidtv)\n"+
+	h.Rimokon("apps").Want(0, "favourites (apps) on bed (androidtv)\n"+
 		"  ok  Netflix          com.netflix.ninja\n"+
 		"  ok  com.example.player com.example.player\n"+
 		"  --  nosuchapp        "+notKnown+"\n"+
 		"  ok  Prime Video      com.amazon.amazonvideo.livingroom\n"+
 		"  --  Peacock          "+notKnown+"\n", "")
 	if _, err := os.Stat(h.Path("adb-runs")); err == nil {
-		t.Error("beam apps ran adb")
+		t.Error("rimokon apps ran adb")
 	}
 }
 
@@ -262,7 +258,7 @@ func TestApps_TheSameAppTwice(t *testing.T) {
 // The TOML array keeps the order, with each app once regardless of case. A missing array
 // selects the defaults; an explicitly empty array selects none. The saved array takes priority
 // over the process environment.
-func TestApps_BEAM_APPS(t *testing.T) {
+func TestApps_RIMOKON_APPS(t *testing.T) {
 	t.Parallel()
 	names := func(h *contract.Home) []string {
 		var out []string
@@ -274,15 +270,15 @@ func TestApps_BEAM_APPS(t *testing.T) {
 	defaults := []string{"Netflix", "YouTube", "Prime Video", "Plex"}
 	h := contract.New(t)
 	wantList(t, "unset", names(h), defaults)
-	wantList(t, "empty environment", names(h.With("BEAM_APPS=")), defaults)
-	wantList(t, "only commas in environment", names(h.With("BEAM_APPS=, ,")), defaults)
+	wantList(t, "empty environment", names(h.With("RIMOKON_APPS=")), defaults)
+	wantList(t, "only commas in environment", names(h.With("RIMOKON_APPS=, ,")), defaults)
 	h.ConfigTOML("apps = []\n")
 	wantList(t, "explicit empty", names(h), nil)
 	h.ConfigTOML("apps = ['  netflix ', 'NETFLIX', '', '  Prime    Video  ', 'YouTube', 'Netflix']\n")
 	wantList(t, "tidied", names(h), []string{"netflix", "Prime Video", "YouTube"})
-	wantList(t, "the config over the environment", names(h.With("BEAM_APPS=Plex")), []string{"netflix", "Prime Video", "YouTube"})
+	wantList(t, "the config over the environment", names(h.With("RIMOKON_APPS=Plex")), []string{"netflix", "Prime Video", "YouTube"})
 	h.ConfigTOML("[tv.box]\nkind = 'dlna'\nhost = '" + (boxHost) + "'\n")
-	wantList(t, "the environment's", names(h.With("BEAM_APPS=Plex, Kodi")), []string{"Plex", "Kodi"})
+	wantList(t, "the environment's", names(h.With("RIMOKON_APPS=Plex, Kodi")), []string{"Plex", "Kodi"})
 }
 
 // The TV it's for: -t, a TV's name before the command, the current one; one that isn't
@@ -297,12 +293,12 @@ func TestApps_WhichTV(t *testing.T) {
 	}{{[]string{"apps"}, "desk"}, {[]string{"-t", "box", "apps"}, "box"}, {[]string{"box", "apps"}, "box"},
 		{[]string{"--tv=bed", "apps"}, "bed"}} {
 		if got := favourites(t, h, c.args...); got.TV != c.tv {
-			t.Errorf("beam %s: tv %q, want %q", strings.Join(c.args, " "), got.TV, c.tv)
+			t.Errorf("rimokon %s: tv %q, want %q", strings.Join(c.args, " "), got.TV, c.tv)
 		}
 	}
-	h.Beam("-t", "nosuch", "apps", "--json").Want(2, "", "beam: no TV called 'nosuch' (known: box, desk, bed, kitchen)\n")
+	h.Rimokon("-t", "nosuch", "apps", "--json").Want(2, "", "rimokon: no TV called 'nosuch' (known: box, desk, bed, kitchen)\n")
 	h.ConfigTOML(strings.Join(append([]string{"default = 'gone'"}, others...), "\n") + "\n")
-	h.Beam("apps").Want(2, "", "beam: no TV called 'gone' (known: box, desk, bed, kitchen)\n")
+	h.Rimokon("apps").Want(2, "", "rimokon: no TV called 'gone' (known: box, desk, bed, kitchen)\n")
 }
 
 const appsHelp = `rimokon apps [--json] [--refresh]
@@ -319,30 +315,30 @@ func TestApps_HelpAndWhatsRefused(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	for _, help := range []string{"--help", "-h", "help"} {
-		h.Beam("apps", help).Want(0, appsHelp, "")
+		h.Rimokon("apps", help).Want(0, appsHelp, "")
 	}
-	h.Beam("apps", "--refresh", "--help").Want(0, appsHelp, "")
-	// What it says differs (the Python named itself): a usage, exit 2
+	h.Rimokon("apps", "--refresh", "--help").Want(0, appsHelp, "")
+	// Invalid arguments must report a problem on stderr and exit 2.
 	for _, args := range [][]string{{"--yaml"}, {"--json", "x"}} {
-		r := h.Beam(append([]string{"apps"}, args...)...)
+		r := h.Rimokon(append([]string{"apps"}, args...)...)
 		if r.Code != 2 || r.Out != "" || r.Err == "" {
-			t.Errorf("beam apps %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
+			t.Errorf("rimokon apps %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
 		}
 	}
 	// Any order, any number of times
 	for _, args := range [][]string{{"--refresh", "--json"}, {"--json", "--json"}} {
-		r := h.Beam(append([]string{"apps"}, args...)...)
+		r := h.Rimokon(append([]string{"apps"}, args...)...)
 		if r.Code != 0 || !strings.HasPrefix(r.Out, `{"tv": "", "kind": "", "checked": true, "apps": [`) {
-			t.Errorf("beam apps %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
+			t.Errorf("rimokon apps %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
 		}
 	}
 }
 
-// ---------- an LG TV: what it lists, or Beam's names for its apps ----------
+// ---------- an LG TV: what it lists, or Rimokon's names for its apps ----------
 
 // The list an LG TV gave within ten minutes is used, and the TV isn't asked (here it's off):
-// Beam's IDs for an app first, then the same title or ID, then a title or ID with the name in
-// it, but never another app Beam knows (YouTube Music for YouTube).
+// Rimokon's IDs for an app first, then the same title or ID, then a title or ID with the name in
+// it, but never another app Rimokon knows (YouTube Music for YouTube).
 func TestApps_LGFromItsList(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
@@ -362,7 +358,7 @@ func TestApps_LGFromItsList(t *testing.T) {
 	for _, r := range got.Apps {
 		labels = append(labels, r.Label)
 	}
-	// An app Beam doesn't know takes the TV's title for it
+	// An app Rimokon doesn't know takes the TV's title for it
 	wantList(t, "labels", labels, []string{"Netflix", "Shahid", "Prime Video", "Spotify", "Live TV", "YouTube",
 		"YouTube Music", "شاهد", "!!", "Foo"})
 	// YouTube Music isn't YouTube
@@ -372,8 +368,8 @@ func TestApps_LGFromItsList(t *testing.T) {
 }
 
 // A list older than ten minutes, or saved for another kind of TV or another address under the
-// same name, or not one of Beam's, isn't used: the TV is asked, and here it doesn't answer, so
-// it's Beam's own names for the apps, unchecked. An old list of this TV's is better than that.
+// same name, or not one of Rimokon's, isn't used: the TV is asked, and here it doesn't answer, so
+// it's Rimokon's own names for the apps, unchecked. An old list of this TV's is better than that.
 func TestApps_LGThatDoesntAnswer(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
@@ -386,9 +382,9 @@ func TestApps_LGThatDoesntAnswer(t *testing.T) {
 	}{
 		{"another address", func() { save(t, h, "living", "lg", "127.0.9.50", 30, lgApps...) }},
 		{"another kind", func() { save(t, h, "living", "samsung", lgOff, 30, lgApps...) }},
-		{"not JSON", func() { h.File("state/beam/apps/living.json", "not json", 0o600) }},
+		{"not JSON", func() { h.File("state/rimokon/apps/living.json", "not json", 0o600) }},
 		{"no time", func() {
-			h.File("state/beam/apps/living.json", `{"kind": "lg", "host": "`+lgOff+`", "apps": [{"id": "netflix"}]}`, 0o600)
+			h.File("state/rimokon/apps/living.json", `{"kind": "lg", "host": "`+lgOff+`", "apps": [{"id": "netflix"}]}`, 0o600)
 		}},
 	} {
 		c.save()
@@ -405,7 +401,7 @@ func TestApps_LGThatDoesntAnswer(t *testing.T) {
 	}
 	wantList(t, "an old list", idOrReason(got.Apps), []string{"netflix", "not installed on the TV", "not installed on the TV",
 		"not installed on the TV"})
-	h.Beam("apps", "--refresh").Want(0, "favourites (apps) on living (lg), not checked with the TV\n"+
+	h.Rimokon("apps", "--refresh").Want(0, "favourites (apps) on living (lg), not checked with the TV\n"+
 		"  ok  Netflix          netflix\n"+
 		"  --  Prime Video      not installed on the TV\n"+
 		"  --  Max              not installed on the TV\n"+
@@ -415,7 +411,7 @@ func TestApps_LGThatDoesntAnswer(t *testing.T) {
 	}
 }
 
-// ---------- a Samsung TV: its list, or the IDs Beam knows ----------
+// ---------- a Samsung TV: its list, or the IDs Rimokon knows ----------
 
 func TestApps_SamsungFromItsList(t *testing.T) {
 	t.Parallel()
@@ -450,7 +446,7 @@ func TestApps_SamsungFromItsList(t *testing.T) {
 	if fi, err := os.Stat(cacheFile(h, "sam")); err == nil && fi.Mode().Perm()&0o022 != 0 {
 		t.Errorf("saved with mode %v", fi.Mode())
 	}
-	h.Beam("apps").Want(0, "favourites (apps) on sam (samsung)\n"+
+	h.Rimokon("apps").Want(0, "favourites (apps) on sam (samsung)\n"+
 		"  ok  Netflix          3201907018807\n"+
 		"  ok  Prime Video      3201910019365\n"+
 		"  ok  Plex             3201512006963\n"+
@@ -474,7 +470,7 @@ func TestApps_SamsungFromItsList(t *testing.T) {
 	}
 }
 
-// A Samsung TV that won't list its apps (many from 2020 on): the IDs Beam knows stand in,
+// A Samsung TV that won't list its apps (many from 2020 on): the IDs Rimokon knows stand in,
 // unchecked, and nothing is saved, so it's asked again next time.
 func TestApps_SamsungThatWontListThem(t *testing.T) {
 	t.Parallel()
@@ -488,7 +484,7 @@ func TestApps_SamsungThatWontListThem(t *testing.T) {
 		t.Error("checked")
 	}
 	unknown := "the TV didn't list its apps, and Rimokon doesn't know this one's ID"
-	// An app Beam knows is offered by its name, and beam app tries each of its IDs; another of
+	// An app Rimokon knows is offered by its name, and rimokon app tries each of its IDs; another of
 	// its IDs, by itself, is the same app: one button an app
 	wantList(t, "rows", idOrReason(got.Apps), []string{"Netflix", "3201910019365", "32019999999", "org.example.app",
 		unknown, unknown, "the same app as Netflix"})
@@ -501,15 +497,15 @@ func TestApps_SamsungThatWontListThem(t *testing.T) {
 	}
 }
 
-// SAMSUNGTV_HOST: the TV there is asked, and its list is saved under its address, so it's
+// RIMOKON_SAMSUNG_HOST: the TV there is asked, and its list is saved under its address, so it's
 // never given to the TV set up, nor that one's to it.
 func TestApps_AnotherAddressForTheSameTV(t *testing.T) {
 	t.Parallel()
 	sim := samsungTV(t)
 	h := contract.New(t)
 	h.ConfigTOML("default = 'sam'\napps = ['Netflix', 'Plex']\n[tv.sam]\nkind = 'samsung'\nhost = '" + (samsungOff) + "'\n")
-	pairs(t, h.With("SAMSUNGTV_HOST="+sim.Host()))
-	got := favourites(t, h.With("SAMSUNGTV_HOST="+sim.Host()), "apps")
+	pairs(t, h.With("RIMOKON_SAMSUNG_HOST="+sim.Host()))
+	got := favourites(t, h.With("RIMOKON_SAMSUNG_HOST="+sim.Host()), "apps")
 	if !got.Checked {
 		t.Error("the TV there wasn't asked")
 	}
@@ -519,7 +515,7 @@ func TestApps_AnotherAddressForTheSameTV(t *testing.T) {
 	}
 	got = favourites(t, h, "apps")
 	if got.Checked {
-		t.Error("the TV set up was given the list of the one at SAMSUNGTV_HOST")
+		t.Error("the TV set up was given the list of the one at RIMOKON_SAMSUNG_HOST")
 	}
 	wantList(t, "set up", idOrReason(got.Apps), []string{"Netflix", "Plex"})
 }

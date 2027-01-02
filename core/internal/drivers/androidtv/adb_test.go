@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 )
@@ -33,6 +34,9 @@ type adbSays struct {
 	// when there are some
 	Jumps, After bool
 }
+
+// pngMagic is how a screenshot begins.
+var pngMagic = []byte("\x89PNG\r\n\x1a\n")
 
 var sleepPath string // sleep's, found before the tests' PATH has nothing (TestMain)
 
@@ -149,7 +153,7 @@ func (a *anAdb) calls() []string {
 	for _, line := range strings.Split(strings.TrimSpace(string(raw)), "\n") {
 		if call, env, ok := strings.Cut(line, "\t"); ok {
 			if env != "ADB_MDNS=0" {
-				a.t.Errorf("adb %s: %s under BEAM_NO_DISCOVERY", call, env)
+				a.t.Errorf("adb %s: %s under RIMOKON_NO_DISCOVERY", call, env)
 			}
 			out = append(out, call)
 		}
@@ -209,7 +213,7 @@ func TestParsingWhatAdbPrints(t *testing.T) {
 	}
 	for text, want := range map[string]bool{"connected to a:1\n": true, "x\nalready connected to a:1": true,
 		"failed to connect to a:1": false, "connected to a:1, but it failed": false, "": false} {
-		if ok, msg := parseConnect(text); ok != want || msg != lastLine(text) {
+		if ok, msg := parseConnect(text); ok != want || msg != androidshell.LastLine(text) {
 			t.Errorf("connect %q: %v %q", text, ok, msg)
 		}
 	}
@@ -226,19 +230,6 @@ func TestParsingWhatAdbPrints(t *testing.T) {
 	}
 	if p := parseMDNS("a\t_adb-tls-connect._tcp\t127.0.0.9:99999\n", "127.0.0.9"); p != 0 {
 		t.Errorf("a port that isn't one: %d", p)
-	}
-	if got := parseComponents("2 activities found:\n  com.a.b/.Main\ncom.a.b/.Other\norg.c.d/x.Y  \nnodots/.A\nbad;x.y/.A\n"); !reflect.DeepEqual(got,
-		[]string{"com.a.b", "org.c.d"}) {
-		t.Errorf("components: %v", got)
-	}
-	if got := parsePackages("package:com.a.b\n package:org.c.d \nWARNING: x.y\npackage:com.a.b\n"); !reflect.DeepEqual(got, []string{"com.a.b", "org.c.d"}) {
-		t.Errorf("packages: %v", got)
-	}
-	for pkg, want := range map[string]string{"com.hbo.hbonow": "Hbonow", "com.disney.tv": "Disney", "a.tv": "Tv", "com.x.my_great-app": "My great app",
-		"com.known.one": "Known One", "com.x._": " ", "com.x.": ""} {
-		if got := labelFor(pkg, map[string]string{"com.known.one": "Known One"}); got != want {
-			t.Errorf("%s: %q", pkg, got)
-		}
 	}
 	for text, want := range map[string]error{"error: device unauthorized.": device.ErrNotPaired, "adb: error: device offline": device.ErrRefused,
 		"error: device 'x' not found": device.ErrUnreachable, "error: closed": device.ErrUnreachable, "error: what": device.ErrNoAnswer, "": device.ErrNoAnswer} {
@@ -271,12 +262,6 @@ func TestChecks(t *testing.T) {
 			t.Errorf("port %q: %d %v", p, got, err)
 		}
 	}
-	if got := shellLine([]string{"am", "a b", "$(x)", "it's"}); got != `am 'a b' '$(x)' 'it'"'"'s'` {
-		t.Errorf("quoted: %s", got)
-	}
-	if typeable("") || typeable("é") || typeable("a\nb") || !typeable("a ~!") {
-		t.Error("typeable")
-	}
 }
 
 func TestConnect(t *testing.T) {
@@ -305,13 +290,13 @@ func TestConnect(t *testing.T) {
 		kind error
 		msg  string
 	}{
-		"refused":       {map[string][]adbSays{c: {{Out: "failed to connect to x"}}}, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: failed to connect to x. Is network debugging on? (rimokon tv adb setup)"},
-		"no word":       {nil, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: no answer. Is network debugging on? (rimokon tv adb setup)"},
-		"escapes":       {map[string][]adbSays{c: {{Out: "failed: \x1b[2J\x1b]0;x\x07no"}}}, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: failed: [2J]0;xno. Is network debugging on? (rimokon tv adb setup)"},
-		"on stderr":     {map[string][]adbSays{c: {{Err: "no route"}}}, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: no route. Is network debugging on? (rimokon tv adb setup)"},
-		"needs pairing": {map[string][]adbSays{c: {{Out: "failed to authenticate to x"}}}, device.ErrNotPaired, "the TV at 127.0.0.9:5555 needs pairing first (Android 11+ wireless debugging): rimokon tv adb setup"},
-		"not listed":    {map[string][]adbSays{c: yes}, device.ErrUnreachable, "adb connected to 127.0.0.9:5555 but the TV isn't listed; try: rimokon tv adb connect"},
-		"stays offline": {map[string][]adbSays{"devices": {listed("offline")}}, device.ErrRefused, "the TV at 127.0.0.9:5555 is offline to adb; turn network debugging off and on again on the TV, then: rimokon tv adb connect"},
+		"refused":       {map[string][]adbSays{c: {{Out: "failed to connect to x"}}}, device.ErrUnreachable, "couldn't connect to adb: failed to connect to x. Is network debugging on? (rimokon tv adb setup)"},
+		"no word":       {nil, device.ErrUnreachable, "couldn't connect to adb: no answer. Is network debugging on? (rimokon tv adb setup)"},
+		"escapes":       {map[string][]adbSays{c: {{Out: "failed: \x1b[2J\x1b]0;x\x07no"}}}, device.ErrUnreachable, "couldn't connect to adb: failed: [2J]0;xno. Is network debugging on? (rimokon tv adb setup)"},
+		"on stderr":     {map[string][]adbSays{c: {{Err: "no route"}}}, device.ErrUnreachable, "couldn't connect to adb: no route. Is network debugging on? (rimokon tv adb setup)"},
+		"needs pairing": {map[string][]adbSays{c: {{Out: "failed to authenticate to x"}}}, device.ErrNotPaired, "the TV needs pairing first (Android 11+ wireless debugging): rimokon tv adb setup"},
+		"not listed":    {map[string][]adbSays{c: yes}, device.ErrUnreachable, "adb connected to the TV but doesn't list it; try: rimokon tv adb connect"},
+		"stays offline": {map[string][]adbSays{"devices": {listed("offline")}}, device.ErrRefused, "the TV is offline to adb; turn network debugging off and on again on the TV, then: rimokon tv adb connect"},
 		"unauthorized":  {map[string][]adbSays{"devices": {listed("unauthorized")}}, device.ErrNotPaired, "the TV hasn't allowed this computer yet: accept \"Allow USB debugging?\" on the TV (tick \"Always allow\"), then try again. If no prompt shows: rimokon tv adb setup"},
 	} {
 		t.Run(name, func(t *testing.T) { says(t, connect(x.says), x.kind, x.msg) })
@@ -370,25 +355,25 @@ func TestTheTVsCommands(t *testing.T) {
 	tv := &adbTV{"127.0.0.9", 5555, adbTimeout, ""}
 	// adb's own failure is one; the TV's command's isn't, whatever its exit code
 	a.set(map[string][]adbSays{sh("x"): {{Err: "adb: error: device offline", Code: 1}, {Err: "Error: not a thing", Code: 1}, {Err: "error: warning", Code: 0}}})
-	if _, _, err := tv.shell(bg, "x"); !errors.Is(err, device.ErrRefused) {
+	if _, _, err := tv.Shell(bg, "x"); !errors.Is(err, device.ErrRefused) {
 		t.Errorf("offline: %v", err)
 	}
 	for range 2 {
-		if _, errs, err := tv.shell(bg, "x"); err != nil || errs == "" {
+		if _, errs, err := tv.Shell(bg, "x"); err != nil || errs == "" {
 			t.Errorf("the TV's own: %q %v", errs, err)
 		}
 	}
 	// text: spaces as %s, and a %s of the user's split so it stays one
 	a.set(nil)
-	if err := tv.inputText(bg, "50%s %%ss it's"); err != nil {
+	if err := androidshell.Type(bg, tv, "50%s %%ss it's"); err != nil {
 		t.Error(err)
 	}
 	a.called(typed("50%"), typed("s%s%%"), typed(`'ss%sit'"'"'s'`))
-	says(t, tv.inputText(bg, "é"), device.ErrNoAnswer, asciiOnly)
+	says(t, androidshell.Type(bg, tv, "é"), device.ErrNoAnswer, androidshell.ASCIIOnly)
 	// packages are checked before they're sent
 	a.set(nil)
 	for _, pkg := range []string{"nodots", "a.b;x", "https://x.y"} {
-		says(t, tv.forceStop(bg, pkg), device.ErrNoAnswer, "not a package name: '"+pkg+"'")
+		says(t, androidshell.Stop(bg, tv, pkg), device.ErrNoAnswer, "not a package name: '"+pkg+"'")
 		says(t, tv.launch(bg, pkg), device.ErrNoAnswer, "not a package name: '"+pkg+"'")
 	}
 	says(t, tv.openMoonlight(bg, "x;reboot", "1"), device.ErrNoAnswer, "Moonlight needs the host's ID and the app's number")
@@ -403,11 +388,11 @@ func TestTheTVsCommands(t *testing.T) {
 	// the screen
 	const cap = "-s " + tvSerial + " exec-out screencap -p"
 	a.set(map[string][]adbSays{cap: {{Out: string(pngMagic) + "x"}, {}, {Out: "no\x1b[31m display\n"}}})
-	if got, err := tv.screencap(bg); err != nil || !bytes.Equal(got, append(pngMagic, 'x')) {
+	if got, err := androidshell.Screencap(bg, tv); err != nil || !bytes.Equal(got, append(pngMagic, 'x')) {
 		t.Errorf("screencap: %q %v", got, err)
 	}
-	says(t, second(tv.screencap(bg)), device.ErrNoAnswer, "the TV didn't send a picture")
-	says(t, second(tv.screencap(bg)), device.ErrNoAnswer, "the TV didn't send a picture: no[31m display")
+	says(t, second(androidshell.Screencap(bg, tv)), device.ErrNoAnswer, "the TV didn't send a picture")
+	says(t, second(androidshell.Screencap(bg, tv)), device.ErrNoAnswer, "the TV didn't send a picture: no[31m display")
 }
 
 // More than adb could mean to send is an error: the start of it isn't a screenshot.
@@ -420,12 +405,12 @@ func TestMoreOutputThanAnythingSends(t *testing.T) {
 	const cap = "-s " + tvSerial + " exec-out screencap -p"
 	whole := string(pngMagic) + strings.Repeat("x", adbMaxOutput-len(pngMagic))
 	a.set(map[string][]adbSays{cap: {{Out: whole}, {Out: whole + "x"}}, sh("x"): {{Err: whole + "x", Code: 1}}})
-	if got, err := tv.screencap(bg); err != nil || len(got) != adbMaxOutput {
+	if got, err := androidshell.Screencap(bg, tv); err != nil || len(got) != adbMaxOutput {
 		t.Errorf("as much as it may be: %d bytes, %v", len(got), err)
 	}
 	const msg = "the TV sent more than 2 MB over adb, which isn't what was asked for"
-	says(t, second(tv.screencap(bg)), device.ErrNoAnswer, msg)
-	_, _, err := tv.shell(bg, "x")
+	says(t, second(androidshell.Screencap(bg, tv)), device.ErrNoAnswer, msg)
+	_, _, err := tv.Shell(bg, "x")
 	says(t, err, device.ErrNoAnswer, msg)
 }
 
@@ -472,7 +457,7 @@ func TestAdbDevice(t *testing.T) {
 func TestAPortFoundAgain(t *testing.T) {
 	const line = "default = \"den\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"127.0.0.9\"\ntv.den.adb = true\ntv.den.adbport = %s\n"
 	a := withAdb(t, nil)
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	found := map[string][]adbSays{"connect 127.0.0.9:40000": {{Out: "failed to connect"}},
 		"mdns services":           {{Out: "x\t_adb-tls-connect._tcp\t127.0.0.9:41111\n"}},
 		"connect 127.0.0.9:41111": {{Out: "connected to 127.0.0.9:41111"}},
@@ -565,7 +550,7 @@ func TestAppsOverAdb(t *testing.T) {
 		t.Errorf("%v %q %v", got, note, err)
 	}
 	none := adbDriver(map[string]string{"adb": ""})
-	if got, note, err := none.ListApps(bg, false); err != nil || !strings.HasPrefix(note, "(the apps Rimokon knows by name;") || len(got) < 5 {
+	if got, note, err := none.ListApps(bg, false); err != nil || !strings.HasPrefix(note, "these are the apps that Rimokon knows by name;") || len(got) < 5 {
 		t.Errorf("%v %q %v", got, note, err)
 	}
 	if _, _, err := none.ListApps(bg, true); !errors.Is(err, device.ErrCantDo) {
@@ -585,7 +570,7 @@ func TestAppsOverAdb(t *testing.T) {
 	if err := adbDriver(nil).OpenApp(bg, []string{"tool"}); err != nil {
 		t.Error(err)
 	}
-	a.called("devices", sh(listApps), sh("monkey -p com.x.tool -c "+leanback+" 1"))
+	a.called("devices", sh(listApps), sh("monkey -p com.x.tool -c "+androidshell.Leanback+" 1"))
 	says(t, adbDriver(nil).OpenApp(bg, []string{"zzz"}), device.ErrCantDo, "no app called 'zzz' is installed on the TV (see: rimokon -t den tv apps)")
 	if err := none.OpenApp(bg, []string{"tool"}); err == nil || !strings.HasPrefix(err.Error(), "no app called 'tool' that Rimokon knows") {
 		t.Errorf("without adb: %v", err)
@@ -694,7 +679,7 @@ func TestTyping(t *testing.T) {
 	if err := d.TypeText(bg, "hi", false, true); !errors.Is(err, device.ErrUnreachable) {
 		t.Errorf("--adb: %v", err)
 	}
-	says(t, d.TypeText(bg, "é", false, true), device.ErrCantDo, asciiOnly)
+	says(t, d.TypeText(bg, "é", false, true), device.ErrCantDo, androidshell.ASCIIOnly)
 	if err := adbDriver(nil).TypeText(bg, "hi", false, false); err == nil {
 		t.Error("typed on a TV that isn't there")
 	}
@@ -749,7 +734,7 @@ func TestMoonlight(t *testing.T) {
 	says(t, adbDriver(nil).OwnCommand(bg, "dance", nil, io.Discard), device.ErrUnsupported, "can't dance")
 }
 
-// ---------- beam tv adb ----------
+// ---------- rimokon tv adb ----------
 
 func TestAdbCommand(t *testing.T) {
 	a := withAdb(t, nil)
@@ -885,7 +870,7 @@ func TestAdbWithAReadOnlyConfig(t *testing.T) {
 func TestAdbFailingPartway(t *testing.T) {
 	a := withAdb(t, nil)
 	tv := &adbTV{"127.0.0.9", 5555, adbTimeout, ""}
-	play := sh(nowPlayingScript)
+	play := sh(androidshell.PlayingLine)
 	two := also(map[string][]adbSays{listApps: {{Out: "com.x.tool/.B\ncom.y.other/.B\n"}}, "pm path com.limelight": {{Out: "package:x"}}})
 	two[play] = []adbSays{film(100), film(100), film(110), film(150)}
 	pages := func() *Driver { return adbDriver(nil) }
@@ -895,15 +880,15 @@ func TestAdbFailingPartway(t *testing.T) {
 	}{
 		"connecting": {map[string][]adbSays{"devices": {{}, {}, listed("offline"), listed("device")},
 			"connect " + tvSerial: {{Out: "connected to x"}}}, func() error { return tv.connect(bg) }},
-		"the apps, before Android 9": {map[string][]adbSays{sh("pm list packages -3"): {{Out: "package:a.b\n"}}}, func() error { return second(tv.launchable(bg)) }},
+		"the apps, before Android 9": {map[string][]adbSays{sh("pm list packages -3"): {{Out: "package:a.b\n"}}}, func() error { return second(androidshell.Launchable(bg, tv, androidshell.Leanback)) }},
 		"opening":                    {two, func() error { return pages().OpenApp(bg, []string{"tool"}) }},
 		"closing":                    {two, func() error { return second(pages().CloseApp(bg, []string{"tool"})) }},
 		"listing":                    {two, func() error { _, _, err := pages().ListApps(bg, true); return err }},
-		"typing":                     {two, func() error { return tv.inputText(bg, "a%sb") }},
+		"typing":                     {two, func() error { return androidshell.Type(bg, tv, "a%sb") }},
 		"Moonlight":                  {two, func() error { return pages().OwnCommand(bg, "moonlight", []string{"01234567", "1"}, io.Discard) }},
 		"playing":                    {two, func() error { return second(pages().Playing(bg)) }},
 		"seeking":                    {two, func() error { return second(pages().Seek(bg, 50*time.Second, true)) }},
-		"a media key":                {map[string][]adbSays{"*": {{Out: "No shell command implementation."}}}, func() error { return tv.mediaKey(bg, "rewind") }},
+		"a media key":                {map[string][]adbSays{"*": {{Out: "No shell command implementation."}}}, func() error { return tv.mediaKeys(bg, "rewind", 1) }},
 		"the status":                 {two, func() error { return pages().OwnCommand(bg, "adb", nil, io.Discard) }},
 		"setting up":                 {two, func() error { return pages().OwnCommand(bg, "adb", []string{"connect"}, io.Discard) }},
 		"a picture": {map[string][]adbSays{"devices": connected["devices"], "-s " + tvSerial + " exec-out screencap -p": {{Out: string(pngMagic) + "x"}}},
@@ -956,11 +941,11 @@ func TestMoreOfTheTVsAnswers(t *testing.T) {
 	says(t, tv.openMoonlight(bg, "01234567", "1"), device.ErrNoAnswer, "Moonlight didn't open: Error: no activity[0m")
 	// Android 9 and newer says the apps itself; before it, the ones beside the system's
 	a.set(map[string][]adbSays{sh(listApps): {{Out: "a.b/.C"}}})
-	if got, err := tv.launchable(bg); err != nil || !reflect.DeepEqual(got, []string{"a.b"}) || len(a.calls()) != 1 {
+	if got, err := androidshell.Launchable(bg, tv, androidshell.Leanback); err != nil || !reflect.DeepEqual(got, []string{"a.b"}) || len(a.calls()) != 1 {
 		t.Errorf("%v %v %v", got, err, a.calls())
 	}
 	a.set(map[string][]adbSays{sh(listApps): {{Err: "Unknown option"}}, sh("pm list packages -3"): {{Out: "package:a.c\n"}}})
-	if got, err := tv.launchable(bg); err != nil || !reflect.DeepEqual(got, []string{"a.c"}) {
+	if got, err := androidshell.Launchable(bg, tv, androidshell.Leanback); err != nil || !reflect.DeepEqual(got, []string{"a.c"}) {
 		t.Errorf("%v %v", got, err)
 	}
 	// addresses adb could take for an option
@@ -970,7 +955,7 @@ func TestMoreOfTheTVsAnswers(t *testing.T) {
 	if _, _, err := adbPair(bg, "-s", 1, "123456"); err == nil {
 		t.Error("pairing with an option")
 	}
-	// with BEAM_NO_DISCOVERY, nothing is asked over mDNS
+	// with RIMOKON_NO_DISCOVERY, nothing is asked over mDNS
 	a.set(nil)
 	if p := adbMDNSPort(bg, "127.0.0.9", time.Second); p != 0 || len(a.calls()) != 0 {
 		t.Errorf("mDNS: %d %v", p, a.calls())
@@ -983,7 +968,7 @@ func TestMoreOfTheTVsAnswers(t *testing.T) {
 	}
 }
 
-// beam tv adb's mistakes, each said before anything more is asked of the TV; and a port
+// rimokon tv adb's mistakes, each said before anything more is asked of the TV; and a port
 // adb finds by itself isn't asked for.
 func TestAdbCommandMistakes(t *testing.T) {
 	a := withAdb(t, nil)
@@ -999,7 +984,7 @@ func TestAdbCommandMistakes(t *testing.T) {
 	}{
 		{"", "connect x", "not a port: 'x'", device.ErrNoAnswer, 0},
 		{"", "pair 37099", "usage: rimokon -t den tv adb pair [<ip>:]<port> <code>   (from \"Pair device with pairing code\")", device.ErrCantDo, 0},
-		{"", "pair 127.0.0.8:37099 123456", "that's 127.0.0.8, not this TV (127.0.0.9)", device.ErrCantDo, 0},
+		{"", "pair 127.0.0.8:37099 123456", "that isn't this TV's address; rimokon tvs shows it", device.ErrCantDo, 0},
 		{"", "pair 127.0.0.9:x 123456", "not a port: 'x'", device.ErrNoAnswer, 0},
 		{"", "pair 37099 123456", "no answer given", device.ErrCantDo, 1},
 		{"x\n", "pair 37099 123456", "not a port: 'x'", device.ErrNoAnswer, 1},
@@ -1034,14 +1019,14 @@ func TestAdbCommandMistakes(t *testing.T) {
 		t.Errorf("stopped: %v", err)
 	}
 
-	// an address from ANDROIDTV_HOST isn't the configured TV
-	t.Setenv("ANDROIDTV_HOST", "127.0.0.8")
+	// an address from RIMOKON_ANDROIDTV_HOST isn't the configured TV
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "127.0.0.8")
 	says(t, adbDriver(nil).OwnCommand(bg, "adb", []string{"connect"}, io.Discard), device.ErrCantDo,
-		"network debugging is set up for the configured TV; pick it with rimokon -t <name>, not ANDROIDTV_HOST")
-	t.Setenv("ANDROIDTV_HOST", "")
+		"network debugging is set up for the configured TV; pick it with rimokon -t <name>, not RIMOKON_ANDROIDTV_HOST")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "")
 
 	// the connection's port, as adb found it
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	found := map[string][]adbSays{"pair 127.0.0.9:37099": {{Out: "Successfully paired to x"}},
 		"mdns services":           {{Out: "x\t_adb-tls-connect._tcp\t127.0.0.9:41111\n"}},
 		"connect 127.0.0.9:41111": {{Out: "connected to 127.0.0.9:41111"}},
@@ -1073,7 +1058,7 @@ func TestStatusOverAdb(t *testing.T) {
 	}{"on": {"1", "on", true}, "in standby": {"1", "standby", false}, "without adb": {"", "on", false}} {
 		sim, d := aTV(t, map[string]string{"adb": c.adb})
 		serial := d.host + ":5555"
-		a.set(map[string][]adbSays{"devices": {{Out: serial + "\tdevice\n"}}, "-s " + serial + " shell " + nowPlayingScript: {film(100)}})
+		a.set(map[string][]adbSays{"devices": {{Out: serial + "\tdevice\n"}}, "-s " + serial + " shell " + androidshell.PlayingLine: {film(100)}})
 		set(t, sim, map[string]any{"power": c.power})
 		s := open(t, d)
 		st, _ := s.Status(bg)
@@ -1091,15 +1076,15 @@ func TestStatusOverAdb(t *testing.T) {
 }
 
 // What plays, left out of status because adb couldn't say, is in the log with the reason, in
-// Beam's own words: nothing on the bar tells it from nothing playing.
+// Rimokon's own words: nothing on the bar tells it from nothing playing.
 func TestStatusSaysWhyItLeavesOutWhatPlays(t *testing.T) {
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 	old := statusPlayingWait
 	t.Cleanup(func() { statusPlayingWait = old })
 	statusPlayingWait = 300 * time.Millisecond
 	a := withAdb(t, nil)
 	on := []adbSays{{Out: tvSerial + "\tdevice\n"}}
-	script := sh(nowPlayingScript)
+	script := sh(androidshell.PlayingLine)
 	for name, c := range map[string]struct {
 		says map[string][]adbSays
 		want string
@@ -1134,8 +1119,8 @@ func TestStatusSaysWhyItLeavesOutWhatPlays(t *testing.T) {
 // status gives all of adb's work statusPlayingWait, the search for a changed wireless port
 // included, and leaves no adb running.
 func TestStatusGivesAdbItsTimeInAll(t *testing.T) {
-	t.Setenv("BEAM_LOG_DEBUG", "1")
-	t.Setenv("BEAM_NO_DISCOVERY", "0") // (the adb that's asked to look is this test's)
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0") // (the adb that's asked to look is this test's)
 	old := []time.Duration{statusAdbWait, statusPlayingWait}
 	t.Cleanup(func() { statusAdbWait, statusPlayingWait = old[0], old[1] })
 	statusAdbWait, statusPlayingWait = time.Second, 1200*time.Millisecond

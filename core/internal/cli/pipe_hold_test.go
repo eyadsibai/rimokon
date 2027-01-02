@@ -155,7 +155,7 @@ func TestSessionPipeHoldStaysDown(t *testing.T) {
 	if err := <-p.done; err != still {
 		t.Errorf("ended with %v", err)
 	}
-	if want := strings.Repeat("rimokon pipe: release: the key is still down\n", 2); p.errOut.String() != want {
+	if want := strings.Repeat("rimokon: pipe: release: the key is still down\n", 2); p.errOut.String() != want {
 		t.Errorf("said %q, want %q", p.errOut.String(), want)
 	}
 	tv.wants(t, "+UP -UP BACK +UP -UP +HOME -HOME")
@@ -184,7 +184,7 @@ func TestPipeLetsGoThoughTwoSignalsCome(t *testing.T) {
 		io.WriteString(w, "hold UP\n")
 		os.Stdin = in
 		tv := slowUp{&holdTV{pollTV: &pollTV{answers: []error{nil}, every: time.Hour}}}
-		c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: fakeDriver{s: tv}}
+		c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "samsung", drv: fakeDriver{s: tv}}
 		code := c.signalled(context.Background(), func(ctx context.Context) int { return c.pipe(ctx, nil) })
 		fmt.Printf("code %d, to end by %v\n", code, c.endBy)
 		os.Exit(0)
@@ -225,7 +225,7 @@ func TestSessionPipeCantHold(t *testing.T) {
 	if err := pipeCommand("cec", &out, &errOut).sessionPipe(presses.In(t.Context()), tv, tv, lines, &out); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"power": "Active"}` + "\n" + `{"ready": true, "keyboard": false}` + "\n" +
+	want := `{"power": "Active"}` + "\n" + `{"ready": true, "keyboard": false, "info": false}` + "\n" +
 		`{"id": 1, "sent": false, "why": "can't hold that remote key"}` + "\n" + `{"id": 2, "sent": true}` + "\n"
 	if out.String() != want || errOut.Len() != 0 || !slices.Equal(tv.keys, []device.Key{"UP"}) {
 		t.Errorf("out %q, want %q; said %q; keys %q", out.String(), want, errOut.String(), tv.keys)

@@ -8,14 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Status counts on through a seek's or resume's grace, and as an LG's clock stands: that's to
 // show. What's kept to resume from, whether a video is over and where other TVs are taken go by
 // where the TV last said it was, or was taken to (#645).
 
-// pausedInGrace has the table play two videos, and the first paused from beam 3 s after a seek to
+// pausedInGrace has the table play two videos, and the first paused from rimokon 3 s after a seek to
 // there, or a resume there, no look having said where it is since: status is past it.
 func pausedInGrace(t *testing.T, k *table, kind, after string, at float64) *stage {
 	t.Helper()
@@ -152,7 +152,7 @@ func TestABroadcastRemotePauseInAStandKeepsTheTVsPlace(t *testing.T) {
 			now := stand
 			screen := &stage{say: looked{state: "PLAYING"}}
 			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {},
-				formats: map[bool]*format{false: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
+				formats: map[way]*format{byDLNA: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
 				positions: &Positions{Path: filepath.Join(t.TempDir(), "positions.json")}, kept: func(err error) {
 					if err != nil {
 						t.Error(err)
@@ -266,7 +266,7 @@ func lateTVJoins(t *testing.T, then, want string) {
 	if then == "found while paused" { // it waits for the resume
 		w.tvs["b"].late <- true
 		w.until("b waiting", func() bool {
-			return strings.Contains(py.Dumps(w.Status().State, true), "Waiting: the broadcast is paused")
+			return strings.Contains(jsonv.Dumps(w.Status().State, true), "Waiting: the broadcast is paused")
 		})
 	}
 	if then != "playing" {

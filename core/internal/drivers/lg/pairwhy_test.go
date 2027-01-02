@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -30,7 +30,7 @@ func TestWhyPairingFailed(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ownConfig(t)
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			sim, err := lgsim.Start(tc.opts)
 			if err != nil {
 				t.Fatal(err)
@@ -67,8 +67,8 @@ func TestAPromptNobodyAnswered(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			tv := &TV{events: make(chan message, 1), done: make(chan struct{}), say: io.Discard}
 			if tc.reply != "" {
-				v, _ := py.Load([]byte(tc.reply))
-				tv.events <- py.AsObject(v)
+				v, _ := jsonv.Load([]byte(tc.reply))
+				tv.events <- jsonv.AsObject(v)
 			}
 			err := tv.awaitRegistration(false, filepath.Join(t.TempDir(), "key"), 200*time.Millisecond)
 			if got := device.PairCauseOf(err); got != tc.want {

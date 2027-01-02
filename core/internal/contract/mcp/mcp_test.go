@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package mcp runs the installed beam mcp over its public JSON-RPC stdio.
-// Most tests replace beam after the handshake so the server's tool calls,
+// Package mcp runs the installed rimokon mcp over its public JSON-RPC stdio.
+// Most tests replace rimokon after the handshake so the server's tool calls,
 // subprocess environment and stdin can be checked without reaching a device.
 package mcp
 
@@ -21,7 +21,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"mcp-beam": stubBeam})
+	contract.Main(m, contract.Programs{"mcp-rimokon": stubRimokon})
 }
 
 type object = map[string]any
@@ -223,9 +223,9 @@ type fixture struct {
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	h := contract.New(t).With("BEAM_DEBUG=1")
+	h := contract.New(t).With("RIMOKON_DEBUG=1")
 	h.ForbidTools("adb", "avahi-resolve", "cast", "cec-client", "sonos", "soco", "uv")
-	h.Install("mcp-beam")
+	h.Install("mcp-rimokon")
 	return &fixture{t: t, Home: h}
 }
 
@@ -256,18 +256,18 @@ func newTools(t *testing.T) (*fixture, *client) {
 
 func (f *fixture) standIn() {
 	f.t.Helper()
-	f.replaceBeam("#!/bin/sh\nexec mcp-beam \"$@\"\n")
+	f.replaceRimokon("#!/bin/sh\nexec mcp-rimokon \"$@\"\n")
 }
 
-func (f *fixture) replaceBeam(script string) {
+func (f *fixture) replaceRimokon(script string) {
 	f.t.Helper()
-	f.File("install/bin/.beam.new", script, 0o755)
-	must(f.t, os.Rename(f.Path("install/bin/.beam.new"), f.Path("install/bin/beam")))
+	f.File("install/bin/.rimokon.new", script, 0o755)
+	must(f.t, os.Rename(f.Path("install/bin/.rimokon.new"), f.Path("install/bin/rimokon")))
 }
 
 func (f *fixture) calls() (calls [][]string) {
 	f.t.Helper()
-	b, err := os.ReadFile(f.Path("beam-calls"))
+	b, err := os.ReadFile(f.Path("rimokon-calls"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -316,7 +316,7 @@ type invocation struct {
 
 func (f *fixture) lookup() (invocation, bool) {
 	f.t.Helper()
-	data, err := os.ReadFile(f.Path("beam-env"))
+	data, err := os.ReadFile(f.Path("rimokon-env"))
 	if errors.Is(err, os.ErrNotExist) {
 		return invocation{}, false
 	}
@@ -344,8 +344,8 @@ func (f *fixture) waitCalls(count int, args ...string) {
 	})
 }
 
-// stubBeam records complete calls and publishes its environment by renaming one file.
-func stubBeam(args []string) int {
+// stubRimokon records complete calls and publishes its environment by renaming one file.
+func stubRimokon(args []string) int {
 	// Decide whether to hold this invocation before announcing it. The
 	// cancellation test can remove the marker as soon as it sees the call.
 	var slow []string
@@ -374,7 +374,7 @@ func stubBeam(args []string) int {
 	if err != nil {
 		return stubError(err)
 	}
-	log, err := os.OpenFile("beam-calls", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	log, err := os.OpenFile("rimokon-calls", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 	if err != nil {
 		return stubError(err)
 	}
@@ -387,18 +387,18 @@ func stubBeam(args []string) int {
 	if err != nil {
 		return stubError(err)
 	}
-	tmp := fmt.Sprintf(".beam-env-%d", pid)
+	tmp := fmt.Sprintf(".rimokon-env-%d", pid)
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {
 		return stubError(err)
 	}
-	if err := os.Rename(tmp, "beam-env"); err != nil {
+	if err := os.Rename(tmp, "rimokon-env"); err != nil {
 		return stubError(err)
 	}
 	if slow != nil && slices.Equal(slow, args) {
 		time.Sleep(time.Minute)
 	}
 	if len(args) >= 2 && slices.Equal(args[:2], []string{"-t", "gone"}) {
-		fmt.Fprintln(os.Stderr, "beam: no TV called 'gone' (known: living_room, bedroom)")
+		fmt.Fprintln(os.Stderr, "rimokon: no TV called 'gone' (known: living_room, bedroom)")
 		return 2
 	}
 	for len(args) >= 2 && (args[0] == "-t" || args[0] == "-s") {
@@ -422,7 +422,7 @@ func stubBeam(args []string) int {
 	case "cast status --json":
 		fmt.Println(`{"state":"playing"}`)
 	case "tv app broken":
-		fmt.Fprintln(os.Stderr, "beam: no app called broken")
+		fmt.Fprintln(os.Stderr, "rimokon: no app called broken")
 		return 1
 	default:
 		fmt.Println("ok: " + strings.Join(args, " "))

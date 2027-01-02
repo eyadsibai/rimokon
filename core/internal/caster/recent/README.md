@@ -8,7 +8,7 @@ Recording starts disabled. A store opened before opt-in creates no state. A conf
 
 The list response includes only ID, display title, device name and confirmation time. Local-file labels use the filename. Link and library metadata is made printable and checked for source references, URL components and credential fields. When a label cannot safely be shown, it uses a generic media-type label. Source references and identities stay in the private store or in an explicit playback callback. Callers must supply display metadata, rather than arbitrary device responses or raw credential data.
 
-Disabling can explicitly retain or purge the entries. Clearing or purging an existing history advances a deletion watermark, even when the list is empty, so a confirmation queued before the deletion cannot bring it back. Removing one or clearing all does not change `positions.json`; replay uses the ordinary caster path and its existing resume policy. Replaying an ID needs a current exact matching device name and identity. A missing, renamed, replaced or ambiguous device requires a new user choice. The callback must dispatch to the verified target without a new prefix match, implicit default or fallback. It must hold the same resolved target through delivery and apply the existing library-server identity check. Callback failures are reported in generic words so secrets in driver errors do not escape.
+Disabling can explicitly retain or purge the entries. Clearing or purging an existing history advances a deletion watermark, even when the list is empty, so a confirmation queued before the deletion cannot bring it back. Both also work when `records.json` is damaged: it is replaced by an empty list, with recording off. Saved labels are made again by the current rules at every read. Removing one or clearing all does not change `positions.json`; replay uses the ordinary caster path and its existing resume policy. Replaying an ID needs a current exact matching device name and identity. A missing, renamed, replaced or ambiguous device requires a new user choice. The callback must dispatch to the verified target without a new prefix match, implicit default or fallback. It must hold the same resolved target through delivery and apply the existing library-server identity check. Callback failures are reported in generic words so secrets in driver errors do not escape.
 
 ## Playback confirmation
 
@@ -16,9 +16,10 @@ The queue creates a session for each play, including a new queue item or
 a repeat. Preparation, fallback, conversion and seeks keep that session.
 A broadcast shares one session and confirms members independently.
 Only the existing playback checks in `player_follow.go` and
-`member_follow.go` can record a session. A launch acknowledgement on its
-own is insufficient. Unnamed targets and unavailable storage are skipped.
+`member_follow.go` can record a session, and the word of a TV's own
+YouTube app that it plays the video (`own_app.go`). A launch
+acknowledgement on its own is insufficient. Unnamed targets and unavailable storage are skipped.
 
-See [the user guide](../../../../docs/using-beam.md#subtitle-timing-and-recent-plays)
+See [the user guide](../../../../docs/using-beam.md#recent-plays)
 for the recording controls. The command exposes no replay action. Any future
 replay must verify the exact device and library identity before dispatch.

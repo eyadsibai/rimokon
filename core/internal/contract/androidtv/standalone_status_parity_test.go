@@ -9,8 +9,7 @@ import (
 	"testing"
 )
 
-// The original status JSON contract held a Spotify session at 1:02:03 and then
-// removed the media-session data, while the same TV and app stayed on.
+// A Spotify session at 1:02:03, and then none, while the same TV and app stay on.
 func TestStatus_JSONSpotifyAtAnHourAndThenNothing(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"app": "com.spotify.tv.android", "volume": 12})
@@ -22,7 +21,7 @@ func TestStatus_JSONSpotifyAtAnHourAndThenNothing(t *testing.T) {
 	h.withADB(map[string]string{"dump": uptime + dump})
 	playing := func() any {
 		t.Helper()
-		r := h.Beam("status", "--json")
+		r := h.Rimokon("status", "--json")
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("status --json: exit %d, stderr %q", r.Code, r.Err)
 		}
@@ -39,6 +38,7 @@ func TestStatus_JSONSpotifyAtAnHourAndThenNothing(t *testing.T) {
 	want := map[string]any{
 		"app": "com.spotify.tv.android", "title": "Bohemian Rhapsody",
 		"channel": "Queen", "state": "playing", "position": float64(3723), "duration": nil,
+		"actions": []any{"play", "pause", "stop", "prev", "next"},
 	}
 	if got := playing(); !reflect.DeepEqual(got, want) {
 		t.Errorf("playing = %v, want %v", got, want)

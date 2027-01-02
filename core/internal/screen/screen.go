@@ -112,13 +112,13 @@ type Sound interface {
 // Options are the settings (TV_SCREEN_*) a screen is started with; the command's own win.
 type Options struct{ Mode, Pos, Scale, Audio, Layout string }
 
-// Screen is one beam screen command.
+// Screen is one rimokon screen command.
 type Screen struct {
 	Hypr  Compositor
 	Units Services
 	Sun   Sunshine
 	Sound Sound
-	TV    TV                          // nil for a TV Beam can't wake or open Moonlight on
+	TV    TV                          // nil for a TV Rimokon can't wake or open Moonlight on
 	Web   func(context.Context) error // opens Sunshine's page
 	// InTheWay is what's known to keep the TV from reaching Sunshine, each with what to do; nil
 	// when it can't be told.
@@ -131,7 +131,7 @@ type Screen struct {
 	Out, Err io.Writer
 	// Pace is how long the waits between looks take, as a part of their length (1; less in tests).
 	Pace float64
-	// Reason is why the command failed, for beam's log; "" when it didn't say.
+	// Reason is why the command failed, for rimokon's log; "" when it didn't say.
 	Reason string
 
 	stopped []string     // the user's own services this command stopped
@@ -207,7 +207,7 @@ var errSaid = errors.New("said already")
 func said(err error) error { return fmt.Errorf("%w: %w", errSaid, err) }
 
 func (s *Screen) warn(format string, a ...any) {
-	fmt.Fprintf(s.Err, naming.Command()+": "+format+"\n", a...)
+	fmt.Fprintf(s.Err, naming.New+": "+format+"\n", a...)
 }
 
 func (s *Screen) say(format string, a ...any) { fmt.Fprintf(s.Out, format+"\n", a...) }
@@ -245,10 +245,10 @@ func (s *Screen) paced(d time.Duration) time.Duration {
 	return d
 }
 
-// Help is what beam screen --help says.
+// Help is what rimokon screen --help says.
 func (s *Screen) Help() { io.WriteString(s.Out, commandlist.Text(help)) }
 
-// Run does beam screen <args> and returns its exit code. A signal is ctx done: a screen
+// Run does rimokon screen <args> and returns its exit code. A signal is ctx done: a screen
 // being started is undone, one being stopped is stopped all the same, and Run returns 1 (the
 // caller ends by the signal). setup and pair, but pair --web, are internal/screensetup's.
 func (s *Screen) Run(ctx context.Context, args []string) int {
@@ -361,7 +361,7 @@ func parse(args []string, o Options, headless bool) (Options, string, error) {
 	return o, action, nil
 }
 
-// locked runs do alone: no other beam screen that changes anything runs meanwhile. A second
+// locked runs do alone: no other rimokon screen that changes anything runs meanwhile. A second
 // one waits its turn, then finds what the first left: on, or all undone. do may let go early.
 // The lock is on the folder itself, so there's no file for off to leave behind.
 func (s *Screen) locked(ctx context.Context, do func(letGo func()) error) error {
@@ -408,7 +408,7 @@ func (s *Screen) toggle(ctx context.Context, args []string) error {
 	})
 }
 
-// settings are the defaults, with the sound where beam screen audio last put it.
+// settings are the defaults, with the sound where rimokon screen audio last put it.
 func (s *Screen) settings() Options {
 	o := s.Defaults
 	if a := noted(s.audioFile()); a == "tv" || a == "local" {
@@ -438,7 +438,7 @@ func (s *Screen) connectedLog() bool {
 // readLog is the running Sunshine's log, and whether it could be read.
 func (s *Screen) readLog() (log []byte, ok bool) {
 	at := s.sunLog()
-	if conf, err := os.ReadFile(s.runningFile()); err == nil { // an earlier Beam's was elsewhere
+	if conf, err := os.ReadFile(s.runningFile()); err == nil { // an earlier Rimokon's was elsewhere
 		if m := logLine.FindSubmatch(conf); m != nil {
 			at = string(m[1])
 		}
@@ -488,9 +488,9 @@ func (s *Screen) look(ctx context.Context) (out string, ok bool) {
 	return out, mons != nil
 }
 
-// virtual says whether a monitor made by beam could have that name: TV, or what an older
+// virtual says whether a monitor made by rimokon could have that name: TV, or what an older
 // Hyprland calls each one it makes. A real display never has one, whatever the note says. (The
-// user's own virtual monitor may, so Beam changes and removes only the one it has a note of.)
+// user's own virtual monitor may, so Rimokon changes and removes only the one it has a note of.)
 func virtual(name string) bool { return name == monitor || strings.HasPrefix(name, "HEADLESS-") }
 
 // reach makes sure Hyprland is there.
@@ -514,7 +514,7 @@ func noAnswer(ctx context.Context) error {
 	return errNoAnswer
 }
 
-// Status is what beam screen status --json says.
+// Status is what rimokon screen status --json says.
 type Status struct {
 	Active    bool   `json:"active"`
 	Mode      string `json:"mode"`   // sunshine, headless (the monitor alone) or ""

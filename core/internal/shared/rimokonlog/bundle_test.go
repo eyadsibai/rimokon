@@ -119,7 +119,7 @@ func TestBundleNamesLikeStandIns(t *testing.T) {
 	}
 }
 
-// TestLongTextWithoutSpaces: the bash beam's redaction takes 25 s for some of these.
+// Long strings without word breaks must be quick to redact.
 func TestLongTextWithoutSpaces(t *testing.T) {
 	sandbox(t)
 	for _, unit := range []string{"0", "a/", "a.", "a:", "'", "/", "x", "ab:", "1.1.1.1.", "http://a", "~/", "a@", "\"a", "token=", "é", "%2"} {
@@ -209,6 +209,22 @@ func TestBundleNamesOfWhatMoved(t *testing.T) {
 	write(t, filepath.Join(home, "state", "rimokon", "learned"),
 		"RIMOKON_MOVED_TV_den='lg 192.0.2.5 192.0.2.9'\nRIMOKON_MOVED_SPEAKER_attic='heos 192.0.2.5 192.0.2.9'\n")
 	if got, err := BundleLines("den to attic, denim", false); err != nil || len(got) != 1 || got[0] != "tv1 to speaker1, denim" {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
+// A config that can't be changed keeps the name that a TV had on the network, and older lines of the log have it too.
+func TestBundleHidesTheHostInTheConfigOfWhatMoved(t *testing.T) {
+	home := sandbox(t)
+	for _, dir := range []string{"config", "state"} {
+		if err := os.MkdirAll(filepath.Join(home, dir, "rimokon"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
+	write(t, conf, "[tv.den]\nkind = 'lg'\nhost = 'smithlounge'\n")
+	write(t, filepath.Join(home, "state", "rimokon", "learned"), "RIMOKON_MOVED_TV_den='lg smithlounge 192.0.2.9'\n")
+	if got, err := BundleLines("no answer from smithlounge", false); err != nil || len(got) != 1 || got[0] != "no answer from tvhost1" {
 		t.Errorf("%q %v", got, err)
 	}
 }

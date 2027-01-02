@@ -1,8 +1,5 @@
-// Package urlopen fetches over HTTP the way the Python tools did with
-// urllib.request.urlopen, and says what went wrong in urllib's words ("HTTP Error 404:
-// Not Found", "<urlopen error ...>"), so a port keeps their messages. A request's link may
-// carry a secret (LG's developer-mode token, a lounge session), so an error never names it:
-// Error and Scrub take it out.
+// Package urlopen fetches over HTTP. A link may contain a token or a session ID.
+// Error and Scrub keep links out of error messages.
 package urlopen
 
 import (
@@ -18,11 +15,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// HTTPError is urllib's HTTPError: an answer that isn't 2xx.
+// HTTPError reports a response outside the 2xx range.
 type HTTPError struct {
 	Code   int
 	Reason string
@@ -30,23 +27,21 @@ type HTTPError struct {
 
 func (e HTTPError) Error() string { return fmt.Sprintf("HTTP Error %d: %s", e.Code, e.Reason) }
 
-// URLError is how urllib says a request didn't get through: "<urlopen error ...>".
+// URLError describes a request that failed before a response arrived.
 type URLError struct {
 	Reason string
-	// HeaderTimeout is no answer in time once connected: Python's bare TimeoutError from
-	// getresponse(), which a long poll takes as "nothing new yet".
+	// HeaderTimeout means the server connected but did not send headers in time.
+	// A long poll takes this as "nothing new yet".
 	HeaderTimeout bool
 }
 
 func (e URLError) Error() string { return "<urlopen error " + e.Reason + ">" }
 
-// ErrClosed is a server that hung up without answering: http.client's RemoteDisconnected,
-// which urlopen lets through as it is.
+// ErrClosed means the server hung up without sending a reply.
 var ErrClosed = errors.New("Remote end closed connection without response")
 
-// Client is an HTTP client whose timeout is per operation, as a Python socket's is. It
-// takes the proxy from the environment, as urllib does, and follows the redirects urllib
-// does, except that nothing a request carries goes to another origin (redirect).
+// Client uses the proxy from the environment and applies the timeout to each operation.
+// A redirect must never send a secret to another origin.
 func Client(timeout time.Duration) *http.Client { return ClientBy(netdial.Dialer{Timeout: timeout}) }
 
 // ClientBy is Client with a dialer of one's own, whose Timeout is the client's.
@@ -108,18 +103,12 @@ func (t *tracked) Close() error {
 	return t.Conn.Close()
 }
 
-// redirect is whether to follow a redirect to req, the requests so far being via. One that
-// isn't followed is the answer itself, so StatusError makes it urllib's "HTTP Error 302:
-// Found".
-//
-// As urllib (HTTPRedirectHandler): a GET or HEAD follows any, a POST only 301, 302 and 303
-// (as a GET with no body), another method none; and no Referer, which Go would set to the
-// link before, its query included.
-//
-// Stricter than urllib, which sent a request's headers wherever it was told to go: a
-// request that carried anything of its own (a query, a body, a header that isn't one of
-// the ordinary ones) is only followed within its origin. Any of them may hold a secret (a
-// lounge token, Developer Mode's sessionToken), and a redirect's link may repeat it.
+// redirect decides whether to follow the response. If it stops here, StatusError
+// reports the redirect itself. GET and HEAD may follow any redirect. POST follows
+// 301, 302 and 303 as a GET without the body. Other methods stop here.
+// A query, body or custom header can contain a secret, and the next link might repeat
+// it. Keep those requests on the same origin. Omit Referer so the previous query
+// stays private.
 func redirect(req *http.Request, via []*http.Request) error {
 	req.Header.Del("Referer")
 	last := via[len(via)-1]
@@ -168,8 +157,8 @@ func origin(u *url.URL) string {
 	return scheme + "://" + net.JoinHostPort(strings.ToLower(u.Hostname()), port)
 }
 
-// Error turns a request's failure into what urllib raises. Go's *url.Error names the whole
-// link, so only what's inside it is said, and Scrub takes out any link left.
+// Error reports the cause of a request failure. A *url.Error includes the full address,
+// so unwrap it and scrub any remaining links.
 func Error(err error, rawURL string) error {
 	var he HTTPError
 	if errors.As(err, &he) {
@@ -182,7 +171,7 @@ func Error(err error, rawURL string) error {
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return ErrClosed
 	}
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return URLError{Reason: Scrub(s, rawURL)}
 	}
 	return URLError{Reason: Scrub(err.Error(), rawURL)}
@@ -207,7 +196,7 @@ func StatusError(resp *http.Response) error {
 	return HTTPError{resp.StatusCode, strings.TrimSpace(strings.TrimPrefix(resp.Status, fmt.Sprint(resp.StatusCode)))}
 }
 
-// errSlowBody is an answer that stopped in its body: Python's bare TimeoutError from read().
+// errSlowBody means the server stopped sending the body before the timeout.
 var errSlowBody = errors.New("timed out")
 
 // TimedOut says whether err is a request that got no answer in time, or not all of it.
@@ -222,8 +211,7 @@ func isTimeout(err error) bool {
 	return errors.As(err, &ne) && ne.Timeout()
 }
 
-// Open is urllib.request.urlopen: GET, or POST data. A response that isn't 2xx is an
-// HTTPError.
+// Open sends a GET, or a POST with data. A response outside 2xx gives an HTTPError.
 func Open(rawURL string, data []byte, headers map[string]string, timeout time.Duration) (*http.Response, error) {
 	return open(context.Background(), rawURL, data, headers, timeout)
 }
@@ -265,7 +253,7 @@ func open(ctx context.Context, rawURL string, data []byte, headers map[string]st
 	return resp, nil
 }
 
-// Text is tvcommon.http: the body as text (bad UTF-8 dropped).
+// Text reads the response body and drops invalid UTF-8.
 func Text(rawURL string, data []byte, headers map[string]string, timeout time.Duration) (string, error) {
 	return TextContext(context.Background(), rawURL, data, headers, timeout)
 }
@@ -282,7 +270,7 @@ func TextContext(ctx context.Context, rawURL string, data []byte, headers map[st
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return "", errors.New("IncompleteRead") // a body cut short
 		}
-		if s, ok := py.OSError(err); ok {
+		if s, ok := textfmt.OSError(err); ok {
 			if s == errSlowBody.Error() {
 				return "", errSlowBody
 			}
@@ -290,13 +278,13 @@ func TextContext(ctx context.Context, rawURL string, data []byte, headers map[st
 		}
 		return "", errors.New(Scrub(err.Error(), rawURL))
 	}
-	return py.DecodeIgnore(b), nil
+	return textfmt.DecodeIgnore(b), nil
 }
 
 // Form is a form's or a query's fields in order: key, value, key, value, ...
 type Form []string
 
-// Encode is urllib.parse.urlencode of the fields, in their order.
+// Encode writes the form fields in their given order.
 func (f Form) Encode() string {
 	parts := make([]string, 0, len(f)/2)
 	for i := 0; i+1 < len(f); i += 2 {

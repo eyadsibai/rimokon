@@ -103,7 +103,7 @@ exit "$PROBE_EXIT"
 }
 
 // Exercise the wrapper's actual kernel supervisor with an owned fake Go
-// command whose descendant holds a scratch lock. No Beam or device is run.
+// command whose descendant holds a scratch lock. No Rimokon or device is run.
 func TestNativeE2ERunnerReapsDescendantsOnOuterDeath(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_OWN_NETWORK") == "0" {
 		t.Skip("the packager's build omits namespace integration")
@@ -205,11 +205,11 @@ exit 88
 					started = strings.Repeat("started", 4)
 				}
 				if phase != "build" {
-					artifact := filepath.Join(root, "beam")
+					artifact := filepath.Join(root, "rimokon")
 					if err := os.WriteFile(artifact, []byte("release artifact"), 0o700); err != nil {
 						t.Fatal(err)
 					}
-					cmd.Env = append(cmd.Env, "RIMOKON_E2E_BEAM="+artifact)
+					cmd.Env = append(cmd.Env, "RIMOKON_E2E_BIN="+artifact)
 				}
 				if err := cmd.Start(); err != nil {
 					t.Fatal(err)

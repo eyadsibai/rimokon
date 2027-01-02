@@ -418,7 +418,7 @@ cast a.mp4
 test-screen
   invented:
     exit 1
-    rimokon: no TV address; run: rimokon setup
+    rimokon: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is probably dropping the reply. Fix it once with: rimokon firewall
 firewall
   invented:
     exit 0
@@ -444,7 +444,7 @@ devmode status
 screen pair
   invented:
     exit 1
-    rimokon screen: box is a <kind> TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)
+    rimokon: box is a <kind> TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)
 test-screen --panel-care
   invented:
     exit 2

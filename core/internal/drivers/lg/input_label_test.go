@@ -33,7 +33,7 @@ func TestInputLabelsArePrintable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LGTV_HOST", host)
+	t.Setenv("RIMOKON_LG_HOST", host)
 	d := &Driver{conf: tvConf{name: "den", host: host}, port: port, Stderr: io.Discard}
 	s, err := d.Connect(t.Context(), device.PairIfNeeded)
 	if err != nil {

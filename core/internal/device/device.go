@@ -1,6 +1,6 @@
-// Package device is what every kind of TV looks like to beam: a Driver per kind, which
+// Package device is what every kind of TV looks like to rimokon: a Driver per kind, which
 // opens a Session; the optional features a driver has if its TV can do them; the typed
-// errors every driver returns, which beam turns into the same messages for every TV; and
+// errors every driver returns, which rimokon turns into the same messages for every TV; and
 // the registry that finds a TV's driver from its kind.
 package device
 
@@ -11,19 +11,22 @@ import (
 	"os"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
 
-// Config is a TV as it's set up in Beam's settings: BEAM_TV_<name>="<kind> <host> k=v ...".
+// Config is a TV as it's set up in Rimokon's settings: RIMOKON_TV_<name>="<kind> <host> k=v ...".
 type Config struct {
 	Name, Kind, Host string
 	Fields           map[string]string // the k=v fields (mac=, speaker=, ...)
 	// Pinned is a TV that's only ever used at Host: when something else answers there, or nothing does,
 	// it isn't looked for at another address.
 	Pinned bool
+	// Called is its name in what a driver says by itself while it works (a pipe's refusals): "" unless several TVs are
+	// set up. What a driver returns as an error has no name: the command puts it there.
+	Called string
 }
 
 // Field is one of the k=v fields, "" when it isn't set.
@@ -43,7 +46,7 @@ const (
 	// PairIfNeeded pairs when there's no key the TV takes, which may prompt on the TV (not when ctx is
 	// for what nobody typed: pair.ByItself).
 	PairIfNeeded PairMode = iota
-	// PairAgain pairs even with a key (beam pair).
+	// PairAgain pairs even with a key (rimokon pair).
 	PairAgain
 	// PairNever fails with ErrNotPaired rather than prompt on the TV.
 	PairNever
@@ -60,7 +63,7 @@ type Driver interface {
 // what its kind of TV can't do at all returns device.Unsupported (ErrUnsupported).
 type Session interface {
 	// Status is one shape for every TV. A TV that answers but isn't on (Samsung's
-	// standby) returns what it said with an ErrOff: beam prints those lines and nothing
+	// standby) returns what it said with an ErrOff: rimokon prints those lines and nothing
 	// more, as its power line says it already.
 	Status(ctx context.Context) (Status, error)
 	Power(ctx context.Context, on bool) error
@@ -70,7 +73,7 @@ type Session interface {
 	Key(ctx context.Context, key Key) error // the shared vocabulary, translated by the driver
 	Apps(ctx context.Context) ([]App, error)
 	Launch(ctx context.Context, app App, params Params) error
-	Quit(ctx context.Context, app App) error     // beam close: then beam opens what was on before (Recaller)
+	Quit(ctx context.Context, app App) error     // rimokon close: then rimokon opens what was on before (Recaller)
 	Foreground(ctx context.Context) (App, error) // the app on screen; its ID at least
 	Inputs(ctx context.Context) ([]Input, error)
 	SetInput(ctx context.Context, input Input) error
@@ -141,7 +144,7 @@ type Waker interface {
 // PowerOff is a Driver that turns its TV off its own way, without a session: one whose
 // power key toggles (Samsung's), so it must first make sure the TV is on, and that says
 // "already off" for one that isn't. It returns what to tell the user ("" for nothing).
-// beam off uses it before Session.Power(false); it's Waker's mirror.
+// rimokon off uses it before Session.Power(false); it's Waker's mirror.
 type PowerOff interface {
 	TurnOff(ctx context.Context) (string, error)
 }
@@ -153,22 +156,22 @@ type PairedPowerOff interface {
 }
 
 // ActiveSourcer is a Driver whose TV can be switched to one input only, this computer's,
-// without a session (HDMI-CEC: it makes this computer the active source): beam input.
-// args are beam input's own; one that names another input is an Error of kind
+// without a session (HDMI-CEC: it makes this computer the active source): rimokon input.
+// args are rimokon input's own; one that names another input is an Error of kind
 // ErrCantDo saying how input works. It returns what to tell the user.
 type ActiveSourcer interface {
 	ActiveSource(ctx context.Context, args []string) (string, error)
 }
 
 // KeyChecker is a Driver that can tell, before anything is sent, whether its TV has keys
-// by these names: beam key checks them all first, so a bad one sends none. Its error
+// by these names: rimokon key checks them all first, so a bad one sends none. Its error
 // names the bad key.
 type KeyChecker interface {
 	CheckKeys(keys []Key) error
 }
 
 // Identifier is a Driver that can ask the TV at its address which TV it is: the MAC address
-// it gives, got the way its line's mac= was, so that the two compare. Beam setup tells by it
+// it gives, got the way its line's mac= was, so that the two compare. Rimokon setup tells by it
 // a TV that got another's old address from that one. "" when the TV doesn't say.
 type Identifier interface {
 	Identity(ctx context.Context) string
@@ -238,26 +241,26 @@ var ErrStillHeld = Errorf(ErrUnreachable, "the connection to the TV closed befor
 
 // Leveler is a Session whose volume is set a step at a time (an HDMI-CEC audio system):
 // it may stop short of to (a level it can't reach, or a volume that doesn't move), and
-// returns the level it got to, which beam vol N prints.
+// returns the level it got to, which rimokon vol N prints.
 type Leveler interface {
 	SetLevel(ctx context.Context, to int) (int, error)
 }
 
 // Prompter is a Driver that tells the user something while it connects (LG's "Accept
-// the pairing prompt on the TV..."): beam says where that goes before Connect.
+// the pairing prompt on the TV..."): rimokon says where that goes before Connect.
 type Prompter interface {
 	PromptTo(w io.Writer)
 }
 
 // Knocker is a Driver that can tell at once, without connecting, that its TV doesn't
-// answer: beam pipe then says {"power": "off"} first, as connecting to a TV that's off
+// answer: rimokon pipe then says {"power": "off"} first, as connecting to a TV that's off
 // takes long to give up. Off is true only when the driver knows where the TV is and it
 // didn't answer.
 type Knocker interface {
 	Off(ctx context.Context) bool
 }
 
-// Piper is a Session that runs beam pipe, the bar's live connection: commands from in,
+// Piper is a Session that runs rimokon pipe, the bar's live connection: commands from in,
 // one a line (keys, pointer, text, wake), and what changes on the TV (power, app,
 // keyboard, playing, grid typing, and LG's own volume and mute) to out as JSON lines. It
 // ends when in closes (nil), when ctx is done (at once, whatever it waits on), or when the
@@ -265,7 +268,7 @@ type Knocker interface {
 // A key press in in is dropped once it has waited too long (keypress): the
 // driver does a line in its Press's context, and asks keypress.Go before it sends the key.
 // LG's pipe is its driver's own, until its pointer and keyboard move onto Events, Pointer
-// and Typer; every other kind gets beam's own pipe, which needs a PowerPoller.
+// and Typer; every other kind gets rimokon's own pipe, which needs a PowerPoller.
 type Piper interface {
 	Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) error
 }
@@ -290,7 +293,7 @@ type OpenWakePiper interface {
 }
 
 // PowerPoller is a Session that can say quickly whether its TV is on (HDMI-CEC's `pow`),
-// for beam's own pipe (a session that isn't a Piper): the pipe asks every PollEvery, and
+// for rimokon's own pipe (a session that isn't a Piper): the pipe asks every PollEvery, and
 // says {"power": "Active"} or {"power": "Standby"} each time that changes. An error of
 // kind ErrBusy is asked again at the next poll; any other ends the pipe.
 type PowerPoller interface {
@@ -304,6 +307,12 @@ type StandbyTeller interface {
 	InStandby(ctx context.Context) bool
 }
 
+// AgeTeller is a Driver whose TV tells a computer that isn't paired whether it's one of its kind's Older (Samsung).
+// TooOld asks it once, at the address set up, and is false for any other answer.
+type AgeTeller interface {
+	TooOld(ctx context.Context) bool
+}
+
 // StatusConnector is a Driver that gives a TV less time to answer when all it's asked for is
 // its status: the bar asks every few seconds, and a TV that's off answers nothing.
 type StatusConnector interface {
@@ -311,7 +320,7 @@ type StatusConnector interface {
 }
 
 // Idler is a Session that holds what only one command may use at a time (HDMI-CEC's
-// adapter) while it's open: beam's pipe lets it go (Release) once it has been unused for
+// adapter) while it's open: rimokon's pipe lets it go (Release) once it has been unused for
 // IdleAfter, so other commands (the bar's status) get it between bursts of keys. A press can't
 // wait that long: it gets it at once (Wanted). The session's next call takes it again.
 type Idler interface {
@@ -332,17 +341,10 @@ func LetGo(s Idler, used time.Time) bool {
 	return true
 }
 
-// SettingsWarner is a Session that keeps its volume limits while config.toml can't be read: beam's
+// SettingsWarner is a Session that keeps its volume limits while config.toml can't be read: rimokon's
 // pipe has it say so on w, once each time, with prefix in front.
 type SettingsWarner interface {
 	WarnOnInvalidConfig(w io.Writer, prefix string)
-}
-
-// InfoKeyer is a Session that says whether its TV acts on beam's INFO key, the remotes'
-// (i). One that doesn't (HDMI-CEC: no TV is documented to act on DISPLAY_INFORMATION) has
-// beam's pipe say "info": false, and the remotes grey theirs; INFO is still sent when asked.
-type InfoKeyer interface {
-	InfoKey() bool
 }
 
 // Supporter is a Driver that works on some systems only (HDMI-CEC: Linux): Supported is nil,
@@ -357,7 +359,7 @@ type OwnCommander interface {
 	OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error
 }
 
-// Remoter is a Session (or a Driver, which connects itself) that runs beam remote, the remote in a terminal: keys from term
+// Remoter is a Session (or a Driver, which connects itself) that runs rimokon remote, the remote in a terminal: keys from term
 // (in raw mode while it runs), what it shows to out. It ends on the user's quit (nil),
 // when ctx is done, or when the TV goes away (an error), and leaves the terminal as it
 // found it.
@@ -366,14 +368,14 @@ type Remoter interface {
 }
 
 // DevModer is a Driver with a developer mode whose session needs renewing, without a
-// connection to the TV (LG's goes to LG's server): beam devmode, its arguments as given,
+// connection to the TV (LG's goes to LG's server): rimokon devmode, its arguments as given,
 // what it says to out. Its errors are said as they are.
 type DevModer interface {
 	DevMode(ctx context.Context, args []string, out io.Writer) error
 }
 
 // Recaller is a Session that remembers what was on screen before each app Launch opened,
-// so beam close can go back there once the app has closed. Recall forgets and returns it
+// so rimokon close can go back there once the app has closed. Recall forgets and returns it
 // (an app's or input's ID), "" when there's nowhere to go back to; Reopen opens it again,
 // noting nothing.
 type Recaller interface {
@@ -388,10 +390,23 @@ type SystemScreens interface {
 	LeaveScreen(ctx context.Context, screen App, home bool) (string, error)
 }
 
+// BluetoothPlayer is a Session whose TV plays what a computer sends it over Bluetooth while it shows a
+// screen of its own for that (Kind.BluetoothScreen).
+type BluetoothPlayer interface {
+	// BluetoothShown is whether the TV shows that screen, and the app or input that it shows now.
+	BluetoothShown(ctx context.Context) (shown bool, now string, err error)
+	OpenBluetooth(ctx context.Context) error
+	// BluetoothName is what the TV is called over Bluetooth, as far as it says.
+	BluetoothName(ctx context.Context) (string, error)
+	// LeaveBluetooth goes back to the app or input was, unless the TV has left that screen by now. With
+	// "" the TV may choose what it shows.
+	LeaveBluetooth(ctx context.Context, was string) error
+}
+
 // AppResolver is a Session that finds the app the user's words name its own way (Samsung:
 // the TV's list, then the known apps' IDs the TV says it has, then the words as an ID),
-// rather than beam's match on the Apps list. words are as given, at least one of them not
-// blank (beam says "no app named" itself). Its errors are said in the kind's voice, exit 1:
+// rather than rimokon's match on the Apps list. words are as given, at least one of them not
+// blank (rimokon says "no app named" itself). Its errors are said in the kind's words, exit 1:
 // an app it can't find is an Error of kind ErrRefused (or ErrCantDo) whose Msg is the
 // sentence to say.
 type AppResolver interface {
@@ -399,14 +414,14 @@ type AppResolver interface {
 }
 
 // Pairer is a Driver that pairs in its own way (Samsung: the TV checked first, the
-// token replaced only once the TV lets Beam in): beam pair runs Pair, which may tell the
+// token replaced only once the TV lets Rimokon in): rimokon pair runs Pair, which may tell the
 // user something on out first, and prints the line it returns ("paired."). Its errors
 // are said as they are.
 type Pairer interface {
 	Pair(ctx context.Context, out io.Writer) (string, error)
 }
 
-// AddressPairer is a Pairer that also pairs with the TV at an address (beam pair
+// AddressPairer is a Pairer that also pairs with the TV at an address (rimokon pair
 // <address>), whichever TV it was opened for: only once that TV has paired, it's added to
 // the config (or found there) and becomes the current one. A pairing that fails leaves the
 // config as it was.
@@ -420,11 +435,11 @@ type SetupPairer interface {
 	PairForSetup(ctx context.Context, addr string, out io.Writer) (string, error)
 }
 
-// CodePairer is a Driver whose pairing reads a code the TV shows (Android TV): beam pair
+// CodePairer is a Driver whose pairing reads a code the TV shows (Android TV): rimokon pair
 // [address] runs PairWithCode with the address given ("" for the TV set up), which says
 // what it's doing on out, asks for the code there and reads it from in, and returns the
 // line to print after ("paired."). Its errors are said as they are. ctx ending (Ctrl-C)
-// ends it with ctx's error, and beam then ends by the signal.
+// ends it with ctx's error, and rimokon then ends by the signal.
 type CodePairer interface {
 	PairWithCode(ctx context.Context, address string, in io.Reader, out io.Writer) (string, error)
 }
@@ -433,7 +448,7 @@ type CodePairer interface {
 // decides itself whether it needs a connection, so what can be said without one (a bad
 // argument, a feature that isn't set up) is, and what goes another way than the session's
 // (an Android TV's network debugging) opens no session. Their errors are said in the
-// kind's voice, exit 1.
+// kind's words, exit 1.
 
 // ShowOpener runs a saved title on a Driver (Android) or an open Session.
 // The CLI checks the title and the kind's TitleLink before connecting.
@@ -447,7 +462,7 @@ type PreparedShowOpener interface {
 	OpenShowPrepared(context.Context, shows.Title, func(context.Context, Session, App, func(context.Context) error) error) error
 }
 
-// AppOpener is a Driver that opens the app the user's words name: beam app. words are as
+// AppOpener is a Driver that opens the app the user's words name: rimokon app. words are as
 // given, at least one of them.
 type AppOpener interface {
 	OpenApp(ctx context.Context, words []string) error
@@ -465,7 +480,7 @@ type AppIDOpener interface {
 	OpenAppID(ctx context.Context, id string, prepare func(context.Context, Session, App, func(context.Context) error) error) error
 }
 
-// AppLaunchPreparer wakes a TV, if needed, before beam app looks up and launches an app.
+// AppLaunchPreparer wakes a TV, if needed, before rimokon app looks up and launches an app.
 type AppLaunchPreparer interface {
 	PrepareAppLaunch(ctx context.Context, say func(string)) error
 }
@@ -475,31 +490,31 @@ type AppLaunchPreparer interface {
 const AppLaunchWait = 3 * time.Minute
 
 // AppCloser is a Driver that closes the app the user's words name, at least one of them:
-// rimokon close. It returns what it closed, which beam says ("closed com.example.app").
+// rimokon close. It returns what it closed, which rimokon says ("closed com.example.app").
 // Nothing is opened in its place.
 type AppCloser interface {
 	CloseApp(ctx context.Context, words []string) (string, error)
 }
 
-// AppLister is a Driver that lists its TV's apps: beam apps --all. When its TV can't say
-// what's installed the way it's set up now, it gives the apps Beam knows by name, and a
+// AppLister is a Driver that lists its TV's apps: rimokon apps --all. When its TV can't say
+// what's installed the way it's set up now, it gives the apps Rimokon knows by name, and a
 // note for the user saying so; or, with installed, an error.
 type AppLister interface {
 	ListApps(ctx context.Context, installed bool) (apps []App, note string, err error)
 }
 
 // TextTyper is a Driver that types text into its TV, then presses Enter when enter is
-// true: beam type. asKeys (beam type --adb) sends it as key presses, for a field the TV's
+// true: rimokon type. asKeys (rimokon type --adb) sends it as key presses, for a field the TV's
 // keyboard can't reach.
 type TextTyper interface {
 	TypeText(ctx context.Context, text string, enter, asKeys bool) error
 }
 
 // KeyPacer is a Session that spaces key presses itself (Samsung's keyGap, before each key
-// but the first): beam key adds no wait of its own, so nothing waits after the last key.
+// but the first): rimokon key adds no wait of its own, so nothing waits after the last key.
 type KeyPacer interface{ PacesKeys() }
 
-// NoLaunchParams is a TV that can't open an app with parameters (Samsung): beam app
+// NoLaunchParams is a TV that can't open an app with parameters (Samsung): rimokon app
 // --params says so before it looks the app up, so nothing reaches the TV.
 type NoLaunchParams interface{ NoLaunchParams() }
 
@@ -512,8 +527,8 @@ type FallbackApps interface {
 }
 
 // InputMenu is a Session whose TV can't list its inputs (Inputs is ErrUnsupported) but
-// shows its own menu of them (Samsung's source menu): beam input with no argument opens
-// it. (On a TV that can't list its inputs, beam input <n> asks SetInput for HDMI n by
+// shows its own menu of them (Samsung's source menu): rimokon input with no argument opens
+// it. (On a TV that can't list its inputs, rimokon input <n> asks SetInput for HDMI n by
 // number, an Input whose ID is "HDMI_<n>".)
 type InputMenu interface {
 	InputMenu(ctx context.Context) error
@@ -539,13 +554,13 @@ type Typer interface {
 }
 
 // Keyboarder is a Typer that can tell whether the TV's own keyboard is open, that is,
-// whether typing would reach anything: beam type warns when it isn't, and types anyway.
+// whether typing would reach anything: rimokon type warns when it isn't, and types anyway.
 type Keyboarder interface {
 	KeyboardOpen(ctx context.Context) (bool, error)
 }
 
 // GridTyper is a Session that types on the letter grid an app draws for its search (Plex,
-// Prime Video, ...), which takes only arrow keys: beam gridtype. With replace, it clears
+// Prime Video, ...), which takes only arrow keys: rimokon gridtype. With replace, it clears
 // the search box first. An app on screen whose grid it doesn't know, a grid that isn't on the
 // screen or has changed, letters that don't show in the search box, and ones that the grid
 // doesn't have are errors saying so.
@@ -568,8 +583,15 @@ type YouTubePlayer interface {
 	PlayYouTube(ctx context.Context, link string, say func(string)) error
 }
 
+// AccountChooser is a YouTubePlayer that answers YouTube's question of who's watching with the account that the
+// TV's youtube_account names: its number in the row, from the left, or config.Guest.
+type AccountChooser interface {
+	// AskedWho says whether YouTube on the TV was seen asking. The TV isn't asked for that.
+	AskedWho() bool
+}
+
 // YouTubeFollower is a Driver of a TV whose YouTube app says which video it plays, and where: rimokon
-// move opens that video on another TV.
+// move opens that video on another TV, and a link cast to several TVs is followed there.
 type YouTubeFollower interface {
 	FollowYouTube(ctx context.Context) (YouTubeApp, error)
 }
@@ -583,11 +605,22 @@ type YouTubeApp interface {
 	Close() error
 }
 
+// YouTubeSeeker is a YouTubeApp that takes its video to another time, and returns once it is there.
+type YouTubeSeeker interface {
+	Seek(ctx context.Context, to time.Duration) error
+}
+
 // AwaitOner is a Driver that, before a session, turns on a TV that is off and waits for
 // it to wake (saying so with say first). Its errors are said as they are; ctx's end
 // stops the wait.
 type AwaitOner interface {
 	AwaitOn(ctx context.Context, say func(string)) error
+}
+
+// OnConnector is a Driver that can connect with its TV on: one that's off is turned on first, saying so with say
+// (LG, which takes an app in Quick Start+ standby too, and nobody sees it then). ctx's end stops the wait.
+type OnConnector interface {
+	ConnectOn(ctx context.Context, mode PairMode, say func(string)) (Session, error)
 }
 
 // YouTubeSearcher is a Session that shows a YouTube search's results on the TV's own
@@ -606,12 +639,12 @@ type MediaKeys interface {
 
 // Screenshotter is a Session that takes a picture of the TV's screen: the file as the TV
 // sent it, and its pixels. Or it's a Driver, when that needs no session (Android TV's
-// network debugging): then the file alone, always a PNG, which beam shot saves as it came.
+// network debugging): then the file alone, always a PNG, which rimokon shot saves as it came.
 type Screenshotter interface {
 	Shot(ctx context.Context) (*image.Shot, error)
 }
 
-// PeekChecker is a Driver with a Screenshotter that can tell, before beam peek opens its
+// PeekChecker is a Driver with a Screenshotter that can tell, before rimokon peek opens its
 // window, that there'd be nothing to show in it: why.
 type PeekChecker interface {
 	CheckPeek(ctx context.Context) error
@@ -655,11 +688,12 @@ type Playing struct {
 	App, ID, Title, Channel, State string
 	Package                        string // the app's id on the TV
 	Position, Duration             time.Duration
+	Actions                        PlaybackActions
 }
 
 const NoPlace = -time.Second
 
-// PlayingJSON is p as beam's JSON gives what plays (beam tv playing --json, and the pipe's
+// PlayingJSON is p as rimokon's JSON gives what plays (rimokon tv playing --json, and the pipe's
 // playing), null for nothing.
 func PlayingJSON(p *Playing) any {
 	if p == nil {
@@ -669,10 +703,10 @@ func PlayingJSON(p *Playing) any {
 		if d <= NoPlace {
 			return nil
 		}
-		return py.Number(fmt.Sprint(int64(d / time.Second)))
+		return jsonv.Number(fmt.Sprint(int64(d / time.Second)))
 	}
-	return py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
-		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration))
+	return p.Actions.In(jsonv.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
+		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration)))
 }
 
 // Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05. NoPlace is "?".
@@ -687,7 +721,7 @@ func Clock(d time.Duration) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
-// Seeker is a Driver that knows what plays on its TV and can seek in it: beam tv playing
+// Seeker is a Driver that knows what plays on its TV and can seek in it: rimokon tv playing
 // and seek. Playing is nil when nothing plays, or the app doesn't say. Seek goes to to, or
 // with relative, that far from where it is now (back when to is negative), and returns
 // where it got to. When that isn't close to where it was going, it's an error as well; an
@@ -697,13 +731,13 @@ type Seeker interface {
 	Seek(ctx context.Context, to time.Duration, relative bool) (landed time.Duration, err error)
 }
 
-// Locator is a Driver that says where its TV is, as a connection finds it (beam tv host).
+// Locator is a Driver that says where its TV is, as a connection finds it (rimokon tv host).
 type Locator interface {
 	Host(ctx context.Context) (string, error)
 }
 
 // Blanker is a Session that turns the TV's panel off while the sound plays on, and back
-// on (beam tv screen off|on).
+// on (rimokon tv screen off|on).
 type Blanker interface {
 	Screen(ctx context.Context, on bool) error
 }

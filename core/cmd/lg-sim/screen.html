@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title></title>
+<!-- What screen.go says is on the TV, in Rimokon's look (docs/design.md). Everything is measured in the page's width, so that it's
+     the same picture in a window of any size. Our fonts are used if they're installed. -->
+<style>
+:root {--night:#240a23;--ink:#3a1238;--key:#4a2148;--line:#6b3f68;--quiet:#cdb9cc;--celadon:#bcdccb;--pad:#9cc4af;--mist:#f3faf5}
+* {box-sizing:border-box;margin:0;padding:0}
+body {position:relative;width:100vw;height:56.25vw;overflow:hidden;background:var(--night);color:var(--mist);cursor:none;
+  font:800 3.4vw/1.2 "Rounded Mplus 1c ExtraBold","M PLUS Rounded 1c","Baloo Bhaijaan 2 ExtraBold","Baloo Bhaijaan 2",ui-rounded,system-ui,sans-serif}
+body>* {position:absolute}
+.off>*,.off::before {display:none}
+
+/* Light when it comes on, and dark when it goes off */
+body::after {content:"";position:absolute;inset:0;background:#120411;opacity:0;transition:opacity .6s;pointer-events:none}
+.off::after {opacity:1;transition-duration:.15s}
+.off::before {content:"";display:block;position:absolute;z-index:1;left:49.5vw;bottom:2vw;width:1vw;height:1vw;border-radius:50%;background:var(--line)}
+
+#home {left:0;right:0;bottom:7vw;display:none;justify-content:center;gap:2.2vw;list-style:none}
+.home #home {display:flex}
+#home li {width:16vw;height:25vw;display:flex;flex-direction:column;justify-content:flex-end;padding:1.8vw;font-size:2.7vw;line-height:1.1;border-radius:3.4vw;
+  background:var(--key);transition:background .15s,color .15s,translate .15s}
+#home li::before {content:attr(data-letter);margin-bottom:auto;font-size:9vw;line-height:1}
+#home li.on {background:var(--celadon);color:var(--ink);translate:0 -2.6vw}
+
+#app {left:5vw;top:4vw;font-size:5.4vw;line-height:1.1}
+.app {background:var(--celadon);color:var(--ink)}
+.plain #app {inset:0;display:grid;place-content:center;font-size:8vw}
+#search {left:5vw;top:12.5vw;padding:1.3vw 3vw;border-radius:5vw;background:var(--mist);color:var(--ink);font-size:3.8vw}
+#rows {left:5vw;right:-4vw;bottom:-3vw;height:35vw;display:none;grid:1fr 1fr/repeat(4,1fr);gap:2.2vw}
+.app:not(.plain) #rows {display:grid}
+#rows i {border-radius:2.4vw;background:var(--pad)}
+#rows i:nth-child(3n+1) {background:var(--mist)}
+#rows i:nth-child(4n+3) {background:var(--ink)}
+
+#film {inset:0;width:100%;height:100%;display:none;background:#000}
+.film #film {display:block}
+#bar {left:0;right:0;bottom:0;height:8.4vw;padding:0 5vw;display:flex;align-items:center;gap:3vw;background:var(--night);color:var(--mist);translate:0 100%;transition:translate .3s}
+.track {flex:1;height:1.7vw;border-radius:1vw;background:var(--line);overflow:hidden}
+.track b {display:block;height:100%;min-width:1.7vw;border-radius:1vw;background:var(--celadon)}
+#pause {left:50%;top:50%;width:15vw;height:15vw;translate:-50% -50%;border-radius:50%;background:var(--mist);display:none}
+#pause::before {content:"";position:absolute;inset:4.4vw 4.6vw;border:solid var(--ink);border-width:0 1.9vw}
+.film.paused #pause {display:block}
+
+#volume {right:3vw;top:3vw;width:50vw;padding:1.6vw 4vw;display:flex;align-items:center;gap:2.6vw;border-radius:6vw;background:var(--mist);color:var(--ink);font-size:5.4vw;line-height:1.1;
+  opacity:0;transition:opacity .25s}
+#volume .track {background:var(--pad)}
+#volume .track b {background:var(--ink);transition:width .15s}
+#volume output {min-width:7vw;text-align:end}
+#volume svg {width:5.4vw;height:5.4vw;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.muted #volume .track b {background:var(--celadon)}
+#volume svg path:last-child,.muted #volume svg path:nth-child(2) {display:none}
+.muted #volume svg path:last-child {display:inline}
+
+#toast {right:3vw;top:3vw;max-width:72vw;padding:2.2vw 4vw;border-radius:5vw;background:var(--mist);color:var(--ink);font-size:4.2vw;opacity:0;translate:0 -2vw;transition:opacity .25s,translate .25s}
+#alert {left:50%;top:50%;width:64vw;padding:4.4vw;display:none;justify-items:center;gap:3.4vw;border-radius:5vw;background:var(--mist);color:var(--ink);font-size:5vw;text-align:center;translate:-50% -50%;
+  outline:100vw solid rgb(36 10 35 / .6)}
+#alert span {padding:1.3vw 5vw;border-radius:5vw;background:var(--ink);color:var(--mist);font-size:3.8vw}
+.alert #alert {display:grid}
+#typing {left:0;right:0;bottom:0;padding:2.4vw 12vw 2.8vw;display:grid;gap:1.5vw;background:var(--night);color:var(--mist);translate:0 100%;transition:translate .25s}
+#typing p {min-height:6vw;margin-bottom:.6vw;padding:.8vw 2.6vw;border-radius:3vw;background:var(--mist);color:var(--ink);font-size:3.8vw;white-space:pre}
+#typing p::after {content:"";display:inline-block;width:.4vw;height:3.8vw;margin-inline-start:.4vw;vertical-align:-.5vw;background:#5a3557}
+#typing div {display:flex;justify-content:center;gap:1vw}
+#typing i {width:6.6vw;height:4.6vw;display:grid;place-content:center;border-radius:2vw;background:var(--key);font-style:normal;font-size:2.7vw}
+#volume.on,#toast.on {opacity:1}
+#toast.on,#bar.on,#typing.on {translate:0 0}
+#volume.on~#toast {top:15vw}
+</style>
+</head>
+<body class="off">
+<h1 id="app"></h1>
+<p id="search" hidden></p>
+<div id="rows"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<ul id="home"></ul>
+<video id="film" muted playsinline></video>
+<div id="pause"></div>
+<div id="bar"><span id="title"></span><span class="track"><b></b></span></div>
+<div id="volume"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M4 9.5v5h3.5l5 4v-13l-5 4z"/><path d="M16 9a4.5 4.5 0 0 1 0 6M18.7 6.3a8.3 8.3 0 0 1 0 11.4"/><path d="m16.5 9.5 5 5m0-5-5 5"/></svg><span class="track"><b></b></span><output></output></div>
+<p id="toast" dir="auto"></p>
+<div id="alert"><p dir="auto"></p><span></span></div>
+<div id="typing"><p dir="auto"></p><div></div><div></div><div></div></div>
+<script>
+const $ = (id) => document.getElementById(id), timers = {};
+const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
+const make = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
+["qwertyuiop", "asdfghjkl", "zxcvbnm"].forEach((row, n) => $("typing").children[n + 1].append(...[...row].map((key) => make("i", key))));
+
+// On for this long, and then it goes by itself, as a TV's volume does
+function flash(id, ms) {
+  $(id).classList.add("on");
+  clearTimeout(timers[id]);
+  timers[id] = setTimeout(() => $(id).classList.remove("on"), ms);
+}
+
+let was = null;
+function draw(now) {
+  const all = document.body.classList;
+  document.body.className = !now.on ? "off" : now.film ? "film" : now.home ? "home" : "app";
+  all.toggle("plain", /^(Live TV|HDMI)/.test(now.app));  // no rows of things to choose there
+  all.toggle("paused", !!now.paused);
+  all.toggle("muted", !!now.muted);
+  all.toggle("alert", !!now.alert);
+  put($("app"), now.app || "");
+  $("search").hidden = !now.search;
+  put($("search"), now.search || "");
+  const apps = now.home || [];
+  if (apps.join() !== [...$("home").children].map((e) => e.textContent).join()) {
+    $("home").replaceChildren(...apps.map((name) => { const e = make("li", name); e.dataset.letter = name[0]; return e; }));
+  }
+  [...$("home").children].forEach((e, n) => e.classList.toggle("on", n === now.at));
+
+  const film = $("film"), starts = now.film && now.film !== film.dataset.of;
+  if (starts) {
+    film.src = "/film?" + encodeURIComponent(film.dataset.of = now.film);  // its address, so that another one is another
+    put($("title"), now.title);
+  } else if (!now.film && film.dataset.of) {
+    film.removeAttribute("src");
+    film.load();
+    delete film.dataset.of;
+  }
+  if (now.film) {
+    if (now.paused !== film.paused) now.paused ? film.pause() : film.play().catch(() => {});
+    if (Math.abs(film.currentTime - now.place) > 1.5) film.currentTime = now.place;
+    $("bar").querySelector("b").style.width = 100 * (film.currentTime / film.duration || 0) + "%";
+    if (starts || now.paused || was?.paused || Math.abs(now.place - was?.place) > 1) flash("bar", 3500);
+  } else $("bar").classList.remove("on");
+
+  $("volume").querySelector("b").style.width = now.volume + "%";
+  put($("volume").querySelector("output"), String(now.volume ?? ""));
+  if (now.on && was?.on && (now.volume !== was.volume || now.muted !== was.muted)) flash("volume", 2500);
+  if (now.on && was && now.toasts > (was.toasts || 0)) { put($("toast"), now.toast); flash("toast", 5000); }
+  put($("alert").children[0], now.alert?.message || "");
+  put($("alert").children[1], now.alert?.button || "");
+  put($("typing").children[0], now.text || "");
+  $("typing").classList.toggle("on", !!now.typing);
+  was = now;
+}
+
+(async function look() {
+  try { draw(await (await fetch("/state")).json()); } catch { draw({ on: false }); }  // (the simulator has ended)
+  setTimeout(look, 100);
+})();
+</script>
+</body>
+</html>

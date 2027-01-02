@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
-// pollTV is a session for beam's own pipe: its power answers come from a script (the
+// pollTV is a session for rimokon's own pipe: its power answers come from a script (the
 // last repeats), and it notes the keys pressed and the wakes.
 type pollTV struct {
 	bareTV
@@ -62,7 +62,7 @@ func (p *pollTV) Power(ctx context.Context, on bool) error {
 }
 
 func pipeCommand(kind string, out, errOut io.Writer) *command {
-	return &command{beam: &beam{stdout: out, stderr: errOut}, kind: kind}
+	return &command{rimokon: &rimokon{stdout: out, stderr: errOut}, kind: kind}
 }
 
 // Lines in, JSON out: keys, enter and wake reach the TV; the rest is skipped; a command
@@ -75,10 +75,10 @@ func TestSessionPipeLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false}\n"; out.String() != want {
+	if want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false, \"info\": false}\n"; out.String() != want {
 		t.Errorf("out %q, want %q", out.String(), want)
 	}
-	if want := "rimokon pipe: key: no HDMI-CEC key 'nope'\n"; errOut.String() != want {
+	if want := "rimokon: pipe: key: no HDMI-CEC key 'nope'\n"; errOut.String() != want {
 		t.Errorf("err %q, want %q", errOut.String(), want)
 	}
 	if want := []device.Key{"up", "ENTER", "down"}; !equalKeys(tv.keys, want) || tv.wakes != 1 || tv.polls != 1 {
@@ -124,7 +124,7 @@ func TestSessionPipePolls(t *testing.T) {
 	r, w := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- pipeCommand("cec", &out, io.Discard).sessionPipe(context.Background(), tv, tv, linesOf(t, r), &out)
+		done <- pipeCommand("roku", &out, io.Discard).sessionPipe(context.Background(), tv, tv, linesOf(t, r), &out)
 	}()
 	want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false}\n{\"power\": \"Standby\"}\n"
 	for end := time.Now().Add(5 * time.Second); out.String() != want && time.Now().Before(end); {
@@ -296,9 +296,9 @@ func (o *orderTV) Key(ctx context.Context, k device.Key) error {
 	return o.pollTV.Key(ctx, k)
 }
 
-// A line that has come goes before a poll that's due, as cectv's queue was read first:
-// with 20 lines waiting and the poll timer long fired, every key comes after the first
-// poll alone. (Taken in either order, at random, they'd interleave.)
+// A line that has come goes before a poll that's due: with 20 lines waiting and the poll timer
+// long fired, every key comes after the first poll alone. (Taken in either order, at random,
+// they'd interleave.)
 func TestSessionPipeLinesFirst(t *testing.T) {
 	var out, errOut bytes.Buffer
 	in := &drainedReader{r: strings.NewReader(strings.Repeat("key up\n", 20)), drained: make(chan struct{}),

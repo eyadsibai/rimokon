@@ -15,12 +15,12 @@ import (
 
 // youTubeOn is a server for an LG whose open connection says that YouTube plays a video there, in the
 // folder dir. Its line can say something else with "none", "plex", "playing {…}" and "end".
-func youTubeOn(t *testing.T) (f *fake, b *Beam, dir string) {
+func youTubeOn(t *testing.T) (f *fake, b *Rimokon, dir string) {
 	t.Helper()
 	f, b = newFake(t)
 	dir = t.TempDir()
-	beam := filepath.Join(dir, "beam")
-	b.Path = func() string { return beam }
+	rimokon := filepath.Join(dir, "rimokon")
+	b.Path = func() string { return rimokon }
 	t.Cleanup(b.Close)
 	about := b.About
 	b.About = func(kind string) Kind { k := about(kind); k.PipePlays = kind == "lg"; return k }
@@ -36,7 +36,7 @@ while read -r line; do
   n="${line#@}"; echo "{\"id\": ${n%%:*}, \"sent\": true}"
 done
 `
-	if err := os.WriteFile(beam, []byte(script), 0o755); err != nil {
+	if err := os.WriteFile(rimokon, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	return f, b, dir
@@ -48,18 +48,18 @@ func (f *fake) inFront(app, mode string) {
 }
 
 // told is the TV's part of what a page is told, now.
-func told(b *Beam) object {
+func told(b *Rimokon) object {
 	b.forgetStatus()
 	tv, _ := b.status()["tv"].(object)
 	return tv
 }
 
-func titleNow(b *Beam) string {
+func titleNow(b *Rimokon) string {
 	playing, _ := told(b)["playing"].(object)
 	return word(playing, "title")
 }
 
-func titleSoon(t *testing.T, b *Beam, what, want string) {
+func titleSoon(t *testing.T, b *Rimokon, what, want string) {
 	t.Helper()
 	for end := time.Now().Add(10 * time.Second); titleNow(b) != want; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(end) {

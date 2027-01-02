@@ -19,7 +19,7 @@ import (
 
 // Holding a key in the remote (#189): as on the Mac, a TV that takes a long press gets one, and on
 // the others an arrow or a volume key repeats. The keyboard and the mouse are Qt's own events in the
-// real window; the fixture beam writes down what the TV's pipe is sent.
+// real window; the fixture rimokon writes down what the TV's pipe is sent.
 
 // longPresses is what an Android TV's pipe says when it's ready, and listens what one's does that can be talked to.
 const (
@@ -88,7 +88,10 @@ func newHand(t *testing.T, ready string) *hand {
       else if (what === "up") testEvent.keyRelease(keys[name], Qt.NoModifier, 0)
       else if (what === "again") scope.keyDown({ key: keys[name], text: texts[name] || "", modifiers: 0, isAutoRepeat: true, accepted: false })
       else if (what === "press") testEvent.mousePress(button, button.width / 2, button.height / 2, left, Qt.NoModifier, 0)
-      else if (what === "off") testEvent.mouseMove(button, button.width / 2, -3 * button.height, 0, left, Qt.NoModifier)
+      else if (what === "off") {
+        let away = [button, button.width / 2, -3 * button.height, 0, left]
+        try { testEvent.mouseMove(...away) } catch (e) { testEvent.mouseMove(...away, Qt.NoModifier) }  // Qt 6.4's has one less
+      }
       else if (what === "lift") testEvent.mouseRelease(button, button.width / 2, button.height / 2, left, Qt.NoModifier, 0)
       else if (what === "liftoff") testEvent.mouseRelease(button, button.width / 2, -3 * button.height, left, Qt.NoModifier, 0)
       else if (what === "icon") testVolumeIcon(scope).clicked()
@@ -110,14 +113,14 @@ func newHand(t *testing.T, ready string) *hand {
     function testActive(): string { return String(remoteLoader.item.testActive) }
     function testHoldPad(): void {`)
 	const says, begins = `    echo '{"ready":true,"pad":"pointer"}'` + "\n", `  "tv pipe")` + "\n"
-	beam := strings.Replace(fakeRimokon, begins, begins+`    echo $$ > "$HOME/pipe-$tv"`+"\n", 1)
+	rimokon := strings.Replace(fakeRimokon, begins, begins+`    echo $$ > "$HOME/pipe-$tv"`+"\n", 1)
 	if ready != "" {
-		beam = strings.Replace(beam, says, "    echo '"+ready+"'\n", 1)
+		rimokon = strings.Replace(rimokon, says, "    echo '"+ready+"'\n", 1)
 	}
-	if ready != "" && !strings.Contains(beam, ready) || !strings.Contains(beam, "pipe-$tv") {
+	if ready != "" && !strings.Contains(rimokon, ready) || !strings.Contains(rimokon, "pipe-$tv") {
 		t.Fatal("the fixture's pipe is another")
 	}
-	s.write("bin/rimokon", beam, 0755)
+	s.write("bin/rimokon", rimokon, 0755)
 	return s
 }
 
@@ -393,11 +396,11 @@ func TestAClosedRemoteLetsGoOnTheTV(t *testing.T) {
 				return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
 			})
 			tv.Set(map[string]any{"record_key_actions": true})
-			beam := contract.New(t).Path("install/bin/rimokon")
-			s.write("bin/rimokon", "#!/bin/sh\nexec '"+beam+"' \"$@\"\n", 0755)
+			rimokon := contract.New(t).Path("install/bin/rimokon")
+			s.write("bin/rimokon", "#!/bin/sh\nexec '"+rimokon+"' \"$@\"\n", 0755)
 			s.write("config/rimokon/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
 			s.env = append(s.env, "RIMOKON_TEST_KEY_WAIT=3600")
-			if r := s.runBeam(beam, "pair"); r.code != 0 {
+			if r := s.runRimokon(rimokon, "pair"); r.code != 0 {
 				t.Fatalf("pair: %+v", r)
 			}
 			s.open()
@@ -509,7 +512,7 @@ func TestAKeyHeldWhileTheTVChanges(t *testing.T) {
 	s.write("status-den.json", twoTVStatus("den"), 0600)
 	s.write("status-bedroom.json", twoTVStatus("bedroom"), 0600)
 	s.write("status.json", twoTVStatus("den"), 0600)
-	s.start("remote", "BEAM_TV=den")
+	s.start("remote", "RIMOKON_TV=den")
 	s.waitFor("den", func(state appState) bool { return state.Connected && state.Target == "den" })
 	s.until("the window has the keyboard", s.active)
 	s.does("down RIGHT")

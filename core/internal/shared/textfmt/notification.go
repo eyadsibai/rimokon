@@ -6,7 +6,7 @@ import (
 	"unicode/utf8"
 )
 
-// NotificationMaxRunes is Beam's conservative single-line notification limit.
+// NotificationMaxRunes is Rimokon's conservative single-line notification limit.
 const NotificationMaxRunes = 160
 
 // IsNotificationLine allows a nonblank UTF-8 line with ordinary Unicode

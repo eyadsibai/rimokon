@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // These are the fixture's documented admission limits. Fill the actual
@@ -118,7 +118,7 @@ func rejectHistoryCast(t *testing.T, s *Sim, c net.Conn, msg castv2.Message) {
 		time.Sleep(time.Millisecond)
 	}
 	before.Set("connections", 0)
-	if got, want := string(reviewCastState(t, s)), py.Dumps(before, true); got != want {
+	if got, want := string(reviewCastState(t, s)), jsonv.Dumps(before, true); got != want {
 		t.Error("over-limit Cast request changed retained history or device state")
 	}
 
@@ -126,7 +126,7 @@ func rejectHistoryCast(t *testing.T, s *Sim, c net.Conn, msg castv2.Message) {
 	// another history entry while the limit is reached.
 	historyEureka(t, s, HTTPPort, "fixture.cast", http.StatusServiceUnavailable)
 	historyEureka(t, s, HTTPSPort, "fixture.cast", http.StatusServiceUnavailable)
-	if got, want := string(reviewCastState(t, s)), py.Dumps(before, true); got != want {
+	if got, want := string(reviewCastState(t, s)), jsonv.Dumps(before, true); got != want {
 		t.Error("over-limit Eureka request changed retained history or device state")
 	}
 }
@@ -176,7 +176,7 @@ func TestHistoryByteLimitAndReset(t *testing.T) {
 	c := openControlSender(t, s)
 	sendReviewCast(t, c, castv2.NSMedia, transport, payload)
 	old := readReviewMedia(t, c, 1)
-	if py.AsObject(old.Get("media")).Get("contentId") != "accepted.mp4" {
+	if jsonv.AsObject(old.Get("media")).Get("contentId") != "accepted.mp4" {
 		t.Fatal("final in-budget LOAD was not installed")
 	}
 	assertHistory(t, s, chunks+1, 1, 0, 1)

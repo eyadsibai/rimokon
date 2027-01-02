@@ -55,7 +55,7 @@ func TestFindingATVThatsOn(t *testing.T) {
 				answered <- true
 				return tc.on
 			}
-			f.beam = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
+			f.rimokon = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
 				runs = append(runs, strings.Join(args, " "))
 				return true
 			}
@@ -107,7 +107,7 @@ func TestATVThatDoesntSayItsOnIsWokenInTime(t *testing.T) {
 	start := time.Now()
 	var woken time.Duration
 	ctx, cancel := context.WithCancel(t.Context())
-	k.finder.beam = func(context.Context, string, string, time.Duration, ...string) bool {
+	k.finder.rimokon = func(context.Context, string, string, time.Duration, ...string) bool {
 		woken = time.Since(start)
 		cancel()
 		return true
@@ -130,7 +130,7 @@ func TestAStopWhileTheTVIsAskedWhetherItsOn(t *testing.T) {
 		return device.On
 	}
 	k.finder.dlna = func(context.Context, string, int) (screen, error) { return nil, dlna.ErrDiscoveryTimeout }
-	k.finder.beam = func(context.Context, string, string, time.Duration, ...string) bool { t.Error("woken"); return true }
+	k.finder.rimokon = func(context.Context, string, string, time.Duration, ...string) bool { t.Error("woken"); return true }
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {

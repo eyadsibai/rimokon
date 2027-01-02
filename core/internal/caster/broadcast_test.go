@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
@@ -30,8 +30,8 @@ type wall struct {
 	tvs map[string]*couch // by name
 	mu  sync.Mutex        // for all that follows, and what's in the TVs
 	at  time.Time
-	ran []string // of beam, with its stdin
-	ok  bool     // what beam answers
+	ran []string // of rimokon, with its stdin
+	ok  bool     // what rimokon answers
 	log []string
 }
 
@@ -49,7 +49,7 @@ type couch struct {
 	late      chan bool // being found does
 	stays     bool      // it doesn't start by itself
 	appRefuse bool
-	faulty    string    // where Beam has a fault: load or look
+	faulty    string    // where Rimokon has a fault: load or look
 	slow      chan bool // a seek waits for this
 	blind     chan bool // and a look for this
 	blinded   bool      // as one does
@@ -59,6 +59,7 @@ type couch struct {
 	looks     int       // it has been looked at so often
 	unknown   bool      // it doesn't say where it is
 	noSeeks   bool      // it refuses every jump
+	still     bool      // and one while it's paused, as a real LG (#782)
 	said      toPlay    // to Play
 	lists     []string  // the types that it says it plays
 }
@@ -107,7 +108,7 @@ func (c *couch) seek(to float64) bool {
 	}
 	took := false
 	c.tell(fmt.Sprint("seek ", to), func() {
-		if took = !c.noSeeks; took {
+		if took = !c.noSeeks && !(c.still && c.say.state == "PAUSED_PLAYBACK"); took {
 			c.at = to
 		}
 	})
@@ -141,7 +142,7 @@ func (c *couch) close()                       {}
 func (w *wall) put(change func()) { w.mu.Lock(); defer w.mu.Unlock(); change() }
 
 // newWall has these TVs: "name kind" or "name kind cast".
-func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
+func newWall(t *testing.T, tvs ...string) (*wall, *jsonv.Object) {
 	t.Helper()
 	w := &wall{table: newTable(t), tvs: map[string]*couch{}, at: time.Unix(1_800_000_000, 0), ok: true}
 	script(t, filepath.Join(w.dir, "bin"), "ffmpeg", `echo "$*" >>'`+w.dir+`/ffmpeg.ran'; echo converted`)
@@ -155,7 +156,7 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 		}
 		c := &couch{w: w, name: f[0], lg: f[1] == "lg" && via == "dlna"}
 		w.tvs[f[0]], hosts[host] = c, c
-		group = append(group, py.NewObject().Set("name", f[0]).Set("kind", f[1]).Set("host", host).Set("via", via))
+		group = append(group, jsonv.NewObject().Set("name", f[0]).Set("kind", f[1]).Set("host", host).Set("via", via))
 	}
 	open := func(ctx context.Context, host string) (screen, error) {
 		c := hosts[host]
@@ -177,12 +178,12 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 		return s, hosts[host].name, err
 	}
 	w.finder.kind = func(string) string { return "chromecast" }
-	w.finder.beam = func(_ context.Context, name, stdin string, _ time.Duration, args ...string) (ok bool) {
+	w.finder.rimokon = func(_ context.Context, name, stdin string, _ time.Duration, args ...string) (ok bool) {
 		w.put(func() { w.ran = append(w.ran, name+"|"+strings.Join(args, " ")+"|"+stdin); ok = w.ok })
 		return ok
 	}
 	w.finder.youtube = func(ctx context.Context, name, link string, _ func(string)) bool {
-		return w.finder.beam(ctx, name, link+"\n", youtubeTime, "tv", "youtube", "--stdin")
+		return w.finder.rimokon(ctx, name, link+"\n", youtubeTime, "tv", "youtube", "--stdin")
 	}
 	w.queuePlayer.now = func() (at time.Time) { w.put(func() { at = w.at }); return at }
 	w.server.now = w.queuePlayer.now
@@ -191,7 +192,7 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 	posts := make(chan func(), 100000)
 	w.queuePlayer.post = func(_ string, do func()) { posts <- do }
 	w.posted = posts
-	return w, py.NewObject().Set("group", group)
+	return w, jsonv.NewObject().Set("group", group)
 }
 
 // go on: time goes by for all of them.
@@ -222,7 +223,7 @@ func (w *wall) until(what string, is func() bool) {
 			return
 		}
 		if time.Now().After(end) {
-			w.t.Fatalf("waited 10 s for %s; it's %s", what, py.Dumps(w.Status().State, true))
+			w.t.Fatalf("waited 10 s for %s; it's %s", what, jsonv.Dumps(w.Status().State, true))
 		}
 	}
 }
@@ -261,9 +262,9 @@ func (w *wall) lookedAt(names ...string) {
 	})
 }
 
-func (w *wall) row(name string) *py.Object {
+func (w *wall) row(name string) *jsonv.Object {
 	for _, x := range listed(w.Status().State.Get("group")) {
-		if o := py.AsObject(x); text(o.Get("name")) == name {
+		if o := jsonv.AsObject(x); text(o.Get("name")) == name {
 			return o
 		}
 	}
@@ -295,7 +296,7 @@ func (w *wall) told(name string, want ...string) {
 func (w *wall) last(name string) (h handed) { w.put(func() { h = w.tvs[name].last }); return h }
 
 // plays starts it, and has every TV playing.
-func (w *wall) plays(to *py.Object, src string) {
+func (w *wall) plays(to *jsonv.Object, src string) {
 	w.t.Helper()
 	w.do("play", to, src)
 	var want []string
@@ -312,7 +313,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	w, to := newWall(t, "a lg", "b dlna", "hub chromecast cast", "ultra chromecast cast")
 	// Their names are their models: a Nest Hub plays up to 720p, and so both get that
 	w.put(func() { w.tvs["hub"].name = "Nest Hub" })
-	to.Set("skipped", []any{py.NewObject().Set("name", "desk").Set("kind", "cec").Set("why", "can't")})
+	to.Set("skipped", []any{jsonv.NewObject().Set("name", "desk").Set("kind", "cec").Set("why", "can't")})
 	w.do("play", to, w.film("a.mp4"))
 	w.states("a playing", "b playing", "hub playing", "ultra playing", "desk skipped")
 	a, b, hub, ultra := w.last("a"), w.last("b"), w.last("hub"), w.last("ultra")
@@ -322,7 +323,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	if hub != ultra || !strings.Contains(hub.url, "/stream/") || hub.mime != "video/mp4" {
 		t.Error(hub, ultra)
 	}
-	if v := w.group.formats[true].video; !strings.Contains(strings.Join(v.convert.Video, " "), "720") {
+	if v := w.group.formats[byCast].video; !strings.Contains(strings.Join(v.convert.Video, " "), "720") {
 		t.Error("the Cast devices get", v.convert.Video)
 	}
 	st := w.Status()
@@ -330,9 +331,9 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 		t.Errorf("a broadcast says that it waits: %v", st.State.Get("waiting"))
 	}
 	if text(st.State.Get("leader")) != "a" || st.TV != "a" || text(st.State.Get("state")) != "playing" || len(listed(st.State.Get("group"))) != 5 {
-		t.Error(py.Dumps(st.State, true))
+		t.Error(jsonv.Dumps(st.State, true))
 	}
-	if n := w.group.formats[false].video.length; n != 600 {
+	if n := w.group.formats[byDLNA].video.length; n != 600 {
 		t.Error(n)
 	}
 
@@ -370,7 +371,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	if len(w.server.sent) != 0 || len(w.server.doors) != 0 || len(w.server.tvs) != 0 {
 		t.Error("something can still be fetched")
 	}
-	if _, err := os.Stat(g.formats[true].video.dir); err == nil {
+	if _, err := os.Stat(g.formats[byCast].video.dir); err == nil {
 		t.Error("its folder is still there")
 	}
 	w.do("pause", nil)
@@ -396,12 +397,12 @@ func TestOneThatFailsLeavesTheOthers(t *testing.T) {
 		t.Error(m)
 	}
 	if st := w.Status().State; text(st.Get("state")) != "playing" || text(st.Get("leader")) != "a" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	w.put(func() { w.tvs["a"].say = looked{state: "?", gone: true} })
 	w.states("a error")
 	if st := w.Status().State; text(st.Get("state")) != "error" || text(st.Get("message")) != "No TV could play it: Lost the TV" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	all := strings.Join(w.log, "\n")
 	for _, want := range []string{"broadcast: a (dlna): lost; rimokon cast status has why", "broadcast: b (dlna): failed; rimokon cast status has why"} {
@@ -418,7 +419,7 @@ func TestOneThatFailsLeavesTheOthers(t *testing.T) {
 	}
 }
 
-// A fault in Beam while it deals with one TV leaves the others, and a file that's gone isn't
+// A fault in Rimokon while it deals with one TV leaves the others, and a file that's gone isn't
 // named in the log.
 func TestAFaultInOneTVsPart(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
@@ -446,7 +447,7 @@ func TestAFaultInOneTVsPart(t *testing.T) {
 }
 
 // One that's still being woken isn't stopped when it comes: it never starts.
-// The TV isn't left playing by a fault either, though Beam doesn't know what it's doing.
+// The TV isn't left playing by a fault either, though Rimokon doesn't know what it's doing.
 func TestAFaultStopsTheTV(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
 	w.queuePlayer.crash = func(string, any, []byte) {}
@@ -488,6 +489,7 @@ func TestALateStop(t *testing.T) {
 		t.Error("it plays", h.title)
 	}
 	w.do("stop", nil)
+	w.until("the stop", loads(1)) // a busy computer may take longer over it than w.do waits
 	w.told("a", "stop")
 }
 
@@ -711,7 +713,7 @@ func TestAPlayThatWasStopped(t *testing.T) {
 func TestWhatItHoldsWhenAllAreDone(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
 	w.plays(to, w.film("old.mp4"))
-	dir := w.group.formats[false].video.dir
+	dir := w.group.formats[byDLNA].video.dir
 	w.pass(graceLoad + time.Second)
 	w.put(func() { w.tvs["a"].say = looked{state: "STOPPED"} })
 	w.states("a stopped", "b playing")
@@ -970,7 +972,7 @@ func TestTheEndWithASlowTV(t *testing.T) {
 	a.holds = make(chan bool)
 	w.do("play", to, w.film("old.mp4"))
 	w.until("the load", func() (is bool) { w.put(func() { is = len(a.told) > 0 }); return is })
-	dir, began := w.group.formats[true].video.dir, time.Now()
+	dir, began := w.group.formats[byCast].video.dir, time.Now()
 	w.End()
 	if took := time.Since(began); took > 2*endWait {
 		t.Error("it took", took)
@@ -1110,11 +1112,13 @@ func TestYouTubeInEachTVsOwnApp(t *testing.T) {
 		t.Error(h)
 	}
 	if st := w.Status().State; text(st.Get("leader")) != "cc" || text(w.row("lg").Get("mode")) != "tvapp" || text(st.Get("title")) != "A song" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	w.do("pause", nil)
 	w.do("resume", nil)
-	w.do("seek", nil, "40")
+	if err := w.Do("seek", []any{"40"}, nil); err == nil || !strings.Contains(err.Error(), "the YouTube app of lg, sam, so") {
+		t.Error("nobody knows how to jump there, and it says:", err)
+	}
 	w.do("stop", nil)
 	w.told("cc", "load", "pause", "play", "seek 40", "stop")
 	w.put(func() { slices.Sort(w.ran) })
@@ -1176,8 +1180,8 @@ func TestARestartForgetsWhereItWas(t *testing.T) {
 	}
 }
 
-// A TV that refuses a jump stays where it is, is believed as before, and is named; the others are taken
-// there (#782).
+// A TV that refuses a jump as it plays stays where it is, is believed as before, and is named; the others are
+// taken there (#782).
 func TestABroadcastJumpATVRefuses(t *testing.T) {
 	w, to := newWall(t, "a lg", "b sony", "c lg")
 	w.plays(to, w.film("a.mp4"))
@@ -1197,10 +1201,12 @@ func TestABroadcastJumpATVRefuses(t *testing.T) {
 	if at := []int{w.place("a"), w.place("b"), w.place("c")}; !slices.Equal(at, []int{100, 50, 100}) {
 		t.Error("they're at", at)
 	}
+	refused("resync", "b didn't take the jump")
 	w.put(func() { w.tvs["b"].say.state = "PAUSED_PLAYBACK" })
 	w.lookedAt("b")
 	w.states("a playing", "b paused", "c playing")
-	refused("resync", "b didn't take the jump")
+	w.put(func() { w.tvs["b"].say.state = "PLAYING" })
+	w.states("a playing", "b playing", "c playing")
 	w.put(func() { w.tvs["a"].noSeeks = true })
 	refused("seek", "a, b didn't take the jump", "200")
 	w.put(func() { w.tvs["a"].noSeeks, w.tvs["b"].noSeeks = false, false })
@@ -1234,7 +1240,7 @@ func TestAJumpInALiveStream(t *testing.T) {
 func TestABroadcastAndTheQueue(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
 	w.finder.stands = func(_ context.Context, host string) []string { return []string{host} }
-	one := py.NewObject().Set("host", "192.0.2.1").Set("tv", "a")
+	one := jsonv.NewObject().Set("host", "192.0.2.1").Set("tv", "a")
 	a, b := w.film("a.mp4"), w.film("b.mp4")
 	w.do("play", one, a, b)
 	w.settle()
@@ -1250,7 +1256,7 @@ func TestABroadcastAndTheQueue(t *testing.T) {
 	w.do("clear", nil)
 	w.told("b", "stop")
 	if w.group != nil || len(w.items) != 0 || text(w.Status().State.Get("state")) != "idle" {
-		t.Error("it's still", py.Dumps(w.Status().State, true))
+		t.Error("it's still", jsonv.Dumps(w.Status().State, true))
 	}
 	w.plays(to, w.film("c.mp4"))
 	w.do("play", one, b)
@@ -1262,12 +1268,12 @@ func TestABroadcastAndTheQueue(t *testing.T) {
 	}
 	for _, c := range []struct {
 		args []any
-		opts *py.Object
+		opts *jsonv.Object
 		why  string
 	}{
 		{[]any{a, b}, to, "a broadcast plays one video at a time"},
 		{[]any{"library:tv/1"}, to, "a broadcast plays files and links; play a library item on one TV"},
-		{[]any{a}, py.NewObject().Set("group", []any{py.NewObject().Set("name", "x")}), "none of those TVs can take a video"},
+		{[]any{a}, jsonv.NewObject().Set("group", []any{jsonv.NewObject().Set("name", "x")}), "none of those TVs can take a video"},
 	} {
 		if err := w.Do("play", c.args, c.opts); err == nil || err.Error() != c.why || w.group != nil {
 			t.Error(err)
@@ -1587,12 +1593,12 @@ func TestATVInABroadcastThatSaysTransitioning(t *testing.T) {
 			}
 		}
 	})
-	if len(said) != 0 { // CAST_DEBUG isn't on
+	if len(said) != 0 { // RIMOKON_CAST_DEBUG isn't on
 		t.Errorf("%q", said)
 	}
 }
 
-// With CAST_DEBUG=1, what each TV says while it starts is logged as it changes.
+// With RIMOKON_CAST_DEBUG=1, what each TV says while it starts is logged as it changes.
 func TestWhatATVInABroadcastSaysWhileItStarts(t *testing.T) {
 	w, to := newWall(t, "a dlna")
 	w.server.Debug = true
@@ -1664,10 +1670,11 @@ func TestABroadcastLGsStandingClockRunsOn(t *testing.T) {
 	looks := func() { w.lookedAt("a", "b") }
 	looks() // a has said PLAYING: 0 s
 	for s := 1; s <= 12; s++ {
-		if s >= 10 { // past the load's grace, its clock stands at 0:00 for a look more
-			w.put(func() { w.tvs["a"].at = float64(s - 3) }) // what it says goes: 7, as it was at 8
+		if s < 10 { // past the load's grace, its clock stands at 0:00 for a look more
+			w.pass(time.Second)
+		} else {
+			w.goesTo(float64(s-3), "a") // what it says goes: 7, as it was at 8
 		}
-		w.pass(time.Second)
 		looks()
 		if s < 2 {
 			if state := text(w.row("a").Get("state")); state != "starting" {
@@ -1694,7 +1701,7 @@ func TestABroadcastLGsStandInAStream(t *testing.T) {
 	fetch := &Fetch{First: stand.Add(-20 * time.Second), Last: stand, Bytes: 1}
 	sent := &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(),
-		formats: map[bool]*format{false: {sent: sent}}, changed: func() {}}
+		formats: map[way]*format{byDLNA: {sent: sent}}, changed: func() {}}
 	m := &member{g: g, tv: tv{screen: &stage{say: looked{state: "PLAYING"}}}, kind: "lg", via: "dlna", state: "playing",
 		on: memberOn{mode: "stream", length: 600}, pos: memberPosition{seen: stand, stand: stand}, device: memberDevice{ips: []string{flowFixtureIP}}}
 	m.heard.clock.observe(0, stand.Add(stillPlaying)) // as it was taken to play, its clock at 0:00
@@ -1795,11 +1802,10 @@ func TestABroadcastLGPausedInAStandGoesByTheTV(t *testing.T) {
 				w.put(func() { w.tvs["a"].at = 5 })
 				w.pass(time.Second)
 				w.lookedAt("a")
-				w.put(func() { w.tvs["a"].at = 2 }) // then it's taken back
-			} else {
-				w.put(func() { w.tvs["a"].say.state, w.tvs["a"].at = "PLAYING", 2 })
+				w.goesTo(2, "a") // then it's taken back
+			} else { // (as goesTo does, and it plays)
+				w.put(func() { w.tvs["a"].say.state, w.tvs["a"].at, w.at = "PLAYING", 2, w.at.Add(time.Second) })
 			}
-			w.pass(time.Second)
 			w.lookedAt("a")
 			want := map[bool]string{true: "paused", false: "playing"}[tc == "its clock catches up"]
 			if got, state := w.place("a"), text(w.row("a").Get("state")); got != 2 || state != want {
@@ -1994,7 +2000,7 @@ func TestABroadcastLGPausedMidPlayStaysWhereItWas(t *testing.T) {
 			w.pass(graceSeek + time.Second)
 			w.lookedAt("a")
 			w.lgAt("paused, the TV at 0:10", want)
-			w.do("pause", nil) // from beam too, for a resume to go on from
+			w.do("pause", nil) // from rimokon too, for a resume to go on from
 			w.lookedAt("a")
 			w.do("resume", nil)
 			w.states("a playing")
@@ -2147,7 +2153,7 @@ func TestABroadcastPausedInASeeksGrace(t *testing.T) {
 }
 
 // A pause from a broadcast LG's own remote while its clock stands at 0:00 after the load holds
-// where it was said to be, as a pause from beam does: the TV's 0:00 as it's paused isn't where
+// where it was said to be, as a pause from rimokon does: the TV's 0:00 as it's paused isn't where
 // it is (#645).
 func TestABroadcastLGPausedFromItsRemoteInAStand(t *testing.T) {
 	w := wallStand(t)
@@ -2246,4 +2252,26 @@ func TestAnAndroidTVsOwnYouTubeAppInABroadcast(t *testing.T) {
 	if want := []string{"den|tv stop|", "den|tv youtube --stdin|" + link + "\n"}; !slices.Equal(w.ran, want) {
 		t.Errorf("%q", w.ran)
 	}
+}
+
+// A Roku has its own YouTube app, and no other way to play anything: one whose app doesn't take the link says so, and
+// isn't cast to. The others play.
+func TestARokusOwnYouTubeAppInABroadcast(t *testing.T) {
+	w, to := newWall(t, "den roku", "old dlna")
+	w.prep.visit = nowhere
+	w.prep.resolve = func(context.Context, string, *Encoder) (*Link, error) {
+		return &Link{Title: "A song", Info: Info{Streams: []Stream{}}}, nil
+	}
+	w.do("play", to, aYouTubeLink)
+	w.states("den playing", "old playing")
+	if mode := text(w.row("den").Get("mode")); mode != "tvapp" {
+		t.Errorf("den is played to by %q", mode)
+	}
+	w.ok = false
+	w.do("play", to, aYouTubeLink)
+	w.states("den error", "old playing")
+	if m := text(w.row("den").Get("message")); m != "Its YouTube app didn't open the video" {
+		t.Error(m)
+	}
+	w.told("den")
 }

@@ -49,7 +49,7 @@ func network(t *testing.T, answers ...string) *int {
 	t.Helper()
 	was := again
 	t.Cleanup(func() { again = was })
-	t.Setenv("BEAM_NO_DISCOVERY", "0") // nothing is asked: again is the test's
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0") // nothing is asked: again is the test's
 	searches := 0
 	again = func(ctx context.Context, is func(context.Context, string) bool) string {
 		searches++
@@ -179,8 +179,8 @@ func TestNotFollowed(t *testing.T) {
 			}
 			return 0
 		},
-		"an address given": func(t *testing.T, _ *Driver) int { t.Setenv("ANDROIDTV_HOST", emptied); return 0 },
-		"the search off":   func(t *testing.T, _ *Driver) int { t.Setenv("BEAM_NO_DISCOVERY", "1"); return 0 },
+		"an address given": func(t *testing.T, _ *Driver) int { t.Setenv("RIMOKON_ANDROIDTV_HOST", emptied); return 0 },
+		"the search off":   func(t *testing.T, _ *Driver) int { t.Setenv("RIMOKON_NO_DISCOVERY", "1"); return 0 },
 		"pinned":           func(_ *testing.T, d *Driver) int { d.pinned = true; return 0 },
 		"another MAC":      func(_ *testing.T, d *Driver) int { d.fields["mac"] = otherMAC; return 1 },
 	} {
@@ -270,7 +270,7 @@ func TestFingerprintAfterChangingTheTVsPort(t *testing.T) {
 	for _, key := range []string{"api_port", "pair_port"} {
 		t.Run(key, func(t *testing.T) {
 			sim, d := aTV(t, map[string]string{"mac": ""})
-			t.Setenv("ANDROIDTV_HOST", "")
+			t.Setenv("RIMOKON_ANDROIDTV_HOST", "")
 			other, err := atvremote.Start(atvremote.Options{Host: sim.Host()})
 			if err != nil {
 				t.Fatal(err)
@@ -297,7 +297,7 @@ func TestFingerprintAfterChangingTheTVsPort(t *testing.T) {
 // the old pairing bind a different remote at the same forwarded address.
 func TestPairAfterChangingTheTVsPort(t *testing.T) {
 	sim, d := unpaired(t, nil)
-	t.Setenv("ANDROIDTV_HOST", "")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "")
 	line := savedAt(d, sim.Host())
 	if err := config.WritePrivate(config.ConfigFile(), []byte(line)); err != nil {
 		t.Fatal(err)
@@ -317,14 +317,14 @@ func TestPairAfterChangingTheTVsPort(t *testing.T) {
 // Only the connection to the TV set up, and one that it takes, says which it is.
 func TestTheFingerprintIsntSaved(t *testing.T) {
 	for name, change := range map[string]func(d *Driver, sim *atvremote.Sim){
-		"an address given":  func(d *Driver, sim *atvremote.Sim) { d.host = emptied; t.Setenv("ANDROIDTV_HOST", sim.Host()) },
+		"an address given":  func(d *Driver, sim *atvremote.Sim) { d.host = emptied; t.Setenv("RIMOKON_ANDROIDTV_HOST", sim.Host()) },
 		"another TV":        func(d *Driver, _ *atvremote.Sim) { d.fields["mac"] = otherMAC },
 		"it isn't paired":   func(_ *Driver, sim *atvremote.Sim) { set(t, sim, map[string]any{"forget_client": true}) },
 		"no name in config": func(d *Driver, _ *atvremote.Sim) { d.info.Name = "" },
 	} {
 		t.Run(name, func(t *testing.T) {
 			sim, d := aTV(t, nil)
-			t.Setenv("ANDROIDTV_HOST", "")
+			t.Setenv("RIMOKON_ANDROIDTV_HOST", "")
 			change(d, sim)
 			if s, err := d.open(bg); err == nil {
 				s.Close()

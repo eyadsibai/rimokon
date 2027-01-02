@@ -23,7 +23,7 @@ import (
 )
 
 func TestUUID(t *testing.T) {
-	// python3 -c 'import uuid; print(uuid.uuid5(uuid.NAMESPACE_URL, "samsung-127.0.0.1"))'
+	// The expected UUID uses version 5 and the URL namespace.
 	if got, want := UUID("samsung-127.0.0.1"), "07f46e1e-8fcf-5120-b710-3bf15e34e194"; got != want {
 		t.Errorf("%s, want %s", got, want)
 	}
@@ -582,6 +582,22 @@ func TestListenWaitsForAPortJustClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
+	// So is a UDP port
+	udp, err := ListenPacket("127.0.0.1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	searches := udp.LocalAddr().(*net.UDPAddr).Port
+	heldUDP, err := udp.(*net.UDPConn).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	udp.Close()
+	time.AfterFunc(50*time.Millisecond, func() { heldUDP.Close() })
+	if udp, err = ListenPacket("127.0.0.1", searches); err != nil {
+		t.Fatal(err)
+	}
+	defer udp.Close()
 	if other, err := Listen("127.0.0.1", port); !errors.Is(err, syscall.EADDRINUSE) {
 		t.Errorf("a port that stays taken: %v, %v", other, err)
 	}

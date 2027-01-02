@@ -32,7 +32,7 @@ func TestPlain(t *testing.T) {
 	h := newSameHome(t)
 	h.Stub("cast", `echo "cast $*" >>'`+h.Path("runs")+`'`)
 	settle(t, h, "# my TVs\n\n"+nativeBox+"[cast]\nhwenc = 'vaapi'\ndlna_port = 8799\n", nil)
-	h.Beam("cast", "pause").Want(0, "", "")
+	h.Rimokon("cast", "pause").Want(0, "", "")
 	if got := ran(t, h); got != "cast pause\n" {
 		t.Errorf("ran %q", got)
 	}
@@ -45,13 +45,15 @@ func TestAnyOtherIsRefusedWhateverTheCommand(t *testing.T) {
 		{"shell statement", nativeBox + "touch ran-it\n", "5: invalid TOML settings"},
 		{"wrong type", "default = 5\n", "1: invalid or unknown TOML setting 'default'"},
 		{"invalid setting", "[tv.a]\ntoken = 'private'\n", "2: invalid or unknown TOML setting 'tv.a.token'"},
+		{"quiet hours without a time zone", nativeTVA + "[volume_limits.tv.a]\nquiet_hours = [{from = '23:00', to = '07:00', max = 25}]\n",
+			`5: missing TOML setting 'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := guardedHome(t)
 			settle(t, h, c.text, nil)
 			for _, args := range [][]string{{"status"}, {"tvs"}, {"vol", "5"}, {"-t", "box", "status"}, {"use", "box"},
 				{"library", "list"}, {"logs", "--debug-on"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}, {"speakers", "--json"}, {"link", "none"}, {"forget", "box"}} {
-				h.Beam(args...).Want(2, "", "beam: "+h.Path(configFile)+":"+c.diagnostic+"\n")
+				h.Rimokon(args...).Want(2, "", "rimokon: "+h.Path(configFile)+":"+c.diagnostic+"\n")
 				if read(t, h, configFile) != c.text {
 					t.Errorf("%v changed settings", args)
 				}
@@ -63,9 +65,9 @@ func TestAnyOtherIsRefusedWhateverTheCommand(t *testing.T) {
 func refusedAt(t *testing.T, h *contract.Home, path string, line int, args ...string) {
 	t.Helper()
 	conf := read(t, h, configFile)
-	h.Beam(args...).WantMatch(2, "", "beam: "+regexp.QuoteMeta(path)+":"+strconv.Itoa(line)+": (settings are plain |a byte order mark|invalid TOML settings)[^\n]*\n")
+	h.Rimokon(args...).WantMatch(2, "", "rimokon: "+regexp.QuoteMeta(path)+":"+strconv.Itoa(line)+": (settings are plain |a byte order mark|invalid TOML settings)[^\n]*\n")
 	if got := read(t, h, configFile); got != conf {
-		t.Errorf("beam %s changed config", args)
+		t.Errorf("rimokon %s changed config", args)
 	}
 }
 
@@ -77,10 +79,10 @@ func TestTheLearnedFileToo(t *testing.T) {
 	for _, args := range [][]string{{"tvs"}, {"use", "a"}} {
 		refusedAt(t, h, h.Path(learnedFile), 1, args...)
 		if got := read(t, h, learnedFile); got != learned {
-			t.Errorf("beam %s changed the learned file to %q", strings.Join(args, " "), got)
+			t.Errorf("rimokon %s changed the learned file to %q", strings.Join(args, " "), got)
 		}
 		if _, err := os.Lstat(marker); !os.IsNotExist(err) {
-			t.Errorf("beam %s: learned substitution marker stat = %v, want not exist", strings.Join(args, " "), err)
+			t.Errorf("rimokon %s: learned substitution marker stat = %v, want not exist", strings.Join(args, " "), err)
 		}
 	}
 }
@@ -97,13 +99,13 @@ func TestACommandInItNeverRuns(t *testing.T) {
 	}
 }
 
-// beam doctor says which line, and how to write it
+// rimokon doctor says which line, and how to write it
 func TestTheDoctorSaysWhichLine(t *testing.T) {
 	h := newSameHome(t)
 	for _, tool := range []string{"ffmpeg", "yt-dlp"} {
 		h.Stub(tool, "exit 99")
 	}
-	must(t, os.MkdirAll(h.Path("config/beam/keys/library"), 0o700))
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys/library"), 0o700))
 	for _, c := range []struct {
 		text string
 		line int
@@ -129,22 +131,22 @@ func TestTheLibrary(t *testing.T) {
 	}{{"# invalid setting\nvideo_dirs = $MEDIA\n", 2}, {"if true; then MEDIA=127.0.0.1; fi\n", 1}} {
 		t.Run(c.before, func(t *testing.T) {
 			h := newSameHome(t)
-			must(t, os.MkdirAll(h.Path("config/beam/keys/library"), 0o700))
+			must(t, os.MkdirAll(h.Path("config/rimokon/keys/library"), 0o700))
 			token := `{"url": "http://127.0.0.1:8096", "token": "t"}` + "\n"
-			h.File("config/beam/keys/library/jf.token", token, 0o600)
+			h.File("config/rimokon/keys/library/jf.token", token, 0o600)
 			settle(t, h, c.before+lines, nil)
 			for _, args := range [][]string{{"library", "list"}, {"library", "recent"}, {"library", "search", "x"},
 				{"library", "remove", "jf"}} {
 				refusedAt(t, h, h.Path(configFile), c.line, args...)
 			}
-			if got := read(t, h, "config/beam/keys/library/jf.token"); got != token {
+			if got := read(t, h, "config/rimokon/keys/library/jf.token"); got != token {
 				t.Errorf("the token is now %q", got)
 			}
 		})
 	}
 }
 
-// beam setup stops before it asks or finds anything, and changes nothing
+// rimokon setup stops before it asks or finds anything, and changes nothing
 func TestSetup(t *testing.T) {
 	for _, c := range []struct {
 		name, text string
@@ -171,15 +173,15 @@ func TestTheScreen(t *testing.T) {
 	settle(t, h, "default = 'desk'\n[tv.desk]\nkind = 'samsung'\nhost = '127.0.0.25'\n[screen]\nmode = $(echo 120)\n", nil)
 	why := h.Path(configFile) + ":6: invalid TOML settings\n"
 	for _, action := range []string{"on", "mirror", "off"} {
-		h.Beam("screen", action).Want(2, "", "beam: "+why)
+		h.Rimokon("screen", action).Want(2, "", "rimokon: "+why)
 	}
 	if got := ran(t, h); got != "" {
 		t.Errorf("ran %q", got)
 	}
 }
 
-// The proxies, which curl and Python read in small letters (http_proxy, https_proxy, ftp_proxy,
-// all_proxy, no_proxy; or in capitals), are settings too: what Beam runs has them as written.
+// Child processes must receive each proxy setting with its case intact.
+// Some tools look for lowercase names such as http_proxy.
 func TestTheProxiesInSmallLetters(t *testing.T) {
 	h := newSameHome(t)
 	seen := h.Path("seen")
@@ -187,7 +189,7 @@ func TestTheProxiesInSmallLetters(t *testing.T) {
 	settle(t, h, "environment.RIMOKON_SPEAKER = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
 		"environment.https_proxy = 'http://127.0.0.1:3129'\nenvironment.ftp_proxy = 'http://127.0.0.1:3130'\nenvironment.all_proxy = 'socks5://127.0.0.1:1080'\n"+
 		"environment.no_proxy = 'localhost,.lan'\nenvironment.HTTPS_PROXY = 'http://127.0.0.1:3131'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.40'\n", nil)
-	h.Beam("sonos", "list_queue").Want(0, "20\n", "")
+	h.Rimokon("sonos", "list_queue").Want(0, "20\n", "")
 	if got := read(t, h, "seen"); got != "http://127.0.0.1:3128|http://127.0.0.1:3129|http://127.0.0.1:3130|"+
 		"socks5://127.0.0.1:1080|localhost,.lan|http://127.0.0.1:3131\n" {
 		t.Errorf("sonos had %q", got)
@@ -199,9 +201,9 @@ func TestTheProxiesInSmallLetters(t *testing.T) {
 func TestTVCommandsRefuseMalformedSettings(t *testing.T) {
 	h := newSameHome(t)
 	settle(t, h, "# wrong type\ndefault = $A\n[tv.desk]\nkind = 'lg'\nhost = '127.0.0.9'\n", nil)
-	said := "beam: " + h.Path(configFile) + ":2: invalid TOML settings\n"
-	h.With("BEAM_TV=desk").Beam("tv", "on").Want(2, "", said)
-	h.Beam("on").Want(2, "", said)
+	said := "rimokon: " + h.Path(configFile) + ":2: invalid TOML settings\n"
+	h.With("RIMOKON_TV=desk").Rimokon("tv", "on").Want(2, "", said)
+	h.Rimokon("on").Want(2, "", said)
 }
 
 // What a refusal says of the line (its value, written out) is for the terminal: the log's line
@@ -212,16 +214,16 @@ func TestARefusalsLineInTheLogHasNoValue(t *testing.T) {
 	settle(t, h, "[environment]\nA = '"+secret+"'\nB = $A\n", nil)
 	var log string
 	for _, args := range [][]string{{"tvs"}, {"on"}, {"use", "a"}, {"library", "list"}, {"logs", "--debug-on"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}, {"screen", "status"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 2 || !strings.Contains(r.Err, "invalid TOML settings") || strings.Contains(r.Err, secret) {
-			t.Errorf("beam %s: exit %d, %q", strings.Join(args, " "), r.Code, r.Err)
+			t.Errorf("rimokon %s: exit %d, %q", strings.Join(args, " "), r.Code, r.Err)
 		}
-		now := read(t, h, "state/beam/beam.log")
+		now := read(t, h, "state/rimokon/rimokon.log")
 		added, ok := strings.CutPrefix(now, log)
 		if !ok {
-			t.Errorf("beam %s changed the previous log entries", strings.Join(args, " "))
+			t.Errorf("rimokon %s changed the previous log entries", strings.Join(args, " "))
 		} else if args[0] != "logs" && !strings.Contains(added, "line 3 of config.toml is invalid TOML") {
-			t.Errorf("beam %s: new log entries lack the line-number diagnostic: %q", strings.Join(args, " "), added)
+			t.Errorf("rimokon %s: new log entries lack the line-number diagnostic: %q", strings.Join(args, " "), added)
 		}
 		log = now
 	}
@@ -237,26 +239,26 @@ func TestTOMLEmptyArraysAreNotDefaults(t *testing.T) {
 	}
 	h.File("Videos/clip.mp4", "fixture", 0o600)
 	h.ConfigTOML("apps = []\nvideo_dirs = []\n")
-	if got := h.Beam("apps", "--json"); got.Code != 0 || !strings.Contains(got.Out, `"apps": []`) {
+	if got := h.Rimokon("apps", "--json"); got.Code != 0 || !strings.Contains(got.Out, `"apps": []`) {
 		t.Errorf("empty apps: %d %q %q", got.Code, got.Out, got.Err)
 	}
-	if got := h.Beam("videos"); got.Code != 0 || strings.TrimSpace(got.Out) != "[]" {
+	if got := h.Rimokon("videos"); got.Code != 0 || strings.TrimSpace(got.Out) != "[]" {
 		t.Errorf("empty dirs: %d %q %q", got.Code, got.Out, got.Err)
 	}
 	h.ConfigTOML("# defaults\n")
-	if got := h.Beam("apps", "--json"); got.Code != 0 || !strings.Contains(got.Out, "Netflix") {
+	if got := h.Rimokon("apps", "--json"); got.Code != 0 || !strings.Contains(got.Out, "Netflix") {
 		t.Errorf("default apps: %d %q %q", got.Code, got.Out, got.Err)
 	}
-	if got := h.Beam("videos"); got.Code != 0 || !strings.Contains(got.Out, "clip.mp4") {
+	if got := h.Rimokon("videos"); got.Code != 0 || !strings.Contains(got.Out, "clip.mp4") {
 		t.Errorf("default dirs: %d %q %q", got.Code, got.Out, got.Err)
 	}
 }
 
 func TestTOMLRejectsReservedEnvironmentKeys(t *testing.T) {
 	h := contract.New(t)
-	for _, key := range []string{"BEAM_TEST_NO_WOL", "RIMOKON_TEST_NO_WOL", "RIMOKON_E2E_REAL", "RIMOKON_CONTRACT_STRICT", "RIMOKON_EMU_FIXTURE"} {
+	for _, key := range []string{"RIMOKON_TEST_NO_WOL", "RIMOKON_E2E_REAL", "RIMOKON_CONTRACT_STRICT", "RIMOKON_EMU_FIXTURE"} {
 		h.ConfigTOML("[environment]\n" + key + " = '1'\n")
-		got := h.Beam("tvs")
+		got := h.Rimokon("tvs")
 		if got.Code == 0 || !strings.Contains(got.Err, key) {
 			t.Errorf("accepted reserved %s: %d %q", key, got.Code, got.Err)
 		}
@@ -272,10 +274,10 @@ func TestTOMLRefusesTheOldNamesOfVariables(t *testing.T) {
 		if c.now == "" { // it has a setting of its own, [cast] dlna_port
 			why = "invalid or unknown TOML setting 'environment." + c.old + "'"
 		}
-		h.Beam("tvs").Want(2, "", "beam: "+h.Path("config/beam/config.toml")+":7: "+why+"\n")
+		h.Rimokon("tvs").Want(2, "", "rimokon: "+h.Path("config/rimokon/config.toml")+":7: "+why+"\n")
 	}
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_LG_HOST = '127.0.0.8'\n")
-	h.Beam("tv", "host").Want(0, "127.0.0.8\n", "")
+	h.Rimokon("tv", "host").Want(0, "127.0.0.8\n", "")
 }
 
 // Invalid names reserved for device tables must not slip into environment.
@@ -283,7 +285,7 @@ func TestTOMLRejectsInvalidNamedEntries(t *testing.T) {
 	h := contract.New(t)
 	for _, key := range []string{"RIMOKON_TV_B", "RIMOKON_TV_", "RIMOKON_SPEAKER_Den", "RIMOKON_SONOS_Arc", "RIMOKON_LIBRARY_"} {
 		h.ConfigTOML("[environment]\n" + key + " = '127.0.0.1'\n")
-		result := h.Beam("tvs")
+		result := h.Rimokon("tvs")
 		if result.Code != 2 || !strings.Contains(result.Err, key) {
 			t.Errorf("TOML accepted invalid named entry %s: exit %d, %q", key, result.Code, result.Err)
 		}

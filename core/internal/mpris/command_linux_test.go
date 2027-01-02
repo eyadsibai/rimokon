@@ -31,7 +31,7 @@ func gone(t *testing.T, pid int) {
 	t.Errorf("process %d is still there", pid)
 }
 
-// A beam tv ... that hangs is killed, with what it started, not left to pile up.
+// A rimokon tv ... that hangs is killed, with what it started, not left to pile up.
 func TestCommand_TooLong(t *testing.T) {
 	b := newBridge(t)
 	pidFile := filepath.Join(t.TempDir(), "pid")
@@ -88,7 +88,7 @@ func TestCommand_AChildThatLeftTheGroup(t *testing.T) {
 	gone(t, pid)
 }
 
-// When beam mpris ends, what it's running is killed, and not called a failure.
+// When rimokon mpris ends, what it's running is killed, and not called a failure.
 func TestCommand_TheEnd(t *testing.T) {
 	b := newBridge(t)
 	time.AfterFunc(200*time.Millisecond, b.stop)
@@ -107,7 +107,7 @@ func TestCommand_Exits(t *testing.T) {
 		out.String() != "hi\n" || errs.String() != "no\n" {
 		t.Errorf("exit %d, %v, %q, %q", code, err, out.String(), errs.String())
 	}
-	if _, err := b.command(10*time.Second, "", io.Discard, io.Discard, "/nonexistent/beam"); err == nil {
+	if _, err := b.command(10*time.Second, "", io.Discard, io.Discard, "/nonexistent/rimokon"); err == nil {
 		t.Error("a program that isn't there ran")
 	}
 }
@@ -120,7 +120,7 @@ func TestSpawn_AFailure(t *testing.T) {
 	b.o.Stderr = &stderr
 	b.spawn("sh", "-c", "echo 'cast: no such file: /home/u/secret.mkv' >&2; exit 1", "/home/u/secret.mkv")
 	b.work.Wait()
-	if !strings.HasPrefix(stderr.String(), "rimokon mpris: -c ") || !strings.HasSuffix(stderr.String(), " failed: cast: no such file: /home/u/secret.mkv\n") {
+	if !strings.HasPrefix(stderr.String(), "rimokon: mpris: -c ") || !strings.HasSuffix(stderr.String(), " failed: cast: no such file: /home/u/secret.mkv\n") {
 		t.Errorf("stderr %q", stderr.String())
 	}
 	log, _ := os.ReadFile(os.Getenv("XDG_STATE_HOME") + "/rimokon/rimokon.log")
@@ -130,7 +130,7 @@ func TestSpawn_AFailure(t *testing.T) {
 }
 
 func TestWhat(t *testing.T) {
-	for argv, want := range map[string]string{"/usr/bin/beam tv pause": "beam tv", "/x/cast play /home/u/a.mkv": "cast play",
+	for argv, want := range map[string]string{"/usr/bin/rimokon tv pause": "rimokon tv", "/x/cast play /home/u/a.mkv": "cast play",
 		"/x/cast": "cast", "/x/cast /home/u/a.mkv": "cast …"} {
 		if got := what(strings.Fields(argv)); got != want {
 			t.Errorf("what(%q) = %q", argv, got)

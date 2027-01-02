@@ -35,7 +35,7 @@ func TestCastPlanNeverOpensKnownFIFO(t *testing.T) {
 	}
 
 	for _, name := range []string{"pipe.mp4", "link.mp4"} {
-		p := readCastPlan(t, h.Beam("cast", "--plan", "--json", h.Path(name)), 0)
+		p := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", h.Path(name)), 0)
 		if p.Complete {
 			t.Fatal("FIFO was considered complete")
 		}

@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// MDXWait is how long ScreenID waits for the YouTube app's answer (pychromecast's 10 s).
+// MDXWait is how long ScreenID waits for the YouTube app's answer.
 var MDXWait = 10 * time.Second
 
 // ErrNoScreen is a YouTube app that didn't say its screen id.

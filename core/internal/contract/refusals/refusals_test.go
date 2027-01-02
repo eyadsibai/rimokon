@@ -1,6 +1,5 @@
-// What beam says when it can't take a command as far as a TV: a TV it can't find, a kind it
-// doesn't know, a command the TV's kind hasn't. The Go beam says it itself, as the bash beam
-// says it, and never hands the command back (#352).
+// Package refusals checks how commands report missing TVs, unknown kinds
+// and unsupported operations (#352).
 package refusals
 
 import (
@@ -16,7 +15,7 @@ import (
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
 const (
-	logFile = "state/beam/beam.log"
+	logFile = "state/rimokon/rimokon.log"
 )
 
 // tvs are a TV of each kind, none of which answers, and one of a kind there isn't.
@@ -93,13 +92,13 @@ func (h *home) lines(name string) []string {
 	return l[:len(l)-1]
 }
 
-// refused runs beam with args, which ends with code, nothing on stdout and stderr, and a
+// refused runs rimokon with args, which ends with code, nothing on stdout and stderr, and a
 // line in the log for the command: "<part> ERROR <cmd>: exit <code> in <T>: <why>".
 // A line with no reason has why "".
 func (h *home) refused(code int, stderr, cmd, why string, args ...string) {
 	h.t.Helper()
 	before := len(h.lines(logFile))
-	h.Beam(args...).Want(code, "", stderr)
+	h.Rimokon(args...).Want(code, "", stderr)
 	got := h.lines(logFile)[before:]
 	if why != "" {
 		why = ": " + why
@@ -107,7 +106,7 @@ func (h *home) refused(code int, stderr, cmd, why string, args ...string) {
 	want := regexp.MustCompile(`^\S+ rimokon ERROR \[\d+\] ` + regexp.QuoteMeta(cmd) +
 		`: exit ` + strconv.Itoa(code) + ` in [0-9.]+s` + regexp.QuoteMeta(why) + `$`)
 	if len(got) != 1 || !want.MatchString(got[0]) {
-		h.t.Errorf("beam %s: the log's new lines are %q, want one matching %s", strings.Join(args, " "), got, want)
+		h.t.Errorf("rimokon %s: the log's new lines are %q, want one matching %s", strings.Join(args, " "), got, want)
 	}
 }
 

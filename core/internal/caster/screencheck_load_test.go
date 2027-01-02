@@ -38,7 +38,7 @@ func TestAScreenCheckThatEndsAsAPatternLoads(t *testing.T) {
 				simtest.Alone(t)
 				h := newHome(t)
 				t.Setenv("XDG_RUNTIME_DIR", filepath.Dir(h.run))
-				t.Setenv("DLNA_PORT", "0")
+				t.Setenv("RIMOKON_DLNA_PORT", "0")
 				t.Setenv("PATH", filepath.Join(h.dir, "bin"))
 				script(t, filepath.Join(h.dir, "bin"), "ffmpeg", "for path do :; done; printf 'a pattern' >\"$path\"")
 				was := patternWait
@@ -79,14 +79,14 @@ func TestAScreenCheckThatEndsAsAPatternLoads(t *testing.T) {
 				restores := 0
 				done := make(chan error, 1)
 				go func() {
-					done <- ScreenCheck(ctx, tv.Host(), false, true, in, &out, func(context.Context) ScreenForeground {
+					done <- ScreenCheck(ctx, MessageTarget{Host: tv.Host(), LG: true, Remember: func(context.Context) ScreenForeground {
 						if c.next {
 							show(player)
 						}
 						return ScreenForeground{App: before,
 							Current: func(context.Context) (string, error) { return tv.State().App, nil },
 							Restore: func(context.Context) error { restores++; show(before); return nil }}
-					})
+					}}, in, &out)
 				}()
 				loads := func(file string) {
 					t.Helper()

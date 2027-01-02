@@ -14,7 +14,7 @@ import (
 func tomlHome(t *testing.T) string {
 	t.Helper()
 	dir := sandbox(t)
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	return dir
 }
 
@@ -55,7 +55,7 @@ dlna_port = 8765
 	if speakers["arc"].Value("kind") != "sonos" || speakers["arc"].Value("host") != "127.0.0.3" {
 		t.Fatal("the TOML speaker must win over the learned alias")
 	}
-	if s.Value("BEAM_TV") != "bedroom" || s.Value("DLNA_PORT") != "8765" {
+	if s.Value("RIMOKON_TV") != "bedroom" || s.Value("RIMOKON_DLNA_PORT") != "8765" {
 		t.Fatal("wrong default or port")
 	}
 }
@@ -144,7 +144,7 @@ func TestTOMLFirstSetupCreatesPrivateConfig(t *testing.T) {
 		t.Fatalf("config mode = %o", info.Mode().Perm())
 	}
 	settings, err := Settings()
-	if err != nil || settings.Value("BEAM_TV") != "desk" {
+	if err != nil || settings.Value("RIMOKON_TV") != "desk" {
 		t.Fatalf("new settings: %v", err)
 	}
 }
@@ -195,7 +195,7 @@ func TestReadOnlyExplicitEmptySpeakerCannotBeOverridden(t *testing.T) {
 		t.Fatal("link claimed success despite an explicit empty read-only speaker")
 	}
 	s, err := Settings()
-	if err != nil || LinkedSpeaker(s.Record("BEAM_TV_desk")) != "" {
+	if err != nil || LinkedSpeaker(s.Record("RIMOKON_TV_desk")) != "" {
 		t.Fatalf("read-only setting changed: %v", err)
 	}
 	if textfmt.Exists(LearnedFile()) {
@@ -204,8 +204,8 @@ func TestReadOnlyExplicitEmptySpeakerCannotBeOverridden(t *testing.T) {
 }
 
 var testProcessNames = []string{
-	"BEAM_ANDROID_EMULATOR_TEST", "BEAM_ATV_API_PORT", "BEAM_BIN",
-	"BEAM_CEC_VIVID", "BEAM_EMULATOR_HOME", "BEAM_NIX_DARWIN_WITNESS", "BEAM_SIMTEST_CHECK_FIXTURE",
+	"RIMOKON_ANDROID_EMULATOR_TEST", "RIMOKON_ATV_API_PORT", "RIMOKON_BIN",
+	"RIMOKON_CEC_VIVID", "RIMOKON_EMULATOR_HOME", "RIMOKON_NIX_DARWIN_WITNESS", "RIMOKON_SIMTEST_CHECK_FIXTURE",
 }
 
 func TestTOMLRejectsAllTestProcessNames(t *testing.T) {
@@ -233,7 +233,7 @@ func TestTOMLFieldChangesKeepExplicitEmptyOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tv := s.Record("BEAM_TV_den")
+	tv := s.Record("RIMOKON_TV_den")
 	if tv.Value("mac") != "" || LinkedSpeaker(tv) != "" {
 		t.Fatal("learned settings became active")
 	}
@@ -264,7 +264,7 @@ func TestTOMLSetupKeepsAnExplicitUnlinkWhenTVChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tv := s.Record("BEAM_TV_den")
+	tv := s.Record("RIMOKON_TV_den")
 	if !tv.Has("speaker") || LinkedSpeaker(tv) != "" {
 		t.Fatal("setup reactivated a learned speaker")
 	}
@@ -277,7 +277,7 @@ func TestTOMLTypedInlineSettingEditIsUnsafe(t *testing.T) {
 	tomlHome(t)
 	before := "log = { debug = false }\n"
 	write(t, ConfigFile(), before)
-	err := saveSetting("BEAM_LOG_DEBUG", "1")
+	err := saveSetting("RIMOKON_LOG_DEBUG", "1")
 	var unsafe Unsafe
 	if !errors.As(err, &unsafe) || unsafe.Why != "cannot safely edit log.debug" {
 		t.Fatalf("want Unsafe for inline settings, got %v", err)
@@ -292,7 +292,7 @@ func TestTOMLNamedInlineEditUsesTablePath(t *testing.T) {
 		name string
 		edit func() error
 	}{
-		{"generic setting", func() error { return saveSetting("BEAM_TV_den", "lg 127.0.0.2") }},
+		{"generic setting", func() error { return saveSetting("RIMOKON_TV_den", "lg 127.0.0.2") }},
 		{"TV setup", func() error { return testSetup.AddTV("den", "lg", "127.0.0.2") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

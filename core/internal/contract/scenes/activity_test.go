@@ -27,14 +27,14 @@ func TestActivityOnTVAndLinkedSpeaker(t *testing.T) {
 	spk, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { spk.Close() })
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	run := func(code int, args ...string) string {
 		t.Helper()
-		r := h.Beam(append([]string{"-t", "=den", "activity"}, args...)...)
+		r := h.Rimokon(append([]string{"-t", "=den", "activity"}, args...)...)
 		if r.Code != code {
 			t.Fatalf("%v got %d: %s %s", args, r.Code, r.Out, r.Err)
 		}
@@ -113,16 +113,16 @@ func TestActivityOnTVAndLinkedSpeaker(t *testing.T) {
 func TestActivityRejectsUnsafeLinesBeforeIO(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default='den'\n[tv.den]\nkind='lg'\nhost='127.0.0.1'\n")
-	h.Beam("activity", "status").Want(0, "no activity on den\n", "")
+	h.Rimokon("activity", "status").Want(0, "no activity on den\n", "")
 	for i, bad := range []string{"activity movie", "scene ; action", "text private", "cast play bad", "-t upstairs on", "-s other vol 4", "play", "key enter", "sleep 20", "vol up", "vol 543", "app netflix --url URL", "on\napp netflix\noff\napp netflix", "app web https://example.invalid/"} {
 		name := fmt.Sprintf("unsafe%d", i)
 		scene(t, h, name, bad+"\n")
-		got := h.Beam("activity", name)
+		got := h.Rimokon("activity", name)
 		if got.Code == 0 || !strings.Contains(got.Err, "activity") || strings.Contains(got.Err, "private") {
 			t.Fatalf("unsafe line %d: %d %s", i, got.Code, got.Err)
 		}
 	}
-	h.Beam("activity", "status").Want(0, "no activity on den\n", "")
+	h.Rimokon("activity", "status").Want(0, "no activity on den\n", "")
 }
 
 func TestActivityRecoveryOnFailureAndTargetChanges(t *testing.T) {
@@ -134,19 +134,19 @@ func TestActivityRecoveryOnFailureAndTargetChanges(t *testing.T) {
 	spk, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { spk.Close() })
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	scene(t, h, "quiet", "vol 9\nwait 0.01\napp netflix\n")
 	must(t, spk.Set(map[string]any{"volume": 28, "clear": true}))
-	if r := h.Beam("activity", "quiet"); r.Code != 0 {
+	if r := h.Rimokon("activity", "quiet"); r.Code != 0 {
 		t.Fatalf("start %d %s", r.Code, r.Err)
 	}
 	// Same address, different output binding. Detect this before opening a new session.
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind='lg'\nhost='" + tv.Host() + "'\n")
-	if r := h.Beam("activity", "stop"); r.Code == 0 || !strings.Contains(r.Err, "changed") {
+	if r := h.Rimokon("activity", "stop"); r.Code == 0 || !strings.Contains(r.Err, "changed") {
 		t.Fatalf("changed target accepted: %d %s", r.Code, r.Err)
 	}
 	var saved lg.State
@@ -156,7 +156,7 @@ func TestActivityRecoveryOnFailureAndTargetChanges(t *testing.T) {
 	}
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind='lg'\nhost='" + tv.Host() + "'\nspeaker='bar'\n[speaker.bar]\nkind='sonos'\nhost='127.0.0.1'\n")
 	scene(t, h, "quiet", "app youtube\n")
-	if r := h.Beam("activity", "stop"); r.Code != 0 || spk.State().Volume != 28 {
+	if r := h.Rimokon("activity", "stop"); r.Code != 0 || spk.State().Volume != 28 {
 		t.Fatalf("edited scene used instead of recorded actions: %s %s", r.Out, r.Err)
 	}
 }
@@ -170,18 +170,18 @@ func TestActivityPreflightIdentityAndNewLimit(t *testing.T) {
 	spk, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { spk.Close() })
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	scene(t, h, "night", "mute\nvol 10\napp netflix\n")
 	scene(t, h, "bad", "mute\napp not-installed\n")
 	opts := []string{"activity", "night"}
-	if r := h.Beam("activity", "bad"); r.Code == 0 || spk.State().Muted {
+	if r := h.Rimokon("activity", "bad"); r.Code == 0 || spk.State().Muted {
 		t.Fatalf("partial plan applied %v", r)
 	}
-	if r := h.Beam(opts...); r.Code != 0 {
+	if r := h.Rimokon(opts...); r.Code != 0 {
 		t.Fatalf("movie: %s %s", r.Err, r.Out)
 	}
 	if spk.State().Volume != 10 || !spk.State().Muted {
@@ -193,12 +193,12 @@ func TestActivityPreflightIdentityAndNewLimit(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { other.Close() })
 	must(t, other.Set(map[string]any{"volume": 10, "muted": true, "clear": true}))
-	substitute := h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", other.Port()))
-	if attempt := substitute.Beam("activity", "stop"); attempt.Code == 0 || !strings.Contains(attempt.Err, "changed") || other.State().Volume != 10 {
+	substitute := h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", other.Port()))
+	if attempt := substitute.Rimokon("activity", "stop"); attempt.Code == 0 || !strings.Contains(attempt.Err, "changed") || other.State().Volume != 10 {
 		t.Fatalf("reassigned identity got the original level: %s %s", attempt.Out, attempt.Err)
 	}
 	h.ConfigTOML("default='den'\n[tv.den]\nkind='lg'\nhost='" + tv.Host() + "'\nspeaker='bar'\n[speaker.bar]\nkind='sonos'\nhost='127.0.0.1'\n[volume_limits.speaker.bar]\nquiet_hours=[{from='00:00',to='12:00',max=11},{from='12:00',to='00:00',max=11}]\n")
-	if r := h.Beam("activity", "stop"); r.Code == 0 || spk.State().Volume != 10 || !strings.Contains(r.Err, "limit") {
+	if r := h.Rimokon("activity", "stop"); r.Code == 0 || spk.State().Volume != 10 || !strings.Contains(r.Err, "limit") {
 		t.Fatalf("restored past a new limit: %s %s", r.Out, r.Err)
 	}
 }
@@ -207,7 +207,7 @@ func TestActivityPreviewWithNoNetwork(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default='first'\n[tv.first]\nkind='lg'\nhost='127.0.0.1'\n[tv.alias]\nkind='lg'\nhost='127.0.0.1'\n")
 	scene(t, h, "limit", "vol 25\n")
-	h.Beam("-t", "=first", "activity", "limit", "--plan").Want(0, "plan for first\n  line 1  volume 25\nUse activity stop to put back settings that still match. Power stays as it is.\n", "")
+	h.Rimokon("-t", "=first", "activity", "limit", "--plan").Want(0, "plan for first\n  line 1  volume 25\nUse activity stop to put back settings that still match. Power stays as it is.\n", "")
 }
 
 func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
@@ -219,9 +219,9 @@ func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
 	spk, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { spk.Close() })
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	scene(t, h, "invalid", "mute\napp no-such-app-1234\n")
@@ -231,14 +231,14 @@ func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
 	scene(t, h, "mask", "vol 6\nvol 11\n")
 	prior := spk.State()
 	for _, n := range []string{"invalid", "mask"} {
-		if got := h.Beam("activity", n); got.Code == 0 || !strings.Contains(got.Err, "activity") {
+		if got := h.Rimokon("activity", n); got.Code == 0 || !strings.Contains(got.Err, "activity") {
 			t.Fatal("invalid action accepted")
 		}
 		if spk.State().Muted != prior.Muted || spk.State().Volume != prior.Volume {
 			t.Fatal("a later invalid step reached speaker")
 		}
 	}
-	if got := h.Beam("activity", "remotepair"); got.Code != 0 {
+	if got := h.Rimokon("activity", "remotepair"); got.Code != 0 {
 		t.Fatalf("room: %s %s", got.Err, got.Out)
 	}
 	var state lg.State
@@ -246,14 +246,14 @@ func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
 	if state.Volume != 5 || !state.Muted {
 		t.Fatal("tv. audio did not go to the named TV")
 	}
-	if got := h.Beam("activity", "stop"); got.Code != 0 {
+	if got := h.Rimokon("activity", "stop"); got.Code != 0 {
 		t.Fatal(got.Err)
 	}
 	tv.State(&state)
 	if state.Volume != 12 || state.Muted {
 		t.Fatal("TV levels or mute were not restored")
 	}
-	if got := h.Beam("activity", "drift"); got.Code != 0 {
+	if got := h.Rimokon("activity", "drift"); got.Code != 0 {
 		t.Fatal(got.Err)
 	}
 	// If a pairing file is replaced in place, same route and alias,
@@ -271,7 +271,7 @@ func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
 	if err := os.WriteFile(names[0], []byte("new-owner"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if got := h.Beam("activity", "stop"); got.Code == 0 || !strings.Contains(got.Err, "changed") || spk.State().Volume != 13 {
+	if got := h.Rimokon("activity", "stop"); got.Code == 0 || !strings.Contains(got.Err, "changed") || spk.State().Volume != 13 {
 		t.Fatal(got.Err, got.Out)
 	}
 }
@@ -285,18 +285,18 @@ func TestActivityOnATVThatOpensAnAppLater(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Opens: lg.RealOpens})
 	})
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + tv.Host() + "'\n")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	var before, state lg.State
 	tv.State(&before)
 	for step, app := range map[string]string{"app netflix": "netflix", "input 1": "com.webos.app.hdmi1"} {
 		scene(t, h, "movie", "tv mute\n"+step+"\n")
-		if r := h.Beam("activity", "movie"); r.Code != 0 {
+		if r := h.Rimokon("activity", "movie"); r.Code != 0 {
 			t.Fatalf("%s: %d %s %s", step, r.Code, r.Out, r.Err)
 		}
 		if tv.State(&state); state.App != app || !state.Muted {
 			t.Fatalf("%s: the TV has %s, muted %t", step, state.App, state.Muted)
 		}
-		if r := h.Beam("activity", "stop"); r.Code != 0 || r.Err != "" {
+		if r := h.Rimokon("activity", "stop"); r.Code != 0 || r.Err != "" {
 			t.Fatalf("%s, stop: %d %s %s", step, r.Code, r.Out, r.Err)
 		}
 		if tv.State(&state); state.App != before.App || state.Muted {
@@ -313,7 +313,7 @@ func TestActivityWaitLetsTheRemoteThrough(t *testing.T) {
 				return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 			})
 			h.ConfigTOML("default='den'\n[tv.den]\nkind='lg'\nhost='" + screen.Host() + "'\n")
-			if r := h.Beam("tv", "vol"); r.Code != 0 {
+			if r := h.Rimokon("tv", "vol"); r.Code != 0 {
 				t.Fatal(r.Err)
 			}
 			scene(t, h, "movie", step+"\ntv vol 21\nwait 45\n")
@@ -329,7 +329,7 @@ func TestActivityWaitLetsTheRemoteThrough(t *testing.T) {
 			for {
 				screen.State(&state)
 				if state.Volume == 21 {
-					files, _ := filepath.Glob(h.Path("state/beam/activities/*.json"))
+					files, _ := filepath.Glob(h.Path("state/rimokon/activities/*.json"))
 					if len(files) == 1 {
 						bytes, _ := os.ReadFile(files[0])
 						if strings.Count(string(bytes), `"confirmed"`) >= 2 {
@@ -371,7 +371,7 @@ func TestActivityWaitLetsTheRemoteThrough(t *testing.T) {
 			if len(failures) > 0 {
 				t.Fatal(failures)
 			}
-			if r := h.Beam("activity", "stop"); r.Code != 0 || !strings.Contains(r.Out, "changed") {
+			if r := h.Rimokon("activity", "stop"); r.Code != 0 || !strings.Contains(r.Out, "changed") {
 				t.Fatal("didn't notice the manual selection", r.Out, r.Err)
 			}
 			screen.State(&state)
@@ -388,7 +388,7 @@ func TestActivityTenPipeKeys(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	h.ConfigTOML("default='den'\n[tv.den]\nkind='lg'\nhost='" + tv.Host() + "'\n")
-	if r := h.Beam("tv", "vol"); r.Code != 0 {
+	if r := h.Rimokon("tv", "vol"); r.Code != 0 {
 		t.Fatal(r.Err)
 	}
 	tv.Set(map[string]any{"clear": true})
@@ -413,7 +413,7 @@ func TestActivityWakesTheTVForTheGuidesScene(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	h.ConfigTOML("default='den'\n[tv.den]\nkind='lg'\nhost='" + tv.Host() + "'\nmac='" + lg.DefaultMAC + "'\n")
-	if r := h.Beam("tv", "vol"); r.Code != 0 {
+	if r := h.Rimokon("tv", "vol"); r.Code != 0 {
 		t.Fatal(r.Err)
 	}
 	scene(t, h, "movie", "tv on\nwait-tv\nvol 28\ntv app netflix\n")
@@ -422,7 +422,7 @@ func TestActivityWakesTheTVForTheGuidesScene(t *testing.T) {
 		if off {
 			tv.Set(map[string]any{"power": "off"})
 		}
-		if r := h.Beam("activity", "movie", "--plan"); r.Code != 0 || !strings.Contains(r.Out, "wait-tv") {
+		if r := h.Rimokon("activity", "movie", "--plan"); r.Code != 0 || !strings.Contains(r.Out, "wait-tv") {
 			t.Fatalf("off %t, the plan: %d %s %s", off, r.Code, r.Out, r.Err)
 		}
 		if tv.State(&state); off != (state.Power == "off") {
@@ -439,7 +439,7 @@ func TestActivityWakesTheTVForTheGuidesScene(t *testing.T) {
 		if tv.State(&state); state.App != "netflix" || state.Volume != 28 {
 			t.Fatalf("off %t: the TV has %s at %d", off, state.App, state.Volume)
 		}
-		if r := h.Beam("activity", "stop"); r.Code != 0 {
+		if r := h.Rimokon("activity", "stop"); r.Code != 0 {
 			t.Fatal(r.Out, r.Err)
 		}
 		if tv.State(&state); state.App == "netflix" || state.Volume != 12 || state.Power != "Active" {
@@ -460,22 +460,22 @@ func TestActivityOnARenamedTV(t *testing.T) {
 		h.ConfigTOML("[tv." + name + "]\nkind = 'lg'\nhost = '" + tv.Host() + "'\n")
 	}
 	settings("den")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	scene(t, h, "movie", "app netflix\n")
-	if r := h.Beam("-t", "=den", "activity", "movie"); r.Code != 0 {
+	if r := h.Rimokon("-t", "=den", "activity", "movie"); r.Code != 0 {
 		t.Fatal(r.Out, r.Err)
 	}
 	settings("lounge")
-	h.Beam("tv", "vol") // pairs under the new name
-	h.Beam("-t", "=den", "activity", "status").Want(2, "", "beam: no TV called 'den' (known: lounge)\n")
+	h.Rimokon("tv", "vol") // pairs under the new name
+	h.Rimokon("-t", "=den", "activity", "status").Want(2, "", "rimokon: no TV called 'den' (known: lounge)\n")
 	scene(t, h, "loud", "vol 20\n")
-	r := h.Beam("-t", "=lounge", "activity", "loud")
+	r := h.Rimokon("-t", "=lounge", "activity", "loud")
 	var state lg.State
 	tv.State(&state)
 	if r.Code != 0 || state.Volume != 20 || state.App != "netflix" {
 		t.Fatalf("%d, volume %d, app %s: %s %s", r.Code, state.Volume, state.App, r.Out, r.Err)
 	}
-	if out := h.Beam("activity", "stop").Out; !strings.Contains(out, "restored") {
+	if out := h.Rimokon("activity", "stop").Out; !strings.Contains(out, "restored") {
 		t.Fatal(out)
 	}
 }

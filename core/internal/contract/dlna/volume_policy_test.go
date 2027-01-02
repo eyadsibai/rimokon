@@ -20,13 +20,13 @@ timezone="UTC"
 [volume_limits.tv.box]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-	h.Beam("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
-	h.Beam("vol", "25").Want(0, "", "")
+	h.Rimokon("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("vol", "25").Want(0, "", "")
 	tv.took(t, "SetVolume DesiredVolume=25")
-	h.Beam("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	tv.took(t, "GetVolume")
 	tv.set("PLAYING", "40") // turned up on the TV itself
-	h.Beam("vol", "down").Want(0, "", "")
+	h.Rimokon("vol", "down").Want(0, "", "")
 	tv.took(t, "GetVolume", "SetVolume DesiredVolume=39")
 }
 
@@ -39,12 +39,12 @@ timezone="UTC"
 [volume_limits.tv.box]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-	if err := os.MkdirAll(h.Path("state/beam", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "dlna", Host: tv.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
+	if err := os.MkdirAll(h.Path("state/rimokon", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "dlna", Host: tv.host}}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.Beam("mute").Want(0, "", "")
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume policy lock.*\n")
-	h.Beam("vol", "20").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.Rimokon("mute").Want(0, "", "")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.Rimokon("vol", "20").WantMatch(1, "^$", ".*volume policy lock.*\n")
 	tv.took(t, "SetMute DesiredMute=1")
 }
 
@@ -60,7 +60,7 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `
 	h.ConfigTOML(fmt.Sprintf(limited, "192.0.2.9"))
-	lab.Beam(h, nil, "unmute").Want(1, "", "beam: can't reach 192.0.2.9: [Errno 101] Network is unreachable\n")
+	lab.Rimokon(h, nil, "unmute").Want(1, "", "rimokon: can't reach the TV: [Errno 101] Network is unreachable\n")
 	h.ConfigTOML(fmt.Sprintf(limited, "127.0.0.9"))
-	lab.Beam(h, nil, "unmute").WantMatch(1, "^$", ".*volume limit is 25 right now; can't safely increase or unmute without a known level\n")
+	lab.Rimokon(h, nil, "unmute").WantMatch(1, "^$", ".*volume limit is 25 right now; can't safely increase or unmute without a known level\n")
 }

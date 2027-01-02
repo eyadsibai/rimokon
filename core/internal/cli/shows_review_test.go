@@ -48,10 +48,10 @@ func savedShowsOn(t *testing.T, toml string, listed ...device.App) (*command, *v
 	}
 	tv := &shelfTV{startupTV: startupTV{t: t, level: 40}, apps: listed}
 	d, said := &videoTV{fakeDriver: fakeDriver{s: tv}, tv: tv}, &bytes.Buffer{}
-	return &command{beam: &beam{stdout: said, stderr: said, settings: settings}, drv: d, kind: "lg"}, d, said
+	return &command{rimokon: &rimokon{stdout: said, stderr: said, settings: settings}, drv: d, kind: "lg"}, d, said
 }
 
-// beam app takes an app with the words in its name. A saved show's button opens its own service or nothing.
+// rimokon app takes an app with the words in its name. A saved show's button opens its own service or nothing.
 func TestAShowNeverOpensAnAppWithTheServicesNameInIt(t *testing.T) {
 	const film = "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n[show.film]\nservice='Plex'\nid='movie/a_film'\n"
 	dash, plex := device.App{ID: "com.example.dash", Name: "Plex Dash"}, device.App{ID: "cdp-30", Name: "Plex"}

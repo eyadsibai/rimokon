@@ -13,11 +13,12 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -28,12 +29,12 @@ import (
 
 func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
-		Ports: []int{3001, 3000}, LatePlayer: true,
+		Ports: []int{3001, 3000}, LatePlayer: true, YouTubeAccounts: true, BluetoothScreen: soundShareName,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
 		Older:  "An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to.",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
 		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
-		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
+		YouTube: true, YouTubeStarts: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
 		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}, TellsPlay: "in every app from webOS 7 on (2022), and only in YouTube before that"})
 }
@@ -41,7 +42,7 @@ func init() {
 // appID is what webOS takes for an app's ID, in the store's and in its own.
 var appID = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
-// Driver is an LG webOS TV, as set up (or, with none set up, the one LGTV_HOST or mDNS
+// Driver is an LG webOS TV, as set up (or, with none set up, the one RIMOKON_LG_HOST or mDNS
 // finds).
 type Driver struct {
 	conf tvConf
@@ -52,7 +53,7 @@ type Driver struct {
 }
 
 // New is the driver for an LG TV as set up. A Config of another kind (or none) is an LG
-// TV that isn't set up: LGTV_HOST or mDNS finds it.
+// TV that isn't set up: RIMOKON_LG_HOST or mDNS finds it.
 func New(c device.Config) device.Driver {
 	port := "3001"
 	if demo := demomode.Active(); demo != nil {
@@ -78,11 +79,10 @@ func (d *Driver) WakeTarget(endpoint string) string {
 // PromptTo says where the pairing prompt goes (device.Prompter).
 func (d *Driver) PromptTo(w io.Writer) { d.Stderr = w }
 
-// Wake sends the Wake-on-LAN packet saved for the TV: a TV that's off doesn't answer
-// SSAP, so turning it on needs no session.
-// A TV in Screen Off answers, and the packet wouldn't light its panel (#131), so Wake
-// first turns such a TV's screen on, and then sends no packet, as lgtv on does.
-// Nor does one go to a TV away from home: it's on already, or it can't be turned on from here (#191).
+// Wake sends the Wake-on-LAN packet saved for the TV: a TV that's off doesn't answer SSAP, so turning
+// it on needs no session. A TV in Screen Off answers, and the packet wouldn't light its panel (#131),
+// so Wake first turns such a TV's screen on, and then sends no packet. Nor does one go to a TV away
+// from home: it's on already, or it can't be turned on from here (#191).
 func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -114,7 +114,12 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if d.conf.host == "" {
 		return "", false
 	}
-	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
+	keyfile, err := d.conf.keyFile()
+	if err != nil {
+		return "", false
+	}
+	// At home the packet goes anyway. A TV away can only be asked, so there any key does that it hasn't refused (#191)
+	if !keyRecentlyTaken(keyfile, d.conf.host) && !(route.Remote(d.conf.host) && keyNotRefused(keyfile, d.conf.host)) {
 		return "", false
 	}
 	ctx, cancel := route.WithTimeout(ctx, d.conf.host, 6*time.Second)
@@ -150,7 +155,7 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 			done <- said{}
 			return
 		}
-		power := py.Str(p.Get("state"))
+		power := jsonv.Str(p.Get("state"))
 		done <- said{power, power == "Screen Off" && setScreen(tv, true) == nil}
 	}()
 	select {
@@ -167,11 +172,11 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	}
 }
 
-// Host is the TV's address as a connection finds it (beam tv host): LGTV_HOST, else the
+// Host is the TV's address as a connection finds it (rimokon tv host): RIMOKON_LG_HOST, else the
 // configured one if it answers, or where the TV is found (find).
 func (d *Driver) Host(ctx context.Context) (string, error) { return d.conf.findHost() }
 
-// Off says the TV set up (or LGTV_HOST) doesn't take a connection on its port (the one
+// Off says the TV set up (or RIMOKON_LG_HOST) doesn't take a connection on its port (the one
 // Connect uses) within 0.7 s.
 func (d *Driver) Off(ctx context.Context) bool { return d.conf.off(d.port) }
 
@@ -187,6 +192,31 @@ func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Sess
 		return err
 	})
 	return session, err
+}
+
+// ConnectOn is Connect with the TV on (device.OnConnector). One that answers nothing and can't be woken is left to
+// Connect, which says so.
+func (d *Driver) ConnectOn(ctx context.Context, mode device.PairMode, say func(string)) (device.Session, error) {
+	host, err := d.conf.findHost()
+	if err != nil {
+		return nil, err
+	}
+	wakes := d.conf.mac != "" && !d.conf.elsewhere() && !route.Remote(host)
+	if wakes && !discover.Knock(host, d.port, 700*time.Millisecond) {
+		up := func(ctx context.Context) (bool, error) { return d.wokenUp(ctx, host, false), nil }
+		if err := wakeForYoutube(ctx, d.conf, host, say, up); err != nil {
+			return nil, err
+		}
+	}
+	tv, err := d.Connect(ctx, mode)
+	if err != nil {
+		return nil, err
+	}
+	if err := tv.(*session).wakeFromStandby(ctx, say); err != nil {
+		tv.Close()
+		return nil, err
+	}
+	return tv, nil
 }
 
 func (d *Driver) connectAt(ctx context.Context, host string, mode device.PairMode) (device.Session, error) {
@@ -217,8 +247,7 @@ type session struct {
 	sock *ws.Conn
 }
 
-// typed is a request's failure as a device error, saying what lgtv says after
-// "<command> failed: ".
+// typed is a request's failure as a device error, with the words for after "<command> failed: ".
 func typed(err error) error {
 	if why, lost := keypress.TextLostWith(err); lost {
 		return keypress.Ended(typed(why), true)
@@ -242,7 +271,7 @@ func typed(err error) error {
 	return err
 }
 
-func (s *session) call(uri string, payload any) (*py.Object, error) {
+func (s *session) call(uri string, payload any) (*jsonv.Object, error) {
 	p, err := s.tv.call(uri, payload)
 	return p, typed(err)
 }
@@ -257,7 +286,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	case err == nil:
 		st.Answered.Power = true
 		if p.Has("state") {
-			st.Power = py.Str(p.Get("state"))
+			st.Power = jsonv.Str(p.Get("state"))
 		}
 	case !errors.As(err, &te): // a refusal leaves the power out; anything else fails
 		return st, typed(err)
@@ -267,8 +296,8 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		return st, err
 	}
 	st.Answered.App = true
-	if py.Truthy(app.Get("appId")) {
-		st.App = py.Str(app.Get("appId"))
+	if jsonv.Truthy(app.Get("appId")) {
+		st.App = jsonv.Str(app.Get("appId"))
 		if st.App == apps.SoundShare && st.Answered.Power && !powerOn(st.Power) {
 			st.App = ""
 		}
@@ -280,11 +309,11 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	return st, nil
 }
 
-// Screen turns the panel off, the sound playing on, or back on (beam tv screen off|on).
+// Screen turns the panel off, the sound playing on, or back on (rimokon tv screen off|on).
 func (s *session) Screen(ctx context.Context, on bool) error { return typed(setScreen(s.tv, on)) }
 
-// Power turns the TV off, or on: a TV that answers is on already, but its screen may be
-// off, so on sends the wake packet as lgtv on does.
+// Power turns the TV off, or on: a TV that answers is on already, but its screen may be off, so
+// on sends the wake packet.
 func (s *session) Power(ctx context.Context, on bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -322,15 +351,15 @@ func (s *session) volumeState(ctx context.Context, wait time.Duration) (device.V
 // volumeOf reads getVolume's answer, a reply or what its subscribers hear: the level and
 // whether it's muted, in volumeStatus (webOS 5 and later) or at the top (before). A level
 // that isn't a whole number from 0 to 100 isn't known.
-func volumeOf(v *py.Object) (device.Volume, error) {
+func volumeOf(v *jsonv.Object) (device.Volume, error) {
 	vol, _, err := volumeStateOf(v)
 	return vol, err
 }
 
-func volumeStateOf(v *py.Object) (device.Volume, bool, error) {
+func volumeStateOf(v *jsonv.Object) (device.Volume, bool, error) {
 	st := v
 	if v.Has("volumeStatus") {
-		if st = py.AsObject(v.Get("volumeStatus")); st == nil {
+		if st = jsonv.AsObject(v.Get("volumeStatus")); st == nil {
 			return device.Volume{}, false, fmt.Errorf("the TV's volumeStatus isn't an object")
 		}
 	}
@@ -340,9 +369,9 @@ func volumeStateOf(v *py.Object) (device.Volume, bool, error) {
 	} else if st.Has("muted") {
 		muted = st.Get("muted")
 	}
-	vol := device.Volume{Muted: py.Truthy(muted)}
-	if n, ok := st.Get("volume").(py.Number); ok {
-		if level, isInt := pyInt(string(n)); isInt && level >= 0 && level <= 100 {
+	vol := device.Volume{Muted: jsonv.Truthy(muted)}
+	if n, ok := st.Get("volume").(jsonv.Number); ok {
+		if level, isInt := parseInt(string(n)); isInt && level >= 0 && level <= 100 {
 			vol.Level, vol.Known = level, true
 		}
 	}
@@ -385,7 +414,7 @@ var muteConfirm, lockWait = 3 * time.Second, 10 * time.Second
 // and an unmute straight after it could land in the wrong order and leave it muted
 // (#132). So Mute sends it once accepted (a second accepted ask could land after the next command) and
 // reads the state back, each read up to a second, until the TV reports the change or
-// muteConfirm is up; and takes turns with other beam processes (lg-<host>.lock), where
+// muteConfirm is up; and takes turns with other rimokon processes (lg-<host>.lock), where
 // the last one asked wins: one that finds a later request
 // (lg-<host>.want) when its turn comes leaves the TV to it.
 func (s *session) Mute(ctx context.Context, on bool) error {
@@ -473,7 +502,7 @@ func (s *session) mute(ctx context.Context, on bool, want string, n int64, prote
 		return orderingErr // a known later request speaks for both
 	}
 	// Refused after a wake, and replaced while it waited to retry, it wasn't taken:
-	// device.ErrSuperseded, which beam says and exits 1 for
+	// device.ErrSuperseded, which rimokon says and exits 1 for
 	err = s.audioWrite(ctx, "ssap://audio/setMute", map[string]any{"mute": on}, superseded)
 	if orderingErr != nil {
 		return orderingErr
@@ -518,13 +547,22 @@ func (s *session) Key(ctx context.Context, key device.Key) error {
 	})
 }
 
+// openKeys opens the pointer socket, if it isn't open.
+func (s *session) openKeys(ctx context.Context) error {
+	if s.sock != nil {
+		return nil
+	}
+	sock, err := s.tv.buttonsCtx(ctx)
+	if err != nil {
+		return typed(err)
+	}
+	s.sock = sock
+	return nil
+}
+
 func (s *session) rawKey(ctx context.Context, name string) error {
-	if s.sock == nil {
-		sock, err := s.tv.buttonsCtx(ctx)
-		if err != nil {
-			return typed(err)
-		}
-		s.sock = sock
+	if err := s.openKeys(ctx); err != nil {
+		return err
 	}
 	if err := keypress.Once(ctx, s.sock.NetConn()); err != nil {
 		return err
@@ -594,8 +632,8 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 		return err
 	}
 	opened := app.ID
-	if py.Truthy(r.Get("id")) {
-		opened = py.Str(r.Get("id"))
+	if jsonv.Truthy(r.Get("id")) {
+		opened = jsonv.Str(r.Get("id"))
 	}
 	if opened != apps.SoundShare { // only a live remote can vouch for the previous input
 		noteLaunch(s.tv.conf, opened, before)
@@ -604,7 +642,7 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 }
 
 // Quit closes an app (over DIAL when the TV won't let SSAP close what DIAL launched:
-// closeApp). Going back to what was on before it is beam close's (the previous store),
+// closeApp). Going back to what was on before it is rimokon close's (the previous store),
 // not the TV's.
 func (s *session) Quit(ctx context.Context, app device.App) error {
 	return typed(closeApp(s.tv, app.ID))
@@ -622,13 +660,13 @@ func (s *session) Foreground(ctx context.Context) (device.App, error) {
 		return device.App{}, typed(err)
 	}
 	if p.Has("appId") {
-		return device.App{ID: py.Str(p.Get("appId"))}, nil
+		return device.App{ID: jsonv.Str(p.Get("appId"))}, nil
 	}
 	return device.App{}, nil
 }
 
 // Recall forgets and returns what was on screen before app was opened with Launch, for
-// beam close to go back to: "" when nothing was noted, the note is over 12 hours old, or
+// rimokon close to go back to: "" when nothing was noted, the note is over 12 hours old, or
 // it was the Home screen (where webOS goes by itself).
 func (s *session) Recall(app device.App) string {
 	if prev := takePrevious(s.tv.conf, app.ID); prev != homeApp {
@@ -637,7 +675,7 @@ func (s *session) Recall(app device.App) string {
 	return ""
 }
 
-// Reopen opens an app or input again, noting nothing (beam close going back).
+// Reopen opens an app or input again, noting nothing (rimokon close going back).
 func (s *session) Reopen(ctx context.Context, id string) error {
 	_, err := s.call("ssap://system.launcher/launch", map[string]any{"id": id})
 	return err
@@ -662,8 +700,8 @@ func (s *session) Inputs(ctx context.Context) ([]device.Input, error) {
 	var out []device.Input
 	if list, ok := p.Get("devices").([]any); ok {
 		for _, d := range list {
-			if o := py.AsObject(d); o != nil {
-				out = append(out, device.Input{ID: py.Str(o.Get("id")), Label: textfmt.Printable(strOr(o, "label", "")), Connected: inputConnected(o)})
+			if o := jsonv.AsObject(d); o != nil {
+				out = append(out, device.Input{ID: jsonv.Str(o.Get("id")), Label: textfmt.Printable(strOr(o, "label", "")), Connected: inputConnected(o)})
 			}
 		}
 	}
@@ -686,8 +724,8 @@ func (s *session) Open(ctx context.Context, url string) error {
 	if err != nil {
 		return err
 	}
-	if py.Truthy(r.Get("id")) { // the browser, usually
-		noteLaunch(s.tv.conf, py.Str(r.Get("id")), before)
+	if jsonv.Truthy(r.Get("id")) { // the browser, usually
+		noteLaunch(s.tv.conf, jsonv.Str(r.Get("id")), before)
 	}
 	return nil
 }
@@ -790,7 +828,7 @@ func (s *session) Shot(ctx context.Context) (*image.Shot, error) {
 	return shot, typed(err)
 }
 
-// Pipe is beam pipe on this connection (pipe.go): the bar's live connection.
+// Pipe is rimokon pipe on this connection (pipe.go): the bar's live connection.
 func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) error {
 	return typed(runPipe(ctx, s.tv, in, out, false))
 }
@@ -808,7 +846,7 @@ func (s *session) PipeWithWakeOnOpen(ctx context.Context, in <-chan keypress.Lin
 	return typed(runPipe(ctx, s.tv, in, out, true))
 }
 
-// Remote is beam remote on this connection (remote.go): the remote in a terminal.
+// Remote is rimokon remote on this connection (remote.go): the remote in a terminal.
 func (s *session) Remote(ctx context.Context, term *os.File, out io.Writer) error {
 	return typed(runRemote(ctx, s.tv, term, out))
 }

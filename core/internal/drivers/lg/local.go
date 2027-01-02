@@ -15,12 +15,13 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -32,15 +33,13 @@ func sendWOL(ctx context.Context, mac, host string) error { return wol.Send(ctx,
 
 const wakeSent = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)"
 
-func wakeOverrideError(host string) error {
-	return device.Errorf(device.ErrCantDo, fmt.Sprintf("Wake-on-LAN needs the MAC address of the TV at %s, which is only "+
-		"saved for the configured TV (LGTV_HOST points elsewhere)", host))
-}
+var errWakeOverride = device.Errorf(device.ErrCantDo, "Wake-on-LAN needs the TV's MAC address, which is only "+
+	"saved for the configured TV (RIMOKON_LG_HOST points elsewhere)")
 
 // wake sends the TV the Wake-on-LAN packet saved for it, and says so.
 func (c tvConf) wake(ctx context.Context) (string, error) {
 	if c.elsewhere() {
-		return "", wakeOverrideError(override())
+		return "", errWakeOverride
 	}
 	if route.Remote(c.host) { // with no MAC address too: none is ever learnt there
 		return "", route.ErrWake
@@ -64,10 +63,9 @@ func (c tvConf) wake(ctx context.Context) (string, error) {
 // expires unless ResetDevModeSession.dev is called with the TV's token now and then. That
 // call goes to LG's servers, so the weekly timer renews it even when the TV is off.
 
-// devmodeURL is LG's server for the session; LGTV_DEVMODE_URL points the calls at a
-// stand-in (the tests' LG simulator), as the Python lgtv did.
+// devmodeURL points to LG's session server. Tests redirect these calls to the simulator.
 func devmodeURL() string {
-	if u := os.Getenv("LGTV_DEVMODE_URL"); u != "" {
+	if u := os.Getenv("RIMOKON_LG_DEVMODE_URL"); u != "" {
 		return strings.TrimRight(u, "/")
 	}
 	return "https://developer.lge.com"
@@ -80,10 +78,10 @@ func devmodeReset() string { return devmodeURL() + "/secure/ResetDevModeSession.
 func (c tvConf) devmodeFile() string { return pair.Path("lg", c.name, "devmode-token") }
 
 func (c tvConf) loadDevmodeToken() (string, error) {
-	if tok := py.Strip(os.Getenv("LGTV_DEVMODE_TOKEN")); tok != "" {
+	if tok := textfmt.Strip(os.Getenv("RIMOKON_LG_DEVMODE_TOKEN")); tok != "" {
 		if !tokenRe.MatchString(tok) {
-			return "", errors.New("LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; " +
-				"unset LGTV_DEVMODE_TOKEN or set it to the token")
+			return "", errors.New("RIMOKON_LG_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; " +
+				"unset RIMOKON_LG_DEVMODE_TOKEN or set it to the token")
 		}
 		return tok, nil
 	}
@@ -94,7 +92,7 @@ func (c tvConf) loadDevmodeToken() (string, error) {
 		}
 		return "", errors.New(oserr(err, c.devmodeFile()))
 	}
-	tok := py.Strip(string(data))
+	tok := textfmt.Strip(string(data))
 	if tok == "" {
 		return "", nil
 	}
@@ -111,7 +109,7 @@ var tokenRe = lazy.Pattern(`^[A-Za-z0-9_-]{8,}$`)
 var errDevmodeWords = errors.New("usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]")
 
 func (c tvConf) saveDevmodeToken(tok string) error {
-	tok = py.Strip(tok)
+	tok = textfmt.Strip(tok)
 	if !tokenRe.MatchString(tok) {
 		return errors.New("that doesn't look like an LG Developer Mode sessionToken")
 	}
@@ -141,11 +139,11 @@ func hideToken(text, tok string) string {
 // devmodeCall asks LG's server (u) about the session, and returns the time it has left.
 func devmodeCall(u, tok string) (string, error) {
 	text, err := urlopen.Text(u+"?"+urlopen.Form{"sessionToken", tok}.Encode(), nil, nil, 15*time.Second)
-	var data *py.Object
+	var data *jsonv.Object
 	if err == nil {
 		var v any
-		if v, err = py.Load([]byte(text)); err == nil {
-			if data = py.AsObject(v); data == nil {
+		if v, err = jsonv.Load([]byte(text)); err == nil {
+			if data = jsonv.AsObject(v); data == nil {
 				err = errors.New("not a JSON object")
 			}
 		} else {
@@ -157,13 +155,13 @@ func devmodeCall(u, tok string) (string, error) {
 	}
 	if data.Get("result") != "success" {
 		why := data.Get("errorMsg")
-		if !py.Truthy(why) {
+		if !jsonv.Truthy(why) {
 			why = data
 		}
-		return "", fmt.Errorf("LG refused the Developer Mode token (%s)", hideToken(py.Str(why), tok))
+		return "", fmt.Errorf("LG refused the Developer Mode token (%s)", hideToken(jsonv.Str(why), tok))
 	}
-	if py.Truthy(data.Get("errorMsg")) {
-		return py.Strip(py.Str(data.Get("errorMsg"))), nil
+	if jsonv.Truthy(data.Get("errorMsg")) {
+		return textfmt.Strip(jsonv.Str(data.Get("errorMsg"))), nil
 	}
 	return "", nil
 }
@@ -180,14 +178,14 @@ func (c tvConf) prepareDevmodeSSH(installing bool) (*devmodeSSH, error) {
 	if host := override(); host != "" {
 		if selected != "" && selected != host {
 			if installing {
-				return nil, errors.New("LGTV_HOST points at a different TV than the configured LG TV; unset LGTV_HOST or select the matching TV before installing Moonlight")
+				return nil, errors.New("RIMOKON_LG_HOST points at a different TV than the configured LG TV; unset RIMOKON_LG_HOST or select the matching TV before installing Moonlight")
 			}
-			return nil, errors.New("LGTV_HOST points at a different TV than the configured LG TV; " +
-				"unset LGTV_HOST or select the matching TV with `rimokon -t <tv> tv devmode fetch`")
+			return nil, errors.New("RIMOKON_LG_HOST points at a different TV than the configured LG TV; " +
+				"unset RIMOKON_LG_HOST or select the matching TV with `rimokon -t <tv> tv devmode fetch`")
 		}
 		selected = host
 	}
-	home := py.PathStr(os.Getenv("HOME"))
+	home := textfmt.PathStr(os.Getenv("HOME"))
 	nova := filepath.Join(home, ".webos", "ose", "novacom-devices.json")
 	dev, err := devManagerDevice(nova, selected)
 	if err != nil {
@@ -205,11 +203,11 @@ func (c tvConf) prepareDevmodeSSH(installing bool) (*devmodeSSH, error) {
 
 // devManagerDevice is webOS Dev Manager's entry in nova for the TV at selected, or its first
 // one when no TV is.
-func devManagerDevice(nova, selected string) (*py.Object, error) {
+func devManagerDevice(nova, selected string) (*jsonv.Object, error) {
 	data, err := os.ReadFile(nova)
 	var v any
 	if err == nil {
-		v, err = py.Load(data)
+		v, err = jsonv.Load(data)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("no webOS Dev Manager devices in %s; add the TV in `rimokon tv devmode gui` first, "+
@@ -220,7 +218,7 @@ func devManagerDevice(nova, selected string) (*py.Object, error) {
 		return nil, fmt.Errorf("%s has no devices", nova)
 	}
 	if selected == "" {
-		if dev := py.AsObject(devices[0]); dev != nil {
+		if dev := jsonv.AsObject(devices[0]); dev != nil {
 			return dev, nil
 		}
 		return nil, fmt.Errorf("%s has no devices", nova)
@@ -228,24 +226,24 @@ func devManagerDevice(nova, selected string) (*py.Object, error) {
 	// SSH host names can be aliases. Require the saved address itself, without
 	// resolving names or assuming different spellings refer to the same TV.
 	for _, d := range devices {
-		dev := py.AsObject(d)
+		dev := jsonv.AsObject(d)
 		if h, ok := dev.Get("host").(string); ok && h == selected {
 			return dev, nil
 		}
 	}
 	return nil, fmt.Errorf("no webOS Dev Manager device for %s in %s; "+
 		"add the selected TV in `rimokon tv devmode gui` first, or pass its token directly with `rimokon tv devmode set <token>`",
-		py.Repr(selected), nova)
+		textfmt.Repr(selected), nova)
 }
 
 // devmodeLogin is how the TV's Developer Mode is reached over SSH. passphrase is its key's.
 type devmodeLogin struct{ host, port, user, keyPath, passphrase string }
 
 // sshLogin is the login that webOS Dev Manager's entry dev says, whose key must be there.
-func (c tvConf) sshLogin(dev *py.Object, home, nova string) (l devmodeLogin, err error) {
+func (c tvConf) sshLogin(dev *jsonv.Object, home, nova string) (l devmodeLogin, err error) {
 	said := func(name, otherwise string) string {
-		if py.Truthy(dev.Get(name)) {
-			return py.Str(dev.Get(name))
+		if jsonv.Truthy(dev.Get(name)) {
+			return jsonv.Str(dev.Get(name))
 		}
 		return otherwise
 	}
@@ -256,19 +254,19 @@ func (c tvConf) sshLogin(dev *py.Object, home, nova string) (l devmodeLogin, err
 	}
 	l.port, l.user, l.passphrase = said("port", "9922"), said("username", "prisoner"), said("passphrase", "")
 	keyName := ""
-	if pk := py.AsObject(dev.Get("privateKey")); pk == nil {
+	if pk := jsonv.AsObject(dev.Get("privateKey")); pk == nil {
 		keyName = said("privateKey", "")
 	} else if pk.Has("openSsh") {
-		keyName = py.Str(pk.Get("openSsh"))
+		keyName = jsonv.Str(pk.Get("openSsh"))
 	}
 	if keyName == "" {
 		name := any(l.host)
 		if dev.Has("name") {
 			name = dev.Get("name")
 		}
-		return l, fmt.Errorf("device %s in %s has no SSH privateKey", py.ValueRepr(name), nova)
+		return l, fmt.Errorf("device %s in %s has no SSH privateKey", jsonv.Repr(name), nova)
 	}
-	l.keyPath = py.PathStr(py.ExpandUser(keyName))
+	l.keyPath = textfmt.PathStr(textfmt.ExpandUser(keyName))
 	if !filepath.IsAbs(l.keyPath) {
 		l.keyPath = filepath.Join(home, ".ssh", keyName)
 	}
@@ -313,14 +311,14 @@ func (l devmodeLogin) askpass(tmp string) ([]string, error) {
 	env := os.Environ()
 	if l.passphrase != "" {
 		ask := filepath.Join(tmp, "askpass.sh")
-		if err := os.WriteFile(ask, []byte("#!/bin/sh\nprintf '%s\\n' \"$LGTV_SSH_PASS\"\n"), 0o700); err != nil {
+		if err := os.WriteFile(ask, []byte("#!/bin/sh\nprintf '%s\\n' \"$RIMOKON_LG_SSH_PASS\"\n"), 0o700); err != nil {
 			return nil, err
 		}
 		display := os.Getenv("DISPLAY")
 		if display == "" {
 			display = ":0"
 		}
-		env = append(env, "SSH_ASKPASS="+ask, "SSH_ASKPASS_REQUIRE=force", "LGTV_SSH_PASS="+l.passphrase, "DISPLAY="+display)
+		env = append(env, "SSH_ASKPASS="+ask, "SSH_ASKPASS_REQUIRE=force", "RIMOKON_LG_SSH_PASS="+l.passphrase, "DISPLAY="+display)
 	}
 	return env, nil
 }
@@ -381,22 +379,20 @@ func (s *devmodeSSH) readToken() (string, error) {
 	if runErr != nil && !errors.As(runErr, &ee) && ctx.Err() == nil {
 		return "", fmt.Errorf("can't run ssh (%v)", runErr)
 	}
-	tok := py.Strip(stdout.String())
+	tok := textfmt.Strip(stdout.String())
 	if runErr != nil || tok == "" {
-		lines := py.SplitLines(py.Strip(stderr.String()))
+		lines := textfmt.SplitLines(textfmt.Strip(stderr.String()))
 		why := "SSH failed"
 		if len(lines) > 0 {
 			why = lines[len(lines)-1]
 		}
-		return "", fmt.Errorf("couldn't read token from %s:%s (%s); is the TV on with Developer Mode Key Server active?", s.host, s.port, why)
+		return "", fmt.Errorf("couldn't read token from the TV (%s); is it on with Developer Mode Key Server active?", why)
 	}
 	return tok, nil
 }
 
-// DevMode is beam devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]: keep LG
-// Developer Mode's 1000-hour session alive (for sideloaded apps such as Moonlight), or
-// open webOS Dev Manager. Renewal talks to LG's server; fetch and install use the TV's
-// Developer Mode SSH connection. What it says goes to out; its errors are lgtv's words.
+// DevMode renews LG's 1000-hour Developer Mode session for sideloaded apps or opens webOS Dev Manager.
+// Renewal uses LG's server. Fetch and install use the TV's SSH connection.
 func (d *Driver) DevMode(ctx context.Context, args []string, out io.Writer) error {
 	c := d.conf
 	quiet := false

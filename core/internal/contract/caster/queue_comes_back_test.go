@@ -12,7 +12,7 @@ import (
 func waitsOnBedroom(t *testing.T) (*fixture, object) {
 	t.Helper()
 	f := newFixture(t, "living", "bedroom")
-	f.With("BEAM_TV=bedroom").Run("cast", "play", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)).Want(0, "", "")
+	f.With("RIMOKON_TV=bedroom").Run("cast", "play", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)).Want(0, "", "")
 	f.until(object{"state": "playing"})
 	f.ok("seek", "595")
 	f.ok("pause")

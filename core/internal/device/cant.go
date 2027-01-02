@@ -3,10 +3,10 @@ package device
 import "context"
 
 // Stubs for what a kind of TV can't do at all, to embed in a Session. Each method is the
-// Unsupported error beam says for it; a driver that can do one part defines that method
+// Unsupported error rimokon says for it; a driver that can do one part defines that method
 // itself, and its own wins over the embedded one.
 
-// NoApps is a TV with no apps beam can list, open, close or see on screen.
+// NoApps is a TV with no apps rimokon can list, open, close or see on screen.
 type NoApps struct{}
 
 func (NoApps) Apps(context.Context) ([]App, error) { return nil, Unsupported("list its apps") }
@@ -19,7 +19,7 @@ func (NoApps) Foreground(context.Context) (App, error) {
 	return App{}, Unsupported("say which app is on screen")
 }
 
-// NoInputs is a TV with no inputs beam can list or switch to.
+// NoInputs is a TV with no inputs rimokon can list or switch to.
 type NoInputs struct{}
 
 func (NoInputs) Inputs(context.Context) ([]Input, error) { return nil, Unsupported("list its inputs") }

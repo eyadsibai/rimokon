@@ -13,14 +13,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
-// What Go decides is compared with what the Python `cast` did, on a wide table of videos. Its
-// answers are in testdata/golden.json, taken from it while it was here: every one of the small
-// tables, and of the big one a sample and a checksum of the whole. RIMOKON_GOLDEN=write writes Go's
-// own there, so that a change made on purpose shows in the file's diff. The file says whose they
-// are.
+// testdata/golden.json records the expected choices for each video. Small tables are stored in full.
+// The large table has a sample and a checksum of all its answers. Set RIMOKON_GOLDEN=write to review a
+// deliberate change in the diff.
 
 type answers = map[string][]json.RawMessage
 
@@ -313,7 +311,7 @@ func rewrite() bool { return os.Getenv("RIMOKON_GOLDEN") == "write" }
 // golden is the file: each small table's answers; of the videos, one in sampleEvery, and the
 // SHA-256 of all of them, a line each.
 type golden struct {
-	By     string              `json:"by"` // who answered: byPython or byGo
+	By     string              `json:"by"` // which implementation produced the fixture
 	Tables map[string][]string `json:"tables"`
 	Videos int                 `json:"videos"`
 	Sample []string            `json:"sample"`
@@ -357,7 +355,7 @@ func goAnswers(t *testing.T, cases map[string]any) map[string][]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		add("videos", sent(c, Job{Info: info, Ext: c.Ext, Transcode: c.Transcode}, []string{"/v/film" + c.Ext}, py.FloatRepr(info.Duration)))
+		add("videos", sent(c, Job{Info: info, Ext: c.Ext, Transcode: c.Transcode}, []string{"/v/film" + c.Ext}, jsonv.FloatRepr(info.Duration)))
 	}
 	for _, c := range cases["links"].([]linkCase) {
 		add("links", linkAnswer(t, c))
@@ -443,12 +441,12 @@ func commands(r Ready, inputs []string) obj {
 	}
 	r.Convert.Inputs = inputs
 	return obj{"mode": "stream", "fallback": r.Convert.Fallback != nil,
-		"args": [][]string{asPython(r.Convert.Args(0, false)), asPython(r.Convert.Args(90.5, false)), asPython(r.Convert.Args(0, true))}}
+		"args": [][]string{withoutRelayOnly(r.Convert.Args(0, false)), withoutRelayOnly(r.Convert.Args(90.5, false)), withoutRelayOnly(r.Convert.Args(0, true))}}
 }
 
-// asPython is ffmpeg's arguments without the one thing the Python cast doesn't say: what a link
-// may be read by (TestWhatFFmpegMayRead).
-func asPython(args []string) []string {
+// withoutRelayOnly leaves ffmpeg's protocol restriction out of the comparison: the fixture is older,
+// and it has its own test.
+func withoutRelayOnly(args []string) []string {
 	out := slices.Clone(args)
 	for i := 0; i < len(out); i++ {
 		if i+2 <= len(out) && slices.Equal(out[i:i+2], relayOnly) {
@@ -478,7 +476,7 @@ func broadcastAnswer(t *testing.T, c broadcastCase) obj {
 	out := obj{"mode": "direct"}
 	maps.Copy(out, commands(r, inputs))
 	if r.Convert != nil {
-		out["start"] = asPython(r.Convert.Args(float64(c.At), false))
+		out["start"] = withoutRelayOnly(r.Convert.Args(float64(c.At), false))
 	}
 	return out
 }
@@ -507,7 +505,7 @@ func linkAnswer(t *testing.T, c linkCase) obj {
 			headers := [][]string{}
 			if m.Headers != nil {
 				for _, k := range m.Headers.Keys {
-					headers = append(headers, []string{k, py.Str(m.Headers.Vals[k])})
+					headers = append(headers, []string{k, jsonv.Str(m.Headers.Vals[k])})
 				}
 			}
 			media = append(media, []any{m.URL, headers})
@@ -549,7 +547,7 @@ func readGolden(t *testing.T) golden {
 	return g
 }
 
-func TestItDecidesAsThePythonCastDid(t *testing.T) {
+func TestItDecidesAsRecorded(t *testing.T) {
 	cases := oracleCases()
 	if rewrite() {
 		g := goldenOf(byGo, goAnswers(t, cases))

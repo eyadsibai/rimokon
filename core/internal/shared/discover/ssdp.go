@@ -11,19 +11,24 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// What's asked for by SSDP (UPnP discovery): anything that plays video, and four makers' own.
-// Denon's "HEOS CLI Protocol Specification" (2, Connection) and Roku ECP give the last two.
+// What's asked for by SSDP (UPnP discovery): anything that plays video, four makers' own, and DIAL. Denon's
+// "HEOS CLI Protocol Specification" (2, Connection), Roku ECP and Amazon's page about DIAL on a Fire TV, which
+// answers nothing else, give the last three.
 var searchTargets = []string{
 	rendererType,
 	"urn:lge-com:service:webos-second-screen:1",
 	"urn:samsung.com:device:RemoteControlReceiver:1",
 	"urn:schemas-denon-com:device:ACT-Denon:1",
 	"roku:ecp",
+	dialTarget,
 }
+
+// dialTarget is what a TV answers to whose apps a phone can open (DIAL): a Fire TV, and many others.
+const dialTarget = "urn:dial-multiscreen-org:service:dial:1"
 
 const rendererType = "urn:schemas-upnp-org:device:MediaRenderer:1"
 
@@ -46,6 +51,7 @@ type heard struct {
 	webOS, samsung, act bool   // it answered to LG's, Samsung's or Denon's search
 	roku                bool
 	rokuLocation        string // LOCATION from its own Roku advertisement
+	dial                string // LOCATION from its answer to DIAL's search, whose description says less than another's
 }
 
 var (
@@ -57,7 +63,7 @@ var (
 
 // add notes one answer.
 func (h *heard) add(data []byte) {
-	text := py.DecodeIgnore(data)
+	text := textfmt.DecodeIgnore(data)
 	first := func(re *lazy.Regexp) string {
 		if m := re.FindStringSubmatch(text); m != nil {
 			return m[1]
@@ -65,11 +71,15 @@ func (h *heard) add(data []byte) {
 		return ""
 	}
 	st := first(stRe)
-	low := py.Lower(st)
+	low := textfmt.Lower(st)
+	if low == dialTarget {
+		h.dial = first(locationRe)
+		return
+	}
 	h.webOS = h.webOS || strings.Contains(low, "webos-second-screen")
 	h.samsung = h.samsung || strings.Contains(low, "samsung.com")
 	h.act = h.act || strings.Contains(low, "urn:schemas-denon-com:device:act-denon:1")
-	server := py.Lower(first(serverRe))
+	server := textfmt.Lower(first(serverRe))
 	if server != "" {
 		h.server = server
 	}
@@ -96,11 +106,11 @@ func deviceID(data []byte) string {
 	return id
 }
 
-// CastingPort is the one Beam serves videos from (DLNA_PORT). An LG TV answers a search from
+// CastingPort is the one Rimokon serves videos from (RIMOKON_DLNA_PORT). An LG TV answers a search from
 // another port than it was asked at, which a firewall lets in only at a port open to the TV:
-// this one, once `beam firewall` has run.
+// this one, once `rimokon firewall` has run.
 func CastingPort() int {
-	if p, err := strconv.Atoi(os.Getenv("DLNA_PORT")); err == nil && p > 0 && p < 65536 {
+	if p, err := strconv.Atoi(os.Getenv("RIMOKON_DLNA_PORT")); err == nil && p > 0 && p < 65536 {
 		return p
 	}
 	return 8765

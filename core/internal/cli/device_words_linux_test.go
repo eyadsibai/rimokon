@@ -27,7 +27,7 @@ func linesSaid(said string) int {
 // printed clean, while the TV gets its ID as it gave it.
 func TestWhatATVSaysIsPrintable(t *testing.T) {
 	const id = "HDMI_9\x1b[2J\nliving is paused."
-	lg, err := simlg.Start(simlg.Options{ExtraInput: [2]string{id, "Beamer"}})
+	lg, err := simlg.Start(simlg.Options{ExtraInput: [2]string{id, "Rimokoner"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -40,21 +40,21 @@ func TestWhatATVSaysIsPrintable(t *testing.T) {
 	sandbox(t, fmt.Sprintf("[tv.living]\nkind = 'lg'\nhost = '%s'\n[tv.bed]\nkind = 'samsung'\nhost = '%s'\n", lg.Host(), samsung.Host()))
 	say := func(want int, args ...string) string {
 		t.Helper()
-		_, out, errs, _ := runBeam(t, args...)
+		_, out, errs, _ := runRimokon(t, args...)
 		if got := linesSaid(out + errs); got != want {
 			t.Errorf("%q: %d lines, not %d: %q, %q", args, got, want, out, errs)
 		}
 		return out + errs
 	}
-	if code, _, errs, _ := runBeam(t, "-t", "living", "tv", "pair"); code != 0 {
+	if code, _, errs, _ := runRimokon(t, "-t", "living", "tv", "pair"); code != 0 {
 		t.Fatal(errs)
 	}
 	say(5, "-t", "living", "input")
-	for _, words := range [][]string{{"beamer"}, {"--exact", id}} {
+	for _, words := range [][]string{{"rimokoner"}, {"--exact", id}} {
 		if err := lg.Set(map[string]any{"app": "netflix"}); err != nil {
 			t.Fatal(err)
 		}
-		if said := say(1, append([]string{"-t", "living", "input"}, words...)...); said != "switched to HDMI_9[2J living is paused. (Beamer)\n" {
+		if said := say(1, append([]string{"-t", "living", "input"}, words...)...); said != "switched to HDMI_9[2J living is paused. (Rimokoner)\n" {
 			t.Errorf("%q: %q", words, said)
 		}
 		if app := lg.State().App; !strings.Contains(app, "\x1b[2j\nliving") { // the ID, in the simulator's name for its app
@@ -74,7 +74,7 @@ func TestAnErrorsControlsAreNotPrinted(t *testing.T) {
 	for _, err := range []error{errors.New(hostile), device.Errorf(device.ErrRefused, hostile)} {
 		for _, failed := range []bool{false, true} {
 			var out strings.Builder
-			c := &command{beam: &beam{stderr: &out}, drv: reporter{}}
+			c := &command{rimokon: &rimokon{stderr: &out}, drv: reporter{}}
 			c.report(&out, "app", err, failed)
 			if linesSaid(out.String()) != 2 { // a newline stays: some errors have two lines
 				t.Errorf("%q", out.String())

@@ -44,7 +44,7 @@ func call(t *testing.T, s *Sim, path string) map[string]any {
 	return out
 }
 
-// A test of Beam would use it like this: from the test's own process, through its methods.
+// A test of Rimokon would use it like this: from the test's own process, through its methods.
 func TestFromGo(t *testing.T) {
 	simtest.Turn(t)
 	s := mcOn(t, Options{})

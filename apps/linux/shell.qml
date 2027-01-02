@@ -4,11 +4,12 @@ import Quickshell.Io
 import qs.Rimokon
 
 // Rimokon's remote app for Linux: the remote and the caster windows, run by Quickshell
-// (qs -p <this folder>). `rimokon remote --window` and `rimokon cast --window` open it;
-// the Omarchy bar plugin's Remote and Cast buttons run those.
+// (qs -p <this folder>), or without it by Qt alone (plain/, core/internal/qthost).
+// `rimokon remote --window` and `rimokon cast --window` open it; the Omarchy bar plugin's
+// Remote and Cast buttons run those.
 //
 // One copy runs at a time: Rimokon asks a running one to show a window (the IPC
-// below), and starts one only when there's none. BEAM_WINDOW says which window a new
+// below), and starts one only when there's none. RIMOKON_WINDOW says which window a new
 // one opens. It quits once both windows are closed.
 ShellRoot {
   id: app
@@ -16,8 +17,8 @@ ShellRoot {
   // A package update must not reload the session and forget an accepted TV switch.
   Component.onCompleted: { Quickshell.watchFiles = false; remoteWhenKnown() }
 
-  property bool remoteOpen: Quickshell.env("BEAM_WINDOW") !== "cast"
-  property bool casterOpen: Quickshell.env("BEAM_WINDOW") === "cast"
+  property bool remoteOpen: Quickshell.env("RIMOKON_WINDOW") !== "cast"
+  property bool casterOpen: Quickshell.env("RIMOKON_WINDOW") === "cast"
   onRemoteOpenChanged: { if (remoteOpen) remoteWhenKnown(); else closeRemote(); quitIfDone() }
   // The remote opens at the size its controls need, and for a speaker that's known once rimokon has
   // answered: it waits for that, a second at most
@@ -58,7 +59,7 @@ ShellRoot {
     // A queued volume command can follow its predecessor, and a new IPC request
     // can reopen a window before this deferred callback. Recheck both.
     Qt.callLater(function() {
-      if (!app.remoteOpen && !app.remoteLeaving && !app.casterOpen && !media.pendingActions) Qt.quit()
+      if (!app.remoteOpen && !app.remoteLeaving && !app.casterOpen && !media.pendingActions) Qt.exit(0)
     })
   }
 

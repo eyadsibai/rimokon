@@ -6,6 +6,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // youtubeApp is a Cast device whose YouTube app is followed (device.YouTubeApp).
@@ -41,7 +42,7 @@ func playing(ctx context.Context, c *castv2.Conn, st castv2.ReceiverStatus) (*de
 	if !plays(st) {
 		return nil, nil
 	}
-	wait, cancel := context.WithTimeout(ctx, mediaWait)
+	wait, cancel := route.WithTimeout(ctx, c.Host(), mediaWait)
 	defer cancel()
 	ms, err := c.MediaStatus(wait, st.TransportID)
 	if err != nil {

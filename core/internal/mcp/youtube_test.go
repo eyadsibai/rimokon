@@ -23,13 +23,13 @@ type app struct {
 func launch(t *testing.T, script string) *app {
 	t.Helper()
 	a := &app{T: t, ended: make(chan struct{}), dir: t.TempDir()}
-	b := stubBeam(t, script)
+	b := stubRimokon(t, script)
 	b.Env = append(b.Env, "DIR="+a.dir, "WAITING="+youtube.Waiting, "WAKING="+youtube.Waking)
 	r, w := io.Pipe()
 	a.in = w
 	go func() {
 		defer close(a.ended)
-		(&Server{Beam: b, Out: &a.out}).Serve(r)
+		(&Server{Rimokon: b, Out: &a.out}).Serve(r)
 	}()
 	t.Cleanup(func() { w.Close() })
 	return a
@@ -135,7 +135,7 @@ func TestWhatYouTubePlayAnswersAtItsEnd(t *testing.T) {
 		`echo "x $NONE"`: {"x", false},
 		`echo "$WAKING"; echo "the TV didn't turn on" >&2; exit 1`: {"rimokon tv youtube failed: the TV didn't turn on", true},
 	} {
-		b := stubBeam(t, script)
+		b := stubRimokon(t, script)
 		b.Env = append(b.Env, "WAKING="+youtube.Waking)
 		if got, err := call(t, b, "youtube_play", `{"video":"dQw4w9WgXcQ"}`); got != want || err != nil {
 			t.Errorf("%s: %+v, %v; want %+v", script, got, err, want)

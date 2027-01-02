@@ -6,14 +6,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // ParseTV reads "lg 192.168.1.20 mac=... speaker=..." into kind, host and the key=value fields.
 func ParseTV(value string) *Dict {
 	out := NewDict()
 	var plain []string
-	for _, word := range py.Fields(value) {
+	for _, word := range textfmt.Fields(value) {
 		if k, v, ok := strings.Cut(word, "="); ok {
 			if k == "sonos" { // the link to a Sonos, as the learned file had it until v0.14.0
 				if out.Has("speaker") {
@@ -27,7 +27,7 @@ func ParseTV(value string) *Dict {
 		}
 	}
 	if len(plain) > 0 {
-		kind := py.Lower(plain[0])
+		kind := textfmt.Lower(plain[0])
 		if k, ok := TVKinds[kind]; ok {
 			kind = k
 		}
@@ -115,9 +115,9 @@ func SameTV(a, b *Dict) bool {
 // ParseSpeaker reads "heos 192.168.1.41 pid=5" into kind, host and fields; a bare
 // address is a Sonos.
 func ParseSpeaker(value string) *Dict {
-	words := py.Fields(value)
+	words := textfmt.Fields(value)
 	if len(words) == 1 && !strings.Contains(words[0], "=") {
-		if _, ok := SpeakerKinds[py.Lower(words[0])]; !ok {
+		if _, ok := SpeakerKinds[textfmt.Lower(words[0])]; !ok {
 			out := NewDict()
 			out.Set("kind", DefaultSpeakerKind)
 			out.Set("host", words[0])
@@ -129,13 +129,13 @@ func ParseSpeaker(value string) *Dict {
 	if k, ok := SpeakerKinds[kind]; ok {
 		kind = k
 	}
-	spk.Set("kind", kind) // "" when there's none, as Python's spk.get("kind", "")
+	spk.Set("kind", kind) // An empty string when no kind was given.
 	return spk
 }
 
-// Speakers are every speaker, by name, each with "name" first: BEAM_SONOS_<name>=<address>
-// (a Sonos) and BEAM_SPEAKER_<name>="<kind> <address> ...". When both name the same
-// speaker, BEAM_SPEAKER_ wins, in the place the first one took.
+// Speakers are every speaker, by name, each with "name" first: RIMOKON_SONOS_<name>=<address>
+// (a Sonos) and RIMOKON_SPEAKER_<name>="<kind> <address> ...". When both name the same
+// speaker, RIMOKON_SPEAKER_ wins, in the place the first one took.
 func Speakers(s *Dict) (names []string, spk map[string]*Dict) {
 	spk = map[string]*Dict{}
 	for _, prefix := range []string{SonosPrefix, SpeakerPrefix} {
@@ -172,7 +172,7 @@ func LinkedSpeaker(tv *Dict) string {
 func slugRaw(text string) string {
 	var b strings.Builder
 	run := false
-	for _, r := range py.Lower(text) {
+	for _, r := range textfmt.Lower(text) {
 		if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
 			b.WriteRune(r)
 			run = false
@@ -219,11 +219,11 @@ func SlugInfo(text string) (name string, folded, dropped, truncated bool) {
 	return full, folded, dropped, false
 }
 
-// LookupError is tvcommon's LookupError: a name that isn't there. With What, it's "no <What>
-// called <Name> (<Why>)"; without, Text says it all.
+// LookupError reports a name that did not match. With What it says "no <What> called
+// <Name> (<Why>)". Without What it uses Text alone.
 type LookupError struct {
 	What string // TV or speaker
-	Name string // the word given, quoted as Python's repr quotes it
+	Name string // the name as typed, in quotes
 	Why  string // "known: ..." or "several match: ..."
 	Text string
 }
@@ -285,7 +285,7 @@ func Pick(want string, names []string, what string) (string, error) {
 		}
 		why = "known: " + known
 	}
-	return "", LookupError{What: what, Name: py.Repr(want), Why: why}
+	return "", LookupError{What: what, Name: textfmt.Repr(want), Why: why}
 }
 
 // exactDevice finds a configured name without accepting its prefix or an address.
@@ -298,27 +298,26 @@ func exactDevice(name string, names []string, devices map[string]*Dict, what str
 	if known == "" {
 		known = "none yet; run: rimokon setup"
 	}
-	return nil, LookupError{What: what, Name: py.Repr(name), Why: "known: " + known}
+	return nil, LookupError{What: what, Name: textfmt.Repr(name), Why: "known: " + known}
 }
 
-// TVNamed is the TV word names, exactly or by a unique prefix (beam bedroom vol 20, beam
-// bed off); false when it names none. Unlike ResolveTV, a kind doesn't count: only names.
+// TVNamed finds a configured TV by exact name or unique prefix. Only names count.
 func TVNamed(word string, s *Dict) (string, bool) {
 	names, _ := TVs(s)
 	name, err := Pick(word, names, "TV")
 	return name, err == nil
 }
 
-// ResolveTV is the TV to use: want, else $BEAM_TV, else the config's BEAM_TV, else the
+// ResolveTV is the TV to use: want, else $RIMOKON_TV, else the config's RIMOKON_TV, else the
 // first. nil when none is set up. A kind picks the only TV of that kind.
 // An =name always requires a configured exact name.
 func ResolveTV(want string, s *Dict) (*Dict, error) {
 	names, tvs := TVs(s)
 	if want == "" {
-		want = os.Getenv("BEAM_TV")
+		want = os.Getenv("RIMOKON_TV")
 	}
 	if want == "" {
-		want = s.Value("BEAM_TV")
+		want = s.Value("RIMOKON_TV")
 	}
 	if name, exact := strings.CutPrefix(want, "="); exact {
 		return exactDevice(name, names, tvs, "TV")
@@ -329,7 +328,7 @@ func ResolveTV(want string, s *Dict) (*Dict, error) {
 	if want == "" {
 		return tvs[names[0]], nil
 	}
-	if kind, ok := TVKinds[py.Lower(want)]; ok && tvs[want] == nil {
+	if kind, ok := TVKinds[textfmt.Lower(want)]; ok && tvs[want] == nil {
 		var of []*Dict
 		for _, n := range names {
 			if tvs[n].Value("kind") == kind {
@@ -348,14 +347,14 @@ func ResolveTV(want string, s *Dict) (*Dict, error) {
 }
 
 // ResolveSpeaker is the speaker to use: want (a name, an address, or kind:address such
-// as heos:192.168.1.41), else $BEAM_SPEAKER, else the one the TV is linked to, else with
+// as heos:192.168.1.41), else $RIMOKON_SPEAKER, else the one the TV is linked to, else with
 // onlyIfOne the only one. nil for none. An address that isn't set up
 // is taken as a Sonos unless its kind is given; its "name" is then "".
 // An =name always requires a configured exact name.
 func ResolveSpeaker(want string, tv *Dict, s *Dict, onlyIfOne bool) (*Dict, error) {
 	names, spk := Speakers(s)
 	if want == "" {
-		want = os.Getenv("BEAM_SPEAKER")
+		want = os.Getenv("RIMOKON_SPEAKER")
 	}
 	if name, exact := strings.CutPrefix(want, "="); exact {
 		return exactDevice(name, names, spk, "speaker")
@@ -407,13 +406,12 @@ func SpeakerIsAddress(want string) bool {
 	return err == nil && isAddr
 }
 
-// speakerAddress is tvcommon.speaker_address: want as an address (-s 192.168.1.41,
-// -s den.local), kind "" then, or as kind:address (-s heos:192.168.1.41). isAddr is
-// false when it's neither (a name, then); err when a kind's address isn't a host.
+// speakerAddress accepts a host alone or kind:host. A plain host leaves kind empty.
+// A name sets isAddr to false. An invalid host after a kind gives an error.
 func speakerAddress(want string) (kind, host string, isAddr bool, err error) {
 	k, h, colon := strings.Cut(want, ":")
 	if colon {
-		kind = SpeakerKinds[py.Lower(k)]
+		kind = SpeakerKinds[textfmt.Lower(k)]
 	}
 	if kind != "" {
 		if a, err := netip.ParseAddr(h); err == nil {
@@ -422,7 +420,7 @@ func speakerAddress(want string) (kind, host string, isAddr bool, err error) {
 		if isHostname(h) && !strings.Contains(h, "..") {
 			return kind, h, true, nil
 		}
-		return "", "", false, LookupError{Text: "not a host name or IP address: " + py.Repr(h)}
+		return "", "", false, LookupError{Text: "not a host name or IP address: " + textfmt.Repr(h)}
 	}
 	if looksLikeAddress(want) {
 		return "", want, true, nil
@@ -430,7 +428,7 @@ func speakerAddress(want string) (kind, host string, isAddr bool, err error) {
 	return "", "", false, nil
 }
 
-// isHostname is re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})", s).
+// isHostname accepts up to 253 ASCII letters, digits, dots and hyphens. It must start with a letter or digit.
 func isHostname(s string) bool {
 	if len(s) == 0 || len(s) > 253 {
 		return false
@@ -445,11 +443,11 @@ func isHostname(s string) bool {
 	return true
 }
 
-// looksLikeAddress is re.fullmatch(r"[\d.]+|[\w.-]+\.local", s).
+// looksLikeAddress recognizes a string of decimal digits and dots or a local name ending in .local.
 func looksLikeAddress(s string) bool {
 	digits := true
 	for _, r := range s {
-		if r != '.' && py.DigitValue(r) < 0 {
+		if r != '.' && textfmt.DigitValue(r) < 0 {
 			digits = false
 			break
 		}
@@ -462,7 +460,7 @@ func looksLikeAddress(s string) bool {
 		return false
 	}
 	for _, r := range stem {
-		if !(py.IsWordChar(r) || r == '.' || r == '-') {
+		if !(textfmt.IsWordChar(r) || r == '.' || r == '-') {
 			return false
 		}
 	}

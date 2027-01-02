@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
@@ -139,8 +139,8 @@ func (h *home) fake(answer func(cmd string) string) *fake {
 				if n == 0 {
 					return
 				}
-				v, _ := py.Load(buf[:n])
-				cmd := text(py.AsObject(v).Get("cmd"))
+				v, _ := jsonv.Load(buf[:n])
+				cmd := text(jsonv.AsObject(v).Get("cmd"))
 				if cmd != "hello" {
 					f.asked <- strings.TrimSpace(string(buf[:n]))
 				}
@@ -270,7 +270,7 @@ func TestGoingOnWithTheVideo(t *testing.T) {
 			}
 			return cmd.via(tv)
 		}
-		if _, err := c.send("add", []any{"/v/b.mp4"}, py.NewObject().Set("host", "192.0.2.7"), via); err != nil {
+		if _, err := c.send("add", []any{"/v/b.mp4"}, jsonv.NewObject().Set("host", "192.0.2.7"), via); err != nil {
 			t.Fatal(err)
 		}
 		var token string
@@ -284,26 +284,26 @@ func TestGoingOnWithTheVideo(t *testing.T) {
 			default:
 				t.Fatalf("%s: no %s request", hello, expected.cmd)
 			}
-			v, err := py.LoadText([]byte(data))
+			v, err := jsonv.LoadText([]byte(data))
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := py.AsObject(v)
-			opts := py.AsObject(req.Get("opts"))
+			req := jsonv.AsObject(v)
+			opts := jsonv.AsObject(req.Get("opts"))
 			if i == 0 {
 				token = text(opts.Get("takeover"))
 			}
 			if token == "" || opts.Get("takeover") != token || opts.Get("instance") != "replacement-fixture" || opts.Get("queue_key") != queueKey(takeoverState("playing")) {
 				t.Errorf("missing or wrong recovery guard: %v", opts)
 			}
-			plain := py.NewObject()
+			plain := jsonv.NewObject()
 			for _, k := range opts.Keys {
 				if k != "takeover" && k != "instance" && k != "queue_key" {
 					plain.Set(k, opts.Get(k))
 				}
 			}
-			if req.Get("cmd") != expected.cmd || py.Dumps(req.Get("args"), true) != expected.args || py.Dumps(plain, true) != expected.opts {
-				t.Errorf("%s: got %s, %s, %s; want %v", hello, req.Get("cmd"), py.Dumps(req.Get("args"), true), py.Dumps(plain, true), expected)
+			if req.Get("cmd") != expected.cmd || jsonv.Dumps(req.Get("args"), true) != expected.args || jsonv.Dumps(plain, true) != expected.opts {
+				t.Errorf("%s: got %s, %s, %s; want %v", hello, req.Get("cmd"), jsonv.Dumps(req.Get("args"), true), jsonv.Dumps(plain, true), expected)
 			}
 		}
 		if want := "rimokon: restarting the background service (" + gone + ")\n"; said.String() != want {
@@ -320,14 +320,14 @@ func TestOnlyAddGoesOn(t *testing.T) {
 		h := newHome(t)
 		var c *client
 		h.fake(func(string) string {
-			return py.Dumps(py.NewObject().Set("ok", true).Set("script", "/nonexistent/cast").Set("build", c.self.Build).
+			return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("script", "/nonexistent/cast").Set("build", c.self.Build).
 				Set("state", was.state).Set("host", "192.0.2.9"), true) + "\n"
 		})
 		c = h.client(io.Discard)
 		var new *fake
 		c.start = func(*os.File) *exec.Cmd {
 			new = h.fake(func(string) string {
-				return py.Dumps(py.NewObject().Set("ok", true).Set("build", c.self.Build).Set("script", c.self.Script), true) + "\n"
+				return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("build", c.self.Build).Set("script", c.self.Script), true) + "\n"
 			})
 			return exec.Command("true")
 		}
@@ -405,15 +405,24 @@ func (h *home) deaf(stubborn bool) *exec.Cmd {
 	return cmd
 }
 
+// A service that says nothing, not even to a quit, is ended by a signal, and killed if it stays all the same.
+// The program's own waits for that hold a command up for half a minute at most.
 func TestOneThatNeverAnswers(t *testing.T) {
 	t.Parallel()
+	if c := newClient("", "", io.Discard); 2*c.helloWait+c.stopWait > 30*time.Second { // for hello, the quit, and its end
+		t.Errorf("a command waits %v for a service that never answers", 2*c.helloWait+c.stopWait)
+	}
 	for stubborn, want := range map[bool]syscall.Signal{false: syscall.SIGTERM, true: syscall.SIGKILL} {
 		h := newHome(t)
 		old := h.deaf(stubborn)
 		c := h.client(io.Discard)
 		c.start = func(*os.File) *exec.Cmd { return h.command("daemon") }
 		ended := make(chan syscall.WaitStatus, 1)
-		go func() { old.Wait(); ended <- old.ProcessState.Sys().(syscall.WaitStatus) }()
+		go func() {
+			if state, err := old.Process.Wait(); err == nil { // the clean-up of a test that fails waits for it too
+				ended <- state.Sys().(syscall.WaitStatus)
+			}
+		}()
 		if _, err := c.send("resync", nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}
@@ -462,9 +471,9 @@ func TestAServiceThatDoesntStart(t *testing.T) {
 		}
 	}
 	// Its settings are wrong
-	h.env = append(h.env, "DLNA_PORT=eight")
+	h.env = append(h.env, "RIMOKON_DLNA_PORT=eight")
 	h.ok("rimokon: the background service didn't start; see "+filepath.Join(h.state, "daemon.log")+"\nexit 1", "resync")
-	if log := h.log(); !strings.Contains(log, "rimokon: DLNA_PORT isn't a number: 'eight'\n") {
+	if log := h.log(); !strings.Contains(log, "rimokon: RIMOKON_DLNA_PORT isn't a number: 'eight'\n") {
 		t.Error(log)
 	}
 }
@@ -473,14 +482,14 @@ func TestAServiceThatDoesntStart(t *testing.T) {
 func TestThePortIsForCastingOnly(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
-	i := slices.IndexFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "DLNA_PORT=") })
+	i := slices.IndexFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "RIMOKON_DLNA_PORT=") })
 	// A port this test holds while the service starts.
 	l, err := net.Listen("tcp", "0.0.0.0:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer l.Close()
-	h.env[i] = "DLNA_PORT=" + strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
+	h.env[i] = "RIMOKON_DLNA_PORT=" + strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	h.ok("", "resync")
 	if h.pid() == 0 {
 		t.Error(h.log())
@@ -491,7 +500,7 @@ func TestThePortIsForCastingOnly(t *testing.T) {
 	h.ok("nothing is playing\n", "stop")
 }
 
-// TestTheDefaultPort: with no DLNA_PORT, the port is 8765, the service's as the client's. The
+// TestTheDefaultPort: with no RIMOKON_DLNA_PORT, the port is 8765, the service's as the client's. The
 // service starts while another program has it on every address (it needs the port only to cast),
 // that program isn't taken for a service, and a cast program that has it is told of.
 // Not parallel: no other test here has this fixed port.
@@ -505,7 +514,7 @@ func TestTheDefaultPort(t *testing.T) {
 	}
 	defer held.Close()
 	h := newHome(t)
-	h.env = slices.DeleteFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "DLNA_PORT=") })
+	h.env = slices.DeleteFunc(h.env, func(e string) bool { return strings.HasPrefix(e, "RIMOKON_DLNA_PORT=") })
 	h.ok("", "resync")
 	if h.pid() == 0 || !strings.Contains(h.log(), "cast daemon on :8765, control ") {
 		t.Fatal(h.log())
@@ -519,7 +528,7 @@ func TestTheDefaultPort(t *testing.T) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, h.exe)
 	// The client's default, from a program that was told the same port
-	cmd.Args, cmd.Env = []string{"cast", "daemon"}, append(slices.Clone(h.env), "CASTER_TEST_CAST=elsewhere", "DLNA_PORT=8765")
+	cmd.Args, cmd.Env = []string{"cast", "daemon"}, append(slices.Clone(h.env), "CASTER_TEST_CAST=elsewhere", "RIMOKON_DLNA_PORT=8765")
 	out, _ := cmd.StdoutPipe()
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -577,7 +586,7 @@ func TestStopSaysWhatItCantReach(t *testing.T) {
 	} else {
 		defer other.Close()
 	}
-	h.env = append(h.env, "DLNA_PORT="+strconv.Itoa(port))
+	h.env = append(h.env, "RIMOKON_DLNA_PORT="+strconv.Itoa(port))
 	h.ok(fmt.Sprintf("rimokon: can't reach the background service that's running (process %d), so it goes on as it is\nexit 1", cmd.Process.Pid), "stop")
 }
 
@@ -643,7 +652,7 @@ func TestAddAsAnOldServiceEnds(t *testing.T) {
 	if err != nil || answer.Get("ok") != true || said.Len() > 0 {
 		t.Fatalf("add: %v, %v; it said %q", answer, err, said.String())
 	}
-	if queue, _ := py.AsObject(answer.Get("state")).Get("queue").([]any); len(queue) != 1 {
+	if queue, _ := jsonv.AsObject(answer.Get("state")).Get("queue").([]any); len(queue) != 1 {
 		t.Errorf("the queue has %d videos, want the one added", len(queue))
 	}
 	if slices.Contains(service.Env, pair.NoAsking) { // it stays, for what people type too

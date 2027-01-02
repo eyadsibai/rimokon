@@ -1,6 +1,6 @@
 package remotev2
 
-import "strings"
+import "github.com/eyadsibai/rimokon/core/internal/shared/androidkeys"
 
 // KeyCode is a key of the remote protocol (RemoteKeyCode in remotemessage.proto).
 type KeyCode int
@@ -25,23 +25,11 @@ const (
 	KeyVolumeMute KeyCode = 164
 )
 
-// Key is the key a name stands for, as androidtvremote2's send_key_command reads one: any
-// case, with or without "KEYCODE_" in front ("power", "POWER" and "KEYCODE_POWER" are
-// all 26). ok is false for a name the protocol hasn't got.
-func Key(name string) (code KeyCode, ok bool) {
-	name = strings.ToUpper(name)
-	if !strings.HasPrefix(name, "KEYCODE_") {
-		name = "KEYCODE_" + name
-	}
-	code, ok = keyCodes[name]
-	return code, ok
+// Key is the key a name stands for (androidkeys.Code): the protocol has Android's own keys.
+func Key(name string) (KeyCode, bool) {
+	code, ok := androidkeys.Code(name)
+	return KeyCode(code), ok
 }
 
 // KeyNames is every key name the protocol has, KEYCODE_ prefix and all.
-func KeyNames() []string {
-	out := make([]string, 0, len(keyCodes))
-	for name := range keyCodes {
-		out = append(out, name)
-	}
-	return out
-}
+func KeyNames() []string { return androidkeys.Names() }

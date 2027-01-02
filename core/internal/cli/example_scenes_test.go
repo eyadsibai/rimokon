@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-func TestExampleScenesUseBeamCommands(t *testing.T) {
+func TestExampleScenesUseRimokonCommands(t *testing.T) {
 	if !isCommand("tv") {
 		t.Fatal("tv is missing from the public command words")
 	}

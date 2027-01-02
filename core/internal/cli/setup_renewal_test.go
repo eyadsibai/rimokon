@@ -42,8 +42,8 @@ func TestSetupOffersDeveloperModeRenewal(t *testing.T) {
 				found = discover.Device{IP: "127.0.0.3", Name: "Den", Kind: "heos"}
 			}
 			setupBox(t, "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '"+sim.Host()+"'\n", found)
-			t.Setenv("LGTV_DEVMODE_URL", "http://"+sim.Host()+":1817")
-			t.Setenv("LGTV_DEVMODE_TOKEN", "")
+			t.Setenv("RIMOKON_LG_DEVMODE_URL", "http://"+sim.Host()+":1817")
+			t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", "")
 			file := pair.Path("lg", "living", "devmode-token")
 			if tc.saved {
 				if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
@@ -63,7 +63,7 @@ esac
 `), 0o700); err != nil {
 				t.Fatal(err)
 			}
-			code, out, errs, _ := runBeam(t, append([]string{"setup"}, tc.args...)...)
+			code, out, errs, _ := runRimokon(t, append([]string{"setup"}, tc.args...)...)
 			if code != 0 {
 				t.Fatalf("setup exit %d: %s %s", code, out, errs)
 			}

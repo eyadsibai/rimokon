@@ -1,6 +1,6 @@
 //go:build linux
 
-// These tests exercise Beam through libCEC on the virtual vivid CEC bus of the
+// These tests exercise Rimokon through libCEC on the virtual vivid CEC bus of the
 // GitHub-hosted CEC job. Ordinary contract tests use their stand-in cec-client.
 package cecvivid
 
@@ -364,10 +364,10 @@ func TestVividDeviceGuardChecksCaptureAndOutputRoles(t *testing.T) {
 }
 
 type vividHome struct {
-	t                  *testing.T
-	adapter, dir, beam string
-	env                []string
-	nodes              []cecNode
+	t                     *testing.T
+	adapter, dir, rimokon string
+	env                   []string
+	nodes                 []cecNode
 }
 
 func mkdir(t *testing.T, dir string) {
@@ -392,15 +392,15 @@ func newVividHome(t *testing.T) *vividHome {
 		t.Fatalf("unsafe CEC test setup: %v", err)
 	}
 	// Only after this metadata check can we resolve any real test tools.
-	beam := os.Getenv("RIMOKON_BIN")
-	if !filepath.IsAbs(beam) || filepath.Base(beam) != "rimokon" {
+	rimokon := os.Getenv("RIMOKON_BIN")
+	if !filepath.IsAbs(rimokon) || filepath.Base(rimokon) != "rimokon" {
 		t.Fatal("RIMOKON_BIN must be the absolute built Rimokon binary for this CI job")
 	}
-	info, err := os.Lstat(beam)
+	info, err := os.Lstat(rimokon)
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0o111 == 0 {
 		t.Fatalf("RIMOKON_BIN must be a regular executable: %v", err)
 	}
-	artifact, err := os.Open(beam)
+	artifact, err := os.Open(rimokon)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -437,7 +437,7 @@ func newVividHome(t *testing.T) *vividHome {
 	if err := os.WriteFile(filepath.Join(dir, "config/rimokon/config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := &vividHome{t: t, adapter: adapter, dir: dir, beam: beam, nodes: nodes,
+	h := &vividHome{t: t, adapter: adapter, dir: dir, rimokon: rimokon, nodes: nodes,
 		env: []string{"HOME=" + dir, "PATH=" + filepath.Join(dir, "bin"), "XDG_CONFIG_HOME=" + filepath.Join(dir, "config"),
 			"XDG_STATE_HOME=" + filepath.Join(dir, "state"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "XDG_RUNTIME_DIR=" + filepath.Join(dir, "run"),
 			"XDG_DATA_HOME=" + filepath.Join(dir, "share"), "TMPDIR=" + filepath.Join(dir, "tmp"), "RIMOKON_CEC_ADAPTER=" + adapter, "RIMOKON_NO_DISCOVERY=1",
@@ -459,7 +459,7 @@ func newVividHome(t *testing.T) *vividHome {
 
 func (h *vividHome) command(program string, timeout time.Duration, args ...string) (int, string, string) {
 	h.t.Helper()
-	// Revalidate before EVERY cec-ctl or Beam command (including enumeration).
+	// Revalidate before EVERY cec-ctl or Rimokon command (including enumeration).
 	// The snapshot must be the same one that was checked before role discovery.
 	nodes, err := scanVivid(h.adapter)
 	if err != nil || !slices.Equal(nodes, h.nodes) {
@@ -491,11 +491,11 @@ func (h *vividHome) command(program string, timeout time.Duration, args ...strin
 	return code, stdout.String(), stderr.String()
 }
 
-func (h *vividHome) checkedBeam(args ...string) string {
+func (h *vividHome) checkedRimokon(args ...string) string {
 	h.t.Helper()
-	code, out, stderr := h.command(h.beam, 90*time.Second, args...)
+	code, out, stderr := h.command(h.rimokon, 90*time.Second, args...)
 	if code != 0 {
-		h.t.Fatalf("beam %q exited %d: %s\n%s", args, code, out, stderr)
+		h.t.Fatalf("rimokon %q exited %d: %s\n%s", args, code, out, stderr)
 	}
 	return out
 }
@@ -503,7 +503,7 @@ func (h *vividHome) checkedBeam(args ...string) string {
 func (h *vividHome) power() string {
 	h.t.Helper()
 	// The real driver exits 1 when the TV is not on; polling reads the line.
-	_, out, _ := h.command(h.beam, 90*time.Second, "tv", "status")
+	_, out, _ := h.command(h.rimokon, 90*time.Second, "tv", "status")
 	for _, line := range strings.Split(out, "\n") {
 		if power, ok := strings.CutPrefix(line, "power:"); ok {
 			return strings.TrimSpace(power)
@@ -528,7 +528,7 @@ func (h *vividHome) waitPower(what string, cond func(string) bool) {
 
 func TestVividFindListsAdapter(t *testing.T) {
 	h := newVividHome(t)
-	if out := h.checkedBeam("adapters"); !strings.Contains(out, h.adapter) {
+	if out := h.checkedRimokon("adapters"); !strings.Contains(out, h.adapter) {
 		t.Fatalf("adapter missing: %s", out)
 	}
 }
@@ -536,17 +536,17 @@ func TestVividFindListsAdapter(t *testing.T) {
 func TestVividStandbyAndOn(t *testing.T) {
 	h := newVividHome(t)
 	on := func(power string) bool { return power == "on" }
-	h.checkedBeam("on")
+	h.checkedRimokon("on")
 	h.waitPower("the TV to be on", on)
-	h.checkedBeam("off")
+	h.checkedRimokon("off")
 	h.waitPower("the TV to be in standby", func(power string) bool { return strings.Contains(power, "standby") })
-	h.checkedBeam("on")
+	h.checkedRimokon("on")
 	h.waitPower("the TV to wake", on)
 }
 
 func TestVividInputMakesComputerSource(t *testing.T) {
 	h := newVividHome(t)
-	if out := h.checkedBeam("input"); !strings.Contains(out, "showing this computer") {
+	if out := h.checkedRimokon("input"); !strings.Contains(out, "showing this computer") {
 		t.Fatalf("input: %s", out)
 	}
 }

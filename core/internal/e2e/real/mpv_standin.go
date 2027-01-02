@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// mpvFramesFile, in the scratch home, has a line for each picture beam peek
+// mpvFramesFile, in the scratch home, has a line for each picture rimokon peek
 // gave the mpv stand-in.
 const mpvFramesFile = "mpv-stand-in-frames"
 
@@ -19,9 +19,9 @@ const mpvFramesFile = "mpv-stand-in-frames"
 // that only the peek journey's opt-in installs.
 func isMPVStandIn(args []string) bool { return len(args) > 0 && filepath.Base(args[0]) == "mpv" }
 
-// mpvStandIn is what beam peek finds as mpv in the scratch: it listens on
-// the control socket beam names, notes each picture beam gives it and
-// shows nothing. It ends when beam's connection does, when beam stops it,
+// mpvStandIn is what rimokon peek finds as mpv in the scratch: it listens on
+// the control socket rimokon names, notes each picture rimokon gives it and
+// shows nothing. It ends when rimokon's connection does, when rimokon stops it,
 // or after five minutes.
 func mpvStandIn(args []string, get Lookup) int {
 	sock := ""

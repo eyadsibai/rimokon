@@ -12,7 +12,7 @@ import (
 
 // A key that's held down comes more often than the TV takes keys: what lags is left out, and nothing else.
 func TestAHeldKeyDoesntGoOn(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "60")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "60")
 	for _, c := range []struct {
 		name          string
 		every, before time.Duration // between the presses, and the first before the connection
@@ -60,7 +60,7 @@ func TestAHeldKeyDoesntGoOn(t *testing.T) {
 // The TV hung up, and the connection's reader knows it a moment before anybody else does: a key pressed just then goes
 // over a new connection. It was written to the old one before, and nobody was told that it was lost.
 func TestAKeyAsTheTVHangsUp(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "60")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "60")
 	tv := newFakeTV(t)
 	s := &session{d: tv.driver(), mode: device.PairIfNeeded}
 	defer s.Close()

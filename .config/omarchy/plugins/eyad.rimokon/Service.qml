@@ -25,6 +25,8 @@ Item {
   property var shows: []
   property string lastError: ""
   property string heldError: ""   // the failure holdError says, which its timer may clear
+  property string heldWarning: ""   // what holdWarning says: the command did its work, so that's no failure
+  readonly property bool warns: lastError !== "" && lastError === heldWarning
   property string actionStatus: ""
   // The `rimokon` command isn't on PATH (the plugin was installed without the program).
   property bool missingCli: false
@@ -118,7 +120,7 @@ Item {
     var time = days < 1 ? clock : days === 1 ? strings.t("service.schedule.tomorrow").arg(clock)
       : strings.t("service.schedule.onDay").arg(strings.t(dayKey)).arg(clock)
     var known = ["on", "off", "mute", "unmute", "play", "pause", "stop", "vol", "app", "wait-tv", "message"]
-    var what = next.scene ? strings.t("service.schedule.scene").arg(next.scene)
+    var what = next.scene ? strings.t("service.schedule.scene").arg(next.scene.replace(/_/g, " "))
       : known.indexOf(next.command) < 0 ? String(next.command)
       : strings.t("service.schedule." + next.command)
     if (next.command === "vol") what = what.arg(Commons.I18n.formatNumber(next.level))
@@ -154,12 +156,16 @@ Item {
       stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
-      from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
-      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      from: "cast", title: casting.kind === "desktop" ? strings.t("service.computerSound") : casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
+      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused", stopOnly: casting.stop_only === true,
+      jumpWaits: casting.state === "paused" && casting.jump_waits === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
-    if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
-      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: null, several: false }
+    if (tvOn && nowTitle) {
+      let state = tv.playing.state, ad = state === "ad", at = function(n) { return typeof n === "number" && !ad ? n : null }   // an ad's place isn't the video's
+      return { from: "tv", title: String(tv.playing.title), paused: ["playing", "buffering", "ad"].indexOf(state) < 0, loading: state === "buffering", ad: ad,
+        position: at(tv.playing.position), duration: at(tv.playing.duration), several: false }
+    }
     return null
   }
   // A video is called by its name, without what kind of file it is
@@ -167,7 +173,7 @@ Item {
   // Where it is now: on from where the last status had it, unless it's paused
   readonly property int trackAt: {
     if (!track || track.position === null) return -1
-    var at = track.position + (track.paused || track.starting ? 0 : Math.max(0, now - statusAt) / 1000)
+    var at = track.position + (track.paused || track.starting || track.loading ? 0 : Math.max(0, now - statusAt) / 1000)
     return Math.floor(track.duration > 0 ? Math.min(at, track.duration) : at)
   }
   function timeText(seconds) {
@@ -175,16 +181,25 @@ Item {
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
     return (h > 0 ? Commons.I18n.formatNumber(h) + ":" + two(m) : Commons.I18n.formatNumber(m)) + ":" + two(s % 60)
   }
-  // How it is, and how far along
+  // How it is, and how far along. A TV may take no jump while it's paused: then that's where it goes on from
   readonly property var trackState: !track || track.unsure ? []
-      : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : "service.on.playing"),
-         trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
-  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen
-  readonly property bool movable: !speakerMode && (castsHere || tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
+      : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : track.loading ? "service.on.loading"
+         : track.ad ? "service.on.ad" : "service.on.playing"),
+         track.jumpWaits ? strings.t("service.on.jumpWaits").arg(timeText(trackAt))
+           : trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
+  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
+  // nor a live stream, such as this computer's sound
+  readonly property bool movable: !speakerMode && (castsHere ? !(casting && casting.live) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
     var on = track, waits = busy
     if (!on) { if (canControlAudio) flash("󰝛", [strings.t("service.nothingPlays"), deviceLabel]); else notify(summary); return }
+    if (on.stopOnly) {   // stopped by this key, the sound would go on out loud from this computer
+      actionStatus = strings.t("service.pauseInApp")
+      statusClear.restart()
+      notify(actionStatus)
+      return
+    }
     if (on.from === "speaker") speakerPlay(on.paused)
     else run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"],
              strings.t(on.paused ? "service.play" : "service.pause"), "play", on.from === "cast")
@@ -192,9 +207,13 @@ Item {
     flash(on.paused ? "media-play" : "media-pause", [titleOf(on.title) || deviceLabel])
     if (on.from === "speaker") return
     now = Date.now()
-    if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
+    if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt), jump_waits: false })
     else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
     statusAt = now
+  }
+  // For a cast that can't be paused
+  function stopCast() {
+    if (run(["cast", "stop"], strings.t("service.stop"), "play", true)) casting = null
   }
   function playNext() {
     if (track && track.several && !track.last && run(["cast", "next"], strings.t("service.next"), "play", true)) flash("media-next", [deviceLabel])
@@ -571,17 +590,21 @@ Item {
   readonly property var moveTargets: canControlTV && !speakerMode && target !== "" && (tvOn || tv.on !== false) ? tvs.filter(function(t) { return t.id !== target }) : []
   property string moveSaid: ""        // while one runs, and how it went for a while: too long for one line
   property bool moveFailed: false
+  property string movesCast: ""       // where a cast is moving to: our own words say that it plays there
   function moveTo(id) {
     if (!moveTargets.some(function(t) { return t.id === id })) return
     if (!run(["move", "=" + id], strings.t("service.action.move").arg(tvLabel(id)), "move")) return
     moveClear.stop()
     moveFailed = false
+    movesCast = castsHere ? tvLabel(id) : ""
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
-  function moveEnded(code, said) {
+  function moveEnded(code, said, warned) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
-    moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    moveSaid = !moveFailed && movesCast !== "" ? strings.t("service.moved").arg(movesCast)
+      : lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    if (warned) moveSaid += "\n" + warned
     moveClear.restart()
   }
   Timer { id: moveClear; interval: 20000; onTriggered: root.moveSaid = "" }
@@ -590,7 +613,7 @@ Item {
     if (tv.id && canControlTV && !speakerMode)
       run(targetedFor(tv.id, ["show", name]), tvLabel(name), "show", true)
   }
-  function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
+  function runScene(name) { run([name], strings.t("service.action.scene").arg(name.replace(/_/g, " ")), "scene") }
   // An AV receiver goes on and off by itself
   function setReceiverPower(on) {
     if (speakerMode && receiver && canControlAudio)
@@ -648,6 +671,12 @@ Item {
   property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) { notify(summary); return }
+    // A TV that never says its level (HDMI-CEC, a Roku) doesn't say either whether it's muted. Its own key goes both ways
+    if (!muted && !hasSonos && !volumeLevel && tv.can_level === false) {
+      pressVolume(["tv", "key", "MUTE"], Date.now())
+      flash("volume-muted", [deviceLabel])
+      return
+    }
     var next = !muted
     _muted = next ? 1 : 0
     pressVolume([next ? "mute" : "unmute"], Date.now())
@@ -700,9 +729,10 @@ Item {
     if (args[0] !== "vol") _muted = -1
     else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts. Each press
+  // of the TV's own mute key counts
   function sameVolume(a, b) {
-    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+    return a.args[0] !== "tv" && b.args[0] !== "tv" && (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
   }
   // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
   function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
@@ -738,7 +768,7 @@ Item {
     "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "group", "gui", "headless",
     "help", "host", "input", "install", "jump", "key", "library", "link", "list", "log", "logs",
     "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off", "omarchy",
-    "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "present", "prev",
+    "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "plex", "present", "prev",
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
     "speaker", "speakers", "status", "stop", "test-screen", "thumbs", "toggle", "tv", "tvs", "type", "unmute", "use",
@@ -858,11 +888,23 @@ Item {
 
   // What a command said last, without who says it: that's plain here
   function lastLine(text) { return String(text || "").trim().split("\n").pop().replace(/^rimokon: /, "") }
-  // Why an action failed (an app that didn't open), said until the next action or for 8 s:
-  // the status that follows it doesn't clear it (#303)
+  // Why an action failed (an app that didn't open), said until the next action or for 8 s, and
+  // longer when it takes longer to read: the status that follows it doesn't clear it (#303)
   function holdError(text) {
     text = lastLine(text)
     lastError = heldError = text
+    errorHold.restart()
+    notify(text)
+  }
+  // What a saved show printed, without what it waited for: that's over once it's open (youtube.WithoutWaits)
+  function withoutWaits(text) { return String(text || "").split("\n").filter(function(it) { return !/: turning it on$|, pick an account$/.test(it) }).join("\n").trim() }
+
+  // What a command that did its work warns of (an app is open, but without its startup volume), a
+  // line for each. It's said where a failure is, and as long
+  function warnings(text) { return (String(text || "").match(/: warning: .+/g) || []).map(function(it) { return it.slice(11) }).join("\n") }
+  function holdWarning(text) {
+    if (text === "") return
+    lastError = heldError = heldWarning = text
     errorHold.restart()
     notify(text)
   }
@@ -870,7 +912,7 @@ Item {
   function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(outputName) : strings.t("service.keyLate") }
   // Why a press failed, as its command says it
   function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
-  Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
+  Timer { id: errorHold; interval: Math.max(8000, 70 * root.lastError.length); onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Process {
     id: statusProcess
@@ -1174,11 +1216,13 @@ Item {
     stderr: StdioCollector { id: actionErr; waitForEnd: true }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, actionErr.text)
+      let warned = code === 0 ? root.warnings(actionErr.text) : ""
       if (root.actionKind === "move") {
-        root.moveEnded(code, code === 0 ? actionOut.text : actionErr.text)
+        root.moveEnded(code, code === 0 ? actionOut.text : actionErr.text, warned)
         root.actionStatus = ""
       } else if (code === 0) {
-        root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
+        root.holdWarning(warned)
+        root.actionStatus = root.actionKind === "show" ? root.withoutWaits(actionOut.text) : ""
         if (root.actionStatus) statusClear.restart()
       } else {
         root.holdError(root.reason(root.lastLine(actionErr.text), root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))

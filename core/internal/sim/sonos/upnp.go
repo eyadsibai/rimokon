@@ -16,7 +16,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -76,10 +77,11 @@ var eqActions = []action{
 	{"GetEQ", []string{"InstanceID", "EQType"}, []string{"CurrentValue"}},
 	{"SetEQ", []string{"InstanceID", "EQType", "DesiredValue"}, nil}}
 
-// groupActions are the AVTransport's too, in a House.
-var groupActions = []action{
+// houseActions are the AVTransport's too, in a House.
+var houseActions = []action{
 	{"SetAVTransportURI", []string{"InstanceID", "CurrentURI", "CurrentURIMetaData"}, nil},
-	{"BecomeCoordinatorOfStandaloneGroup", []string{"InstanceID"}, []string{"DelegatedGroupCoordinatorID", "NewGroupID"}}}
+	{"BecomeCoordinatorOfStandaloneGroup", []string{"InstanceID"}, []string{"DelegatedGroupCoordinatorID", "NewGroupID"}},
+	{"Seek", []string{"InstanceID", "Unit", "Target"}, nil}}
 
 // eqTypes are the EQTypes it can have, and the most each can be.
 var eqTypes = map[string]int{"NightMode": 1, "DialogLevel": 4, "SpeechEnhanceEnabled": 1}
@@ -88,7 +90,7 @@ var eqTypes = map[string]int{"NightMode": 1, "DialogLevel": 4, "SpeechEnhanceEna
 func (s *Sim) has(svc, name string) (action, bool) {
 	more := eqActions
 	if svc == "AVTransport" {
-		more = groupActions
+		more = houseActions
 	}
 	if svc == "RenderingControl" && len(s.eq) > 0 || svc == "AVTransport" && s.house != nil {
 		for _, a := range more {
@@ -128,12 +130,10 @@ func (e upnpError) Error() string { return "UPnP error " + e.code }
 
 func fault(code int) error { return upnpError{strconv.Itoa(code)} }
 
-// errNotJSON is /_sim/set's answer to a body JSON doesn't read, or that isn't an object. (The
-// Python one said what its parser said, for one it didn't read.)
+// errNotJSON is /_sim/set's answer to a body JSON doesn't read, or that isn't an object.
 var errNotJSON = errors.New("send a JSON object")
 
-// ServeHTTP is the speaker's UPnP, and the endpoints for tests, as the Python one's
-// http.server answered them.
+// ServeHTTP is the speaker's UPnP, and the endpoints for tests.
 func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.demo && r.URL.Path == "/MediaRenderer/AVTransport/Event" {
 		reply(w, 404, "", soap)
@@ -170,11 +170,11 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			data = []byte("null")
 		}
 		err := errNotJSON
-		if v, lerr := py.Load(data); lerr == nil && utf8.Valid(data) {
-			err = s.set(py.AsObject(v))
+		if v, lerr := jsonv.Load(data); lerr == nil && utf8.Valid(data) {
+			err = s.set(jsonv.AsObject(v))
 		}
 		if err != nil {
-			reply(w, 400, py.Dumps(py.NewObject().Set("error", err.Error()), true), "application/json")
+			reply(w, 400, jsonv.Dumps(jsonv.NewObject().Set("error", err.Error()), true), "application/json")
 			return
 		}
 		reply(w, 200, s.stateJSON(), "application/json")
@@ -191,7 +191,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, 500, "", soap)
 		return
 	}
-	args := arguments(py.DecodeReplace(data), name)
+	args := arguments(textfmt.DecodeReplace(data), name)
 	agent := simkit.Latin1(r.Header.Get("User-Agent"))
 	if how := s.misbehaves(name); how != "" {
 		s.mu.Lock()
@@ -237,7 +237,7 @@ func (s *Sim) get(w http.ResponseWriter, path string) {
 	}
 }
 
-// reply answers as the Python one's reply did: always a content type.
+// reply answers, always with a content type.
 func reply(w http.ResponseWriter, status int, body, contentType string) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -287,7 +287,7 @@ func (s *Sim) act(svc, name string, args Args, agent string) (Args, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.actions = append(s.actions, Action{svc, name, args, agent})
-	if code, ok := s.errors.Get(name).(py.Number); ok {
+	if code, ok := s.errors.Get(name).(jsonv.Number); ok {
 		return nil, upnpError{string(code)}
 	}
 	a, ok := s.has(svc, name)
@@ -312,6 +312,11 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 	if strings.HasPrefix(which, "RenderingControl#") && !strings.HasSuffix(which, "EQ") { // an EQ is the whole player's
 		if err := master(); err != nil {
 			return nil, err
+		}
+	}
+	if action, ok := strings.CutPrefix(which, "AVTransport#"); ok && s.house != nil {
+		if out, err, done := s.house.transport(s.uid, action, args); done {
+			return out, err
 		}
 	}
 	switch which {
@@ -381,14 +386,6 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 	case "AVTransport#Stop":
 		s.playback = "STOPPED"
 		return nil, nil
-	case "AVTransport#SetAVTransportURI":
-		uid, ok := strings.CutPrefix(args.Get("CurrentURI"), "x-rincon:")
-		if !ok || !s.house.join(s.uid, uid) {
-			return nil, fault(402)
-		}
-		return nil, nil
-	case "AVTransport#BecomeCoordinatorOfStandaloneGroup":
-		return Args{{"DelegatedGroupCoordinatorID", s.house.leave(s.uid)}, {"NewGroupID", s.uid + ":2"}}, nil
 	case "AVTransport#GetTransportInfo":
 		return Args{{"CurrentTransportState", s.playback}, {"CurrentTransportStatus", "OK"}, {"CurrentSpeed", "1"}}, nil
 	case "AVTransport#GetPositionInfo":
@@ -443,14 +440,14 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 	return nil, fault(401) // (every action of actions is above)
 }
 
-// intArg is an integer argument, as Python's int() reads it; one missing or not a number is
-// refused (402), as a real speaker refuses it.
+// intArg is an integer argument; one missing or not a number is refused (402), as a real speaker
+// refuses it.
 func intArg(args Args, name string) (*big.Int, error) {
 	v, ok := args.lookup(name)
 	if !ok {
 		return nil, fault(402)
 	}
-	n, ok := py.Int(v)
+	n, ok := textfmt.Int(v)
 	if !ok {
 		return nil, fault(402)
 	}
@@ -465,11 +462,11 @@ func (s *Sim) macAddress() string {
 func (s *Sim) groups() [][]groupMember {
 	switch {
 	case s.house != nil:
-		return s.house.said()
+		return s.house.said(s.uid)
 	case len(s.group) > 0:
 		return [][]groupMember{s.group}
 	}
-	return [][]groupMember{{{s.host, s.uid, s.name, s.port, false}}}
+	return [][]groupMember{{{s.host, s.uid, s.name, s.port, ""}}}
 }
 
 func (s *Sim) zoneGroupState() string {
@@ -484,7 +481,7 @@ func zoneGroupMembers(group []groupMember) string {
 	var members strings.Builder
 	for _, room := range group {
 		paired := ""
-		if room.paired {
+		if room.of != "" {
 			paired = ` Invisible="1"`
 		}
 		members.WriteString(fmt.Sprintf(`<ZoneGroupMember UUID="%s" Location="http://%s:%d/xml/device_description.xml" `, room.uid, room.host, room.port) +
@@ -559,7 +556,7 @@ func envelope(inner string) string {
 		`s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>` + inner + `</s:Body></s:Envelope>`
 }
 
-// isWord is a character Python's \w matches in a str: a letter or a number of any script, or _.
+// isWord is a character of a word: a letter or a number of any script, or _.
 func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
 
 func allWord(s string) bool {
@@ -581,10 +578,10 @@ func wordLen(s string) int {
 	return len(s)
 }
 
-// soapAction reads a SOAPACTION header as the Python one's '"?([^#"]+)#(\w+)"?' did, the whole
-// of it, after Python's strip().
+// soapAction reads a SOAPACTION header, '"?([^#"]+)#(\w+)"?', the whole of it but for the blanks
+// around it.
 func soapAction(h string) (urn, name string, ok bool) {
-	h = py.Strip(h)
+	h = textfmt.Strip(h)
 	h = strings.TrimPrefix(h, `"`)
 	urn, rest, found := strings.Cut(h, "#")
 	if !found || urn == "" || strings.Contains(urn, `"`) {
@@ -597,9 +594,8 @@ func soapAction(h string) (urn, name string, ok bool) {
 	return urn, name, true
 }
 
-// arguments are a SOAP body's for the action name, as the Python one found them: the text of
-// the first <[prefix:]name ...> up to the last </[prefix:]name> after it, and in it each
-// <arg>value</arg> with no tag inside.
+// arguments are a SOAP body's for the action name: the text of the first <[prefix:]name ...> up
+// to the last </[prefix:]name> after it, and in it each <arg>value</arg> with no tag inside.
 func arguments(text, name string) Args {
 	inside, ok := element(text, name)
 	if !ok {

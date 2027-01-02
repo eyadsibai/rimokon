@@ -37,7 +37,7 @@ func TVOf(tv *config.Dict) TV {
 }
 
 // Same says whether now is the TV that was. Its MAC address says so, whatever its address is now;
-// when Beam doesn't know it for both, they need the same address. Names aren't looked up: a
+// when Rimokon doesn't know it for both, they need the same address. Names aren't looked up: a
 // .local name is the same when it's written the same.
 func (was TV) Same(now TV) bool {
 	if was.Kind != now.Kind {

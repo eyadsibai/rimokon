@@ -28,12 +28,12 @@ func TestWhyPairingFailed(t *testing.T) {
 		{"in standby, and its port refuses", func(tv *fakeTV, d *Driver) { tv.power, d.tlsPort = "standby", "1" }, false, device.PairStandby,
 			device.ErrUnreachable, "pairing failed: "},
 		{"in standby, by address", func(tv *fakeTV, _ *Driver) { tv.power = "standby" }, true, device.PairStandby, device.ErrUnreachable,
-			"127.0.0.1 doesn't look like a Samsung TV that's on"},
+			"no Samsung TV that's on answers at the address"},
 		// Anything else says nothing about standby
 		{"an odd power state", func(tv *fakeTV, _ *Driver) { tv.power = "rebooting" }, true, device.PairUnknown, device.ErrUnreachable,
-			"127.0.0.1 doesn't look like a Samsung TV that's on"},
+			"no Samsung TV that's on answers at the address"},
 		{"not a TV's answer", func(tv *fakeTV, _ *Driver) { tv.info = "text" }, true, device.PairUnknown, device.ErrUnreachable,
-			"127.0.0.1 doesn't look like a Samsung TV that's on"},
+			"no Samsung TV that's on answers at the address"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fresh(t, living)
@@ -68,7 +68,7 @@ func TestInStandby(t *testing.T) {
 	}{{"standby", "", true}, {"on", "", false}, {"", "", false}, {"rebooting", "", false}, {"standby", "text", false}, {"standby", "no_device", false}} {
 		t.Run(tc.power+" "+tc.info, func(t *testing.T) {
 			fresh(t, living)
-			t.Setenv("SAMSUNGTV_HOST", "127.0.0.9") // the TV asked about is the saved one
+			t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.9") // the TV asked about is the saved one
 			tv := newFakeTV(t)
 			tv.set(func() { tv.power, tv.info = tc.power, tc.info })
 			if got := tv.driver().InStandby(context.Background()); got != tc.want {

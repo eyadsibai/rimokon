@@ -16,7 +16,7 @@ import (
 
 func newMusicCast(t *testing.T) *home { return newLinked(t, "study") }
 
-const musicCastUnreachable = `beam: can't reach 127\.0\.0\.1 \(MusicCast\): .+\n`
+const musicCastUnreachable = `rimokon: can't reach the MusicCast speaker: .+\n`
 
 func (h *home) studyLine(fields string) []string {
 	return []string{speakerTable("study", "musiccast", loopback, fields, fmt.Sprintf("port = %d", h.mc.Port()))}
@@ -45,7 +45,7 @@ func TestMusicCast_Set(t *testing.T) {
 func TestMusicCast_AVolumeOutOfRangeIsRefusedBeforeAsking(t *testing.T) {
 	h := newMusicCast(t)
 	for _, n := range []string{"150", "-5", "abc"} {
-		h.failsWith(2, badVolume, "vol", n)
+		h.failsWith(2, named("study", badVolume), "vol", n)
 	}
 	want(t, "requests", paths(h.mc), []string{})
 }
@@ -124,7 +124,7 @@ func TestMusicCast_AZoneThatIsntOne(t *testing.T) {
 	h := newMusicCast(t)
 	h.configured("study", h.studyLine("zone = 'zone9'"))
 	for _, cmd := range []string{"vol", "mute"} {
-		h.fails("beam: not a MusicCast zone: 'zone9' (main, zone2, zone3 or zone4)\n", cmd)
+		h.fails("rimokon: not a MusicCast zone: 'zone9' (main, zone2, zone3 or zone4)\n", cmd)
 	}
 	want(t, "requests", paths(h.mc), []string{})
 }
@@ -135,11 +135,11 @@ func TestMusicCast_ASpeakerLineThatCantBeUsed(t *testing.T) {
 		line string
 		code int
 		err  string
-	}{{"127.0.0.1 port=x", 2, "beam: not a port: 'x'\n"},
-		{"127.0.0.1 zone=zone9 port=-1", 2, "beam: not a port: '-1'\n"},
-		{"127.0.0.1 zone=zone9", 1, "beam: not a MusicCast zone: 'zone9' (main, zone2, zone3 or zone4)\n"}} {
+	}{{"127.0.0.1 port=x", 2, "rimokon: not a port: 'x'\n"},
+		{"127.0.0.1 zone=zone9 port=-1", 2, "rimokon: not a port: '-1'\n"},
+		{"127.0.0.1 zone=zone9", 1, "rimokon: not a MusicCast zone: 'zone9' (main, zone2, zone3 or zone4)\n"}} {
 		h.configured("study", nil)
-		h.File("state/beam/learned", `RIMOKON_SPEAKER_study="musiccast `+c.line+`"`+"\n", 0o600)
+		h.File("state/rimokon/learned", `RIMOKON_SPEAKER_study="musiccast `+c.line+`"`+"\n", 0o600)
 		for _, args := range [][]string{{"vol"}, {"vol", "20"}, {"vol", "up"}, {"mute"}, {"unmute"}} {
 			h.failsWith(c.code, c.err, args...)
 		}
@@ -152,44 +152,44 @@ func TestMusicCast_ASpeakerLineThatCantBeUsed(t *testing.T) {
 func TestMusicCast_AZoneTheDeviceHasnt(t *testing.T) {
 	h := newMusicCast(t)
 	h.configured("study", h.studyLine("zone = 'zone3'"))
-	h.fails("beam: 127.0.0.1 refused zone3/getStatus (MusicCast response_code 3)\n", "vol")
-	h.fails("beam: 127.0.0.1 refused zone3/setMute (MusicCast response_code 3)\n", "mute")
+	h.fails("rimokon: the MusicCast speaker refused zone3/getStatus (response_code 3)\n", "vol")
+	h.fails("rimokon: the MusicCast speaker refused zone3/setMute (response_code 3)\n", "mute")
 }
 
 func TestMusicCast_TheDeviceRefuses(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"code": 5})
-	h.fails("beam: 127.0.0.1 refused main/getStatus (MusicCast response_code 5)\n", "vol")
-	h.fails("beam: 127.0.0.1 refused main/getStatus (MusicCast response_code 5)\n", "vol", "20")
-	h.fails("beam: 127.0.0.1 refused main/setMute (MusicCast response_code 5)\n", "mute")
+	h.fails("rimokon: study: the MusicCast speaker refused main/getStatus (response_code 5)\n", "vol")
+	h.fails("rimokon: study: the MusicCast speaker refused main/getStatus (response_code 5)\n", "vol", "20")
+	h.fails("rimokon: study: the MusicCast speaker refused main/setMute (response_code 5)\n", "mute")
 	h.tvUntouched()
 }
 
 func TestMusicCast_AnHTTPError(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "http500"})
-	h.fails("beam: 127.0.0.1 answered HTTP 500 (MusicCast)\n", "vol")
+	h.fails("rimokon: study: the MusicCast speaker answered HTTP 500\n", "vol")
 }
 
 func TestMusicCast_ARedirectIsntFollowed(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "redirect"})
-	h.fails("beam: 127.0.0.1 answered HTTP 302 (MusicCast)\n", "vol")
-	h.fails("beam: 127.0.0.1 answered HTTP 302 (MusicCast)\n", "unmute")
+	h.fails("rimokon: study: the MusicCast speaker answered HTTP 302\n", "vol")
+	h.fails("rimokon: study: the MusicCast speaker answered HTTP 302\n", "unmute")
 	want(t, "redirected", h.mc.State().Redirected, 0)
 }
 
 func TestMusicCast_AReplyThatIsntMusicCast(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "not-json"})
-	h.fails("beam: 127.0.0.1 answered something that isn't MusicCast\n", "vol")
+	h.fails("rimokon: study: the speaker answered something that isn't MusicCast\n", "vol")
 }
 
 func TestMusicCast_HangingUp(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "hangup"})
 	for _, cmd := range []string{"vol", "mute"} {
-		h.fails("beam: can't reach 127.0.0.1 (MusicCast): Remote end closed connection without response\n", cmd)
+		h.fails("rimokon: study: can't reach the MusicCast speaker: Remote end closed connection without response\n", cmd)
 	}
 }
 
@@ -206,12 +206,11 @@ func TestMusicCast_Volume0(t *testing.T) {
 }
 
 func TestMusicCast_RepliesOnlyPythonReads(t *testing.T) {
-	// A header line that isn't one, and NaN, which isn't JSON: Python's http.client and
-	// json.loads read on past them
+	// Reject a malformed header and a JSON reply containing NaN.
 	h := newMusicCast(t)
 	for _, mode := range []string{"bad-header", "nan"} {
 		set(t, h.mc, to{"mode": mode})
-		h.fails("beam: 127.0.0.1 answered something that isn't MusicCast\n", "vol")
+		h.fails("rimokon: study: the speaker answered something that isn't MusicCast\n", "vol")
 	}
 }
 
@@ -224,20 +223,20 @@ func TestMusicCast_MoreHeadersThanPythonTakes(t *testing.T) {
 func TestMusicCast_AChunkCutShort(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "cut-chunk"})
-	h.fails("beam: 127.0.0.1 answered something that isn't MusicCast\n", "mute")
+	h.fails("rimokon: study: the speaker answered something that isn't MusicCast\n", "mute")
 }
 
 func TestMusicCast_NumbersPastAnyVolume(t *testing.T) {
 	// (more than a float holds)
 	h := newMusicCast(t)
 	set(t, h.mc, to{"zones": to{"main": to{"max": json.Number("1" + strings.Repeat("0", 400))}}, "no_range": true})
-	h.fails("beam: 127.0.0.1 didn't say its volume range (MusicCast)\n", "vol", "20")
+	h.fails("rimokon: study: the MusicCast speaker didn't say its volume range\n", "vol", "20")
 }
 
 func TestMusicCast_AnOversizedReply(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "huge"})
-	h.fails("beam: 127.0.0.1 sent an answer that's too long (MusicCast)\n", "vol")
+	h.fails("rimokon: study: the MusicCast speaker sent an answer that's too long\n", "vol")
 }
 
 func TestMusicCast_AReplyThatDripsIn(t *testing.T) {
@@ -245,7 +244,7 @@ func TestMusicCast_AReplyThatDripsIn(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "drip"})
 	start := time.Now()
-	h.fails("beam: 127.0.0.1 didn't answer in time (MusicCast)\n", "vol")
+	h.fails("rimokon: study: the MusicCast speaker didn't answer in time\n", "vol")
 	if took := time.Since(start); took >= 15*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -254,8 +253,8 @@ func TestMusicCast_AReplyThatDripsIn(t *testing.T) {
 func TestMusicCast_AReplyThatIsntHTTP(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "bad-status"})
-	r := h.Beam("vol")
-	r.WantMatch(1, "", musicCastUnreachable)
+	r := h.Rimokon("vol")
+	r.WantMatch(1, "", named("study", musicCastUnreachable))
 	for _, c := range []byte(strings.TrimSuffix(r.Err, "\n")) {
 		if c < 32 || c >= 127 {
 			t.Errorf("what reached the terminal isn't printable: %q", r.Err)
@@ -267,14 +266,14 @@ func TestMusicCast_AReplyThatIsntHTTP(t *testing.T) {
 func TestMusicCast_Silence(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "silent"})
-	h.fails("beam: 127.0.0.1 didn't answer in time (MusicCast)\n", "vol")
+	h.fails("rimokon: study: the MusicCast speaker didn't answer in time\n", "vol")
 }
 
 func TestMusicCast_NothingAtTheAddress(t *testing.T) {
 	h := newMusicCast(t)
 	h.configured("study", []string{speakerTable("study", "musiccast", loopback, fmt.Sprintf("port = %d", closedPort(t)))})
 	for _, cmd := range []string{"vol", "mute"} {
-		h.Beam(cmd).WantMatch(1, "", musicCastUnreachable)
+		h.Rimokon(cmd).WantMatch(1, "", musicCastUnreachable)
 	}
 	h.tvUntouched()
 }
@@ -287,7 +286,7 @@ func TestMusicCast_AProxyInTheEnvironmentIsntUsed(t *testing.T) {
 	want(t, "muted", h.zone("main").Mute, true)
 }
 
-// beam status, with a MusicCast speaker.
+// rimokon status, with a MusicCast speaker.
 
 func TestMusicCastStatus(t *testing.T) {
 	h := newMusicCast(t)
@@ -334,7 +333,7 @@ func TestMusicCastPicked_ItsStatus(t *testing.T) {
 	newLinked(t, "").ok(tvStatus+"musiccast: volume 50\n", "-s", "upstairs", "status")
 }
 
-// A zone whose range doesn't start at 0 (in dB, say): beam's percentages are of the range
+// A zone whose range doesn't start at 0 (in dB, say): rimokon's percentages are of the range
 // from its min, both ways.
 func TestMusicCast_ARangeBelowZero(t *testing.T) {
 	h := newMusicCast(t)

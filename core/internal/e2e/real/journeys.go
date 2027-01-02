@@ -30,7 +30,7 @@ var directedJourneys = []journey{
 	{"remote_in_a_terminal", remoteInTerminal},
 	{"notify", notify},
 	{"notify_in_arabic", notifyArabic},
-	{"device_first_t_beam_tv_and_use", deviceFirst},
+	{"device_first_t_rimokon_tv_and_use", deviceFirst},
 	{"web_tvs_needs_the_token", webTVsNeedsToken},
 	{"youtube_search_on_tv", youtubeSearch},
 	{"private_input_stays_out_of_the_log", privateInput},
@@ -150,7 +150,7 @@ func volumeUpDownSet(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	if result.Out != strconv.Itoa(base+2)+"\n" {
-		return errors.New("beam vol did not report the set volume")
+		return errors.New("rimokon vol did not report the set volume")
 	}
 	tv, err = r.status(ctx)
 	if err != nil {
@@ -178,7 +178,7 @@ func muteAndUnmute(ctx context.Context, r *runner, diagnostic io.Writer) error {
 	if err = r.Run(ctx, "mute"); err != nil {
 		return err
 	}
-	fmt.Fprintf(diagnostic, "e2e: beam mute took %.3fs\n", time.Since(started).Seconds())
+	fmt.Fprintf(diagnostic, "e2e: rimokon mute took %.3fs\n", time.Since(started).Seconds())
 	if err = r.waitMute(ctx, true); err != nil {
 		return err
 	}
@@ -193,14 +193,14 @@ func muteAndUnmute(ctx context.Context, r *runner, diagnostic io.Writer) error {
 	if err != nil {
 		return err
 	}
-	if err = expect(tv.Volume == nil || result.Out == strconv.Itoa(*tv.Volume)+"\n", "beam vol did not give the level alone while muted"); err != nil {
+	if err = expect(tv.Volume == nil || result.Out == strconv.Itoa(*tv.Volume)+"\n", "rimokon vol did not give the level alone while muted"); err != nil {
 		return err
 	}
 	started = time.Now()
 	if err = r.Run(ctx, "unmute"); err != nil {
 		return err
 	}
-	fmt.Fprintf(diagnostic, "e2e: beam unmute took %.3fs\n", time.Since(started).Seconds())
+	fmt.Fprintf(diagnostic, "e2e: rimokon unmute took %.3fs\n", time.Since(started).Seconds())
 	if err = r.waitMute(ctx, false); err != nil {
 		return err
 	}
@@ -217,7 +217,7 @@ func sleepTimerCancel(ctx context.Context, r *runner, diagnostic io.Writer) erro
 		return err
 	}
 	if result.Out != name+" has no sleep timer\n" {
-		return errors.New("beam did not say the selected TV has no sleep timer")
+		return errors.New("rimokon did not say the selected TV has no sleep timer")
 	}
 	tv, err := r.status(ctx)
 	if err != nil {
@@ -226,7 +226,7 @@ func sleepTimerCancel(ctx context.Context, r *runner, diagnostic io.Writer) erro
 	if err = expect(tv.SleepIn == nil, "status still has a sleep timer"); err != nil {
 		return err
 	}
-	// In the scratch a timer is a process of Beam's that waits, which the
+	// In the scratch a timer is a process of Rimokon's that waits, which the
 	// scratch's watchdog stops even if this run is killed. On a Mac that
 	// can't be made sure of, so a timer isn't set there.
 	if runtime.GOOS != "linux" {
@@ -243,7 +243,7 @@ func sleepTimerCancel(ctx context.Context, r *runner, diagnostic io.Writer) erro
 		return err
 	}
 	if !strings.HasPrefix(result.Out, name+" turns off in 2 min") {
-		return fmt.Errorf("beam tv off --in 2m didn't say when the TV turns off: %q", r.diagnostic(result))
+		return fmt.Errorf("rimokon tv off --in 2m didn't say when the TV turns off: %q", r.diagnostic(result))
 	}
 	if tv, err = r.status(ctx); err != nil {
 		return err
@@ -255,7 +255,7 @@ func sleepTimerCancel(ctx context.Context, r *runner, diagnostic io.Writer) erro
 		return err
 	}
 	if result.Out != "cancelled "+name+"'s sleep timer\n" {
-		return errors.New("beam tv off --cancel didn't say it cancelled the timer")
+		return errors.New("rimokon tv off --cancel didn't say it cancelled the timer")
 	}
 	if tv, err = r.status(ctx); err != nil {
 		return err
@@ -294,7 +294,7 @@ func appsListOpenClose(ctx context.Context, r *runner, _ io.Writer) error {
 		Name string `json:"name"`
 	}
 	if err = json.Unmarshal([]byte(result.Out), &apps); err != nil {
-		return errors.New("beam tv apps did not return the app list")
+		return errors.New("rimokon tv apps did not return the app list")
 	}
 	name := ""
 	for _, app := range apps {
@@ -324,7 +324,7 @@ func appsListOpenClose(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	if result.Out != "launched "+name+"\n" {
-		return errors.New("beam did not report launching the Web Browser")
+		return errors.New("rimokon did not report launching the Web Browser")
 	}
 	if err = r.waitApp(ctx, 20*time.Second, browserApp); err != nil {
 		return err
@@ -341,7 +341,7 @@ func appsListOpenClose(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	if !strings.HasPrefix(result.Out, "closed "+name+"\n") {
-		return errors.New("beam did not report closing the Web Browser")
+		return errors.New("rimokon did not report closing the Web Browser")
 	}
 	return r.waitApp(ctx, 20*time.Second, before)
 }
@@ -391,7 +391,7 @@ func inputsListSwitchBack(ctx context.Context, r *runner, _ io.Writer) error {
 			return err
 		}
 		if !strings.HasPrefix(result.Out, "switched to "+target) {
-			return errors.New("beam tv input " + name + " did not report switching to " + target)
+			return errors.New("rimokon tv input " + name + " did not report switching to " + target)
 		}
 	}
 	if err = r.waitApp(ctx, 20*time.Second, app); err != nil {
@@ -428,7 +428,7 @@ func keyPresses(ctx context.Context, r *runner, diagnostic io.Writer) error {
 }
 
 func notify(ctx context.Context, r *runner, _ io.Writer) error {
-	return r.Run(ctx, "tv", "notify", "beam e2e test")
+	return r.Run(ctx, "tv", "notify", englishNotice)
 }
 
 func deviceFirst(ctx context.Context, r *runner, _ io.Writer) error {
@@ -462,7 +462,7 @@ func deviceFirst(ctx context.Context, r *runner, _ io.Writer) error {
 		{[]string{"-t", name, "vol", strconv.Itoa(base - 1)}, nil, base - 1},
 		{[]string{"vol", strconv.Itoa(base + 2)}, map[string]string{"RIMOKON_TV": name}, base + 2},
 	} {
-		result, err = r.beamResult(ctx, 90*time.Second, step.env, step.args...)
+		result, err = r.rimokonResult(ctx, 90*time.Second, step.env, step.args...)
 		if err != nil {
 			return err
 		}
@@ -478,7 +478,7 @@ func deviceFirst(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	if result.Out != "commands now go to "+name+"\n" {
-		return errors.New("beam use did not select the saved TV")
+		return errors.New("rimokon use did not select the saved TV")
 	}
 	if err = r.Run(ctx, "vol", strconv.Itoa(original)); err != nil {
 		return err
@@ -492,7 +492,7 @@ func youtubeSearch(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	return offYouTube(ctx, r, tv.App, func(start string) error {
-		result, err := r.beamResult(ctx, 120*time.Second, nil, "youtube", "search", "--on-tv", searchText)
+		result, err := r.rimokonResult(ctx, 120*time.Second, nil, "youtube", "search", "--on-tv", searchText)
 		if err != nil {
 			return err
 		}
@@ -576,14 +576,14 @@ func powerOffAndWake(ctx context.Context, r *runner, _ io.Writer) error {
 		return err
 	}
 	if !strings.Contains(result.Out, "wake packet sent") {
-		return errors.New("beam on did not report a wake packet")
+		return errors.New("rimokon on did not report a wake packet")
 	}
-	result, err = r.beamResult(ctx, 60*time.Second, nil, "wait-tv", "40")
+	result, err = r.rimokonResult(ctx, 60*time.Second, nil, "wait-tv", "40")
 	if err != nil {
 		return err
 	}
 	if result.Code != 0 || !strings.Contains(result.Out, "waiting for the TV") {
-		return errors.New("beam wait-tv did not wait for the TV")
+		return errors.New("rimokon wait-tv did not wait for the TV")
 	}
 	if err = r.waitTV(ctx, 40*time.Second, "the TV to come on", func(tv statusSnapshot) bool { return tv.IsOn() }); err != nil {
 		return err
@@ -599,7 +599,7 @@ func powerOffAndWake(ctx context.Context, r *runner, _ io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return expect(strings.Contains(result.Out, "power:   Active"), "beam status did not say Active")
+	return expect(strings.Contains(result.Out, "power:   Active"), "rimokon status did not say Active")
 }
 
 func (r *runner) pipeOff(ctx context.Context, reachable bool) (err error) {
@@ -643,7 +643,7 @@ func (r *runner) pipeOff(ctx context.Context, reachable bool) (err error) {
 // tests shorten it.
 var standbyWait = 60 * time.Second
 
-// soundRightAfterWake: off for a minute, beam on, beam wait-tv, then at
+// soundRightAfterWake: off for a minute, rimokon on, rimokon wait-tv, then at
 // once vol (at the level it had), mute, unmute and status. An LG can say
 // Active and still refuse audio calls just after it wakes (#479: error
 // 19). One refusal may happen, said in a line; none may take more than
@@ -690,21 +690,21 @@ func soundRightAfterWakeWith(ctx context.Context, r *runner, diagnostic io.Write
 	var failed []string
 	for _, args := range [][]string{{"vol", strconv.Itoa(level)}, {"mute"}, {"unmute"}, {"status"}} {
 		started := time.Now()
-		result, err := r.beamResult(ctx, 45*time.Second, nil, args...)
+		result, err := r.rimokonResult(ctx, 45*time.Second, nil, args...)
 		if err != nil {
-			return fmt.Errorf("beam %s right after the wake: %w (#479)", commandLabel(args), err)
+			return fmt.Errorf("rimokon %s right after the wake: %w (#479)", commandLabel(args), err)
 		}
 		if took := time.Since(started); took > 30*time.Second {
-			return fmt.Errorf("beam %s took %v right after the wake: does it retry? (#479)", commandLabel(args), took.Round(time.Second))
+			return fmt.Errorf("rimokon %s took %v right after the wake: does it retry? (#479)", commandLabel(args), took.Round(time.Second))
 		}
 		if result.Code == 0 {
 			continue
 		}
 		said := strings.TrimSpace(r.diagnostic(result))
 		if said == "" || strings.Contains(said, "\n") {
-			return fmt.Errorf("beam %s failed right after the wake without a one-line error: %q (#479)", commandLabel(args), said)
+			return fmt.Errorf("rimokon %s failed right after the wake without a one-line error: %q (#479)", commandLabel(args), said)
 		}
-		failed = append(failed, fmt.Sprintf("beam %s exited %d: %s", commandLabel(args), result.Code, said))
+		failed = append(failed, fmt.Sprintf("rimokon %s exited %d: %s", commandLabel(args), result.Code, said))
 	}
 	if woken != nil {
 		if err = woken(); err != nil {
@@ -722,41 +722,41 @@ func soundRightAfterWakeWith(ctx context.Context, r *runner, diagnostic io.Write
 	})
 }
 
-// offVolWait is how long beam tv vol may take to fail with the TV off:
+// offVolWait is how long rimokon tv vol may take to fail with the TV off:
 // the LG driver waits 14 s for a connection (connectWithin in
 // drivers/lg/tv.go, which has no named constant), with a second try inside
 // that, so 25 s leaves a margin but not room for a second full wait.
 const offVolWait = 25 * time.Second
 
-// volFailsFast: a TV that's off and doesn't answer makes beam tv vol fail
+// volFailsFast: a TV that's off and doesn't answer makes rimokon tv vol fail
 // (a TV in standby that answers may answer).
 func volFailsFast(ctx context.Context, r *runner, reachable bool) error {
 	if reachable {
 		return nil
 	}
 	started := time.Now()
-	result, err := r.beamResult(ctx, 2*offVolWait, nil, "tv", "vol")
+	result, err := r.rimokonResult(ctx, 2*offVolWait, nil, "tv", "vol")
 	if err != nil {
 		return err
 	}
 	return offVolFailure(result, time.Since(started))
 }
 
-// offVolFailure checks how beam tv vol failed with the TV off: within
+// offVolFailure checks how rimokon tv vol failed with the TV off: within
 // offVolWait, once, and saying what to do.
 func offVolFailure(result Result, took time.Duration) error {
 	const hint = "Is it on? Try: rimokon on"
 	if result.Code == 0 {
-		return errors.New("beam tv vol exited 0 with the TV off")
+		return errors.New("rimokon tv vol exited 0 with the TV off")
 	}
 	if took > offVolWait {
-		return fmt.Errorf("beam tv vol took %v to fail with the TV off, more than the LG driver's connect wait allows: does it retry?", took.Round(time.Second))
+		return fmt.Errorf("rimokon tv vol took %v to fail with the TV off, more than the LG driver's connect wait allows: does it retry?", took.Round(time.Second))
 	}
 	switch n := strings.Count(result.Err, hint); {
 	case n == 0:
-		return errors.New("beam tv vol didn't say the TV is off: " + hint)
+		return errors.New("rimokon tv vol didn't say the TV is off: " + hint)
 	case n > 1:
-		return fmt.Errorf("beam tv vol said %q %d times: does it retry?", hint, n)
+		return fmt.Errorf("rimokon tv vol said %q %d times: does it retry?", hint, n)
 	}
 	return nil
 }

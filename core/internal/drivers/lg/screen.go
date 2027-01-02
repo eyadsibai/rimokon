@@ -4,12 +4,13 @@ import (
 	"errors"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // caller makes a request on the TV's socket and returns its payload.
-type caller func(uri string) (*py.Object, error)
+type caller func(uri string) (*jsonv.Object, error)
 
 // tvScreenshot is the TV's screen. A TV busy loading an app's artwork can time out one
 // capture; the next usually works.
@@ -43,13 +44,10 @@ func tvScreenshot(call caller) (*image.Shot, error) {
 	}
 }
 
-// oserr is how Python prints an OSError about a file: "[Errno 2] No such file or directory: 'x'".
+// oserr includes the error number, reason and quoted file name.
 func oserr(err error, path string) string {
-	if s, ok := py.OSError(err); ok {
-		return s + ": " + py.Repr(path)
+	if s, ok := textfmt.OSError(err); ok {
+		return s + ": " + textfmt.Repr(path)
 	}
 	return err.Error()
 }
-
-// pyFloat is float(s) for a command-line argument (py.ParseFloat).
-func pyFloat(s string) (float64, bool) { return py.ParseFloat(s) }

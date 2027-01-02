@@ -10,7 +10,7 @@ import (
 )
 
 // Settings are plain values: each line of the learned file and the config is blank, a comment,
-// or NAME=value with the value written out (quoted or not). Beam reads them and never runs
+// or NAME=value with the value written out (quoted or not). Rimokon reads them and never runs
 // them as shell, so a line that a shell would make something of (a $NAME, a $(command), a
 // backtick, a \ escape, a command, two settings on a line) stops every command that reads them,
 // with the file, the line and how to write it plainly.
@@ -42,12 +42,18 @@ func (e NotPlain) ForLog() string {
 	if strings.HasPrefix(e.Why, "invalid TOML settings") || strings.HasPrefix(e.Why, "invalid or unknown TOML setting") {
 		return fmt.Sprintf("line %d of config.toml is invalid TOML", e.Line)
 	}
+	if strings.HasPrefix(e.Why, aMissing) {
+		return fmt.Sprintf("line %d of config.toml needs a setting that isn't there", e.Line)
+	}
 	return fmt.Sprintf("line %d of the settings isn't a plain value", e.Line)
 }
 
+// aMissing begins the reason of a line in config.toml that needs a setting which isn't there; its name follows.
+const aMissing = "missing TOML setting "
+
 // RedactSettingValuesEnv is set for commands whose diagnostic may reach a remote or journal.
 // It asks for a correction without the resolved setting value.
-const RedactSettingValuesEnv = "BEAM_CORE_REDACT_SETTING_VALUES"
+const RedactSettingValuesEnv = "RIMOKON_CORE_REDACT_SETTING_VALUES"
 
 const (
 	notRun      = "settings are plain values, which Rimokon doesn't run as shell"
@@ -84,9 +90,8 @@ func firstNotPlain(text string, values map[string]string) (int, string) {
 	return -1, ""
 }
 
-// linesAsRead are a settings file's lines: \r\n and \r end one too, as where the settings are
-// read (ParseSettings), and as the bash beam's Python read them. A change splits them the
-// same way (textLines).
+// linesAsRead treats CRLF and a lone CR as line endings. Reading and editing must agree
+// on where each setting ends.
 func linesAsRead(text string) []string {
 	return strings.Split(strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n"), "\n")
 }

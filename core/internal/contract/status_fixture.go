@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// InactiveScreenJSON is the screen part of beam status --json in a fresh
+// InactiveScreenJSON is the screen part of rimokon status --json in a fresh
 // packaged test home: Linux has no running wireless screen; macOS can't have one.
 func InactiveScreenJSON() json.RawMessage {
 	if runtime.GOOS != "linux" {

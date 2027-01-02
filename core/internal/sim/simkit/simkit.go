@@ -1,14 +1,13 @@
 //go:build linux || darwin
 
-// Package simkit is what Beam's simulated TVs share: an address of their own, the
+// Package simkit gives simulated TVs a private address, a
 // self-signed certificate, the HTTP server and the WebSocket on it, SSDP, Wake-on-LAN, the
 // DLNA player, and the /_sim/ endpoints the tests read and steer a simulator through.
 // Test-only: nothing shipped uses it.
 //
-// The simulators were Python first (tests/sim), on aiohttp, and were proven against those:
-// what they send is written as Python wrote it (JSON with a space after each comma and
-// colon, anything past ASCII escaped), and what aiohttp says for a path or a method nobody
-// serves is said the same way.
+// Tests compare recorded replies byte for byte. JSON has a space after each comma
+// and colon and escapes characters beyond ASCII. Missing paths and unsupported
+// methods have fixed error texts.
 package simkit
 
 import (
@@ -30,7 +29,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // emulated is scripts/tv-emulator's own network (RFC 5737's TEST-NET-1: never a real one).
@@ -104,52 +103,52 @@ func UUID(name string) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", u[:4], u[4:6], u[6:8], u[8:10], u[10:])
 }
 
-// Seconds is a number of them, as Python writes a float: 1.0, not 1.
+// Seconds keeps a decimal point in whole seconds so that recorded times read 1.0.
 type Seconds float64
 
-// MarshalJSON is repr().
-func (s Seconds) MarshalJSON() ([]byte, error) { return []byte(py.FloatRepr(float64(s))), nil }
+// MarshalJSON keeps whole seconds in floating point form.
+func (s Seconds) MarshalJSON() ([]byte, error) { return []byte(jsonv.FloatRepr(float64(s))), nil }
 
 // Duration is as much time.
 func (s Seconds) Duration() time.Duration { return time.Duration(float64(s) * float64(time.Second)) }
 
 // Dict is a JSON object with its keys in this order: key, value, key, value, ...
-func Dict(kv ...any) *py.Object {
-	o := py.NewObject()
+func Dict(kv ...any) *jsonv.Object {
+	o := jsonv.NewObject()
 	for i := 0; i < len(kv); i += 2 {
 		o.Set(kv[i].(string), kv[i+1])
 	}
 	return o
 }
 
-// JSON is v as Python's json.dumps writes it. v is what encoding/json takes, or py.Load gives.
+// JSON formats a simulator reply with the spacing and escapes used in recordings.
 func JSON(v any) string {
-	if o, ok := v.(*py.Object); ok {
-		return py.Dumps(o, true)
+	if o, ok := v.(*jsonv.Object); ok {
+		return jsonv.Dumps(o, true)
 	}
 	b, err := json.Marshal(v)
 	if err == nil {
-		v, err = py.Load(b)
+		v, err = jsonv.Load(b)
 	}
 	if err != nil {
 		panic(err) // a simulator's own state or reply, which always has a JSON form
 	}
-	return py.Dumps(v, true)
+	return jsonv.Dumps(v, true)
 }
 
 // Changes is what a simulator's Set takes, as /_sim/set would read it: an error, not a panic,
-// for a value with no JSON form (NaN, a channel, a function) or more nesting than py.Load
+// for a value with no JSON form (NaN, a channel, a function) or more nesting than jsonv.Load
 // takes.
-func Changes(changes map[string]any) (*py.Object, error) {
+func Changes(changes map[string]any) (*jsonv.Object, error) {
 	b, err := json.Marshal(changes)
 	if err != nil {
 		return nil, err
 	}
-	v, err := py.Load(b)
+	v, err := jsonv.Load(b)
 	if err != nil {
 		return nil, err
 	}
-	return py.AsObject(v), nil
+	return jsonv.AsObject(v), nil
 }
 
 // DecodeBase64 is base64.b64decode(s): what isn't in the alphabet is skipped, and so is

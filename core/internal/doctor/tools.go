@@ -225,9 +225,9 @@ func DevMode(ctx context.Context, tv *config.Dict, ask func(context.Context, *co
 	case strings.Contains(said, "LG refused"): // it answered, and turned the token down: the session is gone
 		c.Status, c.Detail = Fail, last
 		c.Fix = "turn Developer Mode on again on the TV, reinstall Moonlight, then: rimokon -t " + name + " devmode fetch"
-	case strings.Contains(said, "LGTV_DEVMODE_TOKEN doesn't look like"):
+	case strings.Contains(said, "RIMOKON_LG_DEVMODE_TOKEN doesn't look like"):
 		c.Status, c.Detail = Fail, last
-		c.Fix = "unset LGTV_DEVMODE_TOKEN, or set it to the token"
+		c.Fix = "unset RIMOKON_LG_DEVMODE_TOKEN, or set it to the token"
 	case strings.Contains(said, "doesn't look like an LG Developer Mode token"):
 		c.Status, c.Detail = Fail, last
 		c.Fix = "rimokon -t " + name + " devmode fetch"
@@ -243,7 +243,7 @@ func DevMode(ctx context.Context, tv *config.Dict, ask func(context.Context, *co
 	return c
 }
 
-// stamped says whether a log line's start has the time Beam's lines start with.
+// stamped says whether a log line's start has the time Rimokon's lines start with.
 func stamped(start string) bool {
 	if len(start) < 19 {
 		return false
@@ -267,7 +267,7 @@ func checkLog(r *Report, path string) {
 			at, said, ok := strings.Cut(line, " ERROR [")
 			_, message, whole := strings.Cut(said, "] ")
 			if !ok || !whole || !stamped(at) {
-				continue // not one of Beam's lines: a damaged one, say
+				continue // not one of Rimokon's lines: a damaged one, say
 			}
 			// A crash's frames are "trace:" lines of their own: its "crashed:" line says what it was
 			if at[:19] >= since && !strings.HasPrefix(message, "trace: ") {

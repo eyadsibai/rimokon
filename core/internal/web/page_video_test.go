@@ -15,7 +15,7 @@ func TestPage_ShowsTheVideoOnTheTV(t *testing.T) {
 		t.Skip("needs node to run the page's video card")
 	}
 	text := pageText(t)
-	out, err := exec.Command(node, "-e", pageCard+`
+	out, err := exec.Command(node, "-e", inWords(t)+pageCard+`
 let state = null, asked = 0;
 const sent = [], poll = () => asked++, setTimeout = (what) => what();
 const inTurn = async (queue, action, body) => sent.push([queue, action, body]);
@@ -47,6 +47,12 @@ say("the cast, paused", ferries, youtube, cast({ state: "paused", tv: undefined 
 say("a cast that waits", ferries, youtube, cast({ state: "paused", waiting: true }));
 say("a cast elsewhere", ferries, youtube, cast({ tv: "den" }));
 say("a cast that failed", ferries, youtube, cast({ state: "error" }));
+const several = (...tvs) => cast({ tv: undefined, group: tvs.map(([name, state]) => ({ name, state })) });
+say("a cast on several, this TV too", ferries, youtube, several(["den", "playing"], ["living_room", "playing"]));
+say("a cast on several other TVs", ferries, youtube, several(["den", "playing"], ["bedroom", "playing"]));
+say("a cast on several that's over on this TV", ferries, youtube, several(["den", "playing"], ["living_room", "stopped"]));
+say("the sound of this computer, on a speaker", ferries, youtube, cast({ tv: undefined, stop_only: true, bluetooth: { name: "JBL Go 3" } }));
+say("the sound of this computer, on this TV", ferries, youtube, cast({ stop_only: true, bluetooth: { name: "living_room" } }));
 showVideo({}, {}); console.log("no TV: " + $("video").hidden);
 const jumps = (p) => ({ tv: { id: "living_room", can_jump: true, playing: p } });
 say("one to jump in", ferries, youtube, jumps({ ...ferries, id: "f1" }));
@@ -77,6 +83,11 @@ the cast, paused: nothing
 a cast that waits: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
 a cast elsewhere: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
 a cast that failed: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+a cast on several, this TV too: nothing
+a cast on several other TVs: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+a cast on several that's over on this TV: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+the sound of this computer, on a speaker: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+the sound of this computer, on this TV: nothing
 no TV: true
 one to jump in: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%, with jumps
 then one that isn't: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%

@@ -90,7 +90,7 @@ func moonlightRepo(t *testing.T, h *home, mode string) *home {
 	}))
 	t.Cleanup(server.Close)
 	h.File("repo-ca.pem", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})), 0o600)
-	return h.with("BEAM_TEST_MOONLIGHT_MANIFEST_URL="+server.URL+"/manifest.json", "BEAM_TEST_MOONLIGHT_CA_FILE="+h.Path("repo-ca.pem"))
+	return h.with("RIMOKON_TEST_MOONLIGHT_MANIFEST_URL="+server.URL+"/manifest.json", "RIMOKON_TEST_MOONLIGHT_CA_FILE="+h.Path("repo-ca.pem"))
 }
 
 func moonlightHome(t *testing.T, repoMode string) *home {
@@ -113,7 +113,7 @@ func TestMoonlightInstall(t *testing.T) {
 	if state == nil || state.Uploads != 1 || state.Installs != 1 || state.Cleanups != 1 || state.StagedBytes != 0 || state.UploadedSHA != fmt.Sprintf("%x", sha256.Sum256([]byte(moonlightPackage))) {
 		t.Errorf("unexpected staging effects: %+v", state)
 	}
-	if apps := h.Beam("tv", "apps", "--json"); apps.Code != 0 || !strings.Contains(apps.Out, moonlightID) {
+	if apps := h.Rimokon("tv", "apps", "--json"); apps.Code != 0 || !strings.Contains(apps.Out, moonlightID) {
 		t.Errorf("TV has no Moonlight: %s %s", apps.Out, apps.Err)
 	}
 }
@@ -134,11 +134,11 @@ func TestMoonlightInstallFailures(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			h := moonlightHome(t, tc.repo)
 			h.sim.Set(to{"devmode_install_mode": tc.mode})
-			r := h.Beam("devmode", "install", "moonlight")
+			r := h.Rimokon("devmode", "install", "moonlight")
 			if r.Code != 1 || !strings.Contains(r.Err, tc.want) {
 				t.Errorf("install: %d %s %s; want %s", r.Code, r.Out, r.Err, tc.want)
 			}
-			apps := h.Beam("tv", "apps", "--json")
+			apps := h.Rimokon("tv", "apps", "--json")
 			if apps.Code != 0 || strings.Contains(apps.Out, moonlightID) {
 				t.Errorf("failed install changed TV's apps: %s %s", apps.Out, apps.Err)
 			}
@@ -171,7 +171,7 @@ func TestMoonlightInstallFailures(t *testing.T) {
 func TestMoonlightInstallReconcilesLostReply(t *testing.T) {
 	h := moonlightHome(t, "")
 	h.sim.Set(to{"devmode_install_mode": "committed-drop"})
-	r := h.Beam("devmode", "install", "moonlight")
+	r := h.Rimokon("devmode", "install", "moonlight")
 	if r.Code != 0 || !strings.Contains(r.Out, "Moonlight is on the TV") ||
 		!strings.Contains(r.Out, "seen after reconnecting") || !strings.Contains(r.Out, "installer's own answer was lost") ||
 		strings.Contains(r.Out, "Moonlight installed") {
@@ -182,7 +182,7 @@ func TestMoonlightInstallReconcilesLostReply(t *testing.T) {
 		t.Fatalf("lost reply caused unexpected effects: %+v", state)
 	}
 	h.sim.Set(to{"devmode_install_mode": "refused"})
-	r = h.Beam("devmode", "install", "moonlight")
+	r = h.Rimokon("devmode", "install", "moonlight")
 	if r.Code != 0 || !strings.Contains(r.Out, "already installed") {
 		t.Errorf("second install changed an existing app: %d %s %s", r.Code, r.Out, r.Err)
 	}
@@ -217,7 +217,7 @@ func TestMoonlightInstallInterrupted(t *testing.T) {
 func TestMoonlightInstallNeedsAuthorizedSSHKey(t *testing.T) {
 	h := newTV(t)
 	h.ForbidTools("ssh")
-	r := h.Beam("devmode", "install", "moonlight")
+	r := h.Rimokon("devmode", "install", "moonlight")
 	if r.Code != 1 || !strings.Contains(r.Err, "authorize a Developer Mode SSH key") ||
 		!strings.Contains(r.Err, "novacom-devices.json") || strings.Contains(r.Err, "devmode set") ||
 		strings.Contains(r.Err, "devmode gui") {
@@ -230,19 +230,19 @@ func TestMoonlightInstallNeedsAuthorizedSSHKey(t *testing.T) {
 
 func TestMoonlightClearPreservesApp(t *testing.T) {
 	h := moonlightHome(t, "")
-	if r := h.Beam("devmode", "install", "moonlight"); r.Code != 0 {
+	if r := h.Rimokon("devmode", "install", "moonlight"); r.Code != 0 {
 		t.Fatal(r.Err)
 	}
 	h.sim.Set(to{"clear": true})
 	if st := h.state().MoonlightInstall; st != nil && (st.Uploads != 0 || st.Installs != 0 || st.Cleanups != 0 || st.UploadedSHA != "") {
 		t.Errorf("clear left installer history: %+v", st)
 	}
-	if r := h.Beam("devmode", "install", "moonlight"); r.Code != 0 || !strings.Contains(r.Out, "already installed") {
+	if r := h.Rimokon("devmode", "install", "moonlight"); r.Code != 0 || !strings.Contains(r.Out, "already installed") {
 		t.Fatalf("clearing history lost app: %s %s", r.Out, r.Err)
 	}
 }
 
-const hostsFile = "config/beam/keys/lg-devmode-known-hosts"
+const hostsFile = "config/rimokon/keys/lg-devmode-known-hosts"
 
 func TestMoonlightNeedsWritableKnownHosts(t *testing.T) {
 	for _, tc := range []string{"directory", "read-only", "link"} {
@@ -258,7 +258,7 @@ func TestMoonlightNeedsWritableKnownHosts(t *testing.T) {
 				h.File("other", "original", 0600)
 				must(t, os.Symlink(h.Path("other"), h.Path(hostsFile)))
 			}
-			r := h.Beam("devmode", "install", "moonlight")
+			r := h.Rimokon("devmode", "install", "moonlight")
 			if r.Code != 1 || !strings.Contains(r.Err, "lg-devmode-known-hosts") || h.state().MoonlightInstall != nil {
 				t.Errorf("wanted known-hosts refusal before SSH: %d %s %s", r.Code, r.Out, r.Err)
 			}
@@ -272,7 +272,7 @@ func TestMoonlightKnownHostsWithSpace(t *testing.T) {
 	must(t, os.MkdirAll(filepath.Join(dir, "rimokon"), 0700))
 	h.File("my settings/rimokon/config.toml", h.read(config), 0600)
 	path := filepath.Join(dir, "rimokon", "keys", "lg-devmode-known-hosts")
-	r := h.with("XDG_CONFIG_HOME="+dir, "CHECK_KNOWN_HOSTS="+path).Beam("devmode", "install", "moonlight")
+	r := h.with("XDG_CONFIG_HOME="+dir, "CHECK_KNOWN_HOSTS="+path).Rimokon("devmode", "install", "moonlight")
 	if r.Code != 0 || !strings.Contains(r.Out, "Moonlight installed") {
 		t.Fatalf("failed to keep known hosts in one path: %d %s %s", r.Code, r.Out, r.Err)
 	}
@@ -297,7 +297,7 @@ func TestMoonlightSSHDiagnostics(t *testing.T) {
 			path := h.Path(hostsFile)
 			h.File(hostsFile, "original", 0600)
 			diagnostic := "private-detail\n" + strings.ReplaceAll(tc.diag, "PATH", path)
-			r := h.with("SSH_DIAGNOSTIC="+diagnostic).Beam("devmode", "install", "moonlight")
+			r := h.with("SSH_DIAGNOSTIC="+diagnostic).Rimokon("devmode", "install", "moonlight")
 			if r.Code != 1 || strings.Contains(r.Err+r.Out, "private-detail") || h.read(hostsFile) != "original" || h.state().MoonlightInstall != nil {
 				t.Fatalf("unsafe diagnostic: %d %s %s", r.Code, r.Out, r.Err)
 			}

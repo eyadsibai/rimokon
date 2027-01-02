@@ -17,8 +17,8 @@ import (
 )
 
 // Keep the client waiting for acknowledgement while checking the live command lines.
-func TestBeamCastReadsTheLinkWithoutPuttingItInArguments(t *testing.T) {
-	h := contract.New(t).With("DLNA_PORT=0")
+func TestRimokonCastReadsTheLinkWithoutPuttingItInArguments(t *testing.T) {
+	h := contract.New(t).With("RIMOKON_DLNA_PORT=0")
 	h.ConfigTOML("default = 'viewer'\n[tv.viewer]\nkind = 'dlna'\nhost = '127.0.0.1'\n")
 	// Use a separate runtime directory to learn the real caster's install identity.
 	// The daemon may leave its old socket path after quit.
@@ -90,8 +90,8 @@ func activeCasterIdentity(t *testing.T, socket string) json.RawMessage {
 	return hello
 }
 
-// The beam process leads its own group, including the caster client.
-func wantLinkOutsideArguments(t *testing.T, beamPID int, sentinel string) {
+// The rimokon process leads its own group, including the caster client.
+func wantLinkOutsideArguments(t *testing.T, rimokonPID int, sentinel string) {
 	t.Helper()
 	entries, err := os.ReadDir("/proc")
 	must(t, err)
@@ -102,7 +102,7 @@ func wantLinkOutsideArguments(t *testing.T, beamPID int, sentinel string) {
 			continue
 		}
 		group, err := syscall.Getpgid(pid)
-		if err != nil || group != beamPID {
+		if err != nil || group != rimokonPID {
 			continue
 		}
 		argv, err := os.ReadFile("/proc/" + entry.Name() + "/cmdline")

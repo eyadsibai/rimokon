@@ -15,32 +15,30 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
 
-// beam's own commands that read or change its settings and its log, not a TV: tvs, speakers,
+// rimokon's own commands that read or change its settings and its log, not a TV: tvs, speakers,
 // use, link and forget here, discover in discover.go, log and logs in logs.go, library in
-// library.go, doctor in doctor.go; and the lists the remotes ask for, apps (the favourites) in
-// favourites.go and videos in videos.go. They print what the bash beam and tvcommon.py printed,
-// and leave the same files, but for what docs/go-redesign.md lists ("The settings and the log");
-// core/internal/contract/settings and logs
-// hold both to it. Their log lines are beam's, as they always were.
+// library.go, plex in plex.go, doctor in doctor.go; and the lists the remotes ask for, apps (the favourites) in
+// favourites.go and videos in videos.go. The contracts in internal/contract/settings and logs
+// hold them to what they print and write. Their log lines are rimokon's.
 
 // ownCommands are the commands own does.
 var ownCommands = map[string]bool{"tvs": true, "speakers": true, "use": true, "link": true, "forget": true,
 	"discover": true, "setup": true, "firewall": true, "wait-tv": true, "log": true, "logs": true,
-	"library": true, "shows": true, "web": true,
+	"library": true, "plex": true, "shows": true, "web": true,
 	"doctor": true, "videos": true, "settings": true}
 
 // isOwn says whether the words are one of ownCommands, or set or cancel a sleep timer, or are
-// beam apps but --all (the TV's own list, apps.go).
+// rimokon apps but --all (the TV's own list, apps.go).
 func isOwn(words []string) bool {
 	_, sleep := sleepArgs(words)
 	return sleep || isFavourites(words) || len(words) > 0 && ownCommands[words[0]]
 }
 
 // own does one of isOwn's commands; done is false when the words are another command's.
-func (b *beam) own(words []string) (code int, done bool) {
+func (b *rimokon) own(words []string) (code int, done bool) {
 	var snapshot *config.DispatchSettings
 	if len(words) > 1 && isOwn(words[1:]) && !isCommand(words[0]) && !isScene(words[0]) {
-		if s, err := config.ReadDispatchSettings(); err == nil { // beam <tv> <command>
+		if s, err := config.ReadDispatchSettings(); err == nil { // rimokon <tv> <command>
 			if name, ok := config.TVNamed(words[0], s.Values); ok {
 				b.wantTV, words = name, words[1:]
 				snapshot = &s
@@ -74,9 +72,11 @@ func (b *beam) own(words []string) (code int, done bool) {
 		return b.shows(args), true
 	case "library":
 		return b.library(args), true
+	case "plex":
+		return b.plex(args), true
 	case "tvs", "speakers", "discover":
 		if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-			fmt.Fprintf(b.stderr, "%s: usage: rimokon %s [--json]\n", naming.Command(), cmd)
+			fmt.Fprintf(b.stderr, "%s: usage: rimokon %s [--json]\n", naming.New, cmd)
 			return 2, true
 		}
 	case "setup":
@@ -89,8 +89,8 @@ func (b *beam) own(words []string) (code int, done bool) {
 			return code, true
 		}
 	case "firewall":
-		if len(args) > 0 && args[0] != "add" && args[0] != "remove" {
-			return b.die("usage: rimokon firewall [remove]"), true
+		if _, _, err := firewallWords(args); err != nil {
+			return b.failed(err), true
 		}
 	case "use":
 		if len(args) != 1 {
@@ -122,14 +122,13 @@ const settingsMoveUsage = "rimokon settings move\nBring the settings, pairing ke
 	"The old name stays as a link. What your dotfiles manage stays too, and it says what to do about it.\n"
 
 // settingsMove is rimokon settings move (config.MoveFolders).
-func (b *beam) settingsMove(args []string) int {
+func (b *rimokon) settingsMove(args []string) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(b.stdout, settingsMoveUsage)
 		return 0
 	}
 	if len(args) > 0 {
-		fmt.Fprint(b.stderr, settingsMoveUsage)
-		return 2
+		return b.usage("usage: rimokon settings move")
 	}
 	const nothing = "nothing to move: no folder has the old name"
 	if !config.FoldersToMove() { // looked at first: nothing is made for a move that isn't
@@ -155,7 +154,7 @@ func (b *beam) settingsMove(args []string) int {
 		return b.failed(err)
 	}
 	for _, why := range left {
-		fmt.Fprintln(b.stderr, naming.Command()+": "+why.Error())
+		fmt.Fprintln(b.stderr, naming.New+": "+why.Error())
 	}
 	if len(left) > 0 {
 		return 1
@@ -163,23 +162,22 @@ func (b *beam) settingsMove(args []string) int {
 	return 0
 }
 
-// settingsCommandLine is beam settings, which has one command.
-func (b *beam) settingsCommandLine(args []string) int {
+// settingsCommandLine is rimokon settings, which has one command.
+func (b *rimokon) settingsCommandLine(args []string) int {
 	switch {
 	case len(args) == 0 || args[0] == "--help" || args[0] == "-h":
 		fmt.Fprint(b.stdout, settingsMoveUsage)
 		return 0
 	case args[0] != "move":
-		fmt.Fprint(b.stderr, settingsMoveUsage)
-		return 2
+		return b.usage("usage: rimokon settings move")
 	}
 	return b.settingsMove(args[1:])
 }
 
-// complete is beam --complete tvs|speakers, for the shells' completions: the same lists, from the
+// complete is rimokon --complete tvs|speakers, for the shells' completions: the same lists, from the
 // settings' text alone. A press of Tab never runs a config that only a shell reads, moves
 // settings or logs a line.
-func (b *beam) complete(what string) int {
+func (b *rimokon) complete(what string) int {
 	b.logAs = "-"
 	if what == "help" {
 		for _, topic := range helpTopics() {
@@ -193,7 +191,7 @@ func (b *beam) complete(what string) int {
 	if err != nil {
 		return 1
 	}
-	os.Setenv("BEAM_TV", cmp.Or(b.wantTV, s.Value("BEAM_TV")))
+	os.Setenv("RIMOKON_TV", cmp.Or(b.wantTV, s.Value("RIMOKON_TV")))
 	switch what {
 	case "tvs":
 		err = config.ListTVsFrom(s, false, b.stdout)
@@ -220,10 +218,10 @@ func exit(code int) error {
 	return exitCode(code)
 }
 
-// errNoTV is beam link's with no TV to link.
+// errNoTV is rimokon link's with no TV to link.
 var errNoTV = errors.New("no TV set up yet; run: rimokon setup")
 
-func (b *beam) settingsCommand(cmd string, args []string, snapshot config.DispatchSettings) error {
+func (b *rimokon) settingsCommand(cmd string, args []string, snapshot config.DispatchSettings) error {
 	s := snapshot.Values
 	b.settings = s
 	switch cmd {
@@ -242,15 +240,15 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	case "tvs", "speakers": // they need no current TV: one that's gone marks none
 		if len(args) == 0 {
 			if names, _ := config.TVs(s); cmd == "tvs" && len(names) == 0 {
-				fmt.Fprintln(b.stderr, naming.Command()+": no TV is set up yet; run: rimokon setup")
+				fmt.Fprintln(b.stderr, naming.New+": no TV is set up yet; run: rimokon setup")
 				return nil
 			}
 			if names, _ := config.Speakers(s); cmd == "speakers" && len(names) == 0 {
-				fmt.Fprintln(b.stderr, naming.Command()+": no speaker is set up yet; run: rimokon setup")
+				fmt.Fprintln(b.stderr, naming.New+": no speaker is set up yet; run: rimokon setup")
 				return nil
 			}
 		}
-		os.Setenv("BEAM_TV", cmp.Or(b.wantTV, s.Value("BEAM_TV")))
+		os.Setenv("RIMOKON_TV", cmp.Or(b.wantTV, s.Value("RIMOKON_TV")))
 		if cmd == "tvs" {
 			return config.ListTVsFrom(s, len(args) == 1, b.stdout)
 		}
@@ -262,10 +260,10 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	}
 	name := tv.Value("name") // for the log's line
 	if err != nil && (cmd == "link" || cmd == "discover") {
-		name = cmp.Or(s.Value("BEAM_TV"), os.Getenv("BEAM_TV")) // it stops here: the one that's gone
+		name = cmp.Or(s.Value("RIMOKON_TV"), os.Getenv("RIMOKON_TV")) // it stops here: the one that's gone
 	}
-	os.Setenv("BEAM_TV", name)
-	os.Setenv("BEAM_TV_KIND", tv.Value("kind"))
+	os.Setenv("RIMOKON_TV", name)
+	os.Setenv("RIMOKON_TV_KIND", tv.Value("kind"))
 	switch cmd {
 	case "setup", "firewall", "wait-tv", "sleep", "web", "apps", "discover": // export the settings for their programs and drivers
 		b.exportSnapshot(snapshot.Environment, tv)
@@ -285,7 +283,7 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 			fmt.Fprintf(b.stdout, "forgot %s\n", name)
 			// Its timer isn't for another TV that's given the name
 			if _, err := sleeptimer.Cancel(context.Background(), name); err != nil {
-				fmt.Fprintf(b.stderr, "%s: its sleep timer is still there: %s\n", naming.Command(), err)
+				fmt.Fprintf(b.stderr, "%s: its sleep timer is still there: %s\n", naming.New, err)
 			}
 		}
 		return err
@@ -293,15 +291,18 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	if err != nil {
 		return err
 	}
-	want := cmp.Or(b.wantSp, s.Value("BEAM_SPEAKER"))
+	want := cmp.Or(b.wantSp, s.Value("RIMOKON_SPEAKER"))
 	if _, err := config.ResolveSpeaker(want, tv, s, false); err != nil {
 		return err
 	}
 	switch cmd {
 	case "firewall":
-		action := "add"
-		if len(args) > 0 {
-			action = args[0]
+		action, speakers, err := firewallWords(args)
+		if err != nil {
+			return err
+		}
+		if speakers != nil {
+			return exit(b.firewallFor(context.Background(), speakers, action))
 		}
 		return exit(b.firewall(context.Background(), name, action))
 	case "sleep":
@@ -328,20 +329,20 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	return config.LinkSpeaker(tv.Value("name"), speaker)
 }
 
-// failed says why a change or a list couldn't be made. What's wrong with the word given or
-// the config is exit 2, as tvcommon's LookupError and ValueError, and other failures are 1.
-func (b *beam) failed(err error) int {
+// failed says why a change or a list couldn't be made. What's wrong with the word given or the
+// config is exit 2, and other failures are 1.
+func (b *rimokon) failed(err error, about ...string) int {
 	var code stopped
 	if errors.As(err, &code) {
 		return int(code)
 	}
 	var notPlain config.NotPlain
 	if errors.As(err, &notPlain) { // (what it says of the line, the log has none of)
-		fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
+		fmt.Fprintf(b.stderr, "%s%s\n", naming.Front(about...), err)
 		b.logErr = notPlain.ForLog()
 		return 2
 	}
-	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), config.Describe(err))
+	fmt.Fprintf(b.stderr, "%s%s\n", naming.Front(about...), config.Describe(err))
 	var lookup config.LookupError
 	var readOnly config.ReadOnlyConfig
 	var notText config.NotUTF8

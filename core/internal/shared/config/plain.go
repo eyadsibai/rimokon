@@ -8,38 +8,33 @@ import (
 	"os"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The settings are plain values (strict.go): every line blank, a comment, or one plain
 // assignment (plainLine) whose value uses no variable. No settings file is executed.
 
-// plainName is a setting's name: RIMOKON_TV_living, DEBUG, and the proxies that curl and
-// Python read in small letters (http_proxy, https_proxy, ftp_proxy, all_proxy, no_proxy; in
-// capitals, HTTPS_PROXY, they're the line before). The bash beam's own variables with small
-// letters (want_tv) aren't ones.
+// plainName accepts settings such as RIMOKON_TV_living and DEBUG. Proxy variables
+// can also be lowercase, as curl expects for http_proxy.
 var plainName = lazy.Pattern(`^(?:RIMOKON_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]*|(?:https?|ftp|all|no)_proxy)$`)
 
-// aProxy is a proxy's name in any case: one neither in small letters nor in capitals
-// (Https_Proxy) is one that curl, Python and Go never read.
+// aProxy also catches mixed case such as Https_Proxy so the error can suggest a spelling that works.
 var aProxy = lazy.Pattern(`^(?i:(?:https?|ftp|all|no)_proxy)$`)
 
-// shellNames are the names that aren't just a setting when bash runs the config: what bash
-// itself or the programs it starts go by, and the bash beam's own variables set before it.
+// shellNames are reserved for the shell, the commands it runs and the launcher.
 var shellNames = lazy.Pattern(`^(?:HOME|PATH|PWD|OLDPWD|SHELL|USER|LOGNAME|TERM|TZ|LANG|LANGUAGE|IFS|ENV|` +
 	`E?UID|PPID|GROUPS|S?RANDOM|SECONDS|LINENO|HOSTNAME|HOSTTYPE|OSTYPE|MACHTYPE|OPT(?:IND|ARG|ERR)|DIRSTACK|` +
 	`FUNCNAME|PIPESTATUS|SHELLOPTS|SHLVL|POSIXLY_CORRECT|PS[0-9]|GLOBIGNORE|TIMEFORMAT|REPLY|CDPATH|FIGNORE|TMPDIR|` +
-	`(?:XDG|LC|LD|DYLD|LOG|COMP|BEAM_CORE)_.*|(?:BASH|PYTHON|HIST|EPOCH).*|` +
-	`SELF|SHARE|CORE|REBUILD_CORE|NO_CORE|CORE_WHY|TV_API|SETUP_COMMANDS|CONF|LEARNED|SETTINGS|LOGS_USAGE|BEAM_(?:DIR|LOG|ERRFILE|SCRIPT|STARTED_AS|LOG_CMD|LOG_START|LOG_QUIET))$`)
+	`(?:XDG|LC|LD|DYLD|LOG|COMP|RIMOKON_CORE)_.*|(?:BASH|PYTHON|HIST|EPOCH).*|` +
+	`SELF|SHARE|CORE|REBUILD_CORE|NO_CORE|CORE_WHY|TV_API|SETUP_COMMANDS|CONF|LEARNED|SETTINGS|LOGS_USAGE|RIMOKON_(?:DIR|LOG|ERRFILE|SCRIPT|STARTED_AS|LOG_CMD|LOG_START|LOG_QUIET))$`)
 
 // above are the variables a setting may use from the environment; any other must be set by a
 // line before it.
 var above = lazy.Pattern(`^(?:HOME|USER|LOGNAME|XDG_(?:CONFIG|STATE|DATA|CACHE)_HOME)$`)
 
-// lineEnds are what Python's splitlines takes for the end of a line and bash doesn't, and NUL,
-// which bash drops.
+// Reject NUL and extra line breaks that different settings readers might treat differently.
 const lineEnds = "\x00\r\v\f\x1c\x1d\x1e\u0085  "
 
 func blank(c byte) bool { return c == ' ' || c == '\t' }
@@ -61,7 +56,7 @@ func plainLine(line string) (key string, uses []string, ok bool) {
 		l = strings.TrimLeft(rest, " \t")
 	}
 	key, l, ok = strings.Cut(l, "=")
-	if !ok || !plainName.MatchString(key) && !movedLine.MatchString(key) || shellNames.MatchString(key) {
+	if !ok || !plainName.MatchString(key) || shellNames.MatchString(key) {
 		return "", nil, false
 	}
 	quoted := false // in "..."
@@ -100,7 +95,7 @@ func plainLine(line string) (key string, uses []string, ok bool) {
 		case blank(c): // the value's end: a comment or nothing after it
 			rest := strings.TrimLeft(l[i:], " \t")
 			return key, uses, rest == "" || rest[0] == '#'
-		case c == '#' && i == 0: // NAME=#x is "#x" to bash and nothing to tvcommon
+		case c == '#' && i == 0: // In a shell NAME=#x sets a value. The settings reader sees a comment.
 			return "", nil, false
 		case isAlpha(c) || c >= '0' && c <= '9' || strings.IndexByte("_./:,@%+=-#", c) >= 0:
 		default:
@@ -121,15 +116,11 @@ func Describe(err error) string {
 	return err.Error()
 }
 
-// inFile is what a setting is called in the learned file, as in the environment. (Until the last of the renaming
-// the code has the names of before.)
-func inFile(key string) string { return cmp.Or(naming.NewVariable(key), key) }
-
 // ParseSettings reads KEY=value lines as the shell reads them (quotes, export, $VAR),
 // skipping comments and lines that don't parse.
 func ParseSettings(text string) *Dict {
 	out := NewDict()
-	for _, line := range py.SplitLines(text) {
+	for _, line := range textfmt.SplitLines(text) {
 		key, value, ok := assignment([]rune(line))
 		if !ok {
 			continue
@@ -138,7 +129,7 @@ func ParseSettings(text string) *Dict {
 		if err != nil {
 			continue
 		}
-		out.Set(naming.Variable(key), strings.Join(words, " "))
+		out.Set(key, strings.Join(words, " "))
 	}
 	return out
 }
@@ -146,11 +137,11 @@ func ParseSettings(text string) *Dict {
 // assignment matches `\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$`.
 func assignment(line []rune) (key string, value []rune, ok bool) {
 	i := 0
-	for i < len(line) && py.IsSpace(line[i]) {
+	for i < len(line) && textfmt.IsSpace(line[i]) {
 		i++
 	}
-	if j := i + 6; j < len(line) && string(line[i:j]) == "export" && py.IsSpace(line[j]) {
-		for j < len(line) && py.IsSpace(line[j]) {
+	if j := i + 6; j < len(line) && string(line[i:j]) == "export" && textfmt.IsSpace(line[j]) {
+		for j < len(line) && textfmt.IsSpace(line[j]) {
 			j++
 		}
 		if key, value, ok = name(line, j); ok {
@@ -175,7 +166,7 @@ func isAlpha(c byte) bool { return c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' 
 
 var errUnclosed = errors.New("no closing quotation")
 
-// shellWords splits a value the way bash reads it: '...' is literal, "..." and bare words
+// shellWords splits values using shell quoting. Single quotes keep text literal. Double quotes and bare words
 // expand $VAR, backslashes escape, # at the start of a word starts a comment.
 func shellWords(text []rune) ([]string, error) { return shellWordsWith(text, os.Getenv) }
 
@@ -302,7 +293,7 @@ var settingName = lazy.Pattern(`(?m)^([ \t]*(?:#[ \t]*)?(?:export[ \t]+)?)([A-Za
 func withNewNames(text string) string {
 	return settingName.ReplaceAllStringFunc(text, func(line string) string {
 		m := settingName.FindStringSubmatch(line)
-		return m[1] + inFile(m[2]) + "="
+		return m[1] + cmp.Or(naming.NewVariable(m[2]), m[2]) + "="
 	})
 }
 

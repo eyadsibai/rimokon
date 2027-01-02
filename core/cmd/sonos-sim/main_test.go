@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 		main()
 		return
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(m.Run())
 }
 
@@ -46,8 +46,7 @@ func state(t *testing.T, port string) string {
 	return string(b)
 }
 
-// Its options and its first line are the Python simulator's, which
-// the test harness used to wait for: with a free port, the line says which.
+// The first line tells the test which port is ready.
 func TestAsThePythonOne(t *testing.T) {
 	for _, c := range []struct {
 		args               []string

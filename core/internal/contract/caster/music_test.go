@@ -36,7 +36,7 @@ func TestMusicDirectDLNA(t *testing.T) {
 			data := []byte("music file bytes")
 			song := f.video(tc.name, data, probe)
 			f.File("Videos/song.srt", mediaSRT, 0o600)
-			f.beamCast(song).Want(0, "", "")
+			f.rimokonCast(song).Want(0, "", "")
 			st := f.until(object{"state": "playing"})
 			mediaEqual(t, st["mode"], "direct")
 			mediaEqual(t, st["subtitles"], false)
@@ -67,26 +67,26 @@ func TestMusicFolderQueue(t *testing.T) {
 	f.video("album/.hidden.mp3", nil, nil)
 	f.video("album/notes.txt", nil, nil)
 	f.video("album/subdir/extra.mp3", nil, nil)
-	f.beamCast(filepath.Dir(first)).Want(0, "", "")
+	f.rimokonCast(filepath.Dir(first)).Want(0, "", "")
 	st := f.until(object{"state": "playing", "title": filepath.Base(first)})
 	mediaEqual(t, len(list(st["queue"])), 2)
 	mediaEqual(t, obj(list(st["queue"])[1])["src"], last)
-	f.beamCast("pause").Want(0, "", "")
+	f.rimokonCast("pause").Want(0, "", "")
 	f.until(object{"state": "paused"})
 	f.Until("the TV received Pause", func() bool { return slices.Contains(f.actions(), "Pause") })
-	f.beamCast("resume").Want(0, "", "")
+	f.rimokonCast("resume").Want(0, "", "")
 	f.until(object{"state": "playing"})
-	f.beamCast("seek", "30").Want(0, "", "")
+	f.rimokonCast("seek", "30").Want(0, "", "")
 	f.Until("the TV received Seek", func() bool { return slices.Contains(f.actions(), "Seek") })
 	f.until(object{"position": 30})
-	f.beamCast("next").Want(0, "", "")
+	f.rimokonCast("next").Want(0, "", "")
 	f.until(object{"state": "playing", "title": filepath.Base(last), "index": 1})
 	if !strings.HasSuffix(f.tv.State().URI, "/track10.M4A") {
 		t.Fatal("receiver did not receive the next song")
 	}
-	f.beamCast("prev").Want(0, "", "")
+	f.rimokonCast("prev").Want(0, "", "")
 	f.until(object{"state": "playing", "title": filepath.Base(first), "index": 0})
-	f.beamCast("play", "--folder", last).Want(0, "", "")
+	f.rimokonCast("play", "--folder", last).Want(0, "", "")
 	f.until(object{"state": "playing", "title": filepath.Base(last), "index": 1})
 }
 
@@ -101,7 +101,7 @@ func TestMusicRefusesMissingOrVideoStream(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
-			f.beamCast(f.video("bad.mp3", nil, tc.info)).Want(0, "", "")
+			f.rimokonCast(f.video("bad.mp3", nil, tc.info)).Want(0, "", "")
 			st := f.until(object{"state": func(v any) bool { return v == "error" || v == "playing" }})
 			mediaEqual(t, st["state"], "error")
 			if !strings.Contains(st["message"].(string), "audio-only") {
@@ -116,7 +116,7 @@ func TestMusicRefusesMissingOrVideoStream(t *testing.T) {
 
 func TestOggVideoStillPlays(t *testing.T) {
 	f := newFixture(t)
-	f.beamCast(f.video("old-film.ogg", nil, mediaInfo("ogg", "theora", "vorbis"))).Want(0, "", "")
+	f.rimokonCast(f.video("old-film.ogg", nil, mediaInfo("ogg", "theora", "vorbis"))).Want(0, "", "")
 	st := f.until(object{"state": func(v any) bool { return v == "playing" || v == "error" }})
 	mediaEqual(t, st["state"], "playing")
 	mediaEqual(t, st["mode"], "stream")
@@ -127,7 +127,7 @@ func TestOggVideoStillPlays(t *testing.T) {
 func TestMusicCastAudioContent(t *testing.T) {
 	f, sim := newCastFixture(t)
 	song := f.video("song.m4a", []byte("music"), musicProbe(mediaMP4, "aac"))
-	f.beamCast(song).Want(0, "", "")
+	f.rimokonCast(song).Want(0, "", "")
 	st := f.until(object{"state": "playing"})
 	mediaEqual(t, st["mode"], "direct")
 	media := castMedia(t, sim)
@@ -153,7 +153,7 @@ func TestMusicAudioConversion(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFixture(t)
 			song := f.video(tc.name, nil, musicProbe(tc.format, tc.codec))
-			f.beamCast(append(append([]string{"play"}, tc.args...), song)...).Want(0, "", "")
+			f.rimokonCast(append(append([]string{"play"}, tc.args...), song)...).Want(0, "", "")
 			st := f.until(object{"state": "playing"})
 			mediaEqual(t, st["mode"], "stream")
 			path := f.mediaPath()
@@ -180,9 +180,9 @@ func TestMusicAudioConversion(t *testing.T) {
 func TestMusicConvertedSeek(t *testing.T) {
 	f := newFixture(t)
 	f.clockStands()
-	f.beamCast(f.video("song.flac", nil, musicProbe("flac", "flac"))).Want(0, "", "")
+	f.rimokonCast(f.video("song.flac", nil, musicProbe("flac", "flac"))).Want(0, "", "")
 	f.until(object{"state": "playing", "mode": "stream"})
-	f.beamCast("seek", "30").Want(0, "", "")
+	f.rimokonCast("seek", "30").Want(0, "", "")
 	f.Until("TV receives audio stream at 30 seconds", func() bool {
 		return strings.Contains(f.mediaPath(), "/audio.mp3?t=30&")
 	})
@@ -209,7 +209,7 @@ func TestMusicRealCastFLAC(t *testing.T) {
 	if err != nil {
 		t.Fatalf("generate FLAC: %v %s", err, out)
 	}
-	f.beamCast(song).Want(0, "", "")
+	f.rimokonCast(song).Want(0, "", "")
 	st := f.until(object{"state": "playing"})
 	mediaEqual(t, st["mode"], "stream")
 	media := castMedia(t, sim)
@@ -246,7 +246,7 @@ func TestMusicRealDLNADirect(t *testing.T) {
 			if err != nil {
 				t.Fatalf("generate music: %v %s", err, out)
 			}
-			f.beamCast(path).Want(0, "", "")
+			f.rimokonCast(path).Want(0, "", "")
 			st := f.until(object{"state": func(v any) bool { return v == "playing" || v == "error" }})
 			mediaEqual(t, st["state"], "playing")
 			mediaEqual(t, st["mode"], "direct")

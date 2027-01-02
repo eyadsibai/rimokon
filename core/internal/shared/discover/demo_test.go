@@ -13,9 +13,9 @@ import (
 )
 
 func TestDemoCannotEnableDiscovery(t *testing.T) {
-	if os.Getenv("BEAM_DISCOVER_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_DISCOVER_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoCannotEnableDiscovery$")
-		cmd.Env = append(os.Environ(), "BEAM_DISCOVER_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_DISCOVER_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)
@@ -32,7 +32,7 @@ func TestDemoCannotEnableDiscovery(t *testing.T) {
 	if err := demomode.Activate(p); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	stub(t, "avahi-resolve", "echo 'test.local 127.0.0.2'\n")
 	stub(t, "ip", "echo '127.0.0.2 dev lo lladdr aa:bb:cc:dd:ee:ff REACHABLE'\n")
 	if !Off() || Allowed("127.0.0.1") || Allowed("192.0.2.1") {

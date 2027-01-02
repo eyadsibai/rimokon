@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 const (
@@ -88,7 +88,7 @@ func describe(ctx context.Context, src string, folder bool) ([]Titled, error) {
 	if err != nil {
 		return nil, err
 	}
-	items := []*py.Object{it}
+	items := []*jsonv.Object{it}
 	if folder {
 		rest, err := s.api.season(ctx, s, it)
 		if err != nil {
@@ -132,8 +132,7 @@ func FetchSubtitles(ctx context.Context, sub *Subtitles, dir string) (path strin
 
 // ---------- pictures ----------
 
-// thumbFile is where a picture is kept: the same name as library.py's was, so one it fetched isn't
-// fetched again.
+// thumbFile gives each picture a stable name so it only needs to be fetched once.
 func (s *Server) thumbFile(key string) string {
 	sum := sha1.Sum([]byte(s.Kind + "\x00" + s.URL + "\x00" + key))
 	return filepath.Join(config.CacheDir(), "thumbs", "lib-"+hex.EncodeToString(sum[:])+".jpg")

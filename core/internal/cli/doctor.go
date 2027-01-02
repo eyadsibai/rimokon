@@ -10,12 +10,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// doctor is beam doctor [--json] (internal/doctor). It reads the config itself, so it can say
+// doctor is rimokon doctor [--json] (internal/doctor). It reads the config itself, so it can say
 // what's wrong with one that stops every other command.
-func (b *beam) doctor(ctx context.Context, args []string) int {
+func (b *rimokon) doctor(ctx context.Context, args []string) int {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-		fmt.Fprintln(b.stderr, "usage: rimokon doctor [--json]")
-		return 2
+		return b.usage("usage: rimokon doctor [--json]")
 	}
 	d := doctor.New()
 	d.TV = b.wantTV
@@ -23,6 +22,7 @@ func (b *beam) doctor(ctx context.Context, args []string) int {
 	d.DevMode = b.devModeStatus
 	d.InStandby = inStandby
 	d.Desk = b.deskChecks
+	d.AskedWho = askedWho
 	r := d.Run(ctx)
 	if len(args) == 1 {
 		fmt.Fprintln(b.stdout, r.JSON())
@@ -45,9 +45,16 @@ func inStandby(ctx context.Context, tv *config.Dict) bool {
 	return ok && s.InStandby(ctx)
 }
 
-// devModeStatus is what beam devmode status prints for this LG TV, and whether it went well.
+// askedWho says whether YouTube on this TV was seen asking who's watching.
+func askedWho(tv *config.Dict) bool {
+	drv, err := device.Open(tvConfig(tv.Value("name"), tv))
+	c, ok := drv.(device.AccountChooser)
+	return err == nil && ok && c.AskedWho()
+}
+
+// devModeStatus is what rimokon devmode status prints for this LG TV, and whether it went well.
 // LG's server is asked, not the TV.
-func (b *beam) devModeStatus(ctx context.Context, tv *config.Dict) (said string, ok bool) {
+func (b *rimokon) devModeStatus(ctx context.Context, tv *config.Dict) (said string, ok bool) {
 	if config.Plain() == nil { // a proxy the config sets is for this too
 		_ = b.export(tv)
 	}
@@ -55,7 +62,7 @@ func (b *beam) devModeStatus(ctx context.Context, tv *config.Dict) (said string,
 }
 
 // tvSays is what a command prints for this TV, and whether it went well.
-func (b *beam) tvSays(ctx context.Context, tv *config.Dict, do func(c *command) int) (said string, ok bool) {
+func (b *rimokon) tvSays(ctx context.Context, tv *config.Dict, do func(c *command) int) (said string, ok bool) {
 	cfg := device.Config{Name: tv.Value("name"), Kind: tv.Value("kind"), Host: tv.Value("host"), Fields: map[string]string{}}
 	for _, k := range tv.Keys() {
 		cfg.Fields[k] = tv.Value(k)
@@ -66,9 +73,9 @@ func (b *beam) tvSays(ctx context.Context, tv *config.Dict, do func(c *command) 
 	}
 	a := asked(ctx, drivenTV{*b, cfg}, func(c *command) answer {
 		var out bytes.Buffer
-		own := *c.beam
+		own := *c.rimokon
 		own.stdout, own.stderr = &out, &out
-		c.beam = &own
+		c.rimokon = &own
 		code := do(c)
 		return answer{out.String(), code == 0}
 	})

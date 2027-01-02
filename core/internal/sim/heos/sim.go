@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// Package heos is a simulated HEOS speaker (Denon, Marantz): the HEOS CLI over TCP, for
-// testing Beam's side of it (the Go heos driver) without one. Test-only: nothing shipped uses
-// it.
+// Package heos simulates a HEOS speaker for tests of the HEOS CLI over TCP.
 //
 //	sim, err := heos.Start(heos.Options{})            // on an address of its own, port 1255
 //	sim.Set(map[string]any{"mode": "chatty"})          // as POST /_sim/set
@@ -25,9 +23,7 @@
 // For tests, over plain HTTP on a port of its own: GET /_sim/state (State) and POST /_sim/set
 // (Set), which can have it answer as other firmware does, or not as HEOS at all.
 //
-// It tests a client's side; it isn't HEOS firmware. It was Python first
-// (tests/sim/heos_sim.py), and answers as that did: testdata has the Python one's replies, and
-// parity_test.go says where this one differs on purpose.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package heos
 
 import (
@@ -42,7 +38,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -59,7 +56,7 @@ const (
 // no "result", before each answer); "silent" (reads the command, never answers); "garbled" (a
 // line that isn't JSON); "not-an-object" (a JSON list); "huge" (a line past any sane size,
 // without its end); "hangup" (reads the command and hangs up); "nan" (a NaN beside each
-// answer: not JSON, though Python's json.loads takes it).
+// answer, making the line invalid JSON).
 var Modes = []string{"ok", "chatty", "terse", "silent", "garbled", "not-an-object", "huge", "hangup", "nan"}
 
 var playStates = []string{"play", "pause", "stop"}
@@ -80,7 +77,7 @@ type Options struct {
 // Player is one of the players get_players lists.
 type Player struct {
 	Name, Model, IP string // "" when not given
-	PID             string // as str() has it: "-1234"
+	PID             string // The player ID as text, including the sign.
 }
 
 // State is the simulated speaker, and what clients sent it.
@@ -110,11 +107,11 @@ type Sim struct {
 	closing    func()        // a test's: run by the first Close, after its lock
 	done       chan struct{} // closed once the first Close has freed the ports
 	conns      map[net.Conn]bool
-	players    []*py.Object // each as given, its pid a py.Number or a string
-	volume     *py.Object   // pid: py.Number, in the players' order
-	muted      *py.Object   // pid: bool
+	players    []*jsonv.Object // each as given, its pid a jsonv.Number or a string
+	volume     *jsonv.Object   // pid: jsonv.Number, in the players' order
+	muted      *jsonv.Object   // pid: bool
 	play, mode string
-	refuse     *py.Object // nil: none
+	refuse     *jsonv.Object // nil: none
 	stringPIDs bool
 	grouping   bool       // they can be grouped
 	groups     [][]string // the pids in each group, the leader's first
@@ -206,10 +203,10 @@ func (s *Sim) Close() error {
 
 // reset is the speaker as it started (s.mu held, or not yet shared).
 func (s *Sim) reset() {
-	s.players = []*py.Object{
-		simkit.Dict("name", "Den", "pid", py.Number("-1234"), "model", "HEOS 1", "ip", s.host),
-		simkit.Dict("name", "Kitchen", "pid", py.Number("77"), "model", "HEOS 3", "ip", "192.0.2.77")}
-	s.volume = simkit.Dict("-1234", py.Number("30"), "77", py.Number("10"))
+	s.players = []*jsonv.Object{
+		simkit.Dict("name", "Den", "pid", jsonv.Number("-1234"), "model", "HEOS 1", "ip", s.host),
+		simkit.Dict("name", "Kitchen", "pid", jsonv.Number("77"), "model", "HEOS 3", "ip", "192.0.2.77")}
+	s.volume = simkit.Dict("-1234", jsonv.Number("30"), "77", jsonv.Number("10"))
 	s.muted = simkit.Dict("-1234", false, "77", false)
 	s.play, s.mode, s.refuse, s.calls = "play", "ok", nil, []string{}
 	s.stringPIDs = false
@@ -232,10 +229,10 @@ func (s *Sim) State() State {
 			}
 			return ""
 		}
-		st.Players = append(st.Players, Player{Name: text("name"), Model: text("model"), IP: text("ip"), PID: py.Str(p.Get("pid"))})
+		st.Players = append(st.Players, Player{Name: text("name"), Model: text("model"), IP: text("ip"), PID: jsonv.Str(p.Get("pid"))})
 	}
 	for _, k := range s.volume.Keys {
-		st.Volume[k], _ = strconv.Atoi(string(s.volume.Get(k).(py.Number)))
+		st.Volume[k], _ = strconv.Atoi(string(s.volume.Get(k).(jsonv.Number)))
 	}
 	for _, k := range s.muted.Keys {
 		st.Muted[k] = s.muted.Get(k).(bool)
@@ -243,13 +240,13 @@ func (s *Sim) State() State {
 	if s.refuse != nil {
 		st.Refuse = map[string]string{}
 		for _, k := range s.refuse.Keys {
-			st.Refuse[k] = py.Str(s.refuse.Get(k))
+			st.Refuse[k] = jsonv.Str(s.refuse.Get(k))
 		}
 	}
 	return st
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// stateJSON builds the reply to GET /_sim/state. The caller holds s.mu.
 func (s *Sim) stateJSON() string {
 	players, calls := []any{}, []any{}
 	for _, p := range s.players {
@@ -262,7 +259,7 @@ func (s *Sim) stateJSON() string {
 	if s.refuse != nil {
 		refuse = s.refuse
 	}
-	return py.Dumps(simkit.Dict("host", s.host, "players", players, "volume", s.volume, "muted", s.muted,
+	return jsonv.Dumps(simkit.Dict("host", s.host, "players", players, "volume", s.volume, "muted", s.muted,
 		"play", s.play, "mode", s.mode, "refuse", refuse, "string_pids", s.stringPIDs, "calls", calls), true)
 }
 
@@ -292,20 +289,20 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked things (s.mu held).
-func (s *Sim) set(changes *py.Object) error {
+// set applies changes in order. The caller holds s.mu.
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errNotJSON
 	}
-	if py.Truthy(changes.Get("reset")) { // first: the other changes apply to a speaker as it starts
+	if jsonv.Truthy(changes.Get("reset")) { // first: the other changes apply to a speaker as it starts
 		s.reset()
 	}
 	// Check everything before changing anything else
-	var players []*py.Object
+	var players []*jsonv.Object
 	if changes.Has("players") {
 		list, ok := changes.Get("players").([]any)
 		for _, p := range list {
-			o := py.AsObject(p)
+			o := jsonv.AsObject(p)
 			ok = ok && o.Has("pid")
 			players = append(players, o)
 		}
@@ -321,9 +318,9 @@ func (s *Sim) set(changes *py.Object) error {
 	} else {
 		players = s.players
 	}
-	volume, muted := py.AsObject(changes.Get("volume")), py.AsObject(changes.Get("muted"))
+	volume, muted := jsonv.AsObject(changes.Get("volume")), jsonv.AsObject(changes.Get("muted"))
 	for _, k := range []string{"volume", "muted"} {
-		if changes.Has(k) && py.AsObject(changes.Get(k)) == nil {
+		if changes.Has(k) && jsonv.AsObject(changes.Get(k)) == nil {
 			return fmt.Errorf(`%s: {"<pid>": value}`, k)
 		}
 	}
@@ -369,7 +366,7 @@ func (s *Sim) set(changes *py.Object) error {
 	refuse := s.refuse
 	if changes.Has("refuse") {
 		v := changes.Get("refuse")
-		refuse = py.AsObject(v)
+		refuse = jsonv.AsObject(v)
 		ok := v == nil || refuse != nil
 		for _, k := range keys(refuse) {
 			ok = ok && (k == "eid" || k == "text")
@@ -383,18 +380,18 @@ func (s *Sim) set(changes *py.Object) error {
 		// at volume 20, unmuted
 		s.players = nil
 		for _, p := range players {
-			c := py.NewObject()
+			c := jsonv.NewObject()
 			for _, k := range p.Keys {
 				c.Set(k, p.Get(k))
 			}
 			if n, ok := wholeNumber(c.Get("pid")); ok {
-				c.Set("pid", py.Number(n.String()))
+				c.Set("pid", jsonv.Number(n.String()))
 			}
 			s.players = append(s.players, c)
 		}
-		v, m := py.NewObject(), py.NewObject()
+		v, m := jsonv.NewObject(), jsonv.NewObject()
 		for _, id := range pids {
-			v.Set(id, py.Number(strconv.Itoa(newVolume)))
+			v.Set(id, jsonv.Number(strconv.Itoa(newVolume)))
 			if s.volume.Has(id) {
 				v.Set(id, s.volume.Get(id))
 			}
@@ -404,7 +401,7 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	for _, k := range keys(volume) {
 		n, _ := wholeNumber(volume.Get(k))
-		s.volume.Set(k, py.Number(n.String()))
+		s.volume.Set(k, jsonv.Number(n.String()))
 	}
 	for _, k := range keys(muted) {
 		s.muted.Set(k, muted.Get(k))
@@ -414,30 +411,30 @@ func (s *Sim) set(changes *py.Object) error {
 		s.grouping, s.groups = changes.Get("groups") != nil, groups
 	}
 	if changes.Has("group_stuck") {
-		s.groupStuck = py.Truthy(changes.Get("group_stuck"))
+		s.groupStuck = jsonv.Truthy(changes.Get("group_stuck"))
 	}
 	if changes.Has("string_pids") {
-		s.stringPIDs = py.Truthy(changes.Get("string_pids"))
+		s.stringPIDs = jsonv.Truthy(changes.Get("string_pids"))
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.calls = []string{}
 	}
 	return nil
 }
 
-// pid is a player's, as str() has it.
-func pid(p *py.Object) string { return py.Str(p.Get("pid")) }
+// pid returns the text used for a player ID in command replies.
+func pid(p *jsonv.Object) string { return jsonv.Str(p.Get("pid")) }
 
-func keys(o *py.Object) []string {
+func keys(o *jsonv.Object) []string {
 	if o == nil {
 		return nil
 	}
 	return o.Keys
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}
@@ -465,7 +462,7 @@ func (s *Sim) serveCLI() {
 	}
 }
 
-// serveConn answers a connection's lines, as the Python one's StreamRequestHandler did.
+// serveConn handles one command per line until the client or speaker hangs up.
 func (s *Sim) serveConn(conn net.Conn) {
 	defer s.wg.Done()
 	defer func() {
@@ -480,7 +477,7 @@ func (s *Sim) serveConn(conn net.Conn) {
 		if raw == "" {
 			return
 		}
-		out, how := s.answer(py.Strip(py.DecodeReplace([]byte(raw))))
+		out, how := s.answer(textfmt.Strip(textfmt.DecodeReplace([]byte(raw))))
 		switch how {
 		case silent: // hold the connection open, never answer
 			br.WriteTo(discard{})

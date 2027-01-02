@@ -198,7 +198,7 @@ func older(a, b string) bool {
 }
 
 // omarchy is rimokon omarchy [status|install|remove] [part...].
-func (b *beam) omarchy(ctx context.Context, args []string) int {
+func (b *rimokon) omarchy(ctx context.Context, args []string) int {
 	if helpFlag(args) != "" {
 		return b.helpWithUsage("omarchy")
 	}
@@ -217,13 +217,11 @@ func (b *beam) omarchy(ctx context.Context, args []string) int {
 		case slices.Contains(deskParts, a):
 			parts = append(parts, a)
 		default:
-			fmt.Fprintln(b.stderr, omarchyUsage)
-			return 2
+			return b.usage(omarchyUsage)
 		}
 	}
 	if !slices.Contains([]string{"status", "install", "remove"}, action) {
-		fmt.Fprintln(b.stderr, omarchyUsage)
-		return 2
+		return b.usage(omarchyUsage)
 	}
 	d, err := readDesk(ctx)
 	if err != nil {
@@ -246,7 +244,7 @@ func (b *beam) omarchy(ctx context.Context, args []string) int {
 
 // deskStatus says how the parts are, all of them unless some are named. By the exit code a script knows, and the
 // widget too, whether one that's there is out of date or broken.
-func (b *beam) deskStatus(d *desk, named []string) (code int) {
+func (b *rimokon) deskStatus(d *desk, named []string) (code int) {
 	if len(named) == 0 {
 		fmt.Fprintln(b.stdout, "Rimokon on this Omarchy desktop:")
 	}
@@ -444,7 +442,7 @@ func (p *deskPlan) text() string {
 }
 
 // offer shows what would change and asks for it; on a yes, p has the parts that were said yes to.
-func (b *beam) offer(ctx context.Context, p *deskPlan, yes bool) (bool, error) {
+func (b *rimokon) offer(ctx context.Context, p *deskPlan, yes bool) (bool, error) {
 	fmt.Fprint(b.stdout, p.text())
 	if yes {
 		return true, nil
@@ -474,7 +472,7 @@ func (b *beam) offer(ctx context.Context, p *deskPlan, yes bool) (bool, error) {
 }
 
 // whichParts asks which of parts are meant: all of them, none, or those that are named.
-func (b *beam) whichParts(ctx context.Context, question string, parts []string) ([]string, error) {
+func (b *rimokon) whichParts(ctx context.Context, question string, parts []string) ([]string, error) {
 	for {
 		answer, err := b.ask(ctx, question+" [Y/n, or the ones you want: "+strings.Join(parts, " ")+"] ")
 		if err != nil {
@@ -499,10 +497,10 @@ func (b *beam) whichParts(ctx context.Context, question string, parts []string) 
 	}
 }
 
-func (b *beam) addToDesk(ctx context.Context, d *desk, p *deskPlan, yes bool) int {
+func (b *rimokon) addToDesk(ctx context.Context, d *desk, p *deskPlan, yes bool) int {
 	code := 0
 	for _, why := range p.cannot {
-		fmt.Fprintln(b.stderr, naming.Command()+": "+why)
+		fmt.Fprintln(b.stderr, naming.New+": "+why)
 		code = 1
 	}
 	if len(p.parts) == 0 {
@@ -531,12 +529,12 @@ func (b *beam) addToDesk(ctx context.Context, d *desk, p *deskPlan, yes bool) in
 }
 
 // addParts does what the plan says, each part whether or not another could be added.
-func (b *beam) addParts(ctx context.Context, d *desk, p *deskPlan, yes bool) bool {
+func (b *rimokon) addParts(ctx context.Context, d *desk, p *deskPlan, yes bool) bool {
 	ok := true
 	done := func(part, says string, err error) {
 		if err != nil {
 			ok = false
-			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.Command(), part, err)
+			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.New, part, err)
 			return
 		}
 		fmt.Fprintf(b.stdout, "  %s %-8s %s\n", doctor.OK.Mark(), part, says)
@@ -584,7 +582,7 @@ func addMenu() error {
 
 // writeHypr writes Rimokon's file for Hyprland and has Hyprland read it. When the keys don't come, the
 // settings are put back as they were.
-func (b *beam) writeHypr(ctx context.Context, d *desk, windows bool, keys []omarchy.Key) error {
+func (b *rimokon) writeHypr(ctx context.Context, d *desk, windows bool, keys []omarchy.Key) error {
 	kept, err := d.hypr.Write(windows, keys)
 	if err != nil {
 		return err
@@ -621,7 +619,7 @@ func (d *desk) took(ctx context.Context, keys []omarchy.Key) bool {
 }
 
 // removeFromDesk takes parts away again; with none named, all that are there.
-func (b *beam) removeFromDesk(ctx context.Context, d *desk, named []string, yes bool) int {
+func (b *rimokon) removeFromDesk(ctx context.Context, d *desk, named []string, yes bool) int {
 	var parts []string
 	for _, part := range deskParts {
 		if d.has(part) && (len(named) == 0 || slices.Contains(named, part)) {
@@ -631,7 +629,7 @@ func (b *beam) removeFromDesk(ctx context.Context, d *desk, named []string, yes 
 	code := 0
 	if _, err := os.Stat(widgetFolder(d.home)); err == nil && d.widget == omarchy.Unknown && (len(named) == 0 || slices.Contains(named, "widget")) {
 		code = 1
-		fmt.Fprintln(b.stderr, naming.Command()+": widget: Omarchy's shell doesn't answer, so it can't be taken off the bar; try again on the desktop")
+		fmt.Fprintln(b.stderr, naming.New+": widget: Omarchy's shell doesn't answer, so it can't be taken off the bar; try again on the desktop")
 	}
 	if len(parts) == 0 {
 		if code == 0 {
@@ -677,7 +675,7 @@ func (b *beam) removeFromDesk(ctx context.Context, d *desk, named []string, yes 
 	gone := func(part string, err error) {
 		if err != nil {
 			code = 1
-			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.Command(), part, err)
+			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.New, part, err)
 			return
 		}
 		fmt.Fprintln(b.stdout, "  gone: "+part)
@@ -713,7 +711,7 @@ func (b *beam) removeFromDesk(ctx context.Context, d *desk, named []string, yes 
 }
 
 // deskChecks are the doctor's: the parts that are there, and how they are. Nothing on any other desktop.
-func (b *beam) deskChecks(ctx context.Context) []doctor.Check {
+func (b *rimokon) deskChecks(ctx context.Context) []doctor.Check {
 	d, err := readDesk(ctx)
 	if err != nil {
 		return nil
@@ -735,7 +733,7 @@ func (b *beam) deskChecks(ctx context.Context) []doctor.Check {
 
 // offerDesk offers, at the end of setup, what Rimokon can add to an Omarchy desktop and isn't there.
 // Only on a terminal: nothing of the desktop is changed unasked.
-func (b *beam) offerDesk(ctx context.Context) error {
+func (b *rimokon) offerDesk(ctx context.Context) error {
 	if !onTerminal(os.Stdin) || !onTerminal(os.Stdout) {
 		return nil
 	}

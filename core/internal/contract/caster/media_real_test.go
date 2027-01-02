@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // shortPiece has FFmpeg encode 20 s of a page's clip, where it encodes five minutes: that took most of the time of a
@@ -33,7 +33,7 @@ func (f *fixture) realMediaTools(tools ...string) {
 		contract.Need(f.t, err == nil, fmt.Sprintf("no %s here: %v", tool, err))
 		// A deliberate test-only wrapper for the local media binaries. The
 		// scratch home still has its dead proxy and only loopback sources.
-		script := "exec " + py.ShellQuote(path) + ` "$@"`
+		script := "exec " + textfmt.ShellQuote(path) + ` "$@"`
 		if tool == "ffmpeg" {
 			script = shortPiece + script
 		}
@@ -46,7 +46,7 @@ func (f *fixture) realMediaTools(tools ...string) {
 func (f *fixture) mediaCommand(tool string, args ...string) *exec.Cmd {
 	cmd := exec.Command(f.Path("bin", tool), args...)
 	cmd.Env = []string{"HOME=" + f.Dir, "PATH=" + f.Path("bin"), "TMPDIR=" + f.Path("tmp"),
-		"LANG=C.UTF-8", "BEAM_NO_DISCOVERY=1", "http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9"}
+		"LANG=C.UTF-8", "RIMOKON_NO_DISCOVERY=1", "http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9"}
 	return cmd
 }
 

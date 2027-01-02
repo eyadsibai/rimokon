@@ -14,8 +14,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
-// refusedJump is what beam cast says, with exit 1, when the TV refuses a jump (#782).
-const refusedJump = "didn't take the jump"
+// refusedJump is what rimokon cast says, with exit 1, when the TV refuses a jump (#782); keptJump what it says
+// when it makes that once the video goes on, as the TV is paused.
+const (
+	refusedJump = "didn't take the jump"
+	keptJump    = "takes no jump while it's paused"
+)
 
 // pausedJump is a jump made while the TV is paused: who paused it, how long before, and where to.
 type pausedJump struct {
@@ -25,8 +29,8 @@ type pausedJump struct {
 	to    int
 }
 
-// Who pauses: beam cast, or the TV's own remote, by the key it sends.
-func pausesByBeam(ctx context.Context, m *timing) error { _, err := m.do(ctx, "pause"); return err }
+// Who pauses: rimokon cast, or the TV's own remote, by the key it sends.
+func pausesByRimokon(ctx context.Context, m *timing) error { _, err := m.do(ctx, "pause"); return err }
 func pausesByKey(ctx context.Context, m *timing) error {
 	m.asked = append(m.asked, timingCommand{m.now(), "pause"})
 	_, err := m.r.ok(ctx, "tv", "key", "PAUSE")
@@ -37,14 +41,14 @@ func pausesByKey(ctx context.Context, m *timing) error {
 // TV again after the pause and while it still doubts it, for each way to pause. None is near where the
 // video is by then, whether or not the TV took those before it.
 var jumpsWhilePaused = []pausedJump{
-	{"Beam", pausesByBeam, 6 * time.Second, 120},
-	{"Beam", pausesByBeam, time.Second, 90},
+	{"Rimokon", pausesByRimokon, 6 * time.Second, 120},
+	{"Rimokon", pausesByRimokon, time.Second, 90},
 	{"the remote", pausesByKey, 6 * time.Second, 150},
 	{"the remote", pausesByKey, time.Second, 30},
 }
 
 // timePausedJumps records whether a paused TV takes a jump, and where it then goes on from (#782). When
-// it refuses one, it's asked once more, not by Beam: for the TV's own answer.
+// it refuses one, it's asked once more, not by the caster: for the TV's own answer.
 func timePausedJumps(jumps ...pausedJump) func(context.Context, *timing) error {
 	return func(ctx context.Context, m *timing) error {
 		for _, j := range jumps {
@@ -63,13 +67,14 @@ func timePausedJumps(jumps ...pausedJump) func(context.Context, *timing) error {
 			}
 			p := pausedJumpRun{to: j.to, from: m.now()}
 			m.asked = append(m.asked, timingCommand{p.from, "seek"})
-			result, err := m.r.beamResult(ctx, 60*time.Second, nil, "cast", "seek", strconv.Itoa(j.to))
+			result, err := m.r.rimokonResult(ctx, 60*time.Second, nil, "cast", "seek", strconv.Itoa(j.to))
 			if err != nil {
 				return err
 			}
-			p.refused = result.Code != 0
-			if p.refused && !strings.Contains(result.Err, refusedJump) {
-				return errors.New("beam cast seek: " + m.r.diagnostic(result))
+			p.kept = result.Code == 0 && strings.Contains(result.Err, keptJump)
+			p.refused = result.Code != 0 || p.kept
+			if result.Code != 0 && !strings.Contains(result.Err, refusedJump) {
+				return errors.New("rimokon cast seek: " + m.r.diagnostic(result))
 			}
 			p.done = m.now()
 			if err = m.r.pause(ctx, 7*time.Second); err != nil { // past the caster's doubt of the TV
@@ -90,8 +95,8 @@ func timePausedJumps(jumps ...pausedJump) func(context.Context, *timing) error {
 				return err
 			}
 			p.end = m.now()
-			m.checks = append(m.checks, timingCheck{name, func(beam, tv []timingSample) (string, bool) {
-				return judgePausedJump(beam, tv, p)
+			m.checks = append(m.checks, timingCheck{name, func(rimokon, tv []timingSample) (string, bool) {
+				return judgePausedJump(rimokon, tv, p)
 			}})
 		}
 		return nil
@@ -119,24 +124,26 @@ func (m *timing) seesPaused(ctx context.Context) (bool, error) {
 // pausedJumpRun is when each part of a jump while paused was, and what came of it.
 type pausedJumpRun struct {
 	to           int
-	from, done   float64 // beam cast seek
+	from, done   float64 // rimokon cast seek
 	refused      bool
 	answer       string  // the TV's, when it refused
+	kept         bool    // and the jump is to be made once the video goes on
 	watched      float64 // nothing was asked of the TV from done to here
 	resumed, end float64
 }
 
-// judgePausedJump says what the TV did with a jump while it was paused. It's wrong when Beam said
-// otherwise: that the TV took one it never made, or refused one it did; or when Beam ends more than a
-// second from where the TV is. A TV that makes the jump only as it plays on has taken it.
-func judgePausedJump(beam, tv []timingSample, p pausedJumpRun) (string, bool) {
+// judgePausedJump says what the TV did with a jump while it was paused. It's wrong when Rimokon said
+// otherwise: that the TV took one it never made, or refused one it did; or when Rimokon ends more than a
+// second from where the TV is. A TV that makes the jump only as it plays on has taken it. One that was kept
+// shows as its place meanwhile, and the TV is there in the end.
+func judgePausedJump(rimokon, tv []timingSample, p pausedJumpRun) (string, bool) {
 	known := func(samples []timingSample, from, to float64) []timingSample {
 		return slices.DeleteFunc(between(samples, from, to), func(s timingSample) bool { return s.second < 0 })
 	}
 	before, after := known(tv, 0, p.from), known(tv, p.done, p.watched)
-	on, shown := saying(between(tv, p.resumed, p.end), "PLAYING"), known(beam, p.done, p.watched)
+	on, shown := saying(between(tv, p.resumed, p.end), "PLAYING"), known(rimokon, p.done, p.watched)
 	if len(before) == 0 || len(after) == 0 || len(on) == 0 || len(shown) == 0 {
-		return fmt.Sprintf("not seen: %d samples of the TV before it, %d after, %d of it playing on, %d of Beam's", len(before), len(after), len(on), len(shown)), false
+		return fmt.Sprintf("not seen: %d samples of the TV before it, %d after, %d of it playing on, %d of Rimokon's", len(before), len(after), len(on), len(shown)), false
 	}
 	was, stood, its := before[len(before)-1].second, after[len(after)-1], shown[len(shown)-1]
 	// A TV may land on the keyframe before; and one that played on meanwhile is further.
@@ -145,8 +152,15 @@ func judgePausedJump(beam, tv []timingSample, p pausedJumpRun) (string, bool) {
 	if p.refused {
 		word = "refused it (" + p.answer + ")"
 	}
-	text := fmt.Sprintf("paused at %d, the TV %s, and %.1f s later was at %d, %s; Beam said %d, %s; resumed, the TV played from %d",
+	if p.kept {
+		word += ", so it was kept"
+	}
+	text := fmt.Sprintf("paused at %d, the TV %s, and %.1f s later was at %d, %s; Rimokon said %d, %s; resumed, the TV played from %d",
 		was, word, stood.at-p.done, stood.second, strings.Join(states(after), " then "), its.second, its.state, on[0].second)
+	if p.kept {
+		last := on[len(on)-1].second
+		return text + fmt.Sprintf(", and was at %d at the end", last), !moved && its.second == p.to && there(last)
+	}
 	made := moved || !p.refused && there(on[0].second) // (asked once more, one that refused may have taken that)
 	if made && !moved {
 		text += ": the jump, only then"

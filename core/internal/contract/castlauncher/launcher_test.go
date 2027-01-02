@@ -57,18 +57,18 @@ func TestCastsFileErrorsStayPrivateInTheLog(t *testing.T) {
 	empty := h.Path("empty " + secret)
 	must(t, os.Mkdir(empty, 0o700))
 	for _, debug := range []string{"0", "1"} {
-		b := h.With("BEAM_DEBUG=" + debug)
-		r := b.Beam("cast", "play", missing)
+		b := h.With("RIMOKON_DEBUG=" + debug)
+		r := b.Rimokon("cast", "play", missing)
 		if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "no such file: "+missing) {
 			t.Errorf("missing file: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
-		r = b.Beam("cast", "play", empty)
+		r = b.Rimokon("cast", "play", empty)
 		if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "no videos or music in "+empty) {
 			t.Errorf("empty folder: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
-		b.Input(missing+"\n").Beam("cast", "--stdin").Want(1, "", "rimokon: no such file: line 1 of stdin\n")
+		b.Input(missing+"\n").Rimokon("cast", "--stdin").Want(1, "", "rimokon: no such file: line 1 of stdin\n")
 	}
-	log, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	log, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	for _, want := range []string{"no such file: …", "no videos or music in …"} {
 		if !strings.Contains(string(log), want) {

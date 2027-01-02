@@ -144,7 +144,7 @@ func tick(t *testing.T, words ...string) schedule.Record {
 		t.Fatal(err)
 	}
 	var out, errs strings.Builder
-	b := &beam{stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at }}
+	b := &rimokon{stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at }}
 	b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb})
 	rows, err := store.List(t.Context())
 	if err != nil || len(rows) != 1 {
@@ -173,7 +173,7 @@ func TestScheduledMessageToATVThatsOff(t *testing.T) {
 			}
 			defer sim.Close()
 			scheduleHome(t, "[tv.living]\nkind = 'lg'\nhost = '"+sim.Host()+"'\n")
-			if code := (&beam{stdout: io.Discard, stderr: io.Discard}).run(t.Context(), []string{"tv", "vol"}); code != 0 {
+			if code := (&rimokon{stdout: io.Discard, stderr: io.Discard}).run(t.Context(), []string{"tv", "vol"}); code != 0 {
 				t.Fatalf("pairing: exit %d", code)
 			}
 			if err := sim.Set(map[string]any{"power": power}); err != nil {

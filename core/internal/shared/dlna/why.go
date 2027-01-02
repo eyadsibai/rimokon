@@ -5,8 +5,8 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // rejected is an answer to a command that isn't a 2xx.
@@ -43,7 +43,7 @@ func Why(err error) string {
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return "the TV hung up"
 	}
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	return "no answer"

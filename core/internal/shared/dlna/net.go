@@ -12,22 +12,18 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// replyLimit is the most of any reply from the TV that dlna reads (Python's REPLY_LIMIT):
-// far more than a real TV sends, so a reply that never ends can't fill the memory.
+// replyLimit bounds memory use if a TV never finishes its reply.
 const replyLimit = 256 * 1024
 
-// transport sends one request the way urllib.request.urlopen does with this timeout: no
-// proxy (a TV is on the LAN), no compression, one connection per request. It's used
-// without an http.Client, so no redirect is followed (Python's _NoRedirect): every
-// request goes to the TV itself, and a 3xx comes back as the reply it is, which fetch
-// makes an *httpError, even when its Location doesn't parse (http.Client would fail on
-// that before asking whether to follow).
+// transport opens a fresh connection to the TV for each request without a proxy or
+// compression. Use it directly so fetch can report a redirect as an HTTP error even
+// if its Location is malformed. An http.Client would try to parse the address first.
 func transport(timeout time.Duration) *http.Transport {
 	dialer := netdial.Dialer{Timeout: timeout}
 	return &http.Transport{
@@ -50,7 +46,7 @@ func transport(timeout time.Duration) *http.Transport {
 	}
 }
 
-// httpError is urllib's HTTPError: the server answered, but not with 2xx.
+// httpError reports a response outside the 2xx range.
 type httpError struct {
 	code   int
 	reason string
@@ -59,7 +55,7 @@ type httpError struct {
 
 func (e *httpError) Error() string { return fmt.Sprintf("HTTP Error %d: %s", e.code, e.reason) }
 
-// urlError is how urllib reports a failure before the reply's headers: "<urlopen error ...>".
+// urlError reports a failure before the headers arrived as "<urlopen error ...>".
 // err is what's underneath, for errors.Is (a context's end, say); it isn't said.
 type urlError struct {
 	reason string
@@ -70,9 +66,9 @@ func (e *urlError) Error() string { return "<urlopen error " + e.reason + ">" }
 
 func (e *urlError) Unwrap() error { return e.err }
 
-// reasonFor is the text Python gives the OSError behind err.
+// reasonFor describes the system error behind err.
 func reasonFor(err error) string {
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
@@ -85,11 +81,10 @@ func reasonFor(err error) string {
 	return err.Error()
 }
 
-// fetch does one request the way urlopen does: the body of a 2xx reply (at most limit
-// bytes when limit > 0), an *httpError for any other status, an *urlError when there's
-// no reply, or the bare OSError text when the body breaks off. A positive timeout is
-// also the budget for the whole exchange, so a TV that trickles a reply cannot keep
-// extending it. The caller's earlier deadline still wins.
+// fetch limits successful replies to limit bytes when limit is positive. An HTTP status
+// outside 2xx gives *httpError. No reply gives *urlError. If the body stops short,
+// report the underlying error. The timeout covers the whole exchange, so a trickle of
+// data cannot keep extending it. An earlier deadline in ctx still wins.
 func fetch(ctx context.Context, method, url string, body []byte, headers map[string]string, timeout time.Duration,
 	limit int64) ([]byte, error) {
 	var rd io.Reader

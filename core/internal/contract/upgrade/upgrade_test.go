@@ -44,7 +44,7 @@ type place struct {
 }
 
 // Path is a path in the home, as it's written.
-func (p *place) Path(elem ...string) string { return p.Home.OldPath(elem...) }
+func (p *place) Path(elem ...string) string { return p.Home.Path(elem...) }
 
 // in is a path in one of the folders: config, state or cache.
 func (p *place) in(base string, elem ...string) string {
@@ -78,7 +78,7 @@ func installed(t *testing.T, folder string) *place {
 	if old == "" {
 		t.Skip("RIMOKON_FROM isn't set: the program to upgrade from (the package's comment)")
 	}
-	p := &place{contract.New(t).With("no_proxy=127.0.0.0/8", "NO_PROXY=127.0.0.0/8").Person(), t, folder, false}
+	p := &place{contract.New(t).With("no_proxy=127.0.0.0/8", "NO_PROXY=127.0.0.0/8"), t, folder, false}
 	for _, base := range []string{"config", "state", "cache"} {
 		must(t, os.Remove(p.Path(base, "rimokon"))) // the harness's, empty
 		must(t, os.Mkdir(p.Path(base, folder), 0o700))

@@ -16,7 +16,7 @@ func TestTheMacKnowsTheProgramsLines(t *testing.T) {
 	lines, known := map[string]string{}, map[string][]string{}
 	decode(t, []byte(read(t, "tests", "youtube_lines.json")), &lines)
 	for _, file := range []string{"RemoteSession.swift", "Caster.swift"} {
-		for _, m := range regexp.MustCompile(`\b(?:said|line)\.contains\("([^"]+)"\)`).FindAllStringSubmatch(read(t, "macos", "Sources", "Beam", file), -1) {
+		for _, m := range regexp.MustCompile(`\b(?:said|line)\.contains\("([^"]+)"\)`).FindAllStringSubmatch(read(t, "macos", "Sources", "Rimokon", file), -1) {
 			known[m[1]] = nil
 			for name, line := range lines {
 				if strings.Contains(line, m[1]) {

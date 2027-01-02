@@ -3,6 +3,7 @@ package youtube
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -13,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestEventsJoinPiecesSplitOverLines(t *testing.T) {
 	text := "12\n[[0,[\"c\",\"SID1\"]],\n[1,[\"S\",\"GS1\"]]]\n30\n[[2,[\"onStateChange\",{\"state\":\"1\"}]]]\n"
 	var got []string
 	Events(LinesOf(text), func(e Event) bool {
-		got = append(got, py.ValueRepr([]any{py.Number(strconv.Itoa(e.N)), e.Name, e.Data}))
+		got = append(got, jsonv.Repr([]any{jsonv.Number(strconv.Itoa(e.N)), e.Name, e.Data}))
 		return true
 	})
 	want := []string{"[0, 'c', 'SID1']", "[1, 'S', 'GS1']", "[2, 'onStateChange', {'state': '1'}]"}
@@ -30,7 +31,7 @@ func TestEventsJoinPiecesSplitOverLines(t *testing.T) {
 }
 
 func TestUUIDs(t *testing.T) {
-	// uuid.uuid5(uuid.NAMESPACE_DNS, "host.lgtv"), as Python makes it
+	// The same TV host must always give the same UUID in the DNS namespace.
 	if got, want := UUID5DNS("host.lgtv"), "33d49976-69e3-5e38-8747-ca4d34d05f11"; got != want {
 		t.Errorf("UUID5DNS = %q", got)
 	}
@@ -88,14 +89,14 @@ func TestPlayOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ok, err := PlayOn(ctx, q, opening, "dQw4w9WgXcQ", 0, func() error { t.Error("told twice"); return nil })
+	ok, err := PlayOn(ctx, NewLink(q, opening), "dQw4w9WgXcQ", 0, func() error { t.Error("told twice"); return nil })
 	if got := told(); !ok || err != nil || !slices.Equal(got, []string{"dQw4w9WgXcQ"}) {
 		t.Errorf("PlayOn: %v %v, told %q", ok, err, got)
 	}
-	// a lounge that isn't there: urllib's words, never the link
+	// A missing lounge must give an error without the link.
 	Lounge = "http://127.0.0.1:9/api/lounge"
 	_, _, err = Bind(ctx, "screen-1", "", "")
-	if _, told := PlayOn(ctx, q, nil, "dQw4w9WgXcQ", 0, func() error { return nil }); told == nil || err == nil || told.Error() != err.Error() ||
+	if _, told := PlayOn(ctx, NewLink(q, nil), "dQw4w9WgXcQ", 0, func() error { return nil }); told == nil || err == nil || told.Error() != err.Error() ||
 		!strings.HasPrefix(err.Error(), "<urlopen error ") || strings.Contains(err.Error(), "127.0.0.1:9") {
 		t.Errorf("no lounge: %v, and %v", err, told)
 	}
@@ -125,7 +126,7 @@ func TestPlayOnStops(t *testing.T) {
 			defer func() { Lounge = was }()
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			ok, err := PlayOn(ctx, nil, nil, "dQw4w9WgXcQ", 0, func() error {
+			ok, err := PlayOn(ctx, NewLink(nil, nil), "dQw4w9WgXcQ", 0, func() error {
 				if c.want == stop {
 					return stop
 				}
@@ -134,6 +135,80 @@ func TestPlayOnStops(t *testing.T) {
 			})
 			if ok || err == nil || c.want == stop && err != stop || told != 1 {
 				t.Errorf("PlayOn: %v, %v, told %d times", ok, err, told)
+			}
+		})
+	}
+}
+
+// What plays is what the app answers when it's asked, and not what it said before.
+func TestPlays(t *testing.T) {
+	const (
+		nothing = `["nowPlaying",{"listId":"RQ"}]`
+		ours    = `["nowPlaying",{"videoId":"dQw4w9WgXcQ","state":"1","currentTime":"2.2"}]`
+	)
+	for name, c := range map[string]struct {
+		opening, answer string
+		late            time.Duration // a tenth of a real one's
+		plays           bool
+		err             string
+	}{
+		"nothing":                  {"", nothing, 0, false, ""},
+		"a video":                  {"", ours, 0, true, ""},
+		"one that's paused":        {"", `["nowPlaying",{"videoId":"dQw4w9WgXcQ","state":"2"}]`, 0, true, ""},
+		"an ad without a name":     {"", `["nowPlaying",{"state":"1081"}]`, 0, true, ""},
+		"nothing until just now":   {nothing, ours, 0, true, ""},
+		"something until now":      {ours, nothing, 0, false, ""},
+		"no answer":                {nothing, "", 0, false, ErrSilent.Error()},
+		"an answer about its list": {nothing, `["playlistModified",{"videoId":"dQw4w9WgXcQ"}]`, 0, false, ErrSilent.Error()},
+		"a link that's gone":       {"gone", "", 0, false, "HTTP Error 400: Bad Request"},
+		"on a link that's new":     {"", nothing, 600 * time.Millisecond, false, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			answers := make(chan string, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				r.ParseForm()
+				switch {
+				case c.opening == "gone":
+					w.WriteHeader(http.StatusBadRequest)
+				case r.URL.Query().Get("RID") != "rpc":
+					if got := r.PostForm.Get("req0__sc"); got != "getNowPlaying" {
+						t.Errorf("sent %q", got)
+					}
+					answers <- c.answer
+				default:
+					w.(http.Flusher).Flush()
+					select {
+					case answer := <-answers:
+						if time.Sleep(c.late); answer != "" {
+							piece := "[[3," + answer + "]]"
+							fmt.Fprintf(w, "%d\n%s\n", len(piece), piece)
+							w.(http.Flusher).Flush()
+						}
+					case <-r.Context().Done():
+					}
+					<-r.Context().Done()
+				}
+			}))
+			defer srv.Close()
+			t.Setenv("RIMOKON_TEST_LOUNGE_URL", srv.URL)
+			t.Setenv("RIMOKON_NO_DISCOVERY", "1")
+			t.Setenv("RIMOKON_TEST_YOUTUBE_PACE", "0.1")
+			var opening []Event
+			if c.opening != "" && c.opening != "gone" {
+				Events(LinesOf("1\n[[2,"+c.opening+"]]\n"), func(e Event) bool { opening = append(opening, e); return true })
+			}
+			link := NewLink(nil, opening)
+			ctx, stop := context.WithCancel(t.Context())
+			listened := make(chan struct{})
+			go func() { defer close(listened); link.Listen(ctx) }()
+			defer func() { stop(); <-listened }()
+			plays, err := link.Plays(ctx)
+			said := ""
+			if err != nil {
+				said = err.Error()
+			}
+			if plays != c.plays || said != c.err {
+				t.Errorf("Plays: %v, %q, want %v, %q", plays, said, c.plays, c.err)
 			}
 		})
 	}

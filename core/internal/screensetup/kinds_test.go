@@ -13,7 +13,7 @@ import (
 // What the wireless screen's setup says of each kind of TV, with nothing installed here:
 // recorded in testdata/kinds.txt (RIMOKON_GOLDEN=write records it again).
 func TestWhatEachKindGets(t *testing.T) {
-	kinds := []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "toaster"}
+	kinds := []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "toaster"}
 	table := kindtable.New(kinds...)
 	for _, kind := range kinds {
 		for _, adb := range []string{"", "1"} {
@@ -26,6 +26,7 @@ func TestWhatEachKindGets(t *testing.T) {
 			s.TV.Set("adb", adb)
 			s.DevMode = func(context.Context, *config.Dict) (string, bool) { return "off", false }
 			s.Apps = func(context.Context, *config.Dict) ([]string, string, bool) { return []string{"netflix"}, "", true }
+			s.AskedWho = func(*config.Dict) bool { return false }
 			if err := s.steps(t.Context()); err != nil {
 				t.Fatal(err)
 			}

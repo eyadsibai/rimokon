@@ -73,13 +73,9 @@ func pythonPathProblems(paths []string) []string {
 	return problems
 }
 
-// Check only the active workflow, package, and entry point sources below, not
-// historical documentation, archived protocol records or compatibility data.
-// Match command/dependency tokens (including quoted package names), and the
-// retired tooling paths. Package release dependency discovery from a selected
-// historical tag is still allowed; it must not install Python unconditionally.
-// Plain unset and env -u continuation arguments scrub legacy variables
-// before a child starts. Do not exempt compound commands or assignments.
+// Check commands and dependency names in active workflows, packages and launchers. A release may
+// inspect a historical tag for its dependencies. Allow a command to remove old variables before it
+// starts a child. Check compound commands and assignments in full.
 var envUnsetOnly = regexp.MustCompile(`^(?:unset(?:[[:blank:]]+[A-Z_][A-Z_0-9]*)+|(?:-u[[:blank:]]+[A-Z_][A-Z_0-9]*[[:blank:]]*)+)$`)
 
 // Shell operators can abut commands, and env -S accepts an attached argument.
@@ -101,7 +97,7 @@ func pythonSourceProblems(source string) []int {
 			strings.Contains(line, "actions/setup-python") ||
 			strings.Contains(line, "requirements-dev.txt") || strings.Contains(line, "test-shards.py") ||
 			strings.Contains(line, "shellcheck-py") || strings.Contains(line, "stage-test-simulators.sh") ||
-			((strings.Contains(line, "RIMOKON_PYTHON_SIM") || strings.Contains(line, "RIMOKON_SIM_DIR")) && !envUnsetOnly.MatchString(line)) {
+			((strings.Contains(line, "_PYTHON_SIM") || strings.Contains(line, simulatorFolder)) && !envUnsetOnly.MatchString(line)) {
 			lines = append(lines, i+1)
 		}
 	}
@@ -247,13 +243,12 @@ func TestRepositoryHasNoPython(t *testing.T) {
 	for _, problem := range problems {
 		t.Error(problem)
 	}
-	// These are explicit former ordinary harness mechanisms, not a search
-	// through Go compatibility tests for historical Python vocabulary.
+	// Check the runner commands themselves. A test may mention a command it rejects.
 	for _, check := range []struct{ path, token string }{
 		{"core/internal/contract/home.go", `"python3"`},
 		{"core/internal/contract/home.go", `"PYTHONDONTWRITEBYTECODE"`},
-		{"core/internal/sim/simtest/simtest.go", "RIMOKON_PYTHON_SIM"},
-		{"core/internal/sim/cast/parity_test.go", "RIMOKON_PYTHON_CAST_SIM"},
+		{"core/internal/sim/simtest/simtest.go", "_PYTHON_SIM"},
+		{"core/internal/sim/cast/parity_test.go", "_PYTHON_CAST_SIM"},
 	} {
 		if strings.Contains(packagingRead(t, filepath.Join(root, check.path)), check.token) {
 			t.Errorf("%s retains retired interpreter mechanism %q", check.path, check.token)
@@ -276,7 +271,7 @@ run: python3 -B -m unittest discover -s tests
 checkdepends=('python' 'jq')
 nativeCheckInputs = [ python3 jq ];
 run: uvx ruff check tests
-run: test ! -e "$home/.local/share/beam/chromecast.py"
+run: test ! -e "$home/.local/share/rimokon/chromecast.py"
 optdepends=('yt-dlp: optional extractor' 'soco-cli: optional speaker tool')
 run: sh .github/stage-test-simulators.sh "$RIMOKON_SIM_DIR"
 run: pacman -S --needed -- "${deps[@]}"
@@ -285,8 +280,9 @@ unset RIMOKON_TEST_ONE_LOOPBACK RIMOKON_SIM_DIR RIMOKON_PYTHON_SIM
 unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 -u RIMOKON_E2E_REAL_TEST_SIM -u RIMOKON_TEST_ONE_LOOPBACK -u RIMOKON_SIM_DIR
 -u RIMOKON_SIM_DIR; export RIMOKON_SIM_DIR=/tmp/staged
+run: make simulators DIR="$RIMOKON_SIM_DIR"
 `
-		if got, want := pythonSourceProblems(source), []int{3, 4, 5, 6, 7, 10, 12, 14, 16}; !slices.Equal(got, want) {
+		if got, want := pythonSourceProblems(source), []int{3, 4, 5, 6, 7, 10, 12, 14, 16, 17}; !slices.Equal(got, want) {
 			t.Errorf("source lines = %v, want %v", got, want)
 		}
 	})
@@ -321,7 +317,7 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 		for _, source := range []string{
 			"set -euo pipefail",
 			"# use python only in the archived oracle",
-			"test ! -e $home/.local/share/beam/chromecast.py",
+			"test ! -e $home/.local/share/rimokon/chromecast.py",
 			"run: true;python3ish -V",
 			"#!/usr/bin/env -Sbash",
 			"optdepends=('yt-dlp: optional extractor' 'soco-cli: optional speaker')",

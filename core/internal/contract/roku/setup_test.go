@@ -29,7 +29,7 @@ func TestSetupRokuWithAndWithoutControl(t *testing.T) {
 			if r.Code != 0 || !strings.Contains(r.Out, "Roku: control over ECP") {
 				t.Fatalf("setup exit=%d stdout=%q stderr=%q", r.Code, r.Out, r.Err)
 			}
-			text, err := os.ReadFile(h.Path("config", "beam", "config.toml"))
+			text, err := os.ReadFile(h.Path("config", "rimokon", "config.toml"))
 			if err != nil || !strings.Contains(string(text), "kind = 'roku'") && !strings.Contains(string(text), `kind = "roku"`) {
 				t.Fatalf("Roku wasn't saved: %v", err)
 			}
@@ -39,7 +39,7 @@ func TestSetupRokuWithAndWithoutControl(t *testing.T) {
 			if mode != "enabled" && !strings.Contains(r.Err, "Control by mobile apps") {
 				t.Error("setup did not explain blocked control")
 			}
-			if _, err := os.Stat(h.Path("config/beam/keys")); !os.IsNotExist(err) {
+			if _, err := os.Stat(h.Path("config/rimokon/keys")); !os.IsNotExist(err) {
 				t.Error("setup created pairing material for Roku")
 			}
 			if s := sim.State(); len(s.Keys) > 0 || len(s.Launches) > 0 {
@@ -78,7 +78,7 @@ func TestSetupDoesNotFollowForeignRokuLocation(t *testing.T) {
 	if requests := target.State().Requests; len(requests) != 0 {
 		t.Fatalf("foreign receiver got %v", requests)
 	}
-	if _, err := os.Stat(h.Path("config", "beam", "config.toml")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("config", "rimokon", "config.toml")); !os.IsNotExist(err) {
 		t.Fatal("foreign claim saved settings")
 	}
 }
@@ -126,7 +126,7 @@ func TestRemoteRokuOnlyTheSelectedAddress(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(status, `"can_cast":false`) || !strings.Contains(status, `"via":"routed"`) {
 		t.Fatalf("remote Roku status %d %s", r.Code, r.Err)
 	}
-	if strings.Contains(status, `"can_cast":true`) {
+	if strings.Contains(status, `"can_cast":true`) || strings.Contains(status, "can_cast_youtube") {
 		t.Fatal("offered casting to a control-only device")
 	}
 }

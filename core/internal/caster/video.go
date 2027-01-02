@@ -1,7 +1,7 @@
-// Package caster is the Go beam's own caster, in the making (docs/go-redesign.md, phase 8,
-// track C): what `cast` does in Python. Nothing uses it yet.
+// Package caster is what `rimokon cast` runs: it gets a video ready, serves it from this
+// computer, starts it on the TV and follows it there, with what comes next.
 //
-// This part gets a video ready: what's in it, whether the TV plays it as it is, how ffmpeg is
+// This file gets a video ready: what's in it, whether the TV plays it as it is, how ffmpeg is
 // to convert it when not, its subtitles, what a link stands for, and where it was stopped.
 package caster
 
@@ -14,7 +14,8 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Stream is one stream of a video: a picture, a sound track or subtitles.
@@ -26,6 +27,7 @@ type Stream struct {
 	Transfer        string  // a recognised PQ or HLG transfer, otherwise empty
 	Width, Height   int     // 0 when unknown
 	FPS             float64 // frames a second, 0 when unknown
+	Rate, Channels  int     // of sound: samples a second, and channels; 0 when unknown
 	Default         bool    // played unless another is picked
 	AttachedPicture bool    // album artwork, not a moving picture
 }
@@ -61,9 +63,9 @@ func (i Info) audioOnly() bool {
 // media type. Every TV gets this as it is; other audio only when it lists its type
 // (listedAs).
 func (i Info) directMusic(path string) bool {
-	_, ext := py.Splitext(path)
+	_, ext := textfmt.Splitext(path)
 	codec := i.first("audio").Codec // only called for verified audio-only files
-	switch py.Lower(ext) {
+	switch textfmt.Lower(ext) {
 	case ".mp3":
 		return i.Format == "mp3" && codec == "mp3"
 	case ".m4a":
@@ -75,28 +77,29 @@ func (i Info) directMusic(path string) bool {
 
 // ParseInfo reads `ffprobe -of json`.
 func ParseInfo(data []byte) (Info, error) {
-	v, err := py.Load(data)
+	v, err := jsonv.Load(data)
 	if err != nil {
 		return Info{}, err
 	}
-	return infoOf(py.AsObject(v)), nil
+	return infoOf(jsonv.AsObject(v)), nil
 }
 
-func infoOf(o *py.Object) Info {
+func infoOf(o *jsonv.Object) Info {
 	var i Info
-	format := py.AsObject(o.Get("format"))
+	format := jsonv.AsObject(o.Get("format"))
 	i.Format = text(format.Get("format_name"))
 	i.Duration = number(format.Get("duration"))
-	tags := py.AsObject(format.Get("tags"))
+	tags := jsonv.AsObject(format.Get("tags"))
 	list, _ := o.Get("streams").([]any)
 	for _, x := range list {
-		s := py.AsObject(x)
+		s := jsonv.AsObject(x)
 		st := Stream{Index: int(number(s.Get("index"))), Type: text(s.Get("codec_type")), Codec: text(s.Get("codec_name")),
-			PixFmt: text(s.Get("pix_fmt")), FPS: frameRate(s), Default: py.Truthy(py.AsObject(s.Get("disposition")).Get("default")),
-			AttachedPicture: py.Truthy(py.AsObject(s.Get("disposition")).Get("attached_pic"))}
+			PixFmt: text(s.Get("pix_fmt")), FPS: frameRate(s), Default: jsonv.Truthy(jsonv.AsObject(s.Get("disposition")).Get("default")),
+			AttachedPicture: jsonv.Truthy(jsonv.AsObject(s.Get("disposition")).Get("attached_pic"))}
 		st.Width, st.Height = size(s)
+		st.Rate, st.Channels = int(number(s.Get("sample_rate"))), int(number(s.Get("channels")))
 		if i.Format == "ogg" && st.Type == "audio" && i.first("audio") == nil { // it has them with its sound
-			tags = py.AsObject(s.Get("tags"))
+			tags = jsonv.AsObject(s.Get("tags"))
 		}
 		if st.Type == "video" && !st.AttachedPicture {
 			// Match the picture mapped as 0:v:0. A later HDR track must
@@ -123,14 +126,14 @@ func text(v any) string {
 // number is a JSON number, or one in a string; 0 for anything else.
 func number(v any) float64 {
 	switch t := v.(type) {
-	case py.Number:
+	case jsonv.Number:
 		return t.Float()
 	case int:
 		return float64(t)
 	case float64:
 		return t
 	case string:
-		if f, ok := py.ParseFloat(t); ok {
+		if f, ok := textfmt.ParseFloat(t); ok {
 			return f
 		}
 	}
@@ -139,14 +142,14 @@ func number(v any) float64 {
 
 // size is a picture's width and height, 0 for one that isn't said; both are 0 when either
 // isn't a number, as nothing is known then.
-func size(o *py.Object) (w, h int) {
+func size(o *jsonv.Object) (w, h int) {
 	for _, d := range []struct {
 		key string
 		to  *int
 	}{{"width", &w}, {"height", &h}} {
 		v := o.Get(d.key)
 		if s, ok := v.(string); ok && s != "" {
-			n, ok := py.Int(s)
+			n, ok := textfmt.Int(s)
 			if !ok || !n.IsInt64() {
 				return 0, 0
 			}
@@ -161,7 +164,7 @@ func size(o *py.Object) (w, h int) {
 // frameRate is a picture's frames a second (ffprobe's "60000/1001", or yt-dlp's number), or 0
 // when unknown. The average first: a variable-rate file's r_frame_rate can be its time base
 // (1000/1).
-func frameRate(o *py.Object) float64 {
+func frameRate(o *jsonv.Object) float64 {
 	for _, key := range []string{"avg_frame_rate", "r_frame_rate", "fps"} {
 		v := o.Get(key)
 		r := number(v)
@@ -218,7 +221,7 @@ func playsAsItIs(i Info, ext string, cast bool) bool {
 	}
 	if cast {
 		// The container must be the one the extension (and so the MIME type sent) says
-		rule, ok := castDirect[py.Lower(ext)]
+		rule, ok := castDirect[textfmt.Lower(ext)]
 		return ok && strings.HasPrefix(i.Format, rule.container) && slices.Contains(rule.video, v.Codec) &&
 			slices.Contains(castPix, v.PixFmt) && (a == nil || slices.Contains(rule.audio, a.Codec))
 	}
@@ -235,6 +238,8 @@ type Target struct {
 
 	WAV bool   // an LG's DLNA player: sound that's converted for it is WAV, not MP3 (sound)
 	TV  lister // one that says what it plays as it is, asked only for sound; nil for none
+
+	Speakers *device.SpeakerFormats // what they play as it is, when it isn't a TV
 }
 
 // lister is a DLNA TV, or a broadcast's: the types that it says it plays, nil when it doesn't say.
@@ -256,7 +261,7 @@ var (
 
 // CastTarget is a Cast device of this model on a TV of this kind (chromecast or androidtv).
 func CastTarget(model, kind string) Target {
-	m := py.Lower(model)
+	m := textfmt.Lower(model)
 	is := func(models []string) bool {
 		return slices.ContainsFunc(models, func(k string) bool { return strings.Contains(m, k) })
 	}
@@ -290,15 +295,15 @@ var videoExts = []string{".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".ts",
 
 // IsVideo says whether the file's extension can hold video. Ogg can hold audio or video.
 func IsVideo(path string) bool {
-	_, ext := py.Splitext(path)
-	return slices.Contains(videoExts, py.Lower(ext))
+	_, ext := textfmt.Splitext(path)
+	return slices.Contains(videoExts, textfmt.Lower(ext))
 }
 
 var audioExts = []string{".mp3", ".m4a", ".aac", ".flac", ".wav", ".oga", ".opus", ".aif", ".aiff", ".wma"}
 
 func isAudioFile(path string) bool {
-	_, ext := py.Splitext(path)
-	return slices.Contains(audioExts, py.Lower(ext))
+	_, ext := textfmt.Splitext(path)
+	return slices.Contains(audioExts, textfmt.Lower(ext))
 }
 
 // FolderMedia are the videos and music in a folder, in natural track/episode order.
@@ -339,12 +344,12 @@ func naturalLess(a, b string) bool {
 	for i := 0; i < len(x) && i < len(y); i++ {
 		p, q := x[i], y[i]
 		if i%2 == 1 { // numbers, however long: the one with more digits is the bigger
-			p, q = strings.TrimLeft(py.ASCIIDigits(p), "0"), strings.TrimLeft(py.ASCIIDigits(q), "0")
+			p, q = strings.TrimLeft(textfmt.ASCIIDigits(p), "0"), strings.TrimLeft(textfmt.ASCIIDigits(q), "0")
 			if len(p) != len(q) {
 				return len(p) < len(q)
 			}
 		} else {
-			p, q = py.Lower(p), py.Lower(q)
+			p, q = textfmt.Lower(p), textfmt.Lower(q)
 		}
 		if p != q {
 			return p < q
@@ -357,7 +362,7 @@ func naturalLess(a, b string) bool {
 func words(s string) []string {
 	out, start, digits := []string{}, 0, false
 	for i, r := range s {
-		if (py.DigitValue(r) >= 0) != digits {
+		if (textfmt.DigitValue(r) >= 0) != digits {
 			out, start, digits = append(out, s[start:i]), i, !digits
 		}
 	}

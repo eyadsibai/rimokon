@@ -145,16 +145,16 @@ func TestAdapter(t *testing.T) {
 	if a, err := d.adapter(); err != nil || a != "/dev/cec0" {
 		t.Errorf("the TV's: %q %v", a, err)
 	}
-	t.Setenv("CECTV_ADAPTER", "RPI")
+	t.Setenv("RIMOKON_CEC_ADAPTER", "RPI")
 	if a, err := d.adapter(); err != nil || a != "RPI" {
-		t.Errorf("CECTV_ADAPTER: %q %v", a, err)
+		t.Errorf("RIMOKON_CEC_ADAPTER: %q %v", a, err)
 	}
-	t.Setenv("CECTV_ADAPTER", "")
+	t.Setenv("RIMOKON_CEC_ADAPTER", "")
 	if a, _ := (&Driver{}).adapter(); a != "auto" {
 		t.Errorf("none: %q", a)
 	}
 	for _, bad := range []string{"--bootloader", "-x", "/dev/cec0;reboot", "a b", strings.Repeat("a", 65)} {
-		t.Setenv("CECTV_ADAPTER", bad)
+		t.Setenv("RIMOKON_CEC_ADAPTER", bad)
 		if _, err := d.adapter(); err == nil || !strings.HasSuffix(err.Error(), " isn't an adapter cec-client knows; see: rimokon adapters") {
 			t.Errorf("%q: %v", bad, err)
 		}
@@ -175,18 +175,18 @@ func TestWaits(t *testing.T) {
 		"x":    {"20", "15", "10", "25"},
 		"15.0": {"15", "15", "10", "15"},
 	} {
-		t.Setenv("BEAM_TEST_CEC_WAIT", cap)
+		t.Setenv("RIMOKON_TEST_CEC_WAIT", cap)
 		w := waitsNow()
 		got := [4]string{w.lock.String(), w.open.String(), w.command.String(), w.active.String()}
 		if got != want {
-			t.Errorf("BEAM_TEST_CEC_WAIT=%s: %q, want %q", cap, got, want)
+			t.Errorf("RIMOKON_TEST_CEC_WAIT=%s: %q, want %q", cap, got, want)
 		}
 	}
-	t.Setenv("BEAM_TEST_CEC_WAIT", "1.5")
+	t.Setenv("RIMOKON_TEST_CEC_WAIT", "1.5")
 	if w := waitsNow(); w.open.plus(w.command).String() != "3.0" || w.open.dur() != 1500*time.Millisecond {
 		t.Error("1.5 + 1.5")
 	}
-	t.Setenv("BEAM_TEST_CEC_WAIT", "")
+	t.Setenv("RIMOKON_TEST_CEC_WAIT", "")
 	if w := waitsNow(); w.open.plus(w.active).String() != "40" {
 		t.Error("15 + 25")
 	}
@@ -262,7 +262,7 @@ func TestOneCommandFailing(t *testing.T) {
 		!strings.HasSuffix(err.Error(), "See: rimokon adapters") {
 		t.Errorf("named, can't open: %v", err)
 	}
-	newFakeLog(t, "FAKE_HANG=on", "BEAM_TEST_CEC_WAIT=0.3")
+	newFakeLog(t, "FAKE_HANG=on", "RIMOKON_TEST_CEC_WAIT=0.3")
 	start := time.Now()
 	_, err = driver("auto").Wake(ctx)
 	if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "cec-client didn't finish 'on' within 0.6s" {
@@ -279,7 +279,7 @@ func TestOneCommandFailing(t *testing.T) {
 
 // Another command holds the adapter: nothing runs, and it says so once it has waited.
 func TestBusy(t *testing.T) {
-	log := newFakeLog(t, "BEAM_TEST_CEC_WAIT=0.3")
+	log := newFakeLog(t, "RIMOKON_TEST_CEC_WAIT=0.3")
 	dir, err := runtime.Dir("cectv")
 	if err != nil {
 		t.Fatal(err)
@@ -366,7 +366,7 @@ func TestStatus(t *testing.T) {
 
 func TestHeldSessionStops(t *testing.T) {
 	ctx := context.Background()
-	log := newFakeLog(t, "FAKE_HANG=pow", "BEAM_TEST_CEC_WAIT=0.3")
+	log := newFakeLog(t, "FAKE_HANG=pow", "RIMOKON_TEST_CEC_WAIT=0.3")
 	s := openSession(t, driver("auto"))
 	if _, err := s.Status(ctx); !errors.Is(err, device.ErrNoAnswer) || err.Error() != "cec-client didn't answer (pow) within 0.3s" {
 		t.Errorf("hang: %v", err)
@@ -380,7 +380,7 @@ func TestHeldSessionStops(t *testing.T) {
 			t.Error("sent q")
 		}
 	}
-	newFakeLog(t, "FAKE_HANG=open", "BEAM_TEST_CEC_WAIT=0.3")
+	newFakeLog(t, "FAKE_HANG=open", "RIMOKON_TEST_CEC_WAIT=0.3")
 	if _, err := openSession(t, driver("auto")).Status(ctx); err == nil ||
 		err.Error() != "cec-client didn't answer (opening the adapter) within 0.3s" {
 		t.Errorf("never opens: %v", err)
@@ -396,7 +396,7 @@ func TestHeldSessionStops(t *testing.T) {
 // as the next command's: Power as press.
 func TestPowerFailingLetsGo(t *testing.T) {
 	ctx := context.Background()
-	log := newFakeLog(t, "FAKE_HANG=on", "BEAM_TEST_CEC_WAIT=0.3")
+	log := newFakeLog(t, "FAKE_HANG=on", "RIMOKON_TEST_CEC_WAIT=0.3")
 	s := openSession(t, driver("auto"))
 	if err := s.Power(ctx, true); !errors.Is(err, device.ErrNoAnswer) {
 		t.Errorf("Power: %v", err)
@@ -409,7 +409,7 @@ func TestPowerFailingLetsGo(t *testing.T) {
 // Ctrl-C (ctx done) while cec-client is asked: the call gives up at once, and closing the
 // session stops cec-client with SIGINT, whatever it was doing.
 func TestCtxDone(t *testing.T) {
-	log := newFakeLog(t, "FAKE_HANG=tx", "BEAM_TEST_CEC_WAIT=30")
+	log := newFakeLog(t, "FAKE_HANG=tx", "RIMOKON_TEST_CEC_WAIT=30")
 	s := openSession(t, driver("auto"))
 	ctx, cancel := context.WithCancel(context.Background())
 	go func() { // the raw log, not log.sent: a half-written line is no failure here, and t.Fatal can't be called from here
@@ -432,13 +432,13 @@ func TestCtxDone(t *testing.T) {
 		t.Errorf("stopped with SIGINT %d times", n)
 	}
 	// and one that never opens, or a -s command, gives up too
-	newFakeLog(t, "FAKE_HANG=open", "BEAM_TEST_CEC_WAIT=30")
+	newFakeLog(t, "FAKE_HANG=open", "RIMOKON_TEST_CEC_WAIT=30")
 	ctx, cancel = context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel()
 	if _, err := openSession(t, driver("auto")).Status(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("opening: %v", err)
 	}
-	newFakeLog(t, "FAKE_HANG=on", "BEAM_TEST_CEC_WAIT=30")
+	newFakeLog(t, "FAKE_HANG=on", "RIMOKON_TEST_CEC_WAIT=30")
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 300*time.Millisecond)
 	defer cancel2()
 	if _, err := driver("auto").Wake(ctx2); !errors.Is(err, context.DeadlineExceeded) {
@@ -447,12 +447,12 @@ func TestCtxDone(t *testing.T) {
 }
 
 // A cec-client that SIGINT doesn't stop is killed once waits.stop is over: 5 s, and long
-// when BEAM_TEST_CEC_WAIT is set, however short that is.
+// when RIMOKON_TEST_CEC_WAIT is set, however short that is.
 func TestDeafClient(t *testing.T) {
 	for cap, want := range map[string]string{"": "5", "x": "5", "0": "5", "0.3": "60", "30": "60"} {
-		t.Setenv("BEAM_TEST_CEC_WAIT", cap)
+		t.Setenv("RIMOKON_TEST_CEC_WAIT", cap)
 		if got := waitsNow().stop.String(); got != want {
-			t.Errorf("BEAM_TEST_CEC_WAIT=%s: %s s to stop, want %s", cap, got, want)
+			t.Errorf("RIMOKON_TEST_CEC_WAIT=%s: %s s to stop, want %s", cap, got, want)
 		}
 	}
 	for what, use := range map[string]func(context.Context, *Driver) error{
@@ -467,7 +467,7 @@ func TestDeafClient(t *testing.T) {
 		"on":   func(ctx context.Context, d *Driver) error { _, err := d.Wake(ctx); return err },
 		"list": func(ctx context.Context, d *Driver) error { return d.OwnCommand(ctx, "find", nil, &bytes.Buffer{}) },
 	} {
-		log := newFakeLog(t, "FAKE_DEAF=1", "FAKE_HANG="+what, "BEAM_TEST_CEC_WAIT=30")
+		log := newFakeLog(t, "FAKE_DEAF=1", "FAKE_HANG="+what, "RIMOKON_TEST_CEC_WAIT=30")
 		d := driver("auto")
 		d.waits.stop = secs{n: 0.3}
 		ctx, cancel := context.WithCancel(context.Background())
@@ -623,7 +623,7 @@ func TestVolumePolicyCECRechecksActualMuteDestination(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -681,7 +681,7 @@ func TestVolumePolicyCECStopsIncreaseWhenQuietStarts(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}

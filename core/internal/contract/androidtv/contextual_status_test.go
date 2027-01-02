@@ -12,7 +12,7 @@ import (
 // strip is what the phone's page is told to show for what's on the TV.
 func (h *home) strip() remotecontrol.Strip {
 	h.t.Helper()
-	r := h.Beam("status", "--json", "--remote-controls")
+	r := h.Rimokon("status", "--json", "--remote-controls")
 	var got struct{ Contextual remotecontrol.Strip }
 	if err := json.Unmarshal([]byte(r.Out), &got); err != nil || r.Code != 0 {
 		h.t.Fatalf("exit %d, %v, stdout %q, stderr %q", r.Code, err, r.Out, r.Err)

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
@@ -19,8 +20,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// Android TV over ADB on the network: the optional extras for a TV whose network debugging
-// is set up (beam tv adb setup, which saves adb=1 on its line). A port of atvadb.py.
+// Android TV over ADB on the network: the optional extras for a TV whose network debugging is set
+// up (rimokon tv adb setup, which saves adb=1 on its line).
 //
 // The remote protocol has keys, text and app launches, but no screenshots, no list of the
 // installed apps and no playback position. ADB, the TV's developer interface, has all
@@ -28,7 +29,7 @@ import (
 // and its mDNS are its own.
 //
 // Every call is an argv list with a deadline, never a shell on this machine; what runs in
-// the TV's shell is built from quoted words (py.ShellQuote), so a package name, label or
+// the TV's shell is built from quoted words (androidshell.Line), so a package name, label or
 // text from the TV or the user can't become a command there. What adb was run with, and
 // what it said, is never logged: typed text goes in its arguments.
 
@@ -59,7 +60,6 @@ func adbComesWith() string {
 }
 
 var (
-	packageRe  = lazy.Pattern(`^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$`)
 	adbHostRe  = lazy.Pattern(`^(?:[A-Za-z0-9][A-Za-z0-9.-]*|\[?[0-9A-Fa-f:]+\]?)$`)
 	adbErrorRe = lazy.Pattern(`(?m)^(?:adb: )?error:`)
 )
@@ -181,16 +181,6 @@ func checkAdbPort(s string) (int, error) {
 	return int(n.Int64()), nil
 }
 
-// shellLine is one command for the TV's shell: adb shell joins its arguments with spaces
-// and hands them to sh, so every word is quoted.
-func shellLine(words []string) string {
-	q := make([]string, len(words))
-	for i, w := range words {
-		q[i] = textfmt.ShellQuote(w)
-	}
-	return strings.Join(q, " ")
-}
-
 // ---------- what adb prints ----------
 
 // parseDevices is `adb devices`: the state by serial (device, unauthorized, offline, ...).
@@ -205,26 +195,16 @@ func parseDevices(text string) map[string]string {
 	return out
 }
 
-// lastLine is the last line of what adb or the TV said, minus control characters: it ends
-// up in a terminal and the log.
-func lastLine(text string) string {
-	lines := textfmt.SplitLines(textfmt.Strip(text))
-	if len(lines) == 0 {
-		return ""
-	}
-	return clean(lines[len(lines)-1])
-}
-
 // parseConnect is `adb connect`'s answer: an older adb exits 0 even when it fails.
 func parseConnect(text string) (ok bool, msg string) {
-	msg = lastLine(text)
+	msg = androidshell.LastLine(text)
 	low := textfmt.Lower(msg)
 	return (strings.HasPrefix(low, "connected to") || strings.HasPrefix(low, "already connected to")) &&
 		!strings.Contains(low, "fail"), msg
 }
 
 func parsePair(text string) (ok bool, msg string) {
-	msg = lastLine(text)
+	msg = androidshell.LastLine(text)
 	return strings.HasPrefix(textfmt.Lower(msg), "successfully paired"), msg
 }
 
@@ -258,14 +238,13 @@ func (t *adbTV) errorFor(stderr string) *adbErr {
 	switch {
 	case has("unauthorized"):
 		return errUnauthorized("the TV hasn't allowed this computer yet: accept \"Allow USB debugging?\" on the TV " +
-			"(tick \"Always allow\"), then try again. If no prompt shows: " + t.beam("setup"))
+			"(tick \"Always allow\"), then try again. If no prompt shows: " + t.rimokon("setup"))
 	case has("offline"):
-		return errOffline(fmt.Sprintf("the TV at %s is offline to adb; turn network debugging off and on again on the "+
-			"TV, then: %s", t.serial(), t.beam("connect")))
+		return errOffline("the TV is offline to adb; turn network debugging off and on again on the TV, then: " + t.rimokon("connect"))
 	case has("not found", "no devices", "closed", "failed to connect"):
-		return errAdbGone(fmt.Sprintf("adb isn't connected to the TV at %s (is it on, with network debugging on?)", t.serial()))
+		return errAdbGone("adb isn't connected to the TV (is it on, with network debugging on?)")
 	}
-	return errAdb("adb: " + or(lastLine(s), "failed"))
+	return errAdb("adb: " + or(androidshell.LastLine(s), "failed"))
 }
 
 // ---------- one TV ----------
@@ -290,10 +269,15 @@ func (d *Driver) newAdbTV(port int, timeout time.Duration) (*adbTV, error) {
 	return &adbTV{h, port, timeout, d.info.Name}, nil
 }
 
-// beam is beam tv adb <sub> on this TV, as a message names it.
-func (t *adbTV) beam(sub string) string { return beamOn(t.name, "tv adb "+sub) }
+// rimokon is rimokon tv adb <sub> on this TV, as a message names it.
+func (t *adbTV) rimokon(sub string) string { return rimokonOn(t.name, "tv adb "+sub) }
 
 func (t *adbTV) serial() string { return t.host + ":" + strconv.Itoa(t.port) }
+
+// unaddressed is what adb says, without the TV's address.
+func (t *adbTV) unaddressed(said string) string {
+	return strings.NewReplacer("'"+t.serial()+"'", "the TV", t.serial(), "the TV", t.host, "the TV").Replace(said)
+}
 
 // state is how adb lists the TV ("" when it isn't connected to it).
 func (t *adbTV) state(ctx context.Context) (string, error) {
@@ -317,13 +301,12 @@ func (t *adbTV) connect(ctx context.Context) error {
 		}
 		if ok, msg := parseConnect(o.both()); !ok {
 			if strings.Contains(textfmt.Lower(msg), "authenticate") {
-				e := errUnauthorized(fmt.Sprintf("the TV at %s needs pairing first (Android 11+ wireless debugging): %s",
-					t.serial(), t.beam("setup")))
+				e := errUnauthorized("the TV needs pairing first (Android 11+ wireless debugging): " + t.rimokon("setup"))
 				e.pairing = true
 				return e
 			}
-			return errAdbGone(fmt.Sprintf("couldn't connect to adb at %s: %s. Is network debugging on? (%s)",
-				t.serial(), or(msg, "no answer"), t.beam("setup")))
+			return errAdbGone(fmt.Sprintf("couldn't connect to adb: %s. Is network debugging on? (%s)",
+				or(t.unaddressed(msg), "no answer"), t.rimokon("setup")))
 		}
 		if state, err = t.state(ctx); err != nil {
 			return err
@@ -342,7 +325,7 @@ func (t *adbTV) connect(ctx context.Context) error {
 	case "device":
 		return nil
 	case "":
-		return errAdbGone(fmt.Sprintf("adb connected to %s but the TV isn't listed; try: %s", t.serial(), t.beam("connect")))
+		return errAdbGone("adb connected to the TV but doesn't list it; try: " + t.rimokon("connect"))
 	}
 	return t.errorFor(state)
 }
@@ -371,19 +354,24 @@ func (t *adbTV) runWith(ctx context.Context, timeout time.Duration, input string
 	return o, nil
 }
 
-// shell runs one command in the TV's shell, each word quoted: what it printed. Some
-// commands say they failed only on stderr.
-func (t *adbTV) shell(ctx context.Context, words ...string) (out, errs string, err error) {
-	o, err := t.run(ctx, t.timeout, "shell", shellLine(words))
+// Shell runs a line in the TV's shell (androidshell.TV): what it printed.
+func (t *adbTV) Shell(ctx context.Context, line string) (out, errs string, err error) {
+	o, err := t.run(ctx, t.timeout, "shell", line)
 	return textfmt.DecodeReplace(o.stdout), textfmt.DecodeReplace(o.stderr), err
 }
 
-// privateShell is shell for a command with private words. A shell on the TV reads it from adb's stdin, so it's in
+// Private is Shell for a line with private words. A shell on the TV reads it from adb's stdin, so it's in
 // no command line on this computer, which any program here can read. The exit says when it's done: an older
 // adb doesn't tell the TV that its stdin has ended.
-func (t *adbTV) privateShell(ctx context.Context, words ...string) error {
-	_, err := t.runWith(ctx, t.timeout, shellLine(words)+" </dev/null; exit $?\n", "shell", "sh")
-	return err
+func (t *adbTV) Private(ctx context.Context, line string) (out, errs string, err error) {
+	o, err := t.runWith(ctx, t.timeout, line+" </dev/null; exit $?\n", "shell", "sh")
+	return textfmt.DecodeReplace(o.stdout), textfmt.DecodeReplace(o.stderr), err
+}
+
+// Bytes is what a line writes, as it is. A screenshot takes longer than the rest.
+func (t *adbTV) Bytes(ctx context.Context, line string) ([]byte, error) {
+	o, err := t.run(ctx, max(t.timeout, 15*time.Second), "exec-out", line)
+	return o.stdout, err
 }
 
 // adbAsks is adb's question for the pairing code. Its answer follows on the same line.
@@ -408,7 +396,7 @@ func adbPair(ctx context.Context, host string, port int, code string) (ok bool, 
 }
 
 // adbMDNSPort is the TV's wireless-debugging port, as the adb server found it over mDNS: 0
-// when it didn't, and without asking under BEAM_NO_DISCOVERY.
+// when it didn't, and without asking under RIMOKON_NO_DISCOVERY.
 func adbMDNSPort(ctx context.Context, host string, timeout time.Duration) int {
 	if discover.Off() {
 		return 0
@@ -420,124 +408,9 @@ func adbMDNSPort(ctx context.Context, host string, timeout time.Duration) int {
 	return parseMDNS(textfmt.DecodeReplace(o.stdout), host)
 }
 
-// ---------- installed apps ----------
-
-var componentRe = lazy.Pattern(`^\s*([^/\s]+)/\S+\s*$`)
-
-// parseComponents is the packages in `cmd package query-activities --components`
-// ("pkg/.Activity" a line), in order, each once.
-func parseComponents(text string) []string {
-	return packagesOf(text, func(line string) string {
-		if m := componentRe.FindStringSubmatch(line); m != nil {
-			return m[1]
-		}
-		return ""
-	})
-}
-
-// parsePackages is the packages in `pm list packages` ("package:com.example.app" a line).
-func parsePackages(text string) []string {
-	return packagesOf(text, func(line string) string {
-		name, _ := strings.CutPrefix(textfmt.Strip(line), "package:")
-		return name
-	})
-}
-
-func packagesOf(text string, name func(line string) string) []string {
-	var out []string
-	seen := map[string]bool{}
-	for _, line := range textfmt.SplitLines(text) {
-		if p := name(line); packageRe.MatchString(p) && !seen[p] {
-			seen[p] = true
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
-const leanback = "android.intent.category.LEANBACK_LAUNCHER"
-
-// launchable is the packages the TV's launcher shows. Android before 9 has no --components:
-// then the apps installed beside the system's.
-func (t *adbTV) launchable(ctx context.Context) ([]string, error) {
-	out, _, err := t.shell(ctx, "cmd", "package", "query-activities", "--components", "-a", "android.intent.action.MAIN",
-		"-c", leanback)
-	if err != nil {
-		return nil, err
-	}
-	if pkgs := parseComponents(out); pkgs != nil {
-		return pkgs, nil
-	}
-	if out, _, err = t.shell(ctx, "pm", "list", "packages", "-3"); err != nil {
-		return nil, err
-	}
-	return parsePackages(out), nil
-}
-
-var wordGapRe = lazy.Pattern(`[_-]+`)
-
-// labelFor is a name to show for a package: the one Beam knows, else one made from the
-// package ("com.hbo.hbonow" is "Hbonow"): Android gives real labels only to code on the TV.
-func labelFor(pkg string, known map[string]string) string {
-	if l, ok := known[pkg]; ok {
-		return l
-	}
-	parts := strings.Split(pkg, ".")
-	last := parts[len(parts)-1]
-	switch strings.ToLower(last) {
-	case "tv", "android", "androidtv", "app", "leanback", "atv", "ott":
-		if len(parts) > 2 {
-			last = parts[len(parts)-2]
-		}
-	}
-	last = wordGapRe.ReplaceAllString(last, " ")
-	if last == "" {
-		return ""
-	}
-	return strings.ToUpper(last[:1]) + last[1:]
-}
-
-func (t *adbTV) installed(ctx context.Context, pkg string) (bool, error) {
-	out, _, err := t.shell(ctx, "pm", "path", pkg)
-	return strings.HasPrefix(textfmt.Strip(out), "package:"), err
-}
-
-func checkPackage(pkg string) error {
-	if !packageRe.MatchString(pkg) {
-		return errAdb("not a package name: " + textfmt.Repr(pkg))
-	}
-	return nil
-}
-
-func (t *adbTV) forceStop(ctx context.Context, pkg string) error {
-	if err := checkPackage(pkg); err != nil {
-		return err
-	}
-	_, _, err := t.shell(ctx, "am", "force-stop", pkg)
-	return err
-}
-
-// launch opens an installed app at its TV launcher entry: monkey sends it the
-// LEANBACK_LAUNCHER intent, so no activity name is needed.
-func (t *adbTV) launch(ctx context.Context, pkg string) error {
-	if err := checkPackage(pkg); err != nil {
-		return err
-	}
-	out, errs, err := t.shell(ctx, "monkey", "-p", pkg, "-c", leanback, "1")
-	if err != nil {
-		return err
-	}
-	// "** No activities found to run, monkey aborted." (exit 0 or not)
-	if said := out + "\n" + errs; strings.Contains(said, "No activities found") || strings.Contains(said, "monkey aborted") {
-		return errAdb(fmt.Sprintf("the TV couldn't open %s: it has no TV launcher entry (see: %s)", pkg, beamOn(t.name, "tv apps")))
-	}
-	return nil
-}
-
 var (
 	hostUUIDRe = lazy.Pattern(`^[0-9A-Fa-f-]{8,64}$`)
 	appIDRe    = lazy.Pattern(`^[0-9]{1,10}$`)
-	amErrorRe  = lazy.Pattern(`(?m)^(?:Error|Exception|java\.lang\.)`)
 )
 
 // openMoonlight opens Moonlight straight into a host's app, through its launcher-shortcut
@@ -546,67 +419,55 @@ func (t *adbTV) openMoonlight(ctx context.Context, hostUUID, appID string) error
 	if !hostUUIDRe.MatchString(hostUUID) || !appIDRe.MatchString(appID) {
 		return errAdb("Moonlight needs the host's ID and the app's number")
 	}
-	out, errs, err := t.shell(ctx, "am", "start", "-n", moonlightPkg+"/.ShortcutTrampoline", "--es", "UUID", hostUUID,
-		"--es", "AppId", appID, "--es", "AppName", "Desktop")
+	out, errs, err := t.Shell(ctx, androidshell.Line("am", "start", "-n", moonlightPkg+"/.ShortcutTrampoline", "--es", "UUID", hostUUID,
+		"--es", "AppId", appID, "--es", "AppName", "Desktop"))
 	if err != nil {
 		return err
 	}
-	// am start says it refused on stderr, and still exits 0 on some versions
-	if said := out + "\n" + errs; amErrorRe.MatchString(said) {
-		return errAdb("Moonlight didn't open: " + lastLine(said))
+	if androidshell.Refused(out, errs) {
+		return errAdb("Moonlight didn't open: " + androidshell.LastLine(out+"\n"+errs))
 	}
 	return nil
 }
 
-// ---------- the screen and text ----------
+// ---------- what the shell does, for Android TV ----------
 
-var pngMagic = []byte("\x89PNG\r\n\x1a\n")
-
-// screencap is the TV's screen as a PNG file. Protected video (Netflix, live TV, HDMI)
-// comes out black.
-func (t *adbTV) screencap(ctx context.Context) ([]byte, error) {
-	o, err := t.run(ctx, max(t.timeout, 15*time.Second), "exec-out", "screencap -p")
-	if err != nil {
-		return nil, err
+// launch opens an installed app at its TV launcher entry.
+func (t *adbTV) launch(ctx context.Context, pkg string) error {
+	opened, err := androidshell.Open(ctx, t, pkg, androidshell.Leanback)
+	if err == nil && !opened {
+		err = errAdb(fmt.Sprintf("the TV couldn't open %s: it has no TV launcher entry (see: %s)", pkg, rimokonOn(t.name, "tv apps")))
 	}
-	if !bytes.HasPrefix(o.stdout, pngMagic) {
-		msg := "the TV didn't send a picture"
-		if len(o.stdout) > 0 {
-			msg += ": " + clean(textfmt.DecodeReplace(o.stdout[:min(200, len(o.stdout))]))
-		}
-		return nil, errAdb(msg)
-	}
-	return o.stdout, nil
+	return err
 }
 
-// typeable says whether adb can type text: `input text` takes ASCII only.
-func typeable(text string) bool {
-	for _, r := range text {
-		if r < ' ' || r > '~' {
-			return false
-		}
-	}
-	return text != ""
-}
+var noMediaCommandRe = lazy.Pattern(`(?i)error|unknown|can't find|no shell command`)
 
-const asciiOnly = "typing over adb takes plain ASCII letters, digits and punctuation only"
-
-// inputText types into the field with focus, as key presses (`input text`), which reads %s
-// as a space: so that's how spaces go, and a "%s" the user typed is split between two
-// calls ("%", then "s..."), so it can't turn into one.
-func (t *adbTV) inputText(ctx context.Context, text string) error {
-	if !typeable(text) {
-		return errAdb(asciiOnly)
-	}
-	for text != "" {
-		part := text
-		if i := strings.Index(text, "%s"); i >= 0 {
-			part = text[:i+1]
+// mediaKeys sends a media key (fast-forward, rewind, play or pause) to the app that plays (its media session), not
+// the screen's focus, this many times.
+func (t *adbTV) mediaKeys(ctx context.Context, key string, times int) error {
+	for range times {
+		out, errs, err := t.Shell(ctx, androidshell.Line("cmd", "media_session", "dispatch", key))
+		if err != nil {
+			return err
 		}
-		text = text[len(part):]
-		if err := t.privateShell(ctx, "input", "text", strings.ReplaceAll(part, " ", "%s")); err != nil {
+		// Android 9 has no media_session command: "No shell command implementation.", status 0
+		if noMediaCommandRe.MatchString(out + "\n" + errs) {
+			_, _, err = t.Shell(ctx, androidshell.Line("input", "keyevent",
+				"KEYCODE_MEDIA_"+strings.ToUpper(strings.ReplaceAll(key, "-", "_"))))
+		}
+		if err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+var seekSettle = androidshell.SeekSettle
+
+// player is what plays on the TV, each question having this long.
+func (t *adbTV) player(timeout time.Duration) androidshell.Player {
+	tv := *t
+	tv.timeout = timeout
+	return androidshell.Player{TV: &tv, Known: knownLabels(), Step: t.mediaKeys, Settle: seekSettle}
 }

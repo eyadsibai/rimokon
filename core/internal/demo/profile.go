@@ -108,7 +108,7 @@ func (p *profile) environment(parent []string) []string {
 	} {
 		values[key] = filepath.Join(p.root, dir)
 	}
-	values["BEAM_NO_DISCOVERY"] = "1"
+	values["RIMOKON_NO_DISCOVERY"] = "1"
 	env := make([]string, 0, len(values))
 	for key, value := range values {
 		env = append(env, key+"="+value)

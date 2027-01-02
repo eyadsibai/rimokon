@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const badVolume = "beam: the volume is a number from 0 to 100, up or down\n"
+const badVolume = "rimokon: the volume is a number from 0 to 100, up or down\n"
 
 func (h *home) wantTypeCount(namespace, kind string, want int) {
 	h.t.Helper()
@@ -27,14 +27,14 @@ func (h *home) wantTypeCount(namespace, kind string, want int) {
 func TestSound_Volume(t *testing.T) {
 	h := newCast(t)
 	for _, args := range [][]string{{"vol"}, {"volume"}, {"tv", "vol"}} {
-		h.Beam(args...).Want(0, "30\n", "")
+		h.Rimokon(args...).Want(0, "30\n", "")
 	}
 	h.wantTypeCount("receiver", "SET_VOLUME", 0)
 	for _, c := range []struct {
 		level string
 		want  int
 	}{{"45", 45}, {"0", 0}, {"100", 100}} {
-		h.Beam("vol", c.level).Want(0, "", "")
+		h.Rimokon("vol", c.level).Want(0, "", "")
 		h.wantVolume(c.want, false)
 	}
 	h.reset()
@@ -43,12 +43,12 @@ func TestSound_Volume(t *testing.T) {
 		out  string
 		want int
 	}{{[]string{"tv", "volume"}, "30\n", 30}, {[]string{"tv", "volume", "45"}, "", 45}, {[]string{"tv", "vol", "up"}, "", 50}} {
-		h.Beam(c.args...).Want(0, c.out, "")
+		h.Rimokon(c.args...).Want(0, c.out, "")
 		h.wantVolume(c.want, false)
 	}
 	h.reset()
 	h.sim.Set(map[string]any{"muted": true})
-	h.Beam("vol").Want(0, "30\n", "")
+	h.Rimokon("vol").Want(0, "30\n", "")
 }
 
 func TestSound_StepsOfFiveAndClamping(t *testing.T) {
@@ -59,7 +59,7 @@ func TestSound_StepsOfFiveAndClamping(t *testing.T) {
 	}{{"up", 30, 35}, {"down", 30, 25}, {"up", 98, 100}, {"down", 3, 0}} {
 		h.reset()
 		h.sim.Set(map[string]any{"volume": c.before})
-		h.Beam("vol", c.arg).Want(0, "", "")
+		h.Rimokon("vol", c.arg).Want(0, "", "")
 		h.wantVolume(c.want, false)
 		h.wantTypeCount("receiver", "SET_VOLUME", 1)
 	}
@@ -69,12 +69,12 @@ func TestSound_BadLevelAndUsage(t *testing.T) {
 	h := newCast(t)
 	// A decimal like 5.5 is also an abbreviated non-loopback IPv4 address.
 	for _, arg := range []string{"loud", "-5", ".5", "127.5", "130", "++"} {
-		h.Beam("vol", arg).Want(2, "", badVolume)
+		h.Rimokon("vol", arg).Want(2, "", badVolume)
 	}
 	h.wantTypeCount("receiver", "SET_VOLUME", 0)
 	h.reset()
 	for _, args := range [][]string{{"vol", "5", "6"}, {"volume", "up", "5"}, {"tv", "vol", "5", "6"}} {
-		h.Beam(args...).Want(2, "", badVolume)
+		h.Rimokon(args...).Want(2, "", badVolume)
 	}
 	h.wantNoMessages()
 }
@@ -82,9 +82,9 @@ func TestSound_BadLevelAndUsage(t *testing.T) {
 func TestSound_Unreachable(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"refuse": true})
-	h.Beam("vol", "loud").Want(2, "", badVolume) // (a mistake in the command, whether the device answers or not)
+	h.Rimokon("vol", "loud").Want(2, "", badVolume) // (a mistake in the command, whether the device answers or not)
 	for _, args := range [][]string{{"vol"}, {"vol", "20"}, {"mute"}, {"unmute"}} {
-		h.Beam(args...).Want(1, "", unreachable(h.sim.Host()))
+		h.Rimokon(args...).Want(1, "", unreachable)
 	}
 }
 
@@ -92,9 +92,9 @@ func TestSound_MuteAndUnmute(t *testing.T) {
 	h := newCast(t)
 	for _, prefix := range [][]string{nil, {"tv"}} {
 		h.reset()
-		h.Beam(slices.Concat(prefix, []string{"mute"})...).Want(0, "", "")
+		h.Rimokon(slices.Concat(prefix, []string{"mute"})...).Want(0, "", "")
 		h.wantVolume(30, true)
-		h.Beam(slices.Concat(prefix, []string{"unmute"})...).Want(0, "", "")
+		h.Rimokon(slices.Concat(prefix, []string{"unmute"})...).Want(0, "", "")
 		h.wantVolume(30, false)
 		h.wantTypeCount("receiver", "SET_VOLUME", 2)
 	}
@@ -112,7 +112,7 @@ func TestSound_Refused(t *testing.T) {
 		{[]string{"mute"}, "mute"},
 		{[]string{"unmute"}, "unmute"},
 	} {
-		h.Beam(c.args...).Want(1, "", fmt.Sprintf("beam: the Cast device didn't %s (the device refused it)\n", c.verb))
+		h.Rimokon(c.args...).Want(1, "", fmt.Sprintf("rimokon: the Cast device didn't %s (the device refused it)\n", c.verb))
 		h.wantVolume(30, false)
 	}
 	h.wantTypeCount("receiver", "SET_VOLUME", 4)

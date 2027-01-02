@@ -10,13 +10,12 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
-	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // What network debugging adds to the remote: the installed apps, opening any of them,
@@ -24,13 +23,13 @@ import (
 // straight into a stream.
 
 // adb says whether network debugging is set up for the TV this command is about: adb=1 (or
-// any value but 0, no, false or off) on the line of the TV set up, which ANDROIDTV_HOST
+// any value but 0, no, false or off) on the line of the TV set up, which RIMOKON_ANDROIDTV_HOST
 // doesn't point away from.
 func (d *Driver) adb() bool { return d.host != "" && config.FlagOn(d.fields["adb"]) && !d.elsewhere() }
 
 func (d *Driver) needsAdb(what string) error {
 	return device.Errorf(device.ErrCantDo, what+" needs network debugging (ADB) on the TV. Set it up once with: "+
-		d.beam("tv adb setup"))
+		d.rimokon("tv adb setup"))
 }
 
 // adbPort is the port adb connects to: adbport= on the TV's line, else 5555.
@@ -87,7 +86,7 @@ func (d *Driver) adbHere(ctx context.Context, what string, timeout time.Duration
 			t.disconnect(ctx) // adb's list shouldn't keep the old one
 			t = &adbTV{t.host, found, timeout, d.info.Name}
 			if err = t.connect(ctx); err == nil {
-				// found again next time; only while it's still set up (beam tv adb off may
+				// found again next time; only while it's still set up (rimokon tv adb off may
 				// have run meanwhile). A read-only config that says another can't be helped
 				config.SetOpenedTVFields(d.opened(t.host), "adb", config.Field{Key: "adbport", Value: portField(found)})
 			}
@@ -110,7 +109,7 @@ func portField(port int) string {
 
 // ---------- apps ----------
 
-// knownLabels is the apps Beam knows: their name by package.
+// knownLabels is the apps Rimokon knows: their name by package.
 func knownLabels() map[string]string {
 	out := map[string]string{}
 	for _, a := range apps.Known("androidtv") {
@@ -121,60 +120,16 @@ func knownLabels() map[string]string {
 
 // installedApps is the apps the TV's launcher shows.
 func (t *adbTV) installedApps(ctx context.Context) ([]device.App, error) {
-	pkgs, err := t.launchable(ctx)
-	if err != nil {
-		return nil, err
-	}
-	known := knownLabels()
-	out := []device.App{}
-	for _, p := range pkgs {
-		out = append(out, device.App{ID: p, Name: labelFor(p, known)})
-	}
-	return out, nil
+	return androidshell.Apps(ctx, t, knownLabels(), androidshell.Leanback)
 }
 
-var squashRe = lazy.Pattern(`[^a-z0-9+]`)
-
-func squash(s string) string { return squashRe.ReplaceAllString(textfmt.Lower(s), "") }
-
-// findInstalled is the package among the installed apps that name means: the same package,
-// else the only app with that name, else the only one whose name or package contains it.
-// Names made from packages can repeat (com.a.player and org.b.player are both "Player"), so
-// a name counts only when it's one app's.
+// findInstalled is the package among the installed apps that name means.
 func (d *Driver) findInstalled(name string, installed []device.App) (string, error) {
-	want := squash(name)
-	var same, has []string
-	for _, a := range installed {
-		if a.ID == name {
-			return name, nil
-		}
-		if want == "" {
-			continue
-		}
-		label := squash(a.Name)
-		if label == want {
-			same = append(same, a.ID)
-		}
-		if strings.Contains(label, want) || strings.Contains(squash(a.ID), want) {
-			has = append(has, a.ID)
-		}
-	}
-	hits := same
-	if hits == nil {
-		hits = has
-	}
-	switch len(hits) {
-	case 0:
-		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("no app called %s is installed on the TV (see: %s)", textfmt.Repr(name), d.beam("tv apps")))
-	case 1:
-		return hits[0], nil
-	}
-	return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("%s could be %s; give the package name", textfmt.Repr(name),
-		strings.Join(hits[:min(6, len(hits))], ", ")))
+	return androidshell.Find(name, installed, d.rimokon("tv apps"))
 }
 
 // ListApps is the apps installed (device.AppLister); without network debugging, the ones
-// Beam knows by name, saying so.
+// Rimokon knows by name, saying so.
 func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, string, error) {
 	const what = "listing the installed apps"
 	if !d.adb() {
@@ -185,8 +140,8 @@ func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, st
 		for _, a := range apps.Known("androidtv") {
 			out = append(out, device.App{ID: a.AndroidTV, Name: a.Label})
 		}
-		return out, "(the apps Rimokon knows by name; with network debugging it lists what's installed: " +
-			d.beam("tv adb setup") + ")", nil
+		return out, "these are the apps that Rimokon knows by name; with network debugging it lists what's installed: " +
+			d.rimokon("tv adb setup"), nil
 	}
 	t, err := d.adbDevice(ctx, what, adbTimeout)
 	if err != nil {
@@ -196,7 +151,7 @@ func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, st
 	return out, "", err
 }
 
-// OpenApp opens the app the words name (device.AppOpener): one Beam knows, a package or a
+// OpenApp opens the app the words name (device.AppOpener): one Rimokon knows, a package or a
 // link, through the remote (findApp); with network debugging, a package the remote can't
 // open is tried over adb too (the remote opens apps through the Play Store, which doesn't
 // know a system or sideloaded one), and any other name is looked for among the installed
@@ -235,7 +190,7 @@ func (d *Driver) OpenAppPrepared(ctx context.Context, words []string, prepare fu
 
 // OpenAppID opens a package, and nothing else (device.AppIDOpener).
 func (d *Driver) OpenAppID(ctx context.Context, id string, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
-	if !packageRe.MatchString(id) {
+	if !androidshell.Package.MatchString(id) {
 		return device.Errorf(device.ErrCantDo, "that isn't an app's package name")
 	}
 	return d.openFound(ctx, device.App{ID: id}, prepare)
@@ -243,7 +198,7 @@ func (d *Driver) OpenAppID(ctx context.Context, id string, prepare func(context.
 
 func (d *Driver) openFound(ctx context.Context, a device.App, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
 	var fallback func() error
-	if packageRe.MatchString(a.ID) { // (without network debugging it fails, and the remote's failure is said)
+	if androidshell.Package.MatchString(a.ID) { // (without network debugging it fails, and the remote's failure is said)
 		fallback = func() error {
 			t, err := d.adbDevice(ctx, "opening an app", adbTimeout)
 			if err != nil {
@@ -283,7 +238,7 @@ func (d *Driver) CloseApp(ctx context.Context, words []string) (string, error) {
 			return "", err
 		}
 	}
-	return pkg, t.forceStop(ctx, pkg)
+	return pkg, androidshell.Stop(ctx, t, pkg)
 }
 
 // ---------- the screen, and what plays ----------
@@ -294,26 +249,28 @@ func (d *Driver) Shot(ctx context.Context) (*image.Shot, error) {
 	if err != nil {
 		return nil, err
 	}
-	png, err := t.screencap(ctx)
+	png, err := androidshell.Screencap(ctx, t)
 	if err != nil {
 		return nil, err
 	}
 	return &image.Shot{Data: png}, nil
 }
 
-// CheckPeek reaches the TV over adb, before beam peek opens its window (device.PeekChecker).
+// CheckPeek reaches the TV over adb, before rimokon peek opens its window (device.PeekChecker).
 func (d *Driver) CheckPeek(ctx context.Context) error {
 	_, err := d.adbDevice(ctx, "peek", adbTimeout)
 	return err
 }
 
-// Playing is what plays on the TV (device.Seeker).
+// Playing is what plays on the TV (device.Seeker). It leaves out what the app takes, as only the remote's connection
+// says which app is in front.
 func (d *Driver) Playing(ctx context.Context) (*device.Playing, error) {
 	t, err := d.adbDevice(ctx, "what's playing", adbTimeout)
 	if err != nil {
 		return nil, err
 	}
-	return t.nowPlaying(ctx, t.timeout)
+	p, err := t.player(t.timeout).Playing(ctx)
+	return p.InFront(""), err
 }
 
 // Seek seeks in what plays (device.Seeker), in the app's fast-forward and rewind steps.
@@ -322,31 +279,10 @@ func (d *Driver) Seek(ctx context.Context, to time.Duration, relative bool) (tim
 	if err != nil {
 		return -1, err
 	}
-	target := int(to / time.Second)
-	if relative {
-		p, err := t.nowPlaying(ctx, t.timeout)
-		if err != nil {
-			return -1, err
-		}
-		if p == nil || p.Position <= device.NoPlace {
-			return -1, device.Errorf(device.ErrCantDo, notPlaying)
-		}
-		target = max(0, int(p.Position/time.Second)+target)
-	}
-	at, err := t.seek(ctx, target)
-	if err != nil {
-		return -1, err
-	}
-	landed := time.Duration(at) * time.Second
-	if off := at - target; max(off, -off) > seekTolerance {
-		// Stepping is bounded, so a long way can fall short
-		return landed, device.Errorf(device.ErrCantDo, fmt.Sprintf("got to %s, not %s: the app jumps too little for that "+
-			"distance; seek again, or seek in the app", device.Clock(landed), device.Clock(time.Duration(target)*time.Second)))
-	}
-	return landed, nil
+	return t.player(t.timeout).Seek(ctx, to, relative)
 }
 
-// status's adb calls have less time: the bar and beam screen wait on status, and it never
+// status's adb calls have less time: the bar and rimokon screen wait on status, and it never
 // fails over them. The bar asks every 5 s while its remote is open, and an adb that hangs (the
 // TV asleep, network debugging switched off) is commoner than a TV this slow to say what plays.
 // So statusPlayingWait is for all of them together: a changed wireless port that isn't found in
@@ -365,7 +301,7 @@ func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
 	t, err := d.adbDevice(actx, "", route.Wait(d.host, statusAdbWait))
 	if err == nil {
 		var p *device.Playing
-		if p, err = t.nowPlaying(actx, whole); err == nil {
+		if p, err = t.player(whole).Playing(actx); err == nil {
 			return p
 		}
 	}
@@ -375,7 +311,7 @@ func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
 	return nil
 }
 
-// adbWhy is why adb couldn't, in words of Beam's own (adb's may name the TV's address, or
+// adbWhy is why adb couldn't, in words of Rimokon's own (adb's may name the TV's address, or
 // what's on it).
 func adbWhy(err error) string {
 	switch {
@@ -401,8 +337,8 @@ var enterGap = 200 * time.Millisecond
 // used as well when the TV hasn't reported a field, which the keyboard then can't reach:
 // but then an adb that can't be reached leaves the keyboard to try.
 func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) error {
-	if asKeys && !typeable(text) {
-		return device.Errorf(device.ErrCantDo, asciiOnly)
+	if asKeys && !androidshell.Typeable(text) {
+		return device.Errorf(device.ErrCantDo, androidshell.ASCIIOnly)
 	}
 	s, err := d.open(ctx)
 	if err != nil {
@@ -420,7 +356,7 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 		if !ready && field.FieldAnnounced {
 			return device.Wrap(device.ErrCantDo, "", remotev2.ErrEditorChanged)
 		}
-		viaAdb = !ready && d.adb() && typeable(text)
+		viaAdb = !ready && d.adb() && androidshell.Typeable(text)
 	}
 	var t *adbTV
 	if viaAdb {
@@ -429,7 +365,7 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 		}
 	}
 	if t != nil {
-		err = t.inputText(ctx, text)
+		err = androidshell.Type(ctx, t, text)
 	} else if !asKeys {
 		err = s.textToEditor(text, field)
 	} else {
@@ -444,8 +380,8 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 
 // ---------- commands of its own ----------
 
-// OwnCommand runs what beam has no word of its own for (device.OwnCommander): adb, which
-// sets network debugging up, and moonlight, which beam screen uses.
+// OwnCommand runs what rimokon has no word of its own for (device.OwnCommander): adb, which
+// sets network debugging up, and moonlight, which rimokon screen uses.
 func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	switch verb {
 	case "adb":
@@ -456,7 +392,7 @@ func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out
 	return device.Unsupported(verb)
 }
 
-// moonlight is beam tv moonlight [<host-uuid> <app-id>] (OpenMoonlight).
+// moonlight is rimokon tv moonlight [<host-uuid> <app-id>] (OpenMoonlight).
 func (d *Driver) moonlight(ctx context.Context, args []string, out io.Writer) error {
 	if len(args) != 0 && len(args) != 2 {
 		return device.Errorf(device.ErrCantDo, "usage: rimokon tv moonlight [<host-uuid> <app-id>]")
@@ -486,7 +422,7 @@ func (d *Driver) OpenMoonlight(ctx context.Context, host ...string) (into bool, 
 			noAdb = err
 		}
 	} else {
-		there, err := t.installed(ctx, moonlightPkg)
+		there, err := androidshell.Installed(ctx, t, moonlightPkg)
 		if err != nil {
 			return false, nil, err
 		}
@@ -496,7 +432,7 @@ func (d *Driver) OpenMoonlight(ctx context.Context, host ...string) (into bool, 
 		}
 		if len(host) == 2 {
 			// Moonlight reads where to go only as it starts, so one left open is stopped first
-			if err := t.forceStop(ctx, moonlightPkg); err != nil {
+			if err := androidshell.Stop(ctx, t, moonlightPkg); err != nil {
 				return false, nil, err
 			}
 			return true, nil, t.openMoonlight(ctx, host[0], host[1])

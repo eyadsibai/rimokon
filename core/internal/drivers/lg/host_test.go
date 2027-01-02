@@ -69,7 +69,7 @@ func TestFindHostWithNothingSavedOrFound(t *testing.T) {
 	network(t, "", nil)
 	_, err := tvConf{}.findHost()
 	if !errors.Is(err, device.ErrUnreachable) ||
-		!strings.Contains(err.Error(), "can't find the TV (LGwebOSTV.local); set LGTV_HOST") {
+		!strings.Contains(err.Error(), "can't find the TV (LGwebOSTV.local); set RIMOKON_LG_HOST") {
 		t.Errorf("err = %v", err)
 	}
 }
@@ -132,14 +132,14 @@ func TestTheSavedHostThatAnswersIsTakenWithoutASearch(t *testing.T) {
 func TestLGTVHostIsTakenAsGivenAndNeverSaved(t *testing.T) {
 	ownConfig(t)
 	asked := network(t, "192.0.2.7", map[string]string{"192.0.2.9": "aa:bb:cc:dd:ee:ff", "192.0.2.2": "aa:bb:cc:dd:ee:ff"})
-	t.Setenv("LGTV_HOST", "192.0.2.9")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.9")
 	if got, err := (tvConf{host: "192.0.2.2"}).findHost(); err != nil || got != "192.0.2.9" {
 		t.Errorf("findHost = %q, %v", got, err)
 	}
 	if len(*asked) != 0 {
-		t.Errorf("looked for with LGTV_HOST set: %v", *asked)
+		t.Errorf("looked for with RIMOKON_LG_HOST set: %v", *asked)
 	}
-	saved := func() string { // the config, and the learned file beam saves addresses to
+	saved := func() string { // the config, and the learned file rimokon saves addresses to
 		var all []string
 		for _, dir := range []string{config.ConfigDir(), filepath.Dir(config.LearnedFile())} {
 			filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
@@ -154,9 +154,9 @@ func TestLGTVHostIsTakenAsGivenAndNeverSaved(t *testing.T) {
 	}
 	tvConf{}.remember("192.0.2.9", macOf("192.0.2.9"))
 	if s := saved(); strings.Contains(s, "192.0.2.9") {
-		t.Errorf("LGTV_HOST's address saved:\n%s", s)
+		t.Errorf("RIMOKON_LG_HOST's address saved:\n%s", s)
 	}
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	tvConf{}.remember("192.0.2.2", macOf("192.0.2.2"))
 	if s := saved(); !strings.Contains(s, "192.0.2.2") || !strings.Contains(s, "aa:bb:cc:dd:ee:ff") {
 		t.Errorf("the TV's address and MAC not saved:\n%s", s)
@@ -165,17 +165,17 @@ func TestLGTVHostIsTakenAsGivenAndNeverSaved(t *testing.T) {
 
 func TestAKeyPairedThroughLGTVHostIsMovedOnceTheTVIsSetUp(t *testing.T) {
 	ownConfig(t)
-	t.Setenv("LGTV_HOST", "10.0.0.9")
+	t.Setenv("RIMOKON_LG_HOST", "10.0.0.9")
 	c := tvConf{name: "living", host: "10.0.0.2"}
 	other, err := c.keyFile()
 	if err != nil || filepath.Base(other) != "override-10.0.0.9.lg-client-key" {
-		t.Fatalf("keyFile under LGTV_HOST = %q, %v", other, err)
+		t.Fatalf("keyFile under RIMOKON_LG_HOST = %q, %v", other, err)
 	}
-	// Paired through LGTV_HOST=10.0.0.9; the TV is then set up at that address
+	// Paired through RIMOKON_LG_HOST=10.0.0.9; the TV is then set up at that address
 	if err := config.WritePrivate(other, []byte("KEY")); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	c.host = "10.0.0.9"
 	setUp(t, c)
 	own, err := c.keyFile()
@@ -186,10 +186,10 @@ func TestAKeyPairedThroughLGTVHostIsMovedOnceTheTVIsSetUp(t *testing.T) {
 		t.Errorf("the key wasn't moved: %q, %v", b, err)
 	}
 	if _, err := os.Stat(other); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the LGTV_HOST key is still there: %v", err)
+		t.Errorf("the RIMOKON_LG_HOST key is still there: %v", err)
 	}
-	// LGTV_HOST at the configured TV's own address is that TV, with its own key
-	t.Setenv("LGTV_HOST", "10.0.0.9")
+	// RIMOKON_LG_HOST at the configured TV's own address is that TV, with its own key
+	t.Setenv("RIMOKON_LG_HOST", "10.0.0.9")
 	if same, _ := c.keyFile(); same != own {
 		t.Errorf("keyFile = %q, want %q", same, own)
 	}
@@ -225,7 +225,7 @@ func TestFindHostOfATVSavedWithOnlyItsMAC(t *testing.T) {
 				}
 				return
 			}
-			want := "an LG TV answers at 10.0.0.9, but its MAC address isn't den's; if it is den, set tv.den.host in " + config.ConfigFile()
+			want := "an LG TV answers at 10.0.0.9, but its MAC address isn't this TV's; if it's the same TV, set tv.den.host in " + config.ConfigFile()
 			if got != "" || !errors.Is(err, device.ErrUnreachable) || err.Error() != want {
 				t.Errorf("findHost = %q, %v; want %q", got, err, want)
 			}
@@ -233,7 +233,7 @@ func TestFindHostOfATVSavedWithOnlyItsMAC(t *testing.T) {
 	}
 }
 
-// LGTV_HOST with the saved address is still about the TV set up: another TV there isn't it. At
+// RIMOKON_LG_HOST with the saved address is still about the TV set up: another TV there isn't it. At
 // another address it's a TV of its own, which isn't checked (#187).
 func TestFindHostChecksTheSavedAddressGivenAsLGTVHost(t *testing.T) {
 	const mac, other = "aa:bb:cc:dd:ee:ff", "11:22:33:44:55:66"
@@ -248,7 +248,7 @@ func TestFindHostChecksTheSavedAddressGivenAsLGTVHost(t *testing.T) {
 		"another address":                 {"10.0.0.7", other, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("LGTV_HOST", tc.given)
+			t.Setenv("RIMOKON_LG_HOST", tc.given)
 			asked := network(t, "10.0.0.9", map[string]string{tc.given: tc.seen, "10.0.0.9": mac})
 			table, knocked := macOf, false
 			knock = func(string) bool { knocked = true; return true }

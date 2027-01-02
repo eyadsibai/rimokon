@@ -1,13 +1,10 @@
-// Package chromecast is the driver for a Google Cast device (kind chromecast: a
-// Chromecast, a Google TV or Android TV with Chromecast built-in, a Nest display), over
-// shared/castv2. It's a port of chromecast.py (pychromecast), which is gone, and of the
-// bash beam's function for it: status, on, vol, mute, play, pause, stop, youtube and host,
-// said as they said them; everything else a Cast device can't do (device.Unsupported),
-// which beam words as that function did (the chromecast voice in cli).
+// Package chromecast is the driver for a Google Cast device (kind chromecast: a Chromecast, a
+// Google TV or Android TV with Chromecast built-in, a Nest display), over shared/castv2. What a
+// Cast device can't do is device.Unsupported.
 //
-// Where chromecast.py did something on the device that wasn't asked for, this doesn't
-// (#180): status and play, pause or stop with no media app on the device don't launch the
-// Default Media Receiver. Play and pause say when nothing is playing.
+// It does nothing on the device that wasn't asked for (#180): status and play, pause or stop with
+// no media app on the device don't launch the Default Media Receiver. Play and pause say when
+// nothing is playing.
 package chromecast
 
 import (
@@ -30,7 +27,8 @@ import (
 
 func init() {
 	device.Register("chromecast", device.Kind{New: New, Ports: []int{castv2.CastPort}, Cast: device.ByGoogleCast,
-		Name: "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true,
+		Receiver: &device.CastReceiver{Connect: connectCast, InStandby: InStandby},
+		Name:     "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true, YouTubeStarts: true,
 		TellsPlay: "in whatever is cast to it"})
 }
 
@@ -38,11 +36,11 @@ func init() {
 type Driver struct {
 	name, host string
 	known      *follow.Known // nil for an address given in place of the one saved
-	given      bool          // CAST_HOST gives the address saved, or it's pinned: it's never left for another
+	given      bool          // RIMOKON_CAST_HOST gives the address saved, or it's pinned: it's never left for another
 }
 
-// New is the driver for a Cast device set up as BEAM_TV_<name>="chromecast <host>".
-// CAST_HOST, when set, is its address instead (as the bash beam took it).
+// New is the driver for a Cast device set up as RIMOKON_TV_<name>="chromecast <host>".
+// RIMOKON_CAST_HOST, when set, is its address instead.
 func New(c device.Config) device.Driver {
 	other := config.OtherAddress("chromecast")
 	d := &Driver{name: c.Name, host: cmp.Or(other, c.Host), given: other != "" || c.Pinned}
@@ -98,7 +96,7 @@ func (d *Driver) where(ctx context.Context, look bool) (string, error) {
 	return d.known.Where(ctx, look && !d.given)
 }
 
-// Info says which device it drives; Host is the address it reaches (CAST_HOST's, if set).
+// Info says which device it drives; Host is the address it reaches (RIMOKON_CAST_HOST's, if set).
 func (d *Driver) Info() device.Info {
 	return device.Info{Kind: "chromecast", Name: d.name, Host: d.host}
 }
@@ -133,8 +131,8 @@ func (d *Driver) dial(ctx context.Context, look bool) (c *castv2.Conn, host stri
 		return nil, "", err
 	}
 	if c, err = castv2.Dial(ctx, host); err != nil {
-		// chromecast.py's words, whatever went wrong (refused, silent, dropped)
-		return nil, "", device.Wrap(device.ErrUnreachable, route.Lost(host, "can't reach the Cast device at "+host), err)
+		// The same words, whatever went wrong (refused, silent, dropped)
+		return nil, "", device.Wrap(device.ErrUnreachable, route.Lost(host, "can't reach the Cast device"), err)
 	}
 	return c, host, nil
 }
@@ -153,11 +151,11 @@ type session struct {
 
 func (s *session) Close() error { return s.c.Close() }
 
-// level is the device's volume as chromecast.py rounded it: round(level * 100).
+// level is the device's volume from 0 to 100.
 func level(st castv2.ReceiverStatus) int { return int(math.RoundToEven(st.Level * 100)) }
 
-// Status is chromecast.py status: the device's own name (eureka_info's, else its
-// address), power Active (it answered), the app on it, its volume.
+// Status is the device's own name (eureka_info's, else its address), power Active (it answered),
+// the app on it, its volume.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
 	name := s.host
 	if info, ok := castv2.DeviceInfo(ctx, s.host); ok && info.NameKnown {
@@ -260,8 +258,8 @@ func setMuted(ctx context.Context, c *castv2.Conn, on bool) error {
 	return nil
 }
 
-// failed is a request the device didn't do, as chromecast.py said it: "the Cast device
-// didn't <what> (<pychromecast's words>)", request being what pychromecast called it.
+// failed is a request the device didn't do: "the Cast device didn't <what> (<why>)", request
+// being the name that it goes by there.
 func failed(what, request string, err error) error {
 	return device.Wrap(kindOf(err), fmt.Sprintf("the Cast device didn't %s (%s)", what, why(request, err)), err)
 }
@@ -283,7 +281,7 @@ func mediaFailed(c *castv2.Conn, transport, action, request string, err error) e
 	return failed(action, request, err)
 }
 
-// why is pychromecast's message for a request that failed.
+// why says how a request failed.
 func why(request string, err error) string {
 	var te castv2.TimeoutError
 	var re castv2.RefusedError
@@ -293,14 +291,14 @@ func why(request string, err error) string {
 	case errors.Is(err, castv2.ErrNoSession):
 		return fmt.Sprintf("Failed to execute %s.", request)
 	case errors.As(err, &re):
-		return re.Error() // Beam's words: the device's reason is its own text (DRIVERS.md)
+		return re.Error() // Rimokon's words: the device's reason is its own text (DRIVERS.md)
 	case errors.Is(err, castv2.ErrClosed):
 		return "the connection to it was lost"
 	}
 	return err.Error()
 }
 
-// seconds is a duration as Python printed a timeout given in seconds: 15, or 0.5.
+// seconds is a duration in seconds, a whole number without its fraction: 15, or 0.5.
 func seconds(d time.Duration) string {
 	if d%time.Second == 0 {
 		return fmt.Sprint(int(d / time.Second))
@@ -316,8 +314,7 @@ func kindOf(err error) error {
 	return device.ErrRefused
 }
 
-// mediaWait is how long play, pause and stop wait for the app's media status
-// (chromecast.py's block_until_active(3)).
+// mediaWait is how long play, pause and stop wait for the app's media status.
 var mediaWait = 3 * time.Second
 
 // Media is play, pause or stop on whatever the app on the device plays (its media
@@ -331,7 +328,7 @@ func (s *session) Media(ctx context.Context, action string) error {
 	}
 	st := s.c.Receiver()
 	if st.TransportID != "" && st.HasNamespace(castv2.NSMedia) {
-		wait, cancel := context.WithTimeout(ctx, mediaWait)
+		wait, cancel := route.WithTimeout(ctx, s.c.Host(), mediaWait)
 		s.c.MediaStatus(wait, st.TransportID) // a session it has comes with the answer
 		cancel()
 	}
@@ -348,10 +345,9 @@ func (s *session) Media(ctx context.Context, action string) error {
 	return nil
 }
 
-// PlayYouTube plays a YouTube video (a link, or its id) in the device's YouTube app: it
-// starts the app if it isn't on, asks it for its lounge screen id (MDX), and has YouTube's
-// lounge tell that screen what to play, once, as pychromecast (casttube) did. It prints nothing,
-// as chromecast.py didn't.
+// PlayYouTube plays a YouTube video (a link, or its id) in the device's YouTube app: it starts
+// the app if it isn't on, asks it for its lounge screen id (MDX), and has YouTube's lounge tell
+// that screen what to play, once. It prints nothing.
 func (d *Driver) PlayYouTube(ctx context.Context, link string, say func(string)) error {
 	vid, err := youtube.ParseID(link)
 	if err != nil {
@@ -381,9 +377,28 @@ func playYouTube(ctx context.Context, c *castv2.Conn, vid string, start int) err
 		}
 		return didnt(why("get screen id", err), err)
 	}
-	// Told once, as pychromecast did: it doesn't wait for the app to say it plays
+	// Told once: it doesn't wait for the app to say that it plays
 	if err := youtube.PlayOnce(ctx, screen, vid, start); err != nil {
 		return didnt(err.Error(), err)
 	}
 	return nil
+}
+
+// connectCast opens the same long lived session for a queue or a screen test.
+func connectCast(ctx context.Context, host string) (device.CastSession, string, error) {
+	s, err := Connect(ctx, host)
+	if err != nil {
+		return nil, "", err
+	}
+	return s, s.Model, nil
+}
+
+// LoadScreenVideo keeps the session tied to the video even if the caller
+// cancelled while the TV was answering the load.
+func (s *Session) LoadScreenVideo(ctx context.Context, url, title string) (device.OwnedVideo, error) {
+	v, err := s.LoadOwnedVideo(ctx, url, title)
+	if v == nil { // an OwnedVideo with that nil in it wouldn't be nil
+		return nil, err
+	}
+	return v, err
 }

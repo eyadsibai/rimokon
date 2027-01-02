@@ -13,10 +13,11 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // MovePlayback is deliberately a single request to an existing player. Neither
@@ -37,7 +38,7 @@ func MovePlayback(ctx context.Context, from, to string) (string, error) {
 	c.SetDeadline(time.Now().Add(2 * time.Minute))
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()
-	r, err := ask(c, request("handoff", nil, py.NewObject().Set("from", from).Set("to", to)))
+	r, err := ask(c, request("handoff", nil, jsonv.NewObject().Set("from", from).Set("to", to)))
 	if err != nil || r.Get("ok") != true {
 		if r != nil && text(r.Get("error")) != "" {
 			return "", errors.New(text(r.Get("error")))
@@ -63,12 +64,12 @@ func On(name string) (casting, inApp bool) {
 	if err != nil {
 		return false, false
 	}
-	st := py.AsObject(r.Get("state"))
+	st := jsonv.AsObject(r.Get("state"))
 	if !slices.Contains([]string{"preparing", "starting", "playing", "paused"}, text(st.Get("state"))) {
 		return false, false
 	}
 	if group, ok := st.Get("group").([]any); ok {
-		return slices.ContainsFunc(group, func(tv any) bool { return text(py.AsObject(tv).Get("name")) == name }), false
+		return slices.ContainsFunc(group, func(tv any) bool { return text(jsonv.AsObject(tv).Get("name")) == name }), false
 	}
 	if c, err = connect(dir, time.Second); err != nil || c == nil {
 		return false, false
@@ -78,6 +79,53 @@ func On(name string) (casting, inApp bool) {
 		return false, false
 	}
 	return true, st.Get("mode") == "app"
+}
+
+// Doing is what a cast from this computer is at.
+type Doing struct {
+	State   string   // preparing, starting, playing, paused, stopped, error...
+	TVs     []string // whose it is
+	On      string   // what it plays on, in words: those TVs, speakers, or a Bluetooth device
+	Source  string   // the file, the link or the library's item
+	Message string   // why, when it's an error; it may name the video
+}
+
+// Busy says whether a TV has it now, or soon will.
+func (d Doing) Busy() bool {
+	return slices.Contains([]string{"preparing", "starting", "playing", "paused"}, d.State)
+}
+
+// Now asks the cast's service what it's doing: nothing at all without one, which isn't started for that.
+func Now() (d Doing) {
+	dir, err := runtime.Dir("cast")
+	if err != nil {
+		return d
+	}
+	c, err := connect(dir, time.Second)
+	if err != nil || c == nil {
+		return d
+	}
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	r, err := ask(c, request("status", nil, nil))
+	if err != nil {
+		return d
+	}
+	return doingIn(jsonv.AsObject(r.Get("state")))
+}
+
+func doingIn(st *jsonv.Object) Doing {
+	d := Doing{State: text(st.Get("state")), Source: text(st.Get("src")), Message: text(st.Get("message"))}
+	if group, ok := st.Get("group").([]any); ok {
+		for _, tv := range group {
+			d.TVs = append(d.TVs, text(jsonv.AsObject(tv).Get("name")))
+		}
+	} else if tv := text(st.Get("tv")); tv != "" {
+		d.TVs = []string{tv}
+	}
+	if d.On = textfmt.And(slices.Concat(d.TVs, stringsIn(listed(st.Get("speakers"))))); d.On == "" && st.Get(byBluetooth) != nil {
+		d.On = "a Bluetooth device" // without its name, as the log has the message
+	}
+	return d
 }
 
 // A move runs as one player action. The socket goroutines can still answer
@@ -92,14 +140,14 @@ func (s *Service) cancelMove() {
 	}
 }
 
-func (s *Service) handoff(c net.Conn, opts *py.Object) *py.Object {
+func (s *Service) handoff(c net.Conn, opts *jsonv.Object) *jsonv.Object {
 	c.SetDeadline(time.Now().Add(2 * time.Minute))
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	s.moves.Lock()
 	if s.abortMove != nil {
 		s.moves.Unlock()
-		return py.NewObject().Set("error", "another move is in progress")
+		return jsonv.NewObject().Set("error", "another move is in progress")
 	}
 	s.abortMove = cancel
 	s.moves.Unlock()
@@ -110,7 +158,7 @@ func (s *Service) handoff(c net.Conn, opts *py.Object) *py.Object {
 		c.Read(b[:])
 		cancel()
 	}()
-	reply := make(chan *py.Object, 1)
+	reply := make(chan *jsonv.Object, 1)
 	do := func() error {
 		p, ok := s.player.(*queuePlayer)
 		if !ok || s.film != nil || opts == nil || ctx.Err() != nil {
@@ -121,13 +169,13 @@ func (s *Service) handoff(c net.Conn, opts *py.Object) *py.Object {
 	select {
 	case s.actions <- action{what: "handoff", do: do, reply: reply}:
 	case <-ctx.Done():
-		return py.NewObject().Set("error", "move cancelled")
+		return jsonv.NewObject().Set("error", "move cancelled")
 	}
 	select {
 	case r := <-reply:
 		return r
 	case <-time.After(110 * time.Second):
-		return py.NewObject().Set("error", "move unconfirmed; check both TVs")
+		return jsonv.NewObject().Set("error", "move unconfirmed; check both TVs")
 	}
 }
 
@@ -211,8 +259,8 @@ func (p *queuePlayer) recordMove(to string, phase string, at int) error {
 	if p.queueFile == "" {
 		return errors.New("the player has no state directory for a move")
 	}
-	data := py.NewObject().Set("from", p.tv.name).Set("to", to).Set("phase", phase).Set("second", at)
-	if config.WritePrivate(p.moveFile(), []byte(py.Dumps(data, true))) != nil {
+	data := jsonv.NewObject().Set("from", p.tv.name).Set("to", to).Set("phase", phase).Set("second", at)
+	if config.WritePrivate(p.moveFile(), []byte(jsonv.Dumps(data, true))) != nil {
 		return errors.New("couldn't save the move before changing playback")
 	}
 	return nil
@@ -238,17 +286,22 @@ func (p *queuePlayer) sameVideo() bool {
 	return err == nil && was != nil && now.Mode().IsRegular() && os.SameFile(was, now) && was.Size() == now.Size() && was.ModTime().Equal(now.ModTime())
 }
 
+var errLiveMove = errors.New("a live stream can't be moved: stop it, and cast it to the other TV")
+
 func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 	it := p.current()
 	if p.unconfirmed != nil {
 		return errors.New("check both TVs and use rimokon cast stop before another move")
+	}
+	if b := p.blue.on; b != nil && !b.over() {
+		return errLiveMove
 	}
 	if p.group != nil || p.state != "playing" || !p.on.played || it == nil ||
 		p.attempt == nil || p.attempt.uri == "" || !slices.Contains([]string{"file", "library", "url", computerSound}, it.Kind) {
 		return errors.New("move needs one playing video or song cast by Rimokon")
 	}
 	if p.attempt.video.live() {
-		return errors.New("a live stream can't be moved: stop it, and cast it to the other TV")
+		return errLiveMove
 	}
 	if !p.sameVideo() {
 		return errors.New("the file or library changed since this video started")
@@ -362,7 +415,8 @@ func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 	p.releaseExcept(q.inputs())
 	p.leave(p.tv.screen)
 	p.tv, p.attempt, p.on, p.pos = q.tv, q.attempt, q.on, q.pos
-	p.asked, p.heard = queueAsked{}, heard{}
+	p.asked = queueAsked{pending: p.asked.pending, jumps: p.asked.jumps, onward: p.asked.onward} // a jump that waits is made on that one
+	p.heard = heard{}
 	p.set("playing", "")
 	p.pos.runsFrom = p.now()
 	p.on.played = true

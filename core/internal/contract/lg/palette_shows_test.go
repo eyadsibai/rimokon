@@ -74,7 +74,7 @@ func TestPaletteOpensASavedShow(t *testing.T) {
 	if film.State != "unknown" { // nobody has asked the TV for its apps
 		t.Errorf("state %q", film.State)
 	}
-	h.with("LGTV_HOST="+nowhere).Run("rimokon", "palette", "--run", film.ID).Want(0, "", "")
+	h.with("RIMOKON_LG_HOST="+nowhere).Run("rimokon", "palette", "--run", film.ID).Want(0, "", "")
 	h.Run("rimokon", "palette", "--run", news.ID).Want(0, "", "")
 	sent := h.state().Launches
 	if len(sent) != 2 || sent[0].ID != "netflix" || !strings.Contains(sent[0].ContentID, "%2F814111000001&") || sent[1].ID != "cdp-30" || len(sent[1].Params) != 0 {

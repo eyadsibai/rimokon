@@ -24,6 +24,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
@@ -376,8 +377,7 @@ func (q *request) guest() {
 			q.refusePage(why)
 			return
 		}
-		// Lax, not Strict: the link is opened from a chat or a mail, and a browser wouldn't send a
-		// Strict cookie on from there. It takes no part in what another site sends here: that's a POST
+		// Lax, not Strict: the link is opened from a chat or a mail (home)
 		c := http.Cookie{Name: guestCookie, Value: key, Path: "/guest", Expires: p.expires, HttpOnly: true, SameSite: http.SameSiteLaxMode}
 		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path, "Set-Cookie", c.String())
 		return
@@ -497,7 +497,8 @@ func (s *Server) during(request context.Context, p *guestPass) (context.Context,
 }
 
 // guestPress does what a guest pressed. As on every remote, a press that has waited too long isn't
-// sent, and one whose pass ended meanwhile isn't either. Nothing is waited for once it's too late.
+// sent, and one whose pass ended meanwhile isn't either. Nothing is waited for once it's too late, and
+// what the network has lost by then never comes.
 func (s *Server) guestPress(request context.Context, p *guestPass, action string, body object) answer {
 	ctx, cancel := s.during(request, p)
 	defer cancel()
@@ -505,7 +506,7 @@ func (s *Server) guestPress(request context.Context, p *guestPass, action string
 	defer presses.End()
 	press := presses.At(action, time.Now())
 	defer press.Done()
-	ctx, stop := keypress.Until(press.In(device.WithVolumeCeiling(ctx, p.most)))
+	ctx, stop := keypress.Until(press.In(netdial.Limited(device.WithVolumeCeiling(ctx, p.most), keypress.Wait)))
 	defer stop()
 	select {
 	case p.turn <- struct{}{}:
@@ -797,8 +798,8 @@ func (q *request) guestCreate(owner string, body object) {
 	case notWhole != nil || most < 0 || most > 100:
 		q.refuse(400, "the volume limit must be 0 to 100")
 		return
-	case q.s.Beam.TV != "" && q.s.Beam.TV != word(body, "tv"):
-		q.refuse(400, "this rimokon web is only for "+q.s.Beam.TV)
+	case q.s.Rimokon.TV != "" && q.s.Rimokon.TV != word(body, "tv"):
+		q.refuse(400, "this rimokon web is only for "+q.s.Rimokon.TV)
 		return
 	}
 	target, err := targetOf(word(body, "tv"))

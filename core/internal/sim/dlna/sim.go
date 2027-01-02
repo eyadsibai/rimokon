@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
 // Package dlna is a generic MediaRenderer for testing casting and broadcasts.
-// It serves the SSDP, description and SOAP interfaces of tests/sim/dlna_sim.py.
-// Test-only: nothing shipped uses it.
+// It serves SSDP discovery, the device description and SOAP commands.
 package dlna
 
 import (
@@ -17,8 +16,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -83,13 +83,14 @@ type Sim struct {
 	transitionFrom, transitionUntil int
 	ignoreStop                      bool
 	loading                         string                  // what it says while it plays (SaysLoading)
+	place                           string                  // what it says of where it is (SaysPlace)
 	names                           func(uri string) string // how it names what's on (Names)
 	refuses                         string                  // the type it refuses, though it says it plays it (Refuses)
+	fails                           string                  // the action that it fails to do (Fails)
 }
 
-// Start binds all of the renderer's ports before returning. SSDP is exclusive
-// on the renderer's address, as it was with the old Python fixture; HTTP takes
-// a free port. No multicast is joined, and the address must be loopback.
+// Start binds all ports before returning. The renderer needs exclusive use of its
+// SSDP port. HTTP uses a free port. The renderer listens on loopback only.
 func Start(opts Options) (*Sim, error) {
 	if opts.Name == "" && !opts.NameSet {
 		opts.Name = defaultName
@@ -158,8 +159,8 @@ func (s *Sim) State() State {
 	return State{Name: s.name, Power: s.power, Volume: s.volume, Muted: s.muted, PlayerState: s.player.State()}
 }
 
-// Set changes the renderer as /_sim/set would. Like the previous Renderer,
-// unknown control keys and invalid power changes are ignored.
+// Set applies the same changes as /_sim/set. It ignores unknown keys
+// and invalid power settings.
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
 	if err != nil {
@@ -169,16 +170,16 @@ func (s *Sim) Set(changes map[string]any) error {
 	return nil
 }
 
-func (s *Sim) set(changes *py.Object) {
+func (s *Sim) set(changes *jsonv.Object) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if power, ok := changes.Get("power").(string); ok && (power == "on" || power == "off") {
 		s.power = power
 	}
 	if changes.Has("refuse") {
-		s.player.Refuse(py.Truthy(changes.Get("refuse")))
+		s.player.Refuse(jsonv.Truthy(changes.Get("refuse")))
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.player.Clear()
 	}
 }
@@ -216,8 +217,16 @@ func (s *Sim) SaysLoading(state string) {
 	s.loading = state
 }
 
+// SaysPlace has it answer this when it's asked where the video is: NOT_IMPLEMENTED, which UPnP's AVTransport
+// has for a player that doesn't say it. "" ends it.
+func (s *Sim) SaysPlace(text string) { s.mu.Lock(); s.place = text; s.mu.Unlock() }
+
 // Refuses has it refuse every file and stream of this type, as one it can't play after all.
 func (s *Sim) Refuses(kind string) { s.mu.Lock(); s.refuses = kind; s.mu.Unlock() }
+
+// Fails has it answer this action with UPnP's "Action Failed" (501), as the standard lets a player do that can't right now.
+// "" ends it.
+func (s *Sim) Fails(action string) { s.mu.Lock(); s.fails = action; s.mu.Unlock() }
 
 // Names has it name what's on another way than it was told: uri is that, "" for nothing. Some TVs may
 // give an address back in another form, or none.
@@ -232,8 +241,7 @@ var (
 	relTime      = lazy.Pattern(`<RelTime>[^<]*</RelTime>`)
 )
 
-// Do applies an AVTransport action as on the TV's own remote. It works like
-// the previous renderer's in-process AVTransport.soap.
+// Do applies an AVTransport command as if it came from the TV's own remote.
 func (s *Sim) Do(action, body string) (int, string) {
 	if action == "Stop" {
 		s.mu.Lock()
@@ -244,8 +252,11 @@ func (s *Sim) Do(action, body string) (int, string) {
 		}
 	}
 	s.mu.Lock()
-	refuses := s.refuses
+	refuses, fails := s.refuses, s.fails
 	s.mu.Unlock()
+	if fails != "" && action == fails {
+		return 500, simkit.Fault(501, "Action Failed")
+	}
 	if refuses != "" && action == "SetAVTransportURI" && strings.Contains(simkit.Arg(body, "CurrentURIMetaData"), "http-get:*:"+refuses+":") {
 		s.player.Refuse(true) // this one alone
 		defer s.player.Refuse(false)
@@ -263,7 +274,7 @@ func (s *Sim) Do(action, body string) (int, string) {
 		}
 	}
 	s.mu.Lock()
-	loading := s.loading
+	loading, place := s.loading, s.place
 	names := s.names
 	s.mu.Unlock()
 	if names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
@@ -276,6 +287,9 @@ func (s *Sim) Do(action, body string) (int, string) {
 		case "GetPositionInfo":
 			response = relTime.ReplaceAllLiteralString(response, "<RelTime>0:00:00</RelTime>")
 		}
+	}
+	if place != "" && status == 200 && action == "GetPositionInfo" {
+		response = relTime.ReplaceAllLiteralString(response, "<RelTime>"+simkit.EscapeXML(place)+"</RelTime>")
 	}
 	if s.afterSOAP != nil {
 		s.afterSOAP(action, body)
@@ -302,7 +316,7 @@ func (s *Sim) ssdp() {
 		if !s.on() {
 			continue
 		}
-		text := py.DecodeIgnore(buf[:n])
+		text := textfmt.DecodeIgnore(buf[:n])
 		if !strings.HasPrefix(text, "M-SEARCH") {
 			continue
 		}
@@ -358,8 +372,7 @@ func volume(text string) (int, bool) {
 	return n, true
 }
 
-// decimalValue accepts Unicode decimal digits, as Python's int does. The
-// Unicode Digit ranges divide into consecutive groups of ten decimal values.
+// decimalValue reads decimal digits in any script. Each group of ten starts at zero.
 func decimalValue(r rune) (int, bool) {
 	if r >= '0' && r <= '9' {
 		return int(r - '0'), true
@@ -414,7 +427,7 @@ func (s *Sim) renderingControl(action, body string) (int, string) {
 	return 200, simkit.Response(simkit.RenderingControl, action, out)
 }
 
-// reply matches http.server's content type and length (no charset is added).
+// reply sends the content type as supplied and counts the body in bytes.
 func reply(w http.ResponseWriter, status int, ctype, body string) {
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -443,10 +456,10 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return // the peer did not send a complete request
 		}
-		text := py.DecodeReplace(body)
+		text := textfmt.DecodeReplace(body)
 		if path == "/_sim/set" {
-			v, err := py.Load([]byte(text))
-			o := py.AsObject(v)
+			v, err := jsonv.Load([]byte(text))
+			o := jsonv.AsObject(v)
 			if err != nil || o == nil {
 				reply(w, 400, "application/json", simkit.JSON(simkit.Dict("error", "send a JSON object")))
 				return

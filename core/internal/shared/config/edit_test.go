@@ -151,7 +151,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if got := read(t, ConfigFile()); got != "default = 'den_2'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n" {
 			t.Errorf("config after retry:\n%s", got)
 		}
-		if strings.Contains(read(t, LearnedFile()), "BEAM_TV_den") {
+		if strings.Contains(read(t, LearnedFile()), "RIMOKON_TV_den") {
 			t.Errorf("learned after retry:\n%s", read(t, LearnedFile()))
 		}
 		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {

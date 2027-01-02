@@ -13,16 +13,17 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
-// icon is /query/icon's PNG: one pixel of Roku purple, byte for byte the Python one's.
+// icon is the PNG for /query/icon. It has one pixel of Roku purple.
 var icon, _ = hex.DecodeString("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415478" +
 	"9c6348d39d080002210125cf2a89ce0000000049454e44ae426082")
 
-// The methods the Python one's server had a handler for. Any other got http.server's 501.
+// Methods outside this list get a 501 before the server looks up the path.
 var methods = map[string]bool{"GET": true, "POST": true, "HEAD": true, "PUT": true, "DELETE": true}
 
 var (
@@ -31,20 +32,20 @@ var (
 	launchPath = lazy.Pattern(`^/launch/([^/]+)$`)
 )
 
-// ServeHTTP is ECP, and the endpoints for tests, as Python's http.server answered them.
+// ServeHTTP handles ECP and the test controls.
 func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if !methods[r.Method] {
 		simkit.Unsupported(w, r.Method, server)
 		return
 	}
-	// http.server read the request line as Latin-1, and made one / of any at its start
+	// Read the request line as Latin-1 and collapse any leading slashes to one.
 	target := simkit.Latin1(r.RequestURI)
 	if strings.HasPrefix(target, "//") {
 		target = "/" + strings.TrimLeft(target, "/")
 	}
-	u, err := py.SplitURL(target)
+	u, err := weburl.SplitURL(target)
 	if err != nil {
-		panic(http.ErrAbortHandler) // urlsplit's ValueError ended the Python one's handler, and the connection
+		panic(http.ErrAbortHandler) // A malformed URL closes the connection.
 	}
 	path, method := u.Path, r.Method
 	var data []byte
@@ -62,13 +63,13 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			data = []byte("null")
 		}
 		var err error
-		if v, lerr := py.Load(data); lerr != nil || !utf8.Valid(data) {
+		if v, lerr := jsonv.Load(data); lerr != nil || !utf8.Valid(data) {
 			err = errNotJSON
 		} else {
-			err = s.set(py.AsObject(v))
+			err = s.set(jsonv.AsObject(v))
 		}
 		if err != nil {
-			reply(w, r, 400, py.Dumps(py.NewObject().Set("error", err.Error()), true), "application/json")
+			reply(w, r, 400, jsonv.Dumps(jsonv.NewObject().Set("error", err.Error()), true), "application/json")
 			return
 		}
 		reply(w, r, 200, s.stateJSON(), "application/json")
@@ -91,8 +92,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	reply(w, r, status, body, contentType)
 }
 
-// errNotJSON is /_sim/set's answer to a body JSON doesn't read. (The Python one said what its
-// parser said.)
+// errNotJSON is the reply when /_sim/set receives invalid JSON or a value other than an object.
 var errNotJSON = fmt.Errorf("send a JSON object")
 
 func (s *Sim) allowed(path string) bool {
@@ -126,7 +126,7 @@ func (s *Sim) route(method, path, query string) (int, string, string) {
 		if !get {
 			return 405, "", ""
 		}
-		if _, ok := s.find(py.Unquote(m[1])); !ok {
+		if _, ok := s.find(weburl.Unquote(m[1])); !ok {
 			return 404, "", ""
 		}
 		return 200, string(icon), "image/png"
@@ -141,7 +141,7 @@ func (s *Sim) route(method, path, query string) (int, string, string) {
 		if method != "POST" {
 			return 405, "", ""
 		}
-		return s.launch(py.Unquote(m[1]), parseQS(query)), "", ""
+		return s.launch(weburl.Unquote(m[1]), parseQS(query)), "", ""
 	}
 	if path == "/input" {
 		if method != "POST" {
@@ -155,7 +155,7 @@ func (s *Sim) route(method, path, query string) (int, string, string) {
 
 // key is a keypress, keydown or keyup, and the status it gets.
 func (s *Sim) key(action, raw string) int {
-	key := py.Unquote(raw)
+	key := weburl.Unquote(raw)
 	var char *string
 	if rest, ok := strings.CutPrefix(key, "Lit_"); ok && rest != "" {
 		char = &rest
@@ -350,8 +350,8 @@ func xmlDoc(root, body string) string {
 	return "<?xml version=\"1.0\" encoding=\"UTF-8\" ?>\n<" + root + ">\n" + body + "\n</" + root + ">\n"
 }
 
-// parseQS is {k: v[-1] for k, v in urllib.parse.parse_qs(query).items()}: pairs split at &,
-// + a space, %XX decoded, and a pair with no = or an empty value left out.
+// parseQS splits pairs at &, turns + into a space and decodes percent escapes.
+// It skips missing or empty values. Each name keeps its first place and its last value.
 func parseQS(query string) Params {
 	ps := Params{}
 	for _, pair := range strings.Split(query, "&") {
@@ -359,7 +359,7 @@ func parseQS(query string) Params {
 		if !ok || value == "" {
 			continue
 		}
-		name, value = py.Unquote(strings.ReplaceAll(name, "+", " ")), py.Unquote(strings.ReplaceAll(value, "+", " "))
+		name, value = weburl.Unquote(strings.ReplaceAll(name, "+", " ")), weburl.Unquote(strings.ReplaceAll(value, "+", " "))
 		i := 0
 		for i < len(ps) && ps[i].Name != name {
 			i++
@@ -372,8 +372,7 @@ func parseQS(query string) Params {
 	return ps
 }
 
-// reply answers as the Python one's send did: a content type only with a body, and no body to
-// HEAD.
+// reply sets a content type only for a nonempty body. HEAD sends just the headers.
 func reply(w http.ResponseWriter, r *http.Request, status int, body, contentType string) {
 	if body != "" {
 		w.Header().Set("Content-Type", contentType)

@@ -10,12 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -25,8 +26,14 @@ const maxShows = 5 // shows a search opens up into their episodes
 type Server struct {
 	Library
 	token    string
-	deviceID string // the identity of this Jellyfin password session, or "" for the machine's
+	deviceID string // who the token was given to: this Jellyfin password session, or the Plex sign-in; "" for the machine's
 	api      api
+
+	// A Plex server that came with the account at plex.tv (account.go)
+	account string // whose
+	set     string // its address in the settings, when it's at another one now
+	near    bool   // that other one is in its home too
+	asked   bool   // plex.tv has been asked where it is now
 }
 
 // api is what differs between Jellyfin and Plex. A reply without the object or the list it should
@@ -35,13 +42,14 @@ type Server struct {
 type api interface {
 	headers(s *Server) http.Header
 	check(ctx context.Context, s *Server, user string) (name string, err error)
-	search(ctx context.Context, s *Server, query string, limit int) ([]*py.Object, error)
-	recent(ctx context.Context, s *Server, limit int) ([]*py.Object, error)
-	lookup(ctx context.Context, s *Server, id string) ([]*py.Object, error)
-	season(ctx context.Context, s *Server, item *py.Object) ([]*py.Object, error) // nil: it's in none
-	id(item *py.Object) string
-	row(s *Server, item *py.Object) Row
-	play(s *Server, id string, item *py.Object) (*Playable, error)
+	search(ctx context.Context, s *Server, query string, limit int) ([]*jsonv.Object, error)
+	begun(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error) // and not finished
+	recent(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error)
+	lookup(ctx context.Context, s *Server, id string) ([]*jsonv.Object, error)
+	season(ctx context.Context, s *Server, item *jsonv.Object) ([]*jsonv.Object, error) // nil: it's in none
+	id(item *jsonv.Object) string
+	row(s *Server, item *jsonv.Object) Row
+	play(s *Server, id string, item *jsonv.Object) (*Playable, error)
 }
 
 var apis = map[string]api{"jellyfin": jellyfin{}, "plex": plex{}}
@@ -59,9 +67,9 @@ func (l Library) Open() (*Server, error) {
 	return s, nil
 }
 
-// PasswordSession returns a session Beam can sign out, if any. A password session's
+// PasswordSession returns a session Rimokon can sign out, if any. A password session's
 // ownership, token and device ID come from one record, so replacing its file meanwhile
-// cannot turn a user-provided API key into a token Beam thinks it owns.
+// cannot turn a user-provided API key into a token Rimokon thinks it owns.
 func (l Library) PasswordSession() (*Server, error) {
 	record := readToken(l.Name)
 	if l.Kind != "jellyfin" || record.Get("session") != true {
@@ -74,13 +82,16 @@ func (l Library) PasswordSession() (*Server, error) {
 	return s, nil
 }
 
-func (l Library) withSavedToken(record *py.Object) *Server {
+func (l Library) withSavedToken(record *jsonv.Object) *Server {
 	token, deviceID := l.savedCredentials(record)
 	if token == "" {
 		return nil
 	}
 	s := l.With(token)
-	s.deviceID = deviceID
+	s.deviceID, s.account = deviceID, l.accountIn(record)
+	if at := foundAt(record); s.account != "" && at != "" {
+		s.set, s.URL = l.URL, at
+	}
 	return s
 }
 
@@ -102,6 +113,27 @@ func (s *Server) Search(ctx context.Context, query string, limit int) ([]Row, er
 	return s.rows(items, limit), err
 }
 
+// Continue is what was begun and isn't finished, and the episodes that come next, the last watched first. It's the server's own
+// list, without what cast has played to its end since. Each row's place is the later of cast's and the server's, to the second.
+func (s *Server) Continue(ctx context.Context, limit int) ([]Row, error) {
+	items, err := s.api.begun(ctx, s, limit)
+	var rows []Row
+	for _, r := range s.rows(items, limit) {
+		if r.finished {
+			continue
+		}
+		if !r.kept {
+			r.position = max(int(r.stoppedAt), 0)
+		}
+		if r.duration > 0 && r.position >= r.duration {
+			r.position = 0
+		}
+		r.listed = true
+		rows = append(rows, r)
+	}
+	return rows, err
+}
+
 // Recent is what was added last, the newest first.
 func (s *Server) Recent(ctx context.Context, limit int) ([]Row, error) {
 	items, err := s.api.recent(ctx, s, limit)
@@ -109,7 +141,7 @@ func (s *Server) Recent(ctx context.Context, limit int) ([]Row, error) {
 }
 
 // rows are the first limit items, each once: an episode can come both by name and with its show.
-func (s *Server) rows(items []*py.Object, limit int) []Row {
+func (s *Server) rows(items []*jsonv.Object, limit int) []Row {
 	var rows []Row
 	seen := map[string]bool{}
 	all, _ := places.Default().Places() // (none when they can't be read)
@@ -122,20 +154,21 @@ func (s *Server) rows(items []*py.Object, limit int) []Row {
 	return rows
 }
 
-func (s *Server) row(it *py.Object, all map[string]places.Place) Row {
+func (s *Server) row(it *jsonv.Object, all map[string]places.Place) Row {
 	r := s.api.row(s, it)
 	r.id, r.library, r.server = s.api.id(it), s.Name, s.Kind
 	r.src = s.Src(r.id)
-	at, ok := s.remembered(all, r.src)
-	if !ok {
-		at = places.ResumeAt(r.stoppedAt, float64(r.duration))
+	place, ok := s.remembered(all, r.src)
+	if r.kept = ok && !r.watched.After(place.At); r.kept {
+		r.position, r.watched, r.finished = place.ResumeAt(), place.At, place.Watched
+	} else {
+		r.position = places.ResumeAt(r.stoppedAt, float64(r.duration))
 	}
-	r.position = at
 	return r
 }
 
 // lookup is the item called id.
-func (s *Server) lookup(ctx context.Context, id string) (*py.Object, error) {
+func (s *Server) lookup(ctx context.Context, id string) (*jsonv.Object, error) {
 	hits, err := s.api.lookup(ctx, s, id)
 	if err != nil {
 		return nil, err
@@ -154,16 +187,26 @@ func (s *Server) get(ctx context.Context, path string, query urlopen.Form) (any,
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
-	return ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+	v, err := ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+	if err == nil || s.account == "" || ctx.Value(quietly{}) != nil {
+		return v, err
+	}
+	if !s.asked {
+		if err = s.findAgain(ctx, err); err != nil {
+			return nil, err
+		}
+		v, err = ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+	}
+	return v, s.saysNo(err)
 }
 
 // object is get for a reply that's an object.
-func (s *Server) object(ctx context.Context, path string, query urlopen.Form) (*py.Object, error) {
+func (s *Server) object(ctx context.Context, path string, query urlopen.Form) (*jsonv.Object, error) {
 	v, err := s.get(ctx, path, query)
 	if err != nil {
 		return nil, err
 	}
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil {
 		return nil, unlike(s.URL)
 	}
@@ -171,7 +214,7 @@ func (s *Server) object(ctx context.Context, path string, query urlopen.Form) (*
 }
 
 // objects is a reply's list of objects: none when v is missing, an error when it's anything else.
-func (s *Server) objects(v any) ([]*py.Object, error) {
+func (s *Server) objects(v any) ([]*jsonv.Object, error) {
 	all, ok := v.([]any)
 	out := list(v)
 	if v != nil && !ok || len(out) != len(all) {
@@ -189,9 +232,13 @@ type Row struct {
 	year, season, episode    any // as the server gave them: a number, or nil
 	duration                 int
 	subtitles                bool
-	stream                   string  // its file's address, without the token
-	stoppedAt                float64 // where the server says it was stopped, in seconds
-	position                 any     // where to go on, 0 for the start
+	stream                   string    // its file's address, without the token
+	stoppedAt                float64   // where the server says it was stopped, in seconds
+	watched                  time.Time // when; zero when nobody says
+	position                 int       // where to go on, 0 for the start
+	kept                     bool      // as cast remembers it, and not the server
+	finished                 bool      // and it has played it to its end
+	listed                   bool      // it's of Continue's list
 	added                    int64
 	thumb                    string // its picture's file here, "" for none
 	picture                  string // the picture's path on the server
@@ -209,12 +256,20 @@ func (r Row) Added() int64 { return r.added }
 // Seconds is how long it is, 0 when that isn't known.
 func (r Row) Seconds() int { return r.duration }
 
-// Object is the row for --json, which the bar's window and beam web read.
-func (r Row) Object() *py.Object {
-	return py.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
+// Place is where to go on with it, in seconds, and Watched when that was, zero when nobody says.
+func (r Row) Place() int         { return r.position }
+func (r Row) Watched() time.Time { return r.watched }
+
+// Object is the row for --json, which the bar's window and rimokon web read.
+func (r Row) Object() *jsonv.Object {
+	o := jsonv.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
 		Set("type", r.kind).Set("title", r.title).Set("year", r.year).Set("show", r.show).Set("season", r.season).
 		Set("episode", r.episode).Set("duration", r.duration).Set("subtitles", r.subtitles).Set("stream", r.stream).
 		Set("thumb", r.thumb).Set("added", int(r.added)).Set("position", r.position)
+	if r.listed {
+		o.Set("watched", int(max(r.watched.Unix(), 0)))
+	}
+	return o
 }
 
 // Label is how an item reads in a queue: "Show · S1E2 · Title", or "Title (2021)". It's safe to
@@ -225,15 +280,15 @@ func (r Row) label() string {
 	if r.kind == "episode" && r.show != "" {
 		parts := []string{r.show}
 		if r.season != nil && r.episode != nil {
-			parts = append(parts, "S"+py.Str(r.season)+"E"+py.Str(r.episode))
+			parts = append(parts, "S"+jsonv.Str(r.season)+"E"+jsonv.Str(r.episode))
 		}
 		if r.title != "" {
 			parts = append(parts, r.title)
 		}
 		return strings.Join(parts, " · ")
 	}
-	if py.Truthy(r.year) {
-		return r.title + " (" + py.Str(r.year) + ")"
+	if jsonv.Truthy(r.year) {
+		return r.title + " (" + jsonv.Str(r.year) + ")"
 	}
 	return r.title
 }
@@ -249,10 +304,10 @@ func text(v any) string {
 // date can be.
 func number(v any) (f float64) {
 	switch t := v.(type) {
-	case py.Number:
+	case jsonv.Number:
 		f = t.Float()
 	case string:
-		f, _ = py.ParseFloat(t)
+		f, _ = textfmt.ParseFloat(t)
 	}
 	if !(math.Abs(f) < 1e18) { // not a number, too
 		return 0
@@ -262,7 +317,7 @@ func number(v any) (f float64) {
 
 // orNil is a JSON number as it came, nil for anything else.
 func orNil(v any) any {
-	if n, ok := v.(py.Number); ok {
+	if n, ok := v.(jsonv.Number); ok {
 		return n
 	}
 	return nil
@@ -284,18 +339,18 @@ func word(v any) string {
 	switch t := v.(type) {
 	case string:
 		return t
-	case py.Number:
+	case jsonv.Number:
 		return t.String()
 	}
 	return ""
 }
 
 // list is the objects of a JSON array.
-func list(v any) []*py.Object {
+func list(v any) []*jsonv.Object {
 	items, _ := v.([]any)
-	var out []*py.Object
+	var out []*jsonv.Object
 	for _, x := range items {
-		if o := py.AsObject(x); o != nil {
+		if o := jsonv.AsObject(x); o != nil {
 			out = append(out, o)
 		}
 	}
@@ -303,7 +358,7 @@ func list(v any) []*py.Object {
 }
 
 // first is the first object of a JSON array, nil for none.
-func first(v any) *py.Object {
+func first(v any) *jsonv.Object {
 	if l := list(v); len(l) > 0 {
 		return l[0]
 	}
@@ -311,8 +366,8 @@ func first(v any) *py.Object {
 }
 
 // from is the items from the one called id on, nil when it isn't among them.
-func from(a api, items []*py.Object, id string) []*py.Object {
-	if i := slices.IndexFunc(items, func(o *py.Object) bool { return a.id(o) == id }); i >= 0 {
+func from(a api, items []*jsonv.Object, id string) []*jsonv.Object {
+	if i := slices.IndexFunc(items, func(o *jsonv.Object) bool { return a.id(o) == id }); i >= 0 {
 		return items[i:]
 	}
 	return nil
@@ -348,8 +403,9 @@ type Subtitles struct {
 type Playable struct {
 	Resource  *dlna.Resource // only for a media server with an approved origin and pinned address
 	Title     string
-	Duration  int // seconds
-	Position  int // where the server says to go on, 0 for the start
+	Duration  int       // seconds
+	Position  int       // where the server says to go on, 0 for the start
+	Watched   time.Time // when it was there, as the server has it; zero when it doesn't say
 	TVURL     string
 	URL       string // the file's address without the token, for one who sends Headers
 	Headers   http.Header
@@ -423,4 +479,12 @@ func unixTime(s string) int64 {
 		}
 	}
 	return 0
+}
+
+// moment is a time that a server gives in seconds, zero for none.
+func moment(secs float64) time.Time {
+	if secs <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(int64(secs), 0)
 }

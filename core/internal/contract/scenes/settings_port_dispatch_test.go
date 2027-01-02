@@ -28,17 +28,17 @@ func TestAnotherSpeakerNames(t *testing.T) {
 			h := dispatchHome(t)
 			if source == "learned" {
 				h.ConfigTOML(tvs)
-				must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-				h.File("state/beam/learned", "RIMOKON_SONOS_arc=127.0.0.50\nRIMOKON_SONOS_den=127.0.0.51\n", 0o600)
+				must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+				h.File("state/rimokon/learned", "RIMOKON_SONOS_arc=127.0.0.50\nRIMOKON_SONOS_den=127.0.0.51\n", 0o600)
 			} else {
 				h.ConfigTOML(tvs + "[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.50'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.51'\n")
 			}
-			h.Stub("cast", `echo "$BEAM_SPEAKER $*" >>'`+h.Path("runs")+`'`)
+			h.Stub("cast", `echo "$RIMOKON_SPEAKER $*" >>'`+h.Path("runs")+`'`)
 			scene(t, h, "movie", "cast pause\n-s den cast next\n--speaker=arc cast stop\n")
-			out := "> beam cast pause\n> beam -s den cast next\n> beam --speaker=arc cast stop\n"
-			h.Beam("movie").Want(0, out, "")
+			out := "> rimokon cast pause\n> rimokon -s den cast next\n> rimokon --speaker=arc cast stop\n"
+			h.Rimokon("movie").Want(0, out, "")
 			wantRan(t, h, " pause", "den next", "arc stop")
-			h.Beam("-s", "arc", "movie").Want(0, out, "")
+			h.Rimokon("-s", "arc", "movie").Want(0, out, "")
 			wantRan(t, h, "arc pause", "den next", "arc stop")
 		})
 	}
@@ -64,26 +64,26 @@ func TestCasterDispatch(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
-			h.Beam(c.args...).Want(0, cast, castErr)
+			h.Rimokon(c.args...).Want(0, cast, castErr)
 			wantRan(t, h, c.call)
 		})
 	}
 	for _, action := range strings.Fields("pause resume toggle next prev jump restart remove move clear stop quit resync") {
-		h.Beam("cast", action).Want(0, cast, castErr)
+		h.Rimokon("cast", action).Want(0, cast, castErr)
 		wantRan(t, h, box+action)
 	}
-	h.With("STUB_EXIT=3").Beam("cast", "pause").Want(3, cast, castErr)
+	h.With("STUB_EXIT=3").Rimokon("cast", "pause").Want(3, cast, castErr)
 	wantRan(t, h, box+"pause")
 }
 
 func TestCastingFromCEC(t *testing.T) {
 	h := dispatchHome(t)
-	h.Beam("-t", "desk", "cast", "x.mkv").Want(2, "",
-		"beam: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
+	h.Rimokon("-t", "desk", "cast", "x.mkv").Want(2, "",
+		"rimokon: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
 	wantRan(t, h)
 	for _, target := range [][]string{{"--to", "box"}, {"--to=box"}, {"--all"}} {
 		args := append([]string{"-t", "desk", "cast"}, target...)
-		h.Beam(append(args, "x.mkv")...).Want(0, cast, castErr)
+		h.Rimokon(append(args, "x.mkv")...).Want(0, cast, castErr)
 		wantRan(t, h, "cast [desk cec auto ] play "+strings.Join(target, " ")+" x.mkv")
 	}
 }
@@ -92,17 +92,17 @@ func TestBarsCaster(t *testing.T) {
 	h := dispatchHome(t)
 	must(t, os.MkdirAll(h.Path("app"), 0o700))
 	h.File("app/shell.qml", "// the IPC stand-in implements the caster window\n", 0o600)
-	h = h.With("BEAM_APP_DIR=" + h.Path("app"))
+	h = h.With("RIMOKON_APP_DIR=" + h.Path("app"))
 	h.Stub("qs", `printf '%s\n' "$*" >> "$HOME/window-calls"
 # The new app reads Rimokon's selected default from its inherited scratch config.
 rimokon --complete tvs > "$HOME/window-tvs"`)
 	if runtime.GOOS == "darwin" {
-		h.Beam("gui").Want(1, "", "beam: on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)\n")
+		h.Rimokon("gui").Want(1, "", "rimokon: on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)\n")
 		if _, err := os.Stat(h.Path("window-calls")); !os.IsNotExist(err) {
 			t.Errorf("GUI tried to open the Linux app on a Mac: %v", err)
 		}
 	} else {
-		h.Beam("gui").Want(0, "", "")
+		h.Rimokon("gui").Want(0, "", "")
 		calls, err := os.ReadFile(h.Path("window-calls"))
 		must(t, err)
 		if want := "-p " + h.Path("app") + " ipc call rimokon open cast\n"; string(calls) != want {
@@ -120,10 +120,10 @@ rimokon --complete tvs > "$HOME/window-tvs"`)
 func TestCasterGetsConfigOverLearned(t *testing.T) {
 	h := dispatchHome(t)
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n[cast]\ndlna_port = 8799\nhwenc = 'vaapi'\n")
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "RIMOKON_DLNA_PORT=1\nRIMOKON_SCREEN_SCALE=2\n", 0o600)
-	h.Stub("cast", `echo "$DLNA_PORT $CAST_HWENC $TV_SCREEN_SCALE"`)
-	h.Beam("cast", "pause").Want(0, "8799 vaapi 2\n", "")
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", "RIMOKON_DLNA_PORT=1\nRIMOKON_SCREEN_SCALE=2\n", 0o600)
+	h.Stub("cast", `echo "$RIMOKON_DLNA_PORT $RIMOKON_CAST_HWENC $RIMOKON_SCREEN_SCALE"`)
+	h.Rimokon("cast", "pause").Want(0, "8799 vaapi 2\n", "")
 }
 
 func TestDispatchRefusals(t *testing.T) {
@@ -142,13 +142,13 @@ func TestDispatchRefusals(t *testing.T) {
 		{[]string{"devmode", "status"}, "the box (dlna) can't use LG's Developer Mode"},
 		{[]string{"-t", "kitchen", "key", "up"}, "the kitchen (chromecast) can't press keys"},
 	} {
-		h.Beam(c.args...).Want(2, "", "beam: "+c.why+"\n")
+		h.Rimokon(c.args...).Want(2, "", "rimokon: "+c.why+"\n")
 	}
 	for _, args := range [][]string{{"-t", "garage", "cast", "pause"}, {"--tv=garage", "status"}} {
-		h.Beam(args...).Want(2, "", "beam: no TV called 'garage' (known: box, kitchen, desk, living)\n")
+		h.Rimokon(args...).Want(2, "", "rimokon: no TV called 'garage' (known: box, kitchen, desk, living)\n")
 	}
-	h.Beam("-t").Want(2, "", "beam: -t needs a TV name\n")
-	h.Beam("-s").Want(2, "", "beam: -s needs a speaker name\n")
+	h.Rimokon("-t").Want(2, "", "rimokon: -t needs a TV name\n")
+	h.Rimokon("-s").Want(2, "", "rimokon: -s needs a speaker name\n")
 	wantRan(t, h)
 }
 
@@ -158,9 +158,9 @@ func TestSceneOnATV(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (sim.Host()) + "'\n")
-	h.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	scene(t, h, "evening", "vol 9\nmute\ntv off\n")
-	h.Beam("evening").DidMatch(`> beam vol 9\n(.*\n)*?> beam mute\n(.*\n)*?> beam tv off\n`, `\A\z`)
+	h.Rimokon("evening").DidMatch(`> rimokon vol 9\n(.*\n)*?> rimokon mute\n(.*\n)*?> rimokon tv off\n`, `\A\z`)
 	var state lg.State
 	sim.State(&state)
 	if state.Volume != 9 || !state.Muted {

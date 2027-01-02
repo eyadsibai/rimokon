@@ -29,7 +29,7 @@ import (
 // with when its leader started, so that a later process with that number isn't taken for
 // it), and each whose leader has ended ("-"). So macOS has a limit: what outlives its
 // group's leader, or went off to a session of its own, isn't found, here or at a test's end.
-const watchdogName = "beam-contract-watchdog"
+const watchdogName = "rimokon-contract-watchdog"
 
 type watchdog struct {
 	mu   sync.Mutex

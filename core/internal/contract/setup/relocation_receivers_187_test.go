@@ -8,10 +8,11 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	saved "github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// A Roku and a Denon or Marantz receiver are known by their MAC address: a Roku by the one in its settings, which
-// it gives itself too, a receiver by the neighbour table alone, as it gives no id.
+// A Roku, a Fire TV and a Denon or Marantz receiver are known by their MAC address: the TVs by the one in their
+// settings, which they give themselves too, a receiver by the neighbour table alone, as it gives no id.
 
 // receiverKind is a kind known by its MAC address, set up as den.
 type receiverKind struct {
@@ -25,7 +26,12 @@ var receiverKinds = []receiverKind{
 		[]string{"key", "home"}, []string{"Living Room Roku TV", `"reachable": true`}},
 	{knownKind{kind: "denon-avr", table: "speaker", search: "urn:schemas-upnp-org:device:MediaRenderer:1", port: 2323, what: "speaker"},
 		[]string{"vol", "-30.5dB"}, []string{"-34.5", `"reachable": true`}},
+	{knownKind{kind: "firetv", table: "tv", id: knownMAC, other: knownOther, search: "urn:dial-multiscreen-org:service:dial:1", port: 5555, what: "Fire TV"},
+		[]string{"key", "home"}, []string{"Fire TV (", `"reachable": true`}},
 }
+
+// receiverTVs are those that are TVs.
+var receiverTVs = []receiverKind{receiverKinds[0], receiverKinds[2]}
 
 func (k receiverKind) device(ip, id string) contract.Device {
 	if k.kind == "denon-avr" { // found by its description
@@ -33,8 +39,11 @@ func (k receiverKind) device(ip, id string) contract.Device {
 		d.Run, d.Ready = []string{"sim", k.kind, ip, "id="}, "ready"
 		return d
 	}
-	return contract.Device{IP: ip, Run: []string{"sim", k.kind, ip, "id=" + id}, Ready: "ready",
-		SSDP: []contract.SSDP{{ST: k.search, Location: "http://" + ip + ":8060/", Server: "Roku/14.1.4 UPnP/1.0 Roku/14.1.4"}}}
+	answer := contract.SSDP{ST: k.search, Location: "http://" + ip + ":8060/", Server: "Roku/14.1.4 UPnP/1.0 Roku/14.1.4"}
+	if k.kind == "firetv" {
+		answer.Location, answer.Server = "http://"+ip+":60000/dd.xml", "Linux/2.6 UPnP/1.1 quick_ssdp/1.1"
+	}
+	return contract.Device{IP: ip, Run: []string{"sim", k.kind, ip, "id=" + id}, Ready: "ready", SSDP: []contract.SSDP{answer}}
 }
 
 func (k receiverKind) conf(host string) string {
@@ -53,13 +62,17 @@ func (k receiverKind) home(t *testing.T, more string) (h *home, before string) {
 	before = k.conf(knownOld) + more
 	h.write(before)
 	h.macs(knownOld, knownMAC)
-	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, k.doIt()...), 0, "", "")
+	want(t, h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, k.doIt()...), 0, "", "")
 	h.macs(knownOld, knownOther, knownNew, knownMAC, knownPose, knownOther)
 	return h, before
 }
 
 func eachReceiver(t *testing.T, test func(t *testing.T, k receiverKind)) {
-	for _, k := range receiverKinds {
+	eachOf(t, receiverKinds, test)
+}
+
+func eachOf(t *testing.T, kinds []receiverKind, test func(t *testing.T, k receiverKind)) {
+	for _, k := range kinds {
 		t.Run(k.kind, func(t *testing.T) { test(t, k) })
 	}
 }
@@ -82,7 +95,7 @@ func TestRelocation187FollowsAReceiver(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				h, before := k.home(t, "")
-				r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="+tc.off), tc.devices, k.doIt()...)
+				r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="+tc.off), tc.devices, k.doIt()...)
 				after := before
 				if tc.found {
 					after = k.conf(knownNew)
@@ -100,7 +113,7 @@ func TestRelocation187FollowsAReceiver(t *testing.T) {
 					}
 				}
 				if tc.found { // and there it stays, with no search
-					again := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{is}, k.doIt()...)
+					again := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{is}, k.doIt()...)
 					want(t, again, 0, "", "")
 					if how := k.searched(again.Heard[knownNew]); len(how) != 0 {
 						t.Errorf("the next command searched by %q", how)
@@ -119,6 +132,9 @@ func TestRelocation187FollowsAReceiver(t *testing.T) {
 func TestRelocation187AnotherReceiverIsSentNothing(t *testing.T) {
 	const info = "/query/device-info"
 	eachReceiver(t, func(t *testing.T, k receiverKind) {
+		if k.kind == "firetv" {
+			t.Skip("what it's sent isn't HTTP: for that see the driver's TestAnotherFireTVIsOnlyAskedWhoItIs")
+		}
 		h, before := k.home(t, "")
 		there := contract.Device{IP: knownOld, TCP: []int{k.port}}
 		if k.kind == "roku" {
@@ -126,7 +142,7 @@ func TestRelocation187AnotherReceiverIsSentNothing(t *testing.T) {
 				"<is-tv>true</is-tv><power-mode>PowerOn</power-mode><wifi-mac>" + knownOther + "</wifi-mac></device-info>"}}}
 		}
 		answers := contract.Device{IP: knownPose, TCP: []int{k.port}, SSDP: []contract.SSDP{{ST: k.search, Location: "http://" + knownPose + ":1/", Server: "device"}}}
-		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{there, answers}, k.doIt()...)
+		r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{there, answers}, k.doIt()...)
 		want(t, r, 1, "", k.gone())
 		if heard := r.Heard[knownOld]; k.kind == "roku" && !slices.Equal(heard.HTTP, []string{info}) || k.kind != "roku" && heard.TCP[k.port] != 1 {
 			t.Errorf("it was asked for %q, and connected to: %v", heard.HTTP, heard.TCP)
@@ -154,7 +170,7 @@ func TestRelocation187StatusLeavesAReceiver(t *testing.T) {
 			if slices.Contains(words, "--all") {
 				all = words
 			}
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, all...)
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), devices, all...)
 			for _, d := range devices {
 				if how := k.searched(r.Heard[d.IP]); len(how) != 0 {
 					t.Errorf("%q: %s heard a search by %q", words, d.IP, how)
@@ -170,12 +186,12 @@ func TestRelocation187StatusLeavesAReceiver(t *testing.T) {
 			}
 		}
 		h.macs(knownOld, knownMAC) // and it shows the one that's its own
-		if r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices[:1], k.says("status")...); k.table != "tv" && !strings.Contains(r.Out, k.shows[0]) {
+		if r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), devices[:1], k.says("status")...); k.table != "tv" && !strings.Contains(r.Out, k.shows[0]) {
 			t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)
 		}
 		if k.table != "tv" {
 			quiet := contract.Device{IP: knownOld, TCP: []int{k.port}}
-			if n := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{quiet}, k.says("status")...).Heard[knownOld].TCP[k.port]; n != 1 {
+			if n := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{quiet}, k.says("status")...).Heard[knownOld].TCP[k.port]; n != 1 {
 				t.Errorf("a status connected to the receiver %d times", n)
 			}
 		}
@@ -183,14 +199,15 @@ func TestRelocation187StatusLeavesAReceiver(t *testing.T) {
 }
 
 // Setup looks for a receiver on port 23 alone: for that see cli's TestSetupKnowsAReceiverByItsMACAddress.
-func TestRelocation187SetupKnowsARoku(t *testing.T) {
-	k := receiverKinds[0]
+func TestRelocation187SetupKnowsATV(t *testing.T) { eachOf(t, receiverTVs, setupKnowsATV) }
+
+func setupKnowsATV(t *testing.T, k receiverKind) {
 	t.Run("new", func(t *testing.T) { // setup has saved who it is
 		h := newHome(t)
 		h.macs(knownOld, knownMAC)
 		ended(t, h.setup([]contract.Device{k.device(knownOld, k.id)}, nil))
 		h.macs(knownNew, knownMAC)
-		want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id)}, k.do...), 0, "", "")
+		want(t, h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id)}, k.do...), 0, "", "")
 		if !strings.Contains(h.conf(), "host = '"+knownNew+"'") {
 			t.Errorf("the config is %q", h.conf())
 		}
@@ -213,13 +230,13 @@ func TestRelocation187SetupKnowsARoku(t *testing.T) {
 	for _, answer := range []string{"y", "n"} {
 		t.Run("another at its address, "+answer, func(t *testing.T) {
 			h, _ := k.home(t, "")
-			name := asked("[roku] ", "den")
+			name := asked("["+k.kind+"] ", "den")
 			answers := []contract.Answer{name, asked("Replace it with this one? [y/N] ", answer)}
 			if answer == "n" {
 				answers = append(answers, asked(name.After, "\x04"))
 			}
 			said := h.setup([]contract.Device{k.device(knownOld, k.other)}, answers)
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.other)}, k.doIt()...)
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.other)}, k.doIt()...)
 			if (r.Err == k.gone()) != (answer == "n") || (r.Code == 0) != (answer == "y") {
 				t.Errorf("exit %d, %q, %q; setup said %q", r.Code, r.Out, r.Err, said.Out)
 			}
@@ -227,9 +244,10 @@ func TestRelocation187SetupKnowsARoku(t *testing.T) {
 	}
 }
 
-// A Roku gives its MAC address to anybody, so one that isn't on this computer's own word is asked about.
-func TestRelocation187SetupAsksAboutARoku(t *testing.T) {
-	k := receiverKinds[0]
+// A TV can say any MAC address, so one that isn't on this computer's own word is asked about.
+func TestRelocation187SetupAsksAboutATV(t *testing.T) { eachOf(t, receiverTVs, setupAsksAboutATV) }
+
+func setupAsksAboutATV(t *testing.T, k receiverKind) {
 	for _, answer := range []string{"y", "", "no terminal"} {
 		t.Run("answer "+answer, func(t *testing.T) {
 			h, before := k.home(t, "")
@@ -256,7 +274,7 @@ func TestRelocation187AnAddressGivenForAReceiverIsUsedAsItIs(t *testing.T) {
 		h, before := k.home(t, "")
 		devices := []contract.Device{k.device(knownOld, k.other), k.device(knownNew, k.id)}
 		run := func(env string, words ...string) *contract.LabResult {
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY=", env), devices, words...)
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY=", env), devices, words...)
 			for _, d := range devices {
 				if how := k.searched(r.Heard[d.IP]); len(how) != 0 {
 					t.Errorf("%s %q: %s heard a search by %q", env, words, d.IP, how)
@@ -268,12 +286,13 @@ func TestRelocation187AnAddressGivenForAReceiverIsUsedAsItIs(t *testing.T) {
 			return r
 		}
 		if k.table == "tv" {
-			want(t, run("ROKUTV_HOST="+knownOld, k.doIt()...), 1, "", k.gone())
-			want(t, run("ROKUTV_HOST="+knownNew, k.doIt()...), 0, "", "")
+			given := saved.AddressVariable(k.kind) + "="
+			want(t, run(given+knownOld, k.doIt()...), 1, "", k.gone())
+			want(t, run(given+knownNew, k.doIt()...), 0, "", "")
 			return
 		}
 		// Its kind isn't known from an address, so there's none to give: only the saved one's name
-		if r := run("BEAM_SPEAKER=", "-s", knownNew, "vol", "-30.5dB"); r.Code == 0 {
+		if r := run("RIMOKON_SPEAKER=", "-s", knownNew, "vol", "-30.5dB"); r.Code == 0 {
 			t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)
 		}
 	})
@@ -294,7 +313,7 @@ func TestRelocation187TheLinkedReceiverIsTurnedOnWhereItIs(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, before := k.home(t, table)
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{box, tc.there}, "-t", "hall", "on")
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{box, tc.there}, "-t", "hall", "on")
 			if tc.moved && (r.Code != 0 || h.conf() != strings.Replace(before, knownOld, knownNew, 1)) || !tc.moved && (!strings.Contains(r.Err, k.gone()) || h.conf() != before) {
 				t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
 			}
@@ -309,11 +328,11 @@ func TestRelocation187ReceiverControlsGoWhereItIs(t *testing.T) {
 		t.Run(strings.Join(words, " "), func(t *testing.T) {
 			h, before := k.home(t, "")
 			all := k.says(words...)
-			want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, "")}, all...), 1, "", k.gone())
+			want(t, h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownOld, "")}, all...), 1, "", k.gone())
 			if h.conf() != before {
 				t.Errorf("the config is %q", h.conf())
 			}
-			want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownNew, "")}, all...), 0, "", "")
+			want(t, h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{k.device(knownNew, "")}, all...), 0, "", "")
 			if h.conf() != k.conf(knownNew) {
 				t.Errorf("the config is %q", h.conf())
 			}

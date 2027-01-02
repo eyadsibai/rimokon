@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
 
@@ -39,10 +39,9 @@ type paletteRow struct {
 	plan         schedule.Plan
 }
 
-func (b *beam) palette(ctx context.Context, args []string) int {
+func (b *rimokon) palette(ctx context.Context, args []string) int {
 	if b.explicitTVSet || b.explicitSpSet {
-		fmt.Fprintln(b.stderr, paletteUsage)
-		return 2
+		return b.usage(paletteUsage)
 	}
 	if len(args) == 0 {
 		return b.openWindow(ctx, "palette", nil)
@@ -50,8 +49,7 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 	listing := len(args) == 1 && args[0] == "--json"
 	run := (len(args) == 2 || len(args) == 3 && args[2] == "--confirm") && args[0] == "--run"
 	if !listing && !run {
-		fmt.Fprintln(b.stderr, paletteUsage)
-		return 2
+		return b.usage(paletteUsage)
 	}
 	settings, err := config.Settings()
 	if err != nil {
@@ -129,7 +127,7 @@ func paletteRows(s *config.Dict) []paletteRow {
 	rows := []paletteRow{}
 	names, tvs := config.TVs(s)
 	speakers, byName := config.Speakers(s)
-	scenes, _ := os.ReadDir(scenesDir())
+	scenes, _ := sceneNames()
 	compile := func(root schedule.Selection, words ...string) (schedule.Plan, error) {
 		return compileActions(s, root, words, bindPaletteAction)
 	}
@@ -192,7 +190,7 @@ func paletteRows(s *config.Dict) []paletteRow {
 			}
 		}
 		for _, v := range showButtons(s, config.ShowNames(s), favouritesTV(tv), listed, state == "cached") {
-			show := py.AsObject(v)
+			show := jsonv.AsObject(v)
 			r := paletteRow{Kind: "show", Name: strOf(show.Get("name")), State: state, Service: strOf(show.Get("service")), AppOnly: show.Get("app_only") == true}
 			if plan, err := compile(sel, "show", r.Name); err == nil {
 				add(r, plan, "")
@@ -210,8 +208,8 @@ func paletteRows(s *config.Dict) []paletteRow {
 			}
 		}
 	}
-	for _, file := range scenes {
-		if !file.Type().IsRegular() || !schedule.SceneName(file.Name()) || isCommand(file.Name()) {
+	for _, scene := range scenes {
+		if !schedule.SceneName(scene) || isCommand(scene) {
 			continue
 		}
 		// One choice per possible room for unqualified lines. Explicit scenes
@@ -221,11 +219,11 @@ func paletteRows(s *config.Dict) []paletteRow {
 			if name != "" {
 				root = schedule.Selection{Type: "tv", Name: name}
 			}
-			plan, err := compile(root, "scene", file.Name())
+			plan, err := compile(root, "scene", scene)
 			if err != nil {
 				continue
 			}
-			add(paletteRow{Kind: "scene", Name: file.Name()}, plan, "")
+			add(paletteRow{Kind: "scene", Name: scene}, plan, "")
 			if name == "" {
 				break
 			}
@@ -265,14 +263,14 @@ type paletteApp struct{ name, id string }
 
 func paletteApps(s, tv *config.Dict, listed []apps.Listed, state string) []paletteApp {
 	kind := tv.Value("kind")
-	names := apps.ParseFavourites(s.Value("BEAM_APPS"))
-	if list, ok := s.List("BEAM_APPS"); ok {
+	names := apps.ParseFavourites(s.Value("RIMOKON_APPS"))
+	if list, ok := s.List("RIMOKON_APPS"); ok {
 		names = apps.NormalizeFavourites(list)
 	}
 	check := apps.Check(names, favouritesTV(tv), listed, state == "cached")
 	var out []paletteApp
 	for _, v := range check.Get("apps").([]any) {
-		row := py.AsObject(v)
+		row := jsonv.AsObject(v)
 		if row.Get("available") != true {
 			continue
 		}

@@ -1,6 +1,6 @@
 package cli
 
-// Checks the Python lgtv's unit tests made (tests/test_beam.py), kept for the Go beam.
+// Checks of small things that no other test makes.
 
 import (
 	"context"

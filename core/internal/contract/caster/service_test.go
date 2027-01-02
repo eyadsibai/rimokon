@@ -151,7 +151,7 @@ func TestServicePortTaken(t *testing.T) {
 	}
 	f.fails("nothing is playing", "pause")
 	f.ok("play", f.video("a.mp4", nil, nil))
-	pattern := regexp.MustCompile(fmt.Sprintf(`^can't listen on \S+ port %d \(.*\)[:;] .*, or set DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall$`, f.port))
+	pattern := regexp.MustCompile(fmt.Sprintf(`^can't listen on \S+ port %d \(.*\)[:;] .*, or set RIMOKON_DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall$`, f.port))
 	f.until(object{"state": "error", "message": func(v any) bool { return pattern.MatchString(text(v)) }})
 }
 
@@ -307,18 +307,24 @@ func TestServiceUpgradeWhilePlaying(t *testing.T) {
 func TestServiceItsProgram(t *testing.T) {
 	f := newFixture(t)
 	f.fails("nothing is playing", "pause")
-	path, err := filepath.EvalSymlinks(f.Path("install/bin/beam"))
+	path, err := filepath.EvalSymlinks(f.Path("install/bin/rimokon"))
 	must(t, err)
 	equal(t, f.ask(object{"cmd": "hello"})["script"], path)
 }
 
 // oldCaster is the previous-install socket stand-in, in a separate tracked process.
-// It preserves the old hello/quit/status wire behavior, including a silent peer.
+// It preserves the old hello/quit/status wire behavior. One that says nothing at all is
+// internal/caster's TestOneThatNeverAnswers. With "takes SRC" for its state it's idle until it's asked to play
+// that, and never says that it took it.
 func oldCaster(args []string) int {
 	if len(args) != 2 {
 		return 2
 	}
 	hello, state := args[0], args[1]
+	film, takes := strings.CutPrefix(state, "takes ")
+	if takes {
+		state = "idle"
+	}
 	sock := filepath.Join(os.Getenv("XDG_RUNTIME_DIR"), "cast", "control.sock")
 	l, err := net.Listen("unix", sock)
 	if err != nil {
@@ -327,20 +333,11 @@ func oldCaster(args []string) int {
 	}
 	defer l.Close()
 	fmt.Println("ready")
-	var held []net.Conn
-	defer func() {
-		for _, c := range held {
-			c.Close()
-		}
-	}()
+	var held []net.Conn // what was asked there has no answer
 	for {
 		c, err := l.Accept()
 		if err != nil {
 			return 1
-		}
-		if hello == "silent" {
-			held = append(held, c)
-			continue
 		}
 		line, err := bufio.NewReader(c).ReadBytes('\n')
 		if err != nil {
@@ -363,7 +360,14 @@ func oldCaster(args []string) int {
 			c.Close()
 			return 1
 		}
+		if takes && req["cmd"] == "play" {
+			held, state = append(held, c), "preparing"
+			continue
+		}
 		st := object{"state": state, "message": "", "index": 0, "title": "old one", "position": 5, "duration": 60, "queue": []any{object{"title": "old one"}}}
+		if takes {
+			st["src"] = film
+		}
 		out := object{"ok": true, "state": st}
 		if req["cmd"] == "hello" {
 			if hello == "old" {
@@ -417,16 +421,6 @@ func TestServiceBeforeHello(t *testing.T) {
 	}
 }
 
-func TestServiceNeverAnswers(t *testing.T) {
-	f := newFixture(t)
-	p := f.other("silent", "idle")
-	f.fails("nothing is playing", "next")
-	p.Wait().Want(-int(syscall.SIGTERM), "ready\n", "")
-	if f.pid() == 0 {
-		t.Error("no new daemon")
-	}
-}
-
 func TestServiceGoneInstall(t *testing.T) {
 	f := newFixture(t)
 	hello, err := json.Marshal(object{"script": "/nonexistent/cast", "build": "0123456789abcdef", "host": f.tv.Host(), "tv": "living"})
@@ -467,12 +461,12 @@ func TestPrivateNamesAndLinks(t *testing.T) {
 	}
 	b, err := json.Marshal(args)
 	must(t, err)
-	for _, log := range []string{f.beamText(), f.daemonLog(), string(b)} {
+	for _, log := range []string{f.rimokonText(), f.daemonLog(), string(b)} {
 		if strings.Contains(log, "wedding") || strings.Contains(log, "s3cret") {
 			t.Error("log or media argv leaked fixture name/token")
 		}
 	}
-	if !strings.Contains(f.beamText(), "cast INFO") {
+	if !strings.Contains(f.rimokonText(), "cast INFO") {
 		t.Error("no caster log")
 	}
 	info, err := os.Stat(f.Path("state/cast/queue.json"))

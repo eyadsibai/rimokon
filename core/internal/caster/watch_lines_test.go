@@ -8,17 +8,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The lines that `cast watch` writes, where somebody should read the message, are kept in a file
 // which the Mac app's test reads too (macos/Tests/CastStateTests): the app can't be built here, and
 // a field with another name would only leave its text empty (#903). RIMOKON_GOLDEN=write writes it
-// anew; then change the names in macos/Sources/Beam/CastState.swift as well.
+// anew; then change the names in macos/Sources/Rimokon/CastState.swift as well.
 func TestTheLinesThatTheAppsRead(t *testing.T) {
 	var lines []string
 	say := func(k *table) {
-		lines = append(lines, strings.ReplaceAll(py.Dumps(k.Status().State, true), k.dir, "/videos"))
+		lines = append(lines, strings.ReplaceAll(jsonv.Dumps(k.Status().State, true), k.dir, "/videos"))
 	}
 
 	k := newTable(t)
@@ -50,6 +50,10 @@ func TestTheLinesThatTheAppsRead(t *testing.T) {
 	k.tvs["192.0.2.1"].say = looked{state: "PLAYING"}
 	k.after(graceLoad)
 	say(k) // a radio station
+	was := k.tv
+	k.tv.on(&speakers{named: []speaker{{name: "kitchen"}, {name: "guest_bath"}}})
+	say(k) // on speakers
+	k.tv = was
 
 	script(t, filepath.Join(k.dir, "bin"), "ffprobe", `echo '{"streams": [{"index": 0, "codec_type": "audio", "codec_name": "mp3"}], "format": {
 		"format_name": "mp3", "duration": "200", "tags": {"title": "A song", "artist": "An artist", "album": "An album"}}}'`)
@@ -58,6 +62,15 @@ func TestTheLinesThatTheAppsRead(t *testing.T) {
 	k.tvs["192.0.2.1"].say = looked{state: "PLAYING"}
 	k.after(graceLoad)
 	say(k) // a song, with what its tags say
+
+	k = newTable(t)
+	k.pausedAt(k.film("a.mp4"))
+	k.do("seek", nil, "200")
+	say(k) // a jump that waits until it plays again
+	w, _ = at50(t, "a", "a lg", "b sony")
+	w.do("pause", nil)
+	w.do("seek", nil, "200")
+	say(w.table) // and on one TV of two
 
 	path := filepath.Join("testdata", "watch-lines.jsonl")
 	got := strings.Join(lines, "\n") + "\n"

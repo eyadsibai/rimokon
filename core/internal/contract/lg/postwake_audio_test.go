@@ -41,27 +41,27 @@ func TestPostWakeAudioReadsBeforeWrites(t *testing.T) {
 				"ssap://audio/setMute":    postWakeRefusal,
 			}})
 			h.wantPower("Active")
-			h.Beam("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
-			h.Beam("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12\n", "")
-			h.Beam("vol").Want(0, "12\n", "")
+			h.Rimokon("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
+			h.Rimokon("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12\n", "")
+			h.Rimokon("vol").Want(0, "12\n", "")
 			for _, args := range [][]string{{"vol", "20"}, {"vol", "up"}, {"vol", "down"}, {"mute"}} {
-				h.Beam(args...).Want(1, "", "beam: "+args[0]+" failed: "+postWakeRefusal+"\n")
+				h.Rimokon(args...).Want(1, "", "rimokon: "+args[0]+" failed: "+postWakeRefusal+"\n")
 				h.wantVolume(12, false)
 			}
 			h.sim.Set(to{"muted": true})
-			h.Beam("unmute").Want(1, "", "beam: unmute failed: "+postWakeRefusal+"\n")
+			h.Rimokon("unmute").Want(1, "", "rimokon: unmute failed: "+postWakeRefusal+"\n")
 			h.wantVolume(12, true)
 			// This is still the same HDMI input. A new command is only
 			// issued after the fixture explicitly makes audio writable.
 			// An actual TV need not become ready or accept that command.
 			h.sim.Set(to{"errors": to{}})
-			h.Beam("vol", "20").Want(0, "", "")
-			h.Beam("vol", "up").Want(0, "", "")
+			h.Rimokon("vol", "20").Want(0, "", "")
+			h.Rimokon("vol", "up").Want(0, "", "")
 			h.wantVolume(21, true)
-			h.Beam("vol", "down").Want(0, "", "")
-			h.Beam("unmute").Want(0, "", "")
+			h.Rimokon("vol", "down").Want(0, "", "")
+			h.Rimokon("unmute").Want(0, "", "")
 			h.wantVolume(20, false)
-			h.Beam("mute").Want(0, "", "")
+			h.Rimokon("mute").Want(0, "", "")
 			h.wantVolume(20, true)
 			if got := h.state(); got.Power != "Active" || got.App != postWakeHDMI {
 				t.Errorf("the input or power changed during the audio test: %s %s", got.Power, got.App)
@@ -77,7 +77,7 @@ func TestPostWakeAudioReadRefusalKeepsKnownPower(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off", "app": postWakeHDMI})
 	h.sim.Set(to{"power": "on", "errors": to{"ssap://audio/getVolume": postWakeRefusal}})
-	result := h.Beam("status", "--json")
+	result := h.Rimokon("status", "--json")
 	if result.Code != 0 || result.Err != "" {
 		t.Fatalf("status --json: exit %d, %s", result.Code, result.Err)
 	}
@@ -97,14 +97,14 @@ func TestPostWakeAudioReadRefusalKeepsKnownPower(t *testing.T) {
 	if tv.Power != "Active" || tv.App != postWakeHDMI || tv.Reachable == nil || *tv.Reachable || tv.On == nil || *tv.On || tv.Volume != nil {
 		t.Errorf("partial status: %s", result.Out)
 	}
-	h.Beam("wait-tv", "0").Want(1, "waiting for the TV (up to 0s)...\n", "beam: TV didn't come up within 0s\n")
+	h.Rimokon("wait-tv", "0").Want(1, "waiting for the TV (up to 0s)...\n", "rimokon: TV didn't come up within 0s\n")
 	h.wantPower("Active")
 	h.wantVolume(12, false)
 	h.sim.Set(to{"errors": to{}})
-	h.Beam("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
+	h.Rimokon("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
 }
 
-// Every command runs in a new Beam process. A successful wait-tv precedes
+// Every command runs in a new Rimokon process. A successful wait-tv precedes
 // the write-side readiness window, as in the directed hardware journey.
 func TestPostWakeAudioRetriesTransientRefusal(t *testing.T) {
 	for _, tc := range []struct {
@@ -122,10 +122,10 @@ func TestPostWakeAudioRetriesTransientRefusal(t *testing.T) {
 			h := newTVWithOptions(t, lg.Options{AudioWakeDelay: 3 * time.Second})
 			h.withMAC()
 			h.sim.Set(to{"power": "off", "app": postWakeHDMI, "muted": tc.name != "mute"})
-			h.with(noWOL).Beam("on").Want(0, woken, "")
+			h.with(noWOL).Rimokon("on").Want(0, woken, "")
 			h.sim.Set(to{"power": "on"})
-			h.Beam("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
-			h.Beam(tc.args...).Want(0, "", "")
+			h.Rimokon("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
+			h.Rimokon(tc.args...).Want(0, "", "")
 			h.wantVolume(tc.volume, tc.muted)
 		})
 	}
@@ -138,17 +138,17 @@ func TestPostWakeAudioSupersededMuteSaysSo(t *testing.T) {
 	h := newTVWithOptions(t, lg.Options{AudioWakeDelay: 8 * time.Second})
 	h.withMAC()
 	h.sim.Set(to{"power": "off", "app": postWakeHDMI})
-	h.with(noWOL).Beam("on").Want(0, woken, "")
+	h.with(noWOL).Rimokon("on").Want(0, woken, "")
 	h.sim.Set(to{"power": "on"})
-	h.Beam("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
-	mute := h.with("LGTV_DEBUG=1").start("mute")
+	h.Rimokon("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
+	mute := h.with("RIMOKON_LG_DEBUG=1").start("mute")
 	// The mute has been refused once and waits to retry: only then is the unmute asked
-	h.Until("beam mute to be refused and wait to retry", func() bool {
+	h.Until("rimokon mute to be refused and wait to retry", func() bool {
 		return strings.Contains(mute.Err(), "audio isn't ready yet") || mute.Ended()
 	})
 	unmute := h.startAsked("unmute")
 	r := mute.Wait()
-	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nbeam: mute superseded by a later mute/unmute\n") || r.Out != "" {
+	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nrimokon: mute superseded by a later mute/unmute\n") || r.Out != "" {
 		t.Errorf("superseded mute: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	unmute.Wait().Want(0, "", "")

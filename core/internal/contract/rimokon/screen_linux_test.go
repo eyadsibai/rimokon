@@ -14,8 +14,8 @@ func TestScreen_MissingSunshine(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '127.0.0.1'\n")
 	h.Stub("hyprctl", "exit 99")
 	h.Stub("systemctl", "exit 1")
-	want := regexp.MustCompile(`(?i)^(?:beam|rimokon): sunshine isn't installed\. [^\n]*sunshine[^\n]*\n$`)
-	for _, r := range []*contract.Result{h.Script("rimokon screen on").Wait(), h.Beam("screen", "mirror")} {
+	want := regexp.MustCompile(`(?i)^rimokon: sunshine isn't installed\. [^\n]*sunshine[^\n]*\n$`)
+	for _, r := range []*contract.Result{h.Script("rimokon screen on").Wait(), h.Rimokon("screen", "mirror")} {
 		if r.Code != 1 || r.Out != "" || !want.MatchString(r.Err) {
 			t.Errorf("missing Sunshine: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
@@ -26,7 +26,7 @@ func TestScreenSetup_MissingDesktopTools(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '127.0.0.1'\n")
-	r := h.Beam("screen", "setup")
+	r := h.Rimokon("screen", "setup")
 	sunshine := regexp.MustCompile(`(?im)^  ✗ sunshine: not installed  → .*sunshine.*$`)
 	if !sunshine.MatchString(r.Out) {
 		t.Fatalf("screen setup did not give installation instructions for Sunshine: %q", r.Out)

@@ -5,7 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 // The service lookup uses these helpers on SSDP and XML received from the TV.
@@ -23,7 +24,7 @@ func FuzzDLNAReply(f *testing.F) {
 		if len(raw) > replyLimit {
 			return
 		}
-		clean := py.DecodeIgnore([]byte(raw))
+		clean := textfmt.DecodeIgnore([]byte(raw))
 		addrs := map[string]bool{"192.0.2.10": true, "2001:db8::10": true}
 		checkURL := func(candidate string) {
 			if accepted := tvURL(candidate, addrs); accepted != "" {
@@ -39,7 +40,7 @@ func FuzzDLNAReply(f *testing.F) {
 		}
 		for _, svc := range between(clean, "<service>", "</service>", false, true) {
 			for _, ctrl := range between(svc, "<controlURL>", "</controlURL>", true, false) {
-				if joined, err := py.Join("http://192.0.2.10/desc.xml", py.Strip(ctrl)); err == nil {
+				if joined, err := weburl.Join("http://192.0.2.10/desc.xml", textfmt.Strip(ctrl)); err == nil {
 					checkURL(joined)
 				}
 			}

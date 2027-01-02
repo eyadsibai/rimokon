@@ -1,6 +1,6 @@
 #!/usr/bin/env zsh
 # Prints what zsh's Tab offers for a command line, one match per line:
-#   zsh -f tests/zsh_complete.zsh <dir with _beam> 'beam -t '
+#   zsh -f tests/zsh_complete.zsh <dir with _rimokon> 'rimokon -t '
 # zsh only completes inside its line editor, so this runs an interactive zsh on a pty,
 # loads compinit with the completions folder on fpath, and records every match that
 # reaches compadd. (After the approach of zsh-capture-completion.)

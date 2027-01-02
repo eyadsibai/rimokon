@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // A video that can't be got ready fails on every TV, with why in the status; the log names
@@ -26,11 +26,11 @@ func TestABroadcastOfAVideoThatCantBeRead(t *testing.T) {
 		w.told(name) // a TV is handed nothing
 	}
 	if st := w.Status().State; text(st.Get("state")) != "error" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	w.do("stop", nil) // clears it, as it does one TV's
 	if st := w.Status().State; text(st.Get("state")) != "stopped" || text(st.Get("message")) != "" {
-		t.Error("after a stop:", py.Dumps(st, true))
+		t.Error("after a stop:", jsonv.Dumps(st, true))
 	}
 	w.states("a stopped", "b stopped")
 	if m := text(w.row("a").Get("message")); m != "" {
@@ -78,7 +78,7 @@ func TestTheSharedConversionAfterAStop(t *testing.T) {
 	w.states("a playing", "b connecting")
 	g := w.group
 	g.mu.Lock()
-	sent := g.formats[false].sent
+	sent := g.formats[byDLNA].sent
 	g.mu.Unlock()
 	if sent == nil || sent.Shared == nil || !strings.Contains(w.last("a").url, "/stream/") {
 		t.Fatal("no shared conversion:", sent, w.last("a"))

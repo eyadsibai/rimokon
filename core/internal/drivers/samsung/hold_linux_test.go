@@ -30,7 +30,7 @@ type holder struct {
 func aHolder(t *testing.T) holder {
 	t.Helper()
 	fresh(t, "")
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	gate := simkit.NewGate()
 	tv, err := simtv.Start(simtv.Options{Gate: gate})
 	if err != nil {
@@ -201,7 +201,7 @@ func TestARemoteThatEndsSaysThatTheKeyMayBeDown(t *testing.T) {
 		return
 	}
 	h := aHolder(t)
-	t.Setenv("BEAM_REMOTE_KEY_EVENTS", "1")
+	t.Setenv("RIMOKON_REMOTE_KEY_EVENTS", "1")
 	in, terminal := io.Pipe()
 	done := make(chan error, 1)
 	go func() { done <- h.keysFrom(t.Context(), term.ReadKeys(in, time.Time{}), io.Discard) }()

@@ -37,7 +37,7 @@ func TestNewJourneysOnFakeDevices(t *testing.T) {
 	f := setupFake(t)
 	before := f.tv.State()
 	var out, diag bytes.Buffer
-	cases := journeysNamed(t, directedJourneys, "sleep_timer_set_and_cancel", "key_presses", "notify_in_arabic",
+	cases := journeysNamed(t, directedJourneys, "sleep_timer_set_and_cancel", "key_presses", "notify", "notify_in_arabic",
 		"private_input_stays_out_of_the_log", "cast_a_file_and_stop", "cast_right_after_wake_on_lan")
 	if err := runJourneys(context.Background(), f.intent, f.sources, f.parent, &out, &diag, cases); err != nil {
 		t.Fatalf("%v\n%s\n%s", err, out.String(), diag.String())
@@ -46,8 +46,13 @@ func TestNewJourneysOnFakeDevices(t *testing.T) {
 		includes(t, out.String(), "PASS "+j.name+"\n")
 	}
 	got := f.tv.State()
-	if !slices.Contains(got.Toasts, arabicNotice) {
-		t.Fatalf("the TV didn't show the Arabic notice: %q", got.Toasts)
+	if !slices.Contains(got.Toasts, englishNotice) || !slices.Contains(got.Toasts, arabicNotice) {
+		t.Fatalf("the TV didn't show both notices: %q", got.Toasts)
+	}
+	for _, notice := range got.Toasts {
+		if !strings.Contains(notice, "rimokon") && !strings.Contains(notice, "ريموكون") {
+			t.Errorf("a notice on the TV doesn't say who it's from: %q", notice)
+		}
 	}
 	includes(t, strings.Join(got.Keys, " "), "RIGHT RIGHT LEFT LEFT")
 	launches, err := json.Marshal(got.Launches)
@@ -175,12 +180,12 @@ func TestNewJourneysAllowlist(t *testing.T) {
 	for _, args := range [][]string{
 		{"seek", "30"}, {"seek", "+10"}, {"seek", "-5"}, {"tv", "notify", arabicNotice},
 		{"tv", "key", "RIGHT", "RIGHT"}, {"tv", "key", "LEFT", "LEFT"}, {"youtube", "search", "--on-tv", "--stdin"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "/private/scratch/Videos/beam-e2e-long-b.mp4"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "/private/scratch/Videos/rimokon-e2e-long-b.mp4"},
 		{"cast", "next"}, {"cast", "prev"}, {"cast", "jump", "1"},
 		{"cast", "pause"}, {"cast", "resume"}, {"cast", "resync"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "living"},
-		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "--to", "living"},
+		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"}, {"tv", "close", "--home", browserApp},
 	} {
 		if !allowedArgs(r, args) {
 			t.Fatalf("refused journey command %q", args)
@@ -192,16 +197,16 @@ func TestNewJourneysAllowlist(t *testing.T) {
 		{"cast", publicShortLink}, {"cast", public4KLink}, {"youtube", publicYouTubeID},
 		{"tv", "shot", "/private/scratch/shots/notify-arabic.png"}, {"tv", "notify", "another notice"},
 		{"youtube", "search", "--stdin"}, {"type", "--stdin"}, {"cast", "jump", "2"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long-b.mp4", "/private/scratch/Videos/beam-e2e-long.mp4"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "/elsewhere/beam-e2e-long-b.mp4"},
-		{"cast", "/elsewhere/beam-e2e-long.mp4", "--to", "living"}, {"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "bedroom"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--all"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long-b.mp4", "/private/scratch/Videos/rimokon-e2e-long.mp4"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "/elsewhere/rimokon-e2e-long-b.mp4"},
+		{"cast", "/elsewhere/rimokon-e2e-long.mp4", "--to", "living"}, {"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "--to", "bedroom"},
+		{"cast", "/private/scratch/Videos/rimokon-e2e-long.mp4", "--all"}, {"tv", "close", "--home", "netflix"},
 	} {
 		if allowedArgs(r, args) {
 			t.Fatalf("accepted %q without its opt-in", args)
 		}
 	}
-	values := genericIntentEnv("127.80.1.20", "/staged/beam")
+	values := genericIntentEnv("127.80.1.20", "/staged/rimokon")
 	values["RIMOKON_E2E_SCREENSHOT"], values["RIMOKON_E2E_PUBLIC_YOUTUBE"] = "1", "1"
 	intent, err := ParseIntent(lookup(values))
 	check(t, err)
@@ -319,7 +324,7 @@ func TestSoundRightAfterWakeRefused(t *testing.T) {
 				if err != nil {
 					t.Fatalf("one refusal failed the journey: %v\n%s", err, diag.String())
 				}
-				includes(t, diag.String(), "e2e: one command failed right after the wake: beam vol ")
+				includes(t, diag.String(), "e2e: one command failed right after the wake: rimokon vol ")
 			} else if err == nil || !strings.Contains(err.Error(), "#479") {
 				t.Fatalf("two refusals: %v\n%s", err, out.String())
 			}
@@ -328,10 +333,10 @@ func TestSoundRightAfterWakeRefused(t *testing.T) {
 	}
 }
 
-// On a real LG that's off, beam tv vol fails after the driver's 14 s
+// On a real LG that's off, rimokon tv vol fails after the driver's 14 s
 // connect wait (#611's real run: 15 s), once, saying what to do.
 func TestOffVolFailure(t *testing.T) {
-	said := "TV at <selected LG> not reachable (no answer in 14 s). Is it on? Try: rimokon on\n"
+	said := "TV not reachable (no answer in 14 s). Is it on? Try: rimokon on\n"
 	check(t, offVolFailure(Result{Code: 1, Err: said}, 15*time.Second))
 	for _, tc := range []struct {
 		name   string
@@ -341,7 +346,7 @@ func TestOffVolFailure(t *testing.T) {
 	}{
 		{"a retry loop", Result{Code: 1, Err: said}, 26 * time.Second, "took 26s"},
 		{"said twice", Result{Code: 1, Err: said + said}, 15 * time.Second, "2 times: does it retry"},
-		{"another message", Result{Code: 1, Err: "TV at <selected LG> not reachable\n"}, 2 * time.Second, "Is it on? Try: rimokon on"},
+		{"another message", Result{Code: 1, Err: "TV not reachable\n"}, 2 * time.Second, "Is it on? Try: rimokon on"},
 		{"it succeeded", Result{Code: 0, Out: "12\n"}, time.Second, "exited 0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

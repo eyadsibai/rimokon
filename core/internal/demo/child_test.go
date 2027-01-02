@@ -16,10 +16,18 @@ import (
 
 const childTestRun = "-test.run=^TestDemoChildHelper$"
 
-func TestDemoChildHelper(t *testing.T) {
-	if !slices.Contains(os.Args, childTestRun) {
-		t.Skip("child protocol helper")
+// asChild skips t, unless these tests were started again with run, as the demo's child. The demo gives that its whole
+// environment, and the child checks it to the letter. So what testguard has added goes again.
+func asChild(t *testing.T, run string) {
+	t.Helper()
+	if !slices.Contains(os.Args, run) {
+		t.Skip("it's for the demo's child")
 	}
+	os.Unsetenv("DBUS_SYSTEM_BUS_ADDRESS")
+}
+
+func TestDemoChildHelper(t *testing.T) {
+	asChild(t, childTestRun)
 	child, err := acceptChild(os.NewFile(3, "demo-control"))
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +39,7 @@ func TestDemoChildHelper(t *testing.T) {
 	if !demomode.Active().AllowsTCP(demomode.Active().Endpoints().LGTLS.String()) {
 		t.Fatal("owned endpoint refused")
 	}
-	if os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+	if os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 		t.Fatal("child can discover")
 	}
 	<-child.Context().Done()
@@ -88,7 +96,7 @@ func TestChildRejectsAmbientProfileBeforeActivation(t *testing.T) {
 	}
 	defer link.Close()
 	cmd := exec.CommandContext(t.Context(), os.Args[0], childTestRun)
-	cmd.Env = append(s.profile.environment(os.Environ()), "HOME="+t.TempDir(), "LGTV_HOST=192.0.2.1")
+	cmd.Env = append(s.profile.environment(os.Environ()), "HOME="+t.TempDir(), "RIMOKON_LG_HOST=192.0.2.1")
 	cmd.ExtraFiles = []*os.File{fd}
 	var output strings.Builder
 	cmd.Stdout, cmd.Stderr = &output, &output

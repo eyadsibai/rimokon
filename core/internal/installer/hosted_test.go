@@ -25,9 +25,9 @@ func hostedInstallerArtifact(t *testing.T) string {
 	if !hostedInstallerAllowed() {
 		t.Skip("real installer acceptance runs only in the explicitly opted-in hosted job")
 	}
-	path := os.Getenv("RIMOKON_INSTALLER_TEST_BEAM")
+	path := os.Getenv("RIMOKON_INSTALLER_TEST_BIN")
 	if !filepath.IsAbs(path) || !executable(path) {
-		t.Fatal("hosted installer acceptance needs an absolute executable RIMOKON_INSTALLER_TEST_BEAM")
+		t.Fatal("hosted installer acceptance needs an absolute executable RIMOKON_INSTALLER_TEST_BIN")
 	}
 	return path
 }
@@ -202,8 +202,7 @@ func shellWord(word string) string {
 	return "'" + strings.ReplaceAll(word, "'", "'\"'\"'") + "'"
 }
 
-// These six cases preserve the former Python InstallerTests methods one for
-// one, against the same actual scratch checkout and release-style binary.
+// These cases use a scratch checkout and the same binary as a release.
 func TestHostedCheckoutInstaller(t *testing.T) {
 	artifact := hostedInstallerArtifact(t)
 	t.Run("install_and_uninstall_prune_our_folders", func(t *testing.T) {

@@ -25,12 +25,13 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
 // A link's server chooses what the relay fetches next: a redirect, a playlist's entries. This is
-// what keeps it from sending Beam to this computer or the home network. What counts is the address
+// what keeps it from sending Rimokon to this computer or the home network. What counts is the address
 // a connection is really about to be made to, each time: a name's answer can change.
 
 // Page is the link the user gave, or a library's address for its video. When it's at home (a
@@ -40,11 +41,11 @@ type Page struct {
 	home   netip.Addr // its address at home; none (not valid) when it's on the web
 	missed bool       // it didn't answer, so there's no telling
 	public bool       // it was at home, but by a name that anyone could have (visit)
-	theirs bool       // the user gave Beam this address (theUsersOwn): a library's
+	theirs bool       // the user gave Rimokon this address (theUsersOwn): a library's
 }
 
 // visitDial is how visit connects (a var for the tests, which see that none reaches the network).
-var visitDial = netdial.Dialer{}.DialContext
+var visitDial = plextv.DialDirect(netdial.Dialer{}.DialContext)
 
 // proxyOf is the user's proxy for a request, from the environment (a var for the tests, which
 // aren't the developer's to proxy).
@@ -54,7 +55,7 @@ var proxyOf = http.ProxyFromEnvironment
 // its server for something, so no answer of the server's has a part in it, and a name that only
 // later becomes a home address isn't let in. Nor is a name that anyone could have: its owner says
 // where it leads, and may say a home address. It's at home only as an address, a name that only a
-// home network has (nas.local, nas), one the user gave Beam (theUsersOwn), or, over HTTPS, a
+// home network has (nas.local, nas), one the user gave Rimokon (theUsersOwn), or, over HTTPS, a
 // name whose certificate the server there shows: whoever points a name at a home address can't
 // have a device there show one.
 func visit(ctx context.Context, link string) *Page {
@@ -64,7 +65,7 @@ func visit(ctx context.Context, link string) *Page {
 		return p
 	}
 	if proxy, err := proxyOf(req); proxy != nil || err != nil {
-		return p // the proxy connects, and Beam never sees where to
+		return p // the proxy connects, and Rimokon never sees where to
 	}
 	u := req.URL
 	if u.Hostname() == "" {
@@ -93,7 +94,7 @@ func visit(ctx context.Context, link string) *Page {
 
 type usersOwn struct{}
 
-// theUsersOwn is for a visit to an address that the user gave Beam (a library's): its name is
+// theUsersOwn is for a visit to an address that the user gave Rimokon (a library's): its name is
 // theirs, so it's at home if their DNS says so.
 func theUsersOwn(ctx context.Context) context.Context {
 	return context.WithValue(ctx, usersOwn{}, true)
@@ -165,12 +166,12 @@ func leadsHome(ctx context.Context, name string, port int) (lookedUp, error) {
 }
 
 // proxyLooksUp is whether the user says that their proxy looks names up itself, and knows names
-// this computer's DNS has no answer for, or fails to look up (CAST_PROXY_DNS=1: a company's
+// this computer's DNS has no answer for, or fails to look up (RIMOKON_CAST_PROXY_DNS=1: a company's
 // proxy, split DNS, a proxy app that answers made-up addresses, a network where only the proxy
 // resolves names). Then such a name goes to the proxy, which looks it up
 // itself, as before #358. A name this computer's DNS answers is still given as its address.
 func proxyLooksUp() bool {
-	v, _ := config.Setting("CAST_PROXY_DNS", "")
+	v, _ := config.Setting("RIMOKON_CAST_PROXY_DNS", "")
 	return v == "1"
 }
 
@@ -184,7 +185,7 @@ func errProxyOnly(host string, madeUp bool) *Error {
 		"a proxied cast's name has no address but the proxy's"}
 }
 
-// usersOwn says whether the user gave Beam the page's address.
+// usersOwn says whether the user gave Rimokon the page's address.
 func (p *Page) usersOwn() bool { return p != nil && p.theirs }
 
 // owns says whether an address is on the page's own host, by its name as it was given or as

@@ -41,7 +41,7 @@ func newLab(t *testing.T, conf string) *lab {
 	t.Helper()
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": home + "/config", "XDG_STATE_HOME": home + "/state",
-		"XDG_RUNTIME_DIR": home + "/run", "BEAM_TV": "", "DLNA_PORT": "", "BEAM_NO_DISCOVERY": "1"} {
+		"XDG_RUNTIME_DIR": home + "/run", "RIMOKON_TV": "", "RIMOKON_DLNA_PORT": "", "RIMOKON_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
 	l := &lab{t: t, open: map[string]bool{}, fail: map[string]error{}, macs: map[string]string{}, tools: map[string]bool{}}
@@ -67,6 +67,7 @@ func newLab(t *testing.T, conf string) *lab {
 		},
 		canUse: func(string) bool { return false },
 		path:   route.To,
+		apps:   []string{home + "/Applications"},
 	}
 	t.Cleanup(func() { route.Saved(nil) }) // the next test has other devices at these addresses
 	return l
@@ -93,7 +94,7 @@ func (l *lab) check(group, title string) Check {
 	return Check{}
 }
 
-// Nothing of Beam runs by uv now (beam mpris, the last, is Go's), so it isn't asked about.
+// Nothing of Rimokon runs by uv, so it isn't asked about.
 func TestNoUV(t *testing.T) {
 	l := newLab(t, "")
 	l.tools["uv"], l.tools["jq"] = false, false
@@ -622,7 +623,7 @@ func TestTheFirewallsLine(t *testing.T) {
 		t.Errorf("%+v", c)
 	}
 	// The port is the config's, whatever the environment says, as when casting
-	t.Setenv("DLNA_PORT", "7000")
+	t.Setenv("RIMOKON_DLNA_PORT", "7000")
 	l.write(rules, strings.ReplaceAll(allow, "8765", "7000"))
 	if c := l.check("casting", title); c.Status != OK {
 		t.Errorf("the environment's port: %+v", c)
@@ -643,7 +644,7 @@ func TestRandomCastingPortFirewallGuidance(t *testing.T) {
 	const cec = "tv.desk.kind = 'cec'\ntv.desk.host = 'auto'\n"
 	want := Check{Group: "casting", Status: Warn, Title: "firewall",
 		Detail: "ufw is running. A firewall rule can't follow a randomly selected casting port. Firewall reachability was not assessed",
-		Fix:    "set cast.dlna_port in config.toml (or DLNA_PORT if it is unset there) to a fixed port such as 8765"}
+		Fix:    "set cast.dlna_port in config.toml (or RIMOKON_DLNA_PORT if it is unset there) to a fixed port such as 8765"}
 	for _, tc := range []struct {
 		name, config, env string
 		readable          bool
@@ -655,7 +656,7 @@ func TestRandomCastingPortFirewallGuidance(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			l := newLab(t, tc.config)
-			t.Setenv("DLNA_PORT", tc.env)
+			t.Setenv("RIMOKON_DLNA_PORT", tc.env)
 			l.tools["ufw"] = true
 			if tc.readable {
 				// A rule mentioning literal port 0 doesn't follow the chosen port.
@@ -684,7 +685,7 @@ func TestRandomCastingPortFirewallGuidance(t *testing.T) {
 	}
 	t.Run("saved fixed port wins", func(t *testing.T) {
 		l := newLab(t, tv+"cast.dlna_port = 8765\n")
-		t.Setenv("DLNA_PORT", "0")
+		t.Setenv("RIMOKON_DLNA_PORT", "0")
 		l.tools["ufw"] = true
 		l.write(l.root+"/etc/ufw/user.rules", "### tuple ### allow any 8765 0.0.0.0/0 any 192.0.2.10 in\n")
 		if got := l.check("casting", "firewall lets tv in"); got.Status != OK {
@@ -771,7 +772,7 @@ func TestUFWVerdict(t *testing.T) {
 	}
 }
 
-// A line of the log that isn't as Beam writes them is passed over.
+// A line of the log that isn't as Rimokon writes them is passed over.
 func TestADamagedLog(t *testing.T) {
 	l := newLab(t, "")
 	now := time.Now().Format("2006-01-02T15:04:05")
@@ -788,8 +789,8 @@ func TestADamagedLog(t *testing.T) {
 	}
 }
 
-// The log is the one beam started with, though asking LG may set the config's XDG_STATE_HOME.
-func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
+// The log is the one rimokon started with, though asking LG may set the config's XDG_STATE_HOME.
+func TestTheLogIsTheOneRimokonStartedWith(t *testing.T) {
 	l := newLab(t, "tv.tv.kind = \"lg\"\ntv.tv.host = \"192.0.2.10\"\n")
 	l.tools["sunshine"] = true
 	l.write(config.KeysDir()+"/tv.lg-devmode-token", "secretToken1")
@@ -829,7 +830,7 @@ func TestASpeakersPort(t *testing.T) {
 	}
 }
 
-// A speaker of a kind Beam doesn't know isn't asked, even with a port=.
+// A speaker of a kind Rimokon doesn't know isn't asked, even with a port=.
 func TestAnUnknownSpeakerIsntAsked(t *testing.T) {
 	l := newLab(t, "speaker.bad.kind = \"bose\"\nspeaker.bad.host = \"192.0.2.7\"\nspeaker.bad.port = 7000\n")
 	l.open["192.0.2.7:7000"] = true
@@ -863,9 +864,9 @@ func TestDevMode(t *testing.T) {
 		{"Developer Mode session: 31:12:00 remaining\n", true, OK, "Developer Mode session: 31:12:00 remaining", ""},
 		{"a warning\nrimokon: LG refused the Developer Mode token (expired)\n", false, Fail, "rimokon: LG refused the Developer Mode token (expired)",
 			"turn Developer Mode on again on the TV, reinstall Moonlight, then: rimokon -t tv devmode fetch"},
-		{"rimokon: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token\n", false, Fail,
-			"rimokon: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token",
-			"unset LGTV_DEVMODE_TOKEN, or set it to the token"},
+		{"rimokon: RIMOKON_LG_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset RIMOKON_LG_DEVMODE_TOKEN or set it to the token\n", false, Fail,
+			"rimokon: RIMOKON_LG_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset RIMOKON_LG_DEVMODE_TOKEN or set it to the token",
+			"unset RIMOKON_LG_DEVMODE_TOKEN, or set it to the token"},
 		{"rimokon: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n", false, Fail,
 			"rimokon: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`",
 			"rimokon -t tv devmode fetch"},
@@ -1146,7 +1147,7 @@ func TestMenuRowsOfBefore(t *testing.T) {
 	}
 }
 
-func TestDoctorReportsBeamVersion(t *testing.T) {
+func TestDoctorReportsRimokonVersion(t *testing.T) {
 	l := newLab(t, "")
 	if c := l.check("rimokon", "version"); c.Status != OK || c.Detail == "" {
 		t.Errorf("missing Rimokon version: %+v", c)

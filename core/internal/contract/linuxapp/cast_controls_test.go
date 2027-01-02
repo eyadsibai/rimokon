@@ -33,6 +33,7 @@ type looked struct {
 	List            lookedKey            // the pad's list, when it scrolls
 	Results         lookedKey            // the list of what a YouTube search found
 	Plays           string               // the title that the TV said last, shown or not
+	Alarming        []string             // the texts in the colour of what went wrong
 }
 
 // lookedKey is a key or a group of them: what it says of itself, and where it is in the window.
@@ -97,12 +98,12 @@ func sayingLines(who string) string {
 	return `n=0; while kill -0 $$ 2>/dev/null; do if [ -e "$HOME/` + who + `-$n" ]; then cat "$HOME/` + who + `-$n"; n=$((n+1)); else sleep 0.05; fi; done`
 }
 
-// withSayingPipe is a fixture beam whose TV pipe also says what a test has it say: controls.says of "tv", and of "why"
+// withSayingPipe is a fixture rimokon whose TV pipe also says what a test has it say: controls.says of "tv", and of "why"
 // for its stderr.
-func withSayingPipe(t *testing.T, beam string) string {
+func withSayingPipe(t *testing.T, rimokon string) string {
 	t.Helper()
 	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
-	return replaceOne(t, beam, volume, volume+"    { "+sayingLines("tv")+"; } &\n    { "+sayingLines("why")+"; } >&2 &\n")
+	return replaceOne(t, rimokon, volume, volume+"    { "+sayingLines("tv")+"; } &\n    { "+sayingLines("why")+"; } >&2 &\n")
 }
 
 // withLook adds what tells a test what a window shows, and presses its controls.
@@ -151,7 +152,8 @@ func (s *smoke) withLook() {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], filled: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], filled: [], groups: [], launchers: {}, places: {}, typing: false, alarming: [] }
+      let alarm = String((surface === "cast" ? casterLoader.item : remoteLoader.item)?.urgent)
       if (remoteLoader.item && remoteLoader.item.playing) found.plays = remoteLoader.item.playing.title
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
@@ -173,6 +175,7 @@ func (s *smoke) withLook() {
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
           found.texts.push(item.text)
+          if (String(item.color) === alarm) found.alarming.push(item.text)
           found.places[item.text] = shape(item, item)
           if (item.effectiveHorizontalAlignment === Text.AlignRight) found.rights.push(item.text)
         }
@@ -211,7 +214,7 @@ func (s *smoke) withLook() {
       return boxes.length
     }
     function testDrag(surface: string, length: real, to: real, how: string): int {
-      let bars = testAll(surface).filter(item => item.knobSize !== undefined && item.maximum === length)
+      let bars = testAll(surface).filter(item => item.knobSize !== undefined && item.maximum === Number(length)) // Qt 6.4 leaves it a text
       bars.forEach(function(bar) {
         if (how === "drag") bar.moved(to)
         else if (how === "cancel") bar.canceled()
@@ -235,15 +238,22 @@ func (s *controls) says(who, line string) {
 	}
 }
 
-// sees waits until the window shows what's wanted, and ends the test if it never does.
+// sees waits until the window shows what's wanted, and ends the test if it never does. A look can fall between a change
+// and the frame that gives all of it a place, so what it returns was seen twice.
 func (s *controls) sees(surface, what string, want func(looked) bool) looked {
 	s.t.Helper()
 	var last string
-	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+	wait := 50 * time.Millisecond
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(wait) {
 		out, err := s.ipc("testLook", surface)
 		var l looked
-		if last = out; err == nil && json.Unmarshal([]byte(out), &l) == nil && want(l) {
-			return l
+		again := out == last
+		last, wait = out, 50*time.Millisecond
+		if err == nil && json.Unmarshal([]byte(out), &l) == nil && want(l) {
+			if again {
+				return l
+			}
+			wait = 20 * time.Millisecond // more than a frame takes
 		}
 	}
 	s.t.Fatalf("the %s window never shows %s; it has %s\n%s", surface, what, last, s.log())
@@ -308,7 +318,7 @@ func TestBroadcastStatesHaveWords(t *testing.T) {
 					t.Errorf("%s has no word for %q", lang, state)
 				}
 				line := fmt.Sprintf("tv %d · %s", i, word)
-				if i >= 2 && state != "stopped" && state != "finished" { // the caster says why, or what the TV refused
+				if i >= 2 && state != "finished" { // the caster says why, or what the TV refused
 					line += " · why"
 				}
 				want = append(want, line)
@@ -508,6 +518,20 @@ func TestAVideoCanBeStartedOver(t *testing.T) {
 					t.Fatalf("it didn't ask for %q: %s", c.asked, s.calls())
 				}
 			}
+			s.quit()
+		})
+	}
+}
+
+// Under a TV's name the caster says what that TV is doing. It once called every one of them "Living-room TV" there.
+func TestTheCasterSaysWhatTheTVIsDoing(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			s := newControls(t, "LANGUAGE="+lang)
+			idle := appWords(t, lang)["cast.state.idle"].(string)
+			s.sees("cast", "a TV that does nothing", func(l looked) bool { return l.text("living room") && l.text(idle) })
 			s.quit()
 		})
 	}

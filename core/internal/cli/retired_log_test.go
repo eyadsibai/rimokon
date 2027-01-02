@@ -22,7 +22,7 @@ const retiredLogURL = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=" + ret
 // pass those strings to a device or the contract harness's sealed argv.
 func retiredLogSandbox(t *testing.T, config string) string {
 	t.Helper()
-	for _, name := range []string{"BEAM_DEBUG", "BEAM_LOG_DEBUG", "BEAM_LOG_MAX", "BEAM_ERRFILE"} {
+	for _, name := range []string{"RIMOKON_DEBUG", "RIMOKON_LOG_DEBUG", "RIMOKON_LOG_MAX", "RIMOKON_ERRFILE"} {
 		t.Setenv(name, "")
 	}
 	return sandbox(t, config)
@@ -69,7 +69,7 @@ func TestRetiredLogCorpusCLI(t *testing.T) {
 			t.Setenv("LC_ALL", locale)
 			t.Setenv("LANG", locale)
 			for i, c := range corpus.Cases {
-				if c.In == "" { // beam log refuses an empty message, as before
+				if c.In == "" { // rimokon log refuses an empty message, as before
 					continue
 				}
 				component := fmt.Sprintf("c%d", i)
@@ -235,7 +235,7 @@ func TestRetiredLogBundleCLI(t *testing.T) {
 	if !strings.Contains(bundle("first.txt"), "tv1 at ip1 is off") {
 		t.Error("bundle did not anonymize the configured TV")
 	}
-	// Older Beam's lines, before current redaction rules.
+	// Older Rimokon's lines, before current redaction rules.
 	writeLogFixture(t, log,
 		"2026-12-11T10:00:00.000+0000 cast ERROR [1] crashed at "+home+"/Videos/"+retiredLogSecret+".mkv\n"+
 			"2026-12-11T10:00:01.000+0000 lgtv INFO [1] den at 10.0.0.7 fe80::1c2b:3cff:fe4d:5e6f%wlan0 2001:db8::7 lgwebostv.lan tv.home.arpa mac a1b2c3d4e5f6 aa-bb-cc-dd-ee-ff\n"+

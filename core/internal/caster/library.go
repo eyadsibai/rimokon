@@ -2,11 +2,12 @@ package caster
 
 import (
 	"context"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 )
 
-// Library is Beam's media libraries (Jellyfin and Plex) as the caster uses them. A video's
+// Library is Rimokon's media libraries (Jellyfin and Plex) as the caster uses them. A video's
 // source is library:<name>:<id>. An error says what's wrong; one whose message names a video
 // is an *Error, whose LogMessage doesn't.
 type Library interface {
@@ -35,12 +36,13 @@ type Titled struct{ Src, Title string }
 type LibraryVideo struct {
 	Resource *dlna.Resource // only for a media server with an approved origin and pinned address
 	Title    string
-	Duration float64 // seconds
-	Position float64 // where the server says it was stopped
-	MIME     string  // of the file as it is
-	TVURL    string  // for a TV that fetches the file itself, the token in it
-	Media    Media   // for ffmpeg: its link, and the headers with the token
-	Info     *Info   // what ffprobe would say; nil when the server doesn't
+	Duration float64   // seconds
+	Position float64   // where the server says it was stopped
+	Watched  time.Time // and when, zero when it doesn't say
+	MIME     string    // of the file as it is
+	TVURL    string    // for a TV that fetches the file itself, the token in it; "" for one that it isn't given
+	Media    Media     // for ffmpeg: its link, and the headers with the token
+	Info     *Info     // what ffprobe would say; nil when the server doesn't
 	Subs     *LibrarySubs
 }
 

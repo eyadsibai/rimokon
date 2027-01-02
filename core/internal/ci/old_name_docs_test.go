@@ -26,9 +26,7 @@ var oldNameDocuments = []struct{ file, why string }{
 	{"docs/design/rename-rimokon.md", "the plan for the rename itself: it's about both names"},
 	{"docs/release-notes/v0.11.0.md", "history: what a released version said"},
 	{"docs/release-notes/v0.12.0.md", "history: what a released version said"},
-	{"core/DRIVERS.md", "until the code has the new name (#737): it quotes the code"},
 	{"core/internal/sim/cast/testdata/provenance.md", "history: where a test's data came from"},
-	{"core/internal/shared/apps/ucdgen/README.md", "until the code has the new name (#737): the module's path"},
 }
 
 // oldNamePhrases may say Beam in one document, or in any (file is ""). The words are a regular
@@ -60,8 +58,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/release-notes/v0.13.0.md", `omarchy plugin update eyad\.beam`, "the bar widget people have"},
 	{"docs/release-notes/v0.13.0.md", `remove Beam in System Settings`, "the login item the Mac keeps"},
 	{"docs/release-notes/v0.13.0.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
-	{"docs/install.md", `is still called "Beam"`, "Samsung and Android TVs, Plex and Jellyfin know this computer by that name"},
-	{"docs/design.md", `extension/icons/beam-`, "the icon files keep their names"},
+	{"docs/install.md", `is still called "Beam"`, "Samsung and Android TVs know this computer by that name"},
 	{"docs/configuration.md", "(?m)^\\| `BEAM_[A-Z_]+(<name>)?` \\|", "the plain settings file from before v0.11 has these names"},
 	{"docs/using-beam.md", `remove \*\*Beam\*\*|before Beam became Rimokon`, "Samsung TVs know this computer by that name"},
 	{"docs/omarchy-and-mac.md", `eyad\.beam`, "the old bar widget, to be replaced"},
@@ -70,16 +67,13 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"skills/rimokon/SKILL.md", `remove Beam from its Device List`, "Samsung TVs know this computer by that name"},
 	{"skills/rimokon/SKILL.md", "formerly `beam`", "so an agent finds the skill when someone says beam"},
 
-	// Names of real files and settings, which the code changes later (#737)
+	// Names of real files, folders and packages
 	{"packaging/aur/README.md", `beam-tv, beam-tv-bin and beam-tv-git|check-upgrade\.sh takes beam-tv-bin`, "the packages that these take the place of"},
 	{"", `using-beam\.md`, "this guide's file name: released versions link to it"},
 	{"CONTRIBUTING.md", `called Beam until v0\.13\.0|a document says Beam`, "says what happened to the name, and what this check does"},
 	{"docs/install.md", `tv\.beam\.devmode-renew`, "the old launch agent, to be taken out"},
 	{"extension/README.md", `'beam_send'`, "the bookmarklet's window, as people have it saved"},
-	{"CONTRIBUTING.md", `BeamLog`, "a name in the code"},
-	{"core/cmd/rimokon-e2e-real/README.md", `<beam or tv>`, "what the timing checks print"},
 	{"CONTRIBUTING.md", `beam-tv-emulator|beam-atv-emulator`, "the emulators' folders"},
-	{"", `RIMOKON_E2E_BEAM\b`, "the real-TV checks' setting for the program to test"},
 }
 
 // oldNameProblems is every line of the documents that says Beam without being allowed to, and

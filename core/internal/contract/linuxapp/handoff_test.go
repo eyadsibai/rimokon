@@ -18,10 +18,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// The running app and beam's -t: two TVs of the same kind, each a simulated receiver (the
-// fixture beam writes what each TV's pipe is sent to keys-<tv>). A remote that runs for
+// The running app and rimokon's -t: two TVs of the same kind, each a simulated receiver (the
+// fixture rimokon writes what each TV's pipe is sent to keys-<tv>). A remote that runs for
 // den is asked for bedroom; the next key must reach the TV the app says it controls, and
-// beam must say which that is.
+// rimokon must say which that is.
 
 func twoTVStatus(name string) string {
 	return `{"tv":{"id":"` + name + `","backend":"lg","reachable":true,"on":true,"volume":12},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[],` +
@@ -38,7 +38,7 @@ func newHandoff(t *testing.T, old bool) (*smoke, string) {
 	s.write("status-den.json", twoTVStatus("den"), 0600)
 	s.write("status-bedroom.json", twoTVStatus("bedroom"), 0600)
 	if old {
-		// An app from before beam named the TV: it has no request function
+		// An app from before rimokon named the TV: it has no request function
 		path := filepath.Join(s.app, "shell.qml")
 		raw, err := os.ReadFile(path)
 		if err != nil {
@@ -57,34 +57,34 @@ func newHandoff(t *testing.T, old bool) (*smoke, string) {
 	return s, contract.New(t).Path("install/bin/rimokon")
 }
 
-type beamRun struct {
+type rimokonRun struct {
 	stdout, stderr string
 	code           int
 }
 
-func (s *smoke) runBeam(beam string, args ...string) beamRun {
+func (s *smoke) runRimokon(rimokon string, args ...string) rimokonRun {
 	s.t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, beam, args...)
+	cmd := exec.CommandContext(ctx, rimokon, args...)
 	cmd.Env = append(append([]string{}, s.env...), "RIMOKON_APP_DIR="+s.app)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
-	run := beamRun{stdout.String(), stderr.String(), 0}
+	run := rimokonRun{stdout.String(), stderr.String(), 0}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) {
 		run.code = exit.ExitCode()
 	} else if err != nil {
-		s.t.Fatalf("beam %v: %v", args, err)
+		s.t.Fatalf("rimokon %v: %v", args, err)
 	}
 	return run
 }
 
-func (s *smoke) wantBeam(beam string, args []string, code int, stdout, stderr string) {
+func (s *smoke) wantRimokon(rimokon string, args []string, code int, stdout, stderr string) {
 	s.t.Helper()
-	if got := s.runBeam(beam, args...); got.code != code || got.stdout != stdout || got.stderr != stderr {
-		s.t.Fatalf("beam %v: exit %d, stdout %q, stderr %q; want exit %d, stdout %q, stderr %q\n%s", args, got.code, got.stdout, got.stderr, code, stdout, stderr, s.log())
+	if got := s.runRimokon(rimokon, args...); got.code != code || got.stdout != stdout || got.stderr != stderr {
+		s.t.Fatalf("rimokon %v: exit %d, stdout %q, stderr %q; want exit %d, stdout %q, stderr %q\n%s", args, got.code, got.stdout, got.stderr, code, stdout, stderr, s.log())
 	}
 }
 
@@ -115,9 +115,9 @@ func (s *smoke) pressReaches(key, want, other string) {
 	}
 }
 
-func (s *smoke) onDen(beam string) appState {
+func (s *smoke) onDen(rimokon string) appState {
 	s.t.Helper()
-	s.wantBeam(beam, []string{"-t", "den", "remote", "--window"}, 0, "the remote is controlling den\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "den", "remote", "--window"}, 0, "the remote is controlling den\n", "")
 	state := s.waitFor("remote on den", func(state appState) bool { return state.Connected && state.Target == "den" })
 	if state.Label != "den" {
 		s.t.Errorf("heading names %q", state.Label)
@@ -129,18 +129,18 @@ func (s *smoke) onDen(beam string) appState {
 const askBedroom = "the remote asks whether to switch from den to bedroom; it stays on den until you accept\n"
 
 func TestHandoffSameTVRaisesTheWindow(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
-	s.wantBeam(beam, []string{"-t", "den", "remote", "--window"}, 0, "the remote is controlling den\n", "")
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
+	s.wantRimokon(rimokon, []string{"-t", "den", "remote", "--window"}, 0, "the remote is controlling den\n", "")
 	state := s.waitFor("still den", func(state appState) bool { return state.Connected })
 	if state.Target != "den" || state.Pending != "" {
 		t.Errorf("same TV changed the app: %#v", state)
 	}
 	s.pressReaches("DOWN", "den", "bedroom")
 	// Asked for bedroom and then for den again: den it is, and the question is off
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	id := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" }).PendingID
-	s.wantBeam(beam, []string{"-t", "den", "remote", "--window"}, 0, "the remote is controlling den\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "den", "remote", "--window"}, 0, "the remote is controlling den\n", "")
 	state = s.waitFor("the question is off", func(state appState) bool { return state.Pending == "" })
 	if state.Target != "den" || state.Requests[id] != "superseded" {
 		t.Errorf("asked for den after bedroom: %#v", state)
@@ -149,9 +149,9 @@ func TestHandoffSameTVRaisesTheWindow(t *testing.T) {
 		t.Errorf("a switch no longer asked was answered: %q (%v)", out, err)
 	}
 	s.pressReaches("LEFT", "den", "bedroom")
-	// The default changed from a terminal (beam use bedroom): the running remote stays on den
+	// The default changed from a terminal (rimokon use bedroom): the running remote stays on den
 	s.write("config/rimokon/config.toml", "default = 'bedroom'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.251'\n", 0600)
-	s.wantBeam(beam, []string{"remote", "--window"}, 0, "", "")
+	s.wantRimokon(rimokon, []string{"remote", "--window"}, 0, "", "")
 	if state = s.waitFor("still den", func(state appState) bool { return state.Connected }); state.Target != "den" || state.Pending != "" {
 		t.Errorf("a new default moved the running remote: %#v", state)
 	}
@@ -212,26 +212,26 @@ console.log(JSON.stringify(windowOpen.command));`
 }
 
 func TestHandoffBarShortcutClosesRemoteOnAnotherTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
 	// Leave Cast on den so we can observe the state after the Remote closes.
-	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.waitFor("both windows", func(state appState) bool { return slices.Equal(state.Windows, []string{"remote", "cast"}) })
 	// Account for the initial remote's actions before measuring later ones.
 	requireCalls(t, s, "rimokon -t =den tv pipe", "rimokon -t =den apps --json")
 	args := panelShortcut(t, "bedroom")
-	s.wantBeam(beam, args, 0, "", "")
+	s.wantRimokon(rimokon, args, 0, "", "")
 	state := s.waitFor("shortcut closed the remote", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) })
 	if state.Target != "den" || state.Pending != "" {
 		t.Fatalf("closing moved the app or asked a question: %#v", state)
 	}
 	// Pressing it when closed still asks before switching to the bar's selected TV.
 	mark := len(s.calls())
-	s.wantBeam(beam, args, 0, askBedroom, "")
+	s.wantRimokon(rimokon, args, 0, askBedroom, "")
 	state = s.waitFor("switch question", func(state appState) bool { return state.Pending == "bedroom" && state.Prompts.Remote })
 	id := state.PendingID
 	// The next press closes even while a question is present, discarding that request.
-	s.wantBeam(beam, args, 0, "", "")
+	s.wantRimokon(rimokon, args, 0, "", "")
 	state = s.waitFor("shortcut closed the waiting remote", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) && state.Pending == "" })
 	if state.Target != "den" || state.Requests[id] != "superseded" {
 		t.Fatalf("closed question was not discarded: %#v", state)
@@ -248,16 +248,16 @@ func TestHandoffBarShortcutClosesRemoteOnAnotherTV(t *testing.T) {
 		}
 	}
 	// A normal toggle can open the window again without inheriting the hold.
-	s.wantBeam(beam, []string{"remote", "--window", "--toggle"}, 0, "", "")
+	s.wantRimokon(rimokon, []string{"remote", "--window", "--toggle"}, 0, "", "")
 	s.waitFor("remote reopened on den", func(state appState) bool { return state.Connected && state.Target == "den" && state.Pending == "" })
 	s.pressReaches("RIGHT", "den", "bedroom")
 }
 
 func TestHandoffBarShortcutClosesLastRemote(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.start("remote", "BEAM_TV=den")
+	s, rimokon := newHandoff(t, false)
+	s.start("remote", "RIMOKON_TV=den")
 	s.waitFor("remote on den", func(state appState) bool { return state.Connected && state.Target == "den" })
-	s.wantBeam(beam, panelShortcut(t, "bedroom"), 0, "", "")
+	s.wantRimokon(rimokon, panelShortcut(t, "bedroom"), 0, "", "")
 	s.waitExit()
 	if strings.Contains(s.calls(), "-t =bedroom") {
 		t.Errorf("closing the last window contacted bedroom:\n%s", s.calls())
@@ -265,18 +265,18 @@ func TestHandoffBarShortcutClosesLastRemote(t *testing.T) {
 }
 
 func TestHandoffUnnamedToggleCancelsHeldRemoteQuestion(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
-	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
+	s.wantRimokon(rimokon, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.waitFor("both windows", func(state appState) bool { return slices.Equal(state.Windows, []string{"remote", "cast"}) })
 	requireCalls(t, s, "rimokon -t =den tv pipe", "rimokon -t =den apps --json")
 	args := []string{"remote", "--window", "--toggle"}
-	s.wantBeam(beam, args, 0, "", "")
+	s.wantRimokon(rimokon, args, 0, "", "")
 	s.waitFor("only cast remains", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) })
 	mark := len(s.calls())
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	question := s.waitFor("held question", func(state appState) bool { return state.Pending == "bedroom" && state.Prompts.Remote })
-	s.wantBeam(beam, args, 0, "", "")
+	s.wantRimokon(rimokon, args, 0, "", "")
 	state := s.waitFor("only cast remains", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) })
 	if state.Pending != "" || state.Requests[question.PendingID] != "superseded" {
 		t.Fatalf("untargeted shortcut closed remote window but left its question actionable: pending=%q outcome=%q", state.Pending, state.Requests[question.PendingID])
@@ -289,14 +289,14 @@ func TestHandoffUnnamedToggleCancelsHeldRemoteQuestion(t *testing.T) {
 			t.Errorf("untargeted closing started a remote operation: %q", line)
 		}
 	}
-	s.wantBeam(beam, args, 0, "", "")
+	s.wantRimokon(rimokon, args, 0, "", "")
 	s.waitFor("remote reopened on den", func(state appState) bool { return state.Connected && state.Target == "den" && state.Pending == "" })
 	s.pressReaches("RIGHT", "den", "bedroom")
 	// A question asked by the caster belongs to that window and must survive
 	// closing the remote, so it can still be answered there.
-	s.wantBeam(beam, []string{"-t", "bedroom", "cast", "--window"}, 0, "the caster asks whether to switch from den to bedroom; it stays on den until you accept\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "cast", "--window"}, 0, "the caster asks whether to switch from den to bedroom; it stays on den until you accept\n", "")
 	question = s.waitFor("caster question", func(state appState) bool { return state.Pending == "bedroom" && state.Prompts.Cast })
-	s.wantBeam(beam, args, 0, "", "")
+	s.wantRimokon(rimokon, args, 0, "", "")
 	state = s.waitFor("cast with its own question", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) })
 	if state.PendingID != question.PendingID || state.Requests[question.PendingID] != "prompt" {
 		t.Fatalf("closing remote discarded caster question: %#v", state)
@@ -307,9 +307,9 @@ func TestHandoffUnnamedToggleCancelsHeldRemoteQuestion(t *testing.T) {
 }
 
 func TestHandoffDeclineKeepsTheTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	state := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" })
 	if state.Target != "den" {
 		t.Fatalf("switched before it was accepted: %#v", state)
@@ -331,9 +331,9 @@ func TestHandoffDeclineKeepsTheTV(t *testing.T) {
 }
 
 func TestHandoffAcceptMovesKeysToTheNewTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	state := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" })
 	id := state.PendingID
 	if out, err := s.ipc("answer", id, "true"); err != nil || out != "accepted" {
@@ -347,19 +347,19 @@ func TestHandoffAcceptMovesKeysToTheNewTV(t *testing.T) {
 	}
 	s.pressReaches("OK", "bedroom", "den")
 	// Asked again for bedroom, it is the TV now
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, "the remote is controlling bedroom\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, "the remote is controlling bedroom\n", "")
 	if !strings.Contains(s.calls(), "rimokon -t =bedroom tv pipe\n") {
 		t.Errorf("no pipe for bedroom:\n%s", s.calls())
 	}
 }
 
 func TestHandoffOldAppIsAnError(t *testing.T) {
-	s, beam := newHandoff(t, true)
+	s, rimokon := newHandoff(t, true)
 	// Started with no TV named: the default, den
-	s.wantBeam(beam, []string{"remote", "--window"}, 0, "", "")
+	s.wantRimokon(rimokon, []string{"remote", "--window"}, 0, "", "")
 	s.waitFor("remote on den", func(state appState) bool { return state.Connected && state.Target == "den" })
 	s.pressReaches("UP", "den", "bedroom")
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 1, "",
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 1, "",
 		"rimokon: the Rimokon app that's running is older than this rimokon and can't be told which TV to use; close its windows, then run this again\n")
 	state := s.waitFor("still den", func(state appState) bool { return state.Connected })
 	if state.Target != "den" || state.Pending != "" {
@@ -368,7 +368,7 @@ func TestHandoffOldAppIsAnError(t *testing.T) {
 	s.pressReaches("DOWN", "den", "bedroom")
 }
 
-// callsSince is what beam was asked from mark on (len of calls.log when the test took it).
+// callsSince is what rimokon was asked from mark on (len of calls.log when the test took it).
 func (s *smoke) callsSince(mark int) []string {
 	return strings.Split(strings.TrimSpace(s.calls()[mark:]), "\n")
 }
@@ -376,12 +376,12 @@ func (s *smoke) callsSince(mark int) []string {
 // The question opens the Remote for bedroom while only Cast runs, on den in standby. Until
 // it's answered, the new window starts nothing for den: no pipe, no wake, no app list.
 func TestHandoffAQuestionInANewWindowTouchesNoTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
+	s, rimokon := newHandoff(t, false)
 	s.write("power-den", "Active Standby", 0600)
-	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.waitFor("caster on den", func(state appState) bool { return state.Target == "den" && state.TV == "den" })
 	mark := len(s.calls())
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	state := s.waitFor("both windows ask", func(state appState) bool {
 		return state.Pending == "bedroom" && state.Prompts.Remote && state.Prompts.Cast
 	})
@@ -408,10 +408,10 @@ func TestHandoffAQuestionInANewWindowTouchesNoTV(t *testing.T) {
 
 // After Accept, whatever the windows do names bedroom, and what was waiting for den went to den.
 func TestHandoffAfterAcceptEveryCommandNamesTheNewTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
 	s.call("testHoldPad")
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	id := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" }).PendingID
 	mark := len(s.calls())
 	// A level set just before accepting goes to den, the TV it was set for
@@ -443,8 +443,8 @@ func TestHandoffAfterAcceptEveryCommandNamesTheNewTV(t *testing.T) {
 
 // A status asked of den before the switch and answered after it says nothing of bedroom.
 func TestHandoffDropsDensLateStatus(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
 	s.write("hold-status-den", "", 0600)
 	end := time.Now().Add(20 * time.Second)
 	for time.Now().Before(end) && !s.exists("status-started-den") {
@@ -453,7 +453,7 @@ func TestHandoffDropsDensLateStatus(t *testing.T) {
 	if !s.exists("status-started-den") {
 		t.Fatal("den's status was never asked")
 	}
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	id := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" }).PendingID
 	if out, err := s.ipc("testAccept", id); err != nil || out != "accepted" {
 		t.Fatalf("accept: %q (%v)", out, err)
@@ -467,12 +467,12 @@ func TestHandoffDropsDensLateStatus(t *testing.T) {
 
 // Declined, the Remote that opened for the question is den's, still without a wake.
 func TestHandoffDeclinedNewWindowStaysOnDenUnwoken(t *testing.T) {
-	s, beam := newHandoff(t, false)
+	s, rimokon := newHandoff(t, false)
 	s.write("power-den", "Active Standby", 0600)
-	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
+	s.wantRimokon(rimokon, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.waitFor("caster on den", func(state appState) bool { return state.Target == "den" && state.TV == "den" })
 	mark := len(s.calls())
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	id := s.waitFor("the switch asked", func(state appState) bool { return state.Pending == "bedroom" }).PendingID
 	if out, err := s.ipc("answer", id, "false"); err != nil || out != "declined" {
 		t.Fatalf("decline: %q (%v)", out, err)

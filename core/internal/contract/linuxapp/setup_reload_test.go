@@ -11,16 +11,16 @@ import (
 )
 
 func TestHandoffPackageFilesChangedKeepsAcceptedTV(t *testing.T) {
-	s, beam := newHandoff(t, false)
-	s.onDen(beam)
-	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
+	s, rimokon := newHandoff(t, false)
+	s.onDen(rimokon)
+	s.wantRimokon(rimokon, []string{"-t", "bedroom", "remote", "--window"}, 0, askBedroom, "")
 	id := s.waitFor("switch request", func(state appState) bool { return state.Pending == "bedroom" }).PendingID
 	if out, err := s.ipc("testAccept", id); err != nil || out != "accepted" {
 		t.Fatalf("accept: %q (%v)", out, err)
 	}
 	s.waitFor("bedroom connected", func(state appState) bool { return state.Target == "bedroom" && state.Connected })
 	// Replace a loaded module atomically, as a package update would. Keep the
-	// shell's inherited BEAM_TV=den; a reload would reset the accepted room.
+	// shell's inherited RIMOKON_TV=den; a reload would reset the accepted room.
 	path := filepath.Join(s.app, "RemoteWindow.qml")
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -147,7 +147,7 @@ func TestRemoteWithoutSetupShowsSetupHelp(t *testing.T) {
 	s := newSmoke(t)
 	s.withStatusLabelProbe()
 	s.write("status.json", unconfiguredStatus, 0600)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	if got := s.setupLabel(); got != "true|Run rimokon setup" {
 		t.Errorf("unconfigured remote help: %q; want rimokon setup", got)
 	}
@@ -163,7 +163,7 @@ func TestRemoteSetupGuidanceYieldsToStatusErrors(t *testing.T) {
 	s := newSmoke(t)
 	s.withStatusLabelProbe()
 	s.write("status.json", unconfiguredStatus, 0600)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	if got := s.setupLabel(); got != "true|Run rimokon setup" {
 		t.Fatalf("initial unconfigured status: %q", got)
 	}
@@ -192,7 +192,7 @@ func TestRemoteSpeakerOnlyShowsTheSpeaker(t *testing.T) {
 	s := newSmoke(t)
 	s.withStatusLabelProbe()
 	s.write("status.json", `{"tv":{"id":"","reachable":false},"speaker":{"id":"audio","kind":"sonos","host":"127.0.0.1","reachable":true,"volume":25},"tvs":[],"setup":{"configured":true}}`, 0600)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	s.waitFor("configured speaker without a TV", func(state appState) bool { return state.Volume == 25 && !state.CanControlTV && !state.Connected })
 	label, err := s.ipc("testSetupStatus")
 	if err != nil || label != "false|Speaker" {

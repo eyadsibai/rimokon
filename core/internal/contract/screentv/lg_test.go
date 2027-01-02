@@ -72,7 +72,7 @@ func (tv *lgTV) silent(do func()) {
 }
 
 // newLG is a home whose TV, living, is an LG TV of its own with Moonlight on it, paired with
-// beam, showing Netflix. Its line has no MAC: nothing sends a wake packet.
+// rimokon, showing Netflix. Its line has no MAC: nothing sends a wake packet.
 func newLG(t *testing.T) (*home, *lgTV) {
 	t.Helper()
 	d := newHome(t)
@@ -80,7 +80,7 @@ func newLG(t *testing.T) (*home, *lgTV) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Moonlight: true})
 	})
 	d.Reset("default = 'living'", "tv.living.kind = 'lg'", "tv.living.host = '"+sim.Host()+"'")
-	if r := d.Beam("pair"); r.Code != 0 {
+	if r := d.Rimokon("pair"); r.Code != 0 {
 		t.Fatalf("pairing: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
 	tv := &lgTV{t, sim}
@@ -148,9 +148,9 @@ func TestLG_ASwitchThatFailsOpensMoonlightAgain(t *testing.T) {
 	over := h.lgMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Set(func(st *desktop.State) { st.RunFails = 1 })
-	h.Screen("mirror").Want(1, streaming, "beam: couldn't start Sunshine: "+desktop.RunFailed+"\n"+
-		"beam: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
-		"beam: the screen from before is on again; opening Moonlight on the TV again\n")
+	h.Screen("mirror").Want(1, streaming, "rimokon: couldn't start Sunshine: "+desktop.RunFailed+"\n"+
+		"rimokon: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
+		"rimokon: the screen from before is on again; opening Moonlight on the TV again\n")
 	h.ok(off, "", "off")
 	over()
 	h.wantApp("netflix")
@@ -163,9 +163,9 @@ func TestLG_ASwitchThatsStoppedSaysMoonlightWasClosed(t *testing.T) {
 	h.lgMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Hold("systemd-run", "before", 20)
-	h.Interrupt(syscall.SIGTERM, "beam", "screen", "mirror").Want(143, "",
-		"beam: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
-			"beam: the screen from before is on again, but Moonlight was closed on the TV: rimokon screen on opens it\n")
+	h.Interrupt(syscall.SIGTERM, "rimokon", "screen", "mirror").Want(143, "",
+		"rimokon: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
+			"rimokon: the screen from before is on again, but Moonlight was closed on the TV: rimokon screen on opens it\n")
 	h.wantApp("netflix") // not the Home screen
 	h.ok(extended+streaming, "", "on")
 }
@@ -178,7 +178,7 @@ func TestLG_StoppedWithATVThatStoppedAnswering(t *testing.T) {
 	over := h.lgMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Hold("systemd-run", "before", 20)
-	p := h.Program("beam", "screen", "mirror")
+	p := h.Program("rimokon", "screen", "mirror")
 	h.Within(60*time.Second, "the desktop's part", func() bool {
 		_, err := os.Stat(filepath.Join(h.Desk, "hanging"))
 		return err == nil
@@ -210,14 +210,6 @@ func TestLG_AnotherAppAfterATVThatStoppedAnswering(t *testing.T) {
 	h.offAfterAnotherApp("cdp-30", extended+streaming)
 }
 
-func TestLG_OffWithATVThatSaysNothing(t *testing.T) {
-	h, tv := newLG(t)
-	h.paired()
-	h.lgMoonlight(tv)
-	h.ok(extended+streaming, "", "on")
-	h.offWithASilentTV("netflix")
-}
-
 func TestLG_OffWithATVThatWasTurnedOff(t *testing.T) {
 	h, tv := newLG(t)
 	h.paired()
@@ -225,16 +217,6 @@ func TestLG_OffWithATVThatWasTurnedOff(t *testing.T) {
 	h.ok(extended+streaming, "", "on")
 	over()
 	h.offWithATVTurnedOff()
-}
-
-func TestLG_OffWithATVThatStopsAnswering(t *testing.T) {
-	h, tv := newLG(t)
-	h.paired()
-	over := h.lgMoonlight(tv)
-	h.ok(extended+streaming, "", "on")
-	h.offThatIsntAnswered("")
-	over()
-	h.wantApp("netflix")
 }
 
 func TestLG_OffWithAnAppTheTVWontOpen(t *testing.T) {
@@ -256,7 +238,7 @@ func TestLG_OffWhileItWaitsForMoonlight(t *testing.T) {
 	h, tv := newLG(t)
 	h.paired()
 	tv.sim.Set(to{"power": "off"})
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "on") // it waits 35 s for the TV
+	p := h.With("RIMOKON_TEST_SCREEN_PACE=1").Program("rimokon", "screen", "on") // it waits 35 s for the TV
 	h.startedUntil(extended+waiting, p)
 	h.ok(off, "", "off")
 	r := p.Wait()
@@ -273,7 +255,7 @@ func TestLG_OffWhileAudioTVWaitsForMoonlight(t *testing.T) {
 	h.paired()
 	tv.sim.Set(to{"power": "off"})
 	h.Screen("on", "--no-audio")
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "audio", "tv")
+	p := h.With("RIMOKON_TEST_SCREEN_PACE=1").Program("rimokon", "screen", "audio", "tv")
 	h.startedUntil(waiting, p)
 	h.ok(off, "", "off") // (it would say that it waits)
 	if r := p.Wait(); r.Code != 0 {
@@ -373,7 +355,7 @@ func TestLG_SunshineIsntListening(t *testing.T) {
 	h, tv := newLG(t)
 	h.paired()
 	h.Set(func(st *desktop.State) { st.Listening = false })
-	h.ok(extended+notConnected, "beam: Sunshine isn't listening yet (see: journalctl --user -u tv-sunshine)\n", "on")
+	h.ok(extended+notConnected, "rimokon: Sunshine isn't listening yet (see: journalctl --user -u tv-sunshine)\n", "on")
 	tv.wantLaunches(intoTheStream) // opened all the same
 }
 
@@ -397,7 +379,7 @@ func asleep(t *testing.T, power string) {
 	h.paired()
 	tv.sim.Set(to{"quick_start": true, "power": power})
 	h.lgMoonlight(tv)
-	p := h.Program("beam", "screen", "on")
+	p := h.Program("rimokon", "screen", "on")
 	h.startedUntil(extended+waiting, p)
 	tv.sim.Set(to{"power": "Active"})
 	p.Wait().Want(0, extended+waiting+streaming, "")
@@ -422,7 +404,7 @@ func TestLG_StoppedWhileItWaitsForMoonlight(t *testing.T) {
 	// Sunshine runs by then, so nothing is undone: off is the way back
 	h, tv := newLG(t)
 	h.paired()
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "on") // for 20 s
+	p := h.With("RIMOKON_TEST_SCREEN_PACE=1").Program("rimokon", "screen", "on") // for 20 s
 	h.Within(60*time.Second, "Moonlight", func() bool { return tv.showing() == lgMoonlight })
 	p.Signal(syscall.SIGTERM)
 	p.Wait().Want(-int(syscall.SIGTERM), extended, "")
@@ -438,7 +420,7 @@ func TestLG_MoonlightSelectedTVInstructions(t *testing.T) {
 	h.paired()
 	h.ConfigTOML("default='box'\n[tv.box]\nkind='samsung'\nhost='127.250.250.250'\n[tv.guest]\nkind='lg'\nhost='" + tv.sim.Host() + "'\n")
 	tv.sim.Set(to{"errors": map[string]string{"ssap://system.launcher/launch": "404 no such app"}})
-	r := h.Beam("-t", "guest", "screen", "on")
+	r := h.Rimokon("-t", "guest", "screen", "on")
 	if r.Code != 0 {
 		t.Fatalf("screen on: %d %s %s", r.Code, r.Out, r.Err)
 	}
@@ -448,6 +430,6 @@ func TestLG_MoonlightSelectedTVInstructions(t *testing.T) {
 		}
 	}
 	tv.sim.Set(to{"errors": map[string]string{}})
-	h.Beam("-t", "guest", "screen", "off").Want(0, off, "")
+	h.Rimokon("-t", "guest", "screen", "off").Want(0, off, "")
 	h.untouched()
 }

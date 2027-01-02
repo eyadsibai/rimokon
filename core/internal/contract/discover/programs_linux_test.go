@@ -15,20 +15,20 @@ import (
 	"time"
 )
 
-// The suite's Programs: what runs in a lab beside beam, or around it.
+// The suite's Programs: what runs in a lab beside rimokon, or around it.
 
 // neighbour is another program on this computer: it holds UDP ports, sharing them, while
 // some searches run, and prints what those found and who sent something to each port. It
 // takes the ports before the searches start ("before"), once the first has the casting port
-// ("after"), or holds the casting port over TCP, as beam cast does while it serves a video
+// ("after"), or holds the casting port over TCP, as rimokon cast does while it serves a video
 // ("casting"). Its arguments: when, the ports (JSON), how many searches, and their command.
 func neighbour(args []string) int {
-	when, beams := args[0], 0
+	when, rimokons := args[0], 0
 	var ports []int
 	if err := json.Unmarshal([]byte(args[1]), &ports); err != nil {
 		return fail(err)
 	}
-	beams, _ = strconv.Atoi(args[2])
+	rimokons, _ = strconv.Atoi(args[2])
 	argv := args[3:]
 	if when == "casting" {
 		cast, err := net.Listen("tcp4", ":8765")
@@ -44,10 +44,10 @@ func neighbour(args []string) int {
 			return failTaking(err)
 		}
 	}
-	outs := make([]*bytes.Buffer, beams)
-	ended := make([]chan struct{}, beams)
-	codes := make([]int, beams)
-	for i := range beams {
+	outs := make([]*bytes.Buffer, rimokons)
+	ended := make([]chan struct{}, rimokons)
+	codes := make([]int, rimokons)
+	for i := range rimokons {
 		cmd := exec.Command(argv[0], argv[1:]...)
 		outs[i], ended[i] = &bytes.Buffer{}, make(chan struct{})
 		cmd.Stdout, cmd.Stderr = outs[i], os.Stderr
@@ -96,7 +96,7 @@ func neighbour(args []string) int {
 		Sent   map[string][]string `json:"sent"`
 		Failed map[int]int         `json:"failed,omitempty"`
 	}
-	for i := range beams {
+	for i := range rimokons {
 		<-ended[i]
 		out := bytes.TrimSpace(outs[i].Bytes())
 		if codes[i] != 0 {
@@ -132,7 +132,7 @@ func neighbour(args []string) int {
 }
 
 // take holds these UDP ports, shared: the lab's devices, which have the others too, share
-// them by SO_REUSEADDR, and beam the casting port (8765) by SO_REUSEPORT. One where searches go
+// them by SO_REUSEADDR, and rimokon the casting port (8765) by SO_REUSEPORT. One where searches go
 // hears their group on lan0, as a media server and a browser do. When one can't be had, none
 // is held.
 func take(ports []int) (map[int]int, error) {
@@ -175,8 +175,8 @@ func failTaking(err error) int {
 	return 1
 }
 
-// stopped runs a search, sends it a signal and prints how it ended, as Python's
-// subprocess does: the signal's number, negative. Its arguments: the signal, and the command.
+// stopped sends the given signal to a search and prints the signal number
+// as a negative exit status. Pass the signal first, then the command.
 func stopped(args []string) int {
 	sig, _ := strconv.Atoi(args[0])
 	cmd := exec.Command(args[1], args[2:]...)

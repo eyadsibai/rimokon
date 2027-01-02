@@ -72,9 +72,9 @@ func TestSoundOfALink(t *testing.T) {
 	if !strings.Contains(f.metadata(), "object.item.audioItem") || !strings.Contains(f.mediaPath(), "/audio.mp3?") {
 		t.Fatalf("the TV was told %q", f.metadata())
 	}
-	f.beamCast("seek", "30").Want(0, "", "")
+	f.rimokonCast("seek", "30").Want(0, "", "")
 	f.Until("the sound from 30 seconds", func() bool { return strings.Contains(f.mediaPath(), "/audio.mp3?t=30&") })
-	mediaNoSecret(t, f.daemonLog()+f.beamText(), mediaSecret)
+	mediaNoSecret(t, f.daemonLog()+f.rimokonText(), mediaSecret)
 
 	// Asked for again without --audio, it's the video
 	f.playLink("/media.mp4", object{"vcodec": "avc1.64"})
@@ -105,14 +105,14 @@ func TestSoundOfARadioStation(t *testing.T) {
 	st := f.soundLink("", object{"title": "Radio", "duration": nil, "acodec": nil, "url": f.link})
 	mediaEqual(t, []any{st["state"], st["live"], st["duration"]}, []any{"playing", true, 0})
 	f.fails("a live stream can't be jumped in", "seek", "+30")
-	if out := f.beamCast("status").Out; !strings.HasPrefix(out, "playing  live\n") {
+	if out := f.rimokonCast("status").Out; !strings.HasPrefix(out, "playing  live\n") {
 		t.Errorf("status says %q", out)
 	}
 	if args := f.conversion(0); slices.Contains(args, "-ss") || len(f.conversions()) != 1 {
 		t.Errorf("the station was started over: %q", f.conversions())
 	}
 	f.ok("stop")
-	f.beamCast("history").Want(0, "Nothing has been cast yet.\n", "")
+	f.rimokonCast("history").Want(0, "Nothing has been cast yet.\n", "")
 }
 
 // One that its page calls live is, whatever the server says.
@@ -133,7 +133,7 @@ func TestSoundOfALinkOfUnknownLength(t *testing.T) {
 func TestSoundOfAYouTubeVideoOnACastDevice(t *testing.T) {
 	f, sim := newCastFixture(t)
 	f.setPlan(object{"link": object{"title": "A song", "duration": 1000, "vcodec": "none", "acodec": "mp4a", "url": "https://www.youtube.com/v.m4a"}})
-	f.beamCast("--audio", youtubeLink).Want(0, "", "")
+	f.rimokonCast("--audio", youtubeLink).Want(0, "", "")
 	mediaEqual(t, f.until(object{"state": "playing"})["mode"], "stream")
 	mediaEqual(t, castMedia(t, sim)["contentType"], "audio/mpeg")
 }
@@ -141,7 +141,7 @@ func TestSoundOfAYouTubeVideoOnACastDevice(t *testing.T) {
 func TestSoundOfAVideoFile(t *testing.T) {
 	f := newFixture(t)
 	film := f.mediaFilm(nil, object{"srt": mediaSRT})
-	f.beamCast("--audio", film).Want(0, "", "")
+	f.rimokonCast("--audio", film).Want(0, "", "")
 	st := f.until(object{"state": "playing"})
 	mediaEqual(t, []any{st["mode"], st["subtitles"], st["duration"]}, []any{"stream", false, 600})
 	onlySound(t, f.conversion(0))
@@ -149,11 +149,11 @@ func TestSoundOfAVideoFile(t *testing.T) {
 	mediaEqual(t, obj(list(f.saved("queue.json")["items"])[0])["audio"], true)
 
 	silent := f.video("silent.mp4", nil, mediaInfo(mediaMP4, "h264", ""))
-	f.beamCast("--audio", silent).Want(0, "", "")
+	f.rimokonCast("--audio", silent).Want(0, "", "")
 	mediaEqual(t, f.until(object{"state": "error"})["message"], "there's no sound in silent.mp4")
 
 	// Music goes as it does without the option
-	f.beamCast("--audio", f.video("song.mp3", nil, musicProbe("mp3", "mp3"))).Want(0, "", "")
+	f.rimokonCast("--audio", f.video("song.mp3", nil, musicProbe("mp3", "mp3"))).Want(0, "", "")
 	mediaEqual(t, f.until(object{"state": "playing"})["mode"], "direct")
 }
 
@@ -167,7 +167,7 @@ func TestSoundOfThisComputer(t *testing.T) {
 		from = []string{"-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0"}
 	}
 	f.setPlan(object{"stream": object{"hold": true}})
-	f.beamCast("--audio", "desktop").Want(0, "", "")
+	f.rimokonCast("--audio", "desktop").Want(0, "", "")
 	st := f.until(object{"state": "playing"})
 	mediaEqual(t, []any{st["title"], st["kind"], st["mode"], st["live"], st["duration"]}, []any{"This computer's sound", "desktop", "stream", true, 0})
 	run := f.conversion(0)
@@ -176,6 +176,10 @@ func TestSoundOfThisComputer(t *testing.T) {
 	if !strings.Contains(f.metadata(), "object.item.audioItem") {
 		t.Errorf("the TV was told %q", f.metadata())
 	}
+	// It has no title of its own: who shows it says what it is in its own language
+	var all struct{ Cast object }
+	must(t, json.Unmarshal([]byte(f.Run("rimokon", "status", "--json").Out), &all))
+	mediaEqual(t, []any{all.Cast["kind"], all.Cast["live"]}, []any{"desktop", true})
 	f.fails("a live stream can't be jumped in", "seek", "10")
 	f.ok("pause")
 	f.until(object{"state": "paused"})
@@ -183,7 +187,7 @@ func TestSoundOfThisComputer(t *testing.T) {
 	f.until(object{"state": "playing"})
 	f.ok("stop")
 	f.until(object{"state": "stopped"})
-	f.beamCast("history").Want(0, "Nothing has been cast yet.\n", "")
+	f.rimokonCast("history").Want(0, "Nothing has been cast yet.\n", "")
 
 	// The next service has it in its queue still
 	f.ok("quit")
@@ -229,7 +233,7 @@ func TestSoundOfThisComputerOnSeveralTVs(t *testing.T) {
 	mediaEqual(t, f.status()["live"], true)
 	f.fails("a live stream can't be jumped in", "seek", "10")
 	f.ok("stop")
-	f.beamCast("history").Want(0, "Nothing has been cast yet.\n", "")
+	f.rimokonCast("history").Want(0, "Nothing has been cast yet.\n", "")
 }
 
 func TestSoundOfWhatIsntThere(t *testing.T) {

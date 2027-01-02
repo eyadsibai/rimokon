@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -18,60 +17,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
-
-func TestDpad(t *testing.T) {
-	now := time.Unix(1000, 0)
-	var p dpad
-	move := func(after time.Duration, dx, dy float64, want ...string) {
-		t.Helper()
-		now = now.Add(after)
-		if got := p.move(now, dx, dy); !reflect.DeepEqual(got, want) && len(got)+len(want) > 0 {
-			t.Errorf("%v,%v: %v, want %v", dx, dy, got, want)
-		}
-	}
-	move(0, 89, 0)
-	move(dpadPause, 1, 0, "RIGHT") // the same swipe
-	move(0, -89, 0)
-	move(dpadPause+1, -1, 0) // another: what was left is gone
-	move(0, -89, 0, "LEFT")
-	p = dpad{}
-	move(0, 0, 200, "DOWN", "DOWN")
-	move(0, 0, -110, "UP") // (20 were left)
-	p = dpad{}
-	move(0, 95, 100, "DOWN") // the stronger way, and the other's travel dropped
-	move(0, 89, 0)
-	p = dpad{}
-	move(0, 100, 100, "RIGHT") // a tie: across
-	p = dpad{}
-	move(0, 1e6, 0, strings.Fields(strings.Repeat("RIGHT ", dpadMost))...)
-	move(0, 89, 0) // a wild flick leaves nothing
-	for steps, want := range map[float64]int{0: 0, 1: 1, 3: 3, 5: 5, 99: 5} {
-		if got := scrolled(steps); len(got) != want || want > 0 && got[0] != "DOWN" {
-			t.Errorf("scroll %v: %v", steps, got)
-		}
-		if got := scrolled(-steps); len(got) != want || want > 0 && got[0] != "UP" {
-			t.Errorf("scroll -%v: %v", steps, got)
-		}
-	}
-}
-
-func TestNumbers(t *testing.T) {
-	for s, want := range map[string]string{"x": "could not convert string to float: 'x'", "": "could not convert string to float: ''",
-		"nan": "cannot convert float NaN to integer", "-inf": "cannot convert float infinity to integer"} {
-		if _, err := whole(s); err == nil || err.Error() != want {
-			t.Errorf("%q: %v", s, err)
-		}
-	}
-	if f, err := whole("-2.9"); f != -2 || err != nil {
-		t.Errorf("%v %v", f, err)
-	}
-	if f, err := number("nan"); !math.IsNaN(f) || err != nil {
-		t.Errorf("%v %v", f, err)
-	}
-}
 
 // A text is what a pipe writes, read as it comes.
 type text struct {
@@ -186,15 +135,15 @@ func TestPipe(t *testing.T) {
 	if k := pressed(sim)[n:]; len(k) == 0 || k[0] != codes(t, "POWER")[0] || len(k) > 1 && k[1] == k[0] {
 		t.Errorf("woken with %v", k)
 	}
-	if got := p.errs.String(); got != `rimokon pipe: key: unknown key 'bogus'
-rimokon pipe: move: not enough values to unpack (expected 2, got 1)
-rimokon pipe: move: too many values to unpack (expected 2)
-rimokon pipe: move: could not convert string to float: 'x'
-rimokon pipe: move: could not convert string to float: 'y'
-rimokon pipe: scroll: could not convert string to float: ''
-rimokon pipe: scroll: could not convert string to float: 'x'
-rimokon pipe: del: invalid literal for int() with base 10: 'x'
-rimokon pipe: del: that's too many
+	if got := p.errs.String(); got != `rimokon: pipe: key: unknown key 'bogus'
+rimokon: pipe: move: not enough values to unpack (expected 2, got 1)
+rimokon: pipe: move: too many values to unpack (expected 2)
+rimokon: pipe: move: could not convert string to float: 'x'
+rimokon: pipe: move: could not convert string to float: 'y'
+rimokon: pipe: scroll: could not convert string to float: ''
+rimokon: pipe: scroll: could not convert string to float: 'x'
+rimokon: pipe: del: invalid literal for int() with base 10: 'x'
+rimokon: pipe: del: that's too many
 ` {
 		t.Errorf("said %s", got)
 	}
@@ -210,10 +159,10 @@ func TestPipePad(t *testing.T) {
 		return len(k) > 0 && k[len(k)-1] == codes(t, "DPAD_CENTER")[0]
 	})
 	keys := sim.State().Keys
-	if n := len(keys) - 1; n < dpadBacklog || n > dpadBacklog+1 {
+	if n := len(keys) - 1; n < androidshell.PadBacklog || n > androidshell.PadBacklog+1 {
 		t.Errorf("%d arrows", n)
 	}
-	if gap := keys[1].At - keys[0].At; gap < arrowGap.Seconds()*0.8 {
+	if gap := keys[1].At - keys[0].At; gap < androidshell.ArrowGap.Seconds()*0.8 {
 		t.Errorf("arrows %vs apart", gap)
 	}
 }
@@ -222,7 +171,7 @@ func TestPipePad(t *testing.T) {
 func TestPipeClickEndsAMove(t *testing.T) {
 	sim, d := aTV(t, nil)
 	p := pipeTo(t, d)
-	most := fmt.Sprintf("move %g 0", dpadStep*0.7) // two of them are an arrow
+	most := fmt.Sprintf("move %g 0", androidshell.PadStep*0.7) // two of them are an arrow
 	p.send(most, "click", most, "click")
 	eventually(t, "the clicks", func() bool { return len(pressed(sim)) >= 2 })
 	p.send("key UP") // (after anything the clicks had waiting)
@@ -233,7 +182,7 @@ func TestPipeClickEndsAMove(t *testing.T) {
 	}
 }
 
-// logged is beam's log (a new one for each aTV).
+// logged is rimokon's log (a new one for each aTV).
 func logged() string {
 	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	return string(b)
@@ -276,7 +225,7 @@ func TestPipeEnds(t *testing.T) {
 	eventually(t, "a few", func() bool { return len(pressed(sim)) > 2 })
 	sim.Close()
 	says(t, p.ends(), device.ErrUnreachable, "the connection to the TV closed; what you typed last wasn't sent")
-	if got := p.errs.String(); got != "" { // beam says how it ended
+	if got := p.errs.String(); got != "" { // rimokon says how it ended
 		t.Errorf("said %q", got)
 	}
 	// closed while adb is still trying: nothing said about that
@@ -320,7 +269,7 @@ func TestPipePlaying(t *testing.T) {
 	playTick = 20 * time.Millisecond
 	_, d := aTV(t, map[string]string{"adb": "1"})
 	serial := d.host + ":5555"
-	script, ff := "-s "+serial+" shell "+nowPlayingScript, "-s "+serial+" shell cmd media_session dispatch fast-forward"
+	script, ff := "-s "+serial+" shell "+androidshell.PlayingLine, "-s "+serial+" shell cmd media_session dispatch fast-forward"
 	devices := []adbSays{{Out: serial + "\tdevice\n"}}
 	a.set(map[string][]adbSays{"devices": devices, script: {{}, {}, film(100)}})
 	p := pipeTo(t, d)
@@ -345,7 +294,7 @@ func TestPipePlaying(t *testing.T) {
 	time.Sleep(30 * playTick)
 	p.send("seek 5")
 	eventually(t, "the seek's failure", func() bool {
-		return strings.Contains(p.errs.String(), "pipe: seek: the TV") || strings.Contains(p.errs.String(), "\nrimokon pipe: seek: ")
+		return strings.Contains(p.errs.String(), "pipe: seek: the TV") || strings.Contains(p.errs.String(), "\nrimokon: pipe: seek: ")
 	})
 	p.in.Close()
 	if err := p.ends(); err != nil {
@@ -363,7 +312,7 @@ func TestPipeWithNoAdbAnswer(t *testing.T) {
 	p.send("key up", "seek 5")
 	eventually(t, "the key", func() bool { return len(pressed(sim)) == 1 })
 	eventually(t, "why there's no playbar", func() bool {
-		return p.errs.String() == "rimokon pipe: network debugging is set up but adb can't reach the TV; no playbar (see: rimokon -t living tv adb status)\n"
+		return p.errs.String() == "rimokon: pipe: network debugging is set up but adb can't reach the TV; no playbar (see: rimokon -t living tv adb status)\n"
 	})
 	p.in.Close()
 	if err := p.ends(); err != nil || strings.Contains(p.out.String(), "playing") {
@@ -371,23 +320,7 @@ func TestPipeWithNoAdbAnswer(t *testing.T) {
 	}
 }
 
-// A film that plays counts on each second between looks.
-func TestPlayWatchCountsOn(t *testing.T) {
-	var out text
-	w := &playWatch{p: &pipe{out: &out}, now: &device.Playing{State: "playing", Position: 10 * time.Second}, at: time.Now().Add(-2500 * time.Millisecond)}
-	w.tell()
-	w.tell()
-	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, `"position": 12,`) {
-		t.Errorf("said %s", got)
-	}
-	w.now = nil
-	w.tell()
-	if !strings.HasSuffix(out.String(), "{\"playing\": null}\n") {
-		t.Errorf("stopped: %s", out.String())
-	}
-}
-
-// An error that names no request Beam knows is said without one.
+// An error that names no request Rimokon knows is said without one.
 func TestAnErrorWithNoName(t *testing.T) {
 	_, d := aTV(t, nil)
 	var said text
@@ -416,115 +349,11 @@ func TestPipeSaysOnlyChanges(t *testing.T) {
 		t.Errorf("said %s, woken %v", got, p.woke)
 	}
 	p.say("nobody to tell %d", 1)
-}
-
-// What doesn't say where it is has no clock that runs: it's said once.
-func TestPlayWatchWithoutAPlace(t *testing.T) {
-	var out text
-	w := &playWatch{p: &pipe{out: &out}, now: &device.Playing{State: "playing", Position: device.NoPlace}, at: time.Now().Add(-2500 * time.Millisecond)}
-	w.tell()
-	w.at = w.at.Add(-time.Minute)
-	w.tell()
-	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, `"position": null,`) {
-		t.Errorf("said %s", got)
-	}
-}
-
-// A paused film stays where it is. One that can't be asked about is asked less often.
-func TestPlayWatchPausedAndFailing(t *testing.T) {
-	var out text
-	w := &playWatch{p: &pipe{out: &out}, now: &device.Playing{State: "paused", Position: 10 * time.Second}, at: time.Now().Add(-2500 * time.Millisecond)}
-	w.tell()
-	if got := out.String(); !strings.Contains(got, `"position": 10,`) {
-		t.Errorf("said %s", got)
-	}
-	for failures, want := range map[int]int{0: 3, 2: 3, 3: 15, 9: 15} {
-		if got := pollTicks(failures); got != want {
-			t.Errorf("%d failures: %d ticks", failures, got)
-		}
-	}
-}
-
-// watching is a playWatch on its own, over the stand-in adb.
-func watching() (w *playWatch, out, errs *text) {
-	out, errs = new(text), new(text)
-	return &playWatch{p: &pipe{s: &session{d: &Driver{stderr: errs}}, out: out}, t: &adbTV{"127.0.0.9", 5555, adbTimeout, ""}}, out, errs
-}
-
-func TestPlayWatchAndSeeks(t *testing.T) {
-	a := withAdb(t, nil)
-	script, ff := sh(nowPlayingScript), sh("cmd media_session dispatch fast-forward")
-	position := func(n string) string { return `"position": ` + n + `,` }
-
-	// an answer asked for before a seek is out of date
-	playTick = time.Minute
-	slow := film(100)
-	slow.Wait = 300 * time.Millisecond
-	a.set(map[string][]adbSays{script: {slow}})
-	w, out, _ := watching()
-	ctx, cancel := context.WithCancel(bg)
-	done := make(chan struct{})
-	go func() { w.run(ctx); close(done) }()
-	eventually(t, "the question", func() bool { return len(a.calls()) == 1 })
-	w.p.mu.Lock()
-	w.gen++
-	w.now, w.at = &device.Playing{State: "paused", Position: 130 * time.Second}, time.Now()
-	w.p.mu.Unlock()
-	eventually(t, "an answer", func() bool { return out.String() != "" })
-	if got := out.String(); !strings.Contains(got, position("130")) {
-		t.Errorf("said %s", got)
-	}
-	cancel()
-	<-done
-
-	// answers that come are no failures, however many
-	playTick = time.Millisecond
-	a.set(map[string][]adbSays{script: {film(100)}})
-	w, _, errs := watching()
-	ctx, cancel = context.WithCancel(bg)
-	done = make(chan struct{})
-	go func() { w.run(ctx); close(done) }()
-	eventually(t, "five answers", func() bool { return len(a.calls()) > 5 })
-	cancel()
-	<-done
-	if errs.String() != "" {
-		t.Errorf("said %s", errs.String())
-	}
-
-	// a seek says where it got to; another meanwhile is dropped
-	var tasks sync.WaitGroup
-	landed := film(130)
-	landed.After = true
-	a.set(map[string][]adbSays{script: {film(100), landed}, ff: {{Jumps: true}}})
-	w, out, errs = watching()
-	w.seeking = true
-	w.seek(bg, &tasks, 130)
-	tasks.Wait()
-	if len(a.calls()) != 0 || w.gen != 0 {
-		t.Errorf("two seeks at once: %v", a.calls())
-	}
-	w.seeking = false
-	w.seek(bg, &tasks, 130)
-	tasks.Wait()
-	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, position("130")) || w.gen != 2 || w.seeking || errs.String() != "" {
-		t.Errorf("said %s%s, gen %d", got, errs.String(), w.gen)
-	}
-	// one that fails says why, and leaves what's known
-	a.set(nil)
-	w, out, errs = watching()
-	w.seek(bg, &tasks, 130)
-	tasks.Wait()
-	if out.String() != "" || !strings.HasPrefix(errs.String(), "rimokon pipe: seek: ") || w.gen != 1 || w.seeking {
-		t.Errorf("said %s%s, gen %d", out.String(), errs.String(), w.gen)
-	}
-	// nothing when the pipe is closing
-	w, _, errs = watching()
-	ctx, cancel = context.WithCancel(bg)
-	cancel()
-	w.seek(ctx, &tasks, 130)
-	tasks.Wait()
-	if errs.String() != "" {
-		t.Errorf("said %s", errs.String())
+	var said text
+	p.s.d.stderr = &said
+	p.say("seek: %s", "the TV says \x1b[2J50%d") // its words, without what a terminal would obey
+	if got := said.String(); got != "rimokon: pipe: seek: the TV says [2J50%d\n" {
+		t.Errorf("said %q", got)
 	}
 }
 

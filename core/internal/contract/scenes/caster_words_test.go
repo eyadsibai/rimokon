@@ -13,9 +13,9 @@ import (
 
 func TestCasterWords(t *testing.T) {
 	const link = "http://127.0.0.1:9/cast?q=fixture"
-	const fromCEC = "beam: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n"
-	const seekUsage = "beam: usage: rimokon seek <secs|M:SS|H:MM:SS>\n"
-	const castUsage = "beam: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)\n"
+	const fromCEC = "rimokon: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n"
+	const seekUsage = "rimokon: usage: rimokon seek <secs|M:SS|H:MM:SS>\n"
+	const castUsage = "rimokon: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)\n"
 	for _, tc := range []struct {
 		name string
 		args []string
@@ -46,7 +46,7 @@ if [ "${2:-}" = --stdin ]; then
 fi
 printf 'cast fixture\n' >&2
 exit 7`)
-			h.Beam(tc.args...).Want(tc.code, tc.out, tc.err)
+			h.Rimokon(tc.args...).Want(tc.code, tc.out, tc.err)
 		})
 	}
 }
@@ -65,7 +65,7 @@ func TestCasterDispatchParity(t *testing.T) {
 			h := contract.New(t)
 			h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.40'\n")
 			h.Stub(tc.tool, "printf 'out of "+tc.tool+"\\n'; printf 'err of "+tc.tool+"\\n' >&2")
-			h.Beam(tc.args...).Want(0, "out of "+tc.tool+"\n", "err of "+tc.tool+"\n")
+			h.Rimokon(tc.args...).Want(0, "out of "+tc.tool+"\n", "err of "+tc.tool+"\n")
 		})
 	}
 }
@@ -78,7 +78,7 @@ printf 'child received <%s>\n' "$text"
 printf 'helper stderr\n' >&2
 exit 7`)
 	args := []string{"cast", "pause", "extra argument"}
-	h.Beam(args...).Want(7, "arg <pause>\narg <extra argument>\nchild received <keep spaces >\n", "helper stderr\n")
+	h.Rimokon(args...).Want(7, "arg <pause>\narg <extra argument>\nchild received <keep spaces >\n", "helper stderr\n")
 }
 
 func TestCasterInheritsTheTerminal(t *testing.T) {
@@ -108,11 +108,11 @@ exit 7`)
 
 func TestCasterWordsLogTheSafeFailureReason(t *testing.T) {
 	h := contract.New(t)
-	h.Stub("cast", `printf 'not a video: private-title.mkv\n' >"$BEAM_ERRFILE"
+	h.Stub("cast", `printf 'not a video: private-title.mkv\n' >"$RIMOKON_ERRFILE"
 printf 'cast fixture\n' >&2
 exit 7`)
-	h.Beam("cast", "private-title.mkv").Want(7, "", "cast fixture\n")
-	log, err := os.ReadFile(h.Path("state", "beam", "beam.log"))
+	h.Rimokon("cast", "private-title.mkv").Want(7, "", "cast fixture\n")
+	log, err := os.ReadFile(h.Path("state", "rimokon", "rimokon.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,9 +123,9 @@ exit 7`)
 
 func TestCasterWordsWithShellSettings(t *testing.T) {
 	h := contract.New(t)
-	h.ConfigTOML("if true; then touch caster-config-ran; CAST_HWENC=vaapi; fi")
-	h.Stub("cast", `touch "$HOME/caster-ran"; printf 'encoder <%s>\n' "${CAST_HWENC:-}"`)
-	h.Beam("cast", "status").Want(2, "", "beam: "+h.Path("config/beam/config.toml")+":1: invalid TOML settings\n")
+	h.ConfigTOML("if true; then touch caster-config-ran; RIMOKON_CAST_HWENC=vaapi; fi")
+	h.Stub("cast", `touch "$HOME/caster-ran"; printf 'encoder <%s>\n' "${RIMOKON_CAST_HWENC:-}"`)
+	h.Rimokon("cast", "status").Want(2, "", "rimokon: "+h.Path("config/rimokon/config.toml")+":1: invalid TOML settings\n")
 	if _, err := os.Stat(h.Path("caster-ran")); !os.IsNotExist(err) {
 		t.Errorf("cast ran with invalid settings: %v", err)
 	}

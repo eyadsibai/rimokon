@@ -15,7 +15,7 @@ func TestContextualSpeakerOnlyUsesDriverTransportProof(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
 	for _, name := range []string{"arc", "den", "study"} {
-		r := h.Beam("-s", "="+name, "status", "--json", "--remote-controls")
+		r := h.Rimokon("-s", "="+name, "status", "--json", "--remote-controls")
 		var got struct{ Contextual remotecontrol.Strip }
 		must(t, json.Unmarshal([]byte(r.Out), &got))
 		strip := got.Contextual
@@ -34,7 +34,7 @@ func TestContextualSpeakerOnlyUsesDriverTransportProof(t *testing.T) {
 func TestContextualLinkedSpeakerCannotReplaceTVSource(t *testing.T) {
 	h := newHome(t)
 	h.tv.Set(to{"app": "youtube.leanback.v4"})
-	r := h.Beam("status", "--json", "--remote-controls")
+	r := h.Rimokon("status", "--json", "--remote-controls")
 	var got struct{ Contextual remotecontrol.Strip }
 	must(t, json.Unmarshal([]byte(r.Out), &got))
 	if got.Contextual.Route != "tv" || got.Contextual.Target != "living" || got.Contextual.Mode != remotecontrol.YouTube {

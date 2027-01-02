@@ -5,7 +5,6 @@ package caster
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"os"
 	"slices"
 	"strings"
@@ -56,7 +55,7 @@ func TestQueueNextPrevJump(t *testing.T) {
 		args  []string
 		title string
 	}{
-		{[]string{"next"}, "b.mp4"}, {[]string{"next"}, "c.mp4"}, {[]string{"next"}, "c.mp4"}, {[]string{"prev"}, "b.mp4"}, {[]string{"jump", "1"}, "a.mp4"}, {[]string{"prev"}, "a.mp4"}, {[]string{"jump", "3"}, "c.mp4"}, {[]string{"jump", "4"}, "c.mp4"}, {[]string{"jump", "0"}, "c.mp4"},
+		{[]string{"next"}, "b.mp4"}, {[]string{"next"}, "c.mp4"}, {[]string{"prev"}, "b.mp4"}, {[]string{"jump", "1"}, "a.mp4"}, {[]string{"prev"}, "a.mp4"}, {[]string{"jump", "3"}, "c.mp4"}, {[]string{"jump", "4"}, "c.mp4"}, {[]string{"jump", "0"}, "c.mp4"},
 	} {
 		f.ok(row.args...)
 		f.until(object{"state": "playing", "title": row.title})
@@ -65,23 +64,65 @@ func TestQueueNextPrevJump(t *testing.T) {
 	f.mistaken("can't read 'two' as a video's number; rimokon cast status lists them", "jump", "two")
 }
 
-func TestQueuePrevClockFollowsForTwelveSeconds(t *testing.T) {
+// Next at the queue's last video, also while that one is on its way to the TV: the command and the phone page say that
+// there's nothing after it, and it goes on.
+func TestQueueNextAtTheLastVideo(t *testing.T) {
 	f := newFixture(t)
-	f.play(f.three()...)
-	f.ok("next")
-	f.ok("prev")
-	f.until(object{"state": "playing", "title": "a.mp4", "index": 0})
-	// The TV can report that it is transitioning while it is already playing.
-	// Its real position and reported RelTime continue to advance.
-	f.tv.ReportTransitionBetween(5, 10)
-	end := time.Now().Add(12 * time.Second)
-	for time.Now().Before(end) {
-		state := f.status()
-		actual := float64(f.tv.State().Position)
-		if state["title"] != "a.mp4" || state["state"] != "playing" || math.Abs(float64(num(state["position"]))-actual) > 2 {
-			t.Errorf("prev: title %v, state %v, position %v; TV position %.0f", state["title"], state["state"], state["position"], actual)
+	f.clockStands()
+	page := f.phonePage()
+	films := f.three()
+	none := func(state string) {
+		t.Helper()
+		const says = "there's nothing after this one in the queue"
+		f.fails(says, "next")
+		if a := page("cast", object{"cmd": "next"}); a.OK || !strings.HasSuffix(a.Error, says) {
+			t.Errorf("%s: the page is told %+v", state, a)
 		}
-		time.Sleep(250 * time.Millisecond)
+		equal(t, f.status()["state"], state)
+	}
+	f.tv.SaysLoading("TRANSITIONING")
+	f.ok("play", films[0])
+	f.until(object{"state": "starting", "index": 0})
+	none("starting")
+	f.tv.SaysLoading("")
+	f.until(object{"state": "playing", "index": 0})
+	none("playing")
+	f.ok("add", films[1])
+	f.ok("next")
+	f.until(object{"state": "playing", "title": "b.mp4", "index": 1})
+	f.ok("stop")
+	none("stopped")
+	equal(t, count(f.actions(), "SetAVTransportURI"), 2)
+}
+
+// Previous, while the queue's first video is on its way to the TV: the command and the phone page say that
+// there's none before it. One that was to go on from further in begins at its start instead.
+func TestQueuePrevWhileTheFirstVideoStarts(t *testing.T) {
+	f := newFixture(t)
+	f.clockStands()
+	page := f.phonePage()
+	films := f.three()
+	f.tv.SaysLoading("TRANSITIONING")
+	f.ok(append([]string{"play"}, films...)...)
+	f.until(object{"state": "starting", "index": 0})
+	const none = "there's nothing before this one in the queue"
+	f.fails(none, "prev")
+	if a := page("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, none) {
+		t.Errorf("the page is told %+v", a)
+	}
+	f.tv.SaysLoading("")
+	f.until(object{"state": "playing", "index": 0})
+	f.stoppedAt(films[0], "200")
+
+	f.tv.SaysLoading("TRANSITIONING")
+	f.ok(append([]string{"play"}, films...)...)
+	f.until(object{"state": "starting", "index": 0, "position": func(v any) bool { return num(v) >= 200 }})
+	f.ok("prev")
+	equal(t, f.status()["position"], 0)
+	f.tv.SaysLoading("")
+	f.until(object{"state": "playing", "index": 0, "position": func(v any) bool { return num(v) < 20 }})
+	if at := f.tv.State().Position; at >= 20 {
+		t.Errorf("the TV plays it from %v", at)
 	}
 }
 
@@ -295,7 +336,7 @@ func TestSeveralTVsPlayOnAnother(t *testing.T) {
 	living, bedroom := f.tvs["living"], f.tvs["bedroom"]
 	a, b := f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)
 	f.play(a)
-	f.With("BEAM_TV=bedroom").Run("cast", "play", a, b).Did("", "")
+	f.With("RIMOKON_TV=bedroom").Run("cast", "play", a, b).Did("", "")
 	f.until(object{"state": "playing"})
 	equal(t, bedroom.State().State, "PLAYING")
 	acts := f.actions(living)
@@ -303,7 +344,7 @@ func TestSeveralTVsPlayOnAnother(t *testing.T) {
 		t.Fatal("first TV received no commands")
 	}
 	equal(t, []string{living.State().State, acts[len(acts)-1]}, []string{"STOPPED", "Stop"})
-	f.With("BEAM_TV=living").Run("cast", "next").Did("", "")
+	f.With("RIMOKON_TV=living").Run("cast", "next").Did("", "")
 	f.until(object{"state": "playing", "title": "b.mp4"})
 	equal(t, []string{bedroom.State().State, living.State().State}, []string{"PLAYING", "STOPPED"})
 	f.ok("stop")
@@ -314,7 +355,7 @@ func TestSeveralTVsPlayOnAnother(t *testing.T) {
 
 func TestSeveralTVsCastHost(t *testing.T) {
 	f := newFixture(t, "living", "bedroom")
-	f.With("CAST_HOST="+f.tvs["bedroom"].Host()).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
+	f.With("RIMOKON_CAST_HOST="+f.tvs["bedroom"].Host()).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
 	f.until(object{"state": "playing"})
 	equal(t, f.tvs["bedroom"].State().State, "PLAYING")
 	equal(t, f.tv.State().Actions, []string{})

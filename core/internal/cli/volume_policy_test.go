@@ -58,7 +58,7 @@ func TestVolumePolicyAppHoldsLockThroughLaunch(t *testing.T) {
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ app_startup={netflix=20}
 	for _, mismatch := range []bool{false, true} {
 		s := &startupTV{t: t, mismatch: mismatch}
 		var out, stderr bytes.Buffer
-		c := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 		if code := c.app(context.Background(), []string{"netflix"}); (code != 0) != mismatch {
 			t.Fatalf("launch mismatch=%t: %d %s", mismatch, code, stderr.String())
 		}

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	simfiretv "github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	simlg "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	simsamsung "github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	simsonos "github.com/eyadsibai/rimokon/core/internal/sim/sonos"
@@ -60,7 +62,7 @@ func TestSchedulePinsExactTargetAndNestedScene(t *testing.T) {
 	}
 	// A changed default and process host override cannot change an exact plan.
 	rewrite(t, home, strings.Replace(scheduleConfig, "default = 'living'", "default = 'other'", 1))
-	t.Setenv("LGTV_HOST", "127.0.0.99")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.99")
 	s, _ = config.Settings()
 	if err := validateSchedule(s, plan); err != nil {
 		t.Fatal(err)
@@ -285,10 +287,10 @@ func TestScheduleSceneEffectsStayOnExactTVAndSpeaker(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("BEAM_TV", "other")
-	t.Setenv("LGTV_HOST", "127.0.0.81")
-	t.Setenv("BEAM_SPEAKER", "sound")
-	t.Setenv("BEAM_SONOS_PORT", "1")
+	t.Setenv("RIMOKON_TV", "other")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.81")
+	t.Setenv("RIMOKON_SPEAKER", "sound")
+	t.Setenv("RIMOKON_SONOS_PORT", "1")
 	ctx := context.Background()
 	store := schedule.Store{Dir: t.TempDir()}
 	rule, _ := schedule.ParseRule("daily", "23:00", "UTC")
@@ -418,7 +420,7 @@ func TestScheduleWorkerReviewsRunsAndStopsIdleTimer(t *testing.T) {
 	rewrite(t, home, strings.Replace(scheduleConfig, "127.0.0.80", "127.0.0.83", 1))
 	worker := func() {
 		var out, errs bytes.Buffer
-		b := &beam{executable: filepath.Join(bin, "beam"), stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at }}
+		b := &rimokon{executable: filepath.Join(bin, "rimokon"), stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at }}
 		if code := b.run(t.Context(), []string{"--sleep-timer", "schedule-worker"}); code != 0 {
 			t.Fatalf("worker %d: %s", code, errs.String())
 		}
@@ -557,6 +559,62 @@ func TestScheduleSamsungOffChecksStandbyBeforePairing(t *testing.T) {
 	}
 	if state := tv.State(); state.Power != "on" || len(state.Keys) != len(before.Keys)+1 || state.Prompts != before.Prompts {
 		t.Fatal("scheduled off sent an unpaired key or prompted")
+	}
+}
+
+// pairedFireTV is a Fire TV that has allowed this computer: den, the only TV in the settings.
+func pairedFireTV(t *testing.T) *simfiretv.Sim {
+	t.Helper()
+	tv, err := simfiretv.Start(simfiretv.Options{Host: "127.0.0.1", Port: simfiretv.FreePort, DIALPort: simfiretv.FreePort, SSDPPort: simfiretv.FreePort,
+		TV: map[string]any{"prompt": simfiretv.Allowed}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tv.Close() })
+	sandbox(t, fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", tv.Host(), tv.Port()))
+	settings, err := config.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	drv, err := device.Open(tvConfig("den", scheduleDevice(settings, schedule.Selection{Type: "tv", Name: "den"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := drv.(device.Pairer).Pair(t.Context(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	return tv
+}
+
+// A Fire TV answers while it's off too, and `rimokon app` turns it on first. Nobody may be looking when a schedule runs
+// or Home Assistant asks, so there only `on` does.
+func TestAScheduleTurnsOnAFireTVOnlyByOn(t *testing.T) {
+	tv := pairedFireTV(t)
+	settings, err := config.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tv.Set(map[string]any{"power": "Asleep", "clear": true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		action string
+		fails  bool
+		power  string
+		app    string
+	}{
+		{"app netflix", true, "Asleep", ""},
+		{"on", false, "Awake", ""},
+		{"app netflix", false, "Awake", "com.netflix.ninja"},
+	} {
+		plan, err := compileSchedule(settings, schedule.Selection{}, strings.Fields("-t =den "+c.action))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = runSchedulePlan(t.Context(), plan)
+		if now := tv.State(); (err != nil) != c.fails || now.Power != c.power || c.app != "" && now.App != c.app || c.fails && len(now.Keys) > 0 {
+			t.Errorf("%s: %v; the TV is %s with %s, by %v", c.action, err, now.Power, now.App, now.Keys)
+		}
 	}
 }
 
@@ -895,7 +953,7 @@ func TestSchedule726LearnsMissingMACThenFollowsSameIdentity(t *testing.T) {
 	}
 	worker := func() {
 		var out, errs bytes.Buffer
-		b := &beam{stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at.Add(-time.Minute) }}
+		b := &rimokon{stdout: &out, stderr: &errs, scheduleClock: func() time.Time { return at.Add(-time.Minute) }}
 		if code := b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb}); code != 0 {
 			t.Fatalf("worker review exit %d: %s", code, errs.String())
 		}
@@ -988,7 +1046,7 @@ fi
 func TestSchedule726ListShowsMissedOccurrence(t *testing.T) {
 	sandbox(t, scheduleConfig)
 	var out, errs bytes.Buffer
-	b := &beam{stdout: &out, stderr: &errs}
+	b := &rimokon{stdout: &out, stderr: &errs}
 	settings, err := config.Settings()
 	if err != nil {
 		t.Fatal(err)
@@ -1034,7 +1092,7 @@ func TestScheduleNeverPairs(t *testing.T) {
 		if _, err := store.Add(t.Context(), rule, plan, at.Add(-time.Hour), nil); err != nil {
 			t.Fatal(err)
 		}
-		b := &beam{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
+		b := &rimokon{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
 		b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb})
 		rows, err := store.List(t.Context())
 		if err != nil || len(rows) != 1 || rows[0].LastResult == "" || rows[0].LastResult == "succeeded" {
@@ -1057,7 +1115,7 @@ func TestScheduleShowsAForgottenKeyOnce(t *testing.T) {
 	}
 	defer sim.Close()
 	sandbox(t, "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '"+sim.Host()+"'\n")
-	if code, _, errs, _ := runBeam(t, "tv", "status"); code != 0 { // pairs
+	if code, _, errs, _ := runRimokon(t, "tv", "status"); code != 0 { // pairs
 		t.Fatal(code, errs)
 	}
 	settings, err := config.Settings()
@@ -1078,7 +1136,7 @@ func TestScheduleShowsAForgottenKeyOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := sim.State().Prompts
-	b := &beam{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
+	b := &rimokon{stdout: io.Discard, stderr: io.Discard, scheduleClock: func() time.Time { return at }}
 	b.run(t.Context(), []string{sleeptimer.Hidden, schedule.WorkerVerb})
 	if n := sim.State().Prompts - before; n != 1 {
 		t.Errorf("the TV asked %d times", n)

@@ -4,6 +4,7 @@ package rimokon
 
 import (
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -18,9 +19,9 @@ func orderHome(t *testing.T, toml string, scenes map[string]string) *contract.Ho
 	t.Helper()
 	h := contract.New(t)
 	h.ConfigTOML(toml)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
 	for name, text := range scenes {
-		h.File("config/beam/scenes/"+name, text, 0o600)
+		h.File("config/rimokon/scenes/"+name, text, 0o600)
 	}
 	return h
 }
@@ -31,21 +32,21 @@ const orderTVs = "default = 'bedroom'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.25
 
 func TestOrder_HelpComesBeforeWhatIsWrong(t *testing.T) {
 	t.Parallel()
-	help := orderHome(t, orderTVs, nil).Beam("--help")
+	help := orderHome(t, orderTVs, nil).Rimokon("--help")
 	if help.Code != 0 || help.Out == "" {
 		t.Fatalf("--help: exit %d, %q", help.Code, help.Err)
 	}
 	scenes := map[string]string{"movie": "vol 5\n"}
 	broken := orderHome(t, "default = 'bedroom\n", scenes)
-	broken.Beam().Want(0, help.Out, "")
+	broken.Rimokon().Want(0, help.Out, "")
 	for _, args := range [][]string{{"movie", "--help"}, {"cast", "x", "--help"}, {"bedroom", "tv", "vol", "--help"}} {
-		if r := broken.Beam(args...); r.Code != 0 || r.Out == "" || r.Err != "" {
+		if r := broken.Rimokon(args...); r.Code != 0 || r.Out == "" || r.Err != "" {
 			t.Errorf("broken settings, %q: exit %d, stdout %q, stderr %q; want help", args, r.Code, r.Out, r.Err)
 		}
 	}
 	h := orderHome(t, orderTVs, scenes)
 	for _, args := range [][]string{{"-t", "gone", "tv", "--help"}, {"-t", "gone", "cast", "--help"}, {"-s", "gone", "tv", "--help"}} {
-		if r := h.Beam(args...); r.Code != 0 || r.Out == "" || r.Err != "" {
+		if r := h.Rimokon(args...); r.Code != 0 || r.Out == "" || r.Err != "" {
 			t.Errorf("%q: exit %d, stdout %q, stderr %q; want help", args, r.Code, r.Out, r.Err)
 		}
 	}
@@ -55,9 +56,9 @@ func TestOrder_WhichMistakeIsSaid(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, orderTVs+"[tv.wall]\nkind = 'dlna'\n", map[string]string{"movie": "vol 5\n"})
 	const (
-		noTV      = "beam: no TV called 'gone' (known: bedroom, odd, stick, wall)\n"
-		noSpeaker = "beam: no speaker called 'gone' (known: arc)\n"
-		oddKind   = "beam: TV 'odd' has an unknown kind 'toaster' (lg, samsung, androidtv, roku, chromecast, dlna or cec)\n"
+		noTV      = "rimokon: no TV called 'gone' (known: bedroom, odd, stick, wall)\n"
+		noSpeaker = "rimokon: no speaker called 'gone' (known: arc)\n"
+		oddKind   = "rimokon: TV 'odd' has an unknown kind 'toaster' (lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec)\n"
 	)
 	for _, tc := range []struct {
 		name string
@@ -71,29 +72,29 @@ func TestOrder_WhichMistakeIsSaid(t *testing.T) {
 		{"the kind, then a scene", []string{"-t", "odd", "movie"}, 1, oddKind},
 		{"the kind, then a word that's nothing", []string{"-t", "odd", "nothing_like_it"}, 1, oddKind},
 		{"a private message's TV by its whole name, before whether it's there", []string{"-t", "gone", "notify", "--stdin"}, 2,
-			"beam: notify --stdin needs an explicit, exact TV name (-t NAME)\n"},
+			"rimokon: notify --stdin needs an explicit, exact TV name (-t NAME)\n"},
 		{"the words, before a TV that has no address", []string{"-t", "wall", "tv", "vol", "loud"}, 2,
-			"beam: the volume is a number from 0 to 100, up or down\n"},
+			"rimokon: wall: the volume is a number from 0 to 100, up or down\n"},
 		{"a TV that has no address", []string{"-t", "wall", "tv", "vol"}, 1,
-			"beam: set the TV's host in " + h.Path("config/beam/config.toml") + " (or run: rimokon setup)\n"},
+			"rimokon: wall: set the TV's host in " + h.Path("config/rimokon/config.toml") + " (or run: rimokon setup)\n"},
 	} {
-		h.Beam(tc.args...).Want(tc.code, "", tc.err)
+		h.Rimokon(tc.args...).Want(tc.code, "", tc.err)
 	}
 	// The media keys, for a TV by name: there's no desktop session here, nor MPRIS on a Mac
-	if r := h.Beam("bedroom", "mpris"); r.Code != 1 || strings.Contains(r.Err, "unknown command") {
+	if r := h.Rimokon("bedroom", "mpris"); r.Code != 1 || strings.Contains(r.Err, "unknown command") {
 		t.Errorf("bedroom mpris: exit %d, stderr %q", r.Code, r.Err)
 	}
 }
 
-// A TV's name before the command isn't the command: the log has the command's name, never what
-// the TV is called.
+// A TV's name before the command isn't the command: the log has the command's name there. What went
+// wrong follows as it was said, with the TV's name as several are set up.
 func TestOrder_TheLogHasTheCommandAfterATVsName(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, strings.ReplaceAll(orderTVs, "bedroom", "private_room"), nil)
-	h.Beam("private_room", "vol", "nonsense")
-	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	h.Rimokon("private_room", "vol", "nonsense")
+	b, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	must(t, err)
-	if log := string(b); !strings.Contains(log, " vol: exit ") || strings.Contains(log, "private_room") {
+	if log := string(b); !regexp.MustCompile(`^\S+ rimokon ERROR \[\d+\] vol: exit 2 in [0-9.]+s: private_room: the volume is [^\n]+\n$`).MatchString(log) {
 		t.Errorf("the log is %q", log)
 	}
 }
@@ -110,22 +111,22 @@ func TestOrder_ASceneCalledYoutubeRunsAloneOnly(t *testing.T) {
 		return s.Volume
 	}
 	tv.Set(map[string]any{"volume": 12})
-	h.Beam("youtube", "notalink")
+	h.Rimokon("youtube", "notalink")
 	if got := volume(); got != 12 {
 		t.Errorf("with a word after it, the scene ran: the volume is %d", got)
 	}
-	h.Beam("youtube")
+	h.Rimokon("youtube")
 	if got := volume(); got != 5 {
 		t.Errorf("alone, the scene didn't run: the volume is %d", got)
 	}
 }
 
-// The programs beam runs get the settings' environment and the TV and speaker picked.
+// The programs rimokon runs get the settings' environment and the TV and speaker picked.
 func TestOrder_ProgramsGetTheSettingsEnvironment(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, orderTVs+"[environment]\nORDER_TEST = 'from the settings'\n", nil)
 	for _, tool := range []string{"yt-dlp", "sonos", "hyprctl", "systemctl"} {
-		h.Stub(tool, `{ echo "$ORDER_TEST, $BEAM_TV, $*"; cat; } >>'`+h.Path("got")+"'")
+		h.Stub(tool, `{ echo "$ORDER_TEST, $RIMOKON_TV, $*"; cat; } >>'`+h.Path("got")+"'")
 	}
 	for _, tc := range []struct {
 		args []string
@@ -140,7 +141,7 @@ func TestOrder_ProgramsGetTheSettingsEnvironment(t *testing.T) {
 			continue
 		}
 		os.Remove(h.Path("got"))
-		r := h.Beam(tc.args...)
+		r := h.Rimokon(tc.args...)
 		got, _ := os.ReadFile(h.Path("got"))
 		if !strings.HasPrefix(string(got), "from the settings, bedroom, ") || !strings.Contains(string(got), tc.want) {
 			t.Errorf("%q: the program got %q (exit %d, stderr %q)", tc.args, got, r.Code, r.Err)
@@ -175,7 +176,7 @@ func TestOrder_ANameThatsAlsoACommandOrAScene(t *testing.T) {
 		{[]string{"-t", "mute", "vol", "30"}, 30, false},
 	} {
 		tv.Set(map[string]any{"volume": 12, "muted": false})
-		r := h.Beam(tc.args...)
+		r := h.Rimokon(tc.args...)
 		var s lg.State
 		if tv.State(&s); s.Volume != tc.volume || s.Muted != tc.muted {
 			t.Errorf("%q: volume %d, muted %v; want %d, %v (exit %d, stderr %q)", tc.args, s.Volume, s.Muted, tc.volume, tc.muted, r.Code, r.Err)
@@ -207,7 +208,7 @@ func TestOrder_ExplainGoesByTheSameOrder(t *testing.T) {
 		{[]string{"screen"}, 0, "screen", "tv bedroom lg", ""},
 		{[]string{"menu"}, 0, "menu", "", ""},
 	} {
-		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, tc.args...)...), tc.code)
+		plan := readExplain(t, h.Rimokon(append([]string{"explain", "--json"}, tc.args...)...), tc.code)
 		var targets []string
 		for _, target := range plan.Targets {
 			targets = append(targets, target.Role+" "+target.Name+" "+target.Kind)
@@ -216,10 +217,10 @@ func TestOrder_ExplainGoesByTheSameOrder(t *testing.T) {
 			t.Errorf("%q: command %q, targets %q, error %q; want %q, %q, %q", tc.args, plan.Command, got, plan.Error, tc.command, tc.targets, tc.err)
 		}
 	}
-	// With a speaker and no TV, vol is the speaker's; beam tv vol is still the TV's
+	// With a speaker and no TV, vol is the speaker's; rimokon tv vol is still the TV's
 	h = orderHome(t, "[speaker.arc]\nkind = 'sonos'\nhost = '127.250.250.251'\n", nil)
 	for role, args := range map[string][]string{"speaker": {"vol", "30"}, "tv": {"tv", "vol", "30"}} {
-		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, args...)...), 0)
+		plan := readExplain(t, h.Rimokon(append([]string{"explain", "--json"}, args...)...), 0)
 		if len(plan.Targets) != 1 || plan.Targets[0].Role != role {
 			t.Errorf("a speaker and no TV, %q: %+v; want the %s", args, plan.Targets, role)
 		}
@@ -239,20 +240,20 @@ func TestOrder_ExplainReadsTheWordsAfterTheDelimiter(t *testing.T) {
 		{[]string{"youtube", "search", "--on-tv", "--", "cats"}, 1},
 		{[]string{"youtube", "search", "--on-tv", "--", "--on-tv"}, 1},
 	} {
-		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, tc.args...)...), 0)
+		plan := readExplain(t, h.Rimokon(append([]string{"explain", "--json"}, tc.args...)...), 0)
 		if len(plan.Targets) != tc.targets {
 			t.Errorf("%q: explain names %+v; the command asks %d TVs", tc.args, plan.Targets, tc.targets)
 		}
 	}
 }
 
-// beam tv cast is the caster's too: its options decide which TVs it plays on.
+// rimokon tv cast is the caster's too: its options decide which TVs it plays on.
 func TestOrder_ExplainLeavesTVCastToTheCaster(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, orderTVs, nil)
 	for _, tv := range []string{"bedroom", "stick"} {
 		for _, args := range [][]string{{"cast", "movie.mp4"}, {"tv", "cast", "movie.mp4"}} {
-			plan := readExplain(t, h.Beam(append([]string{"explain", "--json", "-t", tv}, args...)...), 0)
+			plan := readExplain(t, h.Rimokon(append([]string{"explain", "--json", "-t", tv}, args...)...), 0)
 			if len(plan.Targets) != 0 || plan.Complete {
 				t.Errorf("%s, %q: %+v; want no TV named, and incomplete", tv, args, plan)
 			}
@@ -260,25 +261,25 @@ func TestOrder_ExplainLeavesTVCastToTheCaster(t *testing.T) {
 	}
 }
 
-// CAST_HOST stands in for the address a DLNA TV hasn't been given.
+// RIMOKON_CAST_HOST stands in for the address a DLNA TV hasn't been given.
 func TestOrder_CastHostIsADLNATVsAddress(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, "default = 'wall'\n[tv.wall]\nkind = 'dlna'\n", nil)
-	h.Stub("cast", `echo "cast $* at $CAST_HOST"`)
-	h.With("CAST_HOST=127.250.250.250").Beam("tv", "cast", "status").Want(0, "cast status at 127.250.250.250\n", "")
+	h.Stub("cast", `echo "cast $* at $RIMOKON_CAST_HOST"`)
+	h.With("RIMOKON_CAST_HOST=127.250.250.250").Rimokon("tv", "cast", "status").Want(0, "cast status at 127.250.250.250\n", "")
 }
 
-// With no TV set up, --on-tv is for the LG TV at LGTV_HOST; without it, the search is here.
+// With no TV set up, --on-tv is for the LG TV at RIMOKON_LG_HOST; without it, the search is here.
 func TestOrder_SearchOnTheTVWithNoneSetUp(t *testing.T) {
 	t.Parallel()
-	h := orderHome(t, "", nil).With("LGTV_HOST=127.250.250.250")
+	h := orderHome(t, "", nil).With("RIMOKON_LG_HOST=127.250.250.250")
 	h.Stub("yt-dlp", "echo >'"+h.Path("searched")+"'")
 	for _, tc := range []struct {
 		args []string
 		here bool
 	}{{[]string{"--on-tv", "cats"}, false}, {[]string{"cats"}, true}} {
-		r := h.Beam(append([]string{"youtube", "search"}, tc.args...)...)
-		if _, err := os.Stat(h.Path("searched")); (err == nil) != tc.here || !tc.here && !strings.Contains(r.Err, "beam: ") {
+		r := h.Rimokon(append([]string{"youtube", "search"}, tc.args...)...)
+		if _, err := os.Stat(h.Path("searched")); (err == nil) != tc.here || !tc.here && !strings.Contains(r.Err, "rimokon: ") {
 			t.Errorf("%q: searched here %v; exit %d, stderr %q", tc.args, err == nil, r.Code, r.Err)
 		}
 	}

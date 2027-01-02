@@ -6,13 +6,13 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // jqDump is v as `jq` prints it: two-space indents, one value or key a line, non-ASCII
-// as it is, control characters escaped. beam status --json was made with jq, and its
+// as it is, control characters escaped. rimokon status --json was made with jq, and its
 // readers (the bar, the Mac app, the web remote) get the same bytes from Go. v is made of
-// *py.Object, []any, string, py.Number, int, bool and nil.
+// *jsonv.Object, []any, string, jsonv.Number, int, bool and nil.
 func jqDump(v any) string {
 	var b strings.Builder
 	jqValue(&b, v, 0)
@@ -29,7 +29,7 @@ func jqValue(b *strings.Builder, v any, depth int) {
 		b.WriteString(strconv.FormatBool(x))
 	case int:
 		b.WriteString(strconv.Itoa(x))
-	case py.Number:
+	case jsonv.Number:
 		b.WriteString(string(x))
 	case string:
 		jqString(b, x)
@@ -49,7 +49,7 @@ func jqValue(b *strings.Builder, v any, depth int) {
 		}
 		indent(depth)
 		b.WriteByte(']')
-	case *py.Object:
+	case *jsonv.Object:
 		if x == nil || len(x.Keys) == 0 {
 			b.WriteString("{}")
 			return

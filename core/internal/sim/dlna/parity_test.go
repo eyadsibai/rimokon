@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
@@ -24,9 +24,8 @@ import (
 const rendererName = "TV & <Theatre>"
 const goldenPath = "testdata/renderer.txt"
 
-// TestRendererGolden holds the Go renderer to the transcript recorded from its
-// Python predecessor. Addresses and clocks are named; the actual SOAP replies,
-// status, content type, complete state and SSDP fields are compared.
+// TestRendererGolden compares SOAP replies, status, content type, state and SSDP fields
+// with the recording. Addresses and clocks have stable names.
 func TestRendererGolden(t *testing.T) {
 	simtest.Turn(t)
 	sim, err := Start(Options{Name: rendererName})
@@ -249,11 +248,11 @@ func (p *transcript) soap(urn, service, action, args string) {
 
 func (p *transcript) normalizeState(body string) string {
 	p.t.Helper()
-	value, err := py.Load([]byte(body))
+	value, err := jsonv.Load([]byte(body))
 	if err != nil {
 		p.t.Fatal(err)
 	}
-	obj := py.AsObject(value)
+	obj := jsonv.AsObject(value)
 	if obj == nil {
 		p.t.Fatalf("state isn't object: %s", body)
 	}
@@ -272,7 +271,7 @@ func (p *transcript) normalizeState(body string) string {
 		if !ok || len(pair) != 2 || pair[0] != actions[i] {
 			p.t.Fatalf("bad action time %v", x)
 		}
-		n, ok := pair[1].(py.Number)
+		n, ok := pair[1].(jsonv.Number)
 		if !ok || n.Float() < last {
 			p.t.Fatalf("action time went backwards: %v", x)
 		}
@@ -285,8 +284,8 @@ func (p *transcript) normalizeState(body string) string {
 	}
 	last = 0
 	for _, x := range fetches {
-		fetch := py.AsObject(x)
-		n, ok := fetch.Get("at").(py.Number)
+		fetch := jsonv.AsObject(x)
+		n, ok := fetch.Get("at").(jsonv.Number)
 		if !ok || n.Float() < last {
 			p.t.Fatalf("fetch time went backwards: %v", x)
 		}
@@ -296,15 +295,15 @@ func (p *transcript) normalizeState(body string) string {
 	// A just-started playing clock may tick on a loaded machine. Paused and
 	// stopped positions, including the explicit seek and clamp, stay exact.
 	if obj.Get("state") == "PLAYING" {
-		n, ok := obj.Get("position").(py.Number)
+		n, ok := obj.Get("position").(jsonv.Number)
 		if !ok {
 			p.t.Fatal("missing playing position")
 		}
 		if n.Float() >= 0 && n.Float() <= 3 {
-			obj.Set("position", py.Number("0"))
+			obj.Set("position", jsonv.Number("0"))
 		}
 	}
-	return py.Dumps(obj, true)
+	return jsonv.Dumps(obj, true)
 }
 
 func (p *transcript) waitFetched(count int) {

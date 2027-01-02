@@ -14,7 +14,7 @@ import (
 	"time"
 )
 
-// castStub is the caster's background service, as far as beam mpris sees it: on its socket
+// castStub is the caster's background service, as far as rimokon mpris sees it: on its socket
 // ($XDG_RUNTIME_DIR/cast/control.sock), it says what it's doing, and tells the watchers
 // (cast watch) each time that changes; it keeps every command it's sent. It runs as a
 // process of its own (cast's client may stop a service it takes for another install's: it

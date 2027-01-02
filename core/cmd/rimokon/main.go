@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/cli"
+	"github.com/eyadsibai/rimokon/core/internal/qthost"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -34,7 +35,7 @@ func caught(do func() int) (code int) {
 				}
 			}
 			rimokonlog.LogSafe("rimokon", "ERROR", message, "")
-			fmt.Fprintln(os.Stderr, naming.Command()+": unexpected internal error; see rimokon logs")
+			fmt.Fprintln(os.Stderr, naming.New+": unexpected internal error; see rimokon logs")
 			code = 1
 		}
 	}()
@@ -47,10 +48,12 @@ func run(argv []string) int {
 		return code
 	}
 	switch {
-	case naming.IsCommand(name):
+	case name == naming.New:
 		return cli.Main(args)
 	case name == "cast" && naming.OwnChild(): // the caster, as a process of its own
 		return caster.Main(args)
+	case name == qthost.Name && naming.OwnChild(): // the Linux windows, on a desktop without Quickshell
+		return qthost.Main(args, cli.IsScene)
 	}
 	fmt.Fprintf(os.Stderr, "%s: this is Rimokon, and its command is rimokon (see: rimokon --help)\n", name)
 	return 127
@@ -61,7 +64,7 @@ func main() {
 	if code, handled := demoEntry(os.Args); handled {
 		os.Exit(code)
 	}
-	naming.Start(toolName(os.Args[0])) // first: it settles the variables
+	naming.Start() // first: it looks for variables by their old names
 	if exe, err := os.Executable(); err == nil {
 		ownfile.Use(exe)
 		sleeptimer.Self = []string{exe} // as it was started: Homebrew's link in bin outlives an upgrade

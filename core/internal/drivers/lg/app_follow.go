@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -83,11 +83,11 @@ func (l *appLink) now(ctx context.Context) (*device.Playing, error) {
 }
 
 // foregroundMedia is the app that plays, or that has it paused: the first of both.
-func foregroundMedia(said *py.Object) *device.Playing {
+func foregroundMedia(said *jsonv.Object) *device.Playing {
 	var now *device.Playing
 	apps, _ := said.Get("foregroundAppInfo").([]any)
 	for _, v := range apps {
-		app := py.AsObject(v)
+		app := jsonv.AsObject(v)
 		p := &device.Playing{App: strOr(app, "appId", ""), ID: strOr(app, "mediaId", ""), State: strOr(app, "playState", ""), Position: -1}
 		if p.State == "loaded" { // it says so between starting and playing
 			p.State = "starting"
@@ -124,7 +124,7 @@ func (l *appLink) screenSaver(ctx context.Context) (bool, error) {
 
 func (l *appLink) Tell(ctx context.Context, play bool) error {
 	if l.youtube != nil {
-		return l.youtube.Tell(play)
+		return l.youtube.Tell(ctx, play)
 	}
 	command := "pause"
 	if play {

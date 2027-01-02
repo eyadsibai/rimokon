@@ -15,7 +15,7 @@ func agentFile(t *testing.T, home, name string) string {
 func TestAgentsInstallWithoutSettings(t *testing.T) {
 	home := sandbox(t, "default = [\n")
 	path := agentFile(t, home, ".claude")
-	code, out, errs, _ := runBeam(t, "agents", "install", "claude")
+	code, out, errs, _ := runRimokon(t, "agents", "install", "claude")
 	if code != 0 || errs != "" || !strings.Contains(out, "claude: installed") {
 		t.Fatalf("agents install: %d, %q, %q", code, out, errs)
 	}
@@ -30,20 +30,20 @@ func TestAgentsInstallWithoutSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errs, _ := runBeam(t, "agents", "install", "claude"); code != 0 || errs != "" || !strings.Contains(out, "already current") {
+	if code, out, errs, _ := runRimokon(t, "agents", "install", "claude"); code != 0 || errs != "" || !strings.Contains(out, "already current") {
 		t.Fatalf("repeat install: %d, %q, %q", code, out, errs)
 	}
 	if after, err := os.Stat(path); err != nil || !os.SameFile(info, after) {
 		t.Fatal("repeat install replaced a current copy")
 	}
-	if code, out, errs, _ := runBeam(t, "agents", "status"); code != 0 || errs != "" || !strings.Contains(out, "claude: current") {
+	if code, out, errs, _ := runRimokon(t, "agents", "status"); code != 0 || errs != "" || !strings.Contains(out, "claude: current") {
 		t.Fatalf("status: %d, %q, %q", code, out, errs)
 	}
 	if err := os.WriteFile(path, []byte("my instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"install", "remove"} {
-		if code, _, errs, _ := runBeam(t, "agents", action, "claude"); code != 1 || !strings.Contains(errs, "modified") {
+		if code, _, errs, _ := runRimokon(t, "agents", action, "claude"); code != 1 || !strings.Contains(errs, "modified") {
 			t.Errorf("%s a modified skill: %d, %q", action, code, errs)
 		}
 		if got, err := os.ReadFile(path); err != nil || string(got) != "my instructions\n" {
@@ -63,13 +63,13 @@ func TestAgentsDiscoveryAndUnknownNames(t *testing.T) {
 	if err := os.WriteFile(cursor, []byte("my config"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code, _, errs, _ := runBeam(t, "agents", "install", "claude", "unknown"); code != 2 || !strings.Contains(errs, "unknown agent") {
+	if code, _, errs, _ := runRimokon(t, "agents", "install", "claude", "unknown"); code != 2 || !strings.Contains(errs, "unknown agent") {
 		t.Fatalf("unknown agent: %d %q", code, errs)
 	}
 	if _, err := os.Lstat(agentFile(t, home, ".claude")); !os.IsNotExist(err) {
 		t.Fatal("invalid agent list changed a skill")
 	}
-	code, out, errs, _ := runBeam(t, "agents", "install")
+	code, out, errs, _ := runRimokon(t, "agents", "install")
 	if code != 0 || errs != "" || !strings.Contains(out, "mcpServers") || !strings.Contains(out, "cursor") {
 		t.Fatalf("discover install: %d %q %q", code, out, errs)
 	}
@@ -84,7 +84,7 @@ func TestAgentsDiscoveryAndUnknownNames(t *testing.T) {
 	if got, err := os.ReadFile(cursor); err != nil || string(got) != "my config" {
 		t.Errorf("Cursor config changed: %q %v", got, err)
 	}
-	if code, out, errs, _ := runBeam(t, "agents", "remove"); code != 0 || errs != "" || !strings.Contains(out, "removed") {
+	if code, out, errs, _ := runRimokon(t, "agents", "remove"); code != 0 || errs != "" || !strings.Contains(out, "removed") {
 		t.Fatalf("remove: %d %q %q", code, out, errs)
 	}
 	for _, name := range []string{".claude", ".agents"} {
@@ -97,14 +97,14 @@ func TestAgentsDiscoveryAndUnknownNames(t *testing.T) {
 func TestAgentsHelp(t *testing.T) {
 	sandbox(t, "default = [\n")
 	for _, args := range [][]string{{"help", "agents"}, {"agents", "--help"}, {"agents", "install", "--help"}, {"agents", "remove", "--help"}, {"agents", "install", "claude", "--help"}} {
-		if code, out, errs, _ := runBeam(t, args...); code != 0 || errs != "" || !strings.Contains(out, "rimokon agents install") {
+		if code, out, errs, _ := runRimokon(t, args...); code != 0 || errs != "" || !strings.Contains(out, "rimokon agents install") {
 			t.Errorf("%v: %d %q %q", args, code, out, errs)
 		}
 	}
-	if code, out, errs, _ := runBeam(t, "--complete", "help"); code != 0 || errs != "" || !strings.Contains(out, "agents\n") {
+	if code, out, errs, _ := runRimokon(t, "--complete", "help"); code != 0 || errs != "" || !strings.Contains(out, "agents\n") {
 		t.Errorf("help completion: %d %q %q", code, out, errs)
 	}
-	if code, out, errs, _ := runBeam(t, "help", "all"); code != 0 || errs != "" || !strings.Contains(out, "rimokon agents install") {
+	if code, out, errs, _ := runRimokon(t, "help", "all"); code != 0 || errs != "" || !strings.Contains(out, "rimokon agents install") {
 		t.Errorf("full help missing agents: %d %q", code, errs)
 	}
 }
@@ -120,7 +120,7 @@ func TestAgentsSharedFoldersAndMCP(t *testing.T) {
 			if err := os.MkdirAll(root, 0700); err != nil {
 				t.Fatal(err)
 			}
-			if code, out, _, _ := runBeam(t, "agents", "install"); code != 0 || strings.Count(out, "installed") != 1 || !strings.Contains(out, "codex, gemini, opencode") {
+			if code, out, _, _ := runRimokon(t, "agents", "install"); code != 0 || strings.Count(out, "installed") != 1 || !strings.Contains(out, "codex, gemini, opencode") {
 				t.Fatalf("discovery: %d %q", code, out)
 			}
 			if _, err := os.Stat(agentFile(t, home, ".agents")); err != nil {
@@ -129,7 +129,7 @@ func TestAgentsSharedFoldersAndMCP(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(root, "skills")); !os.IsNotExist(err) {
 				t.Fatal("installed twice")
 			}
-			if code, out, _, _ := runBeam(t, "agents", "remove", who); code != 0 || !strings.Contains(out, "codex, gemini, opencode") {
+			if code, out, _, _ := runRimokon(t, "agents", "remove", who); code != 0 || !strings.Contains(out, "codex, gemini, opencode") {
 				t.Fatalf("shared removal: %d %s", code, out)
 			}
 			if _, err := os.Stat(agentFile(t, home, ".agents")); !os.IsNotExist(err) {
@@ -139,11 +139,11 @@ func TestAgentsSharedFoldersAndMCP(t *testing.T) {
 	}
 	home := sandbox(t, "")
 	for _, cmd := range []string{"status", "install", "remove"} {
-		if code, out, _, _ := runBeam(t, "agents", cmd); code != 0 || !strings.Contains(out, "No supported agents") {
+		if code, out, _, _ := runRimokon(t, "agents", cmd); code != 0 || !strings.Contains(out, "No supported agents") {
 			t.Fatalf("empty home: %d %q", code, out)
 		}
 	}
-	if code, out, _, _ := runBeam(t, "agents", "install", "cursor", "claude-desktop", "vscode"); code != 0 || strings.Count(out, "mcpServers") != 2 || !strings.Contains(out, `"servers"`) || !strings.Contains(out, `"stdio"`) {
+	if code, out, _, _ := runRimokon(t, "agents", "install", "cursor", "claude-desktop", "vscode"); code != 0 || strings.Count(out, "mcpServers") != 2 || !strings.Contains(out, `"servers"`) || !strings.Contains(out, `"stdio"`) {
 		t.Fatal("MCP config missing", out)
 	}
 	for _, root := range []string{".cursor", ".claude", ".agents", ".codex", ".gemini", "config/opencode", "config/Code", "config/Claude"} {
@@ -168,7 +168,7 @@ func TestAgentsLinkedParentAndExistingLocalCopies(t *testing.T) {
 	if err := os.WriteFile(path, []byte("mine"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs, _ := runBeam(t, "agents", "install")
+	code, out, errs, _ := runRimokon(t, "agents", "install")
 	if code != 0 || !strings.Contains(out, real) || !strings.Contains(out, ".codex") || !strings.Contains(out, "twice") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
@@ -188,7 +188,7 @@ func TestAgentsContinueWhenOneFolderFails(t *testing.T) {
 	if err := os.Symlink(filepath.Join(home, "missing"), filepath.Join(home, ".claude", "skills")); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errs, _ := runBeam(t, "agents", "install", "claude", "codex", "gemini", "opencode")
+	code, out, errs, _ := runRimokon(t, "agents", "install", "claude", "codex", "gemini", "opencode")
 	if code != 1 || !strings.Contains(errs, "claude") || strings.Count(out, "installed") != 1 {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
@@ -212,7 +212,7 @@ func TestAgentsLegacyAndLocalSkillsAreOnlyMentioned(t *testing.T) {
 		}
 	}
 	for _, action := range []string{"install", "status", "remove"} {
-		code, out, errs, _ := runBeam(t, "agents", action)
+		code, out, errs, _ := runRimokon(t, "agents", action)
 		if code != 0 || strings.Contains(out, "skills/beam") || strings.Count(out, "twice") != 3 {
 			t.Errorf("%s: %d %q %q", action, code, out, errs)
 		}
@@ -240,7 +240,7 @@ func TestAgentsSharedParentsAreVisitedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"install", "status", "remove"} {
-		code, out, errs, _ := runBeam(t, "agents", action)
+		code, out, errs, _ := runRimokon(t, "agents", action)
 		if code != 0 || strings.Count(out, path) != 1 || !strings.Contains(out, "claude") || !strings.Contains(out, "opencode") {
 			t.Fatalf("shared target, %s: %d %q %q", action, code, out, errs)
 		}
@@ -250,7 +250,7 @@ func TestAgentsSharedParentsAreVisitedOnce(t *testing.T) {
 func TestAgentsNoOtherWrites(t *testing.T) {
 	home := sandbox(t, "")
 	for _, args := range [][]string{{"agents", "install", "cursor"}, {"agents", "status"}, {"agents", "remove", "gemini"}} {
-		if code, _, _, _ := runBeam(t, args...); code != 0 {
+		if code, _, _, _ := runRimokon(t, args...); code != 0 {
 			t.Fatal(args)
 		}
 	}
@@ -277,7 +277,7 @@ func TestAgentsReadOnlyResolvedParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(parent, 0700) })
-	code, out, errs, _ := runBeam(t, "agents", "install", "claude", "codex")
+	code, out, errs, _ := runRimokon(t, "agents", "install", "claude", "codex")
 	if code != 1 || !strings.Contains(errs, parent) || !strings.Contains(out, "codex") {
 		t.Fatalf("%d %q %q", code, out, errs)
 	}
@@ -289,7 +289,7 @@ func TestAgentsReadOnlyResolvedParent(t *testing.T) {
 
 func TestAgentsSharedAndPrintOnce(t *testing.T) {
 	home := sandbox(t, "")
-	if code, out, errs, _ := runBeam(t, "agents", "install", "shared", "codex", "opencode"); code != 0 || strings.Count(out, "installed") != 1 {
+	if code, out, errs, _ := runRimokon(t, "agents", "install", "shared", "codex", "opencode"); code != 0 || strings.Count(out, "installed") != 1 {
 		t.Fatalf("shared alias %d: %s %s", code, out, errs)
 	}
 	if _, err := os.Stat(agentFile(t, home, ".agents")); err != nil {
@@ -304,7 +304,7 @@ func TestAgentsDetectFoldersOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	code, out, errs, _ := runBeam(t, "agents", "install")
+	code, out, errs, _ := runRimokon(t, "agents", "install")
 	if code != 0 || errs != "" || !strings.Contains(out, "No supported agents") {
 		t.Fatalf("file is not a config folder: %d %s %s", code, out, errs)
 	}
@@ -324,7 +324,7 @@ func TestAgentsAliasIsNotAnotherCopy(t *testing.T) {
 	if err := os.Symlink(shared, filepath.Join(home, ".codex", "skills")); err != nil {
 		t.Fatal(err)
 	}
-	if code, out, errs, _ := runBeam(t, "agents", "install", "codex"); code != 0 || strings.Contains(out, "twice") {
+	if code, out, errs, _ := runRimokon(t, "agents", "install", "codex"); code != 0 || strings.Contains(out, "twice") {
 		t.Fatalf("one copy reached two ways: %d %q %q", code, out, errs)
 	}
 }

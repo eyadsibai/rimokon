@@ -141,7 +141,7 @@ func wholeLogRecord(t *testing.T, line string) string {
 
 func TestRotationAcrossProcessesKeepsWholeLines(t *testing.T) {
 	sandbox(t)
-	t.Setenv("BEAM_LOG_MAX", "3000")
+	t.Setenv("RIMOKON_LOG_MAX", "3000")
 	startLogWriters(t)
 	for _, path := range []string{Path(), Path() + ".1"} {
 		for _, line := range strings.Split(strings.TrimSuffix(read(t, path), "\n"), "\n") {
@@ -155,7 +155,7 @@ func TestRotationAcrossProcessesKeepsWholeLines(t *testing.T) {
 
 func TestRotationKeepsAFreshLockAndReclaimsAStaleOne(t *testing.T) {
 	sandbox(t)
-	t.Setenv("BEAM_LOG_MAX", "10")
+	t.Setenv("RIMOKON_LOG_MAX", "10")
 	log := Path()
 	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
 		t.Fatal(err)
@@ -207,11 +207,11 @@ func TestCheckingDebugSettingsDoesNotMigrateOldConfig(t *testing.T) {
 	write(t, conf, confText)
 	write(t, legacy, legacyText)
 	if !Debugging() {
-		t.Fatal("BEAM_LOG_DEBUG in config wasn't read")
+		t.Fatal("RIMOKON_LOG_DEBUG in config wasn't read")
 	}
-	t.Setenv("BEAM_LOG_DEBUG", "0")
+	t.Setenv("RIMOKON_LOG_DEBUG", "0")
 	if Debugging() {
-		t.Fatal("BEAM_LOG_DEBUG=0 didn't override config")
+		t.Fatal("RIMOKON_LOG_DEBUG=0 didn't override config")
 	}
 	if read(t, conf) != confText || read(t, legacy) != legacyText {
 		t.Fatal("checking debugging changed settings")

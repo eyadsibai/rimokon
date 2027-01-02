@@ -14,58 +14,51 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/musiccast" // registers the musiccast speaker driver
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/sonos"     // registers the sonos speaker driver
 	"github.com/eyadsibai/rimokon/core/internal/planning"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// The speakers: beam vol, mute and unmute through the speaker linked to the TV (or picked
-// with -s), and beam sonos's own commands. Other Sonos commands use optional soco-cli.
+// The speakers: rimokon vol, mute and unmute through the speaker linked to the TV (or picked
+// with -s), and rimokon sonos's own commands. Other Sonos commands use optional soco-cli.
 
 // knownKind says whether a TV's kind is one that Rimokon drives. No kind is: an LG is looked for.
 func knownKind(kind string) bool { return kind == "" || device.Has(kind) }
 
-// speakerOf is the speaker a command goes to: the one resolved, when
-// it has an address. Its kind is sonos when the settings name none (the bash beam's
-// ${BEAM_SPEAKER_KIND:-sonos}).
-func speakerOf(spk *config.Dict) (device.SpeakerConfig, bool) {
-	if spk == nil || spk.Value("host") == "" {
-		return device.SpeakerConfig{}, false
-	}
-	c := device.SpeakerConfig{Name: spk.Value("name"), Kind: or(spk.Value("kind"), config.DefaultSpeakerKind), Host: spk.Value("host"),
-		Fields: map[string]string{}, Given: spk.ByAddress()}
-	for _, k := range spk.Keys() {
-		c.Fields[k] = spk.Value(k)
-	}
-	return c, true
-}
+// speakerOf is the speaker a command goes to: the one resolved, when it has an address.
+func speakerOf(spk *config.Dict) (device.SpeakerConfig, bool) { return device.SpeakerOf(spk) }
 
 // speakerCommand is one command for one speaker.
 type speakerCommand struct {
 	nativeDB bool
-	*beam
+	*rimokon
 	cfg   device.SpeakerConfig
 	sp    device.Speaker
 	setup error // why the speaker can't be used as it's set up (sp is nil then)
 }
 
+// thisSpeaker is what a sentence calls a speaker that was picked by its address, and has no name.
+const thisSpeaker = "this speaker"
+
 // speakerSetupError reports a configured kind with no driver.
-func (b *beam) speakerSetupError(c device.SpeakerConfig) int {
-	return b.die(fmt.Sprintf("speaker %s has an unknown kind '%s' (%s)", or(c.Name, c.Host), c.Kind, config.OneOf(config.OwnSpeakerKinds)))
+func (b *rimokon) speakerSetupError(c device.SpeakerConfig) int {
+	what := thisSpeaker
+	if c.Name != "" {
+		what = "speaker " + c.Name
+	}
+	return b.die(fmt.Sprintf("%s has an unknown kind '%s' (%s)", what, c.Kind, config.OneOf(config.OwnSpeakerKinds)))
 }
 
 // openSpeaker is the configured speaker; false: no driver for its kind.
-func (b *beam) openSpeaker(c device.SpeakerConfig) (*speakerCommand, bool) {
+func (b *rimokon) openSpeaker(c device.SpeakerConfig) (*speakerCommand, bool) {
 	if !device.HasSpeaker(c.Kind) {
 		return nil, false
 	}
 	sp, err := device.OpenSpeaker(c)
-	return &speakerCommand{beam: b, cfg: c, sp: sp, setup: err, nativeDB: device.AboutSpeaker(c.Kind).NativeDB}, true
+	return &speakerCommand{rimokon: b, cfg: c, sp: sp, setup: err, nativeDB: device.AboutSpeaker(c.Kind).NativeDB}, true
 }
 
 // find has the command go to where the speaker is now, just before it's asked for anything: an error is
@@ -79,18 +72,26 @@ func (c *speakerCommand) find(ctx context.Context, look bool) error {
 	return err
 }
 
-// fail says err: exit 1.
-func (c *speakerCommand) fail(err error) int {
-	said := err.Error()
+// words are err's, and what to do about it when the speaker is away from home and doesn't answer.
+func (c *speakerCommand) words(err error) string {
 	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
-		said = route.Lost(c.cfg.Host, said)
+		return route.Lost(c.cfg.Host, err.Error())
 	}
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(said))
+	return err.Error()
+}
+
+// fail says err, after the speaker's name when several are set up: exit 1.
+func (c *speakerCommand) fail(err error) int {
+	name := c.calledSpeaker(c.cfg)
+	if device.Named(err) {
+		name = ""
+	}
+	say(c.stderr, c.words(err), name)
 	c.logErr = c.logged(err, " (its message is on stderr)")
 	return 1
 }
 
-// logged is Beam's own words for what went wrong, never err's, which may quote the speaker;
+// logged is Rimokon's own words for what went wrong, never err's, which may quote the speaker;
 // they go to the log too (DEBUG), with more after them.
 func (c *speakerCommand) logged(err error, more string) string {
 	what := "answered something odd"
@@ -109,7 +110,7 @@ func (c *speakerCommand) logged(err error, more string) string {
 
 // usage says what a command takes, or what's wrong in the settings: exit 2.
 func (c *speakerCommand) usage(msg string) int {
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), msg)
+	say(c.stderr, msg, c.calledSpeaker(c.cfg))
 	return 2
 }
 
@@ -151,7 +152,7 @@ func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 	return 0
 }
 
-// askSpeaker asks the speaker for beam status, on the side: its answer comes on said, empty
+// askSpeaker asks the speaker for rimokon status, on the side: its answer comes on said, empty
 // when it has none (a failure is reported as a part missing, and only logged), or when no
 // speaker is picked or linked. The second result reports native play/pause support.
 func (b *command) askSpeaker(ctx context.Context) (<-chan device.SpeakerStatus, bool, device.Speaker) {
@@ -159,7 +160,7 @@ func (b *command) askSpeaker(ctx context.Context) (<-chan device.SpeakerStatus, 
 	cfg, ok := speakerOf(b.spk)
 	var c *speakerCommand
 	if ok {
-		c, ok = b.openSpeaker(cfg) // a kind there's no driver for has no answer, as in bash
+		c, ok = b.openSpeaker(cfg) // a kind there's no driver for has no answer
 	}
 	if ok && c.setup != nil {
 		c.logged(c.setup, "")
@@ -182,7 +183,7 @@ func (b *command) askSpeaker(ctx context.Context) (<-chan device.SpeakerStatus, 
 	return ch, speakerCanPlayPause(cfg.Kind, c.sp), c.sp
 }
 
-// speakerCanPlayPause reports whether Beam has native transport commands for
+// speakerCanPlayPause reports whether Rimokon has native transport commands for
 // this speaker. A playback status alone does not imply transport controls.
 func speakerCanPlayPause(kind string, sp device.Speaker) bool {
 	_, ok := sp.(interface {
@@ -191,7 +192,7 @@ func speakerCanPlayPause(kind string, sp device.Speaker) bool {
 	return device.AboutSpeaker(kind).Transport && ok
 }
 
-// speakerLine is the speaker's line in beam status. One that Rimokon plays and stops itself always has
+// speakerLine is the speaker's line in rimokon status. One that Rimokon plays and stops itself always has
 // its playback; the others only when they say it.
 func speakerLine(kind string, st device.SpeakerStatus) string {
 	if device.AboutSpeaker(kind).NativeDB {
@@ -226,15 +227,15 @@ func (c *speakerCommand) mute(ctx context.Context, on bool) int {
 	return 0
 }
 
-// sonosOwn are the beam sonos commands Beam does itself; the rest go to soco-cli.
+// sonosOwn are the rimokon sonos commands Rimokon does itself; the rest go to soco-cli.
 var sonosOwn = map[string]bool{"volume": true, "relative_volume": true, "mute": true, "playback": true,
 	"state": true, "play": true, "pause": true, "stop": true, "track": true}
 
-// sonos is beam sonos: the speaker picked, linked, or the only one set up, which must be a
-// Sonos; then Beam's own volume, relative_volume, mute, playback and native group
+// sonos is rimokon sonos: the speaker picked, linked, or the only one set up, which must be a
+// Sonos; then Rimokon's own volume, relative_volume, mute, playback and native group
 // transport commands. Anything else is
 // soco-cli's.
-func (b *beam) sonos(ctx context.Context, args []string, spk *config.Dict) int {
+func (b *rimokon) sonos(ctx context.Context, args []string, spk *config.Dict) int {
 	name, host, kind, only := "", "", "", ""
 	if spk != nil {
 		name, host, kind = spk.Value("name"), spk.Value("host"), or(spk.Value("kind"), config.DefaultSpeakerKind)
@@ -252,7 +253,7 @@ func (b *beam) sonos(ctx context.Context, args []string, spk *config.Dict) int {
 		only = choice.Value("name")
 	}
 	if kind != "sonos" {
-		return b.usage(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, host), kind))
+		return b.usage(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, "this"), kind))
 	}
 	if host == "" { // a line with no address: soco-cli would look for a speaker itself
 		return b.die("the Sonos has no address; set host in its [speaker.<name>] table")
@@ -292,7 +293,7 @@ var sonosUsage = map[string]string{
 	"playback":        "rimokon sonos playback",
 }
 
-// sonosCommand is one of beam sonos's own commands: its arguments checked before the
+// sonosCommand is one of rimokon sonos's own commands: its arguments checked before the
 // speaker is asked.
 func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []string) int {
 	var do func(cmd device.SonosCommander) error
@@ -306,11 +307,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 			out, err = c.sp.(device.SonosCommander).TransportCommand(ctx, name)
 		}
 		if err != nil {
-			f := &withoutControls{w: c.stderr}
-			fmt.Fprintln(f, "Error:", err)
-			f.flush()
-			c.logErr = c.logged(err, " (its message is on stderr)")
-			return 1
+			return c.fail(err)
 		}
 		f := &withoutControls{w: c.stdout}
 		if _, err := fmt.Fprint(f, out); err != nil || f.flush() != nil {
@@ -378,12 +375,11 @@ func onOff(on bool) string {
 // signedPattern is a step: digits of any script, with a sign before them or not.
 var signedPattern = lazy.Pattern(`^[+-]?\p{Nd}+$`)
 
-// signedNumber is a step as sonos.py took it: digits, with + or - before them or not.
-// It's sent as it is, however large, and the speaker says whether it takes it, as with
-// sonos.py; only a number past ±9223372036854775807 (what an int holds), which sonos.py
-// would send too, is refused here, as a usage error.
+// signedNumber is a step: digits, with + or - before them or not. It's sent as it is, however
+// large, and the speaker says whether it takes it; only a number past ±9223372036854775807 (what
+// an int holds) is refused here, as a usage error.
 func signedNumber(s string) (int, bool) {
-	s = py.Strip(s)
+	s = textfmt.Strip(s)
 	if !signedPattern.MatchString(s) {
 		return 0, false
 	}
@@ -405,7 +401,7 @@ func signedNumber(s string) (int, bool) {
 func saturated(digits string, most int) (int, bool) {
 	n := 0
 	for _, r := range digits {
-		d := py.DigitValue(r)
+		d := textfmt.DigitValue(r)
 		if n > (most-d)/10 {
 			return most, true
 		}

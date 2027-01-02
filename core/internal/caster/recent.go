@@ -22,19 +22,33 @@ func (p *queuePlayer) recentSession(it item) *recent.Session {
 	return session
 }
 
+// recentWait is how long a play may take to be written down. It's a variable for the tests.
+var recentWait = 150 * time.Millisecond
+
 // The list is optional. An unavailable store must not interrupt playback,
 // delay the controller for a full lock timeout, or expose a private source.
 func confirmRecent(session *recent.Session, tv tv) {
 	if session == nil || tv.name == "" || tv.host == "" {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), recentWait)
 	defer cancel()
-	_ = session.Confirm(ctx, recent.Target{Name: tv.name, Identity: tv.via + "|" + tv.host})
+	names := []string{tv.name}
+	if tv.speakers != nil { // each by itself, as the TVs of a broadcast
+		names = tv.rooms()
+	}
+	for _, name := range names {
+		_ = session.Confirm(ctx, recent.Target{Name: name, Identity: tv.via + "|" + tv.host})
+	}
 }
 
 // The list and recording controls are local, even if no service is running.
-func (c *command) recentItems(args []string) error {
+func (c *command) recentItems(args []string) (err error) {
+	defer func() {
+		if errors.Is(err, recent.ErrDamaged) {
+			err = fmt.Errorf("%w. To empty the list, run: rimokon cast recent clear", err)
+		}
+	}()
 	store := recent.New(c.stateDir)
 	ctx := context.Background()
 	switch {

@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-// Package chromecast holds beam's Google Cast commands to the same output, exit
+// Package chromecast holds rimokon's Google Cast commands to the same output, exit
 // status and device effects. The native Cast simulator
 // serves its receiver and Eureka endpoints on a loopback address of the test's
 // own. YouTube gets as far as the simulator's screen ID; outbound HTTPS goes to
@@ -68,10 +68,10 @@ func (s *timedCastControl) State(state any) {
 	s.Sim.State(state)
 }
 
-func (h *home) Beam(args ...string) *contract.Result {
+func (h *home) Rimokon(args ...string) *contract.Result {
 	h.t.Helper()
-	defer castPhase(h.t, "beam", time.Now())
-	return h.Home.Beam(args...)
+	defer castPhase(h.t, "rimokon", time.Now())
+	return h.Home.Rimokon(args...)
 }
 
 func newCast(t *testing.T) *home {
@@ -123,12 +123,11 @@ func newCast(t *testing.T) *home {
 	return h
 }
 
-// The certificate is generated in Go. Running the full simulator no longer
-// requires the openssl executable in the sealed home's PATH.
+// The simulator makes its certificate itself: it needs no openssl on the sealed home's PATH.
 func TestSimulatorDoesNotNeedOpenssl(t *testing.T) {
 	h := newCast(t)
 	// Prove that the tripwire notices any openssl invocation. The device's
-	// native certificate generation and every Beam command leave it untouched.
+	// native certificate generation and every Rimokon command leave it untouched.
 	h.Script("openssl version").Wait().Want(127, "", "")
 	path := h.Path("openssl-runs")
 	if data, err := os.ReadFile(path); err != nil || string(data) != "version\n" {
@@ -137,7 +136,7 @@ func TestSimulatorDoesNotNeedOpenssl(t *testing.T) {
 	if err := os.Remove(path); err != nil {
 		t.Fatal(err)
 	}
-	h.Beam("status").Want(0, textStatus(deviceName, "idle", "30"), "")
+	h.Rimokon("status").Want(0, textStatus(deviceName, "idle", "30"), "")
 }
 
 func (h *home) tv(host string) {
@@ -213,8 +212,6 @@ func textStatus(name, app, volume string) string {
 	return fmt.Sprintf("tv:      %s\npower:   Active\napp:     %s\nvolume:  %s\n", name, app, volume)
 }
 
-func unreachable(host string) string {
-	return fmt.Sprintf("beam: can't reach the Cast device at %s\n", host)
-}
+const unreachable = "rimokon: can't reach the Cast device\n"
 
-func cant(what string) string { return "beam: the kitchen (chromecast) can't " + what + "\n" }
+func cant(what string) string { return "rimokon: the kitchen (chromecast) can't " + what + "\n" }

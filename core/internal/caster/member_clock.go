@@ -14,7 +14,7 @@ import (
 type memberPosition struct {
 	at    float64   // seconds
 	ahead float64   // how much of at is only what status counted to, as it was paused: sure is without it (#645)
-	on    float64   // how much further than sure it had played on to when beam paused it, for others to be taken to (#666)
+	on    float64   // how much further than sure it had played on to when rimokon paused it, for others to be taken to (#666)
 	seen  time.Time // when it was at at
 
 	runsFrom time.Time // when it was at at, for clients alone: shown counts on from there, up to runOn (#753)
@@ -84,11 +84,13 @@ func (m *member) ranOn(at float64, now time.Time) float64 {
 // move, up to runOn, as the queue's status does (#753); or while an LG's clock stands at
 // 0:00 after the load, as it plays, where it is since its PLAYING was believed (#636); or through
 // graceSeek after a seek it took as it played or a resume, where it is since, up to seekRunsFor
-// (#645). The lock is held.
+// (#645). A TV whose own app doesn't say where it is isn't anywhere that's known. The lock is held.
 func (m *member) shown() float64 { return m.shownAt(m.g.now()) }
 
 func (m *member) shownAt(now time.Time) float64 {
 	switch {
+	case m.on.mode == "tvapp" && !m.on.app.tells:
+		return 0
 	case !m.pos.eased.IsZero():
 		played := min(max(0, now.Sub(m.pos.eased)), easesFor(m.pos.at, m.pos.easesTo))
 		return m.advanced(m.pos.at, time.Duration(float64(played)*easePace))
@@ -135,7 +137,22 @@ func (g *broadcast) where(lead *member) float64 {
 	if lead.order.jump || lead.order.jumping {
 		return g.from
 	}
+	if lead.jumpWaits() {
+		return lead.order.there
+	}
 	return lead.where()
+}
+
+// jumpWaits is whether it goes elsewhere once it plays again, as it took no jump while it was paused (#782). The
+// lock is held.
+func (m *member) jumpWaits() bool { return m.order.waits && m.going() && m.g.ctx.Err() == nil }
+
+// told is where status has it: where it goes then, or where it's shown to be. The lock is held.
+func (m *member) told() float64 {
+	if m.jumpWaits() {
+		return m.order.there
+	}
+	return m.shown()
 }
 
 func (m *member) moved(at float64) {

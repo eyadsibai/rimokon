@@ -18,18 +18,18 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/web"
 )
 
-// beam web: the remote for phones and tablets (internal/web). Here are its options, the address it
-// listens on, and what it prints. It starts with the settings in its environment, as all that beam
+// rimokon web: the remote for phones and tablets (internal/web). Here are its options, the address it
+// listens on, and what it prints. It starts with the settings in its environment, as all that rimokon
 // runs does, but for the current TV and speaker: its commands find those for themselves.
 
 const webUsage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token] [--simple]\n"
@@ -40,7 +40,7 @@ A remote for phones and tablets on your network.
 options:
   -h, --help   show this help message and exit
   --host HOST  address to listen on (default: this machine's LAN address)
-  --port PORT  port to listen on (default: BEAM_WEB_PORT, or 8770)
+  --port PORT  port to listen on (default: RIMOKON_WEB_PORT, or 8770)
   --new-token  make a new link; phones must open it again
   --simple     print the link to the simple layout: a few large buttons
                (also with --guest)
@@ -115,7 +115,7 @@ func parseWeb(args []string) (o webOptions, err error) {
 func port(s string) (int, error) {
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil {
-		return 0, fmt.Errorf("invalid int value: %s", py.Repr(s))
+		return 0, fmt.Errorf("invalid int value: %s", textfmt.Repr(s))
 	}
 	if n < 1 || n > 65535 {
 		return 0, fmt.Errorf("must be 1 to 65535, not %d", n)
@@ -124,10 +124,10 @@ func port(s string) (int, error) {
 }
 
 // webFirst is what needs no settings: the help, and options that are wrong.
-func (b *beam) webFirst(args []string) (code int, done bool) {
+func (b *rimokon) webFirst(args []string) (code int, done bool) {
 	o, err := parseWeb(args)
 	if err != nil {
-		fmt.Fprintf(b.stderr, "%s%s web: error: %s\n", webUsage, naming.Command(), err)
+		say(b.stderr, err.Error()+"; see: rimokon web --help")
 		b.logErr = "wrong options"
 		return 2, true
 	}
@@ -138,14 +138,14 @@ func (b *beam) webFirst(args []string) (code int, done bool) {
 }
 
 // web serves until it's stopped. tv is the name of the current TV.
-func (b *beam) web(ctx context.Context, tv string, args []string) int {
+func (b *rimokon) web(ctx context.Context, tv string, args []string) int {
 	o, _ := parseWeb(args)
 	if o.port == 0 {
 		o.port = 8770
-		if v := os.Getenv("BEAM_WEB_PORT"); v != "" {
+		if v := os.Getenv("RIMOKON_WEB_PORT"); v != "" {
 			var err error
 			if o.port, err = port(v); err != nil {
-				return b.die("web.port (or BEAM_WEB_PORT): " + err.Error())
+				return b.die("web.port (or RIMOKON_WEB_PORT): " + err.Error())
 			}
 		}
 	}
@@ -161,7 +161,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 	}
 	l, err := net.Listen("tcp", net.JoinHostPort(host, strconv.Itoa(o.port)))
 	if err != nil && !webRunsAt(host, o.port) {
-		fmt.Fprintf(b.stderr, "%s web: can't listen on %s:%d (%s); try --port\n", naming.Command(), host, o.port, proc.Why(err))
+		fmt.Fprintf(b.stderr, "%scan't listen on %s:%d (%s); try --port\n", naming.Front("web"), host, o.port, proc.Why(err))
 		b.logErr = "can't listen: " + proc.Why(err)
 		return 1
 	}
@@ -178,7 +178,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 		page = "/simple"
 	}
 	link := webLink(host, o.port, page, token.Get())
-	if err != nil { // another beam web has the port
+	if err != nil { // another rimokon web has the port
 		// It reads the key's file for its next request: a new one has signed the phones out
 		now := "."
 		if o.newToken {
@@ -189,7 +189,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 		return 0
 	}
 	b.serves = true
-	s := &web.Server{Token: token, Beam: &web.Beam{Path: b.beamNow, TV: tv, Speaker: b.wantSp, Env: b.webEnv(tv),
+	s := &web.Server{Token: token, Rimokon: &web.Rimokon{Path: b.rimokonNow, TV: tv, Speaker: b.wantSp, Env: b.webEnv(tv),
 		Scenes: filepath.Join(config.ConfigDir(), "scenes"), IsCommand: isCommand,
 		About: webKind, Inside: b.webInside}}
 	code := b.stoppably(ctx, func(ctx context.Context) int {
@@ -214,10 +214,10 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 
 // webInside is what present status or cast status prints, for the page, which asks every few
 // seconds: asked here, unless that's another program now (after an update, or a contract test's).
-func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
+func (b *rimokon) webInside(ctx context.Context, words ...string) (string, bool) {
 	switch words[0] {
 	case "present":
-		if !b.isThisProgram(b.beamNow()) {
+		if !b.isThisProgram(b.rimokonNow()) {
 			return "", false
 		}
 		state, err := presentationNow(ctx)
@@ -235,26 +235,26 @@ func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
 }
 
 // webEnv filters the selected TV and speaker from the server's child environment.
-func (b *beam) webEnv(tv string) []string {
+func (b *rimokon) webEnv(tv string) []string {
 	var env []string
 	for _, kv := range b.childEnv() {
 		switch name, _, _ := strings.Cut(kv, "="); name {
-		case "BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS_HOST",
-			"BEAM_SPEAKER", "BEAM_SPEAKER_KIND", "BEAM_SPEAKER_OPTS",
-			"BEAM_ERRFILE":
+		case "RIMOKON_TV", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST", "RIMOKON_SONOS_HOST",
+			"RIMOKON_SPEAKER", "RIMOKON_SPEAKER_KIND", "RIMOKON_SPEAKER_OPTS",
+			"RIMOKON_ERRFILE":
 		default:
 			env = append(env, kv)
 		}
 	}
 	if tv != "" {
-		env = append(env, "BEAM_TV="+tv)
+		env = append(env, "RIMOKON_TV="+tv)
 	}
 	return append(env, pair.NoAsking)
 }
 
 // showLink prints the link, and its QR code. The link is the key to the remote, so qrencode gets
 // it on stdin: any program on this computer can read a command's line.
-func (b *beam) showLink(ctx context.Context, link, stops string) {
+func (b *rimokon) showLink(ctx context.Context, link, stops string) {
 	fmt.Fprintf(b.stdout, "\nOpen this on your phone (on the same Wi-Fi):\n\n  %s\n\n", link)
 	b.showQR(ctx, link)
 	fmt.Fprint(b.stdout, "Keep the link to yourself: it's the key to the remote. On the phone, add the page to\n"+
@@ -262,7 +262,7 @@ func (b *beam) showLink(ctx context.Context, link, stops string) {
 		"`rimokon web --new-token` signs every phone and browser out."+stops+"\n\n")
 }
 
-func (b *beam) showQR(ctx context.Context, link string) {
+func (b *rimokon) showQR(ctx context.Context, link string) {
 	if qr, err := exec.LookPath("qrencode"); err == nil {
 		c := exec.CommandContext(ctx, qr, "-t", "ANSIUTF8", "-m", "2")
 		c.Stdin, c.Stdout, c.Stderr = strings.NewReader(link), b.stdout, b.stderr
@@ -291,7 +291,7 @@ func webLink(host string, port int, page, key string) string {
 
 func everyAddress(host string) bool { return host == "0.0.0.0" || host == "::" }
 
-// webRunsAt says whether a beam web answers there (the one that has the port).
+// webRunsAt says whether a rimokon web answers there (the one that has the port).
 func webRunsAt(host string, port int) bool {
 	switch host {
 	case "0.0.0.0":
@@ -308,7 +308,7 @@ func webRunsAt(host string, port int) bool {
 	return strings.HasPrefix(r.Header.Get("Server"), web.Name)
 }
 
-// webKind is what beam web's page needs to know of a kind of TV: an LG when nothing says it.
+// webKind is what rimokon web's page needs to know of a kind of TV: an LG when nothing says it.
 func webKind(kind string) web.Kind {
 	about := device.About(cmp.Or(kind, config.DefaultKind))
 	return web.Kind{Pipe: about.QuickPipe, PipePlays: about.PipePlays, Apps: about.OpensApps, YouTube: about.YouTube, Cast: about.Casts()}

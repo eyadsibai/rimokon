@@ -40,7 +40,7 @@ func TestSetupKnowsAReceiverByItsMACAddress(t *testing.T) {
 			if err := config.WritePrivate(known, []byte(who)); err != nil {
 				t.Fatal(err)
 			}
-			_, out, errs, _ := runBeam(t, "setup")
+			_, out, errs, _ := runRimokon(t, "setup")
 			if configNow(t) != c.conf || !strings.Contains(out+errs, c.says) || c.says != moved && strings.Contains(out, "has another address now") {
 				t.Errorf("the config:\n%s\n%s%s", configNow(t), out, errs)
 			}

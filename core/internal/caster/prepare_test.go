@@ -69,7 +69,7 @@ func TestTheFirstEncoderThatWorks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", dir)
 			t.Setenv("XDG_STATE_HOME", dir)
-			t.Setenv("CAST_HWENC", c.pref)
+			t.Setenv("RIMOKON_CAST_HWENC", c.pref)
 			var tried []string
 			var log string
 			e := &Encoders{goos: c.goos, nvidia: nvidia, dri: dri, Log: func(l string) { log += l },
@@ -101,7 +101,7 @@ func TestAnEncoderWithALeastSize(t *testing.T) {
 	os.Mkdir(dri, 0o755)
 	os.WriteFile(dri+"/renderD128", nil, 0o600)
 	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("CAST_HWENC", "vaapi")
+	t.Setenv("RIMOKON_CAST_HWENC", "vaapi")
 	size := regexp.MustCompile(`:s=(\d+)x(\d+)`)
 	e := &Encoders{goos: "linux", dri: dri, works: func(_ context.Context, args ...string) bool {
 		m := size.FindStringSubmatch(strings.Join(args, " "))
@@ -121,7 +121,7 @@ func TestVAAPIUsesHEVCBeforeH264(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("CAST_HWENC", "vaapi")
+	t.Setenv("RIMOKON_CAST_HWENC", "vaapi")
 
 	var probes [][]string
 	encoders := &Encoders{
@@ -197,7 +197,7 @@ esac`})
 		t.Errorf("%+v, %v", info, err)
 	}
 	want := "ffprobe -v error -show_entries format=duration,format_name:format_tags=title,artist,album,album_artist" +
-		":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer" +
+		":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer,sample_rate,channels" +
 		":stream_tags=language,title,artist,album,album_artist:stream_disposition=default,attached_pic -of json /v/good.mkv"
 	if got := ran(); !slices.Equal(got, []string{want}) {
 		t.Errorf("ran %q", got)
@@ -222,7 +222,7 @@ esac`})
 }
 
 // A program past its time, or no longer wanted, is ended; and one that leaves a child of its
-// own with its output doesn't hold Beam.
+// own with its output doesn't hold Rimokon.
 func TestAProgramThatDoesntEnd(t *testing.T) {
 	sleep, err := exec.LookPath("sleep")
 	if err != nil {

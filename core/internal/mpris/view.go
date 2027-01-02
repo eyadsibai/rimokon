@@ -1,8 +1,8 @@
-// Package mpris is beam mpris, the media keys: the TV on the session bus as a media player
-// (MPRIS, org.mpris.MediaPlayer2.rimokon) while there's something on it to control, so
-// desktop media keys, playerctl and bar widgets control it: what the caster plays, through
-// the caster, and otherwise a media app in front on the TV, through beam tv. It runs `beam`
-// and `cast` as programs, as mpris.py did; the D-Bus client is internal/shared/dbus.
+// Package mpris is rimokon mpris, the media keys: the TV on the session bus as a media player
+// (MPRIS, org.mpris.MediaPlayer2.rimokon) while there's something on it to control, so desktop
+// media keys, playerctl and bar widgets control it: what the caster plays, through the caster,
+// and otherwise a media app in front on the TV, through rimokon tv. It runs `rimokon` as a
+// program; the D-Bus client is internal/shared/dbus.
 //
 // This file is what the player shows, worked out from the caster's state and the TV's,
 // with nothing of D-Bus: the rest (mpris_linux.go) puts it on the bus.
@@ -17,10 +17,12 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// Help is beam mpris --help.
+// Help is rimokon mpris --help.
 const Help = `mpris — show the living-room TV as a media player (MPRIS) on the session bus.
 
   rimokon mpris       run in the foreground until SIGTERM / Ctrl-C
@@ -38,7 +40,7 @@ The player (org.mpris.MediaPlayer2.rimokon) is only on the bus while there's
 something on the TV to control, so the laptop's own players keep the media keys
 the rest of the time. A second copy exits quietly. Settings come from
 ~/.config/rimokon/config.toml: default selects the TV (dlna, chromecast: casting
-only), and the TV's speaker field links its speaker. BEAM_TV and BEAM_SPEAKER
+only), and the TV's speaker field links its speaker. RIMOKON_TV and RIMOKON_SPEAKER
 are environment overrides. When a speaker is linked, volume isn't
 offered here, since ` + "`rimokon vol`" + ` would change the speaker.
 
@@ -57,20 +59,25 @@ const (
 // castActive are the caster's states in which it has something to control.
 var castActive = map[string]bool{"preparing": true, "starting": true, "playing": true, "paused": true}
 
-// nonMediaApps are app ids (LG, Android TV) where the media keys mean nothing, or belong to
-// the laptop: the home screen, settings, an HDMI input, the wireless screen (Moonlight).
+// nonMediaApps are app ids (LG, Android TV, Fire TV) where the media keys mean nothing, or belong to
+// the laptop: the home screen, settings, an HDMI input, the wireless screen (Moonlight), and
+// Sound Share, where the TV plays what it gets over Bluetooth, from this computer or a phone.
 var nonMediaApps = map[string]bool{
 	"com.webos.app.home": true, "com.webos.app.homeconnect": true, "com.webos.app.settings": true,
 	"com.palm.app.settings": true, "com.palmdts.devmode": true, "com.limelight.webos": true,
-	"com.webos.app.miracast": true, "com.webos.app.connectionwizard": true,
+	"com.webos.app.miracast": true, "com.webos.app.connectionwizard": true, apps.SoundShare: true,
 	"com.google.android.apps.tv.launcherx": true, "com.google.android.tvlauncher": true,
 	"com.google.android.leanbacklauncher": true, "com.android.tv.settings": true, "com.limelight": true,
+	"com.amazon.tv.launcher": true, "com.amazon.tv.settings": true,
 }
 
 var knownApps = map[string]string{
 	"com.google.android.youtube.tv":     "YouTube",
 	"com.netflix.ninja":                 "Netflix",
 	"com.amazon.amazonvideo.livingroom": "Prime Video",
+	"com.amazon.firebat":                "Prime Video",
+	"com.amazon.avod":                   "Prime Video",
+	"com.amazon.firetv.youtube":         "YouTube",
 	"com.disney.disneyplus":             "Disney+",
 	"com.plexapp.android":               "Plex",
 	"com.spotify.tv.android":            "Spotify",
@@ -127,7 +134,7 @@ func isMediaApp(id string) bool {
 	return !notMedia.MatchString(s)
 }
 
-// tvStatus is what beam tv status said.
+// tvStatus is what rimokon tv status said.
 type tvStatus struct {
 	known     bool // asked at least once
 	reachable bool
@@ -139,7 +146,7 @@ type tvStatus struct {
 	muted     bool
 }
 
-// parseTVStatus reads beam tv status's output ("power: Active", "app: netflix", "volume: 12
+// parseTVStatus reads rimokon tv status's output ("power: Active", "app: netflix", "volume: 12
 // (muted)", "tv: Name") and exit code.
 func parseTVStatus(text string, code int) tvStatus {
 	fields := map[string]string{}
@@ -152,7 +159,7 @@ func parseTVStatus(text string, code int) tvStatus {
 	}
 	power, vol := fields["power"], fields["volume"]
 	st := tvStatus{known: true, reachable: code == 0, app: fields["app"], name: fields["tv"], muted: strings.Contains(vol, "muted")}
-	// as beam status --json has it: Quick Start+ standby still answers, and an LG TV in
+	// as rimokon status --json has it: Quick Start+ standby still answers, and an LG TV in
 	// Screen Off is on (the panel dark, the sound playing)
 	st.on = st.reachable && (strings.ToLower(power) == "screen off" || !asleep.MatchString(power))
 	if m := leadDigit.FindStringSubmatch(vol); m != nil {
@@ -163,12 +170,18 @@ func parseTVStatus(text string, code int) tvStatus {
 	return st
 }
 
-// castState is the caster's state, as its service sends it (cast watch): a JSON object, kept
-// as it came, read as mpris.py read it.
+// castState is the caster's state, as its service sends it to whoever watches: a JSON object,
+// kept as it came.
 type castState map[string]any
 
 func (c castState) state() string { s, _ := c["state"].(string); return s }
 func (c castState) active() bool  { return castActive[c.state()] }
+
+// here says whether what's cast is made on this computer now: its own sound, over Bluetooth.
+func (c castState) here() bool { return c.active() && c["mode"] == "bluetooth" }
+
+// speakers are those that play it, when no TV does.
+func (c castState) speakers() []any { on, _ := c["speakers"].([]any); return on }
 
 // view is what the player shows, and what it can do.
 type view struct {
@@ -192,7 +205,17 @@ type view struct {
 // it shouldn't be on the bus. assumed is the TV's playback status as the keys sent left it
 // (TVs don't say).
 func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bool) *view {
+	if cast.here() {
+		return nil // the keys are for the player that makes the sound
+	}
 	if cast.active() {
+		if on := cast.speakers(); len(on) > 0 {
+			var names []string
+			for _, name := range on {
+				names = append(names, text(name))
+			}
+			tv.name = textfmt.And(names)
+		}
 		state := cast.state()
 		var queue int
 		switch q := cast["queue"].(type) {
@@ -269,9 +292,9 @@ func metadataFields(v *view) []field {
 	return out
 }
 
-// clean is words from outside (a video's title, what beam tv status says) as the bus takes a
+// clean is words from outside (a video's title, what rimokon tv status says) as the bus takes a
 // string: UTF-8, with no NUL. A message with either is refused, and the player would answer
-// nothing (the Python's errors="replace" did the first).
+// nothing.
 func clean(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
 }
@@ -297,7 +320,7 @@ func floorDiv(a, n int64) int64 {
 	return q
 }
 
-// tvCommand is an MPRIS action's beam tv verb, and the playback status to assume after it.
+// tvCommand is an MPRIS action's rimokon tv verb, and the playback status to assume after it.
 func tvCommand(action, assumed string) (verb, after string) {
 	if action == "PlayPause" {
 		action = "Play"
@@ -337,9 +360,9 @@ func (b *backoff) next() float64 {
 
 func (b *backoff) reset() { b.current = b.first }
 
-// ---------- values as Python had them ----------
+// ---------- values of the caster's state, whatever type they have ----------
 
-// truthy is whether a JSON value is true, as Python has it.
+// truthy is whether a JSON value says anything: null, false, 0 and what's empty don't.
 func truthy(v any) bool {
 	switch x := v.(type) {
 	case nil:
@@ -361,8 +384,8 @@ func truthy(v any) bool {
 	return true
 }
 
-// text is a JSON value as Python's str(value or "") would have it, for the values the
-// caster sends: a string, or a number.
+// text is a JSON value in words, for the values that the caster sends: a string, or a number. One
+// that says nothing (truthy) is "".
 func text(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -404,7 +427,7 @@ func number(v any) float64 {
 	return 0
 }
 
-// integer is number, as Python's int() has it: towards zero.
+// integer is number without its fraction.
 func integer(v any) int64 {
 	f := number(v)
 	switch {
@@ -432,7 +455,7 @@ func or(a, b string) string {
 	return b
 }
 
-// quote is urllib.parse.quote: what isn't a letter, a digit, _.-~ or / as %XX.
+// quote is a path as a link has it: what isn't a letter, a digit, _.-~ or / as %XX.
 func quote(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
@@ -446,7 +469,7 @@ func quote(s string) string {
 	return b.String()
 }
 
-// unquote is urllib.parse.unquote: %XX as the byte, what isn't one left as it is.
+// unquote undoes quote: %XX as the byte, what isn't one left as it is.
 func unquote(s string) string {
 	var b []byte
 	for i := 0; i < len(s); i++ {

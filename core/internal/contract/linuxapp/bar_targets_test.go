@@ -56,12 +56,12 @@ const actionProcess = { running: false, command: null }, volumeProcess = { runni
 const statusProcess = { running: false, command: null, forSelected: "", forSpeaker: "", exited: false };
 const actionOut = { text: "" }, actionErr = { text: "" }, volumeErr = { text: "" }, statusErr = { text: "" };
 const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" }, sonos: {}, tvs: [{ id: "den", kind: "lg", default: true }, { id: "bedroom", kind: "lg", default: false }],
-  moveSaid: "", moveFailed: false, _volume: -1, _muted: -1, _tvPower: -1, _screenActive: -1, sleepEnd: 0, lastError: "", heldError: "", actionStatus: "", runningLabel: "", actionKind: "",
+  moveSaid: "", moveFailed: false, movesCast: "", castsHere: false, _volume: -1, _muted: -1, _tvPower: -1, _screenActive: -1, sleepEnd: 0, lastError: "", heldError: "", actionStatus: "", runningLabel: "", actionKind: "",
   _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _waiting: [], _steps: [], _turn: 0, speakerBrand: "Sonos",
   speakers: [], pickedSpeaker: "", speakerChosen: false, speakerGone: false, setup: { configured: true },
   logFailure() {}, log() {}, statusFailure() {}, applyStatus() {}, flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "", summary: "" };
 `)
-	for _, name := range []string{"tvReachable", "canControlTV", "sonosReachable", "speakerMode", "playback", "canPlayPause", "canPlay", "canPause", "standaloneSpeaker", "canControlAudio", "sonosMuted", "hasSonos", "muted", "target", "defaultTv", "canMakeDefault", "targetLabel", "tvOn", "moveTargets"} {
+	for _, name := range []string{"tvReachable", "canControlTV", "sonosReachable", "speakerMode", "playback", "canPlayPause", "canPlay", "canPause", "standaloneSpeaker", "canControlAudio", "sonosMuted", "hasSonos", "volumeLevel", "muted", "target", "defaultTv", "canMakeDefault", "targetLabel", "tvOn", "moveTargets"} {
 		m := regexp.MustCompile(`(?m)^  readonly property \S+ ` + name + `: (.*)$`).FindStringSubmatch(src)
 		if m == nil {
 			t.Fatalf("no binding %s", name)
@@ -69,7 +69,7 @@ const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" },
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "reason", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvCan", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "warnings", "holdWarning", "reason", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}
@@ -110,7 +110,7 @@ func runNode(t *testing.T, script string) {
 	}
 }
 
-func TestBarPickingATVIsNotBeamUse(t *testing.T) {
+func TestBarPickingATVIsNotRimokonUse(t *testing.T) {
 	runNode(t, barScript(t, `
 want("starts on the default", root.target, "den");
 want("nothing to make default", root.canMakeDefault, false);
@@ -152,6 +152,11 @@ actionExited(1);
 want("refused", [root.moveSaid, root.moveFailed, root.lastError], ["den shows live TV", true, ""]);
 root.moveTo("bedroom"); actionErr.text = ""; actionExited(1);
 want("no reason given", root.moveSaid, "service.failed service.action.move bedroom");
+root.castsHere = true; root.moveTo("bedroom"); root.castsHere = false; // by then it has gone from here
+actionOut.text = "Moving playback from den to bedroom…\nMoved from den to bedroom (position difference 1.0 s).\n"; actionErr.text = ""; actionExited(0);
+want("a cast, in our own words", [root.moveSaid, root.moveFailed], ["service.moved bedroom", false]);
+root.castsHere = true; root.moveTo("bedroom"); actionErr.text = "rimokon: the second TV isn't idle\n"; actionExited(1);
+want("a cast that stays", [root.moveSaid, root.moveFailed], ["the second TV isn't idle", true]);
 `))
 }
 
@@ -233,10 +238,12 @@ func TestBroadcastUsesConfirmedExactTargets(t *testing.T) {
 	src := readSource(t, "apps", "linux", "CastWindow.qml")
 	fn := qmlBlock(t, src, "  function castArgs(", "  ")
 	runNode(t, fn+`
-var broadcasting = true, castTo = ["den", "bedroom"], castableTvs = [{id:"den_2"},{id:"bedroom"}];
+var toSpeakers = false, castOn = [], broadcasting = true, castTo = ["den", "bedroom"], castableTvs = [{id:"den_2"},{id:"bedroom"}];
 if (JSON.stringify(castArgs()) !== JSON.stringify(["--to","=den,=bedroom"])) throw Error("broadcast changed selected rooms");
 broadcasting = false;
 if (castArgs().length !== 0) throw Error("single TV gained broadcast selector");
+toSpeakers = true; castOn = ["bath", "kitchen"];
+if (JSON.stringify(castArgs()) !== JSON.stringify(["--speakers","=bath,=kitchen"])) throw Error("a cast on speakers changed selected rooms");
 `)
 }
 
@@ -359,7 +366,7 @@ want("word of the speaker isn't the TV's", applied, 0);
 // The bar and the app take the same turns with a speaker, and move to another TV in the same way.
 func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 	app := readSource(t, "apps", "linux", "Service.qml")
-	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
+	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded(", "  function warnings("} {
 		if a, b := qmlBlock(t, app, start, "  "), qmlBlock(t, barService(t), start, "  "); a != b {
 			t.Errorf("the bar and the app differ:\n%s\n%s", a, b)
 		}

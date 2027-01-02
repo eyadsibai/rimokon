@@ -9,13 +9,10 @@ import (
 	"strings"
 )
 
-// beam use, link and forget: tvcommon.py's use_tv, link_sonos and forget_tv. The same lines,
-// files and lock, as tvcommon.py goes on changing the same settings until it's gone. A whole
-// change holds the lock here (tvcommon's holds it for each write): what it read can't have
-// changed by the time it writes.
+// Hold the settings lock across the whole change so another command cannot change a TV
+// between the read and the write.
 
-// ReadOnlyConfig is tvcommon's ReadOnlyConfig: the config can't be changed, and sets what
-// the command would.
+// ReadOnlyConfig reports that the config fixes a setting the command needs to change.
 type ReadOnlyConfig string
 
 func (e ReadOnlyConfig) Error() string { return string(e) }
@@ -85,11 +82,14 @@ func requireEditable(keys ...string) error {
 
 // UseTV makes the TV want names (or starts the name of) the current one: its name.
 func UseTV(want string) (string, error) {
-	return changeTV(want, func(c *change, name string, _ *Dict) error {
-		if err := requireEditable("BEAM_TV"); err != nil {
+	return changeTV(want, func(c *change, name string, s *Dict) error {
+		if s.Value("RIMOKON_TV") == name && !ConfigWritable() {
+			return nil
+		}
+		if err := requireEditable("RIMOKON_TV"); err != nil {
 			return err
 		}
-		return c.save("BEAM_TV", name)
+		return c.save("RIMOKON_TV", name)
 	})
 }
 
@@ -144,8 +144,11 @@ func LinkSpeaker(tvName, speaker string) error {
 			// The learned file loses to the read-only config field by field: a speaker there would
 			// still be the one, whatever is saved here
 			confTV := conf.Record(TVPrefix + name)
-			if LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
-				return readOnly(fmt.Sprintf("links %s to %s", name, LinkedSpeaker(confTV)))
+			if fixed := LinkedSpeaker(confTV); LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
+				if fixed == "" {
+					return readOnly("sets " + tomlFieldDescription("speaker", "") + " on [tv." + name + "]")
+				}
+				return readOnly(fmt.Sprintf("links %s to %s", name, fixed))
 			}
 			if changed && confTV.Value("speaker_power") == "1" {
 				return readOnly(fmt.Sprintf("enables receiver power for %s", name))
@@ -160,9 +163,8 @@ func LinkSpeaker(tvName, speaker string) error {
 	return err
 }
 
-// unlearnLink takes the speaker off a TV's line in the learned file: one saved there while the
-// config was read-only would come back now that the config's own line has none (tvcommon's link
-// none left it there, and the TV linked).
+// unlearnLink removes the saved speaker from the learned file too. Otherwise clearing the
+// link in the config would bring back an earlier link saved while the config was read-only.
 func (c *change) unlearnLink(name string) error {
 	f, err := c.file(LearnedFile())
 	if err != nil {
@@ -238,8 +240,8 @@ func ForgetTV(want string) (string, error) {
 	if err := requireEditable(TVPrefix + name); err != nil {
 		return "", err
 	}
-	if s.Value("BEAM_TV") == name {
-		if err := requireEditable("BEAM_TV"); err != nil {
+	if s.Value("RIMOKON_TV") == name {
+		if err := requireEditable("RIMOKON_TV"); err != nil {
 			return "", err
 		}
 	}
@@ -257,11 +259,11 @@ func ForgetTV(want string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if s.Value("BEAM_TV") == name {
+	if s.Value("RIMOKON_TV") == name {
 		if rest, _ := TVs(s); len(rest) > 0 {
-			err = c.save("BEAM_TV", rest[0])
+			err = c.save("RIMOKON_TV", rest[0])
 		} else {
-			err = c.remove("BEAM_TV", name)
+			err = c.remove("RIMOKON_TV", name)
 		}
 		if err != nil {
 			return "", err
@@ -279,10 +281,9 @@ func ForgetTV(want string) (string, error) {
 	return name, nil
 }
 
-// remove takes key out of the config, or the learned file when the config is read-only; and,
-// when the config can be changed, out of the learned file too (only is the value it must have
-// there, "" any): it's under the config, so what was learned while the config was read-only
-// would come back (tvcommon's forget left such a TV set up).
+// remove drops key from the config and the learned file so an earlier value cannot
+// reappear. If the config is read-only, only the learned file changes. A nonempty
+// only requires the learned value to match.
 func (c *change) remove(key, only string) error {
 	files := []string{LearnedFile()}
 	if ConfigWritable() {
@@ -310,5 +311,5 @@ func SetLogDebug(on bool) error {
 	if on {
 		v = "1"
 	}
-	return saveSetting("BEAM_LOG_DEBUG", v)
+	return saveSetting("RIMOKON_LOG_DEBUG", v)
 }

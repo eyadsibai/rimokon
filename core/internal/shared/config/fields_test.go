@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SetTVFields writes what tvcommon.set_tv_fields did, and refuses what it refused.
+// Check which TV fields a command may change in the config and learned file.
 func TestSetTVFieldsMatchesPython(t *testing.T) {
 	const atv = "default = 'den'\n# mine\n[tv.den]\nkind = 'androidtv'\nhost = '192.0.2.5'\nmac = 'aa'\n%s\n[environment]\nX = '1'\n"
 	on := []Field{{"adb", "1"}, {"adbport", "41000"}}
@@ -58,7 +58,7 @@ func TestSetTVFieldsMatchesPython(t *testing.T) {
 			t.Setenv("HOME", root)
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			if err := SetTVFields("androidtv", "den", c.requires, c.fields...); err != nil {
 				said = strings.ReplaceAll(err.Error(), root, "ROOT")
 			}
@@ -90,7 +90,7 @@ func TestSetTVFieldsNotText(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	os.MkdirAll(conf, 0o755)
 	os.MkdirAll(state, 0o755)
 	os.WriteFile(filepath.Join(state, "migrated"), nil, 0o644)

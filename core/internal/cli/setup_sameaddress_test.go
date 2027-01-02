@@ -67,7 +67,7 @@ func TestSetupOfAnotherAndroidTVAtTheAddress(t *testing.T) {
 			}
 			setupBox(t, conf, discover.Device{IP: "127.0.0.1", Kind: "androidtv", Name: "TV"})
 			machineIdentity(t)
-			code, out, errs, _ := runBeam(t, "setup")
+			code, out, errs, _ := runRimokon(t, "setup")
 			says := "setting up TV (127.0.0.1) as " + c.as + "\n"
 			if code != 1 || !strings.Contains(errs, says) || strings.Contains(errs, otherTV) != (c.as != "den") ||
 				strings.Contains(out, "[set up as den]") != (c.as == "den") {
@@ -80,7 +80,7 @@ func TestSetupOfAnotherAndroidTVAtTheAddress(t *testing.T) {
 	}
 }
 
-// beam discover names the TV saved at an address by the MAC address the TV there gives, where
+// rimokon discover names the TV saved at an address by the MAC address the TV there gives, where
 // two are saved at it: the one that had it before and the one that has it now.
 func TestDiscoverOfTwoTVsSavedAtAnAddress(t *testing.T) {
 	tv, err := atvremote.Start(atvremote.Options{Host: "127.0.0.1", MAC: "02:00:00:00:00:41"})
@@ -100,7 +100,7 @@ func TestDiscoverOfTwoTVsSavedAtAnAddress(t *testing.T) {
 			setupBox(t, fmt.Sprintf(c.conf, ports, ports), discover.Device{IP: "127.0.0.1", Kind: "androidtv", Name: "TV"})
 			machineIdentity(t)
 			for _, args := range [][]string{{"discover"}, {"discover", "--json"}} {
-				code, out, errs, _ := runBeam(t, args...)
+				code, out, errs, _ := runRimokon(t, args...)
 				for _, n := range []string{"den", "hall"} {
 					if code != 0 || strings.Contains(out, n) != (n == c.as) {
 						t.Errorf("%v: exit %d\n%s\n%s", args, code, out, errs)

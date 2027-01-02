@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// beam wait-tv waits as long as it says, 40 s without a number: on a clock of the test's own.
+// rimokon wait-tv waits as long as it says, 40 s without a number: on a clock of the test's own.
 func TestHowLongWaitTVWaits(t *testing.T) {
 	setupBox(t, "default = 'den'\n[tv.den]\nkind = 'cec'\nhost = 'auto'\n") // no cec-client here: it fails at once, with no network
 	watched := make(chan os.Signal, 1)
@@ -29,7 +29,7 @@ func TestHowLongWaitTVWaits(t *testing.T) {
 	}{{nil, 40 * time.Second, "(up to 40s)"}, {[]string{"7"}, 7 * time.Second, "(up to 7s)"}} {
 		synctest.Test(t, func(t *testing.T) {
 			out := &strings.Builder{}
-			b := &beam{stdout: out, stderr: io.Discard}
+			b := &rimokon{stdout: out, stderr: io.Discard}
 			start := time.Now()
 			if code := b.waitTV(context.Background(), "den", c.args); code != 1 {
 				t.Errorf("exit %d", code)

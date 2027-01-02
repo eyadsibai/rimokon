@@ -10,8 +10,8 @@ import (
 
 func TestShowNoGuessedSamsungTags(t *testing.T) {
 	h := newTV(t)
-	h.input("https://www.netflix.com/title/814111000001\n").Beam("shows", "add", "family", "--kind", "series").Want(0, "saved family\n", "")
-	h.Beam("show", "family").Want(0, "Opening Netflix. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	h.input("https://www.netflix.com/title/814111000001\n").Rimokon("shows", "add", "family", "--kind", "series").Want(0, "saved family\n", "")
+	h.Rimokon("show", "family").Want(0, "Opening Netflix. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 	got := h.state().Launches
 	if len(got) != 1 || got[0].MetaTag != "" || got[0].AppID != "3201907018807" || got[0].ActionType == "DEEP_LINK" {
 		t.Fatalf("Netflix didn't get one plain launch: %v", got)
@@ -19,19 +19,19 @@ func TestShowNoGuessedSamsungTags(t *testing.T) {
 }
 func TestShowYouTubeButtonOnSamsung(t *testing.T) {
 	h := newTV(t)
-	h.input("https://youtu.be/"+video+"?si=marker\n").Beam("shows", "add", "music").Want(0, "saved music\n", "")
-	h.Beam("show", "music").Want(0, "Asked YouTube to open it.\n", "")
+	h.input("https://youtu.be/"+video+"?si=marker\n").Rimokon("shows", "add", "music").Want(0, "saved music\n", "")
+	h.Rimokon("show", "music").Want(0, "Asked YouTube to open it.\n", "")
 	h.wantLaunches(playsVideo)
 }
 
 func TestShowCanOpenAnExactlyListedServiceWithoutGuessingTheAppID(t *testing.T) {
 	h := newTV(t)
-	h.input("https://shahid.mbc.net/en/movies/name/movie-122?key=marker\n").Beam("shows", "add", "night").Want(0, "saved night\n", "")
+	h.input("https://shahid.mbc.net/en/movies/name/movie-122?key=marker\n").Rimokon("shows", "add", "night").Want(0, "saved night\n", "")
 	h.sim.Set(to{"apps": [][]any{{"other.test", "Shahid Extras", 2}, {"tv.player", "Shahid", 2}}})
-	h.Beam("show", "night").Want(0, "Opening Shahid. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	h.Rimokon("show", "night").Want(0, "Opening Shahid. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 	h.wantLaunches(overREST("tv.player"))
 	h.sim.Set(to{"clear": true, "apps": [][]any{{"other.test", "Shahid Extras", 2}}})
-	if h.Beam("show", "night").Code == 0 {
+	if h.Rimokon("show", "night").Code == 0 {
 		t.Fatal("accepted a partial service name")
 	}
 	h.wantLaunches()
@@ -41,16 +41,16 @@ func TestShowCanOpenAnExactlyListedServiceWithoutGuessingTheAppID(t *testing.T) 
 func TestShowSaysWhichAppCannotBeFoundWithoutAList(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(unlisted)
-	h.input("https://shahid.mbc.net/en/movies/name/movie-122\n").Beam("shows", "add", "night").Want(0, "saved night\n", "")
-	h.Beam("show", "night").Want(2, "", "beam: this TV can't list its apps, so Rimokon can't find Shahid on it; open it with the TV's own remote\n")
+	h.input("https://shahid.mbc.net/en/movies/name/movie-122\n").Rimokon("shows", "add", "night").Want(0, "saved night\n", "")
+	h.Rimokon("show", "night").Want(2, "", "rimokon: this TV can't list its apps, so Rimokon can't find Shahid on it; open it with the TV's own remote\n")
 	h.wantLaunches()
 }
 
 // A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
 func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	h := newTV(t)
-	h.input("https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&si=marker\n").Beam("shows", "add", "songs").Want(0, "saved songs\n", "")
-	h.Beam("show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	h.input("https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&si=marker\n").Rimokon("shows", "add", "songs").Want(0, "saved songs\n", "")
+	h.Rimokon("show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 	h.wantLaunches(overREST("111299001912"))
 }
 
@@ -66,8 +66,8 @@ func TestShowOpensEachServicesOwnApp(t *testing.T) {
 		{"netflix", "https://www.netflix.com/browse?jbv=814111000001", "Netflix", "3201907018807"},
 		{"shahid", "https://shahid.mbc.net/ar/player/movies/x/id-49924394247189", "Shahid", "tv.player"},
 	} {
-		h.input(c.link+"\n").Beam("shows", "add", c.name).Want(0, "saved "+c.name+"\n", "")
-		h.Beam("show", c.name).Want(0, "Opening "+c.service+". Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+		h.input(c.link+"\n").Rimokon("shows", "add", c.name).Want(0, "saved "+c.name+"\n", "")
+		h.Rimokon("show", c.name).Want(0, "Opening "+c.service+". Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 		want = append(want, overREST(c.id))
 	}
 	h.wantLaunches(want...)

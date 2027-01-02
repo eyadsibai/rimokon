@@ -44,7 +44,7 @@ func TestNotifyRefusesKnownOffAndRequiresAcknowledgement(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			var saw []string
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				var req struct {
@@ -112,7 +112,7 @@ func TestNotifyRefusesKnownOffAndRequiresAcknowledgement(t *testing.T) {
 // userinfo and a different actual host.
 func TestNotifyAndInventoryDoNotReinterpretConfiguredHost(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 		var req struct{ ID string }
 		json.Unmarshal([]byte(text), &req)
@@ -142,7 +142,7 @@ func TestNotifyRejectsAReplacementRegistrationKey(t *testing.T) {
 	for _, replacement := range []string{"", "different-fixture-key"} {
 		t.Run(replacement, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				var req struct{ Type, ID, URI string }
 				if json.Unmarshal([]byte(text), &req) != nil {
@@ -195,7 +195,7 @@ func TestNotifyDistinguishesKeyRefusalFromMissingReply(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				if tc.close {
 					c.Frame(wstest.OpClose, true, nil)
@@ -230,7 +230,7 @@ func TestNotifyArgvFollowsResolvedHost(t *testing.T) {
 	}{{"moved", false}, {"override", true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			ownConfig(t)
-			t.Setenv("LGTV_HOST", "")
+			t.Setenv("RIMOKON_LG_HOST", "")
 			srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 				var req struct{ Type, ID, URI string }
 				if json.Unmarshal([]byte(text), &req) != nil {
@@ -251,7 +251,7 @@ func TestNotifyArgvFollowsResolvedHost(t *testing.T) {
 			conf := tvConf{name: "living", host: "192.0.2.9", mac: "aa:bb:cc:dd:ee:ff"}
 			asked := network(t, host, map[string]string{host: conf.mac})
 			if tc.explicit {
-				t.Setenv("LGTV_HOST", host)
+				t.Setenv("RIMOKON_LG_HOST", host)
 			}
 			freshKey(t, conf, time.Now())
 			d := &Driver{conf: conf, port: port}
@@ -267,7 +267,7 @@ func TestNotifyArgvFollowsResolvedHost(t *testing.T) {
 
 func TestNotifyArgvCancelledDoesNotResolveHost(t *testing.T) {
 	ownConfig(t)
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	asked := network(t, "", nil)
 	knocks := 0
 	knock = func(string) bool { knocks++; return false }
@@ -283,7 +283,7 @@ func TestNotifyArgvCancelledDoesNotResolveHost(t *testing.T) {
 // shown the message.
 func TestNotifyConnectionLostAfterSending(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	srv := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
 		var req struct{ Type, ID, URI string }
 		if json.Unmarshal([]byte(text), &req) != nil {
@@ -337,8 +337,8 @@ func TestWakeForMessage(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ownConfig(t)
-			t.Setenv("LGTV_HOST", "")
-			t.Setenv("BEAM_TEST_NO_WOL", "1")
+			t.Setenv("RIMOKON_LG_HOST", "")
+			t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 			oldWait, oldEvery, oldSettle := wakeWait, wakeEvery, messageSettle
 			t.Cleanup(func() { wakeWait, wakeEvery, messageSettle = oldWait, oldEvery, oldSettle })
 			// Power changes on a request. Keep the measured settle wait intact.
@@ -405,7 +405,7 @@ func TestWakeForMessage(t *testing.T) {
 // Looking for a TV can take seconds: a stop doesn't wait for it.
 func TestWakeForMessageStopsAtOnce(t *testing.T) {
 	ownConfig(t)
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	network(t, "", nil)
 	knocks, looking, release, ended := 0, make(chan bool), make(chan bool), make(chan bool)
 	knock = func(string) bool { // by findHost, then for the address it gave

@@ -146,7 +146,7 @@ type pointerPipe struct {
 	ssapServer *wstest.Server
 }
 
-// pipeWithPointer runs the same runPipe used by beam tv pipe. A foreground subscription
+// pipeWithPointer runs the same runPipe used by rimokon tv pipe. A foreground subscription
 // establishes that SSAP is healthy, and stdin remains open until the test ends.
 func pipeWithPointer(t *testing.T, pointer *wstest.Server) pointerPipe {
 	t.Helper()
@@ -1125,7 +1125,7 @@ func TestPipeDroppedGridBatchDoesNotWaitForIME(t *testing.T) {
 }
 
 // linesOf is in as the pipe's commands. No key is ever too old for these tests
-// (BEAM_TEST_KEY_WAIT).
+// (RIMOKON_TEST_KEY_WAIT).
 func linesOf(t *testing.T, in io.Reader) <-chan keypress.Line {
 	t.Helper()
 	lines, stop := keypress.New(func(cmd string) { t.Errorf("%s: dropped", cmd) }).Lines(in)

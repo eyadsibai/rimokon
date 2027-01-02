@@ -62,7 +62,7 @@ func fixture(t *testing.T, script string) *shellFixture {
 		t.Fatal(err)
 	}
 	return &shellFixture{t: t, root: root, dir: dir, bin: bin, script: filepath.Join(root, "scripts", script), bash: bash, env: map[string]string{
-		"HOME": dir, "TMPDIR": dir, "PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH"), "BEAM_NO_DISCOVERY": "1", "LANG": "C",
+		"HOME": dir, "TMPDIR": dir, "PATH": bin + string(os.PathListSeparator) + os.Getenv("PATH"), "RIMOKON_NO_DISCOVERY": "1", "LANG": "C",
 	}}
 }
 

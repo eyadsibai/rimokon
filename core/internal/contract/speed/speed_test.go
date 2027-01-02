@@ -19,7 +19,6 @@ import (
 	"math"
 	"net"
 	"os"
-	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -169,21 +168,14 @@ func TestSpeed(t *testing.T) {
 // no TV. With a delay, that run itself checks that its network is as slow (asked).
 func TestMeasuring(t *testing.T) {
 	contract.Need(t, ownNetwork(t), "measuring needs a network of its own")
-	h := contract.New(t)
-	self, err := os.Executable()
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, delay := range []string{"", "5ms"} {
 		t.Run("delay "+delay, func(t *testing.T) {
-			cmd := exec.Command(self, "-test.run=^TestSpeed$/^no_TV$")
-			cmd.Env = append(os.Environ(), "RIMOKON_BIN="+h.Path("install/bin/beam"), "RIMOKON_MEASURE_SPEED=1", "RIMOKON_MEASURE_DELAY="+delay)
-			out, err := cmd.CombinedOutput()
-			if strings.Contains(string(out), "a slower loopback") { // tc or the kernel's netem is missing
-				t.Skipf("no slower network on this system: %s", out)
+			said, err := contract.Alone("^TestSpeed$/^no_TV$", "RIMOKON_MEASURE_SPEED=1", "RIMOKON_MEASURE_DELAY="+delay)
+			if strings.Contains(said, "a slower loopback") { // tc or the kernel's netem is missing
+				t.Skipf("no slower network on this system: %s", said)
 			}
-			if err != nil || !strings.Contains(string(out), "\n| `rimokon version`, no TV | ") {
-				t.Errorf("%v: %s", err, out)
+			if err != nil || !strings.Contains(said, "\n| `rimokon version`, no TV | ") {
+				t.Errorf("%v: %s", err, said)
 			}
 		})
 	}
@@ -274,7 +266,7 @@ func newLG(t *testing.T) *tv {
 	ended(t, sim, err)
 	h := newHome(t, fmt.Sprintf("kind = 'lg'\nhost = '%s'\n", sim.Host()),
 		func() int { return sim.State().Volume }, func() int { return len(sim.State().Keys) })
-	if r := h.Beam("vol"); r.Code != 0 { // the first command pairs
+	if r := h.Rimokon("vol"); r.Code != 0 { // the first command pairs
 		t.Fatalf("pairing: exit %d, stderr %q", r.Code, r.Err)
 	}
 	return h
@@ -287,7 +279,7 @@ func newSamsung(t *testing.T) *tv {
 	h := newHome(t, fmt.Sprintf("kind = 'samsung'\nhost = '%s'\nmac = '%s'\n", sim.Host(), samsung.DefaultMAC),
 		func() int { return sim.State().Volume }, func() int { return len(sim.State().Keys) })
 	h.pause = 300 * time.Millisecond // it takes five a second, and is asked whether it's still there after a quarter of one
-	if r := h.Beam("tv", "pair"); r.Code != 0 {
+	if r := h.Rimokon("tv", "pair"); r.Code != 0 {
 		t.Fatalf("pairing: exit %d, stderr %q", r.Code, r.Err)
 	}
 	return h
@@ -314,11 +306,11 @@ func newAndroidTV(t *testing.T) *tv {
 	h := newHome(t, fmt.Sprintf("kind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n",
 		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC()),
 		func() int { return *sim.State().Volume }, func() int { return len(sim.State().Keys) })
-	if err := os.Mkdir(h.Path("config/beam/keys"), 0o700); err != nil {
+	if err := os.Mkdir(h.Path("config/rimokon/keys"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	h.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 	return h
 }
 

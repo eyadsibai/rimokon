@@ -11,19 +11,19 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// beam youtube <url|id> and beam youtube search [--on-tv] <query>. The search (and a
+// rimokon youtube <url|id> and rimokon youtube search [--on-tv] <query>. The search (and a
 // link) is never put on a command line, in a log or in an error: yt-dlp gets it on
 // stdin, and its errors say "the search" and "the link" instead.
 
 // youtube is rimokon youtube <url|id> | --stdin: the video in the TV's YouTube app. The link is
 // checked before the TV is looked for.
 func (c *command) youtube(ctx context.Context, args []string) int {
-	link, code := c.valueArg(args, c.voice().usage("youtube"))
+	link, code := c.valueArg(args, c.wording().usage("youtube"))
 	if code != 0 {
 		return code
 	}
@@ -48,9 +48,9 @@ func (c *command) youtube(ctx context.Context, args []string) int {
 
 const searchUsage = "usage: rimokon youtube search [--on-tv] <query> | --stdin"
 
-// youtubeSearch is beam youtube search --on-tv <query> | --stdin on an LG TV: the results on
+// youtubeSearch is rimokon youtube search --on-tv <query> | --stdin on an LG TV: the results on
 // the TV's own screen. (Listed here, and for every other kind, it's searchAnywhere's.) It reads
-// its arguments as the bash beam did, then the search as lgtv did, so each says what it said.
+// its arguments first, then the search.
 func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 	q, onTV, ok := c.searchArgs(args)
 	if !ok {
@@ -59,10 +59,10 @@ func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 	if !onTV {
 		return c.searchHere(ctx, strings.NewReader(q+"\n"))
 	}
-	// The bash beam handed q on on stdin (<<<"$q"), whose first line was read
-	query, err := py.StdinLine(strings.NewReader(q+"\n"), false)
+	// Only the first line of q counts, as with one that comes on stdin
+	query, err := textfmt.StdinLine(strings.NewReader(q+"\n"), false)
 	if err != nil {
-		return c.die(err.Error())
+		return c.rimokon.die(err.Error())
 	}
 	if youtube.IsLink(query) { // the TV's YouTube app would search for the words of the link
 		return c.say(youtube.ErrLink)
@@ -70,9 +70,9 @@ func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 	return c.searchOnTV(ctx, query)
 }
 
-// searchAnywhere is beam youtube search for any TV, or none, but --on-tv on an LG TV
+// searchAnywhere is rimokon youtube search for any TV, or none, but --on-tv on an LG TV
 // (youtubeSearch's): the results listed here, or that another kind's screen can't show them.
-func (b *beam) searchAnywhere(ctx context.Context, args []string, name, kind string) int {
+func (b *rimokon) searchAnywhere(ctx context.Context, args []string, name, kind string) int {
 	q, onTV, ok := b.searchArgs(args)
 	if !ok {
 		return 2
@@ -83,10 +83,9 @@ func (b *beam) searchAnywhere(ctx context.Context, args []string, name, kind str
 	return b.searchHere(ctx, strings.NewReader(q+"\n"))
 }
 
-// searchArgs reads beam youtube search's arguments as the bash beam did: the search (from
-// stdin with --stdin), and whether it's for the TV's screen. ok is false once it has said the
-// usage.
-func (b *beam) searchArgs(args []string) (q string, onTV, ok bool) {
+// searchArgs reads rimokon youtube search's arguments: the search (from stdin with --stdin), and
+// whether it's for the TV's screen. ok is false once it has said the usage.
+func (b *rimokon) searchArgs(args []string) (q string, onTV, ok bool) {
 	fromStdin := false
 	args, literal := splitAtDelimiter(args)
 	var words []string
@@ -111,23 +110,22 @@ func (b *beam) searchArgs(args []string) (q string, onTV, ok bool) {
 			b.die(searchUsage)
 			return "", false, false
 		}
-		q = bashReadLine(os.Stdin)
+		q = readFirstLine(os.Stdin)
 	}
-	if strings.TrimFunc(q, bashSpace()) == "" {
+	if strings.TrimFunc(q, localeSpace()) == "" {
 		b.die(searchUsage)
 		return "", false, false
 	}
 	return q, onTV, true
 }
 
-// searchHere lists the results of the search on in's first line here, one JSON line a video
-// (no TV needed): what tvcommon's ytsearch --stdin did, and beam-core beam --youtube-search
-// does for the bash beam.
-func (b *beam) searchHere(ctx context.Context, in io.Reader) int {
-	query, err := py.StdinLine(in, false)
-	if err != nil { // tvcommon: a ValueError, exit 2
+// searchHere lists the results of the search on in's first line here, one JSON line a video (no
+// TV needed).
+func (b *rimokon) searchHere(ctx context.Context, in io.Reader) int {
+	query, err := textfmt.StdinLine(in, false)
+	if err != nil {
 		b.logErr = err.Error()
-		fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), err)
+		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 		return 2
 	}
 	code, err := b.listSearch(ctx, query)
@@ -135,9 +133,9 @@ func (b *beam) searchHere(ctx context.Context, in io.Reader) int {
 		return code
 	}
 	if err != nil {
-		fmt.Fprintf(b.stderr, "%s: %v\n", naming.Command(), err)
+		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 		b.logErr = searchFailed
-		if errors.Is(err, youtube.ErrNotJSON) { // tvcommon: a ValueError, exit 2
+		if errors.Is(err, youtube.ErrNotJSON) {
 			return 2
 		}
 		return 1
@@ -145,8 +143,8 @@ func (b *beam) searchHere(ctx context.Context, in io.Reader) int {
 	return 0
 }
 
-// listSearch supervises the downloader until it exits, even after Beam gets a signal.
-func (b *beam) listSearch(ctx context.Context, query string) (int, error) {
+// listSearch supervises the downloader until it exits, even after Rimokon gets a signal.
+func (b *rimokon) listSearch(ctx context.Context, query string) (int, error) {
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	err := youtube.Search(ctx, query, 15, b.stdout)
@@ -162,12 +160,12 @@ func (b *beam) listSearch(ctx context.Context, query string) (int, error) {
 const searchFailed = "YouTube search failed"
 
 // searchOnTV shows a search's results on the TV, waking it first if it's off. Ctrl-C, a
-// SIGTERM or a SIGHUP stops it, and beam ends by it.
+// SIGTERM or a SIGHUP stops it, and rimokon ends by it.
 func (c *command) searchOnTV(ctx context.Context, query string) int {
 	ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	if a, ok := c.drv.(device.AwaitOner); ok {
-		if err := a.AwaitOn(ctx, func(msg string) { fmt.Fprintln(c.stdout, msg) }); err != nil {
+		if err := a.AwaitOn(ctx, c.turningOn); err != nil {
 			catching.last()
 			if ctx.Err() != nil {
 				return c.stopped(ctx)
@@ -219,7 +217,7 @@ func (c *command) searchOn(ctx context.Context, catching *catching, s device.Ses
 	}
 	done := make(chan searched, 1)
 	go func() {
-		line, err := y.SearchYouTube(ctx, query, func(msg string) { fmt.Fprintln(c.stdout, msg) })
+		line, err := y.SearchYouTube(ctx, query, c.turningOn)
 		done <- searched{line, err}
 	}()
 	var r searched
@@ -239,9 +237,9 @@ func (c *command) searchOn(ctx context.Context, catching *catching, s device.Ses
 	return 0
 }
 
-// bashSpace is bash's [[:space:]] in this locale (glibc's): ASCII white space, and in a
-// UTF-8 locale Unicode's too, except the no-break spaces.
-func bashSpace() func(rune) bool {
+// localeSpace says what is white space in this locale, as the C library has it: ASCII's, and in
+// a UTF-8 locale Unicode's too, except the no-break spaces.
+func localeSpace() func(rune) bool {
 	ascii := func(r rune) bool { return r == ' ' || r >= '\t' && r <= '\r' }
 	locale := ""
 	for _, k := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
@@ -261,13 +259,13 @@ func bashSpace() func(rune) bool {
 	}
 }
 
-// bashReadLine is `IFS= read -r q`: stdin up to its first newline (or its end), as it
-// is, without the NUL bytes bash drops. It stops a little past what tvcommon's
-// stdin_line takes, which is then too long whatever follows.
-func bashReadLine(r io.Reader) string {
+// readFirstLine is r up to its first newline (or its end), as it is, but without NUL bytes. It
+// stops a little past the longest line that a search may be, which is then too long whatever
+// follows.
+func readFirstLine(r io.Reader) string {
 	var buf []byte
 	one := make([]byte, 1)
-	for len(buf) <= py.StdinLineMax+2 {
+	for len(buf) <= textfmt.StdinLineMax+2 {
 		n, err := r.Read(one)
 		if n == 1 {
 			if one[0] == '\n' {

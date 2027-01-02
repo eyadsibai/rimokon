@@ -14,42 +14,43 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
-// The services Beam uses.
+// The services Rimokon uses.
 const (
 	AVT = "urn:schemas-upnp-org:service:AVTransport:1"
 	RC  = "urn:schemas-upnp-org:service:RenderingControl:1"
 )
 
-// Port is $DLNA_PORT or the setting, 8765 by default: the TCP port the TV fetches
+// Port is $RIMOKON_DLNA_PORT or the setting, 8765 by default: the TCP port the TV fetches
 // from and the UDP port discovery replies come back to.
 func Port() (int, error) {
-	v, err := config.Setting("DLNA_PORT", "8765")
+	v, err := config.Setting("RIMOKON_DLNA_PORT", "8765")
 	if err != nil {
 		return 0, err
 	}
-	n, ok := pyInt(v)
+	n, ok := parseInt(v)
 	if !ok {
-		return 0, fmt.Errorf("DLNA_PORT isn't a number: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", textfmt.Repr(v))
 	}
 	if n < 0 || n > 65535 {
-		return 0, fmt.Errorf("DLNA_PORT must be 0-65535, not %d", n)
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT must be 0-65535, not %d", n)
 	}
 	return int(n), nil
 }
 
-// pyInt is int(s) for a str: whitespace around it, a sign, decimal digits (any script),
-// single underscores between digits. ok is false where Python raises ValueError.
-func pyInt(s string) (int64, bool) {
-	s = py.Strip(s)
+// parseInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
+// A single underscore may separate two digits. Invalid input gives ok=false.
+func parseInt(s string) (int64, bool) {
+	s = textfmt.Strip(s)
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		neg, s = s[0] == '-', s[1:]
@@ -59,7 +60,7 @@ func pyInt(s string) (int64, bool) {
 	}
 	var n int64
 	for _, r := range strings.ReplaceAll(s, "_", "") {
-		d := py.DigitValue(r)
+		d := textfmt.DigitValue(r)
 		if d < 0 {
 			return 0, false
 		}
@@ -75,9 +76,9 @@ func pyInt(s string) (int64, bool) {
 	return n, true
 }
 
-// digitsValue is int() of a string of decimal digits, saturating far beyond any use.
+// digitsValue reads decimal digits and caps the result to avoid overflow.
 func digitsValue(s string) int64 {
-	n, _ := pyInt(s)
+	n, _ := parseInt(s)
 	return n
 }
 
@@ -104,7 +105,7 @@ func hostAddresses(ctx context.Context, host string) map[string]bool {
 // tvURL is url when it's http(s) on the TV itself, else "" (a reply can't send us to a
 // file or another machine).
 func tvURL(url string, addrs map[string]bool) string {
-	u, err := py.SplitURL(url)
+	u, err := weburl.SplitURL(url)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return ""
 	}
@@ -113,14 +114,14 @@ func tvURL(url string, addrs map[string]bool) string {
 		return ""
 	}
 	for a := range addrs {
-		if py.Lower(a) == host {
+		if textfmt.Lower(a) == host {
 			return url
 		}
 	}
 	return ""
 }
 
-// location finds re.search(r"(?im)^location:\s*(\S+)", data).
+// location returns the first word of a Location header, ignoring case.
 func location(data string) (string, bool) {
 	rs := []rune(data)
 	word := []rune("location:")
@@ -143,11 +144,11 @@ func location(data string) (string, bool) {
 			continue
 		}
 		i := start + len(word)
-		for i < len(rs) && py.IsSpace(rs[i]) {
+		for i < len(rs) && textfmt.IsSpace(rs[i]) {
 			i++
 		}
 		j := i
-		for j < len(rs) && !py.IsSpace(rs[j]) {
+		for j < len(rs) && !textfmt.IsSpace(rs[j]) {
 			j++
 		}
 		if j > i {
@@ -157,8 +158,8 @@ func location(data string) (string, bool) {
 	return "", false
 }
 
-// between finds every non-overlapping open...close, shortest first (re's (.*?), with
-// re.S unless sameLine).
+// between pairs each opening marker with the next closing marker without overlap.
+// If sameLine is set, a match may not cross a line break.
 func between(s, open, close string, sameLine bool, all bool) []string {
 	var out []string
 	for i := 0; i < len(s); {
@@ -187,15 +188,16 @@ func between(s, open, close string, sameLine bool, all bool) []string {
 
 // ErrDiscoveryTimeout is a missing SSDP reply, rather than an invalid description
 // or a service the TV explicitly doesn't offer.
-var ErrDiscoveryTimeout = errors.New("didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
-	"probably dropping the reply. Fix it once with:  rimokon firewall")
+var ErrDiscoveryTimeout = errors.New(notHeard + ", the firewall is probably dropping the reply. Fix it once with: rimokon firewall")
 
-// silent is ErrDiscoveryTimeout for the TV at host, in the words for the way there.
+const notHeard = "the TV didn't answer DLNA discovery. Is it on? If it is"
+
+// silent is ErrDiscoveryTimeout in the words for the way to the TV at host.
 func silent(host string) error {
 	if route.Remote(host) {
-		return unheard(route.Lost(host, host+" didn't answer DLNA discovery. Is the TV on? If it is, its answer may not get through the remote route"))
+		return unheard(route.Lost(host, notHeard+", its answer may not get through the remote route"))
 	}
-	return fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+	return ErrDiscoveryTimeout
 }
 
 type unheard string
@@ -221,7 +223,7 @@ var searchWait = 3 * time.Second
 func search(ctx context.Context, host, st string, port int, addrs map[string]bool) ([]byte, error) {
 	dst, err := netdial.ResolveUDP4(ctx, net.JoinHostPort(host, "1900")) // may take long
 	if err != nil {
-		why := fmt.Sprintf("can't find %s: %s", host, reasonFor(err))
+		why := "can't find the TV's address: " + reasonFor(err)
 		if ctx.Err() != nil { // the search's time was up: worded as the lookup's, it's still that
 			return nil, &cutShort{why, ctx.Err()}
 		}
@@ -231,7 +233,7 @@ func search(ctx context.Context, host, st string, port int, addrs map[string]boo
 		return nil, ctx.Err()
 	}
 	if dst.IP.IsMulticast() || dst.IP.Equal(net.IPv4bcast) {
-		return nil, fmt.Errorf("%s is the address of a group of devices, not one TV's address", host)
+		return nil, errors.New("the TV's address is that of a group of devices, not of one")
 	}
 	a := &asking{addrs: addrs, st: st, got: make(chan []byte, 1)}
 	conn, done, err := share(port, a)
@@ -242,7 +244,7 @@ func search(ctx context.Context, host, st string, port int, addrs map[string]boo
 	req := "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n" +
 		"MX: 2\r\nST: " + st + "\r\n\r\n"
 	if _, err := conn.WriteToUDP([]byte(req), dst); err != nil {
-		return nil, device.Wrap(device.ErrUnreachable, fmt.Sprintf("can't reach %s: %s", host, reasonFor(err)), err)
+		return nil, device.Wrap(device.ErrUnreachable, "can't reach the TV: "+reasonFor(err), err)
 	}
 	again, sent := repeats(ctx)
 	defer again.Stop()
@@ -293,13 +295,13 @@ func searchDescription(ctx context.Context, host, st string, port int, addrs map
 	if err != nil {
 		return "", err
 	}
-	loc0, ok := location(py.DecodeIgnore(raw))
+	loc0, ok := location(textfmt.DecodeIgnore(raw))
 	if !ok {
 		return "", errors.New("DLNA reply had no description URL")
 	}
 	loc := tvURL(loc0, addrs)
 	if loc == "" {
-		return "", fmt.Errorf("the TV's description URL isn't on %s: %s", host, py.Head(loc0, 200))
+		return "", errors.New("the TV gave a description URL that isn't its own")
 	}
 	return loc, nil
 }
@@ -309,7 +311,7 @@ func searchDescription(ctx context.Context, host, st string, port int, addrs map
 func readService(ctx context.Context, host, st, loc string, addrs map[string]bool) (string, []byte, error) {
 	data, err := fetch(ctx, "GET", loc, nil, nil, 5*time.Second, replyLimit)
 	if err != nil {
-		return "", nil, fmt.Errorf("couldn't read the TV's description at %s (%w)", py.Head(loc, 200), err)
+		return "", nil, fmt.Errorf("couldn't read the TV's description (%w)", err)
 	}
 	ctrl, err := controlURL(data, host, st, loc, addrs)
 	if err != nil {
@@ -320,7 +322,7 @@ func readService(ctx context.Context, host, st, loc string, addrs map[string]boo
 
 // controlURL is where a service of the description at loc takes its commands.
 func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (string, error) {
-	xml := py.DecodeIgnore(data)
+	xml := textfmt.DecodeIgnore(data)
 	for _, svc := range between(xml, "<service>", "</service>", false, true) {
 		if !strings.Contains(svc, st) {
 			continue
@@ -329,10 +331,10 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 		if len(ctrls) == 0 {
 			return "", errors.New("the TV's description has a service with no controlURL")
 		}
-		ctrl := py.Strip(ctrls[0])
-		joined, err := py.Join(loc, ctrl)
+		ctrl := textfmt.Strip(ctrls[0])
+		joined, err := weburl.Join(loc, ctrl)
 		if err != nil {
-			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", errors.New("the TV gave a control URL that isn't its own")
 		}
 		if d := demomode.Active(); d != nil {
 			u, e := url.Parse(joined)
@@ -342,7 +344,7 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 		}
 		url := tvURL(joined, addrs)
 		if url == "" {
-			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", errors.New("the TV gave a control URL that isn't its own")
 		}
 		return url, nil
 	}
@@ -358,8 +360,8 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 
 type arg struct{ k, v string }
 
-// soap sends one UPnP action and returns the reply. err is what the Python one's die()
-// would say: "TV rejected X: <body>" or "TV didn't answer X: <why>".
+// soap sends one UPnP action. Errors distinguish a rejection with a reply body from a
+// request that got no reply.
 func soap(ctx context.Context, ctrl, service, action string, args []arg, timeout time.Duration) (string, error) {
 	var body strings.Builder
 	for _, a := range args {
@@ -374,11 +376,11 @@ func soap(ctx context.Context, ctrl, service, action string, args []arg, timeout
 	if err != nil {
 		var he *httpError
 		if errors.As(err, &he) {
-			return "", &rejected{fmt.Sprintf("TV rejected %s: %s", action, py.Head(py.DecodeIgnore(he.body), 300)), he}
+			return "", &rejected{fmt.Sprintf("TV rejected %s: %s", action, textfmt.Head(textfmt.DecodeIgnore(he.body), 300)), he}
 		}
 		return "", fmt.Errorf("TV didn't answer %s: %w", action, err)
 	}
-	return py.DecodeIgnore(data), nil
+	return textfmt.DecodeIgnore(data), nil
 }
 
 // call is one action on service st of the TV at host, found first: the reply, or what
@@ -399,8 +401,8 @@ var (
 	durationRE = lazy.Pattern(`<TrackDuration>([^<]*)</TrackDuration>`)
 )
 
-// firstMatch is re.search(open + "(" + class + "+)" + close): the first open...close whose
-// inside is one or more characters that pass ok.
+// firstMatch returns the first nonempty text between open and close for which every
+// character passes ok.
 func firstMatch(re *lazy.Regexp, s string, ok func(rune) bool) (string, bool) {
 	for _, m := range re.FindAllStringSubmatch(s, -1) {
 		if m[1] == "" {
@@ -422,7 +424,7 @@ func firstMatch(re *lazy.Regexp, s string, ok func(rune) bool) (string, bool) {
 
 func transportState(ctx context.Context, ctrl string) string {
 	xml, _ := soap(ctx, ctrl, AVT, "GetTransportInfo", []arg{{"InstanceID", "0"}}, 5*time.Second)
-	if s, ok := firstMatch(stateRE, xml, py.IsWordChar); ok {
+	if s, ok := firstMatch(stateRE, xml, textfmt.IsWordChar); ok {
 		return s
 	}
 	return "?"
@@ -437,22 +439,22 @@ func HMS(secs int64) string {
 // or similar.
 func ParseTime(t string) (int64, bool) {
 	whole, frac, dotted := strings.Cut(t, ".")
-	if py.IsDigits(whole) && (!dotted || py.IsDigits(frac)) {
-		f, err := strconv.ParseFloat(py.ASCIIDigits(t), 64)
+	if textfmt.IsDigits(whole) && (!dotted || textfmt.IsDigits(frac)) {
+		f, err := strconv.ParseFloat(textfmt.ASCIIDigits(t), 64)
 		if err == nil && f < 9.2e18 {
 			return int64(f), true
 		}
 		return 1<<63 - 1, true
 	}
-	s := py.Strip(t)
+	s := textfmt.Strip(t)
 	if i := strings.IndexByte(s, '.'); i >= 0 {
-		if !py.IsDigits(s[i+1:]) {
+		if !textfmt.IsDigits(s[i+1:]) {
 			return 0, false
 		}
 		s = s[:i]
 	}
 	parts := strings.Split(s, ":")
-	if len(parts) != 3 || !py.IsDigits(parts[0]) || !twoDigits(parts[1]) || !twoDigits(parts[2]) {
+	if len(parts) != 3 || !textfmt.IsDigits(parts[0]) || !twoDigits(parts[1]) || !twoDigits(parts[2]) {
 		return 0, false
 	}
 	h := digitsValue(parts[0])
@@ -463,7 +465,7 @@ func ParseTime(t string) (int64, bool) {
 }
 
 func twoDigits(s string) bool {
-	return py.IsDigits(s) && len([]rune(s)) == 2
+	return textfmt.IsDigits(s) && len([]rune(s)) == 2
 }
 
 // position is (elapsed, total) in seconds; ok false where unknown.
@@ -490,11 +492,19 @@ func seek(ctx context.Context, host string, t int64, port int) error {
 // volumeText is the volume as the TV wrote it (digits, in any script), "?" when its reply
 // has none.
 func volumeText(ctx context.Context, host string, port int) (string, error) {
-	xml, err := call(ctx, host, RC, "GetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"}}, port)
+	ctrl, err := findService(ctx, host, RC, port)
 	if err != nil {
 		return "", err
 	}
-	if v, ok := firstMatch(volumeRE, xml, func(r rune) bool { return py.DigitValue(r) >= 0 }); ok {
+	return volumeAt(ctx, ctrl)
+}
+
+func volumeAt(ctx context.Context, ctrl string) (string, error) {
+	xml, err := soap(ctx, ctrl, RC, "GetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"}}, 10*time.Second)
+	if err != nil {
+		return "", err
+	}
+	if v, ok := firstMatch(volumeRE, xml, func(r rune) bool { return textfmt.DigitValue(r) >= 0 }); ok {
 		return v, nil
 	}
 	return "?", nil
@@ -505,7 +515,12 @@ func clampVolume(v int64) int {
 	return int(max(0, min(100, v)))
 }
 
-func setVolume(ctx context.Context, host string, level, port int) (err error) {
+func setVolume(ctx context.Context, host string, level, port int) error {
+	return change(ctx, host, "SetVolume", arg{"DesiredVolume", strconv.Itoa(level)}, port)
+}
+
+// change changes the TV's sound: for a key's press not once that's too late.
+func change(ctx context.Context, host, action string, to arg, port int) (err error) {
 	ctx, cancel := keypress.Until(ctx)
 	defer cancel()
 	defer func() {
@@ -517,9 +532,8 @@ func setVolume(ctx context.Context, host string, level, port int) (err error) {
 	if err != nil {
 		return err
 	}
-	// Of all the requests a remote's volume key makes, this one changes something
-	_, err = soap(context.WithValue(ctx, changes{}, true), ctrl, RC, "SetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"},
-		{"DesiredVolume", strconv.Itoa(level)}}, 10*time.Second)
+	// Of all the requests a remote's key makes, this one changes something
+	_, err = soap(context.WithValue(ctx, changes{}, true), ctrl, RC, action, []arg{{"InstanceID", "0"}, {"Channel", "Master"}, to}, 10*time.Second)
 	return err
 }
 
@@ -531,24 +545,41 @@ func setMute(ctx context.Context, host string, on bool, port int) error {
 	if on {
 		v = "1"
 	}
-	_, err := call(ctx, host, RC, "SetMute", []arg{{"InstanceID", "0"}, {"Channel", "Master"}, {"DesiredMute", v}}, port)
-	return err
+	return change(ctx, host, "SetMute", arg{"DesiredMute", v}, port)
 }
 
 // ---------- the library ----------
 
-// Volume is the TV's volume (RenderingControl's GetVolume); known is false when its
-// reply has no level.
-func Volume(ctx context.Context, host string) (level int, known bool, err error) {
+// Volume is the TV's volume (RenderingControl's GetVolume), and whether it's muted. Each is nil when it doesn't say.
+func Volume(ctx context.Context, host string) (level *int, muted *bool, err error) {
+	text, muted, err := Sound(ctx, host)
+	if err == nil && text != "?" {
+		n := clampVolume(digitsValue(text))
+		level = &n
+	}
+	return level, muted, err
+}
+
+// Sound is the TV's volume as it's printed (the digits of its CurrentVolume, or "?" when its reply has none), and whether it's
+// muted, nil when it doesn't say. Its service is found once for both.
+func Sound(ctx context.Context, host string) (volume string, muted *bool, err error) {
 	port, err := Port()
 	if err != nil {
-		return 0, false, err
+		return "", nil, err
 	}
-	v, err := volumeText(ctx, host, port)
-	if err != nil || v == "?" {
-		return 0, false, err
+	ctrl, err := findService(ctx, host, RC, port)
+	if err != nil {
+		return "", nil, err
 	}
-	return clampVolume(digitsValue(v)), true, nil
+	if volume, err = volumeAt(ctx, ctrl); err != nil {
+		return "", nil, err
+	}
+	if xml, err := soap(ctx, ctrl, RC, "GetMute", []arg{{"InstanceID", "0"}, {"Channel", "Master"}}, 2*time.Second); err == nil {
+		if on, err := parseMute(xml); err == nil {
+			muted = &on
+		}
+	}
+	return volume, muted, nil
 }
 
 // VolumeForPolicy retains whether the device reported a valid 0-100 level.
@@ -564,16 +595,6 @@ func VolumeForPolicy(ctx context.Context, host string) (device.Volume, error) {
 	}
 	n := digitsValue(text)
 	return device.Volume{Level: int(n), Known: n >= 0 && n <= 100}, nil
-}
-
-// VolumeText is the TV's volume as it's printed: the digits of its CurrentVolume, or "?"
-// when its reply has none.
-func VolumeText(ctx context.Context, host string) (string, error) {
-	port, err := Port()
-	if err != nil {
-		return "", err
-	}
-	return volumeText(ctx, host, port)
 }
 
 // SetVolume sets the TV's volume to level, held to 0-100.
@@ -600,7 +621,7 @@ func GetMute(ctx context.Context, host string) (bool, error) {
 
 func parseMute(xml string) (bool, error) {
 	if m := muteRE.FindStringSubmatch(xml); m != nil {
-		switch py.Lower(m[1]) {
+		switch textfmt.Lower(m[1]) {
 		case "1", "true", "yes":
 			return true, nil
 		case "0", "false", "no":

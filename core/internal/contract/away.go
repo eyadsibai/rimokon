@@ -21,7 +21,7 @@ import (
 // with these lines there too.
 func (h *Home) Away(more ...string) {
 	h.t.Helper()
-	path := h.Path("config", "beam", "config.toml")
+	path := h.Path("config", "rimokon", "config.toml")
 	saved, err := os.ReadFile(path)
 	h.must(err)
 	h.ConfigTOML(strings.TrimRight(string(saved), "\n") + "\nremote = true\n" + strings.Join(append(more, ""), "\n"))

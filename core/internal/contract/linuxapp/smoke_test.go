@@ -23,12 +23,13 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"can_keys":true,"can_type":true,"can_youtube":true,"can_youtube_search":true,"can_level":true,"reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]}`
+const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"can_keys":true,"can_type":true,"can_youtube":true,"can_youtube_search":true,"can_level":true,"reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie_night","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]}`
 
 // fakeRimokon stands in for rimokon, a simulated receiver for each TV: status for a TV named with
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a
 // speaker named with -s it's speaker-<name>.json, and an error once there's a gone-<name>. A
 // speaker it's told by the environment goes to told-speaker. Cast commands for no TV are fakeCast's.
+// A cast to speakers asks ask-speakers until it's told yes, and ends as refuse-cast says if that's there.
 const fakeRimokon = `#!/bin/sh
 printf '%s\n' "rimokon $*" >> "$HOME/calls.log"
 if [ "$1" = cast ]; then shift; exec "$HOME/cast" "$@"; fi
@@ -36,11 +37,12 @@ tv=default
 if [ "$1" = -t ]; then tv=${2#=}; shift 2; fi
 sp=
 if [ "$1" = -s ]; then sp=${2#=}; shift 2; fi
-if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-speaker"; fi
+if [ -n "$RIMOKON_SPEAKER" ]; then printf '%s\n' "$RIMOKON_SPEAKER $*" >> "$HOME/told-speaker"; fi
 if [ -n "$RIMOKON_PRESS" ]; then # the press it's told of, and late-<tv> is what it says of one that the TV doesn't take
   printf '%s\n' "$RIMOKON_PRESS $*" >> "$HOME/presses"
   if [ -e "$HOME/late-$tv" ]; then echo "rimokon: $(cat "$HOME/late-$tv")" >&2; exit 1; fi
 fi
+warns() { [ ! -e "$HOME/warns" ] || while read -r of; do echo "rimokon: warning: $of" >&2; done < "$HOME/warns"; } # though it works
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
@@ -61,7 +63,7 @@ case "$*" in
     if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi
     while IFS= read -r line; do
       printf 'pipe< %s\n' "$line" >> "$HOME/calls.log"; printf '%s\n' "$line" >> "$HOME/keys-$tv"
-      if [ -e "$HOME/late-$tv" ]; then echo "rimokon pipe: key: $(cat "$HOME/late-$tv")" >&2; fi
+      if [ -e "$HOME/late-$tv" ]; then echo "rimokon: pipe: key: $(cat "$HOME/late-$tv")" >&2; fi
     done ;;
   "library list --json") echo '[]' ;;
   "tv input --json")
@@ -80,7 +82,8 @@ case "$*" in
   "move ="*)
     while [ -e "$HOME/hold-move" ]; do sleep 0.05; done
     if [ -e "$HOME/refuse-move" ]; then echo "rimokon: $tv shows HDMI 1, which can't be moved" >&2; exit 1; fi
-    printf 'Moving playback…\nNetflix is open there. %s is paused.\n' "$tv" ;;
+    printf 'Moving playback…\nNetflix is open there. %s is paused.\n' "$tv"; warns ;;
+  movie_night) warns ;;
   "tv off"|"tv app netflix"|"show family_night"|"show news"|"mute"|"unmute"|"vol 34"|"vol 35")
     if [ -e "$HOME/hold-actions" ]; then
       : > "$HOME/action-started"
@@ -89,7 +92,8 @@ case "$*" in
     fi
     if [ -e "$HOME/refuse-volume" ] && { [ "$1" = mute ] || [ "$1" = unmute ] || [ "$*" = "vol 34" ]; }; then
       echo "fixture volume refused" >&2; exit 1
-    fi ;;
+    fi
+    warns ;;
   "tv youtube --stdin"|"cast play --stdin")
     cat >/dev/null
     if [ -e "$HOME/hold-actions" ]; then
@@ -97,6 +101,11 @@ case "$*" in
       while [ ! -e "$HOME/release-action" ]; do sleep 0.05; done
       : > "$HOME/action-done"
     fi ;;
+  "cast "*" --json"*)
+    cat >> "$HOME/cast-stdin"
+    if [ -e "$HOME/refuse-cast" ]; then cat "$HOME/refuse-cast" >&2; exit 1; fi
+    case "$*" in *" --yes="*) exit 0 ;; esac
+    if [ -e "$HOME/ask-speakers" ]; then cat "$HOME/ask-speakers"; exit 3; fi ;;
   log*) cat >/dev/null ;;
 esac
 exit 0
@@ -175,6 +184,9 @@ type smoke struct {
 
 func needQuickshell(t *testing.T) string {
 	t.Helper()
+	if underPlainQt() {
+		return plainQt(t)
+	}
 	qs, err := exec.LookPath("qs")
 	if err != nil {
 		qs, err = exec.LookPath("quickshell")
@@ -192,7 +204,7 @@ func newSmoke(t *testing.T) *smoke {
 	t.Helper()
 	// Quickshell adds /quickshell/by-id/<id>/ipc.sock; keep the Unix socket
 	// path short even when a subtest has a long descriptive name.
-	home, err := os.MkdirTemp("", "beam-q-")
+	home, err := os.MkdirTemp("", "rimokon-q-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -223,6 +235,7 @@ func newSmoke(t *testing.T) *smoke {
 	s.write("cast", fakeCast, 0755)
 	s.write("status.json", fakeStatus, 0600)
 	s.write("calls.log", "", 0600)
+	s.write("config/rimokon/scenes/movie_night", "off\n", 0600) // fakeStatus has it, and on plain Qt the windows may only run one that's there
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen:configfile=" + filepath.Join(home, "screen.json"), "LANG=C.UTF-8",
@@ -261,7 +274,7 @@ func (s *smoke) start(window string, extra ...string) {
 	}
 	s.proc = exec.Command(s.qs, "-p", s.app)
 	// rimokon starts the app on the TV the command named, or the default: here, living_room
-	s.proc.Env = append(append(slices.Clone(s.env), "BEAM_STARTED=1", "BEAM_WINDOW="+window, "BEAM_TV=living_room"), extra...)
+	s.proc.Env = append(append(slices.Clone(s.env), "RIMOKON_STARTED=1", "RIMOKON_WINDOW="+window, "RIMOKON_TV=living_room"), extra...)
 	s.proc.Stdout, s.proc.Stderr = log, log
 	s.proc.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := s.proc.Start(); err != nil {
@@ -312,6 +325,9 @@ func (s *smoke) ipc(args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, s.qs, append([]string{"-p", s.app, "ipc", "call", "rimokon"}, args...)...)
 	cmd.Env = s.env
 	out, err := cmd.Output()
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+		err = fmt.Errorf("%w: %s", err, bytes.TrimSpace(exit.Stderr))
+	}
 	return strings.TrimSpace(string(out)), err
 }
 
@@ -662,6 +678,9 @@ func TestReviewReopenDuringAcceptedAction(t *testing.T) {
 
 func (s *smoke) copies() ([]int, error) {
 	s.t.Helper()
+	if underPlainQt() {
+		return s.plainCopies()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, s.qs, "-p", s.app, "list", "-j")
@@ -748,6 +767,10 @@ func (s *smoke) killDetached(pid int) error {
 func (s *smoke) withFixtureCommands() {
 	s.t.Helper()
 	s.copyApp()
+	if underPlainQt() {
+		s.plainFixtures()
+		return
+	}
 	// The program that opens the window comes first on the app's PATH. In this scratch copy the app runs a
 	// stand-in by another name, so that nothing it does is real.
 	s.write("bin/rimokon-fixture", fakeRimokon, 0755)
@@ -776,7 +799,7 @@ func TestTwoOpensStartOne(t *testing.T) {
 	var cmds []*exec.Cmd
 	var outputs []*bytes.Buffer
 	for _, window := range []string{"remote", "cast"} {
-		cmd := exec.CommandContext(ctx, h.Path("install/bin/beam"), window, "--window")
+		cmd := exec.CommandContext(ctx, h.Path("install/bin/rimokon"), window, "--window")
 		cmd.Env = append(slices.Clone(s.env), "RIMOKON_APP_DIR="+s.app)
 		out := new(bytes.Buffer)
 		cmd.Stdout, cmd.Stderr = out, out
@@ -795,9 +818,8 @@ func TestTwoOpensStartOne(t *testing.T) {
 			t.Fatalf("concurrent open: %v %s", err, outputs[i].String())
 		}
 	}
-	if got, err := s.copies(); err != nil || len(got) != 1 {
-		t.Fatalf("want one Quickshell copy, got %v (%v)", got, err)
-	}
+	// The one that came second may still be about to end
+	s.until("one copy of the app", func() bool { got, err := s.copies(); return err == nil && len(got) == 1 })
 	state, err := s.ipc("state")
 	if err != nil {
 		t.Fatal(err)
@@ -882,6 +904,7 @@ func TestReviewFailedMuteCancelsQueuedVolumeDebounce(t *testing.T) {
 }
 
 func TestReviewDetachedListFailureIsDiagnosed(t *testing.T) {
+	quickshellOnly(t, "its own list of the copies that run")
 	s := newSmoke(t)
 	s.write("bin/broken-qs", "#!/bin/sh\necho fixture-list-failure >&2\nexit 17\n", 0755)
 	s.qs = filepath.Join(s.home, "bin/broken-qs")
@@ -911,6 +934,7 @@ func TestReviewDetachedCleanupRefusesUnownedProcess(t *testing.T) {
 // only shell on PATH is the fixture that records calls even when the bar is
 // missing, and nothing reaches a device or the actual desktop.
 func TestSmokeLiveVolumeCrossesTheSplit(t *testing.T) {
+	quickshellOnly(t, "Omarchy's bar, which is Quickshell's")
 	s := newSmoke(t)
 	s.withProbes()
 	s.write(".local/state/omarchy/current/theme/colors.toml", "foreground = \"#c0caf5\"\nbackground = \"#1a1b26\"\n", 0600)
@@ -929,7 +953,7 @@ func TestSmokeSpeakerOnlyHasNoTVActions(t *testing.T) {
 	s := newSmoke(t)
 	s.withProbes()
 	s.write("status.json", `{"tv":{"id":"","reachable":false},"speaker":{"id":"audio","kind":"sonos","host":"127.0.0.1","reachable":true,"volume":25},"tvs":[],"setup":{"configured":true}}`, 0600)
-	s.start("remote", "BEAM_TV=")
+	s.start("remote", "RIMOKON_TV=")
 	s.waitFor("speaker status", func(state appState) bool { return state.Volume == 25 && !state.CanControlTV && !state.Connected })
 	s.call("testFailure", "power")
 	s.call("testFailure", "youtube")

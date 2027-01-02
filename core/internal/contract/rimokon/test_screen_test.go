@@ -38,7 +38,7 @@ for path do :; done
 printf 'simulated pattern' > "$path"`)
 	must(t, tv.Set(map[string]any{"app": "com.webos.app.hdmi1"}))
 	// Preserve an actual pairing, so the screen check can read the foreground without a prompt.
-	if r := h.Beam("tv", "vol"); r.Code != 0 {
+	if r := h.Rimokon("tv", "vol"); r.Code != 0 {
 		t.Fatalf("pair simulator: %+v", r)
 	}
 	return h, tv
@@ -129,7 +129,7 @@ func TestScreenCheckOnATVThatsOff(t *testing.T) {
 		"Screen Off":     "has its picture off, so nothing was shown. To turn it on: rimokon -t living tv screen on",
 	} {
 		must(t, tv.Set(map[string]any{"quick_start": true, "power": power}))
-		h.Beam("test-screen").Want(1, "", "beam: the living TV "+why+"\n")
+		h.Rimokon("test-screen").Want(1, "", "rimokon: the living TV "+why+"\n")
 		if st := tv.State(); st.Power != power || len(st.Launches) != 0 || slices.Contains(st.DLNA.Actions, "SetAVTransportURI") {
 			t.Errorf("%s: the TV is %s, launched %v, and got %v", power, st.Power, st.Launches, st.DLNA.Actions)
 		}
@@ -191,7 +191,7 @@ func TestScreenCheckRefusesExistingCast(t *testing.T) {
 	defer f.Close()
 	must(t, syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
 	for _, args := range [][]string{{"test-screen"}, {"test-screen", "--panel-care"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 1 || !strings.Contains(r.Err, "rimokon cast quit") {
 			t.Fatalf("should refuse existing caster: %+v", r)
 		}
@@ -210,7 +210,7 @@ func TestScreenCheckRefusesExistingCast(t *testing.T) {
 func TestScreenCheckHelpAndPanelCare(t *testing.T) {
 	h, tv := screenHome(t)
 	for _, args := range [][]string{{"test-screen", "--help"}, {"help", "test-screen"}} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 0 || !strings.Contains(r.Out, "test-screen") || !strings.Contains(r.Out, "--panel-care") || r.Err != "" {
 			t.Fatalf("help %v: %+v", args, r)
 		}
@@ -218,7 +218,7 @@ func TestScreenCheckHelpAndPanelCare(t *testing.T) {
 	if len(tv.State().Keys) != 0 {
 		t.Fatal("help changed TV state")
 	}
-	r := h.Beam("test-screen", "--panel-care")
+	r := h.Rimokon("test-screen", "--panel-care")
 	if r.Code != 0 || !strings.Contains(r.Out, "panel care") || !slices.Contains(tv.State().Keys, "MENU") {
 		t.Fatalf("panel care did not open settings: %+v, keys %v", r, tv.State().Keys)
 	}
@@ -279,11 +279,11 @@ func TestScreenCheckRefusesCECAndBadArguments(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n")
 	h.ForbidTools("ffmpeg")
-	r := h.Beam("test-screen")
+	r := h.Rimokon("test-screen")
 	if r.Code != 2 || !strings.Contains(r.Err, "can't receive screen test patterns") {
 		t.Fatalf("CEC screen check: %+v", r)
 	}
-	r = h.Beam("test-screen", "--no-such-option")
+	r = h.Rimokon("test-screen", "--no-such-option")
 	if r.Code != 2 || !strings.Contains(r.Err, "usage: rimokon test-screen") {
 		t.Fatalf("invalid screen check arguments: %+v", r)
 	}
@@ -293,7 +293,7 @@ func TestScreenCheckFailedGenerationLeavesTVUntouched(t *testing.T) {
 	h, tv := screenHome(t)
 	h.Stub("ffmpeg", `for path do :; done
 printf 'partial' > "$path"; exit 1`)
-	r := h.Beam("test-screen")
+	r := h.Rimokon("test-screen")
 	if r.Code != 1 || !strings.Contains(r.Err, "couldn't generate the screen pattern") {
 		t.Fatalf("failed generation: %+v", r)
 	}
@@ -311,7 +311,7 @@ func TestScreenCheckOverrideDoesNotRestoreAnotherTV(t *testing.T) {
 	other, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "other"})
 	must(t, err)
 	t.Cleanup(func() { must(t, other.Close()) })
-	h = h.With("CAST_HOST=" + other.Host())
+	h = h.With("RIMOKON_CAST_HOST=" + other.Host())
 	p := h.Start("test-screen")
 	waitScreen(t, h, p, "White")
 	if !strings.Contains(p.Out(), "previous app or input isn't known") {

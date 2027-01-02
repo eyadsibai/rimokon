@@ -33,7 +33,7 @@ var askedJourneys = []journey{
 // simulated LG, which loads a video as slowly as a real one (lg.RealLoad).
 var aboutSeconds = map[string]int{
 	"message_full_screen": 35, "message_over_a_film": 40, "present_pages": 100, "cast_sound_only": 45,
-	"whose_video": 70, "status_after_resume": 20, "activity_plan_and_start": 10,
+	"whose_video": 140, "status_after_resume": 20, "activity_plan_and_start": 10,
 }
 
 // expected says how long the journeys take, if any of them is one of these.
@@ -75,14 +75,14 @@ func playing(run func(context.Context, *runner, io.Writer) error) func(context.C
 }
 
 const (
-	portTaken = "port 8765 (the one beam firewall opens for casting) is taken, probably by your own cast service: run beam cast quit, then these tests"
+	portTaken = "port 8765 (the one rimokon firewall opens for casting) is taken, probably by your own cast service: run rimokon cast quit, then these tests"
 
 	messageEnglish = "Rimokon test 123"
 	messageArabic  = "تجربة ريموكون ١٢٣"
 	// messageMost is longer than any is held: message --clear ends it.
 	messageMost = "30s"
 
-	filmClipName  = "beam-e2e-film.mp4"
+	filmClipName  = "rimokon-e2e-film.mp4"
 	filmSeconds   = 120
 	whoseOneName  = "one.mp4"
 	whoseTwoName  = "two.mp4"

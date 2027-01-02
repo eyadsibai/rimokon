@@ -4,7 +4,6 @@ package demo
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -23,7 +22,7 @@ func Main(args []string) int {
 		exe, err = filepath.EvalSymlinks(exe)
 	}
 	if err != nil || !filepath.IsAbs(exe) {
-		fmt.Fprintln(os.Stderr, "demo: cannot locate the installed Rimokon executable")
+		say(os.Stderr, "cannot locate the installed Rimokon executable")
 		return 1
 	}
 	options.executable = exe
@@ -32,7 +31,7 @@ func Main(args []string) int {
 	// on both platforms. macOS's usual long per-user TMPDIR may not fit.
 	base, err := filepath.Abs(os.TempDir())
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "demo: cannot locate a private temporary directory")
+		say(os.Stderr, "cannot locate a private temporary directory")
 		return 1
 	}
 	if len(base)+len("/rimokon-demo-4294967295/runtime/cast/control.sock") >= 104 {

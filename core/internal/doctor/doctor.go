@@ -1,4 +1,4 @@
-// Package doctor is beam doctor: it checks the whole setup once and says what to fix.
+// Package doctor is rimokon doctor: it checks the whole setup once and says what to fix.
 //
 // It only looks. It never powers, wakes or shows anything on a TV, and changes no file: it
 // reads the config, the pairing keys and the log, sees which programs are on PATH, whether
@@ -19,9 +19,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/agents"
 	"github.com/eyadsibai/rimokon/core/internal/mpris"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -40,7 +41,7 @@ type Status string
 const (
 	OK   Status = "ok"
 	Warn Status = "warn" // worth knowing
-	Fail Status = "fail" // needs fixing: beam doctor exits 1
+	Fail Status = "fail" // needs fixing: rimokon doctor exits 1
 	Skip Status = "skip"
 )
 
@@ -56,7 +57,7 @@ type Check struct {
 // Mark is the sign a status is shown with.
 func (s Status) Mark() string { return marks[s] }
 
-// Line is the check as beam doctor prints it.
+// Line is the check as rimokon doctor prints it.
 func (c Check) Line() string {
 	line := "  " + marks[c.Status] + " " + c.Title
 	if c.Detail != "" {
@@ -106,25 +107,27 @@ func (r *Report) Text() string {
 
 // JSON is {"ok", "checks": [{"group", "status", "title", "detail", "fix"}]}.
 func (r *Report) JSON() string {
-	var rows [][]py.Item
+	var rows [][]jsonv.Item
 	for _, c := range r.Checks {
-		rows = append(rows, []py.Item{{Key: "group", Val: c.Group}, {Key: "status", Val: string(c.Status)},
+		rows = append(rows, []jsonv.Item{{Key: "group", Val: c.Group}, {Key: "status", Val: string(c.Status)},
 			{Key: "title", Val: c.Title}, {Key: "detail", Val: c.Detail}, {Key: "fix", Val: c.Fix}})
 	}
-	return fmt.Sprintf(`{"ok": %t, "checks": %s}`, r.OK(), py.DumpsObjects(rows))
+	return fmt.Sprintf(`{"ok": %t, "checks": %s}`, r.OK(), jsonv.DumpsObjects(rows))
 }
 
-// Doctor is what beam doctor is told, and what it looks with, which its tests replace.
+// Doctor is what rimokon doctor is told, and what it looks with, which its tests replace.
 type Doctor struct {
-	TV string // the TV picked by -t or BEAM_TV, "" for the config's
+	TV string // the TV picked by -t or RIMOKON_TV, "" for the config's
 	// DevMode asks LG's server, not the TV, how long this TV's Developer Mode session has left:
-	// what beam devmode status prints, and whether it went well
+	// what rimokon devmode status prints, and whether it went well
 	DevMode func(ctx context.Context, tv *config.Dict) (said string, ok bool)
 	// InStandby asks a Samsung TV what it is, once and only to read: whether it says it's in standby
 	InStandby func(ctx context.Context, tv *config.Dict) bool
-	Command   func(word string) bool // whether a word is one of beam's commands
+	Command   func(word string) bool // whether a word is one of rimokon's commands
 	// Desk is what Rimokon added to the desktop (rimokon omarchy), and how each of it is
 	Desk func(ctx context.Context) []Check
+	// AskedWho says whether YouTube on a TV was seen asking who's watching (device.AccountChooser)
+	AskedWho func(tv *config.Dict) bool
 
 	linux  bool
 	root   string // where /etc, /dev and /sys are: "" but in tests
@@ -135,6 +138,7 @@ type Doctor struct {
 	exe    string // this program's file, "" when that's unknown
 	canUse func(path string) bool
 	path   func(host, setting string) route.Path
+	apps   []string // the folders with a Mac's apps
 
 	mediaKeys func(ctx context.Context) (bool, error)              // whether rimokon mpris runs on this desktop
 	recording func(ctx context.Context) ([]config.Recorder, error) // the apps that record from a microphone
@@ -143,7 +147,7 @@ type Doctor struct {
 // New is a Doctor for this computer.
 func New() *Doctor {
 	return &Doctor{linux: runtime.GOOS == "linux", which: Installed, probe: probePort, mac: discover.MAC, run: run, exe: executable(), canUse: canUse,
-		path: route.To, mediaKeys: mpris.Running, recording: recording}
+		path: route.To, apps: macsound.Folders(), mediaKeys: mpris.Running, recording: recording}
 }
 
 // Run makes every check.
@@ -168,8 +172,8 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	logPath := rimokonlog.Path() // before DevMode, which may set what the config sets, XDG_STATE_HOME too
 	h := d.checkConfig(r)
 	d.checkTools(r)
+	d.checkRecorder(r, h)
 	if d.linux {
-		d.checkRecorder(r, h)
 		d.checkOldUnits(r)
 		checkOldMenu(r)
 		d.checkOwnUnits(r)
@@ -184,6 +188,9 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkRoute(ctx, r, tv, answered)
 	}
 	d.checkSpeakers(r, h.speakers, answered)
+	if d.linux {
+		checkBluetooth(ctx, r)
+	}
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)

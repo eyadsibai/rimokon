@@ -1,14 +1,14 @@
 //go:build linux || darwin
 
-// Package cec is beam's contract on a TV over HDMI-CEC: what every command prints, its exit
+// Package cec is rimokon's contract on a TV over HDMI-CEC: what every command prints, its exit
 // code, and what cec-client was run with and sent.
 //
 // The only cec-client on a test's PATH is the stand-in (internal/sim/cecclient), so no test
 // can open an adapter.
 //
 // This file is what the tests share. The commands that do one thing are in commands_test.go;
-// the ones that keep going (the remote, the pipe, a Ctrl-C) in live_test.go; what beam does
-// around them (speakers, scenes, beam adapters, beam setup) in around_test.go.
+// the ones that keep going (the remote, the pipe, a Ctrl-C) in live_test.go; what rimokon does
+// around them (speakers, scenes, rimokon adapters, rimokon setup) in around_test.go.
 package cec
 
 import (
@@ -30,23 +30,23 @@ func TestMain(m *testing.M) {
 }
 
 const (
-	// How long the driver waits (BEAM_TEST_CEC_WAIT, in seconds). Beam's own waits, all under 30
+	// How long the driver waits (RIMOKON_TEST_CEC_WAIT, in seconds). Rimokon's own waits, all under 30
 	// s, as a slow computer may need them; only a cec-client that's stopped gets longer than
-	// Beam's 5 s to end. For the tests that see a wait out, 2 s
-	patient   = "BEAM_TEST_CEC_WAIT=30"
-	impatient = "BEAM_TEST_CEC_WAIT=2"
+	// Rimokon's 5 s to end. For the tests that see a wait out, 2 s
+	patient   = "RIMOKON_TEST_CEC_WAIT=30"
+	impatient = "RIMOKON_TEST_CEC_WAIT=2"
 
 	on       = "tv:      TV (HDMI-CEC, auto)\npower:   on\n"
-	noAnswer = "beam: the TV didn't answer over HDMI-CEC. Is it plugged into this computer, with CEC " +
+	noAnswer = "rimokon: the TV didn't answer over HDMI-CEC. Is it plugged into this computer, with CEC " +
 		"(Anynet+, SimpLink, Bravia Sync, ...) on in its settings?\n"
-	noLevel = "beam: this TV doesn't report its volume over HDMI-CEC (only an audio system does); " +
+	noLevel = "rimokon: this TV doesn't report its volume over HDMI-CEC (only an audio system does); " +
 		"use vol up and vol down\n"
 	cantOpen = ". Is it plugged in, and can you use it? (your user needs to be in the group that owns /dev/cec* or " +
 		"the USB adapter, often video, uucp or dialout); is another program (Kodi, say) using it? See: rimokon adapters\n"
-	noAdapter       = "beam: no HDMI-CEC adapter found" + cantOpen
-	detectedAdapter = "beam: couldn't open the detected HDMI-CEC adapter" + cantOpen
-	unknownAdapter  = "beam: couldn't open an HDMI-CEC adapter" + cantOpen
-	busy            = "beam: the adapter is busy (another Rimokon command is using it); try again\n"
+	noAdapter       = "rimokon: no HDMI-CEC adapter found" + cantOpen
+	detectedAdapter = "rimokon: couldn't open the detected HDMI-CEC adapter" + cantOpen
+	unknownAdapter  = "rimokon: couldn't open an HDMI-CEC adapter" + cantOpen
+	busy            = "rimokon: the adapter is busy (another Rimokon command is using it); try again\n"
 	turnedOn        = "asked the TV to turn on\n"
 	turnedOff       = "asked the TV to go to standby\n"
 	usb             = "/dev/ttyACM0     Pulse-Eight USB-CEC Adapter\n"
@@ -81,7 +81,7 @@ func newTV(t *testing.T, adapter string) *home {
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = '" + (adapter) + "'\n")
 	h.Home = h.With("CEC_STUB_LOG="+h.Path("cec.log"), patient)
 	t.Cleanup(func() {
-		// beam waits for the cec-client it stops, so none is there once beam has ended: not one
+		// rimokon waits for the cec-client it stops, so none is there once rimokon has ended: not one
 		// that's about to go either, which the harness's own check would give a moment
 		for _, e := range h.log() {
 			if e.PID != 0 && isStandIn(e.PID) {
@@ -196,7 +196,7 @@ func (h *home) forget() {
 	must(h.t, os.RemoveAll(h.Path("cec.log")))
 }
 
-// holdAdapter takes the adapter's lock, as another Beam command does while it uses the
+// holdAdapter takes the adapter's lock, as another Rimokon command does while it uses the
 // adapter, until the test ends or release is called.
 func (h *home) holdAdapter() (release func()) {
 	h.t.Helper()

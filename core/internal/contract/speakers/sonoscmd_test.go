@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-// beam sonos: Beam's own volume, relative_volume, mute and playback, and soco-cli for the rest.
+// rimokon sonos: Rimokon's own volume, relative_volume, mute and playback, and soco-cli for the rest.
 
 // socoSays is what the stand-in for soco-cli (Programs' "sonos") does in a home: its
 // soco.json there.
@@ -151,7 +151,7 @@ func TestSonosCommand_Playback(t *testing.T) {
 }
 
 func TestSonosCommand_Usage(t *testing.T) {
-	const badLevel = "beam: the volume is a number from 0 to 100\n" // (up and down are relative_volume's)
+	const badLevel = "rimokon: arc: the volume is a number from 0 to 100\n" // (up and down are relative_volume's)
 	h := newHome(t)
 	h.failsWith(2, sonosUsage, "sonos")
 	for _, c := range []struct {
@@ -160,11 +160,11 @@ func TestSonosCommand_Usage(t *testing.T) {
 	}{{[]string{"volume", "abc"}, badLevel},
 		{[]string{"volume", "-5"}, badLevel},
 		{[]string{"volume", "150"}, badLevel},
-		{[]string{"relative_volume", "x"}, "beam: usage: rimokon sonos relative_volume N\n"},
-		{[]string{"relative_volume"}, "beam: usage: rimokon sonos relative_volume N\n"},
-		{[]string{"mute", "maybe"}, "beam: usage: rimokon sonos mute [on|off]\n"},
-		{[]string{"playback", "now"}, "beam: usage: rimokon sonos playback\n"},
-		{[]string{"volume", "1", "2"}, "beam: usage: rimokon sonos volume [N]\n"}} {
+		{[]string{"relative_volume", "x"}, "rimokon: arc: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"relative_volume"}, "rimokon: arc: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"mute", "maybe"}, "rimokon: arc: usage: rimokon sonos mute [on|off]\n"},
+		{[]string{"playback", "now"}, "rimokon: arc: usage: rimokon sonos playback\n"},
+		{[]string{"volume", "1", "2"}, "rimokon: arc: usage: rimokon sonos volume [N]\n"}} {
 		h.failsWith(2, c.err, append([]string{"sonos"}, c.args...)...)
 	}
 	want(t, "actions", actions(h.sonos), []string{})
@@ -173,13 +173,13 @@ func TestSonosCommand_Usage(t *testing.T) {
 func TestSonosCommand_Refused(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"errors": to{"GetTransportInfo": 501}})
-	h.fails("beam: the speaker refused GetTransportInfo (UPnP error 501)\n", "sonos", "playback")
+	h.fails("rimokon: arc: the speaker refused GetTransportInfo (UPnP error 501)\n", "sonos", "playback")
 }
 
 func TestSonosCommand_WithoutSocoCLI(t *testing.T) {
 	h := newHome(t)
 	for _, cmd := range []string{"start", "list_queue"} {
-		h.fails("beam: rimokon sonos knows volume, relative_volume, mute, playback, state, play, pause, stop and track; for '"+cmd+"', install soco-cli\n",
+		h.fails("rimokon: rimokon sonos knows volume, relative_volume, mute, playback, state, play, pause, stop and track; for '"+cmd+"', install soco-cli\n",
 			"sonos", cmd, "x")
 	}
 }
@@ -204,7 +204,7 @@ func TestSonosCommand_OneWithNoAddress(t *testing.T) {
 	h.ConfigTOML("[speaker.den]\nkind = 'sonos'\n")
 	h.installSoco(socoSays{Do: "ran"})
 	for _, args := range [][]string{{"pause"}, {"volume"}, {}} {
-		h.fails("beam: the Sonos has no address; set host in its [speaker.<name>] table\n",
+		h.fails("rimokon: the Sonos has no address; set host in its [speaker.<name>] table\n",
 			append([]string{"sonos"}, args...)...)
 	}
 }
@@ -212,23 +212,23 @@ func TestSonosCommand_OneWithNoAddress(t *testing.T) {
 func TestSonosCommand_NoneSetUp(t *testing.T) {
 	h := newHome(t)
 	h.configured("", nil)
-	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
-	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos")
+	h.fails("rimokon: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
+	h.fails("rimokon: no speaker set up (rimokon setup looks for them)\n", "sonos")
 }
 
 func TestSonosCommand_WhichSpeaker(t *testing.T) {
 	h := newHome(t)
 	h.configured("", h.speakerLines())
-	h.failsWith(2, "beam: which speaker? rimokon -s <name> ... (arc, den, study, upstairs)\n", "sonos", "volume")
+	h.failsWith(2, "rimokon: which speaker? rimokon -s <name> ... (arc, den, study, upstairs)\n", "sonos", "volume")
 	h.ok("25\n", "-s", "arc", "sonos", "volume")
 }
 
-// beam sonos <anything else> runs soco-cli's `sonos HOST ...`: here a stand-in.
+// rimokon sonos <anything else> runs soco-cli's `sonos HOST ...`: here a stand-in.
 
 func TestSonosPassthrough_ItsOutputWithoutControlCharactersAndItsExitStatus(t *testing.T) {
 	h := newHome(t)
 	h.installSoco(socoSays{Do: "echo"})
-	h.Beam("sonos", "list_queue", "--x").Want(3, "127.0.0.1 list_queue --x unbuffered=1\nPLAY]0;ownedING\ttab\n", "oops[2J\n")
+	h.Rimokon("sonos", "list_queue", "--x").Want(3, "127.0.0.1 list_queue --x unbuffered=1\nPLAY]0;ownedING\ttab\n", "oops[2J\n")
 	want(t, "actions", actions(h.sonos), []string{})
 }
 
@@ -256,8 +256,8 @@ func TestSonosPassthrough_ItStreams(t *testing.T) {
 	}
 }
 
-// beam sonos <a soco-cli command>, stopped: soco-cli exits 0 at a Ctrl-C (its own handler),
-// and beam ends by the signal all the same, so whatever runs beam stops too.
+// rimokon sonos <a soco-cli command>, stopped: soco-cli exits 0 at a Ctrl-C (its own handler),
+// and rimokon ends by the signal all the same, so whatever runs rimokon stops too.
 
 func (h *home) untilReady() {
 	h.t.Helper()
@@ -279,13 +279,13 @@ func (h *home) fresh(names ...string) {
 	}
 }
 
-func TestSonosPassthroughSignals_CtrlCStopsWhatRunsBeam(t *testing.T) {
+func TestSonosPassthroughSignals_CtrlCStopsWhatRunsRimokon(t *testing.T) {
 	h := newHome(t)
 	log := filepath.Join("state", "rimokon", "rimokon.log")
 	for _, c := range []struct{ what, script string }{
-		{"&&", `beam sonos play_file x && echo went on`},
-		{";", `beam sonos play_file x; echo went on`},
-		{"a loop", `for i in 1 2 3; do beam sonos play_file x; done; echo went on`}} {
+		{"&&", `rimokon sonos play_file x && echo went on`},
+		{";", `rimokon sonos play_file x; echo went on`},
+		{"a loop", `for i in 1 2 3; do rimokon sonos play_file x; done; echo went on`}} {
 		h.installSoco(socoSays{Do: "signals", Handled: []string{"SIGINT"}, Seconds: 20})
 		h.fresh(log)
 		tm := h.ScriptInTerminal(c.script)
@@ -295,9 +295,9 @@ func TestSonosPassthroughSignals_CtrlCStopsWhatRunsBeam(t *testing.T) {
 		tm.WantEnd(0)
 		screen := tm.Screen()
 		if !strings.Contains(screen, "ended -2\r\n") || strings.Contains(screen, "went on") || strings.Count(screen, "started") != 1 {
-			t.Errorf("%s: the terminal shows %q", c.what, screen) // bash itself: beam died of the signal
+			t.Errorf("%s: the terminal shows %q", c.what, screen) // bash itself: rimokon died of the signal
 		}
-		// once: the terminal told it, so beam mustn't tell it again
+		// once: the terminal told it, so rimokon mustn't tell it again
 		if told := h.told(); told != "SIGINT\n" {
 			t.Errorf("%s: soco-cli was told %q", c.what, told)
 		}
@@ -308,7 +308,7 @@ func TestSonosPassthroughSignals_CtrlCStopsWhatRunsBeam(t *testing.T) {
 	}
 }
 
-func TestSonosPassthroughSignals_ASignalForBeamAlone(t *testing.T) {
+func TestSonosPassthroughSignals_ASignalForRimokonAlone(t *testing.T) {
 	h := newHome(t)
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		h.installSoco(socoSays{Do: "signals", Handled: []string{"SIGINT", "SIGTERM", "SIGHUP"}, Seconds: 2})
@@ -327,10 +327,10 @@ func TestSonosPassthroughSignals_OneInTheBackgroundIsTold(t *testing.T) {
 	// A job of its own in the terminal: a SIGINT for it isn't the terminal's Ctrl-C
 	h := newHome(t)
 	h.installSoco(socoSays{Do: "signals", Handled: []string{"SIGINT"}, Seconds: 20})
-	tm := h.ScriptInTerminal(`set -m; beam sonos track_follow & until [ -e "` + h.Path("ready") + `" ]; do sleep 0.05; done; ` +
-		`kill -INT $!; wait $!; echo "beam: $?"`)
+	tm := h.ScriptInTerminal(`set -m; rimokon sonos track_follow & until [ -e "` + h.Path("ready") + `" ]; do sleep 0.05; done; ` +
+		`kill -INT $!; wait $!; echo "rimokon: $?"`)
 	tm.WantEnd(0)
-	if !strings.Contains(tm.Screen(), "beam: 130\r\n") {
+	if !strings.Contains(tm.Screen(), "rimokon: 130\r\n") {
 		t.Errorf("the terminal shows %q", tm.Screen())
 	}
 	if told := h.told(); told != "SIGINT\n" {
@@ -342,7 +342,7 @@ func TestSonosPassthroughSignals_IgnoredSignalsStayIgnored(t *testing.T) {
 	// as nohup ignores SIGHUP, and a script SIGINT for what it runs in the background
 	h := newHome(t)
 	h.installSoco(socoSays{Do: "signals", Seconds: 20})
-	p := h.Script(`trap '' HUP INT; exec beam sonos track_follow`)
+	p := h.Script(`trap '' HUP INT; exec rimokon sonos track_follow`)
 	p.CloseInput()
 	h.untilReady()
 	for _, sig := range []syscall.Signal{syscall.SIGHUP, syscall.SIGINT} {

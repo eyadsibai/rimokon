@@ -21,7 +21,7 @@ func TestMain(m *testing.M) {
 	if name := filepath.Base(os.Args[0]); slices.Contains(Names, name) {
 		os.Exit(Main(name, os.Args[1:]))
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(m.Run())
 }
 
@@ -281,9 +281,7 @@ func transcript(t *testing.T, m *machine) string {
 	return strings.ReplaceAll(b.String(), m.home, "HOME")
 }
 
-// The Go stand-in does what desktop.py did, step for step: testdata/scenario.txt is
-// desktop.py's, the Python stand-in this replaced, from before it was deleted with the last
-// Python screen suite.
+// Compare the simulated desktop's replies and saved state with the recorded scenario.
 func TestTheSameAsDesktopPy(t *testing.T) {
 	want := filepath.Join("testdata", "scenario.txt")
 	b, err := os.ReadFile(want)
@@ -421,7 +419,7 @@ func TestSunshineWithoutItsLog(t *testing.T) {
 	}
 }
 
-// What a test sets is read back whole (Ordered keeps its order; numbers as Python wrote them).
+// Keep the order of keys and the spelling of numbers when saving state.
 func TestStateRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	st := NewState()

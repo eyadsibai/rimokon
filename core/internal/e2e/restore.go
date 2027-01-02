@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// TV is a status read from beam, including whether an otherwise off TV still
+// TV is a status read from rimokon, including whether an otherwise off TV still
 // answers (Quick Start+). Screen Off means the set is on with its panel dark.
 type TV struct {
 	Reachable bool   `json:"reachable"`
@@ -41,7 +41,7 @@ type SavedTV struct {
 	App       string `json:"app"`
 }
 
-// Control is the harness's directed, scratch-installed beam runner. The
+// Control is the harness's directed, scratch-installed rimokon runner. The
 // Speaker operations must use their own scratch profile with the selected
 // speaker's saved address. StopRuns must kill and reap all in-flight journey
 // groups before restoration commands can start.
@@ -120,7 +120,7 @@ func (r *Restorer) Save(ctx context.Context) error {
 	}
 	tv, err := r.control.Status(ctx)
 	if err != nil {
-		return fmt.Errorf("beam status --json failed: can't save the TV's state, so no test runs: %w", err)
+		return fmt.Errorf("rimokon status --json failed: can't save the TV's state, so no test runs: %w", err)
 	}
 	if r.options.HasSpeaker && !tv.IsOn() {
 		power := tv.Power
@@ -221,7 +221,7 @@ func (r *Restorer) onNow(ctx context.Context) (bool, error) {
 			}
 		}
 	}
-	return false, errors.New("beam status --json failed 3 times, so the TV's power couldn't be checked")
+	return false, errors.New("rimokon status --json failed 3 times, so the TV's power couldn't be checked")
 }
 
 func waitPoll(ctx context.Context, d time.Duration) error {

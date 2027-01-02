@@ -10,10 +10,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
-// followApp links to what plays on the TV that the media keys are for, as the settings have it now. There's
-// no link (nil) to a TV that never says what its apps do. Nobody asked for this: the TV isn't woken, and it
+// followApp links to what plays on the TV that the media keys are for, as the settings have it now, for a call on
+// this computer. There's no link (nil) to a TV that never says what its apps do, and none to one that's away from
+// home: whoever watches there isn't on the call. Nobody asked for this: the TV isn't woken, and it
 // isn't made to ask whether it may be paired.
-func (b *beam) followApp(ctx context.Context) (device.AppLink, error) {
+func (b *rimokon) followApp(ctx context.Context) (device.AppLink, error) {
 	s, err := config.Settings()
 	if err != nil {
 		return nil, err
@@ -21,6 +22,9 @@ func (b *beam) followApp(ctx context.Context) (device.AppLink, error) {
 	tv, err := config.ResolveTV(b.wantTV, s)
 	if err != nil {
 		return nil, err
+	}
+	if remoteTV(tv) {
+		return nil, nil
 	}
 	cfg := device.Config{}
 	if tv != nil {

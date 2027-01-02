@@ -49,13 +49,13 @@ func newRooms(t *testing.T, names ...string) *rooms {
 	r.house = sonos.House(all...)
 	h := contract.New(t)
 	h.ConfigTOML(tables)
-	r.Home = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", port))
+	r.Home = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", port))
 	return r
 }
 
 func (r *rooms) ok(out string, args ...string) {
 	r.t.Helper()
-	r.Beam(args...).Want(0, out, "")
+	r.Rimokon(args...).Want(0, out, "")
 }
 
 func (r *rooms) groups(want string) {
@@ -105,7 +105,7 @@ func TestGroups_WhoPlaysAlong(t *testing.T) {
 	r.ok("* kitchen\n  office\n", "-s", "den", "speaker", "group")
 	r.ok("* den\n  office\n", "-s", "kitchen", "speaker", "group")
 	r.ok("  den\n  kitchen\n", "-s", "office", "speaker", "group")
-	want(t, "the JSON", asGroup(t, r.Beam("-s", "den", "speaker", "group", "--json")), groupJSON{Speaker: "den", Kind: "sonos",
+	want(t, "the JSON", asGroup(t, r.Rimokon("-s", "den", "speaker", "group", "--json")), groupJSON{Speaker: "den", Kind: "sonos",
 		Speakers: []groupRow{{"kitchen", true, true}, {"office", false, true}}, Others: []string{}})
 	for name := range r.sim { // it only asks
 		if name != "kitchen" {
@@ -121,9 +121,9 @@ func TestGroups_RoomsThatArentSetUpHereOrArentThere(t *testing.T) {
 	sonos.House(r.sim["kitchen"])
 	r.house.Put("Den", "Bath")
 	r.ok("* Bath (not set up here)\n  kitchen (off, or in another system)\n", "-s", "den", "speaker", "group")
-	want(t, "the JSON", asGroup(t, r.Beam("-s", "den", "speaker", "group", "--json")), groupJSON{Speaker: "den", Kind: "sonos",
+	want(t, "the JSON", asGroup(t, r.Rimokon("-s", "den", "speaker", "group", "--json")), groupJSON{Speaker: "den", Kind: "sonos",
 		Speakers: []groupRow{{"kitchen", false, false}}, Others: []string{"Bath"}})
-	r.Beam("-s", "den", "speaker", "join", "kitchen").Want(1, "", "beam: kitchen isn't in the same system as den, or it's off\n")
+	r.Rimokon("-s", "den", "speaker", "join", "kitchen").Want(1, "", "rimokon: kitchen isn't in the same system as den, or it's off\n")
 	want(t, "what den was told", r.changes("den"), []string{})
 }
 
@@ -177,19 +177,19 @@ func TestGroups_SonosIsAskedWhetherItDid(t *testing.T) {
 	r.ok("", "-s", "kitchen", "speaker", "leave")
 	r.ok("  den\n", "-s", "kitchen", "speaker", "group")
 	r.house.Stuck(true)
-	r.Beam("-s", "kitchen", "speaker", "join", "den").Want(1, "", "beam: kitchen said yes, and it still isn't with den\n")
+	r.Rimokon("-s", "kitchen", "speaker", "join", "den").Want(1, "", "rimokon: kitchen said yes, and it still isn't with den\n")
 	r.house.Stuck(false)
 	r.ok("", "-s", "kitchen", "speaker", "join", "den")
 	r.house.Stuck(true)
-	r.Beam("-s", "kitchen", "speaker", "leave").Want(1, "", "beam: kitchen said yes, and it's still in the group\n")
+	r.Rimokon("-s", "kitchen", "speaker", "leave").Want(1, "", "rimokon: kitchen said yes, and it's still in the group\n")
 }
 
 func TestGroups_SonosRefuses(t *testing.T) {
 	r := newRooms(t, "den", "kitchen")
 	must(t, r.sim["kitchen"].Set(to{"errors": to{"SetAVTransportURI": 800, "GetZoneGroupState": 501}}))
-	r.Beam("-s", "kitchen", "speaker", "group").WantMatch(1, "", `beam: .*501.*\n`)
+	r.Rimokon("-s", "kitchen", "speaker", "group").WantMatch(1, "", `rimokon: .*501.*\n`)
 	must(t, r.sim["kitchen"].Set(to{"errors": to{"SetAVTransportURI": 800}}))
-	r.Beam("-s", "kitchen", "speaker", "join", "den").WantMatch(1, "", `beam: .*800.*\n`)
+	r.Rimokon("-s", "kitchen", "speaker", "join", "den").WantMatch(1, "", `rimokon: .*800.*\n`)
 	r.groups("Den, Kitchen")
 }
 
@@ -199,11 +199,11 @@ func TestGroups_HalfAPairStays(t *testing.T) {
 	sonos.Pair(r.sim["den"], r.sim["kitchen"])
 	r.ok("  kitchen (part of another one's room)\n", "-s", "den", "speaker", "group")
 	for _, words := range [][]string{{"join", "den"}, {"leave"}} {
-		r.Beam(append([]string{"-s", "kitchen", "speaker"}, words...)...).
-			Want(1, "", "beam: kitchen is part of another speaker's room, as half a stereo pair is: group that one instead\n")
+		r.Rimokon(append([]string{"-s", "kitchen", "speaker"}, words...)...).
+			Want(1, "", "rimokon: kitchen is part of another speaker's room, as half a stereo pair is: group that one instead\n")
 	}
-	r.Beam("-s", "den", "speaker", "join", "kitchen").
-		Want(1, "", "beam: kitchen is part of another speaker's room, as half a stereo pair is: group that one instead\n")
+	r.Rimokon("-s", "den", "speaker", "join", "kitchen").
+		Want(1, "", "rimokon: kitchen is part of another speaker's room, as half a stereo pair is: group that one instead\n")
 	want(t, "what den was told", r.changes("den"), []string{})
 	want(t, "what kitchen was told", r.changes("kitchen"), []string{})
 }
@@ -285,14 +285,14 @@ func TestGroups_HEOSAnswersByEitherName(t *testing.T) {
 func TestGroups_HEOSSaysNo(t *testing.T) {
 	h := newHEOSGroup(t)
 	set(t, h.heos, to{"group_stuck": true})
-	h.fails("beam: kitchen said yes, and it still isn't with den\n", "-s", "kitchen", "speaker", "join", "den")
+	h.fails("rimokon: kitchen said yes, and it still isn't with den\n", "-s", "kitchen", "speaker", "join", "den")
 	set(t, h.heos, to{"group_stuck": false, "refuse": to{"eid": 13, "text": "Processing Previous Command"}})
-	h.fails("beam: 127.0.0.1 refused group/get_groups: Processing Previous Command\n", "-s", "kitchen", "speaker", "join", "den")
+	h.fails("rimokon: kitchen: the HEOS speaker refused group/get_groups: Processing Previous Command\n", "-s", "kitchen", "speaker", "join", "den")
 }
 
 func TestGroups_WhatCantBe(t *testing.T) {
 	h := newHEOSGroup(t) // den and kitchen (HEOS), study (MusicCast), arc (Sonos)
-	usage := "usage: rimokon speaker group [--json] | join SPEAKER | leave\n"
+	usage := "rimokon: usage: rimokon speaker group [--json] | join SPEAKER | leave\n"
 	for _, c := range []struct {
 		code int
 		err  string
@@ -303,16 +303,16 @@ func TestGroups_WhatCantBe(t *testing.T) {
 		{2, usage, []string{"-s", "den", "speaker", "join", "--json"}},
 		{2, usage, []string{"-s", "den", "speaker", "leave", "kitchen"}},
 		{2, usage, []string{"-s", "den", "speaker", "group", "kitchen"}},
-		{2, "beam: pick the speaker with -s <name>\n", []string{"speaker", "group"}},
-		{2, "beam: no speaker called 'nosuch' (known: den, kitchen, study, arc)\n", []string{"-s", "den", "speaker", "join", "nosuch"}},
-		{2, "beam: den can't join itself\n", []string{"-s", "den", "speaker", "join", "den"}},
-		{2, "beam: study is another kind of speaker than den: only speakers of one kind play together\n", []string{"-s", "den", "speaker", "join", "study"}},
-		{2, "beam: study is another kind of speaker than arc: only speakers of one kind play together\n", []string{"-s", "arc", "speaker", "join", "study"}},
-		{2, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "group"}},
-		{2, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "join", "den"}},
-		{2, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "leave"}},
+		{2, "rimokon: pick the speaker with -s <name>\n", []string{"speaker", "group"}},
+		{2, "rimokon: no speaker called 'nosuch' (known: den, kitchen, study, arc)\n", []string{"-s", "den", "speaker", "join", "nosuch"}},
+		{2, "rimokon: den can't join itself\n", []string{"-s", "den", "speaker", "join", "den"}},
+		{2, "rimokon: study is another kind of speaker than den: only speakers of one kind play together\n", []string{"-s", "den", "speaker", "join", "study"}},
+		{2, "rimokon: study is another kind of speaker than arc: only speakers of one kind play together\n", []string{"-s", "arc", "speaker", "join", "study"}},
+		{2, "rimokon: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "group"}},
+		{2, "rimokon: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "join", "den"}},
+		{2, "rimokon: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "leave"}},
 	} {
-		h.Beam(c.args...).Want(c.code, "", c.err)
+		h.Rimokon(c.args...).Want(c.code, "", c.err)
 	}
 	want(t, "what HEOS was asked", calls(h.heos), []string{})
 	want(t, "what the Sonos was asked", actions(h.sonos), []string{})
@@ -327,7 +327,7 @@ func TestGroups_NoAddress(t *testing.T) {
 	for _, words := range [][]string{{"-s", "bare", "speaker", "group"}, {"-s", "bare", "speaker", "join", "den"},
 		{"-s", "bare", "speaker", "leave"}, {"-s", "den", "speaker", "join", "bare"}, {"-s", "bare", "sound-mode"},
 		{"-s", "bare", "speaker", "power", "on"}} {
-		h.Beam(words...).Want(1, "", "beam: speaker 'bare' has no address; set host in its [speaker.bare] table\n")
+		h.Rimokon(words...).Want(1, "", "rimokon: speaker 'bare' has no address; set host in its [speaker.bare] table\n")
 	}
 }
 
@@ -335,7 +335,7 @@ func TestGroups_NoAddress(t *testing.T) {
 func TestGroups_NobodyElse(t *testing.T) {
 	h := newHEOSGroup(t)
 	h.ok("", "-s", "arc", "speaker", "group")
-	want(t, "the JSON", asGroup(t, h.Beam("-s", "arc", "speaker", "group", "--json")),
+	want(t, "the JSON", asGroup(t, h.Rimokon("-s", "arc", "speaker", "group", "--json")),
 		groupJSON{Speaker: "arc", Kind: "sonos", Speakers: []groupRow{}, Others: []string{}})
 }
 
@@ -348,13 +348,13 @@ func TestGroups_StatusSaysWhereThereAreAny(t *testing.T) {
 				CanGroup *bool `json:"can_group"`
 			}
 		}
-		must(t, json.Unmarshal([]byte(h.Beam("-s", name, "status", "--json").Out), &got))
+		must(t, json.Unmarshal([]byte(h.Rimokon("-s", name, "status", "--json").Out), &got))
 		if got.Speaker.CanGroup == nil || *got.Speaker.CanGroup != can {
 			t.Errorf("%s: can_group is %v, want %t", name, got.Speaker.CanGroup, can)
 		}
 	}
 	set(t, h.heos, to{"clear": true})
-	h.Beam("-s", "den", "status", "--json")
+	h.Rimokon("-s", "den", "status", "--json")
 	for _, c := range calls(h.heos) {
 		if strings.Contains(c, "group") {
 			t.Errorf("status asked for the group: %s", c)
@@ -372,7 +372,7 @@ func TestGroups_Explained(t *testing.T) {
 		{"den", []string{"group"}, "supported"}, {"den", []string{"join", "kitchen"}, "supported"}, {"den", []string{"leave"}, "supported"},
 		{"den", []string{"join"}, "unsupported"}, {"study", []string{"group"}, "unsupported"}, {"study", []string{"join", "den"}, "unsupported"},
 	} {
-		r := h.Beam(append([]string{"explain", "--json", "-s", c.name, "speaker"}, c.args...)...)
+		r := h.Rimokon(append([]string{"explain", "--json", "-s", c.name, "speaker"}, c.args...)...)
 		var got struct {
 			Targets []struct{ Name, Capability string }
 		}

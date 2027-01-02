@@ -392,8 +392,7 @@ func askedFor(proto string, data []byte, hosts []string) string {
 	return headers["st"]
 }
 
-// serveHTTP serves the device's pages, one request a connection, as Python's http.server
-// does with HTTP/1.0: what's sent is the page's own, byte for byte.
+// serveHTTP sends the page unchanged and closes the connection after one request.
 func (d *labDevice) serveHTTP() {
 	defer d.done.Done()
 	for {
@@ -528,7 +527,7 @@ func (d *labDevice) endProgram() {
 func (d *labDevice) start() error {
 	cmd := exec.Command("/proc/self/exe", d.spec.Run[1:]...)
 	cmd.Args[0] = d.spec.Run[0]
-	cmd.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=/usr/bin:/bin", "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + os.Getenv("HOME"), "PATH=/usr/bin:/bin", "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Dir = "/"
 	cmd.Stderr = &d.said
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}

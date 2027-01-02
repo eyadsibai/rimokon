@@ -22,7 +22,7 @@ func TestAppParams(t *testing.T) {
 			t.Errorf("--params %s: %v %v", empty, params, ok)
 		}
 	}
-	// lgtv sent any JSON that wasn't empty; an app takes an object
+	// An app takes an object, so no other JSON will do
 	for _, bad := range [][]string{{"x", "--params"}, {"x", "--params", "{nope"}, {"x", "--params", "[1]"}, {"x", "--params", "5"}} {
 		if _, _, ok := appParams(bad); ok {
 			t.Errorf("%q is taken", bad)
@@ -45,7 +45,7 @@ func TestFindApp(t *testing.T) {
 	tv := fakeTV{apps: []device.App{{ID: "netflix", Name: "Netflix"}, {ID: "cdp-30", Name: "Plex"},
 		{ID: "amazon", Name: "Prime Video"}, {ID: "dup", Name: ""}}}
 	var stderr bytes.Buffer
-	c := &command{beam: &beam{stdout: &bytes.Buffer{}, stderr: &stderr}}
+	c := &command{rimokon: &rimokon{stdout: &bytes.Buffer{}, stderr: &stderr}}
 	for words, want := range map[string]device.App{
 		"NETFLIX":  {ID: "netflix", Name: "Netflix"},
 		"video":    {ID: "amazon", Name: "Prime Video"},

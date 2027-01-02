@@ -31,8 +31,7 @@ func tv(t *testing.T) *tvFixture {
 	f.env["PATH"] = f.bin
 	for _, tool := range []string{"bash", "dirname", "readlink", "id", "mkdir", "chmod", "flock", "cat", "tr", "sed",
 		"rm", "seq", "grep", "sleep", "mktemp", "mv", "touch", "tail", "pgrep", "uname"} {
-		// Missing optional Linux utilities had their own capability checks in
-		// the original suite. Never fall back to an unrestricted PATH.
+		// One that isn't installed here is left out. Never fall back to an unrestricted PATH.
 		if path, err := exec.LookPath(tool); err == nil {
 			if err := os.Symlink(path, pathIn(f.bin, tool)); err != nil {
 				t.Fatal(err)

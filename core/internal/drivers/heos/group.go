@@ -2,7 +2,6 @@ package heos
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -60,7 +59,7 @@ func (s *Speaker) system(ctx context.Context, do func(ctx context.Context, y sys
 	}
 	list, ok := payload.([]any)
 	if !ok && payload != nil { // (with no groups there may be no payload)
-		return speaker.Fail(device.ErrBadReply, s.host+" answered get_groups with no list of groups", nil)
+		return speaker.Fail(device.ErrBadReply, "the HEOS speaker answered get_groups with no list of groups", nil)
 	}
 	for _, v := range list {
 		if g := members(jsonv.AsObject(v)); len(g) > 1 {
@@ -207,7 +206,7 @@ func setGroup(c *conn, pids []string) (now []string, err error) {
 		return nil, err
 	}
 	if fields["pid"] == "" {
-		return nil, speaker.Fail(device.ErrBadReply, fmt.Sprintf("%s answered set_group without its players", c.host), nil)
+		return nil, speaker.Fail(device.ErrBadReply, "the HEOS speaker answered set_group without its players", nil)
 	}
 	for _, p := range strings.Split(fields["pid"], ",") {
 		now = append(now, textfmt.Strip(p))

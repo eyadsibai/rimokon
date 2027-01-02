@@ -25,7 +25,7 @@ func TestReviewReceiverClaimDoesNotFollowChangedTVAPIPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, tvs := config.TVs(settings)
-	cmd := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}}
+	cmd := &command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}}
 	tv := tvs["den"]
 	if code := cmd.linkedReceiverPower(context.Background(), tv, true); code != 0 || !sim.State().Power {
 		t.Fatal("initial receiver wake failed")
@@ -49,7 +49,7 @@ func TestReceiverLinkedOffIgnoresStaleOrMissingReceiverConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, tvs := config.TVs(settings)
-	cmd := &command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}}
+	cmd := &command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}}
 	if code := cmd.linkedReceiverPower(t.Context(), tvs["den"], false); code != 0 {
 		t.Fatalf("TV off depended on stale receiver config: %d", code)
 	}

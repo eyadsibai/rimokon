@@ -16,7 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // looks is what can be seen on a message's picture: its background, the colour of its text, and where that is.
@@ -74,12 +74,12 @@ func TestMessageOptionsSetThePicture(t *testing.T) {
 	out, err := exec.Command(ffmpeg, "-hide_banner", "-filters").CombinedOutput()
 	contract.Need(t, err == nil && strings.Contains(string(out), " Render ASS subtitles "), "message previews need FFmpeg with libass")
 	h := contract.New(t)
-	h.Stub("ffmpeg", "exec "+py.ShellQuote(ffmpeg)+` "$@"`)
+	h.Stub("ffmpeg", "exec "+textfmt.ShellQuote(ffmpeg)+` "$@"`)
 	save := func(options ...string) looks {
 		t.Helper()
 		name := h.Path("picture.png")
 		os.Remove(name)
-		h.Beam(append(append([]string{"message", "--save", name}, options...), "Dinner")...).Want(0, "Picture saved.\n", "")
+		h.Rimokon(append(append([]string{"message", "--save", name}, options...), "Dinner")...).Want(0, "Picture saved.\n", "")
 		return look(t, name)
 	}
 	plum, mint := color.RGBA{0x3a, 0x12, 0x38, 255}, color.RGBA{0xbc, 0xdc, 0xcb, 255}
@@ -137,7 +137,7 @@ func TestMessageOptionMistakes(t *testing.T) {
 	h.ForbidTools("ffmpeg")
 	refused := func(says string, args ...string) {
 		t.Helper()
-		if r := h.Beam(args...); r.Code != 2 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+says+"\n") {
+		if r := h.Rimokon(args...); r.Code != 2 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+says+"\n") {
 			t.Errorf("%q: %+v", args, r)
 		}
 	}

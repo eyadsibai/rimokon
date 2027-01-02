@@ -42,7 +42,7 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 			p := h.Start("message", "--for", "1m", "Dinner")
 			waitScreen(t, h, p, "Showing message")
 			must(t, tv.Close())
-			if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+			if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
 				t.Errorf("--clear: %+v", r)
 			}
 			if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, unsure) {
@@ -51,7 +51,7 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 			if files, _ := filepath.Glob(h.Path("run/cast/message-*")); len(files) != 0 {
 				t.Errorf("left behind: %v", files)
 			}
-			h.Beam("message", "--clear").Want(0, "", "")
+			h.Rimokon("message", "--clear").Want(0, "", "")
 		})
 	}
 }
@@ -67,7 +67,7 @@ func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
 	if state := tv.State().State; state != "PLAYING" {
 		t.Errorf("it isn't on: %s", state)
 	}
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
 		t.Errorf("%+v", r)
 	}
@@ -82,11 +82,30 @@ func TestMessageOnATVThatNamesNothing(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
 	messageRenderer(t, h)
 	tv.Names(func(string) string { return "" })
-	if r := h.Beam("message", "--for", "5s", "Dinner"); r.Code != 1 || !strings.HasPrefix(r.Out, "Showing message") || !strings.HasSuffix(r.Err, unsure) {
+	if r := h.Rimokon("message", "--for", "5s", "Dinner"); r.Code != 1 || !strings.HasPrefix(r.Out, "Showing message") || !strings.HasSuffix(r.Err, unsure) {
 		t.Errorf("%+v", r)
 	}
 	if st := tv.State(); st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
 		t.Errorf("%s, told %v", st.State, sincePlay(st.Actions))
+	}
+}
+
+// A TV that refuses to take the message off keeps it. The command says so, and what to do.
+func TestMessageThatATVDoesntEnd(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	messageRenderer(t, h)
+	p := h.Start("message", "--for", "10m", "Dinner")
+	waitScreen(t, h, p, "Showing message")
+	tv.IgnoreStop(true)
+	const says = ": couldn't stop the message on the TV. End it with the TV's remote\n"
+	if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("the message: %+v", r)
+	}
+	if state := tv.State().State; state != "PLAYING" {
+		t.Errorf("the message is %s", state)
 	}
 }
 
@@ -99,7 +118,7 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 	p := h.Start("message", "--for", "1m", "Dinner")
 	waitScreen(t, h, p, "Showing message")
 	for _, tv := range []string{"den", "kitchen"} {
-		r := h.Beam("-t", tv, "message", "Supper")
+		r := h.Rimokon("-t", tv, "message", "Supper")
 		if r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, "a message is already on the den TV. To end it: rimokon -t den message --clear\n") {
 			t.Errorf("%s: %+v", tv, r)
 		}
@@ -118,8 +137,8 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 func showsHere(t *testing.T, h *contract.Home, tv caster.MessageTarget) (end context.CancelFunc, ended chan error) {
 	t.Helper()
 	for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"),
-		"XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1",
-		"DLNA_PORT": "0", "NO_PROXY": tv.Host, "no_proxy": tv.Host} {
+		"XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "RIMOKON_NO_DISCOVERY": "1",
+		"RIMOKON_DLNA_PORT": "0", "NO_PROXY": tv.Host, "no_proxy": tv.Host} {
 		t.Setenv(key, value)
 	}
 	file := h.Path("dinner.mp4")
@@ -148,8 +167,38 @@ func TestMessageOnATVThatOnlySaysItsOff(t *testing.T) {
 	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
 	off.Store(true)
 	must(t, tv.Set(map[string]any{"power": "off"}))
-	must(t, caster.ClearMessage("den"))
+	must(t, caster.ClearMessage(t.Context(), "den"))
 	must(t, <-ended)
+}
+
+// A TV may go silent between two questions at the message's end: it still named the message as it was asked first, and no more
+// right before the Stop. Then it isn't told to stop, as the video may be somebody else's by now.
+func TestMessageOnATVThatGoesSilentAtItsEnd(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	var ending atomic.Bool
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Check: func(context.Context) error {
+		if ending.Load() { // the last thing that's asked before whose video it is
+			var asked atomic.Bool
+			tv.Names(func(uri string) string {
+				if asked.Swap(true) {
+					return ""
+				}
+				return uri
+			})
+		}
+		return nil
+	}})
+	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
+	ending.Store(true)
+	if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+unsure) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+		t.Errorf("the message ended with %v, not %q", err, unsure)
+	}
+	if st := tv.State(); st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
+		t.Errorf("%s, told %v", st.State, sincePlay(st.Actions))
+	}
 }
 
 // A Cast device that refuses the message has nothing of ours. One that takes it and never answers does, and nobody
@@ -159,7 +208,7 @@ func TestMessageThatACastDeviceDoesntTake(t *testing.T) {
 		h, tv := castMessageHome(t, "chromecast")
 		messageRenderer(t, h)
 		tv.Set(map[string]any{"refuse_load": true})
-		if r := h.Beam("message", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
+		if r := h.Rimokon("message", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
 			t.Errorf("%+v", r)
 		}
 	})
@@ -179,5 +228,66 @@ func TestMessageThatACastDeviceDoesntTake(t *testing.T) {
 				t.Errorf("it ended with %v, not %q", err, unsure)
 			}
 		})
+	}
+}
+
+// The device takes the message just as the command is ended, and then hangs up. It has it, so that's said too.
+func TestMessageTakenByACastDeviceThatHangsUp(t *testing.T) {
+	h, tv := castMessageHome(t, "chromecast")
+	tv.Set(map[string]any{"hold_load_reply": true})
+	end, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Cast: true})
+	h.Within(20*time.Second, "the message", func() bool { return seen(tv).Media.State == "PLAYING" })
+	end()
+	tv.Set(map[string]any{"hold_load_reply": false, "drop_after": 1}) // it answers, and hangs up at the next question
+	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+		t.Errorf("it ended with %v, not %q", err, unsure)
+	}
+	if on := seen(tv).Media.State; on != "PLAYING" {
+		t.Errorf("the message is %q", on)
+	}
+}
+
+// A device that says nothing any more keeps the message waiting at its end. Whoever clears it waits for as long, and is
+// told the same: asked again, there's no message to clear any more, and nobody would say that it may still be on.
+func TestMessageClearWaitsForASilentCastDevice(t *testing.T) {
+	wait := castv2.RequestTimeout
+	castv2.RequestTimeout = 6500 * time.Millisecond // it's asked two things
+	t.Cleanup(func() { castv2.RequestTimeout = wait })
+	h, tv := castMessageHome(t, "chromecast")
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Cast: true})
+	h.Within(20*time.Second, "the message", func() bool { return seen(tv).Media.State == "PLAYING" })
+	tv.Set(map[string]any{"silent": true})
+	if r := h.Rimokon("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+		t.Errorf("the message ended with %v, not %q", err, unsure)
+	}
+}
+
+// Ctrl-C ends that wait at once. The message goes all the same.
+func TestMessageClearIsInterrupted(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	var clears, asked atomic.Bool
+	answers := make(chan struct{})
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Check: func(context.Context) error {
+		if clears.Load() {
+			asked.Store(true)
+			<-answers
+		}
+		return nil
+	}})
+	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
+	clears.Store(true)
+	p := h.Start("message", "--clear")
+	h.Within(20*time.Second, "the message's end", asked.Load)
+	p.Signal(syscall.SIGINT)
+	if r := p.Wait(); r.Code != -int(syscall.SIGINT) || r.Out != "" || r.Err != "" {
+		t.Errorf("--clear: %+v", r)
+	}
+	close(answers)
+	must(t, <-ended)
+	if state := tv.State().State; state != "STOPPED" {
+		t.Errorf("the message is %s", state)
 	}
 }

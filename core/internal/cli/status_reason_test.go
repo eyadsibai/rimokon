@@ -25,7 +25,7 @@ func TestWhyNot(t *testing.T) {
 		{what: "the TV on the cable says nothing", kind: "cec", tv: "living", err: device.Errorf(device.ErrNoAnswer, "nothing"), want: whyUnreachable},
 		{what: "a TV that's on doesn't say its volume", kind: "samsung", tv: "living",
 			st:  device.Status{Power: "on", Answered: device.Answered{Power: true}},
-			err: fmt.Errorf("192.0.2.5 %w", dlna.ErrDiscoveryTimeout), want: whyOther},
+			err: fmt.Errorf("its volume: %w", dlna.ErrDiscoveryTimeout), want: whyOther},
 		{what: "a TV that's on stops answering in the middle", kind: "lg", tv: "living",
 			st:  device.Status{Power: "Active", Answered: device.Answered{Power: true}},
 			err: device.Errorf(device.ErrNoAnswer, "silent"), want: whyOther},
@@ -35,8 +35,8 @@ func TestWhyNot(t *testing.T) {
 		{what: "none is, and the one at the address given is silent", kind: "lg", given: "192.0.2.5",
 			err: device.Errorf(device.ErrUnreachable, "silent"), want: whyUnreachable},
 	} {
-		t.Setenv("LGTV_HOST", c.given)
-		if got := (&command{beam: &beam{}, kind: c.kind, tv: c.tv}).whyNot(c.st, c.err); got != c.want {
+		t.Setenv("RIMOKON_LG_HOST", c.given)
+		if got := (&command{rimokon: &rimokon{}, kind: c.kind, tv: c.tv}).whyNot(c.st, c.err); got != c.want {
 			t.Errorf("%s: %q, want %q", c.what, got, c.want)
 		}
 	}

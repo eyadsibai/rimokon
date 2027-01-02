@@ -45,7 +45,7 @@ func TestParseAdapters(t *testing.T) {
 			t.Errorf("%q: %d adapters", text, len(got))
 		}
 	}
-	// A key said twice keeps its place, with the last value, as a Python dict does
+	// A repeated key keeps its place and takes the last value.
 	if got := parseAdapters("device: 1\ntype: a\ncom port: /dev/cec0\ntype: b\n"); len(got) != 1 ||
 		strings.Join(got[0].Keys, ",") != "type,com_port" || got[0].Get("type") != "b" {
 		t.Errorf("%+v", got)
@@ -59,7 +59,7 @@ func TestFind(t *testing.T) {
 		err := driver("auto").OwnCommand(ctx, "find", args, &out)
 		return out.String(), err
 	}
-	t.Setenv("BEAM_TEST_CEC_WAIT", "10") // cec-client -l's one wait, for a fake that starts slowly under -race
+	t.Setenv("RIMOKON_TEST_CEC_WAIT", "10") // cec-client -l's one wait, for a fake that starts slowly under -race
 	log := newFakeLog(t, "FAKE_LIST="+listTwo)
 	if out, err := find(); err != nil || out != "/dev/cec0        Linux\n/dev/ttyACM0     Pulse-Eight USB-CEC Adapter\n" {
 		t.Errorf("find: %q %v", out, err)
@@ -97,7 +97,7 @@ func TestFind(t *testing.T) {
 	if n := len(log.entries(t)); n != 0 {
 		t.Errorf("a bad find ran cec-client %d times", n)
 	}
-	newFakeLog(t, "FAKE_HANG=list", "BEAM_TEST_CEC_WAIT=0.3")
+	newFakeLog(t, "FAKE_HANG=list", "RIMOKON_TEST_CEC_WAIT=0.3")
 	start := time.Now()
 	if _, err := find(); err == nil || err.Error() != "cec-client -l didn't finish within 0.3s" {
 		t.Errorf("hung: %v", err)
@@ -106,7 +106,7 @@ func TestFind(t *testing.T) {
 		t.Errorf("took %v", time.Since(start))
 	}
 	// Stopped (Ctrl-C): cec-client is stopped with it, long before its wait is over
-	log = newFakeLog(t, "FAKE_HANG=list", "BEAM_TEST_CEC_WAIT=20")
+	log = newFakeLog(t, "FAKE_HANG=list", "RIMOKON_TEST_CEC_WAIT=20")
 	stopped, stop := context.WithCancel(ctx)
 	go func() {
 		defer stop() // whatever happens here, or find waits out its 20 s
@@ -121,13 +121,13 @@ func TestFind(t *testing.T) {
 	if d := time.Since(start); d > 18*time.Second {
 		t.Errorf("stopped, took %v", d)
 	}
-	// Not UTF-8: said in a line (cectv died of it)
-	newFakeLog(t, "BEAM_TEST_CEC_WAIT=10", "FAKE_LIST=device: 1\ncom port: /dev/cec0\ntype: \xff\n")
+	// Invalid UTF-8 should give a short error and no partial result.
+	newFakeLog(t, "RIMOKON_TEST_CEC_WAIT=10", "FAKE_LIST=device: 1\ncom port: /dev/cec0\ntype: \xff\n")
 	if out, err := find(); err == nil || err.Error() != "cec-client -l said something that isn't UTF-8" || out != "" {
 		t.Errorf("not UTF-8: %q %v", out, err)
 	}
 	// Busy: the adapter held by another command
-	log = newFakeLog(t, "BEAM_TEST_CEC_WAIT=0.3")
+	log = newFakeLog(t, "RIMOKON_TEST_CEC_WAIT=0.3")
 	dir, err := runtime.Dir("cectv")
 	if err != nil {
 		t.Fatal(err)
@@ -167,16 +167,16 @@ func TestHost(t *testing.T) {
 		return out.String(), err
 	}
 	log := newFakeLog(t)
-	t.Setenv("CECTV_ADAPTER", "")
+	t.Setenv("RIMOKON_CEC_ADAPTER", "")
 	for _, c := range []struct{ host, env, want string }{
 		{"", "", "auto\n"}, {"auto", "", "auto\n"}, {"/dev/cec0", "", "/dev/cec0\n"}, {"/dev/cec0", "/dev/cec1", "/dev/cec1\n"},
 	} {
-		t.Setenv("CECTV_ADAPTER", c.env)
+		t.Setenv("RIMOKON_CEC_ADAPTER", c.env)
 		if out, err := host(driver(c.host)); err != nil || out != c.want {
 			t.Errorf("%+v: %q %v", c, out, err)
 		}
 	}
-	t.Setenv("CECTV_ADAPTER", "")
+	t.Setenv("RIMOKON_CEC_ADAPTER", "")
 	if _, err := host(driver("-x")); err == nil || err.Error() != "'-x' isn't an adapter cec-client knows; see: rimokon adapters" {
 		t.Errorf("bad: %v", err)
 	}
@@ -192,7 +192,7 @@ func TestHost(t *testing.T) {
 // the adapter go when idle; keys back to back.
 func TestPipeSide(t *testing.T) {
 	ctx := context.Background()
-	var _ device.KeyPacer = (*session)(nil) // cectv pressed keys back to back: beam key adds no wait
+	var _ device.KeyPacer = (*session)(nil) // Send each key as soon as the previous one finishes.
 	var _ device.PowerPoller = (*session)(nil)
 	var _ device.Idler = (*session)(nil)
 	var _ device.Remoter = (*session)(nil)
@@ -229,18 +229,18 @@ func TestPipeSide(t *testing.T) {
 	if on, err := openSession(t, driver("auto")).PowerOn(ctx); err != nil || on {
 		t.Errorf("no answer: %v %v", on, err)
 	}
-	newFakeLog(t, "FAKE_HANG=pow", "BEAM_TEST_CEC_WAIT=0.3")
+	newFakeLog(t, "FAKE_HANG=pow", "RIMOKON_TEST_CEC_WAIT=0.3")
 	if _, err := openSession(t, driver("auto")).PowerOn(ctx); !errors.Is(err, device.ErrNoAnswer) {
 		t.Errorf("hung: %v", err)
 	}
 	if _, err := openSession(t, driver("auto", "addr=20")).PowerOn(ctx); err == nil {
 		t.Error("addr=20")
 	}
-	t.Setenv("BEAM_TEST_CEC_WAIT", "")
+	t.Setenv("RIMOKON_TEST_CEC_WAIT", "")
 	if every := openSession(t, driver("auto")).PollEvery(); every != 15*time.Second {
 		t.Errorf("every %v", every)
 	}
-	t.Setenv("BEAM_TEST_CEC_WAIT", "2")
+	t.Setenv("RIMOKON_TEST_CEC_WAIT", "2")
 	if every := openSession(t, driver("auto")).PollEvery(); every != 2*time.Second {
 		t.Errorf("every %v, capped", every)
 	}
@@ -265,7 +265,7 @@ func TestRemoteNeedsATerminal(t *testing.T) {
 	}
 }
 
-// Off Linux, what would run cec-client says why it can't (cectv's refusal), and runs nothing.
+// Off Linux the driver must report why it cannot run cec-client before starting a process.
 func TestOffLinux(t *testing.T) {
 	log := newFakeLog(t, "FAKE_LIST="+listTwo)
 	ctx := context.Background()
@@ -282,7 +282,7 @@ func TestOffLinux(t *testing.T) {
 		"host":      func() error { return d.OwnCommand(ctx, "host", nil, &bytes.Buffer{}) },
 		"wake":      func() error { _, err := d.Wake(ctx); return err },
 		"key":       func() error { return s.Key(ctx, "up") },
-		"status":    func() error { _, err := s.Status(ctx); return err }, // beam status [--json]
+		"status":    func() error { _, err := s.Status(ctx); return err },
 		"supported": d.Supported,
 	} {
 		if err := run(); !errors.Is(err, device.ErrCantDo) ||

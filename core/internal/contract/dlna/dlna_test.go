@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package dlna is beam's contract on a TV set up for casting only (kind dlna): what each
-// command prints, its exit code, and what the TV was sent. This covers beam status, vol, mute,
+// Package dlna is rimokon's contract on a TV set up for casting only (kind dlna): what each
+// command prints, its exit code, and what the TV was sent. This covers rimokon status, vol, mute,
 // unmute, host, and what such a TV can't do.
 // The caster service is covered by core/internal/contract/caster.
 //
@@ -41,6 +41,7 @@ type renderer struct {
 	sent []string
 	// what it answers: its player's state and its volume ("" leaves CurrentVolume out)
 	state, volume string
+	muted         string // and whether it's muted ("" leaves CurrentMute out)
 	// the actions it refuses, with a 500 and a SOAP fault
 	refuse map[string]bool
 	// What came, byte by byte, and what it answers otherwise (client_test.go)
@@ -135,6 +136,7 @@ func newRenderer(t *testing.T) *renderer {
 }
 
 var tag = regexp.MustCompile(`<(\w+)>([^<]*)</(\w+)>`)
+var desiredMute = regexp.MustCompile(`<DesiredMute>([^<]*)</DesiredMute>`)
 
 func (r *renderer) serve(w http.ResponseWriter, req *http.Request) {
 	if req.Method == "GET" {
@@ -199,6 +201,14 @@ func (r *renderer) serve(w http.ResponseWriter, req *http.Request) {
 		if r.volume != "" {
 			out = "<CurrentVolume>" + r.volume + "</CurrentVolume>"
 		}
+	case "SetMute":
+		if m := desiredMute.FindSubmatch(body); m != nil && r.muted != "" {
+			r.muted = string(m[1])
+		}
+	case "GetMute":
+		if r.muted != "" {
+			out = "<CurrentMute>" + r.muted + "</CurrentMute>"
+		}
 	}
 	service := rc
 	if req.URL.Path == "/ctl/avt" {
@@ -254,7 +264,7 @@ func newHome(t *testing.T, host string) *contract.Home {
 // logLine fails the test unless the log has a line that matches pattern, after the time.
 func logLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
-	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
+	b, err := os.ReadFile(h.Path("state/rimokon/rimokon.log"))
 	must(t, err)
 	if !regexp.MustCompile(`(?m)^\S+ ` + pattern + `$`).Match(b) {
 		t.Errorf("no line like %q in the log:\n%s", pattern, b)

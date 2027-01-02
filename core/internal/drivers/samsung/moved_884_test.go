@@ -64,7 +64,7 @@ func TestMovedAfterARefusal(t *testing.T) {
 	}
 }
 
-// Paired through SAMSUNGTV_HOST at the old address, set up since, then moved.
+// Paired through RIMOKON_SAMSUNG_HOST at the old address, set up since, then moved.
 func TestMovedWithItsKeyUnderTheOldAddress(t *testing.T) {
 	tv := movedTV(t)
 	config.WritePrivate(overrideToken(emptied), []byte("12345678"))

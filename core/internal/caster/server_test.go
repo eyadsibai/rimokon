@@ -322,7 +322,7 @@ func TestAnAddressItCantListenOn(t *testing.T) {
 	}
 	// this test has it
 	want := fmt.Sprintf("can't listen on 127.0.0.1 port %d (Address already in use): %s (process %d) has the port. "+
-		"Stop it, or set DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall", s.Port, filepath.Base(os.Args[0]), os.Getpid())
+		"Stop it, or set RIMOKON_DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall", s.Port, filepath.Base(os.Args[0]), os.Getpid())
 	if runtime.GOOS == "linux" {
 		want = strings.Replace(want, "(Address", "([Errno 98] Address", 1)
 	} else {
@@ -332,7 +332,7 @@ func TestAnAddressItCantListenOn(t *testing.T) {
 		t.Errorf("%v\nnot %s", err, want)
 	}
 	cant.holder = holder{}
-	if err := cant.Error(); !strings.Contains(err, "in use); is something else casting? Stop it, or set DLNA_PORT") {
+	if err := cant.Error(); !strings.Contains(err, "in use); is something else casting? Stop it, or set RIMOKON_DLNA_PORT") {
 		t.Error(err)
 	}
 	if len(s.doors) != 0 || len(s.tvs) != 0 {
@@ -343,9 +343,8 @@ func TestAnAddressItCantListenOn(t *testing.T) {
 	}
 }
 
-// Another program that listens on every address with the port, as Python's servers do. macOS
-// lets Go's listener (SO_REUSEADDR) have one of them all the same, and the TV's connections there
-// with it: on a Mac, test_its_port_is_taken saw the video play.
+// Another process listens on every address at this port. On macOS, SO_REUSEADDR still lets the caster
+// bind a specific address and serve the TV there.
 func TestAPortHeldOnEveryAddress(t *testing.T) {
 	look(t, true)
 	for _, n := range []struct{ network, all, one string }{{"tcp4", "0.0.0.0", "127.0.0.1"}, {"tcp6", "::", "::1"}} {
@@ -931,7 +930,7 @@ func TestATVThatShutsItsSide(t *testing.T) {
 	}
 }
 
-// CAST_DEBUG=1: what the TVs ask for, without what would let a reader fetch it too.
+// RIMOKON_CAST_DEBUG=1: what the TVs ask for, without what would let a reader fetch it too.
 func TestWhatTheTVsAskForInTheLog(t *testing.T) {
 	tools(t, map[string]string{"ffmpeg": "echo hi"})
 	v := &Sent{Convert: conversion(false)}

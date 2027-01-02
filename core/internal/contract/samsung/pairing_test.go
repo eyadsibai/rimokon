@@ -2,7 +2,7 @@
 
 package samsung
 
-// Pairing, and the token the TV gives Beam, which nothing Beam prints or logs may
+// Pairing, and the token the TV gives Rimokon, which nothing Rimokon prints or logs may
 // have. The tokens here are invented.
 
 import (
@@ -27,46 +27,46 @@ func decode(t *testing.T, text string, v any) {
 
 // What pair and setup add to why the TV didn't let this computer in (#758).
 const (
-	deniedHelp     = "The TV refused this computer.\nTry: " + forgetBeam
-	unansweredHelp = "Nobody answered the prompt on the TV.\nTry: accept the prompt on the TV. If none appears, " + forgetBeam
-	noWordHelp     = "The TV didn't say whether it lets this computer in.\nTry: accept the prompt on the TV. If none appears, " + forgetBeam
+	deniedHelp     = "The TV refused this computer.\nTry: " + forgetRimokon
+	unansweredHelp = "Nobody answered the prompt on the TV.\nTry: accept the prompt on the TV. If none appears, " + forgetRimokon
+	noWordHelp     = "The TV didn't say whether it lets this computer in.\nTry: accept the prompt on the TV. If none appears, " + forgetRimokon
 )
 
 func TestPairing_PairSavesAPrivateToken(t *testing.T) {
 	h := newTV(t) // over the token it had
 	h.sim.Set(to{"forget": true, "next_token": "12345678"})
-	h.Beam("pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", "")
 	h.wantTokens(map[string]string{"living.samsung-token": "12345678"})
 	h.wantPrivate(token("living"))
-	h.wantPrivate("config/beam/keys")
+	h.wantPrivate("config/rimokon/keys")
 	h.wantPrompts(1)
 	if c := h.state().Clients; !slices.Equal(c, []string{"Beam"}) {
 		t.Errorf("the TV was asked by %q", c)
 	}
-	h.Beam("key", "up").Want(0, "", "") // and gets in with it, unasked
+	h.Rimokon("key", "up").Want(0, "", "") // and gets in with it, unasked
 	h.wantPrompts(1)
 }
 
 func TestPairing_TheFirstConnectPairsToo(t *testing.T) {
 	h := newUnpaired(t)
 	h.sim.Set(to{"next_token": "23456789"})
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantTokens(map[string]string{"living.samsung-token": "23456789"})
 	h.wantPrivate(token("living"))
-	h.Beam("key", "down").Want(0, "", "")
+	h.Rimokon("key", "down").Want(0, "", "")
 	h.wantPrompts(1)
 }
 
 func TestPairing_ASlowPromptThatClosesAfterTheToken(t *testing.T) {
 	h := newUnpaired(t)
 	h.sim.Set(to{"pairing_delay_ms": 11000, "single_pairing_prompt": true, "close_after_pair": true, "next_token": "39274615"})
-	h.Beam("pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", "")
 	h.wantTokens(map[string]string{"living.samsung-token": "39274615"})
 	h.wantPrompts(1)
 	if got := h.state().Clients; !slices.Equal(got, []string{"Beam"}) {
 		t.Errorf("pairing opened more than one connection: %v", got)
 	}
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantKeys("KEY_UP")
 	h.wantPrompts(1)
 }
@@ -83,7 +83,7 @@ func TestPairing_ASlowFirstConnection(t *testing.T) {
 		t.Run(name(tc.args), func(t *testing.T) {
 			h := newUnpaired(t)
 			h.sim.Set(to{"first_connect_ms": 11000, "pairing_delay_ms": 1000, "single_pairing_prompt": true, "next_token": "71830264"})
-			h.Beam(tc.args...).Want(0, tc.out, "")
+			h.Rimokon(tc.args...).Want(0, tc.out, "")
 			h.wantTokens(map[string]string{"living.samsung-token": "71830264"})
 			h.wantPrompts(1)
 			h.wantKeys(tc.keys...)
@@ -94,7 +94,7 @@ func TestPairing_ASlowFirstConnection(t *testing.T) {
 func TestPairing_TheFirstKeyUsesTheNewTokenAfterTheSocketCloses(t *testing.T) {
 	h := newUnpaired(t)
 	h.sim.Set(to{"single_pairing_prompt": true, "close_after_pair": true, "next_token": "60492183"})
-	h.Beam("key", "up", "down").Want(0, "", "")
+	h.Rimokon("key", "up", "down").Want(0, "", "")
 	h.wantTokens(map[string]string{"living.samsung-token": "60492183"})
 	h.wantPrompts(1)
 	h.wantKeys("KEY_UP", "KEY_DOWN")
@@ -106,7 +106,7 @@ func TestPairing_TheFirstKeyUsesTheNewTokenAfterTheSocketCloses(t *testing.T) {
 func TestPairing_AForgottenTokenAsksAgainAndIsSaved(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"forget": true, "next_token": "34567890"})
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantTokens(map[string]string{"living.samsung-token": "34567890"})
 	h.wantPrompts(1)
 	h.wantKeys("KEY_UP")
@@ -133,9 +133,9 @@ func TestSetupChecksSamsungPairing(t *testing.T) {
 			"", 1, 1, "10203040", "pairing failed"},
 		{"refused pairing with matching override", to{"forget": true, "reject_unknown_token": true, "pairing": "deny"},
 			"same TV", 1, 1, "10203040", "pairing failed"},
-		{"different override", to{}, nowhere, 1, 0, "10203040", "SAMSUNGTV_HOST points at a different TV"},
+		{"different override", to{}, nowhere, 1, 0, "10203040", "RIMOKON_SAMSUNG_HOST points at a different TV"},
 		{"unanswered prompt", to{"forget": true, "pairing": "timeout"},
-			"", 1, 1, "10203040", unansweredHelp + "beam: pairing prompt on "},
+			"", 1, 1, "10203040", unansweredHelp + "rimokon: pairing prompt on "},
 		{"closed remote", to{"power": "standby"}, "", 1, 0, "10203040", "couldn't check pairing"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -145,11 +145,11 @@ func TestSetupChecksSamsungPairing(t *testing.T) {
 			if override == "same TV" {
 				override = h.host
 			}
-			h.Home.With("SAMSUNGTV_HOST="+override).Beam("setup", h.host).WantMatch(tc.code, "(?s).*", "(?s).*"+regexp.QuoteMeta(tc.err)+".*")
+			h.Home.With("RIMOKON_SAMSUNG_HOST="+override).Rimokon("setup", h.host).WantMatch(tc.code, "(?s).*", "(?s).*"+regexp.QuoteMeta(tc.err)+".*")
 			h.wantPrompts(tc.prompts)
 			h.wantTokens(map[string]string{"living.samsung-token": tc.token})
 			if tc.code == 0 {
-				h.Beam("key", "up").Want(0, "", "")
+				h.Rimokon("key", "up").Want(0, "", "")
 				h.wantPrompts(tc.prompts)
 			} else {
 				h.wantFile(config, "default = 'living'\n[tv.living]\nmac = '"+mac+"'\nkind = 'samsung'\nhost = '"+h.host+"'\n")
@@ -163,8 +163,8 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+deniedHelp)
-	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+refuses)
+	h.Rimokon("pair").Want(1, prompt, "rimokon: pairing failed: "+why+"\n"+deniedHelp)
+	h.Rimokon("key", "up").Want(1, "", "rimokon: the TV didn't take the key press"+refuses)
 	h.wantTokens(before)
 }
 
@@ -172,17 +172,17 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 func TestPairing_ARefusalSaysWhereToUndoIt(t *testing.T) {
 	t.Parallel()
 	for what, commands := range map[string][][]string{
-		"didn't take the key press":     {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
-		"can't open the remote control": {{"pipe"}},
-		"TV didn't accept it":           {{"youtube", video}, {"open", "https://example.com/"}},
+		"didn't take the key press":          {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
+		"can't open the TV's remote control": {{"pipe"}},
+		"TV didn't accept it":                {{"youtube", video}, {"open", "https://example.com/"}},
 	} {
 		for _, args := range commands {
 			t.Run(name(args), func(t *testing.T) {
 				h := newTV(t)
 				h.sim.Set(to{"forget": true, "pairing": "deny"})
-				h.Beam(args...).WantMatch(1, "", "beam: .*"+what+".*"+regexp.QuoteMeta(refuses))
+				h.Rimokon(args...).WantMatch(1, "", "rimokon: .*"+what+".*"+regexp.QuoteMeta(refuses))
 				h.sim.Set(to{"pairing": "timeout"})
-				h.Beam(args...).WantMatch(1, "", "beam: .*"+what+".*"+regexp.QuoteMeta(unasked))
+				h.Rimokon(args...).WantMatch(1, "", "rimokon: .*"+what+".*"+regexp.QuoteMeta(unasked))
 			})
 		}
 	}
@@ -193,8 +193,8 @@ func TestPairing_APromptNobodyAnswers(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "timeout"})
-	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+unansweredHelp)
-	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+unasked)
+	h.Rimokon("pair").Want(1, prompt, "rimokon: pairing failed: "+why+"\n"+unansweredHelp)
+	h.Rimokon("key", "up").Want(1, "", "rimokon: the TV didn't take the key press"+unasked)
 	h.wantTokens(before)
 }
 
@@ -202,17 +202,17 @@ func TestPairing_ATVThatNeverAnswers(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"silent": []string{"ws"}})
-	h.Beam("pair").Want(1, prompt, "beam: pairing failed: Connection timed out\n"+noWordHelp)
+	h.Rimokon("pair").Want(1, prompt, "rimokon: pairing failed: Connection timed out\n"+noWordHelp)
 	h.wantTokens(before)
 }
 
 func TestPairing_CtrlCStopsAScriptToo(t *testing.T) {
-	// A Ctrl-C typed in the terminal where a script runs beam pair in a loop: beam pair ends by
+	// A Ctrl-C typed in the terminal where a script runs rimokon pair in a loop: rimokon pair ends by
 	// the signal, not only with exit 130, so the script ends as well
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"silent": []string{"ws"}})
-	tm := h.ScriptInTerminal(`for i in 1 2 3; do beam pair; echo "went on: $?"; done`)
+	tm := h.ScriptInTerminal(`for i in 1 2 3; do rimokon pair; echo "went on: $?"; done`)
 	tm.WaitFor(strings.TrimSpace(prompt))
 	tm.Type("\x03")
 	if r := tm.End(); r.Code != 0 {
@@ -225,7 +225,7 @@ func TestPairing_CtrlCStopsAScriptToo(t *testing.T) {
 }
 
 // Ctrl-C while the TV shows its prompt, which pairing waits on for up to 45 seconds:
-// beam ends at once, by the signal, and keeps no token (#391).
+// rimokon ends at once, by the signal, and keeps no token (#391).
 func TestPairing_CtrlCWhileThePromptIsUp(t *testing.T) {
 	h := newTV(t) // over the token it had, which it keeps
 	before := h.tokens()
@@ -265,10 +265,10 @@ func TestPairing_SigtermAndSighupLeaveNoFile(t *testing.T) {
 
 func TestPairing_AnIgnoredCtrlC(t *testing.T) {
 	// Ignored since its start, as a script ignores SIGINT for what it runs in the background:
-	// beam pair goes on, and gives up when it would have
+	// rimokon pair goes on, and gives up when it would have
 	h := newTV(t)
 	h.sim.Set(to{"pairing": "timeout", "pairing_delay_ms": 1500})
-	p := h.Script(`trap '' INT; exec beam pair`)
+	p := h.Script(`trap '' INT; exec rimokon pair`)
 	p.CloseInput()
 	h.Until("the prompt", func() bool { return p.Out() == prompt })
 	p.CtrlC()
@@ -276,39 +276,37 @@ func TestPairing_AnIgnoredCtrlC(t *testing.T) {
 	if p.Ended() {
 		t.Error("it ended by a signal ignored since its start")
 	}
-	p.Wait().Want(1, prompt, "beam: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n"+unansweredHelp)
+	p.Wait().Want(1, prompt, "rimokon: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n"+unansweredHelp)
 }
 
 func TestPairing_ATVThatIssuesNoToken(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"forget": true, "issue_token": false})
-	h.Beam("pair").Want(0, prompt+"connected (this TV didn't issue a token).\n", "")
+	h.Rimokon("pair").Want(0, prompt+"connected (this TV didn't issue a token).\n", "")
 	h.wantTokens(map[string]string{}) // the old token is gone too
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantPrompts(1)
 	h.wantKeys("KEY_UP")
 }
 
-func doesntLookOn(host string) string {
-	return "beam: " + host + " doesn't look like a Samsung TV that's on\n"
-}
+const notOn = "rimokon: no Samsung TV that's on answers at the address\n"
 
 func TestPairing_NotATV(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("pair").Want(1, "", doesntLookOn(nowhere))
+	h.Rimokon("pair").Want(1, "", notOn)
 }
 
 func TestPairing_PairSavesTheMAC(t *testing.T) {
 	h := newTV(t)
 	h.noMAC()
-	h.Beam("pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", "")
 	h.wantFile(config, "default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '"+h.host+"'\nmac = '"+mac+"'\n")
 }
 
 func TestPairing_PairWithAnAddressPairsThatTV(t *testing.T) {
 	t.Parallel()
-	// The TV at the address, not the one beam picked: added as a new TV called samsung, made
+	// The TV at the address, not the one rimokon picked: added as a new TV called samsung, made
 	// the current one, and paired with a token of its own
 	for _, args := range [][]string{{"tv", "pair"}, {"pair"}} {
 		t.Run(name(args), func(t *testing.T) {
@@ -316,7 +314,7 @@ func TestPairing_PairWithAnAddressPairsThatTV(t *testing.T) {
 			h.tv(nowhere)
 			tokens := h.tokens()
 			h.sim.Set(to{"next_token": "56789012"})
-			h.Beam(append(args, h.host)...).Want(0, prompt+"paired.\n", "")
+			h.Rimokon(append(args, h.host)...).Want(0, prompt+"paired.\n", "")
 			h.wantFile(config, "default = 'samsung'\n[tv.living]\nmac = '"+mac+"'\nkind = 'samsung'\nhost = '"+nowhere+"'\n[tv.samsung]\nkind = 'samsung'\nhost = '"+h.host+"'\nmac = '"+mac+"'\n")
 			tokens["samsung.samsung-token"] = "56789012"
 			h.wantTokens(tokens)
@@ -335,9 +333,9 @@ func (h *home) wantUnchanged(fails func()) {
 }
 
 func TestPairing_PairWithAnAddressWhereNoTVAnswers(t *testing.T) {
-	// Nothing is added, and the TV beam picked isn't paired instead
+	// Nothing is added, and the TV rimokon picked isn't paired instead
 	h := newTV(t)
-	h.wantUnchanged(func() { h.Beam("tv", "pair", nowhere).Want(1, "", doesntLookOn(nowhere)) })
+	h.wantUnchanged(func() { h.Rimokon("tv", "pair", nowhere).Want(1, "", notOn) })
 	h.wantPrompts(0)
 }
 
@@ -350,7 +348,7 @@ func TestPairing_PairWithAnAddressChangesNothingWhenItFails(t *testing.T) {
 	}{
 		"in standby":   {to{"power": "standby"}, "", "standby"},
 		"not a device": {to{"garbled": "no_device"}, "", ""},
-		"refused":      {to{"pairing": "deny"}, prompt, "beam: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" + deniedHelp},
+		"refused":      {to{"pairing": "deny"}, prompt, "rimokon: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" + deniedHelp},
 	} {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
@@ -359,11 +357,11 @@ func TestPairing_PairWithAnAddressChangesNothingWhenItFails(t *testing.T) {
 			h.sim.Set(c.changes)
 			switch c.err {
 			case "":
-				c.err = doesntLookOn(h.host)
+				c.err = notOn
 			case "standby":
-				c.err = doesntLookOn(h.host) + "The TV is in standby.\nTry: turn it on and run it again.\n"
+				c.err = notOn + "The TV is in standby.\nTry: turn it on and run it again.\n"
 			}
-			h.wantUnchanged(func() { h.Beam("tv", "pair", h.host).Want(1, c.out, c.err) })
+			h.wantUnchanged(func() { h.Rimokon("tv", "pair", h.host).Want(1, c.out, c.err) })
 		})
 	}
 }
@@ -378,7 +376,7 @@ func notRoot(t *testing.T) {
 func TestPairing_PairWithAnAddressThatCantBeSaved(t *testing.T) {
 	notRoot(t)
 	t.Parallel()
-	// Neither the config nor what Beam learned can be written: no token is left behind, and
+	// Neither the config nor what Rimokon learned can be written: no token is left behind, and
 	// one that was there stays
 	for what, old := range map[string]string{"no token": "", "an old one": "87654321"} {
 		t.Run(what, func(t *testing.T) {
@@ -387,8 +385,8 @@ func TestPairing_PairWithAnAddressThatCantBeSaved(t *testing.T) {
 			if old != "" {
 				h.File(token("samsung"), old, 0o600)
 			}
-			must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-			modes := map[string]os.FileMode{config: 0o600, "config/beam": 0o700, "state/beam": 0o700}
+			must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+			modes := map[string]os.FileMode{config: 0o600, "config/rimokon": 0o700, "state/rimokon": 0o700}
 			h.wantUnchanged(func() {
 				for path := range modes {
 					must(t, os.Chmod(h.Path(path), 0o500))
@@ -398,7 +396,7 @@ func TestPairing_PairWithAnAddressThatCantBeSaved(t *testing.T) {
 						must(t, os.Chmod(h.Path(path), mode))
 					}
 				}()
-				h.Beam("pair", h.host).WantMatch(1, regexp.QuoteMeta(prompt), "beam: can't save the TV in Rimokon's settings: .+\n")
+				h.Rimokon("pair", h.host).WantMatch(1, regexp.QuoteMeta(prompt), "rimokon: can't save the TV in Rimokon's settings: .+\n")
 			})
 		})
 	}
@@ -406,20 +404,20 @@ func TestPairing_PairWithAnAddressThatCantBeSaved(t *testing.T) {
 
 func TestPairing_PairWithAnAddressWhenTheConfigIsReadOnly(t *testing.T) {
 	notRoot(t)
-	// What Beam learned says the new TV, but the config's own BEAM_TV wins: it says so
+	// What Rimokon learned says the new TV, but the config's own RIMOKON_TV wins: it says so
 	h := newTV(t)
 	h.tv(nowhere)
 	must(t, os.Chmod(h.Path(config), 0o400))
-	h.Beam("pair", h.host).Want(0, prompt+"paired.\nyour config ("+h.Path(config)+
+	h.Rimokon("pair", h.host).Want(0, prompt+"paired.\nyour config ("+h.Path(config)+
 		") is read-only and still picks living: set default = \"samsung\" in that file, or name the TV (rimokon -t samsung ...)\n", "")
-	h.Beam("-t", "samsung", "vol").Want(0, "15\n", "")
+	h.Rimokon("-t", "samsung", "vol").Want(0, "15\n", "")
 }
 
 func TestPairing_PairWithAnAddressAndSamsungtvHostIsRefused(t *testing.T) {
 	h := newTV(t)
 	h.wantUnchanged(func() {
-		h.with("SAMSUNGTV_HOST="+h.host).Beam("tv", "pair", h.host).Want(1, "", "beam: SAMSUNGTV_HOST and an address to pair both "+
-			"name a TV; unset SAMSUNGTV_HOST, or run rimokon pair without an address\n")
+		h.with("RIMOKON_SAMSUNG_HOST="+h.host).Rimokon("tv", "pair", h.host).Want(1, "", "rimokon: RIMOKON_SAMSUNG_HOST and an address to pair both "+
+			"name a TV; unset RIMOKON_SAMSUNG_HOST, or run rimokon pair without an address\n")
 	})
 	h.wantPrompts(0)
 }
@@ -429,19 +427,19 @@ func TestPairing_SamsungtvHostHasItsOwnToken(t *testing.T) {
 	h.tv(nowhere)
 	before, tokens := h.read(config), h.tokens()
 	h.sim.Set(to{"next_token": "45678901"})
-	there := h.with("SAMSUNGTV_HOST=" + h.host)
-	there.Beam("pair").Want(0, prompt+"paired.\n", "")
+	there := h.with("RIMOKON_SAMSUNG_HOST=" + h.host)
+	there.Rimokon("pair").Want(0, prompt+"paired.\n", "")
 	own := "override-" + h.host + ".token"
 	tokens[own] = "45678901"
 	h.wantTokens(tokens)
-	h.wantPrivate("config/beam/keys/" + own)
+	h.wantPrivate("config/rimokon/keys/" + own)
 	h.wantFile(config, before)
-	there.Beam("key", "up").Want(0, "", "")
+	there.Rimokon("key", "up").Want(0, "", "")
 	h.wantPrompts(1)
 	// Once the address is set up, its token moves to the TV's own file
 	must(t, os.Remove(h.Path(token("living"))))
 	h.tv(h.host)
-	h.Beam("key", "down").Want(0, "", "")
+	h.Rimokon("key", "down").Want(0, "", "")
 	h.wantTokens(map[string]string{"living.samsung-token": "45678901"})
 	h.wantPrompts(1)
 }
@@ -449,39 +447,39 @@ func TestPairing_SamsungtvHostHasItsOwnToken(t *testing.T) {
 func TestPairing_LooseModesAreTightened(t *testing.T) {
 	h := newTV(t)
 	must(t, os.Chmod(h.Path(token("living")), 0o644))
-	must(t, os.Chmod(h.Path("config/beam/keys"), 0o755))
-	h.Beam("vol").Want(0, "15\n", "")
+	must(t, os.Chmod(h.Path("config/rimokon/keys"), 0o755))
+	h.Rimokon("vol").Want(0, "15\n", "")
 	h.wantPrivate(token("living"))
-	h.wantPrivate("config/beam/keys")
+	h.wantPrivate("config/rimokon/keys")
 }
 
-const log = "state/beam/beam.log"
+const log = "state/rimokon/rimokon.log"
 
 func TestLog_NothingSecretIsLogged(t *testing.T) {
 	// Neither the log nor stderr has the token, the MAC, a link or a video id, even with
-	// BEAM_LOG_DEBUG=1: the redactor wouldn't catch an 8-digit token
+	// RIMOKON_LOG_DEBUG=1: the redactor wouldn't catch an 8-digit token
 	const secret = "31415926"
 	h := newTV(t)
 	var stderr strings.Builder
-	h = h.with("BEAM_LOG_DEBUG=1")
+	h = h.with("RIMOKON_LOG_DEBUG=1")
 	h.sim.Set(to{"power": "on", "forget": true, "next_token": secret})
 	for _, args := range [][]string{{"pair"}, {"status"}, {"status", "--json"}, {"key", "up"}, {"app", "netflix"},
 		{"youtube", "https://youtu.be/" + video}, {"open", "https://example.com/private-page"}, {"play"}, {"vol", "20"}, {"on"},
 		{"tv", "pair", h.host}, {"off"}} {
 		h.sim.Set(to{"next_token": secret}) // for whichever pairs
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 0 {
-			t.Errorf("beam %s: exit %d, %q", name(args), r.Code, r.Err)
+			t.Errorf("rimokon %s: exit %d, %q", name(args), r.Code, r.Err)
 		}
 		stderr.WriteString(r.Err)
 	}
 	h.wantFile(token("living"), secret)
 	h.sim.Set(to{"power": "standby"}) // a refused connection, whose link has the token in it
-	r := h.Home.Beam("tv", "key", "up")
+	r := h.Home.Rimokon("tv", "key", "up")
 	r.WantMatch(1, "", contains("didn't take the key press"))
 	stderr.WriteString(r.Err)
 	h.sim.Set(to{"power": "on", "forget": true, "pairing": "deny"})
-	stderr.WriteString(h.Beam("key", "up").Err)
+	stderr.WriteString(h.Rimokon("key", "up").Err)
 	text := h.read(log)
 	if !strings.Contains(text, "samsung: connecting") { // it did log
 		t.Errorf("the log is %q", text)
@@ -504,10 +502,10 @@ func TestTheTokenIsOnNoCommandLine(t *testing.T) {
 	h.Stub("sdb", "echo 'apps count: 0'")
 	h.Home = h.NotingStarts()
 	h.sim.Set(to{"forget": true, "next_token": secret})
-	h.Beam("pair").Want(0, prompt+"paired.\n", "")
+	h.Rimokon("pair").Want(0, prompt+"paired.\n", "")
 	h.wantFile(token("living"), secret)
 	for _, args := range [][]string{{"status"}, {"vol", "20"}, {"key", "up"}, {"app", "netflix"}, {"apps", "--all"}, {"doctor"}, {"off"}} {
-		h.Beam(args...)
+		h.Rimokon(args...)
 	}
 	starts := h.Starts()
 	if !slices.ContainsFunc(starts, func(l string) bool { return strings.HasPrefix(l, "sdb ") }) {
@@ -521,7 +519,7 @@ func TestTheTokenIsOnNoCommandLine(t *testing.T) {
 }
 
 // A TV that repeats the token it was sent, anywhere it can: neither stdout, stderr nor the log
-// has it, saved or not, from any command, whichever beam does it.
+// has it, saved or not, from any command, whichever rimokon does it.
 
 const echoed = "27182818"
 
@@ -535,21 +533,21 @@ func (h *home) wantNoEcho(saved bool, says string, args ...string) {
 		must(h.t, os.RemoveAll(h.Path(token("living"))))
 	}
 	must(h.t, os.RemoveAll(h.Path(log)))
-	r := h.with("BEAM_LOG_DEBUG=1").Beam(args...)
+	r := h.with("RIMOKON_LOG_DEBUG=1").Rimokon(args...)
 	logged := h.read(log)
 	if r.Code != 1 || !strings.Contains(r.Err, says) || !strings.Contains(logged, "exit 1 in") {
-		h.t.Errorf("beam %s: exit %d, %q, want it to say %q; the log has %q", name(args), r.Code, r.Err, says, logged)
+		h.t.Errorf("rimokon %s: exit %d, %q, want it to say %q; the log has %q", name(args), r.Code, r.Err, says, logged)
 	}
 	for what, text := range map[string]string{"stdout": r.Out, "stderr": r.Err, "the log": logged} {
 		if strings.Contains(text, echoed) {
-			h.t.Errorf("beam %s: the token is in %s: %q", name(args), what, text)
+			h.t.Errorf("rimokon %s: the token is in %s: %q", name(args), what, text)
 		}
 	}
 }
 
 func TestTokenEchoed_TheRemoteChannel(t *testing.T) {
 	t.Parallel()
-	// what the TV does, and the part of it Beam says
+	// what the TV does, and the part of it Rimokon says
 	places := map[string]struct {
 		changes to
 		says    string

@@ -4,7 +4,6 @@ package mpris
 
 import (
 	"context"
-	"regexp"
 	"strings"
 	"syscall"
 	"testing"
@@ -17,7 +16,7 @@ import (
 func TestLife_Help(t *testing.T) {
 	d := newDesk(t)
 	for _, arg := range []string{"--help", "-h", "help"} {
-		d.Beam("mpris", arg).Want(0, contract.Golden(t, "help.txt"), "")
+		d.Rimokon("mpris", arg).Want(0, contract.Golden(t, "help.txt"), "")
 	}
 }
 
@@ -25,12 +24,10 @@ func TestLife_Help(t *testing.T) {
 func TestLife_NoBus(t *testing.T) {
 	d := newDesk(t)
 	d.bus.Stop()
-	for _, name := range []string{"beam", "rimokon"} { // the one that was run
-		d.Run(name, "mpris").WantMatch(1, "", name+` mpris: .+\n`)
-	}
+	d.Rimokon("mpris").WantMatch(1, "", `rimokon: mpris: .+\n`)
 }
 
-// The TV named before the command, either way beam takes one, is the one shown.
+// The TV named before the command, either way rimokon takes one, is the one shown.
 func TestLife_ATVByName(t *testing.T) {
 	for name, words := range map[string][]string{"rimokon living mpris": {tvName, "mpris"}, "rimokon -t living mpris": {"-t", tvName, "mpris"}} {
 		t.Run(name, func(t *testing.T) {
@@ -51,9 +48,7 @@ func TestLife_SettingsThatArentPlain(t *testing.T) {
 			p := d.Start(words...)
 			p.CloseInput()
 			d.Within(20*time.Second, "rimokon mpris to end", p.Ended)
-			// (beam living mpris reads the settings before it's beam mpris)
-			p.Wait().WantMatch(2, "", `beam(?: mpris)?: `+regexp.QuoteMeta(d.Path("config/beam/config.toml"))+
-				`:1: invalid TOML settings\n`)
+			p.Wait().Want(2, "", "rimokon: "+d.Path("config/rimokon/config.toml")+":1: invalid TOML settings\n")
 			if d.shown() {
 				t.Error("the player is on the bus")
 			}
@@ -63,9 +58,7 @@ func TestLife_SettingsThatArentPlain(t *testing.T) {
 
 func TestLife_SettingsThatArentPlainSaysWhichProgram(t *testing.T) {
 	d := newDesk(t, showing(netflix), expanding)
-	for _, name := range []string{"beam", "rimokon"} {
-		d.Run(name, "mpris").Want(2, "", name+" mpris: "+d.Path("config/beam/config.toml")+":1: invalid TOML settings\n")
-	}
+	d.Rimokon("mpris").Want(2, "", "rimokon: "+d.Path("config/rimokon/config.toml")+":1: invalid TOML settings\n")
 }
 
 // A second copy, in the same session, ends at once and says nothing: the first has the keys.
@@ -99,7 +92,7 @@ func TestLife_Signals(t *testing.T) {
 	}
 }
 
-// A look at the TV that's still going when a test ends is ended with beam mpris, as when the
+// A look at the TV that's still going when a test ends is ended with rimokon mpris, as when the
 // session stops it: nothing it ran is left running (the harness checks).
 func TestLife_ALookAtTheTVAsItEnds(t *testing.T) {
 	d := newDesk(t, showing(netflix))
@@ -144,7 +137,7 @@ func TestLife_TheBusGoes(t *testing.T) {
 	p.Wait().Want(0, "", "")
 }
 
-// Another program with the player's name: it says so once, in its output and in beam's log,
+// Another program with the player's name: it says so once, in its output and in rimokon's log,
 // and runs on (asking again now and then).
 func TestLife_TheNameIsTaken(t *testing.T) {
 	d := newDesk(t, showing(netflix))
@@ -154,7 +147,7 @@ func TestLife_TheNameIsTaken(t *testing.T) {
 		t.Fatalf("RequestName: %d, %v", n, err)
 	}
 	p := d.start()
-	const taken = "beam mpris: " + playerName + " is taken by something else; trying again now and then\n"
+	const taken = "rimokon: mpris: " + playerName + " is taken by something else; trying again now and then\n"
 	d.Until("it to say the name is taken", func() bool { return p.Err() != "" })
 	quiet(12 * time.Second) // past the next look at the TV
 	if p.Err() != taken {

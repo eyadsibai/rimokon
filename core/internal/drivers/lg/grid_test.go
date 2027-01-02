@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
 )
@@ -386,8 +386,8 @@ func TestGridTypeWalksPlexsGrid(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sock.Abort()
-	call := func(uri string) (*py.Object, error) {
-		return py.NewObject().Set("imageUri", shots.URL+"/capture.png"), nil
+	call := func(uri string) (*jsonv.Object, error) {
+		return jsonv.NewObject().Set("imageUri", shots.URL+"/capture.png"), nil
 	}
 	units := gridUnits([]op{{kind: "clear"}, {kind: "text", text: "Hi z"}})
 	var left []int
@@ -410,8 +410,8 @@ func TestGridTypeSaysWhenNoGridIsShowing(t *testing.T) {
 	data, _ := dark.Encode("png")
 	shots := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(data) }))
 	defer shots.Close()
-	call := func(uri string) (*py.Object, error) {
-		return py.NewObject().Set("imageUri", shots.URL+"/x.png"), nil
+	call := func(uri string) (*jsonv.Object, error) {
+		return jsonv.NewObject().Set("imageUri", shots.URL+"/x.png"), nil
 	}
 	units := gridUnits([]op{{kind: "text", text: "abc"}})
 	msg, err := gridType(context.Background(), call, nil, "amazon", &units, nil)
@@ -420,7 +420,7 @@ func TestGridTypeSaysWhenNoGridIsShowing(t *testing.T) {
 	}
 }
 
-// An app that left the screen before typing began: Python's KeyError, not a panic.
+// Switching apps before typing starts must report the missing layout without a panic.
 func TestGridTypeForAnAppWithoutAGrid(t *testing.T) {
 	var units []unit
 	if _, err := gridType(context.Background(), nil, nil, "com.example.nogrid", &units, nil); err != (keyError{"com.example.nogrid"}) {
@@ -454,13 +454,13 @@ func onTV(t *testing.T, tv *fakePlex, fail func(n int) bool) (caller, *ws.Conn) 
 	t.Cleanup(sock.Abort)
 	var mu sync.Mutex
 	n := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		mu.Lock()
 		n++
 		bad := fail != nil && fail(n)
 		mu.Unlock()
 		if bad {
-			return py.NewObject(), nil // no imageUri
+			return jsonv.NewObject(), nil // no imageUri
 		}
 		if strings.HasSuffix(uri, "/getPowerState") {
 			state := "Active"
@@ -468,9 +468,9 @@ func onTV(t *testing.T, tv *fakePlex, fail func(n int) bool) (caller, *ws.Conn) 
 				state = "Screen Saver"
 			}
 			tv.mu.Unlock()
-			return py.NewObject().Set("state", state), nil
+			return jsonv.NewObject().Set("state", state), nil
 		}
-		return py.NewObject().Set("imageUri", shots.URL+"/capture.png"), nil
+		return jsonv.NewObject().Set("imageUri", shots.URL+"/capture.png"), nil
 	}
 	return call, sock
 }
@@ -585,7 +585,7 @@ func TestGridRetryLeavesOnlyUnsentEdits(t *testing.T) {
 			// The highlight starts on the first edit's key. Every capture after
 			// the initial one follows one ENTER, irrespective of scheduling.
 			captures := 0
-			call := func(uri string) (*py.Object, error) {
+			call := func(uri string) (*jsonv.Object, error) {
 				captures++
 				if captures > 1 {
 					want := captures - 1
@@ -630,12 +630,12 @@ func TestGridRetryKeepsEditWhenPrePressCaptureFails(t *testing.T) {
 	base, sock := onTV(t, tv, nil)
 	refusal := tvError{text: "capture refused"}
 	captures := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		captures++
 		switch captures {
 		case 2:
 			waitUntil(t, "the first letter", func() bool { return tv.enters() == 1 })
-			return py.NewObject(), nil // after first press, temporary capture failure
+			return jsonv.NewObject(), nil // after first press, temporary capture failure
 		case 3:
 			return nil, refusal // pre-press capture of the second letter
 		default:
@@ -662,7 +662,7 @@ func TestGridCanceledBeforeAnyEdit(t *testing.T) {
 	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, memo: -1}
 	base, sock := onTV(t, tv, nil)
 	captures := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		captures++
 		return base(uri)
 	}
@@ -681,7 +681,7 @@ func TestGridCancellationPreservesRemainingBackspaces(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	captures := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		captures++
 		if captures == 2 {
 			waitUntil(t, "the first deletion", func() bool { return tv.enters() == 1 })
@@ -705,7 +705,7 @@ func TestGridRetryAfterPrimeClear(t *testing.T) {
 	base, sock := onTV(t, tv, nil)
 	refusal := tvError{text: "capture refused after Clear"}
 	captures := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		captures++
 		switch captures {
 		case 2:
@@ -749,7 +749,7 @@ func TestGridRetryKeepsLetterWhenToggleCaptureFails(t *testing.T) {
 	base, sock := onTV(t, tv, nil)
 	refusal := tvError{text: "capture refused after toggle"}
 	captures := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		captures++
 		if captures == 2 {
 			waitUntil(t, "the layout toggle", func() bool { return tv.enters() == 1 })
@@ -809,7 +809,7 @@ func TestGridRetryAfterPointerWriteFailure(t *testing.T) {
 	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, c: 2, memo: -1, typed: []rune("abcdef")}
 	base, sock := onTV(t, tv, nil)
 	captures := 0
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		captures++
 		if captures == 2 {
 			waitUntil(t, "the first deletion", func() bool { return tv.enters() == 1 })

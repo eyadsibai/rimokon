@@ -15,7 +15,7 @@ import (
 const (
 	samsungOld   = "192.0.2.12" // where the Samsung TV was
 	samsungOther = "02:00:00:00:00:31"
-	samsungGone  = "beam: another device answers at the TV's address. Run rimokon setup to confirm the TV\n"
+	samsungGone  = "rimokon: den: another device answers at the TV's address. Run rimokon setup to confirm the TV\n"
 	samsungKey   = keys + "/den.samsung-token"
 )
 
@@ -85,7 +85,7 @@ func TestRelocation187FollowsTheSavedSamsung(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, before := samsungHome(t)
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="+tc.off), tc.devices, "-t", "den", "vol", "30")
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="+tc.off), tc.devices, "-t", "den", "vol", "30")
 			after := before
 			if tc.found {
 				after = strings.Replace(before, samsungOld, samsungIP, 1)
@@ -120,7 +120,7 @@ func TestRelocation187StatusNeverSearches(t *testing.T) {
 	h, before := samsungHome(t)
 	devices := []contract.Device{anotherSamsung(samsungOld), moved()}
 	for _, words := range [][]string{{"-t", "den", "status"}, {"-t", "den", "tv", "status"}, {"status", "--all"}, {"-t", "den", "status", "--json"}, {"tvs"}} {
-		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)
+		r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), devices, words...)
 		for _, d := range devices {
 			if asked := searches(r.Heard[d.IP]); len(asked) != 0 {
 				t.Errorf("%q: %s heard %q", words, d.IP, asked)
@@ -140,7 +140,7 @@ func TestRelocation187StatusNeverSearches(t *testing.T) {
 func TestRelocation187AnAddressGivenIsntLeft(t *testing.T) {
 	h, before := samsungHome(t)
 	devices := []contract.Device{anotherSamsung(samsungOld), moved()}
-	r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY=", "SAMSUNGTV_HOST="+samsungOld), devices, "-t", "den", "vol", "30")
+	r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_SAMSUNG_HOST="+samsungOld), devices, "-t", "den", "vol", "30")
 	want(t, r, 1, "", samsungGone)
 	if h.conf() != before || len(searches(r.Heard[samsungIP])) != 0 {
 		t.Errorf("the config is %q; heard %q", h.conf(), searches(r.Heard[samsungIP]))
@@ -164,7 +164,7 @@ quiet_hours = [{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}
 				if os.Geteuid() == 0 {
 					t.Skip("root writes what's read-only")
 				}
-				file, dir := h.Path(config), h.Path("config/beam")
+				file, dir := h.Path(config), h.Path("config/rimokon")
 				must(t, os.Chmod(file, 0o400))
 				must(t, os.Chmod(dir, 0o500))
 				t.Cleanup(func() { os.Chmod(dir, 0o700) })
@@ -174,7 +174,7 @@ quiet_hours = [{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}
 				code  int
 				says  string
 			}{{"30", 1, "volume limit is 20 right now"}, {"15", 0, ""}, {"30", 1, "volume limit is 20 right now"}} {
-				r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{moved()}, "-t", "den", "vol", tc.level)
+				r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{moved()}, "-t", "den", "vol", tc.level)
 				if r.Code != tc.code || !strings.Contains(r.Err, tc.says) || tc.says == "" && r.Err != "" {
 					t.Errorf("vol %s: exit %d, %q, %q", tc.level, r.Code, r.Out, r.Err)
 				}
@@ -206,7 +206,7 @@ func TestRelocation187ReplaceSamsungAtSameAddress(t *testing.T) {
 			}
 			h.Stub("replace", `"$1" setup "$2" && "$1" -t den vol 30 && echo volume-set`)
 			// A question that never comes fails the test sooner than its usual 60 s
-			r := h.lab.RunOnATerminal(h.With("BEAM_NO_DISCOVERY=", "RIMOKON_CONTRACT_QUESTION_WAIT=30s"), []contract.Device{tv("samsung", samsungOld, pairing, "mac="+samsungOther)},
+			r := h.lab.RunOnATerminal(h.With("RIMOKON_NO_DISCOVERY=", "RIMOKON_CONTRACT_QUESTION_WAIT=30s"), []contract.Device{tv("samsung", samsungOld, pairing, "mac="+samsungOther)},
 				answers, "replace", h.Path("install/bin/rimokon"), samsungOld)
 			if tc == "yes" {
 				if r.Code != 0 || !strings.Contains(r.Out, "volume-set") {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A change is what one command does to the settings: the lines it sets and drops in the
@@ -61,12 +61,12 @@ func beginChange() (*change, error) {
 		return nil, err
 	}
 	for _, file := range c.files {
-		// A read-only config can resolve into a large external store. Beam
+		// A read-only config can resolve into a large external store. Rimokon
 		// never writes there, so do not enumerate it to find our temp files.
 		if file != c.sources[LearnedFile()] && !ConfigWritable() {
 			continue
 		}
-		if err := clearInterruptedWrites(file.path); err != nil {
+		if err := ClearInterruptedWrites(file.path); err != nil {
 			return nil, err
 		}
 	}
@@ -180,9 +180,8 @@ func (f *changed) find(re *regexp.Regexp) int {
 	return slices.IndexFunc(f.lines, func(l line) bool { return re.MatchString(l.text) })
 }
 
-// set sets KEY=value, as tvcommon._write_setting: every real assignment of KEY changed (the
-// first replaced, the rest dropped), or a commented-out example uncommented in place, or a
-// new line at the end.
+// set replaces the first assignment of KEY and drops any others. If there is none, it
+// uses a commented example in place or appends a new line.
 func (f *changed) set(key, value string) {
 	if f.toml {
 		f.edit(key, value, false)
@@ -196,12 +195,12 @@ func (f *changed) set(key, value string) {
 		at = len(f.lines)
 		f.lines = append(f.lines, line{})
 	}
-	f.lines[at].text = inFile(key) + "=" + py.ShellQuote(value)
+	f.lines[at].text = key + "=" + textfmt.ShellQuote(value)
 	f.keep(key, at)
 	f.dirty = true
 }
 
-// unset drops every assignment of key, as tvcommon._write_setting does for None.
+// unset drops every assignment of key.
 func (f *changed) unset(key string) {
 	if f.toml {
 		f.edit(key, "", true)
@@ -267,7 +266,7 @@ func (f *changed) text() string {
 		b.WriteString(l.text + "\n")
 	}
 	if b.Len() == 0 {
-		return "\n" // as tvcommon leaves it
+		return "\n" // Keep the final newline even when the last setting goes.
 	}
 	return b.String()
 }

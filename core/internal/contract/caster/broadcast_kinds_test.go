@@ -3,16 +3,11 @@
 package caster
 
 import (
-	"crypto/x509"
-	"encoding/pem"
-	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -54,7 +49,7 @@ func TestBroadcastOnEveryKind(t *testing.T) {
 		DLNA simkit.PlayerState `json:"dlna"`
 	}
 	lounge.State(&samsungState)
-	// How far apart the TVs were told to play (their clocks start then): the drift Beam adds
+	// How far apart the TVs were told to play (their clocks start then): the drift Rimokon adds
 	var plays []float64
 	for name, st := range map[string]simkit.PlayerState{"living": f.tv.State().PlayerState,
 		"bedroom": f.tvs["bedroom"].State().PlayerState, "lounge": samsungState.DLNA} {
@@ -82,11 +77,11 @@ func TestBroadcastWakesAnLGThatsOff(t *testing.T) {
 	f := newFixture(t, "living")
 	f.configure(tvConfig{"living", "dlna", f.tv.Host()}, tvConfig{"den", "lg", offHost})
 	f.ok("play", f.video("a.mp4", nil, nil), "--all")
-	// beam tv on and wait-tv for that TV, once; a DLNA TV has nothing to wake it
+	// rimokon tv on and wait-tv for that TV, once; a DLNA TV has nothing to wake it
 	want := []string{"den|tv on", "den|wait-tv 45"}
-	f.Until("den to be woken", func() bool { return len(f.beamRuns()) >= len(want) })
-	if runs := f.beamRuns(); !slices.Equal(runs, want) {
-		t.Errorf("beam was run: %q", runs)
+	f.Until("den to be woken", func() bool { return len(f.rimokonRuns()) >= len(want) })
+	if runs := f.rimokonRuns(); !slices.Equal(runs, want) {
+		t.Errorf("rimokon was run: %q", runs)
 	}
 	// and its renderer waited for, while the other plays
 	tvs := f.groupStates(object{"living": "playing", "den": "connecting"})
@@ -107,7 +102,7 @@ func TestBroadcastToACastDevice(t *testing.T) {
 	device := contract.NewSim(t, func() (contract.Simulator, error) { return castsim.Start(castsim.Options{Host: host}) })
 	f.Home = f.With("NO_PROXY="+device.Host(), "no_proxy="+device.Host())
 	f.configure(tvConfig{"living", "dlna", f.tv.Host()}, tvConfig{"den", "androidtv", device.Host()})
-	f.ConfigTOML(f.read("config/beam/config.toml") + "cast = 'yes'\n")
+	f.ConfigTOML(f.read("config/rimokon/config.toml") + "cast = 'yes'\n")
 	f.ok("play", f.video("a.mp4", nil, nil), "--all")
 	tvs := f.groupStates(object{"living": "playing", "den": "playing"})
 	equal(t, []any{tvs["den"]["kind"], tvs["den"]["via"], tvs["den"]["mode"]}, []any{"androidtv", "chromecast", "direct"})
@@ -168,20 +163,8 @@ const mediaStop = 86 // KEYCODE_MEDIA_STOP
 // these lines more in its settings.
 func (f *fixture) pairedAndroidTV(host, more string) *contract.Sim {
 	f.t.Helper()
-	cert, key, err := remotev2.MakeIdentity("Beam")
-	must(f.t, err)
-	b, _ := pem.Decode(cert)
-	known, err := x509.ParseCertificate(b.Bytes)
-	must(f.t, err)
-	tv := contract.NewSim(f.t, func() (contract.Simulator, error) {
-		return atvremote.Start(atvremote.Options{Host: host, Paired: []*x509.Certificate{known}})
-	})
-	sim := tv.Simulator.(*atvremote.Sim)
-	must(f.t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
-	f.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	f.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
-	f.ConfigTOML(fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n%s",
-		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC(), more))
+	tv, line := f.androidTV("den", atvremote.Options{Host: host})
+	f.ConfigTOML("default = 'den'\n" + line + more)
 	return tv
 }
 

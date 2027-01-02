@@ -76,7 +76,7 @@ func TestWhatEveryClientIsGiven(t *testing.T) {
 			t.Errorf("the TV %q: taken %v, ran %q", tv, taken, ran)
 		}
 	}
-	log, err := os.ReadFile(f.Path("state/beam/beam.log"))
+	log, err := os.ReadFile(f.Path("state/rimokon/rimokon.log"))
 	if err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}

@@ -1,17 +1,27 @@
 package ci
 
 import (
+	"errors"
+	"go/build"
 	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
+
+// simulatorFolder is how the variable ends that once told the tests where a job had put the simulated TVs. It was
+// RIMOKON_SIM_DIR. With another beginning it would be the same thing.
+const simulatorFolder = "_SIM_DIR"
 
 func TestNativeCIHasNoRetiredSimulatorStaging(t *testing.T) {
 	workflow, err := os.ReadFile("../../../.github/workflows/ci.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"stage-test-simulators.sh", "RIMOKON_SIM_DIR"} {
+	for _, name := range []string{"stage-test-simulators.sh", simulatorFolder} {
 		if strings.Contains(string(workflow), name) {
 			t.Errorf("retired Python fixture staging still appears in CI: %s", name)
 		}
@@ -19,12 +29,32 @@ func TestNativeCIHasNoRetiredSimulatorStaging(t *testing.T) {
 
 }
 
+// Nix's build makes every program in core/cmd, and people get rimokon alone.
 func TestNativeTestExecutablesAreNotShippedByNix(t *testing.T) {
-	flake := ciPlanRead(t, "flake.nix")
-	if !strings.Contains(flake, "rm $out/bin/*-sim $out/bin/contract-shards") {
-		t.Error("native simulators and the Go contract shard planner must remain test-only")
+	removed := regexp.MustCompile(`(?m)^ +rm (\$out/bin/.*)$`).FindAllStringSubmatch(ciPlanRead(t, "flake.nix"), -1)
+	if len(removed) != 1 {
+		t.Fatalf("flake.nix takes programs out in %d places, want one", len(removed))
 	}
-	ciWorkflowExcludes(t, "Nix checks", ciNixCheckPhase(t), "stage-test-simulators.sh", "RIMOKON_SIM_DIR")
+	dirs, err := filepath.Glob("../../cmd/*")
+	if err != nil || len(dirs) < 2 {
+		t.Fatalf("the programs in core/cmd: %q, %v", dirs, err)
+	}
+	for _, dir := range dirs {
+		name := filepath.Base(dir)
+		var none *build.NoGoError // it has a build tag, and Nix's build passes it by
+		if _, err := build.ImportDir(dir, 0); errors.As(err, &none) || name == "rimokon" {
+			continue
+		} else if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.ContainsFunc(strings.Fields(removed[0][1]), func(pattern string) bool {
+			out, _ := path.Match(pattern, "$out/bin/"+name)
+			return out
+		}) {
+			t.Errorf("the Nix package would bring %s along", name)
+		}
+	}
+	ciWorkflowExcludes(t, "Nix checks", ciNixCheckPhase(t), "stage-test-simulators.sh", simulatorFolder)
 }
 
 // The wrapper is built with stdenvNoCC. Native checks must use the same

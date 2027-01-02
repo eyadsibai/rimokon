@@ -10,15 +10,15 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// App ids Beam knows.
+// App ids Rimokon knows.
 const (
 	MediaReceiver = "CC1AD845" // Google's Default Media Receiver: plays a link
 	YouTubeApp    = "233637DE"
 	Backdrop      = "E8C28D3C" // the idle screen
 )
 
-// ReceiverStatus is the device's RECEIVER_STATUS, as pychromecast reads it: its volume,
-// and the app on it (the first of its applications), if any.
+// ReceiverStatus is the device's RECEIVER_STATUS: its volume, and the app on it (the first of its
+// applications), if any.
 type ReceiverStatus struct {
 	Inactive    bool    // the receiver explicitly says the display is off or on another input
 	Standby     bool    // it explicitly says the display is off: one that doesn't say isn't known to be
@@ -129,10 +129,10 @@ func (c *Conn) GetStatus(ctx context.Context) (ReceiverStatus, error) {
 	return c.receiverRequest(ctx, Payload{"type": "GET_STATUS"})
 }
 
-// Launch starts the app appID on the device (when it isn't on it already) and returns
-// the status the device answers with, the app's transport in it. A launch the device
-// cancelled (another app was closing, say) is asked for once more, as pychromecast did. All
-// of it together takes one request's timeout at most.
+// Launch starts the app appID on the device (when it isn't on it already) and returns the status
+// the device answers with, the app's transport in it. A launch the device cancelled (another app
+// was closing, say) is asked for once more. All of it together takes one request's timeout at
+// most.
 func (c *Conn) Launch(ctx context.Context, appID string) (ReceiverStatus, error) {
 	if st := c.Receiver(); launched(st, appID) {
 		return st, nil

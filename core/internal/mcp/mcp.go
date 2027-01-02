@@ -1,15 +1,6 @@
-// Package mcp is beam mcp: a local MCP server over stdio, so that an AI app (Claude Desktop,
-// Cursor, VS Code, Claude Code, ...) can control the TVs. The app starts it and speaks JSON-RPC
-// 2.0 to it, one message per line on its stdin and stdout. Every tool runs a fixed beam command,
-// made from arguments that were checked, as a list of words and never through a shell, and
-// answers with what beam printed. There's no control logic here: beam does the work.
-//
-// It speaks both eras of the protocol: the current one, with no state (2026-07-28: each request
-// carries its version in _meta, and server/discover says what there is), and the earlier ones
-// that start with an initialize handshake (2024-11-05 to 2025-11-25).
-//
-// core/internal/contract/mcp holds it to what it was in Python, but for what
-// docs/go-redesign.md lists.
+// Package mcp serves TV commands over standard input and output. Each line is a JSON-RPC message.
+// Tools validate their arguments and pass them straight to the command without a shell.
+// Clients can send a version with each request or start with an initialize handshake.
 package mcp
 
 import (
@@ -28,7 +19,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/version"
@@ -85,10 +76,10 @@ type rpcError struct {
 
 func (e *rpcError) Error() string { return e.Message }
 
-// Server answers one app. Its tools run Beam.
+// Server answers one app. Its tools run Rimokon.
 type Server struct {
-	Beam Beam
-	Out  io.Writer
+	Rimokon Rimokon
+	Out     io.Writer
 
 	writing sync.Mutex
 	mu      sync.Mutex
@@ -293,15 +284,15 @@ func (s *Server) request(id json.RawMessage, method string, params map[string]js
 
 // call starts a tool, and answers when it's done. The messages after it are read meanwhile.
 func (s *Server) call(id json.RawMessage, params map[string]json.RawMessage, now bool) *rpcError {
-	name, err := py.Load(orNull(params["name"]))
-	tool := tools()[py.Str(name)]
+	name, err := jsonv.Load(orNull(params["name"]))
+	tool := tools()[jsonv.Str(name)]
 	if _, isText := name.(string); err != nil || !isText || tool == nil {
-		return &rpcError{Code: invalidParams, Message: "Unknown tool: " + py.Str(name)}
+		return &rpcError{Code: invalidParams, Message: "Unknown tool: " + jsonv.Str(name)}
 	}
-	given, err := py.Load(orNull(params["arguments"]))
-	args := py.AsObject(given)
+	given, err := jsonv.Load(orNull(params["arguments"]))
+	args := jsonv.AsObject(given)
 	if given == nil {
-		args = py.NewObject()
+		args = jsonv.NewObject()
 	}
 	if err != nil || args == nil {
 		return &rpcError{Code: invalidParams, Message: "arguments must be an object"}
@@ -336,15 +327,15 @@ func (s *Server) call(id json.RawMessage, params map[string]json.RawMessage, now
 }
 
 // run is the tool's outcome. A fault in one call doesn't end the others.
-func (s *Server) run(ctx context.Context, t *tool, args *py.Object) (o outcome) {
+func (s *Server) run(ctx context.Context, t *tool, args *jsonv.Object) (o outcome) {
 	defer func() {
 		if p := recover(); p != nil {
-			fmt.Fprintf(os.Stderr, "%s mcp: error in %s: %v\n", naming.Command(), t.name, p)
+			fmt.Fprintf(os.Stderr, "%serror in %s: %v\n", naming.Front("mcp"), t.name, p)
 			rimokonlog.LogSafe("mcp", "ERROR", "error in "+t.name, fmt.Sprint(p))
 			o = outcome{t.name + ": internal error", true}
 		}
 	}()
-	o, err := s.Beam.call(ctx, t, args)
+	o, err := s.Rimokon.call(ctx, t, args)
 	if err != nil {
 		return outcome{t.name + ": " + err.Error(), true}
 	}

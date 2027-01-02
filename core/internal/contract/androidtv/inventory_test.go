@@ -22,7 +22,7 @@ type inventoryTV struct {
 
 func allInventory(t *testing.T, h *home) inventoryTV {
 	t.Helper()
-	r := h.Home.With("ANDROIDTV_HOST=127.0.0.99").Beam("status", "--all", "--json")
+	r := h.Home.With("RIMOKON_ANDROIDTV_HOST=127.0.0.99").Rimokon("status", "--all", "--json")
 	var out struct{ TVs []inventoryTV }
 	if err := json.Unmarshal([]byte(r.Out), &out); r.Code != 0 || err != nil || len(out.TVs) != 1 {
 		t.Fatalf("inventory: %d %q %q (%v)", r.Code, r.Out, r.Err, err)
@@ -40,7 +40,7 @@ func TestAllInventoryAndroidSavedIdentity(t *testing.T) {
 	if st.PairConnections != 0 || st.PairRequests != 0 || len(st.Keys) != 0 || len(st.Launches) != 0 {
 		t.Fatal("inventory paired or controlled Android TV")
 	}
-	if _, err := os.Stat(h.Path("state/beam/learned")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("state/rimokon/learned")); !os.IsNotExist(err) {
 		t.Fatalf("inventory changed learned settings: %v", err)
 	}
 	h.wantADB()

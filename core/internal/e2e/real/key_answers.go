@@ -18,7 +18,7 @@ import (
 // (drivers/lg/tv.go), or the TV isn't asked again.
 const keyAnswersGap = 500 * time.Millisecond
 
-var keyAnswered = regexp.MustCompile(`(?m)^(?:beam|rimokon) debug: answered before a key in (\d+) ms$`)
+var keyAnswered = regexp.MustCompile(`(?m)^rimokon: debug: answered before a key in (\d+) ms$`)
 
 // keyAnswers presses RIGHT and LEFT in turn, pairs times, on one pipe, and says how long the TV took
 // to answer the ping before each: a key whose ping has no answer within a second is dropped (#760),
@@ -38,7 +38,7 @@ func keyAnswers(pairs int) func(context.Context, *runner, io.Writer) error {
 		defer func() { err = errors.Join(err, p.stop()) }()
 		if err = waitFor(ctx, 15*time.Second, "the pipe to be ready", func(context.Context) (bool, error) {
 			if p.isEnded() {
-				return false, errors.New("beam tv pipe ended before it was ready")
+				return false, errors.New("rimokon tv pipe ended before it was ready")
 			}
 			return strings.Contains(p.output(), `"ready"`), nil
 		}); err != nil {

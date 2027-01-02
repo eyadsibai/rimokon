@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // documentTools are stand-ins for poppler and LibreOffice: a document of so many pages, red ones and blue
@@ -32,7 +32,7 @@ func (f *fixture) documentTools(pages int) {
 		must(f.t, png.Encode(out, img))
 		must(f.t, out.Close())
 	}
-	notes := `echo "${0##*/} $*" >>` + py.ShellQuote(f.Path("tools.ran")) + "\n"
+	notes := `echo "${0##*/} $*" >>` + textfmt.ShellQuote(f.Path("tools.ran")) + "\n"
 	f.Stub("pdfinfo", notes+`for a; do last=$a; done
 case $(head -c 5 "$last") in
 %PDF-) echo "Title: private"; echo "Pages:          `+strconv.Itoa(pages)+`" ;;
@@ -40,7 +40,7 @@ LOCK*) echo "Command Line Error: Incorrect password" >&2; exit 1 ;;
 *) echo "Syntax Error: not a PDF" >&2; exit 1 ;;
 esac`)
 	f.Stub("pdftoppm", notes+`while [ $# -gt 2 ]; do [ "$1" = -f ] && n=$2; shift; done
-cp `+py.ShellQuote(f.Path("page"))+`$((n % 2)).png "$2.png"`)
+cp `+textfmt.ShellQuote(f.Path("page"))+`$((n % 2)).png "$2.png"`)
 	f.Stub("soffice", notes+`while [ $# -gt 1 ]; do [ "$1" = --outdir ] && out=$2; shift; done
 f=${1##*/}; printf '%%PDF-1.7 of slides' >"$out/${f%.*}.pdf"`)
 }
@@ -85,7 +85,7 @@ func TestPresentCLIDocuments(t *testing.T) {
 			if converted := strings.HasPrefix(ran[0], "soffice "); converted != (name == "talk.pptx") {
 				t.Errorf("%s: %q", name, ran)
 			}
-			if text := f.beamText(); strings.Contains(text, "talk") || strings.Contains(text, filepath.Dir(doc)) {
+			if text := f.rimokonText(); strings.Contains(text, "talk") || strings.Contains(text, filepath.Dir(doc)) {
 				t.Errorf("%s: the document's name reached the log", name)
 			}
 			presentGone(t, f)
@@ -113,7 +113,7 @@ func TestPresentCLIDocumentsThatCannotBeShown(t *testing.T) {
 				must(t, os.Remove(f.Path("bin/"+tc.without)))
 			}
 			doc := f.document(tc.name, tc.content)
-			r := f.Beam("present", "living", doc)
+			r := f.Rimokon("present", "living", doc)
 			if r.Code != 1 || !strings.Contains(r.Err, tc.says) {
 				t.Errorf("%s of %s without %q: exit %d, %q", tc.name, tc.content, tc.without, r.Code, r.Err)
 			}
@@ -129,7 +129,7 @@ func TestPresentCLIInterruptWhileSlidesConvert(t *testing.T) {
 	f.documentTools(1)
 	sleep, err := exec.LookPath("sleep")
 	must(t, err)
-	f.Stub("soffice", py.ShellQuote(sleep)+` 60 & echo $! >`+py.ShellQuote(f.Path("child"))+`; wait`)
+	f.Stub("soffice", textfmt.ShellQuote(sleep)+` 60 & echo $! >`+textfmt.ShellQuote(f.Path("child"))+`; wait`)
 	p := f.Start("present", "living", f.document("a.pptx", "slides"))
 	child := ""
 	f.Home.Within(10*time.Second, "the conversion", func() bool {
@@ -153,8 +153,8 @@ func TestPresentCLIARealPDF(t *testing.T) {
 	}
 	f := newFixture(t)
 	f.realMediaTools("ffmpeg", "ffprobe")
-	f.Stub("pdfinfo", "exec "+py.ShellQuote(info)+` "$@"`)
-	f.Stub("pdftoppm", "exec "+py.ShellQuote(draws)+` "$@"`)
+	f.Stub("pdfinfo", "exec "+textfmt.ShellQuote(info)+` "$@"`)
+	f.Stub("pdftoppm", "exec "+textfmt.ShellQuote(draws)+` "$@"`)
 	p := f.Start("present", "living", f.document("a.pdf", twoPagePDF()))
 	presentPage(t, f, p, "Page 1/2")
 	assertPhotoColor(t, f, shownClip(t, f), true)

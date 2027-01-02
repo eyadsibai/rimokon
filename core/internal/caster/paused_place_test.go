@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// A pause from beam moves where status and other TVs go on from to where the video has played on to
+// A pause from rimokon moves where status and other TVs go on from to where the video has played on to
 // since the TV last said where it is. What's kept to resume from, and whether a TV that then stops
 // had finished, still go by where it last said, however long ago that was (#715).
 
@@ -64,7 +64,7 @@ func TestABroadcastPauseKeepsTheTVsPlace(t *testing.T) {
 				now := time.Unix(1_800_000_000, 0)
 				screen := &stage{say: looked{state: "PLAYING"}, unknown: !strings.HasPrefix(how, "a stand")}
 				g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {},
-					formats: map[bool]*format{false: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
+					formats: map[way]*format{byDLNA: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
 					positions: &Positions{Path: filepath.Join(t.TempDir(), "positions.json")}, kept: func(err error) {
 						if err != nil {
 							t.Error(err)

@@ -10,9 +10,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// secs is a wait in seconds, kept as cectv keeps it, so that the messages that name one
-// ("within 25s", or "within 3.0s" with a fractional BEAM_TEST_CEC_WAIT) read the same: a
-// whole number unless a fractional cap made it a float.
+// secs prints whole seconds without a decimal point. A fractional test cap keeps the decimal point
+// even in a wait such as 3.0s.
 type secs struct {
 	n     float64
 	float bool
@@ -29,8 +28,8 @@ func (s secs) plus(o secs) secs { return secs{s.n + o.n, s.float || o.float} }
 
 func (s secs) dur() time.Duration { return time.Duration(s.n * float64(time.Second)) }
 
-// waits are cectv's: opening an adapter takes a second or two (a USB one), and a command
-// on the bus well under one, but a TV that doesn't answer makes libcec retry.
+// USB adapters can take a second or two to open. Most commands take less than a second, but libcec
+// retries when the TV is silent.
 type waits struct {
 	lock    secs // for another command (the bar's status, the remote) to let the adapter go
 	open    secs // for cec-client to open the adapter
@@ -48,14 +47,12 @@ const idle = 3 * time.Second
 // MaxSteps is how many times vol N presses volume up or down at most.
 const maxSteps = 60
 
-// waitsNow are the waits, each capped by BEAM_TEST_CEC_WAIT=<secs> (for tests only, as in
-// cectv: a stuck adapter or a held lock then takes seconds) when it's a positive number.
-// The wait for a cec-client to stop isn't: a test looks at how it was stopped, so there it's
-// long instead, and one that a slow computer holds up isn't killed before it has said.
+// waitsNow caps waits in tests so a stuck adapter or lock fails quickly. Give shutdown extra time
+// because the tests need to see how cec-client was stopped.
 func waitsNow() waits {
 	w := waits{lock: secs{n: 20}, open: secs{n: 15}, command: secs{n: 10}, active: secs{n: 25}, list: secs{n: 15},
 		poll: secs{n: 15}, stop: secs{n: 5}}
-	f, ok := textfmt.ParseFloat(os.Getenv("BEAM_TEST_CEC_WAIT"))
+	f, ok := textfmt.ParseFloat(os.Getenv("RIMOKON_TEST_CEC_WAIT"))
 	if !ok || !(f > 0) || math.IsInf(f, 1) {
 		return w
 	}

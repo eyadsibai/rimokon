@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	rokusim "github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -35,7 +36,7 @@ type whyNot struct {
 
 func asked(t *testing.T, h *contract.Home) (tv whyNot) {
 	t.Helper()
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("status --json: exit %d %q", r.Code, r.Err)
 	}
@@ -86,9 +87,23 @@ func android(t *testing.T, knows bool, settings ...string) (*contract.Home, *con
 		return s, err
 	})
 	h := only(t, "androidtv", append([]string{at(sim.Host()), fmt.Sprintf("api_port = %d", port)}, settings...)...)
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
-	h.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
+	h.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
+	return h, sim
+}
+
+// fireTV is a home and its Fire TV, which has allowed this computer.
+func fireTV(t *testing.T) (*contract.Home, *firetv.Sim) {
+	t.Helper()
+	sim, err := firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+		TV: to{"prompt": firetv.Allowed}})
+	must(t, err)
+	t.Cleanup(func() { sim.Close() })
+	h := only(t, "firetv", at(sim.Host()), fmt.Sprintf("api_port = %d", sim.Port()))
+	if r := h.Rimokon("pair"); r.Code != 0 {
+		t.Fatalf("pair: exit %d %q", r.Code, r.Err)
+	}
 	return h, sim
 }
 
@@ -150,13 +165,13 @@ func TestStatusSaysWhyATVCantBeControlled(t *testing.T) {
 			other := contract.NewSim(t, func() (contract.Simulator, error) {
 				return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Pairing: "deny"})
 			})
-			return f.With("LGTV_HOST=" + other.Host())
+			return f.With("RIMOKON_LG_HOST=" + other.Host())
 		}, whyNot{"not_paired", false, false, ""}},
 
 		{"samsung, in standby", func(t *testing.T) *contract.Home {
 			sim := samsungAt(t, samsung.Options{})
 			h := only(t, "samsung", at(sim.Host()))
-			if r := h.Beam("pair"); r.Code != 0 {
+			if r := h.Rimokon("pair"); r.Code != 0 {
 				t.Fatalf("pair: exit %d %q", r.Code, r.Err)
 			}
 			sim.Set(to{"power": "standby"})
@@ -207,6 +222,30 @@ func TestStatusSaysWhyATVCantBeControlled(t *testing.T) {
 				t.Fatalf("a paired TV: %+v", tv)
 			}
 			sim.Set(to{"forget_client": true})
+			return h
+		}, whyNot{"pairing_refused", false, false, ""}},
+
+		// (another Fire TV at the address is told by this computer's neighbour table: see contract/setup, relocation)
+		{"firetv, on", func(t *testing.T) *contract.Home { h, _ := fireTV(t); return h }, whyNot{nil, nil, true, "Active"}},
+		{"firetv, asleep", func(t *testing.T) *contract.Home {
+			h, sim := fireTV(t)
+			must(t, sim.Set(to{"power": "Asleep"}))
+			return h
+		}, whyNot{"off", nil, false, "Standby"}},
+		{"firetv, nowhere", func(t *testing.T) *contract.Home { return only(t, "firetv", at(quiet)) }, whyNot{"unreachable", nil, false, ""}},
+		{"firetv, its debugging switched off", func(t *testing.T) *contract.Home {
+			h, sim := fireTV(t)
+			must(t, sim.Set(to{"debugging": false}))
+			return h
+		}, whyNot{"unreachable", nil, false, ""}},
+		{"firetv, never allowed this computer", func(t *testing.T) *contract.Home {
+			h, _ := fireTV(t)
+			must(t, os.Remove(h.Path("config/rimokon/keys/living.firetv-adb-key")))
+			return h
+		}, whyNot{"not_paired", false, false, ""}},
+		{"firetv, has forgotten this computer", func(t *testing.T) *contract.Home {
+			h, sim := fireTV(t)
+			must(t, sim.Set(to{"forget": true}))
 			return h
 		}, whyNot{"pairing_refused", false, false, ""}},
 

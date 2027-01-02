@@ -52,12 +52,12 @@ func TestMain(m *testing.M) {
 	if os.Getenv("RIMOKON_SCREEN_STANDIN") == "1" {
 		os.Exit(standIn(filepath.Base(os.Args[0]), os.Args[1:]))
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(sealedRun(m))
 }
 
 func sealedRun(m *testing.M) int {
-	home, err := os.MkdirTemp("", "beam-screen-tests-")
+	home, err := os.MkdirTemp("", "rimokon-screen-tests-")
 	if err == nil {
 		home, err = filepath.EvalSymlinks(home)
 	}

@@ -28,7 +28,7 @@ quiet_hours=[{from="00:00",to="12:00",max=60},{from="12:00",to="00:00",max=60}]
 // hanging is a TV with an audio system, whose cec-client hangs at this command. Its keys can be late.
 func hanging(t *testing.T, command string) *home {
 	h := newTV(t, "auto")
-	h.Home = h.With(audio20, "CEC_STUB_HANG="+command, hangsAWhile).Without("BEAM_TEST_KEY_WAIT")
+	h.Home = h.With(audio20, "CEC_STUB_HANG="+command, hangsAWhile).Without("RIMOKON_TEST_KEY_WAIT")
 	return h
 }
 
@@ -57,9 +57,10 @@ func (h *home) neverLate() {
 func TestAKeyThatCecClientHangsOnNeverComes(t *testing.T) {
 	for _, c := range []struct {
 		name, hangs, key, next string
-		limits                 bool
+		limits, alone          bool // alone: no other key follows, which would have to end that cec-client too
 	}{
 		{name: "a key", hangs: "tx", key: "UP", next: "VOLUMEUP"},
+		{name: "a key alone", hangs: "tx", key: "UP", next: "VOLUMEUP", alone: true},
 		{name: "volume", hangs: "volup", key: "VOLUMEUP", next: "UP"},
 		{name: "volume within a limit", hangs: "voldown", key: "VOLUMEUP", next: "UP", limits: true}, // measured first
 		{name: "volume within a limit, on the way back", hangs: "volup", key: "VOLUMEUP", next: "UP", limits: true},
@@ -72,21 +73,25 @@ func TestAKeyThatCecClientHangsOnNeverComes(t *testing.T) {
 			}
 			p := h.Start("tv", "pipe")
 			h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
-			p.Write("@1:0 key " + c.key + "\n@2:0 key " + c.key + "\n")
+			ids := []string{"1", "2"}
+			if c.alone {
+				ids = ids[:1]
+			}
+			for _, id := range ids {
+				p.Write("@" + id + ":0 key " + c.key + "\n")
+			}
 			h.neverLate()
-			h.Until("what became of them", func() bool { return strings.Count(p.Out(), `"id"`) == 2 })
-			for _, id := range []string{"1", "2"} {
+			h.Until("what became of them", func() bool { return strings.Count(p.Out(), `"id"`) == len(ids) })
+			for _, id := range ids {
 				if !strings.Contains(p.Out(), `{"id": `+id+`, "sent": false}`) {
 					t.Errorf("the pipe said %q", p.Out())
 				}
 			}
-			if n := strings.Count(p.Err(), "\n"); n != 1 || !strings.HasSuffix(p.Err(), notSent+"\n") {
-				t.Errorf("it isn't said once, and alone: %q", p.Err())
-			}
+			h.Until("why", func() bool { return strings.HasSuffix(p.Err(), "\n") }) // it comes by another way than the answer
 			h.goes(p, c.next)
 			p.CloseInput()
-			if r := p.Wait(); r.Code != 0 {
-				t.Errorf("exit %d: %q", r.Code, r.Err)
+			if r := p.Wait(); r.Code != 0 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+				t.Errorf("exit %d, and it isn't said once, and alone: %q", r.Code, r.Err)
 			}
 		})
 	}
@@ -124,7 +129,7 @@ func TestAQuestionThatHangsHoldsUpOneKey(t *testing.T) {
 // pressed. A bus that takes its time over them isn't a TV that doesn't answer: the TV gets them all.
 func TestAVolumeKeyWithinALimitOnASlowBus(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Home = h.With(audio20, "CEC_STUB_TAKES=200").Without("BEAM_TEST_KEY_WAIT")
+	h.Home = h.With(audio20, "CEC_STUB_TAKES=200").Without("RIMOKON_TEST_KEY_WAIT")
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
 	p := h.Start("tv", "pipe")
 	h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
@@ -231,12 +236,12 @@ func TestACommandsKeyThatHangs(t *testing.T) {
 	for _, args := range [][]string{{"tv", "key", "up"}, {"tv", "pause"}} {
 		t.Run(name(args), func(t *testing.T) {
 			h := hanging(t, "tx")
-			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+			if r := h.With("RIMOKON_PRESS=0").Rimokon(args...); r.Code != 1 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
 				t.Errorf("exit %d, %q", r.Code, r.Err)
 			}
 			h.neverLate()
 			h.forget()
-			h.Beam(args...).Want(0, "", "")
+			h.Rimokon(args...).Want(0, "", "")
 			if late := h.late(); !slices.Equal(late, slices.DeleteFunc(h.sent(), func(l string) bool { return l == "self" })) {
 				t.Errorf("typed, cec-client did %q", late)
 			}

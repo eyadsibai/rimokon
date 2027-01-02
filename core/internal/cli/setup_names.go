@@ -15,7 +15,7 @@ import (
 
 // keepName is as, the name the TV saved at this address has, or "" when this is another TV that
 // isn't to replace it: the address is another's now.
-func (b *beam) keepName(ctx context.Context, d discover.Device, as string) (string, error) {
+func (b *rimokon) keepName(ctx context.Context, d discover.Device, as string) (string, error) {
 	s, err := config.Settings()
 	if err != nil {
 		return "", err
@@ -32,7 +32,7 @@ func (b *beam) keepName(ctx context.Context, d discover.Device, as string) (stri
 // askName is the name for a new TV. A name of another TV's is that TV at its new address, or
 // replaces it once the user has said so; but two TVs set up in one run can't have the same one.
 // replaces is a yes to another TV at the same address, which has to be paired afresh (compareTV).
-func (b *beam) askName(ctx context.Context, d discover.Device, taken []string) (name string, replaces bool, err error) {
+func (b *rimokon) askName(ctx context.Context, d discover.Device, taken []string) (name string, replaces bool, err error) {
 	s, err := config.Settings()
 	if err != nil {
 		return "", false, err

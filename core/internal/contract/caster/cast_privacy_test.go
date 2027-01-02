@@ -10,11 +10,11 @@ import (
 )
 
 // With DEBUG lines on, casting to a Cast device leaves no media token, subtitle address,
-// YouTube video id or the media server's address in beam.log, the service's own log or
-// any command's stderr (test_cast_pipe.py's test_no_token_video_or_subtitles_in_the_log).
+// YouTube video id or the media server's address in rimokon.log, the service's own log or
+// any command's stderr.
 func TestCastDeviceLogKeepsItsSecrets(t *testing.T) {
 	f, device := newCastFixture(t)
-	f.Home = f.With("BEAM_LOG_DEBUG=1")
+	f.Home = f.With("RIMOKON_LOG_DEBUG=1")
 	var stderr strings.Builder
 	run := func(args ...string) {
 		t.Helper()
@@ -54,9 +54,9 @@ func TestCastDeviceLogKeepsItsSecrets(t *testing.T) {
 	run("status")
 	run("stop")
 
-	beamLog, daemonLog := f.beamText(), f.daemonLog()
-	if !strings.Contains(beamLog, " DEBUG ") {
-		t.Fatalf("no DEBUG lines in beam.log, so this checks nothing:\n%s", beamLog)
+	rimokonLog, daemonLog := f.rimokonText(), f.daemonLog()
+	if !strings.Contains(rimokonLog, " DEBUG ") {
+		t.Fatalf("no DEBUG lines in rimokon.log, so this checks nothing:\n%s", rimokonLog)
 	}
 	secrets := map[string]string{"token": token, "subtitle address": subs, "video id": video}
 	// The TV's own address is logged on purpose ("switching to the TV at ..."); with one
@@ -66,7 +66,7 @@ func TestCastDeviceLogKeepsItsSecrets(t *testing.T) {
 	} else {
 		secrets["media server's address"] = address.Host
 	}
-	for name, log := range map[string]string{"beam.log": beamLog, "daemon.log": daemonLog, "stderr": stderr.String()} {
+	for name, log := range map[string]string{"rimokon.log": rimokonLog, "daemon.log": daemonLog, "stderr": stderr.String()} {
 		for what, secret := range secrets {
 			if strings.Contains(log, secret) {
 				t.Errorf("%s has the %s %q:\n%s", name, what, secret, log)

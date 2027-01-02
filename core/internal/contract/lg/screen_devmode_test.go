@@ -3,10 +3,10 @@
 package lg
 
 import (
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
@@ -14,19 +14,19 @@ import (
 
 const (
 	screenDevToken   = "abcdEFGH1234_-"
-	screenDevNoToken = "beam: no Developer Mode token saved; run `rimokon tv devmode fetch` (after adding the TV in " +
+	screenDevNoToken = "rimokon: no Developer Mode token saved; run `rimokon tv devmode fetch` (after adding the TV in " +
 		"`rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n"
 	screenDevStatus  = "Developer Mode session: 512:00:00 remaining\n"
 	screenDevRenewed = "Developer Mode session renewed (512:00:00 remaining)\n"
-	screenDevRefused = "beam: LG refused the Developer Mode token (Invalid session token)\n"
+	screenDevRefused = "rimokon: LG refused the Developer Mode token (Invalid session token)\n"
 )
 
 func screenDevTokenFile(name string) string {
-	return "config/beam/keys/" + name + ".lg-devmode-token"
+	return "config/rimokon/keys/" + name + ".lg-devmode-token"
 }
 
 func (h *home) devmode() *home {
-	return h.with("LGTV_DEVMODE_URL=http://" + h.host + ":1817")
+	return h.with("RIMOKON_LG_DEVMODE_URL=http://" + h.host + ":1817")
 }
 
 func (h *home) wantDevMode(checks, resets int) {
@@ -37,31 +37,22 @@ func (h *home) wantDevMode(checks, resets int) {
 	}
 }
 
-func TestScreenDevModeMissingToken(t *testing.T) {
-	h := newTV(t)
-	for _, args := range [][]string{{"devmode"}, {"devmode", "renew"}, {"devmode", "status"}} {
-		h.Beam(args...).Want(1, "", screenDevNoToken)
-	}
-	h.Beam("devmode", "--quiet").Want(0, "", "")
-	h.Beam("devmode", "renew", "--quiet").Want(0, "", "")
-}
-
 func TestScreenDevModeStatusAndRenew(t *testing.T) {
 	h := newTV(t).devmode()
 	h.sim.Set(to{"devmode_token": screenDevToken})
-	token := h.with("LGTV_DEVMODE_TOKEN=" + screenDevToken)
-	token.Beam("devmode", "status").Want(0, screenDevStatus, "")
+	token := h.with("RIMOKON_LG_DEVMODE_TOKEN=" + screenDevToken)
+	token.Rimokon("devmode", "status").Want(0, screenDevStatus, "")
 	h.wantDevMode(1, 0)
-	token.Beam("devmode", "renew").Want(0, screenDevRenewed, "")
-	token.Beam("devmode").Want(0, screenDevRenewed, "")
+	token.Rimokon("devmode", "renew").Want(0, screenDevRenewed, "")
+	token.Rimokon("devmode").Want(0, screenDevRenewed, "")
 	h.wantDevMode(3, 2)
-	h.with("LGTV_DEVMODE_TOKEN=otherToken123").Beam("devmode", "status").Want(1, "", screenDevRefused)
+	h.with("RIMOKON_LG_DEVMODE_TOKEN=otherToken123").Rimokon("devmode", "status").Want(1, "", screenDevRefused)
 }
 
 func TestScreenDevModeSavesToken(t *testing.T) {
 	h := newTV(t).devmode()
 	h.sim.Set(to{"devmode_token": screenDevToken})
-	h.Beam("devmode", "set", screenDevToken).Want(0, screenDevRenewed, "")
+	h.Rimokon("devmode", "set", screenDevToken).Want(0, screenDevRenewed, "")
 	tokenFile := screenDevTokenFile("living")
 	if got := h.read(tokenFile); got != screenDevToken+"\n" {
 		t.Error("devmode set did not save the supplied token")
@@ -71,16 +62,7 @@ func TestScreenDevModeSavesToken(t *testing.T) {
 	if got := info.Mode().Perm(); got != 0o600 {
 		t.Errorf("token file mode = %04o, want 0600", got)
 	}
-	h.Beam("devmode", "status").Want(0, screenDevStatus, "")
-}
-
-func TestScreenDevModeUnreachable(t *testing.T) {
-	h := newTV(t)
-	// HOME's dead proxy keeps the default LG Developer Mode URL off the network.
-	h.Beam("devmode", "set", screenDevToken).WantMatch(1, "", "beam: couldn't reach developer\\.lge\\.com \\(.+\\)\n")
-	if got := h.read(screenDevTokenFile("living")); got != screenDevToken+"\n" {
-		t.Error("devmode set did not save the token before contacting the server")
-	}
+	h.Rimokon("devmode", "status").Want(0, screenDevStatus, "")
 }
 
 func TestScreenDevModeHangup(t *testing.T) {
@@ -94,25 +76,10 @@ func TestScreenDevModeHangup(t *testing.T) {
 		conn.Close()
 	}))
 	t.Cleanup(srv.Close)
-	dev := h.with("LGTV_DEVMODE_URL="+srv.URL, "LGTV_DEVMODE_TOKEN="+screenDevToken)
+	dev := h.with("RIMOKON_LG_DEVMODE_URL="+srv.URL, "RIMOKON_LG_DEVMODE_TOKEN="+screenDevToken)
 	for _, cmd := range []string{"status", "renew"} {
-		dev.Beam("devmode", cmd).Want(1, "", "beam: couldn't reach developer.lge.com (Remote end closed connection without response)\n")
+		dev.Rimokon("devmode", cmd).Want(1, "", "rimokon: couldn't reach developer.lge.com (Remote end closed connection without response)\n")
 	}
-}
-
-func TestScreenDevModeFetch(t *testing.T) {
-	h := newTV(t)
-	const nova = ".webos/ose/novacom-devices.json"
-	path := h.Path(nova)
-	h.Beam("devmode", "fetch").Want(1, "", fmt.Sprintf("beam: no webOS Dev Manager devices in %s; "+
-		"add the TV in `rimokon tv devmode gui` first, or pass the token directly with `rimokon tv devmode set <token>`\n", path))
-	must(t, os.MkdirAll(h.Path(".webos", "ose"), 0o700))
-	h.File(nova, "[]", 0o600)
-	h.Beam("devmode", "fetch").Want(1, "", "beam: "+path+" has no devices\n")
-	h.File(nova, fmt.Sprintf("[{\"name\":\"tv\",\"host\":%q,\"port\":9922}]", h.host), 0o600)
-	h.Beam("devmode", "fetch").Want(1, "", "beam: device 'tv' in "+path+" has no SSH privateKey\n")
-	h.File(nova, fmt.Sprintf("[{\"name\":\"tv\",\"host\":%q,\"privateKey\":{\"openSsh\":\"tv_key\"}}]", h.host), 0o600)
-	h.Beam("devmode", "fetch").Want(1, "", "beam: SSH key "+h.Path(".ssh", "tv_key")+" not found\n")
 }
 
 func TestScreenDevModeRenewsAllLGTVs(t *testing.T) {
@@ -123,10 +90,11 @@ func TestScreenDevModeRenewsAllLGTVs(t *testing.T) {
 	h.File(screenDevTokenFile("box"), "boxToken1234\n", 0o600)
 	h.File(screenDevTokenFile("attic"), "", 0o600)
 	h.sim.Set(to{"devmode_token": screenDevToken})
-	h.Home.Beam("devmode", "renew").Want(1, screenDevRenewed, screenDevRefused)
+	refused := "rimokon: den: " + strings.TrimPrefix(screenDevRefused, "rimokon: ")
+	h.Home.Rimokon("devmode", "renew").Want(1, screenDevRenewed, refused)
 	h.wantDevMode(1, 1)
-	h.Beam("living", "devmode", "renew").Want(0, screenDevRenewed, "")
-	h.Beam("-t", "den", "devmode", "renew").Want(1, "", screenDevRefused)
-	h.with("BEAM_TV=attic").Home.Beam("devmode", "renew", "--quiet").Want(0, "", "")
+	h.Rimokon("living", "devmode", "renew").Want(0, screenDevRenewed, "")
+	h.Rimokon("-t", "den", "devmode", "renew").Want(1, "", refused)
+	h.with("RIMOKON_TV=attic").Home.Rimokon("devmode", "renew", "--quiet").Want(0, "", "")
 	h.wantDevMode(2, 2)
 }

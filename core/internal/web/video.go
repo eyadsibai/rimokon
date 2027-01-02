@@ -20,7 +20,7 @@ func seconds(playing object, name string) int {
 
 // jumpVideo goes ten seconds back or forward in what YouTube plays on the TV. Only the open connection knows
 // where that is (followVideo). The page says which video it shows: another may be on by now.
-func (b *Beam) jumpVideo(body object) (answer, error) {
+func (b *Rimokon) jumpVideo(body object) (answer, error) {
 	by, _ := body["by"].(json.Number)
 	id := word(body, "id")
 	if by != "10" && by != "-10" || id == "" {
@@ -42,7 +42,7 @@ func (b *Beam) jumpVideo(body object) (answer, error) {
 
 // jumpTo is the place that far from where the video is, and the connection to tell: none when another video
 // is on. The next press counts from there, as the TV may not have said so by then.
-func (b *Beam) jumpTo(id string, by int) (p *pipe, to int) {
+func (b *Rimokon) jumpTo(id string, by int) (p *pipe, to int) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	p = b.pipe

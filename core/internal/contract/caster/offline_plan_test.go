@@ -21,7 +21,7 @@ func TestCastOfflinePlanProbesRealMediaWithoutFetching(t *testing.T) {
 	dir := t.TempDir()
 	movie := f.makeMedia(dir, "source.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac")
 	plan := func(path string) object {
-		r := f.Beam("cast", "--plan", "--json", path)
+		r := f.Rimokon("cast", "--plan", "--json", path)
 		r.Want(0, r.Out, "")
 		var p object
 		must(t, json.Unmarshal([]byte(r.Out), &p))
@@ -51,14 +51,14 @@ func TestCasterRefusesPlanFlag(t *testing.T) {
 		t.Run(args[0], func(t *testing.T) {
 			f := bareFixture(t)
 			f.configure(tvConfig{"living", "lg", "127.0.0.9"})
-			f.ForbidTools("beam", "ffprobe", "ffmpeg")
+			f.ForbidTools("rimokon", "ffprobe", "ffmpeg")
 			p := f.Program("cast", args...)
 			f.Within(15*time.Second, "the caster to refuse --plan", p.Ended)
 			r := p.Wait()
 			if r.Code != 2 || !strings.Contains(r.Err, "--plan") {
 				t.Fatalf("misplaced plan flag: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 			}
-			for _, path := range []string{"run/cast", "state/cast", "state/beam/beam.log"} {
+			for _, path := range []string{"run/cast", "state/cast", "state/rimokon/rimokon.log"} {
 				if _, err := os.Stat(f.Path(path)); !os.IsNotExist(err) {
 					t.Errorf("the caster created %s", path)
 				}
@@ -112,7 +112,7 @@ func TestCastOfflinePlanOfSound(t *testing.T) {
 		{"not music at all", all("unknown"), 0, []string{broken}},
 		{"a link's", all("unknown"), 0, []string{"--audio", "https://radio.example/listen"}},
 	} {
-		r := f.Beam(append([]string{"cast", "--plan", "--json", "--to", "living,kitchen,den"}, c.args...)...)
+		r := f.Rimokon(append([]string{"cast", "--plan", "--json", "--to", "living,kitchen,den"}, c.args...)...)
 		var p object
 		if r.Code != c.code || json.Unmarshal([]byte(r.Out), &p) != nil {
 			t.Fatalf("%s: exit %d %q %q", c.name, r.Code, r.Out, r.Err)
@@ -139,7 +139,7 @@ func TestCastOfflinePlanOfSound(t *testing.T) {
 	}
 	// The plan is whole unless a TV has to be asked. (With a Cast device it never is.)
 	for name, complete := range map[string]bool{"song.flac": false, "song.aiff": true} {
-		r := f.Beam("cast", "--plan", "--json", "--to", "living,den", filepath.Join(dir, name))
+		r := f.Rimokon("cast", "--plan", "--json", "--to", "living,den", filepath.Join(dir, name))
 		var p object
 		if r.Code != 0 || json.Unmarshal([]byte(r.Out), &p) != nil || p["complete"] != complete {
 			t.Errorf("%s: exit %d %q, want complete: %v", name, r.Code, r.Out, complete)

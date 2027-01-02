@@ -2,8 +2,10 @@ package caster
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
+	"encoding/xml"
 	"errors"
 	"io"
 	"net"
@@ -14,12 +16,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 )
 
 func TestWhatAMacNeedsForItsSound(t *testing.T) {
 	both, own, old := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, dir := range []string{both, own} {
-		if err := os.MkdirAll(filepath.Join(dir, macSoundApp), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, macsound.App), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +49,7 @@ func TestWhatAMacNeedsForItsSound(t *testing.T) {
 		{"15.0", []string{old, t.TempDir()}, "", none},
 	} {
 		app, err := findMacSound(c.version, c.folders...)
-		if want := filepath.Join(c.app, macSoundApp); c.app != "" && (app != want || err != nil) {
+		if want := filepath.Join(c.app, macsound.App); c.app != "" && (app != want || err != nil) {
 			t.Errorf("macOS %s: %s, %v; want %s", c.version, app, err, want)
 		}
 		if c.app == "" && (app != "" || err == nil || err.Error() != c.says) {
@@ -54,32 +58,104 @@ func TestWhatAMacNeedsForItsSound(t *testing.T) {
 	}
 }
 
-// The Mac app is built with Rimokon Sound where it's looked for here, for the macOS that it's started on.
+// plist is what a property list says at its top, as texts: a value without one is its kind, such as "true".
+func plist(t *testing.T, file string) map[string]string {
+	t.Helper()
+	b, err := os.ReadFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var list struct {
+		Dict struct {
+			All []struct {
+				XMLName xml.Name
+				Text    string `xml:",chardata"`
+			} `xml:",any"`
+		} `xml:"dict"`
+	}
+	if err := xml.Unmarshal(b, &list); err != nil || len(list.Dict.All)%2 != 0 {
+		t.Fatalf("%s: %v\n%s", file, err, b)
+	}
+	says := map[string]string{}
+	for pair := range slices.Chunk(list.Dict.All, 2) {
+		says[pair[0].Text] = cmp.Or(strings.TrimSpace(pair[1].Text), pair[1].XMLName.Local)
+	}
+	return says
+}
+
+// The script that builds the Mac app puts Rimokon Sound where it's looked for here, for the macOS that it's started on.
+// It runs in a copy, with stand-ins for a Mac's tools: swift makes each program that Package.swift names, with the
+// folder of its source in it.
 func TestTheMacAppHasRimokonSound(t *testing.T) {
-	read := func(name string) string {
-		b, err := os.ReadFile("../../../macos/" + name)
+	const macos = "../../../macos"
+	path, dir := os.Getenv("PATH"), t.TempDir()
+	bin, ran := tools(t, map[string]string{
+		"git": "echo v1.2.3", "sips": "", "iconutil": `echo icon >"${!#}"`, "codesign": "",
+		"swift": `if [[ ${!#} == --show-bin-path ]]; then echo "$PWD/made"; exit; fi
+mkdir -p made
+while IFS='"' read -r call name _ source _; do
+  [[ $call != *"executableTarget(name: " ]] || { [[ -d $source ]] && echo "$source" >"made/$name" && chmod +x "made/$name"; } || exit 1
+done <Package.swift`,
+	})
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+path)
+	for _, name := range []string{"build-app.sh", "Package.swift", "AppIcon.png", "Sound.entitlements"} {
+		b, err := os.ReadFile(filepath.Join(macos, name))
 		if err != nil {
 			t.Fatal(err)
 		}
-		return string(b)
-	}
-	build := read("build-app.sh")
-	app, inside, _ := strings.Cut(macSoundApp, "/")
-	at := 0 // what's inside an app is signed before it
-	for _, text := range []string{"app=build/" + app + "\n", `sound="$app/` + inside + `"`, `cp "$bin/RimokonSound" "$sound/Contents/MacOS/RimokonSound"`,
-		`cat > "$sound/Contents/Info.plist"`, "<key>CFBundleExecutable</key><string>RimokonSound</string>", "<key>LSMinimumSystemVersion</key><string>14.2</string>",
-		"<key>LSUIElement</key><true/>", "<key>NSAudioCaptureUsageDescription</key><string>", `codesign --force --sign - "$sound"`, `codesign --force --sign - "$app"`} {
-		n := strings.Index(build[at:], text)
-		if n < 0 {
-			t.Fatalf("build-app.sh lacks %s, or has it too early", text)
+		if err := os.WriteFile(filepath.Join(dir, name), b, 0o600); err != nil {
+			t.Fatal(err)
 		}
-		at += n
 	}
-	if !strings.Contains(read("Package.swift"), `.executableTarget(name: "RimokonSound", path: "Sources/Sound")`) {
-		t.Error("Package.swift doesn't build it")
+	if err := os.CopyFS(filepath.Join(dir, "Sources"), os.DirFS(filepath.Join(macos, "Sources"))); err != nil {
+		t.Fatal(err)
 	}
-	if main := read("Sources/Sound/main.swift"); !strings.Contains(main, "#available(macOS 14.2, *)") {
-		t.Errorf("it's for another macOS: %s", main)
+	cmd := exec.Command(bash, filepath.Join(dir, "build-app.sh"))
+	cmd.Env = append(os.Environ(), "HOME="+dir, "TMPDIR="+dir)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build-app.sh: %v\n%s", err, out)
+	}
+
+	const oldest = "14.2"
+	app, err := findMacSound(oldest, filepath.Join(dir, "build"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	says := plist(t, filepath.Join(app, "Contents/Info.plist"))
+	program := filepath.Join(app, "Contents/MacOS", says["CFBundleExecutable"])
+	if b, err := os.ReadFile(program); err != nil || string(b) != "Sources/Sound\n" {
+		t.Errorf("macOS would start %s, which comes from %q (%v)", program, b, err)
+	}
+	if st, err := os.Stat(program); err == nil && st.Mode()&0o100 == 0 {
+		t.Errorf("%s can't be started: %s", program, st.Mode())
+	}
+	// It's for the app's macOS, as `rimokon voice` needs no newer one. It shows nothing in the Dock, and macOS has words to
+	// ask with, or it would only hear silence
+	if says["LSMinimumSystemVersion"] != plist(t, filepath.Join(app, "../../Info.plist"))["LSMinimumSystemVersion"] || says["LSUIElement"] != "true" ||
+		says["NSAudioCaptureUsageDescription"] == "" || says["NSMicrophoneUsageDescription"] == "" {
+		t.Errorf("macOS is told %q", says)
+	}
+	// What's inside an app is signed before it, as the signature of the whole covers it
+	var signed []string
+	for _, line := range ran() {
+		if what, ok := strings.CutPrefix(line, "codesign "); ok {
+			how, what, _ := strings.Cut(what, " build/")
+			signed = append(signed, what)
+			if microphone := strings.HasSuffix(how, " --entitlements Sound.entitlements"); microphone != (what == macsound.App) {
+				t.Errorf("%s is signed with %s", what, how)
+			}
+		}
+	}
+	if whole, _, _ := strings.Cut(macsound.App, "/"); !slices.Equal(signed, []string{macsound.App, whole}) {
+		t.Errorf("signed in this order: %q", signed)
+	}
+	if may := plist(t, filepath.Join(macos, "Sound.entitlements")); may["com.apple.security.device.audio-input"] != "true" {
+		t.Errorf("it's allowed %q", may)
+	}
+	// No Mac of the tests has a macOS that old, so the program's own limit is read
+	main, err := os.ReadFile(filepath.Join(macos, "Sources/Sound/main.swift"))
+	if err != nil || !strings.Contains(string(main), "#available(macOS "+oldest+", *)") {
+		t.Errorf("it's for another macOS (%v):\n%s", err, main)
 	}
 }
 
@@ -116,7 +192,7 @@ func aMac(t *testing.T, open string) (m *macSound, started func() (socket string
 		}
 		return path
 	}
-	return newMacSound("/Applications/"+macSoundApp, dir), started, func() net.Conn {
+	return newMacSound("/Applications/"+macsound.App, dir), started, func() net.Conn {
 		t.Helper()
 		c, err := net.Dial("unix", started())
 		if err != nil {
@@ -174,11 +250,13 @@ func TestAMacsSoundGoesToTheTV(t *testing.T) {
 
 func TestAMacsSoundIsWhatFFmpegReads(t *testing.T) {
 	m := newMacSound("", "")
-	got := m.conversion(Target{}).Args(0, false)
 	want := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0", "-flush_packets", "1",
 		"-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-f", "mp3", "pipe:1"}
-	if !slices.Equal(got, want) {
-		t.Errorf("%q", got)
+	for _, target := range []Target{{}, {Speakers: &plainFormats}} { // speakers get it as a TV does, and not as a file
+		c := m.conversion(target)
+		if got := c.Args(0, false); !slices.Equal(got, want) || c.isFile() {
+			t.Errorf("%q", got)
+		}
 	}
 }
 
@@ -224,6 +302,19 @@ func TestAMacThatPlaysNothing(t *testing.T) {
 	silence("after an hour's pause", 2*lull)
 	c.Write(part('s', []byte{5, 6, 7, 8, 9})) // less than a whole sample at its end is none
 	sound(5, 6, 7, 8)
+}
+
+// A TV that was paused, or that takes a lot at once and then nothing for a while, is given what waits for it, with no
+// silence in its midst.
+func TestAMacsSoundThatWaitsGoesFirst(t *testing.T) {
+	s, buf := &macStream{parts: make(chan []byte, 1)}, make([]byte, 1<<20)
+	for range 50 {
+		s.parts <- []byte{1, 2, 3, 4}
+		s.upTo = time.Now().Add(-time.Hour)
+		if n, err := s.Read(buf); err != nil || !bytes.Equal(buf[:n], []byte{1, 2, 3, 4}) {
+			t.Fatalf("%d bytes of silence, %v", n, err)
+		}
+	}
 }
 
 // A cast that's stopped ends Rimokon Sound, whether it has connected by then or not.
@@ -379,7 +470,7 @@ func TestStatusSaysThatAMacGivesOnlySilence(t *testing.T) {
 	w.do("play", to, w.film("a.mp4"))
 	w.states("a playing", "b playing")
 	w.group.mu.Lock()
-	w.group.formats[false].sent.Convert = silence // DLNA's
+	w.group.formats[byDLNA].sent.Convert = silence // DLNA's
 	w.group.mu.Unlock()
 	if got := text(w.Status().State.Get("message")); got != mac.onlySilence() {
 		t.Errorf("a broadcast says %q", got)

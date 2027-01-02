@@ -12,12 +12,12 @@ import (
 	"sort"
 	"syscall"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var notHex = lazy.Pattern(`[^0-9a-fA-F]`)
@@ -26,7 +26,7 @@ var notHex = lazy.Pattern(`[^0-9a-fA-F]`)
 func Packet(mac string) ([]byte, error) {
 	raw := notHex.ReplaceAllString(mac, "")
 	if len(raw) != 12 {
-		return nil, fmt.Errorf("invalid MAC address: %s", py.Repr(mac))
+		return nil, fmt.Errorf("invalid MAC address: %s", textfmt.Repr(mac))
 	}
 	b, _ := hex.DecodeString(raw)
 	p := make([]byte, 0, 102)
@@ -68,6 +68,9 @@ type asked struct{}
 // else they do wakes none.
 func Asked(ctx context.Context) context.Context { return context.WithValue(ctx, asked{}, true) }
 
+// Unasked says whether nobody is there, and ctx isn't Asked: a TV that's off stays off then.
+func Unasked(ctx context.Context) bool { return discover.Unattended() && ctx.Value(asked{}) == nil }
+
 // packetWriter is the socket Send writes to (a fake in the tests).
 type packetWriter interface {
 	WriteTo(p []byte, addr net.Addr) (int, error)
@@ -99,14 +102,14 @@ func Send(ctx context.Context, mac, host string) error {
 	if demomode.Active() != nil {
 		return demomode.ErrOutside
 	}
-	if discover.Unattended() && ctx.Value(asked{}) == nil {
+	if Unasked(ctx) {
 		return ErrUnasked
 	}
 	packet, err := Packet(mac)
 	if err != nil {
 		return err
 	}
-	if os.Getenv("BEAM_TEST_NO_WOL") == "1" { // the tests' simulators: make it, send nothing
+	if os.Getenv("RIMOKON_TEST_NO_WOL") == "1" { // the tests' simulators: make it, send nothing
 		return nil
 	}
 	var targets []string
@@ -131,7 +134,7 @@ func Send(ctx context.Context, mac, host string) error {
 			}
 			if err != nil {
 				msg := err.Error()
-				if s, ok := py.OSError(err); ok {
+				if s, ok := textfmt.OSError(err); ok {
 					msg = s
 				}
 				return fmt.Errorf("can't send the wake packet: %s", msg)

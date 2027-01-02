@@ -1,5 +1,5 @@
-// Package webserve is what Beam's own HTTP servers for a TV share: a file with Range seeking
-// and the DLNA headers, and errors as Python's http.server wrote them.
+// Package webserve is what Rimokon's own HTTP servers for a TV share: a file with Range seeking
+// and the DLNA headers, and the page that says an error.
 package webserve
 
 import (
@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // DLNAFlags are the DLNA.ORG_FLAGS the servers send: streaming, with Range seeking.
@@ -46,7 +46,7 @@ var errorText = map[int][2]string{
 	502: {"Bad Gateway", "Invalid responses from another server/proxy"},
 }
 
-// Error answers as Python's BaseHTTPRequestHandler.send_error does.
+// Error answers with code and a page that says it: message, or else what the code stands for.
 func Error(w http.ResponseWriter, r *http.Request, code int, message string) {
 	t, ok := errorText[code]
 	if !ok {
@@ -110,8 +110,8 @@ func parseByteRange(header string, size int64) (kind string, start, end int64) {
 	return "partial", start, end
 }
 
-// latin1 is a header's bytes as Python's http.server reads them (ISO-8859-1): one
-// character per byte, so a UTF-8 digit like "٣" isn't a digit there.
+// latin1 is a header's bytes as ISO-8859-1: one character per byte, so a UTF-8 digit like "٣"
+// isn't a digit there.
 func latin1(s string) string {
 	r := make([]rune, len(s))
 	for i := 0; i < len(s); i++ {
@@ -122,7 +122,7 @@ func latin1(s string) string {
 
 func leadingDigits(s string) string {
 	for i, r := range s {
-		if py.DigitValue(r) < 0 {
+		if textfmt.DigitValue(r) < 0 {
 			return s[:i]
 		}
 	}
@@ -137,11 +137,28 @@ func File(w http.ResponseWriter, r *http.Request, path, mime, subsURL string, mo
 	if err != nil {
 		panic(http.ErrAbortHandler)
 	}
-	size := st.Size()
+	start, length := Part(w, r, st.Size(), mime, subsURL, more)
+	if length == 0 {
+		return
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	if _, err := f.Seek(start, io.SeekStart); err != nil {
+		return
+	}
+	io.CopyN(w, f, length)
+}
+
+// Part answers a request for a file of this size, or for a part of it, as far as the first of its bytes: start and
+// length are those that are left to send. None are for HEAD, or for a part that the file doesn't have.
+func Part(w http.ResponseWriter, r *http.Request, size int64, mime, subsURL string, more map[string]string) (start, length int64) {
 	kind, start, end := parseByteRange(latin1(r.Header.Get("Range")), size)
 	if kind == "invalid" {
 		Error(w, r, 416, "")
-		return
+		return 0, 0
 	}
 	h := w.Header()
 	status := 200
@@ -149,7 +166,6 @@ func File(w http.ResponseWriter, r *http.Request, path, mime, subsURL string, mo
 		status = 206
 		h["Content-Range"] = []string{fmt.Sprintf("bytes %d-%d/%d", start, end, size)}
 	}
-	length := int64(0)
 	if size != 0 {
 		length = end - start + 1
 	}
@@ -165,23 +181,15 @@ func File(w http.ResponseWriter, r *http.Request, path, mime, subsURL string, mo
 		h[k] = []string{v}
 	}
 	w.WriteHeader(status)
-	if r.Method == "HEAD" || length == 0 {
-		return
+	if r.Method == "HEAD" {
+		return 0, 0
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		return
-	}
-	defer f.Close()
-	if _, err := f.Seek(start, io.SeekStart); err != nil {
-		return
-	}
-	io.CopyN(w, f, length)
+	return start, length
 }
 
 // digits is a string of decimal digits as a number, saturating far beyond any file's size.
 func digits(s string) int64 {
-	n, err := strconv.ParseInt(py.ASCIIDigits(s), 10, 64)
+	n, err := strconv.ParseInt(textfmt.ASCIIDigits(s), 10, 64)
 	if err != nil {
 		return math.MaxInt64
 	}

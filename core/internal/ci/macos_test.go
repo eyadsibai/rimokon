@@ -119,7 +119,7 @@ exit 2
 func runMacCheck(dir string, args ...string) ([]byte, error) {
 	cmd := exec.Command("bash", append([]string{"../../../.github/macos-check.sh"}, args...)...)
 	cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/beam", "GITHUB_SERVER_URL=https://github.com")
+		"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/rimokon", "GITHUB_SERVER_URL=https://github.com")
 	return cmd.CombinedOutput()
 }
 
@@ -223,7 +223,7 @@ func TestAURInstallsTheMacGateTestDependency(t *testing.T) {
 func TestAURReservesSunshinePorts(t *testing.T) {
 	// Neither the PR check nor the release packaging can unshare its network.
 	// The screen contracts need the same reservations as the other Linux CI jobs.
-	const setting = "net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010"
+	const setting = "net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000"
 	for _, workflow := range []string{"aur.yml", "release.yml"} {
 		t.Run(workflow, func(t *testing.T) {
 			options := aurContainerOptions(t, workflow)
@@ -432,7 +432,7 @@ func TestReleaseMacGateReplaysHistoricalTag(t *testing.T) {
 			cmd := exec.Command("bash", "-e", "-o", "pipefail", "-c", script)
 			cmd.Dir = checkout
 			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
-				"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/beam", "GITHUB_SERVER_URL=https://github.com",
+				"FIXTURE="+dir, "GITHUB_REPOSITORY=owner/rimokon", "GITHUB_SERVER_URL=https://github.com",
 				"GITHUB_WORKFLOW_SHA="+workflowSHA, "GITHUB_WORKSPACE="+checkout, "RUNNER_TEMP="+t.TempDir())
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != tc.pass {

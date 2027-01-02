@@ -28,16 +28,21 @@ func TestAway_On(t *testing.T) {
 	}
 }
 
-// An answer that comes too late from a Roku at home, which has 4 s, is waited for from one that isn't.
+// An answer that comes too late from a Roku at home, which has 4 s, is waited for from one that isn't. So it is when
+// every device is asked at once, where each has 3 s at home.
 func TestAway_ALongWay(t *testing.T) {
-	const late = 5500 * time.Millisecond
-	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+	far := func(t *testing.T, away bool) (*home, *contract.Way) {
 		h := newTV(t)
 		far := contract.Far(t, h.sim.Host(), h.sim.Port())
 		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'roku'\nhost = '%s'\napi_port = %d\n", far.Host, h.sim.Port()))
 		if away {
 			h.Away()
 		}
+		return h, far
+	}
+	const late = 5500 * time.Millisecond
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h, far := far(t, away)
 		answer := h.Run("rimokon", "tv", "status")
 		far.Late(late)
 		if away {
@@ -45,7 +50,14 @@ func TestAway_ALongWay(t *testing.T) {
 			return
 		}
 		contract.Within(t, late, func() {
-			h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Roku at "+far.Host+" didn't answer\n")
+			h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Roku didn't answer\n")
+		})
+	})
+	t.Run("every device", func(t *testing.T) {
+		contract.HomeAndAway(t, func(t *testing.T, away bool) {
+			h, far := far(t, away)
+			far.Late(4 * time.Second)
+			h.Run("rimokon", "status", "--all", "--json").WantMatch(0, fmt.Sprintf(`(?s).*"reachable": ?%v.*`, away), "")
 		})
 	})
 }

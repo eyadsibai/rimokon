@@ -18,9 +18,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // door is one listener, shared by those that need its address.
@@ -80,10 +80,10 @@ type CannotListen struct {
 	holder  holder // when the port is taken
 }
 
-// Error says who has the port, and how to go on. Beam never takes another port by itself: the
+// Error says who has the port, and how to go on. Rimokon never takes another port by itself: the
 // firewall lets TVs reach this one only.
 func (e *CannotListen) Error() string {
-	why, ok := py.OSError(e.Err)
+	why, ok := textfmt.OSError(e.Err)
 	if !ok {
 		why = e.Err.Error()
 	}
@@ -96,7 +96,7 @@ func (e *CannotListen) Error() string {
 	} else {
 		text += ": " + e.holder.String() + " has the port. Stop it"
 	}
-	return text + ", or set DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall"
+	return text + ", or set RIMOKON_DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall"
 }
 
 func (e *CannotListen) Unwrap() error { return e.Err }

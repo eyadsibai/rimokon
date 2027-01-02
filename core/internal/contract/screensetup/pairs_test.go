@@ -17,14 +17,14 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract/desktop"
 )
 
-// newPairs is a home for beam screen pair: Sunshine knows no Moonlight yet.
+// newPairs is a home for rimokon screen pair: Sunshine knows no Moonlight yet.
 func newPairs(t *testing.T) *home {
 	h := newHome(t)
 	h.state(true)
 	return h
 }
 
-// pair runs beam screen pair with these lines on stdin, and fails the test unless it exits so,
+// pair runs rimokon screen pair with these lines on stdin, and fails the test unless it exits so,
 // having turned the screen on first. No secret is ever in what it prints, the log, or a
 // command line. What it printed from the screen being on.
 func (h *home) pair(code int, lines ...string) *contract.Result {
@@ -43,10 +43,10 @@ func (h *home) pair(code int, lines ...string) *contract.Result {
 }
 
 // noSecrets fails the test if the password, the PIN or the login's header is in out, in what
-// beam.log says, or on a command line while Sunshine was asked.
+// rimokon.log says, or on a command line while Sunshine was asked.
 func (h *home) noSecrets(out string) {
 	h.t.Helper()
-	log, _ := os.ReadFile(h.Path("state", "beam", "beam.log"))
+	log, _ := os.ReadFile(h.Path("state", "rimokon", "rimokon.log"))
 	for _, secret := range []string{password, pin, auth} {
 		if strings.Contains(strings.ReplaceAll(out, desktop.Host, ""), secret) {
 			h.t.Errorf("%q is in what it printed: %q", secret, out)
@@ -62,8 +62,8 @@ func (h *home) noSecrets(out string) {
 	}
 }
 
-// temps are where the runner and the tests keep temporary files, whose random names may hold
-// the PIN's digits (CI's bash ran .../_temp/ae7294bf-....sh, and contract-twice failed on it).
+// The random names of temporary files can contain the PIN by chance.
+// Exclude those paths when checking whether the PIN leaked.
 var temps = func() (dirs []string) {
 	for _, d := range []string{os.Getenv("RUNNER_TEMP"), os.TempDir()} {
 		if d != "" {
@@ -88,7 +88,7 @@ func TestOnACommandLine_AnywhereButInATemporaryFilesPath(t *testing.T) {
 		cmdline, secret string
 		on              bool
 	}{
-		{"beam\x00screen\x00pair\x00" + pin + "\x00", pin, true},
+		{"rimokon\x00screen\x00pair\x00" + pin + "\x00", pin, true},
 		{"curl\x00-d\x00pin=" + pin + "&x=1\x00", pin, true},
 		{"tool\x00-p" + pin + "\x00", pin, true},
 		{"tool\x00PIN" + pin + "\x00", pin, true},
@@ -101,7 +101,7 @@ func TestOnACommandLine_AnywhereButInATemporaryFilesPath(t *testing.T) {
 		{"x\x00" + strings.TrimPrefix(auth, "Basic ") + "\x00", strings.TrimPrefix(auth, "Basic "), true},
 		// a runner's random path with the PIN's digits in it (CI, 2026-12-15)
 		{"/usr/bin/bash\x00-e\x00" + runner + "/ae" + pin + "bf-f6ec-4fde.sh\x00", pin, false},
-		{"cat\x00" + tmp + "/beam-contract-x" + pin + "y/z\x00", pin, false},
+		{"cat\x00" + tmp + "/rimokon-contract-x" + pin + "y/z\x00", pin, false},
 	} {
 		if got := onACommandLine([]byte(c.cmdline), c.secret, []string{runner, tmp}); got != c.on {
 			t.Errorf("%q: %v, want %v", c.cmdline, got, c.on)
@@ -195,16 +195,16 @@ func TestPairs_SunshinesCertificateWhereItsConfSays(t *testing.T) {
 // How contract-go failed on #290: a line from process 87294, the PIN being 7294.
 func TestPairs_ALogLineWhosePidHoldsThePIN(t *testing.T) {
 	h := newPairs(t)
-	if err := os.MkdirAll(h.Path("state", "beam"), 0o700); err != nil {
+	if err := os.MkdirAll(h.Path("state", "rimokon"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("state/beam/beam.log", "2026-12-15T11:22:12.510+0300 rimokon INFO [8"+pin+"] screen on: exit 0 in 6.54s\n", 0o600)
+	h.File("state/rimokon/rimokon.log", "2026-12-15T11:22:12.510+0300 rimokon INFO [8"+pin+"] screen on: exit 0 in 6.54s\n", 0o600)
 	wantEnd(t, h.pair(0, user, password, pin).Out, paired)
 }
 
 func TestPairs_ItWaitsForSunshine(t *testing.T) {
 	h := newPairs(t)
-	h.sun.Change(func(c *desktop.SunshineConf) { c.Late = 8 * time.Second }) // its web API answers a while after it has started (after beam screen on is done)
+	h.sun.Change(func(c *desktop.SunshineConf) { c.Late = 8 * time.Second }) // its web API answers a while after it has started (after rimokon screen on is done)
 	wantEnd(t, h.pair(0, user, password, pin).Out, paired)
 }
 
@@ -235,7 +235,7 @@ func TestPairs_AWrongLogin(t *testing.T) {
 		t.Errorf("said so %d times: %q", n, r.Out)
 	}
 	r = h.pair(1, user, "nope", user, "nope", user, "nope")
-	if want := "beam screen pair: Sunshine turned down that username and password. Forgot them? Stop Sunshine " +
+	if want := "rimokon: Sunshine turned down that username and password. Forgot them? Stop Sunshine " +
 		"(rimokon screen off), then: sunshine --creds <username> <password>\n"; r.Err != want {
 		t.Errorf("stderr %q", r.Err)
 	}
@@ -274,12 +274,9 @@ func TestPairs_ANewLogin(t *testing.T) {
 	// (made only in a terminal, where there's a yes: TestAsks_ItPairs)
 	h := newPairs(t)
 	h.sun.Change(func(c *desktop.SunshineConf) { c.Login = nil })
-	for _, name := range []string{"beam", "rimokon"} { // the one that was run starts it; the advice has the new one
-		r := h.Run(name, "screen", "pair")
-		if want := name + " screen pair: Sunshine has no login yet: open https://localhost:47990 to make one, then: rimokon " +
-			"screen pair\n"; r.Code != 1 || r.Err != want {
-			t.Errorf("exit %d, stderr %q, want %q", r.Code, r.Err, want)
-		}
+	if r := h.Rimokon("screen", "pair"); r.Code != 1 || r.Err != "rimokon: Sunshine has no login yet: open https://localhost:47990 "+
+		"to make one, then: rimokon screen pair\n" {
+		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	if made := h.made(); len(made) > 0 {
 		t.Errorf("a login was made: %v", made)
@@ -315,7 +312,7 @@ func TestPairs_SomethingElseOnThePortIsSentNothing(t *testing.T) {
 	h.state(true)
 	port := strconv.Itoa(h.sun.Port)
 	r := h.pair(1, user, password, pin)
-	if want := "beam screen pair: what answers on port " + port + " isn't this Sunshine (its certificate isn't " + pem +
+	if want := "rimokon: what answers on port " + port + " isn't this Sunshine (its certificate isn't " + pem +
 		"), so Rimokon sends it nothing\n"; r.Err != want {
 		t.Errorf("stderr %q\nwant   %q", r.Err, want)
 	}
@@ -323,7 +320,7 @@ func TestPairs_SomethingElseOnThePortIsSentNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	r = h.pair(1, user, password, pin)
-	if want := "beam screen pair: can't read Sunshine's certificate (" + pem + "), to check it's Sunshine answering on " +
+	if want := "rimokon: can't read Sunshine's certificate (" + pem + "), to check it's Sunshine answering on " +
 		"port " + port + "; is Sunshine set up with another config folder?\n"; r.Err != want {
 		t.Errorf("stderr %q\nwant   %q", r.Err, want)
 	}
@@ -338,15 +335,15 @@ func TestPairs_WhatSunshineSaysIsShownAndNotLogged(t *testing.T) {
 	h.sun.Change(func(c *desktop.SunshineConf) {
 		c.Says["/api/clients/list"] = desktop.Answer{Code: 500, Body: map[string]any{"error": "Bad refusal of hunter2"}}
 	})
-	if r := h.pair(1); r.Err != "beam screen pair: Sunshine answered 500: Bad refusal of hunter2\n" {
+	if r := h.pair(1); r.Err != "rimokon: Sunshine answered 500: Bad refusal of hunter2\n" {
 		t.Errorf("stderr %q", r.Err)
 	}
 	h.sun.Change(func(c *desktop.SunshineConf) { c.Garbage = "hunter2\r\n\r\n" })
 	r := h.pair(1)
-	if !regexp.MustCompile(`\Abeam screen pair: couldn't talk to Sunshine on port ` + port + `: .*hunter2.*\n+\z`).MatchString(r.Err) {
+	if !regexp.MustCompile(`\Arimokon: couldn't talk to Sunshine on port ` + port + `: .*hunter2.*\n+\z`).MatchString(r.Err) {
 		t.Errorf("stderr %q", r.Err)
 	}
-	log, _ := os.ReadFile(h.Path("state", "beam", "beam.log"))
+	log, _ := os.ReadFile(h.Path("state", "rimokon", "rimokon.log"))
 	if strings.Contains(string(log), "hunter2") {
 		t.Errorf("the log has what Sunshine said: %q", log)
 	}
@@ -360,7 +357,7 @@ func TestPairs_WhatSunshineSaysIsShownAndNotLogged(t *testing.T) {
 		c.Garbage = ""
 		c.Says["/api/clients/list"] = desktop.Answer{Code: 403, Body: map[string]any{}}
 	})
-	if r := h.pair(1); r.Err != "beam screen pair: Sunshine refused this computer's own address (see origin_web_ui_allowed "+
+	if r := h.pair(1); r.Err != "rimokon: Sunshine refused this computer's own address (see origin_web_ui_allowed "+
 		"in sunshine.conf)\n" {
 		t.Errorf("stderr %q", r.Err)
 	}
@@ -372,7 +369,7 @@ func TestPairs_ItStaysOnThisComputer(t *testing.T) {
 	h.sun.Change(func(c *desktop.SunshineConf) {
 		c.Says["/api/clients/list"] = desktop.Answer{Code: 302, Headers: [][2]string{{"Location", "http://" + h.sim.Host() + ":1817/_sim/state"}}}
 	})
-	if r := h.pair(1); r.Err != "beam screen pair: Sunshine answered 302\n" {
+	if r := h.pair(1); r.Err != "rimokon: Sunshine answered 302\n" {
 		t.Errorf("stderr %q", r.Err)
 	}
 	var paths []string
@@ -401,20 +398,17 @@ func TestPairs_AScreenThatDoesntStart(t *testing.T) {
 	if reqs := h.sun.Requests(); r.Code != 1 || len(reqs) > 0 {
 		t.Errorf("exit %d, Sunshine was sent %v", r.Code, reqs)
 	}
-	wantEnd(t, r.Out, "rimokon screen pair: rimokon screen on didn't start; see what it said above\n")
+	wantEnd(t, r.Out, "not paired: rimokon screen on didn't start; see what it said above\n")
 }
 
 func TestPairs_ATVThatCant(t *testing.T) {
 	h := newPairs(t)
 	box := *h
-	box.Home = h.With("BEAM_TV=box")
-	for _, name := range []string{"beam", "rimokon"} {
-		box.Run(name, "screen", "pair").Want(1, "", name+" screen: box is a samsung TV; the wireless screen needs an LG or Android TV (pick "+
-			"one: rimokon -t <tv> screen pair)\n")
-	}
+	box.Home = h.With("RIMOKON_TV=box")
+	box.Rimokon("screen", "pair").Want(1, "", "rimokon: box is a samsung TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)\n")
 	if acts := h.Acts(); len(acts) > 0 {
 		t.Errorf("done on the desktop: %q", acts)
 	}
 	h.ConfigTOML("# none yet\n")
-	h.fed(nil, "pair").Want(1, "", "beam screen: no TV set up yet; run: rimokon setup\n")
+	h.fed(nil, "pair").Want(1, "", "rimokon: no TV set up yet; run: rimokon setup\n")
 }

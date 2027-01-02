@@ -11,7 +11,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
@@ -42,9 +42,9 @@ func TestOptionalActualSocoCLI(t *testing.T) {
 	// The cached uv executable's shell trampoline also uses realpath.
 	// Keep the scratch PATH restricted to the test's explicitly named tools.
 	if realpath, err := exec.LookPath("realpath"); err == nil {
-		h.Stub("realpath", "exec "+py.ShellQuote(realpath)+` "$@"`)
+		h.Stub("realpath", "exec "+textfmt.ShellQuote(realpath)+` "$@"`)
 	}
-	h.Stub("sonos", pythonBackedToolCommand(path))
+	h.Stub("sonos", withoutBytecode(path))
 	version := h.Run("sonos", "--version")
 	if version.Code != 0 || !regexp.MustCompile(`\b0\.4\.82\b`).MatchString(version.Out) {
 		t.Fatalf("the optional SoCo witness requires pinned 0.4.82: exit %d %q %q", version.Code, version.Out, version.Err)
@@ -61,7 +61,7 @@ func TestOptionalActualSocoCLI(t *testing.T) {
 		initial := h.kitchen.State().Playback
 		ref := external(command)
 		must(t, h.kitchen.Set(map[string]any{"playback": initial}))
-		got := h.Beam("sonos", command)
+		got := h.Rimokon("sonos", command)
 		want(t, got.Code, ref.Code)
 		want(t, got.Out, ref.Out)
 		if ref.Code != 0 {
@@ -100,7 +100,7 @@ func TestOptionalActualSocoCLI(t *testing.T) {
 			Metadata:      `<DIDL-Lite xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/" xmlns:r="urn:schemas-rinconnetworks-com:metadata-1-0/"><item><dc:title>Chapter one</dc:title><dc:creator>Writer</dc:creator><upnp:class>object.item.audioItem.audioBook</upnp:class><r:narrator/></item></DIDL-Lite>`},
 	} {
 		h.kitchen.SetTrack(track)
-		ref, got := external("track"), h.Beam("sonos", "track")
+		ref, got := external("track"), h.Rimokon("sonos", "track")
 		want(t, ref.Code, 0)
 		want(t, got.Code, 0)
 		want(t, got.Out, ref.Out)
@@ -123,7 +123,7 @@ func TestOptionalActualSocoCLI(t *testing.T) {
 	tvUntouched(h, before)
 
 	must(t, os.Remove(h.Path("bin/sonos")))
-	r := h.Beam("sonos", "start")
+	r := h.Rimokon("sonos", "start")
 	want(t, r.Code, 1)
 	contains(t, r.Err, "for 'start', install soco-cli")
 	h.ok("sonos", "stop")

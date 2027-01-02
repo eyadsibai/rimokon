@@ -1,11 +1,11 @@
 //go:build linux
 
-// Package mpris is beam's contract for beam mpris, the media keys: the TV as a media player
+// Package mpris is rimokon's contract for rimokon mpris, the media keys: the TV as a media player
 // on the session bus (MPRIS), for desktop media keys, playerctl and bar widgets. What the
 // desktop sees there, and what its keys reach: the caster while it plays something, otherwise
-// the TV's keys through beam tv.
+// the TV's keys through rimokon tv.
 //
-// Every test has a session bus of its own (dbus-daemon, see dbustest), which beam is told of
+// Every test has a session bus of its own (dbus-daemon, see dbustest), which rimokon is told of
 // as a desktop session tells it: DBUS_SESSION_BUS_ADDRESS. The TV is the Android TV
 // simulator, paired; the caster's background service is a stand-in on its socket (castStub
 // below), which keeps what it was sent. The test looks at the player through its own
@@ -87,7 +87,7 @@ type settings struct {
 	app     string // in front on the TV at the start
 	speaker bool   // a speaker is linked to the TV
 	raise   bool   // omarchy-shell is there (CanRaise)
-	another bool   // the TV beam picks is another, a DLNA one: the TV is only living by name
+	another bool   // the TV rimokon picks is another, a DLNA one: the TV is only living by name
 	expands bool   // the config contains a shell expression where TOML expects a value
 }
 
@@ -101,7 +101,7 @@ func showing(app string) option {
 }
 
 // newDesk is a home with an Android TV (the simulator, showing its home screen unless told
-// otherwise), a session bus and the test's connection to it. Nothing runs beam mpris yet.
+// otherwise), a session bus and the test's connection to it. Nothing runs rimokon mpris yet.
 func newDesk(t *testing.T, opts ...option) *desk {
 	t.Helper()
 	t.Parallel()
@@ -124,7 +124,7 @@ func newDesk(t *testing.T, opts ...option) *desk {
 
 	speaker := ""
 	if s.speaker {
-		// It's never asked: beam mpris only needs to know it's there
+		// It's never asked: rimokon mpris only needs to know it's there
 		speaker = "speaker = 'den'\n"
 		d.extraConfig = "[speaker.den]\nkind = 'heos'\nhost = '127.0.0.1'\nport = 9\n"
 	}
@@ -181,9 +181,9 @@ func (d *desk) androidTV(app, extra string) *contract.Sim {
 	})
 	sim.Set(map[string]any{"app": app})
 	s := sim.Simulator.(*atvremote.Sim)
-	must(d.t, os.MkdirAll(d.Path("config/beam/keys"), 0o700))
-	d.File("config/beam/keys/androidtv-cert.pem", string(certPEM), 0o600)
-	d.File("config/beam/keys/androidtv-key.pem", string(keyPEM), 0o600)
+	must(d.t, os.MkdirAll(d.Path("config/rimokon/keys"), 0o700))
+	d.File("config/rimokon/keys/androidtv-cert.pem", string(certPEM), 0o600)
+	d.File("config/rimokon/keys/androidtv-key.pem", string(keyPEM), 0o600)
 	pick := tvName
 	if strings.Contains(d.extraConfig, "[tv.other]") {
 		pick = "other"
@@ -196,15 +196,15 @@ func (d *desk) androidTV(app, extra string) *contract.Sim {
 	return sim
 }
 
-// ---------- beam mpris ----------
+// ---------- rimokon mpris ----------
 
-// start runs beam mpris, and waits until it's on the bus (holds its lock).
+// start runs rimokon mpris, and waits until it's on the bus (holds its lock).
 func (d *desk) start() *contract.Process {
 	d.t.Helper()
 	return d.startAs("mpris")
 }
 
-// startAs is start, with these words for beam ("-t", "living", "mpris").
+// startAs is start, with these words for rimokon ("-t", "living", "mpris").
 func (d *desk) startAs(words ...string) *contract.Process {
 	d.t.Helper()
 	p := d.Start(words...)
@@ -219,9 +219,9 @@ func (d *desk) startAs(words ...string) *contract.Process {
 			}
 		}
 	})
-	d.Until("beam mpris to be on the bus", func() bool { return d.owner(bridgeName) != "" || p.Ended() })
+	d.Until("rimokon mpris to be on the bus", func() bool { return d.owner(bridgeName) != "" || p.Ended() })
 	if d.owner(bridgeName) == "" {
-		d.t.Fatalf("beam mpris ended: exit %d, stdout %q, stderr %q", p.Wait().Code, p.Out(), p.Err())
+		d.t.Fatalf("rimokon mpris ended: exit %d, stdout %q, stderr %q", p.Wait().Code, p.Out(), p.Err())
 	}
 	return p
 }
@@ -431,9 +431,9 @@ func (d *desk) waitCastSent(want ...string) {
 
 // ---------- the rest ----------
 
-// logged is the lines of beam's log.
+// logged is the lines of rimokon's log.
 func (d *desk) logged() string {
-	b, _ := os.ReadFile(d.Path("state/beam/beam.log"))
+	b, _ := os.ReadFile(d.Path("state/rimokon/rimokon.log"))
 	return string(b)
 }
 

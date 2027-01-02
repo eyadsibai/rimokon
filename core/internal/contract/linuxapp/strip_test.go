@@ -66,7 +66,7 @@ func (s *controls) put(name, text string) {
 	}
 }
 
-// now has beam say this of the TV from here on, and the app ask.
+// now has rimokon say this of the TV from here on, and the app ask.
 func (s *controls) now(status string) {
 	s.t.Helper()
 	s.put("status-living_room.json", status)
@@ -329,6 +329,37 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 	}
 }
 
+// A cast on several TVs is on the remote's TV while it's one of them, and until it's over there. Otherwise the remote says
+// which TVs have it, and shows what plays on its own.
+func TestACastOnSeveralOtherTVsSaysWhich(t *testing.T) {
+	for lang, on := range map[string]func(tvs ...string) string{
+		"en": func(tvs ...string) string { return "Casting on " + strings.Join(tvs, ", ") },
+		"ar": func(tvs ...string) string {
+			return "البث على \u2068" + strings.Join(tvs, "\u2069، \u2068") + "\u2069"
+		},
+	} {
+		t.Run(lang, func(t *testing.T) {
+			here := appWords(t, lang)["remote.cast.playing"].(string)
+			s := strip(t, "LANGUAGE="+lang)
+			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"paused","position":61,"duration":300}}`)
+			for _, c := range []struct {
+				group, says string
+				own         bool // what plays on the remote's TV shows, and not the cast's bar
+			}{
+				{`{"name":"den","state":"playing"},{"name":"guest_room","state":"paused"}`, on("den", "guest room"), true},
+				{`{"name":"den","state":"playing"},{"name":"living_room","state":"playing"}`, here, false},
+				{`{"name":"den","state":"playing"},{"name":"living_room","state":"stopped","message":"Another video plays on the TV"}`, on("den"), true},
+			} {
+				s.says("cast", `{"state":"playing","queue":[{"title":"Boats","src":"/v/b.mkv"}],"index":0,"title":"Boats","src":"/v/b.mkv","position":61,"duration":601,"leader":"den","group":[`+c.group+`]}`)
+				s.remote(c.says, func(l looked) bool {
+					return l.text("Boats") && l.text(c.says) && slices.Contains(l.Bars, 300) == c.own && slices.Contains(l.Bars, 601) != c.own
+				})
+			}
+			s.quit()
+		})
+	}
+}
+
 // A title stands at the side the window begins at, whatever language it's in: at the right in Arabic,
 // over the line that says how it plays. YouTube's has its mark in the same line, and that comes first.
 func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
@@ -372,6 +403,14 @@ func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
 				file = "\u200f\u2068Videos\u2069 · \u20681 MB\u2069"
 			}
 			at("cast", file) // under a video's name
+			// A link, and a song from a media server, have a sign in front in the queue
+			s.says("cast", `{"state":"playing","queue":[{"title":"Harbour","src":"https://example.com/a.mp4","kind":"url"},{"title":"Rain","artist":"Clouds","src":"library:nas:1","kind":"library"}],"index":0,"title":"Harbour","position":61,"duration":601}`)
+			link, song := "󰌹  Harbour", "󰒋  Rain · Clouds"
+			if right {
+				link, song = "\u200f\u2068󰌹\u2069  \u2068Harbour\u2069", "\u200f\u2068󰒋\u2069  \u2068Rain\u2069 · \u2068Clouds\u2069"
+			}
+			at("cast", link)
+			at("cast", song)
 			s.quit()
 		})
 	}
@@ -431,6 +470,15 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 	}
 }
 
+// apart says whether the buttons have been laid out: until then the new ones are all at one place.
+func apart(buttons map[string]lookedKey) bool {
+	places := map[[2]float64]bool{}
+	for _, b := range buttons {
+		places[[2]float64{b.X, b.Y}] = true
+	}
+	return len(places) == len(buttons)
+}
+
 // A fifth or ninth button takes a new row from the touchpad. The fourth
 // favourite is still one tap away, even in the smallest remote.
 func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
@@ -446,7 +494,7 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 			s.put("apps.json", four+"}")
 			s.call("testRefreshApps")
 			before := s.remote("all four apps at minimum size", func(l looked) bool {
-				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 &&
+				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 && apart(l.Launchers) &&
 					l.Power.Width > 0 && l.Pad.Width > 0 && l.Pad.Width < 400
 			})
 			shows := []string{"news", "family night", "series", "sport", "سهرة العائلة في نهاية الأسبوع بعد العشاء"}
@@ -459,7 +507,7 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 				s.put("apps.json", four+`,"shows":[`+strings.Join(entries, ",")+"]}")
 				s.call("testRefreshApps")
 				after := s.remote("all the app and show buttons", func(l looked) bool {
-					return l.Launchers[shows[count-1]].Y > 0
+					return l.Launchers[shows[count-1]].Y > 0 && apart(l.Launchers)
 				})
 				after.stays(t, "adding show rows", before)
 				if after.Power != before.Power {

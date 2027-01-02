@@ -17,7 +17,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func messageHelp() string {
@@ -27,18 +26,19 @@ func messageHelp() string {
 Show a full-screen message for 5s to 10m (default 15s). Never wake the TV.
 TV off or unreachable before sending: exit 3. Delivery uncertain: exit 1.
 Ctrl-C or --clear ends this TV's message. A previous app may need Play again.
---over pauses a single Rimokon film and resumes it afterwards. End broadcasts first.
+--over pauses a single Rimokon film and resumes it afterwards. End a broadcast or a
+live stream first, and a YouTube video in a Cast device's own app.
 --save makes a local 1920×1080 picture without connecting to a TV.
 --size small|medium|large (default large), --font rounded|NAME|FILE,
 --color '#RRGGBB' and --background '#RRGGBB' set the picture's appearance.
 --stdin keeps the text out of the command line. Long text wraps and shrinks.
 Requires FFmpeg with libass and, for playback, libx264. Installed font names
 need fc-match (fontconfig). Use .ttf/.otf/.ttc files directly.
-`, naming.Command())
+`, naming.New)
 }
 
 // Parse before reading settings so help and --save also work offline.
-func (b *beam) messagePicture(ctx context.Context, args []string, r *request) int {
+func (b *rimokon) messagePicture(ctx context.Context, args []string, r *request) int {
 	b.logAs = "-"
 	var opts message.Options
 	var path string
@@ -56,7 +56,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 	flags.BoolVar(&over, "over", false, "")
 	flags.DurationVar(&duration, "for", messageLasts, "")
 	bad := func() int {
-		fmt.Fprintln(b.stderr, naming.Command()+": invalid message options; see "+naming.Command()+" message --help")
+		fmt.Fprintln(b.stderr, naming.New+": invalid message options; see "+naming.New+" message --help")
 		return 2
 	}
 	if err := flags.Parse(args); err != nil {
@@ -85,8 +85,9 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return code
 		}
 	}
-	if path == "" && !clear && r != nil && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
-		return b.failed(route.ErrMedia)
+	// (what's only controlled can't show one at home either, which is said below)
+	if path == "" && !clear && r != nil && !device.About(r.kind).ControlOnly && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
+		return b.failed(route.ErrMedia, b.calledFor(r))
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
 		if stdin {
@@ -95,7 +96,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 				return 0
 			}
 			if err != nil || len(v) > message.MaxTextBytes {
-				fmt.Fprintln(b.stderr, naming.Command()+": could not read message text or it is too long")
+				fmt.Fprintln(b.stderr, naming.New+": could not read message text or it is too long")
 				return 2
 			}
 			opts.Text = string(v)
@@ -122,35 +123,39 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return b.die("choose a TV with rimokon setup before sending a message")
 		}
 		name := r.tv.Value("name")
+		c := &command{rimokon: b, tv: name, kind: r.kind}
 		if clear {
-			return b.messageError(ctx, caster.ClearMessage(name))
+			return b.messageError(ctx, caster.ClearMessage(ctx, name), c.called())
 		}
 		if k := device.About(r.kind); k.ControlOnly {
-			return b.usage(k.Name + " can't receive a message video")
+			return c.usage(k.Name + " can't receive a message video")
 		}
 		if device.About(r.kind).NoNetwork {
-			return b.usage("an HDMI-CEC TV can't receive a message video")
+			return c.usage("an HDMI-CEC TV can't receive a message video")
 		}
 		b.exportFor(r)
 		conf := tvConfig(name, r.tv)
 		drv, err := device.Open(conf)
 		if err != nil {
-			return b.failed(err)
+			return b.failed(err, c.called())
 		}
-		c := &command{beam: b, drv: drv, tv: name, kind: r.kind}
+		c.drv = drv
 		to, err := c.messageTo(ctx, conf, screenUsesCast(r.kind, r.tv))
 		if err != nil {
 			return c.notShown("message", err)
 		}
 		if to.Host == "" {
-			return b.die("no TV address; run: rimokon setup")
+			return c.die("no TV address; run: rimokon setup")
 		}
 		err = c.sendMessage(ctx, to, over, duration, opts)
+		if to.other {
+			c.tv = "" // what went wrong isn't about this TV
+		}
 		var failure *device.Error
 		if errors.As(err, &failure) {
 			return c.notShown("message", err)
 		}
-		return b.messageError(ctx, err)
+		return b.messageError(ctx, err, c.called())
 	})
 }
 
@@ -192,15 +197,20 @@ func (c *command) sendMessage(ctx context.Context, to messageTarget, over bool, 
 	err := caster.ShowMessage(ctx, to.MessageTarget, over, lasts, c.stdout, func(ctx context.Context, dir string) (string, error) {
 		return message.Movie(ctx, dir, opts, lasts)
 	})
+	return c.ofATVThatsOff(to, err, device.MessageUnreachable, device.MessageOff)
+}
+
+// ofATVThatsOff is err, in the words of unreachable or off when it's that the TV is, as the caster says it.
+func (c *command) ofATVThatsOff(to messageTarget, err error, unreachable, off func(device.Driver, string, error) error) error {
 	drv := c.drv
 	if to.other {
 		drv = nil // what turns on the TV set up doesn't turn on another
 	}
 	switch {
 	case errors.Is(err, caster.ErrMessageUnreachable):
-		return device.MessageUnreachable(drv, to.conf.Name, err)
+		return unreachable(drv, to.conf.Name, err)
 	case errors.Is(err, caster.ErrMessageStandby):
-		return device.MessageOff(drv, to.conf.Name, err)
+		return off(drv, to.conf.Name, err)
 	}
 	return err
 }
@@ -232,11 +242,11 @@ func powerNow(ctx context.Context, drv device.Driver, conf device.Config) string
 	return reader.Inventory(wait, conf).Power
 }
 
-func (b *beam) messageError(ctx context.Context, err error) int {
+func (b *rimokon) messageError(ctx context.Context, err error, about ...string) int {
 	if err == nil || err == ctx.Err() {
 		return 0
 	}
-	fmt.Fprintln(b.stderr, naming.Command()+":", textfmt.PrintableLines(fmt.Sprint(err)))
+	say(b.stderr, err, about...)
 	return 1
 }
 

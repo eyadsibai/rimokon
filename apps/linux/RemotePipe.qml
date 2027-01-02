@@ -52,7 +52,7 @@ Process {
     if (!remote.onTv) return
     waking = true
     wakeGiveUp.restart()
-    remote.run(svc.beam(["tv", "on"]))
+    remote.run(svc.rimokon(["tv", "on"]))
     remote.send("wake")
   }
   // If it isn't up in 40 s (Wake-on-LAN off in the TV's settings, say), stop
@@ -78,7 +78,7 @@ Process {
   readonly property bool notPaired: why === "not_paired" || why === "pairing_refused"
   readonly property Timer reconnect: Timer { interval: 3000; onTriggered: { pipe.retrying = true; if (pipe.live) pipe.running = true } }
 
-  command: remote.svc.beam(["tv", "pipe"])
+  command: remote.svc.rimokon(["tv", "pipe"])
   environment: pipeEnvironment
   running: live
   stdinEnabled: true
@@ -95,6 +95,8 @@ Process {
           // Back on: a pointer socket opened in standby (or Screen Off) is dead, so start afresh
           if (wasDark && !tvOff && !screenOff) { waking = false; wakeGiveUp.stop(); restarting = true; pipe.running = false }
         }
+        // Another app is in front. Its name comes with a look at the TV, and the next one may be seconds away
+        if (m.grid !== undefined && (m.grid || "") !== remote.typing.tvGrid) svc.refresh()
         remote.typing.hear(m)
         // The TV's own volume, changed on the TV: never a linked speaker's
         if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)
@@ -107,8 +109,9 @@ Process {
     onRead: function(line) {
       if (pipe.forTarget !== svc.target) return
       pipeErrors = (pipeErrors + line + "\n").slice(-4000)
-      // A command the TV refused, said as the pipe goes on: "<tool> pipe: key: <why>"
-      let said = /^\S+ pipe: (\S+): (.*)$/.exec(line)
+      // A command the TV refused, said as the pipe goes on: "rimokon: pipe: key: <why>", with the TV's name before
+      // "pipe" when several are set up
+      let said = /^rimokon: (?:\S+: )?pipe: (\S+): (.*)$/.exec(line)
       if (said && said[1] === "voice") remote.hearTalk("failed", said[2])
       else if (said) { keyError = said[2]; keyErrorClear.restart() }
     }

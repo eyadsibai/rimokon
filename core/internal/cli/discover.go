@@ -12,15 +12,15 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-// wanted is what's given to beam setup, without the spaces around it: an address in numbers, or
+// wanted is what's given to rimokon setup, without the spaces around it: an address in numbers, or
 // an HDMI-CEC adapter (auto, or its device). The error says it's neither.
 func wanted(given string) (string, error) {
 	want := strings.TrimSpace(given)
@@ -35,9 +35,9 @@ func wanted(given string) (string, error) {
 
 func isAdapter(want string) bool { return want == "auto" || strings.HasPrefix(want, "/") }
 
-// discover is beam discover: the TVs and speakers on the network, each with the name it's set
+// discover is rimokon discover: the TVs and speakers on the network, each with the name it's set
 // up under. s is the config.
-func (b *beam) discover(asJSON bool, s *config.Dict) error {
+func (b *rimokon) discover(asJSON bool, s *config.Dict) error {
 	var err error
 	code := b.stoppably(context.Background(), func(ctx context.Context) int {
 		err = b.discoverUntil(ctx, asJSON, s)
@@ -49,7 +49,7 @@ func (b *beam) discover(asJSON bool, s *config.Dict) error {
 	return err
 }
 
-func (b *beam) discoverUntil(ctx context.Context, asJSON bool, s *config.Dict) error {
+func (b *rimokon) discoverUntil(ctx context.Context, asJSON bool, s *config.Dict) error {
 	fmt.Fprintln(b.stderr, "searching the network...")
 	devices, _, err := findDevices(ctx, "", b.stderr)
 	if err != nil {
@@ -72,6 +72,9 @@ func (b *beam) discoverUntil(ctx context.Context, asJSON bool, s *config.Dict) e
 			if n := setUpAs(d); n != "" {
 				rows[i][4] = "(set up as " + n + ")"
 			}
+			if d.Shut() != "" {
+				rows[i][4] = strings.TrimSpace(rows[i][4] + " (can't be controlled)")
+			}
 			if rooms := groupedRooms(d); len(rooms) > 0 {
 				names := make([]string, len(rooms))
 				for j, m := range rooms {
@@ -86,7 +89,7 @@ func (b *beam) discoverUntil(ctx context.Context, asJSON bool, s *config.Dict) e
 	return err
 }
 
-// stopped is the error of a command that a signal ended: beam's exit code.
+// stopped is the error of a command that a signal ended: rimokon's exit code.
 type stopped int
 
 func (stopped) Error() string { return "stopped by a signal" }
@@ -138,17 +141,17 @@ func search(ctx context.Context, want string, stderr io.Writer) (devices []disco
 	}
 	addr, bad := netip.ParseAddr(want)
 	if discover.Off() && (bad != nil || !addr.IsLoopback()) {
-		fmt.Fprintln(stderr, "discover: not searching the network (BEAM_NO_DISCOVERY is set)")
+		say(stderr, "not searching the network (RIMOKON_NO_DISCOVERY is set)")
 		return nil, false, nil
 	}
 	nets, err := discover.Networks()
 	if bad == nil {
 		if nets, err = discover.At(addr); err == nil && len(nets) == 0 {
-			return nil, false, nil // beam setup says that nothing answered there
+			return nil, false, nil // rimokon setup says that nothing answered there
 		}
 	}
 	if err == nil && len(nets) == 0 {
-		fmt.Fprintln(stderr, naming.Command()+": this computer isn't on a home network now (no Wi-Fi or cable with a private address)")
+		fmt.Fprintln(stderr, naming.New+": this computer isn't on a home network now (no Wi-Fi or cable with a private address)")
 		return nil, false, nil
 	}
 	var short discover.Shortfall
@@ -183,9 +186,9 @@ func search(ctx context.Context, want string, stderr io.Writer) (devices []disco
 		rimokonlog.LogSafe("rimokon", "DEBUG", fmt.Sprintf("discover: another program has UDP port %d, so the search went out from any free one", discover.CastingPort()), "")
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, naming.Command()+": couldn't search the network:", err)
+		fmt.Fprintln(stderr, naming.New+": couldn't search the network:", err)
 	} else if short.PortTaken && len(devices) == 0 {
-		fmt.Fprintf(stderr, "%s: another program has UDP port %d, which the search uses: a firewall may have hidden an LG TV\n", naming.Command(), discover.CastingPort())
+		fmt.Fprintf(stderr, "%s: another program has UDP port %d, which the search uses: a firewall may have hidden an LG TV\n", naming.New, discover.CastingPort())
 	}
 	io.WriteString(stderr, unasked(short))
 	return devices, err == nil && !short.Answered && !short.PortTaken && !short.TimedOut, nil
@@ -196,14 +199,14 @@ func search(ctx context.Context, want string, stderr io.Writer) (devices []disco
 func unasked(short discover.Shortfall) (says string) {
 	if short.Outside > 0 {
 		says = fmt.Sprintf("%s: this network is large: only the part of it near this computer is asked one by one, and %d addresses weren't; "+
-			"if a device is missing, run: rimokon setup <its address>\n", naming.Command(), short.Outside)
+			"if a device is missing, run: rimokon setup <its address>\n", naming.New, short.Outside)
 	}
 	if short.Unasked > 0 {
 		says += fmt.Sprintf("%s: this computer's networks are large together: %d addresses weren't asked one by one; "+
-			"if a device is missing, search again (each time it starts at another place) or run: rimokon setup <its address>\n", naming.Command(), short.Unasked)
+			"if a device is missing, search again (each time it starts at another place) or run: rimokon setup <its address>\n", naming.New, short.Unasked)
 	}
 	if short.TimedOut {
-		says += naming.Command() + ": the network search reached its time limit; if a device is missing, run: rimokon setup <its address>\n"
+		says += naming.New + ": the network search reached its time limit; if a device is missing, run: rimokon setup <its address>\n"
 	}
 	return says
 }
@@ -212,7 +215,7 @@ func unasked(short discover.Shortfall) (says string) {
 func devicesJSON(devices []discover.Device, setUpAs func(discover.Device) string) string {
 	var objects []string
 	for _, d := range devices {
-		text := func(key, value string) string { return fmt.Sprintf("    %q: %s", key, py.DumpsUnicode(value)) }
+		text := func(key, value string) string { return fmt.Sprintf("    %q: %s", key, jsonv.DumpsUnicode(value)) }
 		fields := []string{text("ip", d.IP), text("kind", d.Kind), text("name", d.Name), text("manufacturer", d.Maker),
 			text("model", d.Model), fmt.Sprintf("    \"can_cast\": %v", d.CanCast),
 			fmt.Sprintf("    \"can_control\": %v", d.CanControl), text("cast", d.Cast)}

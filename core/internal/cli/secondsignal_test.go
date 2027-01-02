@@ -13,11 +13,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 )
 
-// One Ctrl-C can arrive twice: from the terminal's process group, and from a parent that
-// passes it on (the bash beam's supervisor does, with no terminal). A command whose clean-up
-// is still running at the second one used to find SIGINT back at its default, and end before
-// it was done (#418). These tests send the second signal while the clean-up runs: it's
-// finished all the same, and beam still ends by the signal.
+// One Ctrl-C can arrive twice: from the terminal's process group, and from a parent that passes
+// it on. A command whose clean-up is still running at the second one used to find SIGINT back at
+// its default, and end before it was done (#418). These tests send the second signal while the
+// clean-up runs: it's finished all the same, and rimokon still ends by the signal.
 
 // slowTerminal is a remote whose terminal takes a moment to be put back once ctx ends. It says
 // so a moment after ctx ends: whatever the first signal does is done by then.
@@ -33,14 +32,14 @@ func (slowTerminal) Remote(ctx context.Context, tty *os.File, out io.Writer) err
 	return ctx.Err()
 }
 
-// beam remote puts the terminal back before it ends: one left in raw mode echoes nothing, and
+// rimokon remote puts the terminal back before it ends: one left in raw mode echoes nothing, and
 // takes no Ctrl-C. A TV's commands run signalled, an HDMI-CEC TV's stoppably (cli.go), and the
 // remote's catching holds in there too: the first signal ends theirs, not every one.
 func TestASecondSignalWaitsForTheRemotesTerminal(t *testing.T) {
 	for _, how := range []string{"alone", "signalled", "stoppably"} {
 		t.Run(how, func(t *testing.T) {
 			if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
-				c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: slowTerminal{}}
+				c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: slowTerminal{}}
 				var code int
 				switch how {
 				case "signalled":
@@ -90,7 +89,7 @@ func TestASecondSignalWaitsForPeeksCleanUp(t *testing.T) {
 	for _, kind := range []string{"session", "driver"} {
 		t.Run(kind, func(t *testing.T) {
 			if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
-				c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: fakeDriver{s: &screenTV{}}}
+				c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: fakeDriver{s: &screenTV{}}}
 				if kind == "driver" {
 					c.kind, c.drv = "androidtv", shotDriver{}
 				}
@@ -101,7 +100,7 @@ func TestASecondSignalWaitsForPeeksCleanUp(t *testing.T) {
 			bin := t.TempDir()
 			// The nested test name and inherited TMPDIR can exceed the Unix socket
 			// address limit. Use a short, owned directory to test signal cleanup.
-			tmp, err := os.MkdirTemp("/tmp", "beam-peek-test-")
+			tmp, err := os.MkdirTemp("/tmp", "rimokon-peek-test-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,11 +131,11 @@ func TestASecondSignalWaitsForPeeksCleanUp(t *testing.T) {
 	}
 }
 
-// beam library puts the terminal back before it ends: its question for a password or an API
+// rimokon library puts the terminal back before it ends: its question for a password or an API
 // key turns off what's typed being shown.
 func TestASecondSignalWaitsForLibrarysTerminal(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
-		b := &beam{stdout: os.Stdout, stderr: os.Stderr}
+		b := &rimokon{stdout: os.Stdout, stderr: os.Stderr}
 		err := b.untilStopped(context.Background(), func(ctx context.Context) error {
 			fmt.Println("asking, unseen")
 			<-ctx.Done()
@@ -166,7 +165,7 @@ func TestASecondSignalWaitsForLibrarysTerminal(t *testing.T) {
 // the first not have stopped it: signalled's own catching mustn't keep that one.
 func TestASecondCtrlCStillEndsATVCommandOutright(t *testing.T) {
 	if os.Getenv("RIMOKON_TEST_SIGNAL_CHILD") == "1" {
-		c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: fakeDriver{}}
+		c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: fakeDriver{}}
 		c.signalled(context.Background(), func(ctx context.Context) int {
 			ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 			defer catching.stop()
@@ -208,10 +207,10 @@ func TestAHungCleanUpCanStillBeEnded(t *testing.T) {
 				}
 				switch how {
 				case "untilStopped":
-					b := &beam{stdout: os.Stdout, stderr: os.Stderr}
+					b := &rimokon{stdout: os.Stdout, stderr: os.Stderr}
 					b.untilStopped(context.Background(), func(ctx context.Context) error { hang(ctx); return nil })
 				case "signalled":
-					c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: fakeDriver{}}
+					c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg", drv: fakeDriver{}}
 					c.signalled(context.Background(), func(ctx context.Context) int {
 						ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 						defer catching.stop()

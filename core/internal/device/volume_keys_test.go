@@ -241,7 +241,7 @@ func (k asks) VolumeKey(ctx context.Context, from int, up bool) (Volume, error) 
 // is late all the same leaves the volume where it was, not a step lower (#760).
 func TestAPressThatMeasures(t *testing.T) {
 	volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", "50"))
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1") // a press has a second, and another once its measuring is under way
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1") // a press has a second, and another once its measuring is under way
 	took := func(n int, d time.Duration) func(int) {
 		return func(pressed int) {
 			if pressed == n {

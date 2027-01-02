@@ -25,7 +25,7 @@ func TestHelp(t *testing.T) {
 	}
 	h := contract.New(t)
 	for _, args := range [][]string{{}, {"help"}, {"-h"}, {"--help"}} {
-		h.Beam(args...).Want(0, want, "")
+		h.Rimokon(args...).Want(0, want, "")
 	}
 
 }
@@ -36,8 +36,8 @@ func TestHelp_ForATV(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.10'\n[tv.bedroom]\nkind = 'dlna'\nhost = '127.0.0.11'\n")
 	want := usage(t)
-	h.Beam("bed", "help").Want(0, want, "")
-	h.Beam("-t", "bedroom", "--help").Want(0, want, "")
+	h.Rimokon("bed", "help").Want(0, want, "")
+	h.Rimokon("-t", "bedroom", "--help").Want(0, want, "")
 
 }
 
@@ -46,19 +46,19 @@ func TestHelp_SettingsThatStopIt(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = 'x'\n[tv.x]\nkind = 'toaster'\nhost = '127.0.0.12'\n")
-	h.Beam("help").Want(1, "", "beam: TV 'x' has an unknown kind 'toaster' (lg, samsung, androidtv, roku, chromecast, dlna or cec)\n")
+	h.Rimokon("help").Want(1, "", "rimokon: TV 'x' has an unknown kind 'toaster' (lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec)\n")
 	h.ConfigTOML("default = 'y'\n[tv.x]\nkind = 'lg'\nhost = '127.0.0.12'\n")
-	h.Beam("help").Want(2, "", "beam: no TV called 'y' (known: x)\n")
+	h.Rimokon("help").Want(2, "", "rimokon: no TV called 'y' (known: x)\n")
 	h.ConfigTOML("[tv.x]\nkind = 'lg'\nhost = '127.0.0.12'\n")
-	h.Beam("-s", "nowhere", "help").Want(2, "", "beam: no speaker called 'nowhere' (known: none yet; run: rimokon setup)\n")
+	h.Rimokon("-s", "nowhere", "help").Want(2, "", "rimokon: no speaker called 'nowhere' (known: none yet; run: rimokon setup)\n")
 }
 
-// What's written to the log: help is asked often (a line only with DEBUG on), and by beam
+// What's written to the log: help is asked often (a line only with DEBUG on), and by rimokon
 func TestHelp_TheLog(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("[log]\ndebug = true\n")
-	h.Beam("help").Want(0, usage(t), "")
+	h.Rimokon("help").Want(0, usage(t), "")
 	logLine(t, h, regexp.QuoteMeta("rimokon DEBUG [")+`\d+\] help: exit 0 in \S+.*`)
 }
 
@@ -66,7 +66,7 @@ func TestHelp_TheLog(t *testing.T) {
 func TestAllHelpPreservesPreviousGuidance(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	r := h.Beam("help", "all")
+	r := h.Rimokon("help", "all")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("help all: exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -96,7 +96,7 @@ func TestHelpTopics(t *testing.T) {
 		{"peek", "mpv"}, {"pair", "pair with the TV"}, {"sonos", "relative_volume"}, {"vol", "up|down"}, {"voice", "pw-record"},
 		{"volume", "up|down"}, {"mute", "linked speaker"}, {"unmute", "linked speaker"}, {"remote", "arrows"}, {"pipe", "JSON lines"},
 		{"cast", "--transcode"}, {"seek", "M:SS"}, {"videos", "JSON"}, {"gui", "caster"},
-		{"library", "--api-key"}, {"screen", "--mode"}, {"headless", "--mode"}, {"devmode", "--quiet"}, {"devmode", "install moonlight"},
+		{"library", "--api-key"}, {"plex", "plex.tv/link"}, {"screen", "--mode"}, {"headless", "--mode"}, {"devmode", "--quiet"}, {"devmode", "install moonlight"},
 		{"wait-tv", "seconds"}, {"firewall", "remove"}, {"scenes", "scenes"}, {"schedule", "--zone"}, {"mpris", "MPRIS"},
 		{"menu", "print"}, {"web", "--new-token"}, {"agents", "agents install"}, {"mcp", "MCP"}, {"settings", "settings move"},
 		{"help", "rimokon help all"}, {"message", "--save"},
@@ -104,18 +104,18 @@ func TestHelpTopics(t *testing.T) {
 		t.Run(tc.topic, func(t *testing.T) {
 			h := contract.New(t)
 			h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.10'\n")
-			r := h.Beam("help", tc.topic)
-			if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, tc.detail) || r.Out == usage(t) || strings.Contains(r.Out, "beam — your TVs (LG,") {
+			r := h.Rimokon("help", tc.topic)
+			if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, tc.detail) || r.Out == usage(t) || strings.Contains(r.Out, "rimokon — your TVs (LG,") {
 				t.Errorf("help %s: exit %d, stdout %q, stderr %q; want %q", tc.topic, r.Code, r.Out, r.Err, tc.detail)
 			}
-			h.Beam(tc.topic, "--help").Want(r.Code, r.Out, r.Err)
+			h.Rimokon(tc.topic, "--help").Want(r.Code, r.Out, r.Err)
 		})
 	}
 	h := contract.New(t)
 	for _, topic := range []string{"nosuch", "[-t", "<scene>", "cast pause"} {
-		h.Beam("help", topic).Want(2, "", "beam: no such command: "+topic+"; rimokon help all lists them\n")
+		h.Rimokon("help", topic).Want(2, "", "rimokon: no such command: "+topic+"; rimokon help all lists them\n")
 	}
-	h.Beam("help", "cast", "pause").Want(2, "", "beam: no such command: cast pause; rimokon help all lists them\n")
+	h.Rimokon("help", "cast", "pause").Want(2, "", "rimokon: no such command: cast pause; rimokon help all lists them\n")
 }
 
 func TestConfigHelpAndTopicsWithoutSettings(t *testing.T) {
@@ -125,10 +125,10 @@ func TestConfigHelpAndTopicsWithoutSettings(t *testing.T) {
 	for _, native := range []bool{false, true} {
 		if native {
 			h.ConfigTOML("default = [\n")
-		} else if err := os.Remove(h.Path("config/beam/config.toml")); err != nil && !os.IsNotExist(err) {
+		} else if err := os.Remove(h.Path("config/rimokon/config.toml")); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		r := h.Beam("help", "config")
+		r := h.Rimokon("help", "config")
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("config help: %+v", r)
 		}
@@ -137,18 +137,18 @@ func TestConfigHelpAndTopicsWithoutSettings(t *testing.T) {
 				t.Errorf("config help lost %q", want)
 			}
 		}
-		h.Beam("help", "nosuch").Want(2, "", "beam: no such command: nosuch; rimokon help all lists them\n")
-		r = h.Beam("help", "on")
+		h.Rimokon("help", "nosuch").Want(2, "", "rimokon: no such command: nosuch; rimokon help all lists them\n")
+		r = h.Rimokon("help", "on")
 		if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "Wake-on-LAN") {
 			t.Errorf("help on: %+v", r)
 		}
-		h.Beam("on", "--help").Want(r.Code, r.Out, r.Err)
-		r = h.Beam("help", "tv")
+		h.Rimokon("on", "--help").Want(r.Code, r.Out, r.Err)
+		r = h.Rimokon("help", "tv")
 		if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "rimokon tv") {
 			t.Errorf("generic TV help: %+v", r)
 		}
-		h.Beam("tv", "--help").Want(r.Code, r.Out, r.Err)
-		r = h.Beam("--complete", "help")
+		h.Rimokon("tv", "--help").Want(r.Code, r.Out, r.Err)
+		r = h.Rimokon("--complete", "help")
 		if r.Code != 0 || r.Err != "" {
 			t.Errorf("help completion: %+v", r)
 		}
@@ -173,17 +173,17 @@ func TestTVHelpTopicsByKind(t *testing.T) {
 				host = "auto"
 			}
 			h.ConfigTOML("default = 'box'\n[tv.box]\nkind = '" + tc.kind + "'\nhost = '" + host + "'\n")
-			r := h.Beam("help", "tv")
+			r := h.Rimokon("help", "tv")
 			if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, tc.detail) {
 				t.Fatalf("help tv (%s): exit %d, stdout %q, stderr %q", tc.kind, r.Code, r.Out, r.Err)
 			}
-			h.Beam("tv", "--help").Want(0, r.Out, "")
+			h.Rimokon("tv", "--help").Want(0, r.Out, "")
 			if tc.kind != "dlna" && tc.kind != "chromecast" {
 				// Explicit help must preserve the byte-for-byte output of bare tv.
-				h.Beam("tv").Want(0, r.Out, "")
+				h.Rimokon("tv").Want(0, r.Out, "")
 			}
-			h.Beam("box", "help", "tv").Want(0, r.Out, "")
-			h.Beam("-t", "box", "tv", "--help").Want(0, r.Out, "")
+			h.Rimokon("box", "help", "tv").Want(0, r.Out, "")
+			h.Rimokon("-t", "box", "tv", "--help").Want(0, r.Out, "")
 		})
 	}
 }
@@ -192,13 +192,13 @@ func TestTVHelpTopicsByKind(t *testing.T) {
 func TestHelpTopicsRetainCatalog(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	all := h.Beam("help", "all")
+	all := h.Rimokon("help", "all")
 	if all.Code != 0 || all.Err != "" {
 		t.Fatalf("help all: %+v", all)
 	}
 	for _, topic := range []string{"logs", "settings", "devmode", "menu", "wait-tv", "log"} {
 		t.Run(topic, func(t *testing.T) {
-			r := h.Beam("help", topic)
+			r := h.Rimokon("help", topic)
 			if r.Code != 0 || r.Err != "" {
 				t.Fatalf("help %s: %+v", topic, r)
 			}
@@ -227,12 +227,12 @@ func TestSelectedCasterHelpIsDispatched(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.10'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.0.0.11'\n")
-	h.Stub("cast", `printf 'caster %s: %s\n' "$BEAM_TV" "$*"`)
-	h.Beam("-t", "bedroom", "cast", "--help").Want(0, "caster bedroom: --help\n", "")
-	h.Beam("bedroom", "cast", "--help").Want(0, "caster bedroom: --help\n", "")
-	h.Beam("-t", "bedroom", "cast", "stop", "--help").Want(0, "caster bedroom: --help\n", "")
-	h.Beam("bedroom", "cast", "play", "movie.mp4", "-h").Want(0, "caster bedroom: -h\n", "")
-	r := h.Beam("help", "cast")
+	h.Stub("cast", `printf 'caster %s: %s\n' "$RIMOKON_TV" "$*"`)
+	h.Rimokon("-t", "bedroom", "cast", "--help").Want(0, "caster bedroom: --help\n", "")
+	h.Rimokon("bedroom", "cast", "--help").Want(0, "caster bedroom: --help\n", "")
+	h.Rimokon("-t", "bedroom", "cast", "stop", "--help").Want(0, "caster bedroom: --help\n", "")
+	h.Rimokon("bedroom", "cast", "play", "movie.mp4", "-h").Want(0, "caster bedroom: -h\n", "")
+	r := h.Rimokon("help", "cast")
 	if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "--transcode") {
 		t.Errorf("help cast: %+v", r)
 	}
@@ -246,7 +246,7 @@ func TestSelectedCasterHelpIsDispatched(t *testing.T) {
 func TestFullHelpAlignment(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	r := h.Beam("help", "all")
+	r := h.Rimokon("help", "all")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("help all: %+v", r)
 	}
@@ -303,11 +303,12 @@ func misaligned(help string) (bad []string, rows map[string]int) {
 }
 
 // describes is whether a row with no double space has a description's words after its label: a
-// label has at most three plain words, none after a <> or [] argument but for those after a "|".
+// label has at most three plain words, none after a <> or [] argument but for those after a "|" or
+// an option (--audio desktop).
 func describes(row string) bool {
 	words := strings.Fields(row)
 	for i, word := range words {
-		if i == 0 || words[i-1] == "|" || !plainWord.MatchString(word) {
+		if i == 0 || words[i-1] == "|" || strings.HasPrefix(words[i-1], "--") || !plainWord.MatchString(word) {
 			continue
 		}
 		if i >= 3 || strings.ContainsAny(words[i-1][:1], "<[") {
@@ -339,6 +340,8 @@ func TestMisalignedHelpRows(t *testing.T) {
 		{"no description", "  rimokon scenes", true},
 		{"a long label, described below", "  rimokon youtube search [--on-tv] <query>" + below, false},
 		{"a long label of choices", "  rimokon play | pause | stop | ff | rew" + below, false},
+		{"a long label, with an option's word", "  rimokon cast --audio desktop --bluetooth [NAME]" + below, false},
+		{"one space after an option's word", "  rimokon cast --audio desktop what this computer plays" + below, true},
 	} {
 		if bad, _ := misaligned(tc.row); len(bad) > 0 != tc.bad {
 			t.Errorf("%s: misaligned %t, want %t: %q", tc.name, !tc.bad, tc.bad, tc.row)
@@ -349,9 +352,9 @@ func TestMisalignedHelpRows(t *testing.T) {
 func TestStatusInventoryHelp(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	r := h.Beam("help", "status")
+	r := h.Rimokon("help", "status")
 	if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "--all [--json] shows every configured TV and speaker without waking or pairing") {
 		t.Fatalf("status help omitted inventory: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
-	h.Beam("status", "--help").Want(r.Code, r.Out, r.Err)
+	h.Rimokon("status", "--help").Want(r.Code, r.Out, r.Err)
 }

@@ -14,12 +14,12 @@ import (
 )
 
 func remoteInTerminal(ctx context.Context, r *runner, _ io.Writer) (err error) {
-	result, err := r.beamResult(ctx, 90*time.Second, nil, "tv", "remote")
+	result, err := r.rimokonResult(ctx, 90*time.Second, nil, "tv", "remote")
 	if err != nil {
 		return err
 	}
 	if result.Code != 1 || !strings.Contains(result.Err, "remote needs a terminal") {
-		return errors.New("beam remote did not refuse a non-terminal")
+		return errors.New("rimokon remote did not refuse a non-terminal")
 	}
 	master, tty, err := contract.OpenTestPTY()
 	if err != nil {

@@ -42,7 +42,7 @@ func (c *change) commit() error {
 		}
 		todo, temps = append(todo, f), append(temps, tmp)
 	}
-	// An editor does not take Beam's lock. Both sources matter to the result, including
+	// An editor does not take Rimokon's lock. Both sources matter to the result, including
 	// the source that is left alone and a symbolic link that has been retargeted.
 	for _, path := range settingsFiles() {
 		f := c.sources[path]
@@ -159,10 +159,11 @@ func put(path, text string, mode fs.FileMode) error {
 	return nil
 }
 
-// clearInterruptedWrites runs under the same settings lock as beside and commit.
+// ClearInterruptedWrites removes what a private write left behind.
+// Hold the lock for path while calling it.
 // Only owned regular files with the random decimal suffix used by CreateTemp
 // belong to this recovery. Preserve unrelated backups, directories and links.
-func clearInterruptedWrites(path string) error {
+func ClearInterruptedWrites(path string) error {
 	dir, prefix := filepath.Dir(path), "."+filepath.Base(path)+"."
 	if !writable(dir) {
 		return nil

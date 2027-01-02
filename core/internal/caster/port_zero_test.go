@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// With DLNA_PORT=0 the server takes a port when a door opens. A link that leads to that port of
+// With RIMOKON_DLNA_PORT=0 the server takes a port when a door opens. A link that leads to that port of
 // this computer leads to the caster itself: the look before a TV is woken refuses it, as it does
 // the configured port (#610, #625).
 func TestALinkToThePortTheCasterTookIsRefused(t *testing.T) {

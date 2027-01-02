@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 // Package latekeys is for what becomes of key presses while a TV doesn't answer (#760): the whole
 // program is run with a simulated TV behind a gate (simkit.Gate) that holds what the TV says, or all
@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -24,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cecclient"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -42,6 +44,14 @@ func heldClient(args []string) int {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// controls says whether this system has TVs of that kind: HDMI-CEC needs Linux.
+func controls(kind string) bool { return kind != "cec" || runtime.GOOS == "linux" }
+
+// kinds is those of all that it has.
+func kinds(all ...string) []string {
+	return slices.DeleteFunc(all, func(k string) bool { return !controls(k) })
 }
 
 // got is what reached the TV: the keys in order (volume steps too, however they came), and the text.
@@ -86,7 +96,7 @@ func steps(now, was int) []string { return slices.Repeat([]string{"VOLUMEUP"}, m
 
 func newTV(t *testing.T, kind string, limited, field bool) *tv {
 	t.Helper()
-	h := contract.New(t).Without("BEAM_TEST_KEY_WAIT")
+	h := contract.New(t).Without("RIMOKON_TEST_KEY_WAIT")
 	d := &tv{Home: h, t: t, kind: kind}
 	more := ""
 	if limited {
@@ -107,7 +117,7 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return sim, err
 		})
 		h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + sim.Host() + "'\n" + more)
-		if r := h.Beam("tv", "status"); r.Code != 0 {
+		if r := h.Rimokon("tv", "status"); r.Code != 0 {
 			t.Fatalf("pairing: %q", r.Err)
 		}
 		must(t, sim.Set(map[string]any{"keyboard": field, "clear": true}))
@@ -138,7 +148,7 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 		h.Stub("avahi-resolve", "exit 1")
 		h.ConfigTOML("default = 'living'\n[tv.living]\nmac = '" + samsung.DefaultMAC + "'\nkind = 'samsung'\nhost = '" + sim.Host() + "'\n" + more)
 		must(t, sim.Set(map[string]any{"next_token": "10203040"}))
-		if r := h.Beam("tv", "pair"); r.Code != 0 {
+		if r := h.Rimokon("tv", "pair"); r.Code != 0 {
 			t.Fatalf("pairing: %q", r.Err)
 		}
 		must(t, sim.Set(map[string]any{"clear": true, "next_token": "", "record_key_actions": true}))
@@ -214,20 +224,15 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return sim, err
 		})
 		c.Set(map[string]any{"features": 0x1 | 0x2 | 0x4 | 0x20 | 0x40 | 0x200, "ime_field": field})
-		must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
-		h.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-		h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+		must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
+		h.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+		h.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n%s",
 			sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC(), more))
-		names := map[int]string{3: "HOME", 4: "BACK", 19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 24: "VOLUMEUP", 66: "ENTER"}
 		d.got = func() (g got) {
 			s := sim.State()
 			for _, k := range s.Keys {
-				n, ok := names[k.Code]
-				if !ok {
-					n = fmt.Sprint(k.Code)
-				}
-				g.keys = append(g.keys, n)
+				g.keys = append(g.keys, androidKey(k.Code))
 			}
 			for _, e := range s.Edits {
 				g.text += e.Text
@@ -235,9 +240,40 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			return g
 		}
 		d.did = func() []string { return d.got().keys } // its volume and mute are keys too
+	case "firetv":
+		var sim *firetv.Sim
+		contract.NewSim(t, func() (contract.Simulator, error) {
+			var err error
+			sim, err = firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+				Gate: g, TV: map[string]any{"prompt": firetv.Allowed}})
+			return sim, err
+		})
+		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n%s", sim.Host(), sim.Port(), more))
+		if r := h.Rimokon("tv", "pair"); r.Code != 0 {
+			t.Fatalf("pairing: %q", r.Err)
+		}
+		must(t, sim.Set(map[string]any{"clear": true}))
+		d.got = func() (g got) {
+			s := sim.State()
+			for _, code := range s.Keys {
+				g.keys = append(g.keys, androidKey(code))
+			}
+			g.text = s.Text
+			return g
+		}
+		d.did = func() []string {
+			s := sim.State()
+			return append(d.got().keys, changed(s.Volume != 10, s.Muted, s.Power != "Awake")...)
+		}
 	}
 	t.Cleanup(g.Release) // before the simulator ends, which waits for what it says
 	return d
+}
+
+// androidKey is the name of a key of Android's.
+func androidKey(code int) string {
+	names := map[int]string{3: "HOME", 4: "BACK", 19: "UP", 20: "DOWN", 21: "LEFT", 22: "RIGHT", 23: "ENTER", 24: "VOLUMEUP", 66: "ENTER"}
+	return cmp.Or(names[code], fmt.Sprint(code))
 }
 
 var identity = func() func(t *testing.T) (cert, key []byte) {

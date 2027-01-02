@@ -240,7 +240,7 @@ func TestKeyPresses(t *testing.T) {
 
 func TestRemoteInATerminal(t *testing.T) {
 	h := newJourney(t, false)
-	r := h.Beam("tv", "remote")
+	r := h.Rimokon("tv", "remote")
 	want(t, r.Code, 1)
 	contains(t, r.Err, "remote needs a terminal")
 	p := h.Terminal("tv", "remote")
@@ -259,7 +259,7 @@ func TestRemoteInATerminal(t *testing.T) {
 
 func TestTypeIntoATextField(t *testing.T) {
 	h := newJourney(t, false)
-	contains(t, h.Beam("tv", "type", "x").Err, "warning")
+	contains(t, h.Rimokon("tv", "type", "x").Err, "warning")
 	h.setTV(map[string]any{"keyboard": true, "text": ""})
 	h.ok("tv", "type", "hello e2e")
 	h.Until("the text on the TV", func() bool { return h.tv.State().Text == "hello e2e" })
@@ -272,8 +272,8 @@ func TestTypeIntoATextField(t *testing.T) {
 
 func TestNotify(t *testing.T) {
 	h := newJourney(t, false)
-	h.ok("tv", "notify", "beam e2e test")
-	want(t, h.tv.State().Toasts, []string{"beam e2e test"})
+	h.ok("tv", "notify", "rimokon e2e test")
+	want(t, h.tv.State().Toasts, []string{"rimokon e2e test"})
 }
 
 func pngSize(t *testing.T, path string) (int, int) {
@@ -333,7 +333,7 @@ func TestCloseYouTubeAPhoneCastTo(t *testing.T) {
 	want(t, h.tv.State().DIAL.Log, []string{"POST", "DELETE"})
 }
 
-func TestDeviceFirstTBeamTVAndUse(t *testing.T) {
+func TestDeviceFirstTRimokonTVAndUse(t *testing.T) {
 	if contract.OneLoopback() {
 		t.Skip(contract.TwoSimulators)
 	}
@@ -350,7 +350,7 @@ func TestDeviceFirstTBeamTVAndUse(t *testing.T) {
 	want(t, vols(), []int{12, 21})
 	h.ok("-t", "bedroom", "vol", "22")
 	want(t, vols(), []int{12, 22})
-	r := h.With("BEAM_TV=bedroom").Beam("vol", "23")
+	r := h.With("RIMOKON_TV=bedroom").Rimokon("vol", "23")
 	want(t, r.Code, 0)
 	want(t, vols(), []int{12, 23})
 	h.ok("bed", "mute")
@@ -363,21 +363,21 @@ func TestDeviceFirstTBeamTVAndUse(t *testing.T) {
 	want(t, h.ok("use", "living").Out, "commands now go to living\n")
 	h.ok("vol", "13")
 	want(t, vols(), []int{13, 24})
-	r = h.Beam("-t", "kitchen", "vol")
+	r = h.Rimokon("-t", "kitchen", "vol")
 	want(t, r.Code, 2)
 	contains(t, r.Err, "no TV called 'kitchen'")
 }
 
 func TestDevmodeStatusIsReadOnly(t *testing.T) {
 	h := newJourney(t, false)
-	path := h.Path("config/beam/keys/living.lg-devmode-token")
+	path := h.Path("config/rimokon/keys/living.lg-devmode-token")
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	r := h.Beam("devmode", "status")
+	r := h.Rimokon("devmode", "status")
 	want(t, r.Code, 1)
 	contains(t, r.Err, "no Developer Mode token saved")
-	h.File("config/beam/keys/living.lg-devmode-token", "e2eSessionToken0123\n", 0o600)
+	h.File("config/rimokon/keys/living.lg-devmode-token", "e2eSessionToken0123\n", 0o600)
 	h.setTV(map[string]any{"devmode_token": "e2eSessionToken0123"})
 	before := readFile(t, path)
 	r = h.ok("devmode", "status")

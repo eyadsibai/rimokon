@@ -24,8 +24,8 @@ import (
 // recorded is a run on the real LG with #730's eb754a7a (2026-12-22), before its last change to
 // seeks. Its samples hold a time, a state and a second; its events a command's start and end.
 type recorded struct {
-	beam, tv []timingSample
-	events   []struct {
+	rimokon, tv []timingSample
+	events      []struct {
 		from, done float64
 		words      string
 	}
@@ -35,7 +35,7 @@ func readRecorded(t *testing.T, name string) recorded {
 	t.Helper()
 	raw, err := os.ReadFile(filepath.Join("testdata", "lg-timing-"+name+".json"))
 	check(t, err)
-	var file struct{ Beam, TV, Events [][3]any }
+	var file struct{ Rimokon, TV, Events [][3]any }
 	check(t, json.Unmarshal(raw, &file))
 	var out recorded
 	samples := func(rows [][3]any) []timingSample {
@@ -49,7 +49,7 @@ func readRecorded(t *testing.T, name string) recorded {
 		}
 		return out
 	}
-	out.beam, out.tv = samples(file.Beam), samples(file.TV)
+	out.rimokon, out.tv = samples(file.Rimokon), samples(file.TV)
 	for _, row := range file.Events {
 		out.events = append(out.events, struct {
 			from, done float64
@@ -67,7 +67,7 @@ func TestTimingVerdictsOnARealLG(t *testing.T) {
 				continue
 			}
 			seen++
-			if text, ok := judgePause(r.beam, r.tv, e.from, r.events[i+1].from, 2); !ok {
+			if text, ok := judgePause(r.rimokon, r.tv, e.from, r.events[i+1].from, 2); !ok {
 				t.Errorf("pause %d: %s", seen, text)
 			}
 		}
@@ -78,13 +78,13 @@ func TestTimingVerdictsOnARealLG(t *testing.T) {
 		for i := 3; i < len(r.events); i += 4 { // seek; pause, resume, pause, resume; ...
 			seen++
 			same(t, r.events[i].words, "pause")
-			if text, ok := judgePause(r.beam, r.tv, r.events[i].from, r.events[i+1].from, 6); !ok {
+			if text, ok := judgePause(r.rimokon, r.tv, r.events[i].from, r.events[i+1].from, 6); !ok {
 				t.Errorf("quick pause %d: %s", seen, text)
 			}
 		}
 		same(t, seen, 3)
 	})
-	// Beam was about 1.5 s behind for seconds after most, so one second behind and two in turn.
+	// Rimokon was about 1.5 s behind for seconds after most, so one second behind and two in turn.
 	t.Run("seeks", func(t *testing.T) {
 		r, wrong := readRecorded(t, "seeks"), 0
 		for i, e := range r.events[1:] {
@@ -93,7 +93,7 @@ func TestTimingVerdictsOnARealLG(t *testing.T) {
 			if i+2 < len(r.events) {
 				to = r.events[i+2].from
 			}
-			text, ok := judgeSeek(r.beam, r.tv, e.from, e.done, to, target)
+			text, ok := judgeSeek(r.rimokon, r.tv, e.from, e.done, to, target)
 			t.Logf("%s: %t: %s", e.words, ok, text)
 			if !ok {
 				wrong++
@@ -107,9 +107,9 @@ func TestTimingVerdictsOnARealLG(t *testing.T) {
 	t.Run("a seek between keyframes, and a pause of its own", func(t *testing.T) {
 		r := readRecorded(t, "keyframe")
 		e := r.events[0]
-		text, ok := judgeSeek(r.beam, r.tv, e.from, e.done, e.from+7.5, 35)
+		text, ok := judgeSeek(r.rimokon, r.tv, e.from, e.done, e.from+7.5, 35)
 		same(t, ok, false)
-		includes(t, text, "the TV landed at 30, Beam went there after 3.3 s")
+		includes(t, text, "the TV landed at 30, Rimokon went there after 3.3 s")
 		unasked := unaskedPauses(r.tv, []timingCommand{{e.from, "seek"}})
 		same(t, len(unasked), 1)
 		same(t, unasked[0].second, 116)
@@ -130,7 +130,7 @@ func TestTimingJudgesASeekToAKeyframe(t *testing.T) {
 			return from(says, 30)(at)
 		})
 	}
-	beam := func(goes float64, then func(float64) int) []timingSample {
+	rimokon := func(goes float64, then func(float64) int) []timingSample {
 		return each(8, "playing", func(at float64) int {
 			if at < goes {
 				return from(0, 35)(at)
@@ -139,25 +139,25 @@ func TestTimingJudgesASeekToAKeyframe(t *testing.T) {
 		})
 	}
 	for _, c := range []struct {
-		name     string
-		beam, tv []timingSample
-		ok       bool
+		name        string
+		rimokon, tv []timingSample
+		ok          bool
 	}{
-		{"soon after it", beam(2.5, from(1, 30)), tv(1), true},
-		{"the TV never says the target", beam(1.5, from(0, 30)), tv(0), true},
-		{"late", beam(4.5, from(1, 30)), tv(1), false},
-		{"never", beam(9, nil), tv(1), false},
-		{"back twice", beam(2.5, func(at float64) int { return from(1, 30)(at) - int(at/6)*2 }), tv(1), false},
-		{"to another place", beam(2.5, from(1, 27)), tv(1), false},
-		{"though the TV stayed", beam(2.5, from(1, 30)), each(8, "PLAYING", from(0, 35)), false},
+		{"soon after it", rimokon(2.5, from(1, 30)), tv(1), true},
+		{"the TV never says the target", rimokon(1.5, from(0, 30)), tv(0), true},
+		{"late", rimokon(4.5, from(1, 30)), tv(1), false},
+		{"never", rimokon(9, nil), tv(1), false},
+		{"back twice", rimokon(2.5, func(at float64) int { return from(1, 30)(at) - int(at/6)*2 }), tv(1), false},
+		{"to another place", rimokon(2.5, from(1, 27)), tv(1), false},
+		{"though the TV stayed", rimokon(2.5, from(1, 30)), each(8, "PLAYING", from(0, 35)), false},
 	} {
-		if text, ok := judgeSeek(c.beam, c.tv, 0, 0, 8, 35); ok != c.ok {
+		if text, ok := judgeSeek(c.rimokon, c.tv, 0, 0, 8, 35); ok != c.ok {
 			t.Errorf("%s: %t: %s", c.name, ok, text)
 		}
 	}
 }
 
-// A pause nobody asked Beam for is told apart from one it was.
+// A pause nobody asked Rimokon for is told apart from one it was.
 func TestTimingTellsAPauseOfTheTVsOwn(t *testing.T) {
 	var tv []timingSample
 	for i, state := range []string{"PLAYING", "PAUSED_PLAYBACK", "TRANSITIONING", "PLAYING", "TRANSITIONING", "PAUSED_PLAYBACK", "PAUSED_PLAYBACK"} {
@@ -198,10 +198,10 @@ func TestTimingJudgesAPause(t *testing.T) {
 	}
 	tv := each(6, "PAUSED_PLAYBACK", at(41))
 	for _, c := range []struct {
-		name string
-		beam []timingSample
-		tv   []timingSample
-		ok   bool
+		name    string
+		rimokon []timingSample
+		tv      []timingSample
+		ok      bool
 	}{
 		{"stands at the TV's second", each(6, "paused", at(41)), tv, true},
 		{"stands a second ahead", each(6, "paused", at(42)), tv, true},
@@ -212,11 +212,11 @@ func TestTimingJudgesAPause(t *testing.T) {
 		{"moves on twice", each(6, "paused", at(40, 0.5, 1)), tv, false},
 		{"goes back", each(6, "paused", func(now float64) int { return 42 - at(0, 1)(now) }), tv, false},
 		{"goes back and on again", each(6, "paused", func(now float64) int { return 41 - at(0, 1)(now) + at(0, 1.5)(now) }), tv, false},
-		{"Beam never says paused", each(6, "playing", at(41)), tv, false},
+		{"Rimokon never says paused", each(6, "playing", at(41)), tv, false},
 		{"the TV never says paused", each(6, "paused", at(41)), each(6, "PLAYING", at(41)), false},
 		{"the TV doesn't say where", each(6, "paused", at(41)), each(6, "PAUSED_PLAYBACK", func(float64) int { return -1 }), false},
 	} {
-		if text, ok := judgePause(c.beam, c.tv, 0, 6, 2); ok != c.ok {
+		if text, ok := judgePause(c.rimokon, c.tv, 0, 6, 2); ok != c.ok {
 			t.Errorf("%s: %t: %s", c.name, ok, text)
 		}
 	}
@@ -247,10 +247,10 @@ func TestTimingJudgesASeek(t *testing.T) {
 	}
 	onTime, late := each(7, "PLAYING", clock(0.9)), each(7, "PLAYING", clock(1.9))
 	for _, c := range []struct {
-		name string
-		beam func(float64) int
-		tv   []timingSample
-		ok   bool
+		name    string
+		rimokon func(float64) int
+		tv      []timingSample
+		ok      bool
 	}{
 		{"with the TV", clock(0.9), onTime, true},
 		{"up to a second ahead", clock(0), onTime, true},
@@ -273,11 +273,11 @@ func TestTimingJudgesASeek(t *testing.T) {
 		{"the TV never goes on", clock(0.9), each(7, "PLAYING", func(float64) int { return 90 }), false},
 		{"the TV isn't playing", clock(0.9), each(7, "STOPPED", clock(0.9)), false},
 	} {
-		if text, ok := judgeSeek(each(7, "playing", c.beam), c.tv, 0, 0.5, 7, 90); ok != c.ok {
+		if text, ok := judgeSeek(each(7, "playing", c.rimokon), c.tv, 0, 0.5, 7, 90); ok != c.ok {
 			t.Errorf("%s: %t: %s", c.name, ok, text)
 		}
 	}
-	// Beam's samples stop, so none is near the TV's.
+	// Rimokon's samples stop, so none is near the TV's.
 	if text, ok := judgeSeek(each(1, "playing", clock(0.9)), onTime, 0, 0.5, 7, 90); ok {
 		t.Errorf("no sample to compare: %s", text)
 	}
@@ -321,10 +321,10 @@ func TestTimingJudgesASeekThenAPause(t *testing.T) {
 		}
 	}
 	for _, c := range []struct {
-		name string
-		beam func(float64) (string, int)
-		tv   func(float64) (string, int)
-		ok   bool
+		name    string
+		rimokon func(float64) (string, int)
+		tv      func(float64) (string, int)
+		ok      bool
 	}{
 		{"with the TV", good, tvAt, true},
 		{"a second on from the pause", func(now float64) (string, int) {
@@ -342,7 +342,7 @@ func TestTimingJudgesASeekThenAPause(t *testing.T) {
 		{"the TV never paused", good, func(now float64) (string, int) { _, at := tvAt(now); return "PLAYING", at }, false},
 		{"the TV never goes on", good, func(now float64) (string, int) { return tvAt(math.Min(now, 4)) }, false},
 	} {
-		if text, ok := judgeSeekThenPause(samples(c.beam), samples(c.tv), 0, 4.6, 4.8, 12, 90); ok != c.ok {
+		if text, ok := judgeSeekThenPause(samples(c.rimokon), samples(c.tv), 0, 4.6, 4.8, 12, 90); ok != c.ok {
 			t.Errorf("%s: %t: %s", c.name, ok, text)
 		}
 	}
@@ -413,10 +413,10 @@ func TestTimingOnFakeDevices(t *testing.T) {
 	for _, name := range []string{"pause 1", "seek to 90", "prev to 0", "seek to 120, then a pause"} {
 		includes(t, diag.String(), "e2e: "+name+": ok: ")
 	}
-	n := strings.Count(diag.String(), " beam playing ")
-	t.Logf("%d samples of Beam playing (30 at least)", n)
+	n := strings.Count(diag.String(), " rimokon playing ")
+	t.Logf("%d samples of Rimokon playing (30 at least)", n)
 	if n < 30 {
-		t.Errorf("only %d samples of Beam playing", n)
+		t.Errorf("only %d samples of Rimokon playing", n)
 	}
 	includes(t, diag.String(), " tv PAUSED_PLAYBACK ")
 	includes(t, out.String(), "PASS timing_starts\n")
@@ -427,8 +427,8 @@ func TestTimingOnFakeDevices(t *testing.T) {
 			}
 		}
 	}
-	// Sampled from the load on: the TV says what it does before Beam says playing.
-	if tv, playing := strings.Index(diag.String(), " tv "), strings.Index(diag.String(), " beam playing "); tv < 0 || playing < tv {
+	// Sampled from the load on: the TV says what it does before Rimokon says playing.
+	if tv, playing := strings.Index(diag.String(), " tv "), strings.Index(diag.String(), " rimokon playing "); tv < 0 || playing < tv {
 		t.Error("no sample of the TV before the cast played")
 	}
 	// The starts give the caster's log each time, to compare with one that hangs; the rest only on a failure.
@@ -474,7 +474,7 @@ func TestTimingOfATVPausedByItself(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "seek to 70: ") {
 		t.Fatalf("%v\n%s", err, diag.String())
 	}
-	if !regexp.MustCompile(`(?m)^e2e: the TV paused by itself \d+\.\d\d s in, at \d+: Beam wasn't asked to$`).MatchString(diag.String()) {
+	if !regexp.MustCompile(`(?m)^e2e: the TV paused by itself \d+\.\d\d s in, at \d+: Rimokon wasn't asked to$`).MatchString(diag.String()) {
 		t.Errorf("nothing says the TV paused\n%s", diag.String())
 	}
 	includes(t, diag.String(), "e2e: seek to 70: WRONG: ")
@@ -499,7 +499,7 @@ func TestTimingEndsWithAFailedCommand(t *testing.T) {
 	var out, diag bytes.Buffer
 	began := time.Now()
 	err := runJourneys(context.Background(), intent, f.sources, f.parent, &out, &diag, []journey{{"timing_fails", castTiming(func(ctx context.Context, m *timing) error {
-		m.checks = append(m.checks, timingCheck{"before it", func(beam, _ []timingSample) (string, bool) { return "judged", len(beam) > 0 }})
+		m.checks = append(m.checks, timingCheck{"before it", func(rimokon, _ []timingSample) (string, bool) { return "judged", len(rimokon) > 0 }})
 		_, err := m.do(ctx, "toggle") // not one of its commands
 		return err
 	})}})
@@ -515,10 +515,10 @@ func TestTimingEndsWithAFailedCommand(t *testing.T) {
 	f.verify(t, before)
 }
 
-// A start the TV never finishes says what Beam and the TV said from the load on, and the caster's
+// A start the TV never finishes says what Rimokon and the TV said from the load on, and the caster's
 // log, with no address; the starts after it are tried too.
 func TestTimingOfAStartThatHangs(t *testing.T) {
-	same(t, timingStarts, 75*time.Second) // as a real run has it: past Beam's own error, at 60 s
+	same(t, timingStarts, 75*time.Second) // as a real run has it: past Rimokon's own error, at 60 s
 	defer func(was time.Duration) { timingStarts = was }(timingStarts)
 	timingStarts = 5 * time.Second
 	f := setupFakeLoading(t, "living", lg.Load{Unknown: time.Hour})
@@ -538,9 +538,9 @@ func TestTimingOfAStartThatHangs(t *testing.T) {
 	} {
 		includes(t, diag.String(), want)
 	}
-	// Each second: what Beam says; what the TV says, and how long its two answers took; the app.
+	// Each second: what Rimokon says; what the TV says, and how long its two answers took; the app.
 	for _, want := range []string{
-		`(?m)^e2e: sample \d+\.\d\d beam starting 0 \d\.\d\d$`, `(?m)^e2e: sample \d+\.\d\d tv TRANSITIONING 0 \d\.\d\d\+\d\.\d\d$`,
+		`(?m)^e2e: sample \d+\.\d\d rimokon starting 0 \d\.\d\d$`, `(?m)^e2e: sample \d+\.\d\d tv TRANSITIONING 0 \d\.\d\d\+\d\.\d\d$`,
 		`(?m)^e2e: sample \d+\.\d\d app com\.webos\.app\.livetv "Active" \d\.\d\d$`,
 	} {
 		n := len(regexp.MustCompile(want).FindAllString(diag.String(), -1))
@@ -549,8 +549,8 @@ func TestTimingOfAStartThatHangs(t *testing.T) {
 			t.Errorf("%d lines of %s\n%s", n, want, diag.String())
 		}
 	}
-	if !regexp.MustCompile(`(?m)^e2e: beam log: \S+ cast INFO \[\d+\] `).MatchString(diag.String()) {
-		t.Errorf("no line of Beam's own log\n%s", diag.String())
+	if !regexp.MustCompile(`(?m)^e2e: rimokon log: \S+ cast INFO \[\d+\] `).MatchString(diag.String()) {
+		t.Errorf("no line of Rimokon's own log\n%s", diag.String())
 	}
 	if strings.Contains(out.String()+diag.String(), f.tv.Host()) {
 		t.Error("the output gives the TV's address")
@@ -558,8 +558,8 @@ func TestTimingOfAStartThatHangs(t *testing.T) {
 	f.verify(t, before)
 }
 
-// The check waits for Beam's own error, which comes 60 s after the load: with it, the TV answered.
-func TestTimingWaitsForBeamsOwnError(t *testing.T) {
+// The check waits for Rimokon's own error, which comes 60 s after the load: with it, the TV answered.
+func TestTimingWaitsForRimokonsOwnError(t *testing.T) {
 	f := setupFakeLoading(t, "living", lg.Load{Unknown: time.Hour})
 	before := f.tv.State()
 	intent := genericWithoutWake(t, f)
@@ -594,7 +594,7 @@ func TestTimingOfAPlayTheTVHolds(t *testing.T) {
 	if !regexp.MustCompile(` Play: HTTP 500, UPnP error 501 after 30\.\ds\n`).MatchString(diag.String()) {
 		t.Errorf("the log hasn't the TV's answer\n%s", diag.String())
 	}
-	if !regexp.MustCompile(`sample \d\.\d\d beam playing `).MatchString(diag.String()) {
+	if !regexp.MustCompile(`sample \d\.\d\d rimokon playing `).MatchString(diag.String()) {
 		t.Errorf("it wasn't playing within 10 s\n%s", diag.String())
 	}
 	f.verify(t, before)

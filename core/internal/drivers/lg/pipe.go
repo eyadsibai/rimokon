@@ -14,8 +14,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
-// beam pipe (lgtv pipe before it): one connection driven from stdin, for the bar widget.
-// Commands come one per line; what changes on the TV goes to stdout as JSON lines.
+// The bar widget sends one command per line on stdin and reads TV updates as JSON lines on stdout. The
+// pipe keeps one connection open.
 
 // pipeSession is one run of the pipe. Two goroutines share it: the input loop (run), which does
 // the commands and decides how the session ends, and the watcher (pipeState.watch), which says
@@ -43,7 +43,7 @@ type pipeSession struct {
 // It opens and closes what the session needs. The SSAP connection is the caller's, and still
 // open when in closes or a wait for the pointer socket was stopped.
 func runPipe(ctx context.Context, tv *TV, in <-chan keypress.Line, out io.Writer, wakeOnOpen bool) error {
-	tv.audioSettings.WarnOnInvalidConfig(tv.stderr(), naming.Command()+" pipe")
+	tv.audioSettings.WarnOnInvalidConfig(tv.stderr(), naming.Front("pipe"))
 	sock, err := tv.buttonsCtx(ctx)
 	if err != nil {
 		return err
@@ -117,7 +117,7 @@ func (s *pipeSession) run(ctx context.Context) (lost bool, err error) {
 		}
 		if errors.Is(err, device.ErrVolumePolicy) {
 			s.answer(ctx, line, err)
-			fmt.Fprintf(s.tv.stderr(), "%s pipe: key: %v\n", naming.Command(), err)
+			fmt.Fprintln(s.tv.stderr(), naming.Front(s.tv.conf.called, "pipe", "key")+err.Error())
 			continue
 		}
 		if err != nil {
@@ -189,7 +189,7 @@ func connectionGone(err error) errTVGone {
 	return errTVGone{}
 }
 
-// off says whether the TV (LGTV_HOST, or the one set up) is known not to answer: it
+// off says whether the TV (RIMOKON_LG_HOST, or the one set up) is known not to answer: it
 // doesn't take a connection on port within 0.7 s. pipe asks first, before it connects: a TV
 // that's off doesn't answer at all, and connecting gives up only after 14 s, so pipe
 // says {"power": "off"} at once, and the bar shows it's off (and can wake it) rather

@@ -211,7 +211,7 @@ func TestAddressConfirmationUsesItsOwnSocket(t *testing.T) {
 	}
 	casting := c.LocalAddr().(*net.UDPAddr).Port
 	c.Close()
-	t.Setenv("DLNA_PORT", strconv.Itoa(casting))
+	t.Setenv("RIMOKON_DLNA_PORT", strconv.Itoa(casting))
 
 	at := l.description(labB, "Two", "uuid:two")
 	l.sockets(answer(at, "uuid:two"), always(labA), labA, labB)
@@ -243,7 +243,7 @@ func TestRogueCannotChangeConfirmedDevicesKind(t *testing.T) {
 func TestClaimantConfirmationStillRequiresDescriptionUDN(t *testing.T) {
 	l := newLab(t)
 	at := l.description(labOther, "Other", "uuid:actual")
-	// The target receives Beam's confirmation request, but only the original
+	// The target receives Rimokon's confirmation request, but only the original
 	// address sends a response, including to the fresh confirmation socket.
 	l.sockets(answer(at, "uuid:other"), always(labA), labA, labOther)
 	got := l.find()

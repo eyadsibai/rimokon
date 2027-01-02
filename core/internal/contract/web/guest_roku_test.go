@@ -28,7 +28,7 @@ func guestRoku(t *testing.T, w *remote) (*roku.Sim, *simkit.Gate, guest) {
 // A guest's press on a Roku that hangs is given up like any other, and doesn't come later (#760).
 func TestAGuestsPressOnARokuThatHangs(t *testing.T) {
 	w := newRemote(t)
-	w.Home = w.Without("BEAM_TEST_KEY_WAIT")
+	w.Home = w.Without("RIMOKON_TEST_KEY_WAIT")
 	r, gate, g := guestRoku(t, w)
 	press := func(key string) object { return g.does("key", object{"key": key}) }
 	w.Until("a first key", func() bool { return press("left")["ok"] == true }) // (a slow computer)

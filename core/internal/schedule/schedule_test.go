@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-func TestMain(m *testing.M) { os.Setenv("BEAM_NO_DISCOVERY", "1"); os.Exit(m.Run()) }
+func TestMain(m *testing.M) { os.Setenv("RIMOKON_NO_DISCOVERY", "1"); os.Exit(m.Run()) }
 
 func instant(s string) time.Time {
 	t, err := time.Parse(time.RFC3339, s)
@@ -349,7 +349,7 @@ func failedOccurrence(t *testing.T, result string, runs error) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	s := UserStore()
 	r, _ := ParseRule("daily", "23:00", "UTC")
 	at := instant("2026-03-01T23:00:00Z")

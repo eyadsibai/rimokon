@@ -27,7 +27,7 @@ func lgJustOn(t *testing.T, delay time.Duration) (f *fixture, sim *lg.Sim, on ti
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
-	if r := f.Beam("vol"); r.Code != 0 {
+	if r := f.Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("pair LG simulator: %+v", r)
 	}
 	must(t, sim.Set(object{"power": "off"}))
@@ -62,7 +62,7 @@ func loads(sim *lg.Sim) int { return count(sim.State().DLNA.Actions, "SetAVTrans
 func TestCastToAnLGThatsOnDoesntWakeIt(t *testing.T) {
 	const delay = 35 * time.Second
 	f, sim, on := lgJustOn(t, delay)
-	if r := f.Beam("status"); r.Code != 0 || !strings.Contains(r.Out, "Active") {
+	if r := f.Rimokon("status"); r.Code != 0 || !strings.Contains(r.Out, "Active") {
 		t.Fatalf("it doesn't say it's on: %+v", r)
 	}
 	f.ok("play", f.video("a.mp4", nil, nil))
@@ -73,8 +73,8 @@ func TestCastToAnLGThatsOnDoesntWakeIt(t *testing.T) {
 	if late := at[len(at)-1].Sub(on.Add(delay)); late < 0 || late > 2*time.Second {
 		t.Errorf("the video went to the TV %v after its player was there", late)
 	}
-	if runs := f.beamRuns(); len(runs) != 0 {
-		t.Errorf("beam was run: %q", runs)
+	if runs := f.rimokonRuns(); len(runs) != 0 {
+		t.Errorf("rimokon was run: %q", runs)
 	}
 	f.until(object{"state": "playing"})
 	if n := loads(sim); n != 1 {
@@ -92,20 +92,20 @@ func TestCastToAnLGThatsntOnWakesIt(t *testing.T) {
 			must(t, sim.Set(object{"power": power}))
 			start := time.Now()
 			f.ok("play", f.video("a.mp4", nil, nil))
-			f.Until("the TV to be woken", func() bool { return slices.Contains(f.beamRuns(), "living|tv on") })
+			f.Until("the TV to be woken", func() bool { return slices.Contains(f.rimokonRuns(), "living|tv on") })
 			t.Logf("woken %.2f s after the cast", time.Since(start).Seconds())
 			if after := time.Since(start); after > 4500*time.Millisecond {
 				t.Errorf("woken %v after the cast", after)
 			}
 			if power != "Screen Off" {
-				must(t, sim.Set(object{"power": "on"})) // the stand-in for beam can't
+				must(t, sim.Set(object{"power": "on"})) // the stand-in for rimokon can't
 			}
 			if said, _ := f.watch("starting", "playing", "error"); !slices.Contains(said, "preparing: "+waking) || slices.Contains(said, "preparing: "+waiting) {
 				t.Errorf("status said %q", said)
 			}
 			f.until(object{"state": "playing"})
-			if runs := f.beamRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
-				t.Errorf("beam was run: %q", runs)
+			if runs := f.rimokonRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
+				t.Errorf("rimokon was run: %q", runs)
 			}
 		})
 	}
@@ -128,7 +128,7 @@ func TestCastToAnLGInStandbyTurnsItOnFirst(t *testing.T) {
 			must(t, sim.Set(object{"quick_start": true, "power": "Active Standby"}))
 			before := loads(sim)
 			f.ok("play", f.video("b.mp4", nil, nil))
-			f.Until("the TV to be woken", func() bool { return slices.Contains(f.beamRuns(), "living|wait-tv 45") })
+			f.Until("the TV to be woken", func() bool { return slices.Contains(f.rimokonRuns(), "living|wait-tv 45") })
 			time.Sleep(4 * time.Second) // it answers wait-tv in standby too
 			if st := f.status(); st["state"] != "preparing" || st["message"] != waking {
 				t.Errorf("status says %v (%v)", st["state"], st["message"])
@@ -136,10 +136,10 @@ func TestCastToAnLGInStandbyTurnsItOnFirst(t *testing.T) {
 			if n := loads(sim) - before; n != 0 {
 				t.Errorf("it got %d videos in standby", n)
 			}
-			if runs := f.beamRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
-				t.Errorf("beam was run: %q", runs)
+			if runs := f.rimokonRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
+				t.Errorf("rimokon was run: %q", runs)
 			}
-			must(t, sim.Set(object{"power": "on"})) // the stand-in for beam can't
+			must(t, sim.Set(object{"power": "on"})) // the stand-in for rimokon can't
 			f.until(object{"state": "playing", "title": "b.mp4"})
 			if n := loads(sim) - before; n != 1 {
 				t.Errorf("%d loads", n)
@@ -230,7 +230,7 @@ func TestBroadcastAgainToANewPlayer(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"den", "lg", sim.Host()}, tvConfig{"living", "dlna", f.tv.Host()})
-	if r := f.With("BEAM_TV=den").Beam("vol"); r.Code != 0 {
+	if r := f.With("RIMOKON_TV=den").Rimokon("vol"); r.Code != 0 {
 		t.Fatalf("pair LG simulator: %+v", r)
 	}
 	must(t, sim.Set(object{"power": "off"}))
@@ -248,8 +248,8 @@ func TestBroadcastAgainToANewPlayer(t *testing.T) {
 	if n, other := loads(sim), count(f.tv.State().Actions, "SetAVTransportURI"); n != 2 || other != 1 {
 		t.Errorf("%d loads in the den and %d in the living room, want 2 and 1", n, other)
 	}
-	if runs := f.beamRuns(); len(runs) != 0 {
-		t.Errorf("beam was run: %q", runs)
+	if runs := f.rimokonRuns(); len(runs) != 0 {
+		t.Errorf("rimokon was run: %q", runs)
 	}
 	f.ok("stop")
 }

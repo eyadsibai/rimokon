@@ -87,7 +87,7 @@ console.log(JSON.stringify([same, box.n, box.kids]));
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
-		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "BEAM_NO_DISCOVERY=1"}
+		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "RIMOKON_NO_DISCOVERY=1"}
 	out, err := cmd.Output()
 	if err != nil {
 		if exit, ok := err.(*exec.ExitError); ok {
@@ -158,7 +158,7 @@ func TestPage_ArabicHasAFontFamilyOfItsOwn(t *testing.T) {
 
 // A name or message in Arabic goes from right to left, its punctuation too.
 func TestPage_TextFromOutsideHasItsOwnDirection(t *testing.T) {
-	for _, want := range []string{`id="toast" role="status" dir="auto"`, `const t = el("div", { dir: "auto" })`} {
+	for _, want := range []string{`id="toast" role="status" dir="auto"`, `el("b", { dir: "auto" }, v.title || v.id)`} {
 		if !strings.Contains(pageText(t), want) {
 			t.Errorf("the page has no %s", want)
 		}

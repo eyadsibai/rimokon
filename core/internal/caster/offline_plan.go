@@ -16,9 +16,9 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/planning"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // HasPlanFlag recognizes an intended offline request, even when the flag
@@ -33,7 +33,15 @@ func HasPlanFlag(args []string) bool {
 // one bounded local probe. Receiver models, availability and hardware encoder
 // selection can only be determined during execution.
 func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *config.Dict, selection string, args []string) (planning.Plan, int) {
+	if OverBluetooth(args) {
+		return bluetoothPlan(snapshot, tv, selection, args)
+	}
 	plan := planning.New("cast")
+	args, speakers, err := forSpeakers(args)
+	if err == nil && (speakers.any() || speakers.yes != "") {
+		plan.Refuse("a plan is for TVs; rimokon cast speakers says what a cast to speakers changes")
+		return plan, 2
+	}
 	inputs, flags, to, all, err := playOptions(args)
 	if err != nil || len(inputs) != 1 && !flags["--stdin"] {
 		plan.Refuse("use rimokon cast --plan with one file or link and valid cast options")
@@ -46,6 +54,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			plan.Refuse("broadcast TV selection is missing or invalid")
 			return plan, 1
 		}
+		inApps, sure := inOwnApps(inputs, flags)
 		for _, name := range names {
 			d := known[name]
 			kind := d.Value("kind")
@@ -57,7 +66,10 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 				t.Kind, t.Capability = "unknown", "unknown"
 				plan.Incomplete("a selected broadcast TV has an unknown kind")
 			}
-			if why := groupRefusal(kind, d.Value("host"), d.Value("remote") == "1"); why != "" {
+			if device.About(kind).ControlOnly && !sure { // it takes a YouTube link, and nothing else
+				t.Capability = "unknown"
+			}
+			if why := groupRefusal(kind, d.Value("host"), route.To(d.Value("host"), d.Value("remote")).Remote(), inApps); why != "" {
 				t.Capability, t.Mode, t.Reason = "unsupported", "skipped", why
 				plan.Targets = append(plan.Targets, t)
 				targets = append(targets, Target{})
@@ -72,7 +84,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			kind = tv.Value("kind")
 		}
 		t := planning.TVTarget(snapshot, tv, selection, kind)
-		if device.About(kind).NoNetwork { // casting doesn't go by CECTV_ADAPTER
+		if device.About(kind).NoNetwork { // casting doesn't go by RIMOKON_CEC_ADAPTER
 			t = planning.SavedTVTarget(snapshot, tv, selection, kind)
 		}
 		// The caster's global host overrides even a saved non-Cast TV.
@@ -162,7 +174,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 		unknownMedia(&plan, "links, library items and manifests are resolved only at execution")
 		return plan, 0
 	}
-	local := py.ExpandUser(source)
+	local := textfmt.ExpandUser(source)
 	st, err := os.Stat(local)
 	if errors.Is(err, os.ErrNotExist) {
 		plan.Refuse("local file is missing")
@@ -335,7 +347,7 @@ const (
 )
 
 // Probe a regular, open file descriptor without handing the child a source
-// path, URL, headers, or Beam's settings environment. Limit demuxers to media
+// path, URL, headers, or Rimokon's settings environment. Limit demuxers to media
 // containers (never playlist/concat/DASH/HLS) and permit just the file protocol.
 func probeLocal(ctx context.Context, name string) (Info, error) {
 	return probeAs(ctx, name, videoFormats)

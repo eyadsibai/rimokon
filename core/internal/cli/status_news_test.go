@@ -35,22 +35,22 @@ func listeningPlayer(t *testing.T) *net.UnixConn {
 	return player
 }
 
-// A status tells beam mpris what it learnt of the default TV, as beam tv status would have
+// A status tells rimokon mpris what it learnt of the default TV, as rimokon tv status would have
 // said it, and nothing of any other.
 func TestStatusJSON_TellsThePlayer(t *testing.T) {
 	player := listeningPlayer(t)
 
 	t.Setenv(config.AddressVariable("lg"), "") // (the tests' own seal)
 	settings := config.NewDict()
-	settings.Set("BEAM_TV", "den")
-	settings.Set("BEAM_TV_den", "lg 127.0.0.1")
-	settings.Set("BEAM_TV_hall", "lg 127.0.0.2")
+	settings.Set("RIMOKON_TV", "den")
+	settings.Set("RIMOKON_TV_den", "lg 127.0.0.1")
+	settings.Set("RIMOKON_TV_hall", "lg 127.0.0.2")
 	st := device.Status{Name: "Den TV", Power: "Active", App: "netflix", Volume: device.Volume{Level: 20, Known: true, Muted: true},
 		Answered: device.Answered{Power: true, App: true, Volume: true}}
 	said := ""
 	ask := func(name string, tv answering) {
 		tv.info = device.Info{Kind: "lg"}
-		c := command{beam: &beam{settings: settings, stdout: io.Discard, stderr: io.Discard}, tv: name, kind: "lg", drv: answeringDriver{tv}}
+		c := command{rimokon: &rimokon{settings: settings, stdout: io.Discard, stderr: io.Discard}, tv: name, kind: "lg", drv: answeringDriver{tv}}
 		c.statusJSON(t.Context(), config.NewDict(), false, false)
 		var lines strings.Builder
 		c.stdout = &lines

@@ -21,9 +21,9 @@ import (
 )
 
 func TestDemoLGHostIsPinnedBeforeDiscovery(t *testing.T) {
-	if os.Getenv("BEAM_LG_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_LG_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoLGHostIsPinnedBeforeDiscovery$")
-		cmd.Env = append(os.Environ(), "BEAM_LG_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_LG_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)
@@ -41,7 +41,7 @@ func TestDemoLGHostIsPinnedBeforeDiscovery(t *testing.T) {
 	if err := demomode.Activate(p); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("LGTV_HOST", "192.0.2.1")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.1")
 	knock = func(string) bool { t.Error("demo made a discovery knock"); return false }
 	lookUp = func(context.Context, string) string { t.Error("demo looked up a TV"); return "" }
 	search = func(context.Context, func(context.Context, string) bool) string {
@@ -86,9 +86,9 @@ func TestDemoLGHostIsPinnedBeforeDiscovery(t *testing.T) {
 }
 
 func TestDemoDriverConnectsToDynamicTLSAndControlsTheSimulator(t *testing.T) {
-	if os.Getenv("BEAM_LG_DEMO_DRIVER_TEST") != "1" {
+	if os.Getenv("RIMOKON_LG_DEMO_DRIVER_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoDriverConnectsToDynamicTLSAndControlsTheSimulator$")
-		cmd.Env = append(os.Environ(), "BEAM_LG_DEMO_DRIVER_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_LG_DEMO_DRIVER_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)
 		}

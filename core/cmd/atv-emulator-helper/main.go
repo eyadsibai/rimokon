@@ -1,7 +1,7 @@
 //go:build ignore
 
 // The development launcher explicitly builds this file. The ordinary Go
-// package discovery used to ship Beam does not install this command.
+// package discovery used to ship Rimokon does not install this command.
 package main
 
 import (

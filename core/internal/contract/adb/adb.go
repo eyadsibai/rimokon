@@ -1,11 +1,10 @@
 //go:build linux || darwin
 
 // Package adb is a stand-in for Android's adb and the Android TV it talks to.
-// Its original Python stub's responses and files are preserved in the Android
-// contract's golden snapshots. It never starts an adb server or touches a
-// device or the network.
+// The Android TV tests check its replies and files against saved examples.
+// The stand-in never starts an adb server or contacts a device.
 //
-// It records each run's arguments in $ADB_STUB/log, one JSON list a line (what beam calls adb
+// It records each run's arguments in $ADB_STUB/log, one JSON list a line (what rimokon calls adb
 // with is part of its contract), and in $ADB_STUB/env, one line a run, ADB_MDNS as it was
 // given ("-" when unset). What a run of the TV's shell reads (shell sh) goes in $ADB_STUB/script. What it answers comes from files in $ADB_STUB, each optional:
 //
@@ -50,7 +49,7 @@ import (
 
 // Main is adb run with these arguments: a contract suite's program called adb.
 func Main(args []string) (code int) {
-	defer func() { // too few words: Python's IndexError, which ends it with 1
+	defer func() { // Missing arguments give exit 1.
 		if r := recover(); r != nil {
 			fmt.Fprintln(os.Stderr, "IndexError: list index out of range")
 			code = 1
@@ -58,13 +57,13 @@ func Main(args []string) (code int) {
 	}()
 	d := os.Getenv("ADB_STUB")
 	appendTo := func(name, line string) {
-		f, err := os.OpenFile(filepath.Join(d, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o666) // as open() does: the umask decides
+		f, err := os.OpenFile(filepath.Join(d, name), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o666)
 		if err == nil {
 			f.WriteString(line + "\n")
 			f.Close()
 		}
 	}
-	appendTo("log", pyJSON(args))
+	appendTo("log", argsJSON(args))
 	mdns, ok := os.LookupEnv("ADB_MDNS")
 	if !ok {
 		mdns = "-"
@@ -72,7 +71,7 @@ func Main(args []string) (code int) {
 	appendTo("env", "ADB_MDNS="+mdns)
 	if len(args) == 4 && args[2] == "shell" && args[3] == "sh" {
 		script, _ := io.ReadAll(os.Stdin)
-		appendTo("script", pyJSON([]string{string(script)}))
+		appendTo("script", argsJSON([]string{string(script)}))
 		args[3] = string(script) // the TV runs what its shell reads
 	}
 	read := func(name, def string) string {
@@ -80,7 +79,7 @@ func Main(args []string) (code int) {
 		if err != nil {
 			return def
 		}
-		// as Python's read_text: a text file, whose \r\n and \r are \n
+		// Normalize line endings before the client reads the reply.
 		return strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(string(b))
 	}
 	write := func(name, text string) { os.WriteFile(filepath.Join(d, name), []byte(text), 0o666) }
@@ -139,7 +138,7 @@ func Main(args []string) (code int) {
 		return 0
 	case len(args) > 1 && args[0] == "mdns" && args[1] == "services":
 		fmt.Println("List of discovered mdns services")
-		fmt.Println(strings.TrimRightFunc(read("mdns", ""), pySpace))
+		fmt.Println(strings.TrimRightFunc(read("mdns", ""), isSpace))
 		return 0
 	case len(args) > 0 && args[0] == "disconnect":
 		return 0
@@ -156,7 +155,7 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 		time.Sleep(time.Duration(secs * float64(time.Second)))
 	}
 	if state != "device" {
-		notFound := fmt.Sprintf("error: device '%s' not found\n", args[1]) // (Python's says it first, whatever the state)
+		notFound := fmt.Sprintf("error: device '%s' not found\n", args[1])
 		why, ok := map[string]string{"unauthorized": "error: device unauthorized.\n", "offline": "error: device offline\n",
 			"gone": "adb: error: failed to get feature set: device offline\n"}[state]
 		if !ok {
@@ -169,7 +168,7 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 	switch {
 	case kind == "exec-out" && cmd == "screencap -p":
 		b, err := os.ReadFile(filepath.Join(os.Getenv("ADB_STUB"), "screen.png"))
-		if err != nil { // as Python's read_bytes would: a traceback, and 1
+		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
 		}
@@ -182,7 +181,7 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 			fmt.Println("      active=true")
 			fmt.Printf("      state=PlaybackState {state=%s, position=%s, buffered position=0, "+
 				"speed=0.0, updated=81725450, actions=3669, custom actions=[], active item id=-1, error=null}\n",
-				strings.TrimSpace(read("player_state", "PAUSED(2)")), pyInt(p*1000))
+				strings.TrimSpace(read("player_state", "PAUSED(2)")), whole(p*1000))
 			fmt.Printf("      metadata: size=3, description=%s, null, null\n", read("title", "A Film"))
 		} else {
 			fmt.Print(read("dump", ""))
@@ -197,7 +196,7 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 		if pos := read("position", ""); pos != "" {
 			p, _ := strconv.ParseFloat(strings.TrimSpace(pos), 64)
 			p += map[string]float64{"fast-forward": step, "rewind": -step}[key]
-			write("position", pyFloat(max(0, p)))
+			write("position", decimal(max(0, p)))
 		}
 		if now := map[string]string{"play": "PLAYING(3)", "pause": "PAUSED(2)"}[key]; now != "" && has("obeys") {
 			write("player_state", now)
@@ -218,10 +217,9 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 	return 0
 }
 
-// pyJSON is a list of strings as Python's json.dumps writes it: ", " between items, and
-// what isn't printable ASCII as \\uXXXX (a byte that isn't UTF-8 as the surrogate
-// Python's argv has for it).
-func pyJSON(list []string) string {
+// argsJSON is a command's arguments as a JSON list, with a space after each comma.
+// It escapes non-ASCII text and uses surrogate escapes to preserve invalid bytes.
+func argsJSON(list []string) string {
 	var b strings.Builder
 	b.WriteByte('[')
 	for i, s := range list {
@@ -267,9 +265,9 @@ func pyJSON(list []string) string {
 	return b.String()
 }
 
-// pyFloat is a float as Python's str() writes it: 40.0, 12.5, and from 1e16 up or under
-// 0.0001, 1e+16 and 1e-05.
-func pyFloat(f float64) string {
+// decimal keeps the decimal point on whole numbers. It uses exponents for
+// nonzero magnitudes below 0.0001 or at least 1e16.
+func decimal(f float64) string {
 	if a := math.Abs(f); a != 0 && (a >= 1e16 || a < 1e-4) {
 		return strconv.FormatFloat(f, 'e', -1, 64)
 	}
@@ -280,8 +278,8 @@ func pyFloat(f float64) string {
 	return s
 }
 
-// pyInt is Python's int(f), however big: f without what's after its point.
-func pyInt(f float64) string { return strconv.FormatFloat(math.Trunc(f)+0, 'f', 0, 64) } // (+0: -0 is 0)
+// whole truncates toward zero, even for values too large for an int.
+func whole(f float64) string { return strconv.FormatFloat(math.Trunc(f)+0, 'f', 0, 64) } // (+0: -0 is 0)
 
-// pySpace is what Python's str.isspace takes: Go's spaces, and the separators 0x1c to 0x1f.
-func pySpace(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f }
+// isSpace also accepts the four separators from 0x1c to 0x1f.
+func isSpace(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f }

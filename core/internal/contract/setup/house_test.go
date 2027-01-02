@@ -44,14 +44,32 @@ func TestSetup_AnLGTVIsPaired(t *testing.T) {
 var netCast = upnp("192.0.2.30", renderer, page(describe("[TV][LG]47LA620V-ZA", "LG Electronics.", "LG TV",
 	"<modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", "AVTransport", "RenderingControl")))
 
-// It has nothing to pair with: setup saves it as a TV to cast to.
-func TestSetup_AnLGFromBeforeWebOSIsForCasting(t *testing.T) {
-	h := newHome(t)
-	want(t, h.setup([]contract.Device{netCast}, nil), 0,
-		search+"\n  1) TV [LG]47LA620V-ZA — 192.0.2.30  (casting only)\n\n\n* dlna           dlna       192.0.2.30\n\ndone. Try: rimokon status\n",
-		"setting up TV [LG]47LA620V-ZA (192.0.2.30) as dlna\nTV [LG]47LA620V-ZA can be cast to (rimokon cast <file|url>) but not controlled\n")
-	if got := h.conf(); got != "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.30'\n" {
-		t.Errorf("the config is %q", got)
+// samsung2011 is a Samsung with the description of a real UE32D6100, without its IDs: https://github.com/cherezov/dlnap/issues/9
+var samsung2011 = upnp("192.0.2.28", renderer, page(describe("[TV]UE32D6100", "Samsung Electronics", "UE32D6100",
+	"<modelDescription>Samsung TV DMR</modelDescription><serialNumber>20081224DMR</serialNumber>", "AVTransport", "RenderingControl")))
+
+// samsung2015 is one with the page of a real UE48JU6400 at the port that newer ones have as well
+// (https://github.com/home-assistant/core/blob/dev/tests/components/samsungtv/fixtures/device_info_UE48JU6400.json), and the
+// description of a real UE48J6300: https://github.com/home-assistant/supervisor/issues/4025
+var samsung2015 = upnp("192.0.2.29", renderer, page(describe("[TV] UE48J6302", "Samsung Electronics", "UE48J6300",
+	"<modelDescription>Samsung TV DMR</modelDescription><sec:ProductCap>Tizen,Y2015,WebURIPlayable,NavigateInPause</sec:ProductCap>", "AVTransport", "RenderingControl")),
+	tcp(8002), func(d *contract.Device) {
+		d.HTTPPort = 8001
+		d.Pages["/api/v2/"] = page(`{"device": {"name": "[TV] UE48J6302", "modelName": "UE48J6300", "model": "15_HAWKM_UHD_2D", "type": "Samsung SmartTV"}, "version": "2.0.25"}`)
+	})
+
+// A TV from before the remote that Rimokon speaks has nothing to pair with: setup saves it as a TV to cast to.
+func TestSetup_ATVFromBeforeItsMakersRemoteIsForCasting(t *testing.T) {
+	for name, tv := range map[string]contract.Device{"TV [LG]47LA620V-ZA": netCast, "TV UE32D6100": samsung2011, "TV UE48J6302": samsung2015} {
+		t.Run(name, func(t *testing.T) {
+			h := newHome(t)
+			want(t, h.setup([]contract.Device{tv}, nil), 0,
+				search+"\n  1) "+name+" — "+tv.IP+"  (casting only)\n\n\n* dlna           dlna       "+tv.IP+"\n\ndone. Try: rimokon status\n",
+				"setting up "+name+" ("+tv.IP+") as dlna\n"+name+" can be cast to (rimokon cast <file|url>) but not controlled\n")
+			if got := h.conf(); got != "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '"+tv.IP+"'\n" {
+				t.Errorf("the config is %q", got)
+			}
+		})
 	}
 }
 
@@ -60,7 +78,7 @@ func TestSetup_ATVThatRefusesIsForgotten(t *testing.T) {
 	before := "default = 'box'\n[tv.den]\nkind = 'dlna'\nhost = '192.0.2.41'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.40'\n"
 	h.write(before)
 	r := h.setup([]contract.Device{tv("lg", lgIP, "deny")}, nil, lgIP)
-	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nbeam: couldn't connect to "+lgName+"; run rimokon setup again\n") {
+	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nrimokon: couldn't connect to "+lgName+"; run rimokon setup again\n") {
 		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	if got := h.conf(); got != before { // the current TV too
@@ -78,7 +96,7 @@ func TestSetup_ATVSetUpBeforeThatRefusesIsKept(t *testing.T) {
 	h.File(keys+"/den.lg-client-key", "one-it-does-not-know", 0o600)
 	r := h.setup([]contract.Device{tv("lg", lgIP, "deny")}, nil, lgIP)
 	if r.Code != 1 || !strings.Contains(r.Out, "[set up as den]") ||
-		!strings.HasSuffix(r.Err, "\nbeam: couldn't connect to "+lgName+"; run rimokon setup again\n") {
+		!strings.HasSuffix(r.Err, "\nrimokon: couldn't connect to "+lgName+"; run rimokon setup again\n") {
 		t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	if got, key := h.conf(), h.read(keys+"/den.lg-client-key"); got != before || key != "one-it-does-not-know" {
@@ -95,8 +113,8 @@ func TestSetup_AgainItKeepsItsNameAndWhatWasSaved(t *testing.T) {
 	if !strings.Contains(r.Out, braviaRow+"  [set up as bedroom]\n") || !strings.Contains(r.Err, "setting up Bravia (192.0.2.9) as bedroom\n") {
 		t.Errorf("stdout %q, stderr %q", r.Out, r.Err)
 	}
-	if tvs := h.lab.Beam(h.Home, nil, "tvs"); !strings.Contains(tvs.Out, "* bedroom        dlna       192.0.2.9        speaker=den\n") {
-		t.Errorf("beam tvs: %q", tvs.Out)
+	if tvs := h.lab.Rimokon(h.Home, nil, "tvs"); !strings.Contains(tvs.Out, "* bedroom        dlna       192.0.2.9        speaker=den\n") {
+		t.Errorf("rimokon tvs: %q", tvs.Out)
 	}
 	if !strings.Contains(h.conf(), "[speaker.den]\nkind = 'heos'\nhost = '192.0.2.17'\npid = '5'\n") {
 		t.Errorf("the config is %q", h.conf())
@@ -108,9 +126,9 @@ func TestSetup_NothingFound(t *testing.T) {
 	want(t, h.setup(nil, nil), 1, search, "Nothing answered on this network.\n"+
 		"Likely: the TV is off, or this is a guest network or a router that keeps devices apart.\n"+
 		"Try: turn the TV on and use the same Wi-Fi as the TV.\n"+
-		"beam: no TV found; run rimokon setup again, or: rimokon setup <tv ip>\n")
+		"rimokon: no TV found; run rimokon setup again, or: rimokon setup <tv ip>\n")
 	want(t, h.setup([]contract.Device{bravia}, nil, "192.0.2.30"), 1, search,
-		"beam: 192.0.2.30 didn't answer as a TV or speaker. Is it on, and on this network?\n")
+		"rimokon: 192.0.2.30 didn't answer as a TV or speaker. Is it on, and on this network?\n")
 	if h.hasConfig() && h.conf() != "" {
 		t.Errorf("the config is %q", h.conf())
 	}
@@ -120,7 +138,7 @@ func TestSetup_SeveralTVsAndNobodyToAsk(t *testing.T) {
 	h := newHome(t)
 	want(t, h.setup([]contract.Device{bravia, chromecast}, nil), 1,
 		search+"\n"+braviaRow+"\n  2) Den TV — 192.0.2.14  (Google Cast: casting, volume)\n\n",
-		"beam: found 2 TVs; pick one: rimokon setup <ip>\n")
+		"rimokon: found 2 TVs; pick one: rimokon setup <ip>\n")
 	if h.hasConfig() && h.conf() != "" {
 		t.Errorf("the config is %q", h.conf())
 	}
@@ -322,6 +340,45 @@ func TestSetup_AReadOnlyConfigGetsTheLinesToAdd(t *testing.T) {
 	}
 }
 
+// The current TV of such a config stays, and setup goes on with what it found.
+func TestSetup_AReadOnlyConfigKeepsItsCurrentTV(t *testing.T) {
+	const conf = "default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.40'\n"
+	h := newHome(t)
+	h.readOnly(conf)
+	r := h.setup([]contract.Device{bravia, arc}, nil)
+	ended(t, r)
+	if !strings.Contains(r.Err, "commands still go to box, as your config says\n") || h.conf() != conf {
+		t.Errorf("stderr %q; the config is %q", r.Err, h.conf())
+	}
+	if !strings.Contains(r.Out, "\n  [tv.dlna]\n  speaker = 'living_room'\n  kind = 'dlna'\n  host = '192.0.2.9'\n"+
+		"  [speaker.living_room]\n  kind = 'sonos'\n  host = '192.0.2.16'\n") || strings.Contains(r.Out, "default =") {
+		t.Errorf("stdout %q", r.Out)
+	}
+}
+
+// With speaker = "" in the config, a TV plays its own sound. Setup doesn't ask for a speaker there, and takes none by itself.
+func TestSetup_ATVThatPlaysItsOwnSoundGoesOnToDoSo(t *testing.T) {
+	const conf = "default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.9'\nspeaker = ''\n"
+	for name, readOnly := range map[string]bool{"a config": false, "one that can't be changed": true} {
+		t.Run(name, func(t *testing.T) {
+			h := newHome(t)
+			if readOnly {
+				h.readOnly(conf)
+			} else {
+				h.write(conf)
+			}
+			r := h.setup([]contract.Device{bravia, arc}, nil)
+			ended(t, r)
+			if strings.Contains(r.Out, "volume and mute") || !strings.HasPrefix(h.conf(), conf) {
+				t.Errorf("stdout %q; the config is %q", r.Out, h.conf())
+			}
+			if readOnly && !strings.Contains(r.Out, "\n  [speaker.living_room]\n  kind = 'sonos'\n  host = '192.0.2.16'\n") {
+				t.Errorf("without the lines to add: %q", r.Out)
+			}
+		})
+	}
+}
+
 func TestSetup_TheFirewall(t *testing.T) {
 	h := newHome(t)
 	h.ufw("", false)
@@ -406,8 +463,8 @@ func TestSetup_ABarWidgetThatsThereButOff(t *testing.T) {
 	}
 	must(t, removeFile(h.Path("omarchy-runs")))
 	// Its output in a file: there's nobody to see the question
-	r = h.lab.RunOnATerminal(h.With("BEAM_NO_DISCOVERY="), []contract.Device{bravia}, none,
-		"sh", "-c", `exec "$@" >'`+h.Path("out")+`'`, "sh", h.Path("install/bin/beam"), "setup")
+	r = h.lab.RunOnATerminal(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{bravia}, none,
+		"sh", "-c", `exec "$@" >'`+h.Path("out")+`'`, "sh", h.Path("install/bin/rimokon"), "setup")
 	if ran := h.lines("omarchy-runs"); r.Code != 0 || len(ran) > 0 {
 		t.Errorf("exit %d, omarchy ran %q; the terminal shows %q", r.Code, ran, r.Out)
 	}

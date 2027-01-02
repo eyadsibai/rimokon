@@ -86,7 +86,7 @@ func TestHDRPlaysWithoutTheFilters(t *testing.T) {
 // Only the fallback needs mapping if the graphics card keeps the film in
 // ten bits. Don't warn until that encoder actually fails.
 func TestHDRWarnsWhenOnlyTheFallbackNeedsTheMissingFilters(t *testing.T) {
-	t.Setenv("CAST_HWENC", "auto")
+	t.Setenv("RIMOKON_CAST_HWENC", "auto")
 	tools(t, map[string]string{
 		"ffprobe": `echo '{"format":{"format_name":"matroska"},"streams":[{"codec_type":"video","codec_name":"av1","color_transfer":"smpte2084"}]}'`,
 		"ffmpeg": `case "$*" in

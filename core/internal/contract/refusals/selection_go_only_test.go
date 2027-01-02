@@ -40,17 +40,17 @@ func TestSelectedKindIsIndependentOfOtherProfiles(t *testing.T) {
 			t.Parallel()
 			h := contract.New(t)
 			h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'bose'\nhost = '127.250.250.250'\n" + tc.line)
-			const refused = "beam: TV 'den' has an unknown kind 'bose' (lg, samsung, androidtv, roku, chromecast, dlna or cec)\n"
-			h.Beam("tv", "vol").Want(1, "", refused)
+			const refused = "rimokon: TV 'den' has an unknown kind 'bose' (lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec)\n"
+			h.Rimokon("tv", "vol").Want(1, "", refused)
 
-			r := h.Beam("tvs", "--json")
+			r := h.Rimokon("tvs", "--json")
 			var got []struct {
 				Name    string `json:"name"`
 				Kind    string `json:"kind"`
 				Current bool   `json:"current"`
 			}
 			if r.Code != 0 || r.Err != "" {
-				t.Fatalf("beam tvs: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+				t.Fatalf("rimokon tvs: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 			}
 			if err := json.Unmarshal([]byte(r.Out), &got); err != nil {
 				t.Fatal(err)
@@ -69,7 +69,7 @@ func TestSelectedKindIsIndependentOfOtherProfiles(t *testing.T) {
 			// or turning it on/off all resolve the selected kind first as well.
 			if tc.kind == "lg" {
 				for _, args := range [][]string{{"-t", "den", "tv", "find"}, {"tv"}, {"tv", "on"}, {"tv", "off"}} {
-					h.Beam(args...).Want(1, "", refused)
+					h.Rimokon(args...).Want(1, "", refused)
 				}
 			}
 		})

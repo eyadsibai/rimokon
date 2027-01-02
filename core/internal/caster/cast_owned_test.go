@@ -4,13 +4,14 @@ package caster
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 )
 
@@ -132,7 +133,7 @@ func (r *receiver) until(what string, is func() bool) {
 
 // media is what's on the device: its address and state.
 func (r *receiver) media() (url, state string) {
-	m := py.AsObject(r.sim.State().Get("media"))
+	m := jsonv.AsObject(r.sim.State().Get("media"))
 	return text(m.Get("content")), text(m.Get("state"))
 }
 
@@ -380,5 +381,25 @@ func TestABroadcastLeavesAnothersCastAlone(t *testing.T) {
 				r.theirs(how)
 			})
 		}
+	}
+}
+
+func TestCastScreenCheckBeforeLoad(t *testing.T) {
+	sim, err := castsim.Start(castsim.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	ctx := t.Context()
+	r, err := checkReceiver(ctx, sim.Host(), true, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.close()
+	if ours, err := r.owns(ctx); ours || !errors.Is(err, errScreenUncertain) {
+		t.Errorf("before load: owns = %v, err = %v", ours, err)
+	}
+	if err := r.stop(ctx); !errors.Is(err, errScreenUncertain) {
+		t.Errorf("before load: stop = %v", err)
 	}
 }

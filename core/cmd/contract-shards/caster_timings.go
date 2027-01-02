@@ -5,9 +5,10 @@ package main
 // newCasterTestSeconds.
 //
 // They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
-// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation and those of a message
-// were measured on a computer here, up to four times each, where others took as long as in CI. FFmpeg is about twice
-// as slow there, so a presentation may take longer than it says here.
+// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation, those of a message and
+// those of Plex (#141), of speakers and of a TV in its own YouTube app were measured on a computer here, up to four
+// times each, where others took as long as in CI. FFmpeg is about twice as slow there, so a presentation may take
+// longer than it says here.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -18,6 +19,7 @@ var casterTimings = []casterTiming{
 	{"TestACastsButtonsDontNeedTheDefaultTV", 4, 1},
 	{"TestACastsButtonsLeaveItOnItsTV", 11, 1}, // 14 commands, and a look at the TV after each
 	{"TestACastsButtonsWhenItsTVIsGone", 2, 1},
+	{"TestAFilmThatsAskedForEndsTheMessage", 7, 9},
 	{"TestAPausedStatusStands", 18, 18}, // past the 8 s after a load and the 4 s after a pause in which the TV isn't believed
 	{"TestAQueueThatWaitedForATVThatIsGone", 9, 1},
 	{"TestAQueueThatWaitsComesBackWaiting", 9, 1},
@@ -33,32 +35,42 @@ var casterTimings = []casterTiming{
 	{"TestAwayPlan", 1, 1},
 	{"TestBroadcastAgainToANewPlayer", 11, 1}, // 5 s until the player is there, and 3 s until the second load
 	{"TestBroadcastConversionOnce", 2, 1},
+	{"TestBroadcastEndsWhenItsOnlyLGIsTurnedOff", 14, 15}, // it's asked what plays every 3 s, and with every third of those whether it's on
 	{"TestBroadcastFileOnBoth", 2, 1},
+	{"TestBroadcastInAnLGsOwnApp", 44, 1}, // the end: three looks at an app that plays nothing, which has 8 s to say something else each time
+	{"TestBroadcastKeepsAJumpForAPausedLG", 6, 1},
 	{"TestBroadcastKeepsAServiceOfThisBuild", 4, 4},
 	{"TestBroadcastNamesTheAccounts", 14, 14}, // a tenth of the 90 s in which somebody can choose an account, and nobody does
+	{"TestBroadcastOnARoku", 3, 1},
+	{"TestBroadcastOnARokuAlone", 1, 1},
+	{"TestBroadcastOnASamsungThatsOff", 13, 13}, // it's asked whether it's on every 9 s, twice before it counts as off
 	{"TestBroadcastOnEveryKind", 3, 1},
 	{"TestBroadcastOneFailureLeavesOther", 2, 1},
 	{"TestBroadcastStoppedWhileTheTVAsks", 10, 10},
 	{"TestBroadcastToACastDevice", 2, 1},
 	{"TestBroadcastToWithNoTVsSetUp", 1, 1},
+	{"TestBroadcastWakesAFireTVForItsOwnApp", 7, 7},
+	{"TestBroadcastWakesARokuForItsOwnApp", 14, 14},      // as the Samsung
+	{"TestBroadcastWakesAnAndroidTVForItsOwnApp", 14, 1}, // the other TV plays for 7 s first; then as the Samsung
 	{"TestBroadcastWakesAnLGThatsOff", 4, 4},
 	{"TestBroadcastWhatItDoesNotDo", 3, 1},
 	{"TestBroadcastYouTubeLGApp", 2, 1},
 	{"TestBroadcastYouTubeOnAnAndroidTV", 3, 3},
 	{"TestCall_PausesAFilmAndPlaysItOn", 8, 8},
+	{"TestCall_PausesASongOnSpeakers", 8, 8},
 	{"TestCall_WhatSomebodyDidMeanwhileStays", 19, 19}, // three calls, one after the other: one or two films that have to play, and a second in which one would go on
 	{"TestCastAgainIsOnce", 12, 16},                    // 4 s until the player is there, 3 s between two loads, and 4 s to see that there's no third
 	{"TestCastAgainWhenANewPlayerDoesntTakeTheVideo", 10, 19},
-	{"TestCastDeviceEndStartsNext", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceFile", 3, 3},
 	{"TestCastDeviceForeignApp", 11, 11}, // the 8 s after a load in which a stop isn't believed, and two looks
 	{"TestCastDeviceLogKeepsItsSecrets", 3, 3},
 	{"TestCastDeviceOtherFileConvertsToMP4", 2, 2},
 	{"TestCastDeviceRefusedVideo", 1, 1},
-	{"TestCastDeviceThatAlwaysSaysStandby", 22, 22}, // two films, each with the 8 s after a load in which a stop isn't believed, and two looks
+	{"TestCastDeviceThatAlwaysSaysStandby", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceTurnedOffDuringAQueue", 13, 13}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceUnreachable", 1, 1},
 	{"TestCastDeviceYouTubeFallback", 2, 2},
+	{"TestCastKeepsNoJumpForATVThatsGone", 3, 3},
 	{"TestCastOfflinePlanOfSound", 2, 2},
 	{"TestCastOfflinePlanProbesRealMediaWithoutFetching", 1, 1},
 	{"TestCastToAnLGInStandbyTurnsItOnFirst", 23, 25}, // twice the 4 s in which it would get the video in standby, and 3 s until its player has settled
@@ -76,21 +88,20 @@ var casterTimings = []casterTiming{
 	{"TestFromStart", 10, 10},
 	{"TestFromStartWaitsForItsTurn", 4, 4},
 	{"TestHistory", 3, 3},
-	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, 2 s of following the TV after a refused jump, then a pause and a resume at the TV itself
+	{"TestLGCastKeepsAJumpUntilTheVideoGoesOn", 10, 10},
+	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, and eight looks after a refused jump, each answered a second late, as by a real LG soon after a load
 	{"TestLGCastSaysTheTVRefusedAJumpThatWaited", 13, 13},         // half of a real LG's load, three tries a second apart, and 4 s of following the TV
-	{"TestLGCastStatusFollowsTheNewVideoAfterAQueueMove", 40, 40}, // three moves, watched at the speed of a real LG
+	{"TestLGCastStatusFollowsTheNewVideoAfterAQueueMove", 29, 29}, // two moves, watched at the speed of a real LG
 	{"TestLGCastStatusGoesOnAfterASeek", 24, 24},                  // twice 8 s after a jump: 4 in which the TV isn't believed, and 4 in which it is again
 	{"TestLGCastStatusGoesToTheKeyframe", 20, 20},                 // the times that a real LG took to land on a keyframe, and 3 s of following it after each jump
-	{"TestLGCastTracksPlayingWithFrozenClock", 17, 17},            // the 8 s after a load, and a clock that stands for 5 s
 	{"TestMacSoundApp", 1, 1},
-	{"TestMediaCastFormatMatrix", 7, 12},
-	{"TestMediaCastModelLimits", 8, 9},
+	{"TestMediaCastFormats", 2, 2},
+	{"TestMediaCastModelLimits", 2, 2},
 	{"TestMediaCastRefusedHighResolution", 1, 1},
 	{"TestMediaCastWebVTT", 2, 2},
 	{"TestMediaClientDoesNotFollowRedirect", 1, 1},
 	{"TestMediaConvertsHDRBeforeServingTheVideo", 3, 3},
 	{"TestMediaDLNAExplicitTranscode", 2, 2},
-	{"TestMediaDLNAFormatMatrix", 9, 16},
 	{"TestMediaEncoderFallback", 1, 1},
 	{"TestMediaEncoderH264", 1, 1},
 	{"TestMediaEncoderNoneWorks", 1, 1},
@@ -148,7 +159,7 @@ var casterTimings = []casterTiming{
 	{"TestMediaSubtitlesSidecar", 2, 2},
 	{"TestMediaSubtitlesStartWithConvertedVideo", 3, 3},
 	{"TestMediaTypesDIDL", 3, 3},
-	{"TestMediaTypesMIME", 8, 8},
+	{"TestMediaTypesMIME", 2, 2},
 	{"TestMessageDoesNotResumeAReplacementItem", 5, 5},
 	{"TestMessageFilmReturnsOnlyToATVThatsOn", 8, 8},
 	{"TestMessageOverAFilmEndedBeforeTheTVHasIt", 5, 10},
@@ -158,12 +169,18 @@ var casterTimings = []casterTiming{
 	{"TestMessageOverAFilmOnACastTVThatsOff", 2, 2},
 	{"TestMessageOverAFilmOnAnLGTurnedOffAsItHangs", 13, 13}, // the 8 s that an LG may hold its answer to Play, and the film before
 	{"TestMessageOverAFilmThatACastDeviceRefuses", 4, 4},
+	{"TestMessageOverAFilmThatTheTVDoesntEnd", 4, 4},
+	{"TestMessageOverAFilmThatsStillStarting", 2, 3},
 	{"TestMessageOverAFilmWhoseTVGoesAway", 4, 4},
 	{"TestMessageOverChromecastFilm", 4, 4},
 	{"TestMessageOverFilm", 12, 16}, // a film, a message over it and the film again, four times, in turns with one address
+	{"TestMessageOverWhatCantBePaused", 2, 3},
 	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
+	{"TestMessageWhileAFilmWaits", 10, 10},
+	{"TestMovePlaybackCarriesAJumpThatWaits", 4, 1},
+	{"TestMovePlaybackCarriesAJumpThatWaitsIntoAConversion", 5, 1},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},
@@ -196,17 +213,18 @@ var casterTimings = []casterTiming{
 	{"TestMusicRefusesMissingOrVideoStream", 1, 1},
 	{"TestMusicThatADLNATVRefuses", 3, 3},
 	{"TestMusicThatAnLGRefuses", 9, 15},
+	{"TestNamesWithControlCharacters", 5, 5},
+	{"TestNextWithAMessageOverTheLastFilm", 7, 7},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
-	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV
+	{"TestPauseWhileItStarts", 12, 19}, // half of a real LG's load, and six looks at the TV
+	{"TestPlayAtAPlaceOnlyTheFirst", 4, 4},
 	{"TestPlayerConvertedSeekRestarts", 3, 3},
-	{"TestPlayerEndOfConvertedVideo", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
-	{"TestPlayerEndStartsNext", 15, 15},       // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
+	{"TestPlayerEndStartsNext", 15, 15}, // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
 	{"TestPlayerFileGone", 2, 2},
 	{"TestPlayerFilePlaysAsItIs", 2, 2},
 	{"TestPlayerNewerPlayWins", 2, 2},
 	{"TestPlayerPauseResumeToggleStop", 3, 3},
-	{"TestPlayerQueueGoesOnByItself", 21, 21}, // two ends of a video: each time the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestPlayerRefusedVideo", 2, 2},
 	{"TestPlayerSeek", 2, 2},
 	{"TestPlayerStopWhilePreparing", 2, 2},
@@ -215,6 +233,18 @@ var casterTimings = []casterTiming{
 	{"TestPlayerTVStaysOff", 10, 10},
 	{"TestPlayerUnreadableProbe", 1, 1},
 	{"TestPlayerWakesOffTV", 8, 8},
+	{"TestPlexMoveCastFails", 9, 1},
+	{"TestPlexMoveCastStopped", 2, 1},
+	{"TestPlexMoveCastStoppedWhileAsked", 2, 1},
+	{"TestPlexMoveCasts", 5, 1},
+	{"TestPlexMoveWhileCasting", 7, 1},
+	{"TestPlexPlaceTheLaterWins", 3, 3},
+	{"TestPlexPlay", 2, 2},
+	{"TestPlexPlayAtAPlace", 5, 5},
+	{"TestPlexPlayFromAServerOverHTTPS", 2, 2},
+	{"TestPlexResume", 3, 1},
+	{"TestPlexResumeAsks", 3, 3},
+	{"TestPlexServerIsNamedInNoLog", 2, 2},
 	{"TestPositionsConvertedVideo", 4, 4},
 	{"TestPositionsNearStartOrEnd", 4, 4},
 	{"TestPositionsNextRemembers", 4, 4},
@@ -225,7 +255,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIAPageThatCannotBeDrawn", 5, 5},
 	{"TestPresentCLIARealPDF", 4, 5},
 	{"TestPresentCLIAfterOneThatWasKilled", 3, 3},
-	{"TestPresentCLICastProtectsForeignMedia", 4, 4},
+	{"TestPresentCLICastProtectsForeignMedia", 2, 2},
 	{"TestPresentCLICastRefusedNextCleansItsPage", 3, 4},
 	{"TestPresentCLICastSameURLIsNotSameSession", 2, 2},
 	{"TestPresentCLICastSessionAndCancellation", 5, 6},
@@ -243,13 +273,15 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIRenderFailureDoesNotTouchTV", 1, 1},
 	{"TestPresentCLISeveralTVs", 4, 1},
 	{"TestPresentCLISeveralTVsStartTogether", 6, 1},
+	{"TestPresentEndsOnAnLGThatsOffAndNamesNothing", 4, 3},
+	{"TestPresentGoesOnWithoutTheLGThatsOff", 5, 1},
+	{"TestPresentLeavesAnLGOff", 13, 26},          // the 8 s in which an LG may hang over a page before it gets it once more
 	{"TestPresentOnAnLGThatHoldsPlay", 16, 19},    // the 8 s after which a clip that hangs is given to the TV once more
 	{"TestPresentOnAnLGThatRefusesAPage", 21, 18}, // eight times 0.7 s until a refused page is offered again, and four pages until they play
 	{"TestPresentOnAnLGThatsOff", 3, 3},
 	{"TestPresentOnAnLGWithNothingWrittenOverIt", 6, 7},
-	{"TestPresentationNativePictures", 1, 1},
-	{"TestPresentationStillVideoTransport", 6, 6},
 	{"TestPresentedPagesStayOnTheScreen", 11, 11}, // twice 3 s on the screen, where the screen saver comes after 2
+	{"TestPreviousWithAMessageOverAFilm", 15, 10}, // twice a film, a message over it, and the film again
 	{"TestPrivateNamesAndLinks", 2, 2},
 	{"TestPrivateStdinLinkNotInProcessArguments", 1, 1},
 	{"TestQueueAdd", 3, 3},
@@ -257,9 +289,10 @@ var casterTimings = []casterTiming{
 	{"TestQueueCommandsWithNothingQueued", 1, 1},
 	{"TestQueueFolderOrdering", 4, 4},
 	{"TestQueueMoveAroundTheOnePlaying", 3, 3},
+	{"TestQueueNextAtTheLastVideo", 3, 3},
 	{"TestQueueNextPrevJump", 7, 7},
-	{"TestQueuePrevClockFollowsForTwelveSeconds", 15, 15}, // 12 s of reading the clock after a move: the 8 s in which the TV isn't believed end while it still loads
 	{"TestQueuePrevGoesToStartFirst", 4, 4},
+	{"TestQueuePrevWhileTheFirstVideoStarts", 3, 3},
 	{"TestQueueRemoveAndMove", 4, 4},
 	{"TestSeekAcceptsMinutesAndSeconds", 2, 2},
 	{"TestServiceAfterCrash", 4, 4},
@@ -269,7 +302,6 @@ var casterTimings = []casterTiming{
 	{"TestServiceGoneInstall", 2, 2},
 	{"TestServiceInvalidQueueFile", 1, 1},
 	{"TestServiceItsProgram", 1, 1},
-	{"TestServiceNeverAnswers", 22, 22}, // the program's own waits: 8 s for an answer, 8 s for the answer to quit, and 5 s for it to end
 	{"TestServiceOldLogIsPrivate", 1, 1},
 	{"TestServicePortTaken", 1, 1},
 	{"TestServiceQuit", 2, 2},
@@ -310,16 +342,46 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfThisComputerOnALG", 3, 3},
 	{"TestSoundOfThisComputerOnSeveralTVs", 2, 1},
 	{"TestSoundOfWhatIsntThere", 1, 1},
+	{"TestSpeakersAfterACrash", 6, 1},
+	{"TestSpeakersAll", 2, 1},
+	{"TestSpeakersAndTheQueue", 6, 1},
+	{"TestSpeakersAskAProgram", 8, 1},
+	{"TestSpeakersAsked", 3, 1},
+	{"TestSpeakersFolder", 13, 1}, // twice the 4 s after a jump in which a stop isn't believed
+	{"TestSpeakersGetAStation", 2, 2},
+	{"TestSpeakersGetMP3", 2, 2},
+	{"TestSpeakersGetMP3FromTheRealFFmpeg", 2, 2},
+	{"TestSpeakersGetTheSoundOfALink", 2, 2},
+	{"TestSpeakersGetThisComputersSound", 2, 2},
+	{"TestSpeakersInAHomeWithoutATV", 1, 1},
+	{"TestSpeakersInPlaceOfABroadcast", 3, 1},
+	{"TestSpeakersMistakes", 1, 1},
+	{"TestSpeakersOne", 3, 3},
+	{"TestSpeakersPreview", 2, 1},
+	{"TestSpeakersPutBackAfterAFailedStart", 1, 1},
+	{"TestSpeakersPutBackAtTheEnd", 8, 1},
+	{"TestSpeakersPutBackWithABroadcastsStop", 3, 1},
+	{"TestSpeakersSeveral", 2, 1},
+	{"TestSpeakersThatAreGoneAtTheEnd", 12, 1},   // twice the 5 s that a speaker has for its answer
+	{"TestSpeakersThatGoAwayInTheMiddle", 33, 1}, // the 30 looks, one a second, after which speakers that don't answer are lost
+	{"TestSpeakersThatNeverFetch", 9, 1},
+	{"TestSpeakersThatPlayForSomebody", 3, 3},
+	{"TestSpeakersThatSomebodyChanged", 2, 1},
+	{"TestSpeakersThatSomebodyTookOver", 9, 1},
+	{"TestSpeakersThenATV", 4, 1},
+	{"TestSpeakersThenSeveralTVs", 4, 1},
+	{"TestSpeakersVolume", 2, 1},
 	{"TestStatusSaysWhatIsCast", 3, 3},
+	{"TestStopInATVsOwnApp", 15, 14}, // four casts on each of three TVs, and an Android TV takes a second or more to say what's in front
+	{"TestStopWithAMessageAndNoFilm", 5, 6},
+	{"TestStopWithAMessageThatMayStay", 4, 5},
 	{"TestStoppingAQueueThatWaitsWithNoService", 8, 1},
-	{"TestSubtitleOffsetTransportCast", 1, 1},
-	{"TestSubtitleOffsetTransportDLNA", 1, 1},
 	{"TestTheAnswerToPlayIsLogged", 6, 11},
 	{"TestTheCasterRunsItselfNotThePathsFirst", 2, 2},
 	{"TestThePhonePageIsToldTheTVRefusedPrevious", 3, 3},
-	{"TestThroughBeamCECRefusal", 1, 1},
-	{"TestThroughBeamCommandWinsOverFile", 2, 2},
-	{"TestThroughBeamFileAndCommands", 2, 2},
+	{"TestThroughRimokonCECRefusal", 1, 1},
+	{"TestThroughRimokonCommandWinsOverFile", 2, 2},
+	{"TestThroughRimokonFileAndCommands", 2, 2},
 	{"TestWordsBroadcast", 1, 1},
 	{"TestWordsHelp", 1, 1},
 	{"TestWordsMissingFiles", 1, 1},

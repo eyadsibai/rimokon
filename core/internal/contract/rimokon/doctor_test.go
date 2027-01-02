@@ -15,8 +15,8 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/doctor"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 type report struct {
@@ -27,10 +27,10 @@ type report struct {
 func readDoctorReport(t *testing.T, h *contract.Home, before ...string) []doctor.Check {
 	t.Helper()
 	args := append(before, "doctor", "--json")
-	r := h.Beam(args...)
-	doc, err := py.Load([]byte(r.Out))
+	r := h.Rimokon(args...)
+	doc, err := jsonv.Load([]byte(r.Out))
 	must(t, err)
-	root, ok := doc.(*py.Object)
+	root, ok := doc.(*jsonv.Object)
 	if !ok || !slices.Equal(root.Keys, []string{"ok", "checks"}) {
 		t.Fatalf("doctor report has the wrong fields: %q", r.Out)
 	}
@@ -39,7 +39,7 @@ func readDoctorReport(t *testing.T, h *contract.Home, before ...string) []doctor
 		t.Fatalf("doctor checks aren't a list: %q", r.Out)
 	}
 	for _, check := range checks {
-		item, ok := check.(*py.Object)
+		item, ok := check.(*jsonv.Object)
 		if !ok || !slices.Equal(item.Keys, []string{"group", "status", "title", "detail", "fix"}) {
 			t.Fatalf("doctor check has the wrong fields: %#v", check)
 		}
@@ -58,7 +58,7 @@ func readDoctorReport(t *testing.T, h *contract.Home, before ...string) []doctor
 // binaries are held to the same diagnostic.
 func doctorVersionHeader(t *testing.T, h *contract.Home) string {
 	t.Helper()
-	r := h.Beam("version")
+	r := h.Rimokon("version")
 	if r.Code != 0 || r.Err != "" || !strings.HasPrefix(r.Out, "Rimokon ") {
 		t.Fatalf("version: %+v", r)
 	}
@@ -197,9 +197,9 @@ kind = 'heos'
 host = 'HERE'
 port = %d
 `, speaker))
-	must(t, os.Mkdir(h.Path("config/beam/keys"), 0o700))
-	h.File("config/beam/keys/androidtv-cert.pem", "k\n", 0o600)
-	h.File("config/beam/keys/androidtv-key.pem", "k\n", 0o600)
+	must(t, os.Mkdir(h.Path("config/rimokon/keys"), 0o700))
+	h.File("config/rimokon/keys/androidtv-cert.pem", "k\n", 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", "k\n", 0o600)
 	h.Stub("ffmpeg", "exit 99")
 	h.Stub("yt-dlp", "exit 99")
 	h.Stub("ufw", "echo 'Status: inactive'")
@@ -223,18 +223,28 @@ port = %d
 		}
 		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n" +
 			"calls:\n  - pause the TV during a call: off  → pause = true under [calls] in config.toml turns it on\n"
+	} else {
+		must(t, os.MkdirAll(h.Path("Applications/Rimokon.app/Contents/Helpers/Rimokon Sound.app"), 0o700))
+		tools += "  ✓ Rimokon app\n"
 	}
 	// With nothing left that has the old name, none is mentioned
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {
 		t.Fatalf("settings move: %+v", r)
 	}
-	now := h.With("RIMOKON_NO_DISCOVERY=1").Without("BEAM_NO_DISCOVERY")
-	now.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+tools+
+	h.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+tools+
 		"tv bedroom:\n  ✓ paired: local pairing key file present; TV acceptance not checked; if the TV refuses it, confirm its address, then: rimokon -t bedroom pair\n  ✓ answers: "+h.here+" accepts a TCP connection; device identity not checked\n"+
 		"tv box:\n  - answers: "+h.here+": a casting-only TV is checked when you cast\n"+
-		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+casting+screen+
-		"log:\n  ✓ log: "+h.Path("state/rimokon/beam.log")+"  (rimokon logs; rimokon logs --bundle for a bug report)\nall good\n", "")
+		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+noBluetooth()+casting+screen+
+		"log:\n  ✓ log: "+h.Path("state/rimokon/rimokon.log")+"  (rimokon logs; rimokon logs --bundle for a bug report)\nall good\n", "")
 
+}
+
+// noBluetooth is what the doctor says of Bluetooth here, where no test reaches a system bus.
+func noBluetooth() string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
+	return "bluetooth:\n  - this computer's sound: this computer's Bluetooth service (BlueZ) isn't running  → start it with: sudo systemctl start bluetooth\n"
 }
 
 // noFirewall is a systemctl that says no firewall is on, asked only that.

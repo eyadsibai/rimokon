@@ -4,13 +4,17 @@ import (
 	"cmp"
 	"context"
 	"maps"
+	"net"
 	"net/netip"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	drivers "github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/adb"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Identifying: each address that answered is asked who it is. What it said in the search is a claim.
@@ -55,6 +59,11 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 	if !had && h.location != "" && ctx.Err() == nil {
 		desc = describe(ask(ctx, h.location, ip))
 	}
+	if h.dial != "" && !h.roku && !h.webOS && !h.samsung && !h.act {
+		if d := describe(ask(ctx, h.dial, ip)); isFireTV(d) { // an app there may play videos for others, but it's this TV
+			desc, desc.fireTV = d, true
+		}
+	}
 	advert, isCast := c.casts[ip]
 	var cast *Cast
 	if isCast {
@@ -86,13 +95,20 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 			desc.model = cast.Model
 		}
 	}
-	var name, model string
-	answered := false
-	if ctx.Err() == nil && kind == "samsung" && desc.name == "" && !(cast != nil && cast.Video && cast.Name != "") {
-		name, model, answered = samsungInfo(ask(ctx, "http://"+ip.String()+":8001/api/v2/", ip))
+	if kind == "" && c.open[ip][adbPort] && hasADB(ctx, ip) { // pairing finds out whether it is one
+		desc = description{name: "Android device with ADB debugging", fireTV: true}
+		kind = kindOf(h, ports, desc, cast)
 	}
-	if answered {
-		desc.name, desc.model, desc.maker = name, model, "Samsung"
+	// A Samsung whose player wasn't heard
+	if ctx.Err() == nil && kind == "samsung" && (desc.name == "" || !desc.plays) && !(cast != nil && cast.Video && cast.Name != "") {
+		name, model, older, answered := samsungInfo(ask(ctx, "http://"+ip.String()+":8001/api/v2/", ip))
+		if answered && desc.name == "" {
+			desc.name, desc.model, desc.maker = name, model, "Samsung"
+		}
+		if older { // and it has a player all the same
+			desc.older, desc.plays = true, true
+			kind = kindOf(h, ports, desc, cast)
+		}
 	}
 	dev = deviceOf(ip, kind, desc, cast)
 	if kind == "androidtv" && advertised {
@@ -101,12 +117,29 @@ func (c candidates) at(ctx context.Context, ip netip.Addr) (dev Device, group sp
 	return dev, group
 }
 
+// isFireTV says whether a description that DIAL led to is a Fire TV's. Its model is one of Amazon's, which all
+// start so, also where another company made the TV.
+// https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html
+func isFireTV(d description) bool { return strings.HasPrefix(d.model, "AFT") }
+
+// hasADB says whether an address has Android's network debugging at its port. Nothing is asked at its screen.
+func hasADB(ctx context.Context, ip netip.Addr) bool {
+	if !Allowed(ip.String()) {
+		return false
+	}
+	greeting, err := adb.Greet(ctx, net.JoinHostPort(ip.String(), strconv.Itoa(adbPort)), adbWait)
+	return err == nil && !greeting.Wireless
+}
+
+// adbWait is how long it has to answer.
+const adbWait = 3 * time.Second
+
 // receiverProtocol checks the description without opening another socket.
 func receiverProtocol(maker string) (string, drivers.SpeakerKind, bool) {
 	if maker != "" {
 		for _, kind := range drivers.SpeakerKinds() {
 			k := drivers.AboutSpeaker(kind)
-			if k.Probe != nil && k.ProbeMaker != nil && k.ProbeMaker(py.Lower(maker)) {
+			if k.Probe != nil && k.ProbeMaker != nil && k.ProbeMaker(textfmt.Lower(maker)) {
 				return kind, k, true
 			}
 		}
@@ -117,13 +150,15 @@ func receiverProtocol(maker string) (string, drivers.SpeakerKind, bool) {
 // kindOf is the kind of device these tell of, or "". An Android TV that's a Cast device too is
 // still an Android TV, and a speaker that is (a Google Home) isn't a TV.
 func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
-	maker := py.Lower(d.maker)
+	maker := textfmt.Lower(d.maker)
 	receiver, protocol, recognised := receiverProtocol(maker)
 	switch {
 	case d.roku:
 		return "roku"
+	case d.fireTV:
+		return "firetv"
 	case h.webOS, open[lgPort] && (strings.Contains(maker, "lg") || strings.Contains(h.server, "webos")),
-		strings.Contains(maker, "lg electronics") && d.plays && !d.beforeWebOS:
+		strings.Contains(maker, "lg electronics") && d.plays && !d.older:
 		return "lg"
 	case h.act || d.heos: // a Denon or Yamaha receiver plays too, but it's no TV
 		return "heos"
@@ -131,7 +166,7 @@ func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
 		return receiver
 	case d.musicCast:
 		return "musiccast"
-	case strings.Contains(maker, "samsung") || h.samsung || open[samsungPort]:
+	case (strings.Contains(maker, "samsung") || h.samsung || open[samsungPort]) && !d.older:
 		return "samsung"
 	case strings.Contains(maker, "sonos"):
 		return "sonos"
@@ -162,16 +197,18 @@ func deviceOf(ip netip.Addr, kind string, d description, c *Cast) Device {
 		d.name, d.maker = "LG webOS TV", "LG"
 	case kind == "androidtv":
 		d.name = "Android/Google TV"
+	case d.fireTV:
+		d.name = "Fire TV"
 	}
 	dev := Device{IP: ip.String(), Kind: kind, Name: d.name, Maker: d.maker, Model: d.model}
-	// The id goes on an Android TV's line (cast=), so beam cast uses Google Cast for it
+	// The id goes on an Android TV's line (cast=), so rimokon cast uses Google Cast for it
 	if screen && (kind == "androidtv" || kind == "chromecast") {
 		dev.Cast = cmp.Or(c.ID, "yes")
 	}
-	dev.CanControl = kind == "lg" || kind == "samsung" || kind == "androidtv" || d.roku
+	dev.CanControl = kind == "lg" || kind == "samsung" || kind == "androidtv" || d.roku || d.fireTV && dev.Shut() == ""
 	// A sender may advertise both an audio endpoint and a renderer.
 	// Follow the registered receiver policy without losing that renderer.
-	controlOnly := d.roku || slices.Contains(drivers.SpeakerKinds(), kind) && drivers.AboutSpeaker(kind).ControlOnly
+	controlOnly := d.roku || d.fireTV || slices.Contains(drivers.SpeakerKinds(), kind) && drivers.AboutSpeaker(kind).ControlOnly
 	dev.CanCast = !controlOnly && (d.plays || dev.Cast != "" || kind == "lg" || kind == "samsung")
 	return dev
 }

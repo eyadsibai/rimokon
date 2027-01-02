@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The pipe's typing on a letter grid: what follows within a moment is gathered, and the
@@ -121,7 +122,7 @@ func (s *pipeSession) tryGrid(ctx context.Context, app string, units *[]unit) st
 	// An already-sent screenshot may finish within its existing deadline.
 	// Keep SSAP open on a foreground change; gridType checks ctx after
 	// the request and before every later key.
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		resp, err := s.tv.request(s.order.nextID("w"), uri, nil, 10*time.Second)
 		if err != nil {
 			return nil, err
@@ -159,9 +160,8 @@ func (p *pipeState) sayGridLeft(gridCtx context.Context, left int) {
 	}
 }
 
-// sayGrid says how the typing ended: msg is why left edits weren't typed, or what's wrong
-// with the ones that were. False, saying nothing, when the pipe itself was stopped (Ctrl-C,
-// as Python's KeyboardInterrupt).
+// sayGrid reports why edits remain or which edits failed. Return false without printing when Ctrl-C
+// stops the pipe.
 func (p *pipeState) sayGrid(ctx, gridCtx context.Context, msg string, left int) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -181,7 +181,7 @@ func (p *pipeState) sayGrid(ctx, gridCtx context.Context, msg string, left int) 
 	return true
 }
 
-// pipeErr is how the grid's failures read: str() of what Python raised.
+// pipeErr reports key and system errors and stays quiet when the TV times out.
 func pipeErr(err error) string {
 	var ke keyError
 	if errors.As(err, &ke) {
@@ -190,7 +190,7 @@ func pipeErr(err error) string {
 	if errors.Is(err, errNoAnswer) {
 		return ""
 	}
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	return err.Error()

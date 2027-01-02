@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Rimokon reads and changes the rules of ufw alone. That another firewall is on is known by its
@@ -70,7 +70,7 @@ func unread(running, port string, tvs []*config.Dict) string {
 	if !casts {
 		return says
 	}
-	if n, ok := py.Int(port); ok && n.Sign() == 0 {
+	if n, ok := textfmt.Int(port); ok && n.Sign() == 0 {
 		says += "; casting picks a free port each time, which no rule can follow (set cast.dlna_port)"
 	} else {
 		says += "; casting needs TCP and UDP " + port + " from the TV"

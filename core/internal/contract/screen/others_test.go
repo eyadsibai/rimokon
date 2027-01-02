@@ -20,7 +20,7 @@ import (
 func runtimeRefused(t *testing.T, h *desktop.Home, why string) {
 	t.Helper()
 	for _, arg := range []string{"on", "status", "off"} {
-		h.Screen(arg).Want(1, "", "beam: won't use "+h.Runtime+": "+why+". Remove it, or set XDG_RUNTIME_DIR.\n")
+		h.Screen(arg).Want(1, "", "rimokon: won't use "+h.Runtime+": "+why+". Remove it, or set XDG_RUNTIME_DIR.\n")
 	}
 	if runs := h.Lines("runs"); len(runs) > 0 {
 		t.Errorf("the desktop was reached: %q", runs)
@@ -78,7 +78,7 @@ func TestRuntimeFolder_HelpNeedsNone(t *testing.T) {
 	h.Screen("help").Want(0, help(t), "")
 }
 
-// ---------- beam screen pair --web: Sunshine's own page ----------
+// ---------- rimokon screen pair --web: Sunshine's own page ----------
 
 const opened = "opened https://localhost:47990 (accept the self-signed certificate to pair Moonlight)\n"
 
@@ -121,7 +121,7 @@ func TestPages_ALogBeingWrittenHasOnlyItsWholeLines(t *testing.T) {
 	}
 }
 
-// ---------- what beam screen says off Linux ----------
+// ---------- what rimokon screen says off Linux ----------
 
 func TestOffLinux_ItNeedsLinux(t *testing.T) {
 	if runtime.GOOS == "linux" {
@@ -129,5 +129,5 @@ func TestOffLinux_ItNeedsLinux(t *testing.T) {
 	}
 	t.Parallel()
 	gate.Pass(t)
-	desktop.NewHome(t).Beam("screen", "on").Want(1, "", "beam: rimokon screen needs Linux (Hyprland, Sunshine and Moonlight)\n")
+	desktop.NewHome(t).Rimokon("screen", "on").Want(1, "", "rimokon: rimokon screen needs Linux (Hyprland, Sunshine and Moonlight)\n")
 }

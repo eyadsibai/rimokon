@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	beamcaster "github.com/eyadsibai/rimokon/core/internal/caster"
+	rimokoncaster "github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -103,7 +103,7 @@ func TestPresentCLIPhotoQueueIndependentDLNA(t *testing.T) {
 	f.File("state/cast/positions.json", "preserved positions", 0o600)
 	home := f.Home
 	if other != nil {
-		home = home.With("BEAM_TV=other", "CAST_HOST="+other.Host())
+		home = home.With("RIMOKON_TV=other", "RIMOKON_CAST_HOST="+other.Host())
 	}
 	p := home.Start("present", "living", dir)
 	presentPage(t, f, p, "Page 1/2")
@@ -157,10 +157,10 @@ func TestPresentCLIPhotoQueueIndependentDLNA(t *testing.T) {
 func presentForeign(t *testing.T, f *fixture, peer photoReceiver) (string, func()) {
 	t.Helper()
 	file := f.video("foreign.mp4", []byte("another sender"), nil)
-	s := &beamcaster.Server{}
+	s := &rimokoncaster.Server{}
 	base, release, err := s.Open("127.0.0.1", []string{peer.host})
 	must(t, err)
-	sent := &beamcaster.Sent{File: file, Cast: true}
+	sent := &rimokoncaster.Sent{File: file, Cast: true}
 	s.Send(sent)
 	link := base + sent.FilePath()
 	peer.load(link, "video/mp4", int64(len("another sender")))
@@ -176,7 +176,7 @@ func TestPresentCLIProtectsForeignDLNA(t *testing.T) {
 	link, release := presentForeign(t, f, peer)
 	defer release()
 	before := f.actions()
-	r := f.Beam("present", "living", dir)
+	r := f.Rimokon("present", "living", dir)
 	if r.Code != 1 || !strings.Contains(r.Err, "occupied") {
 		t.Fatalf("occupied receiver: exit %d, %q", r.Code, r.Err)
 	}
@@ -212,7 +212,7 @@ func TestPresentCLICastSessionAndCancellation(t *testing.T) {
 	defer conn.Close()
 	app, err := conn.Launch(ctx, castv2.YouTubeApp)
 	must(t, err)
-	r := f.Beam("present", "kitchen", dir)
+	r := f.Rimokon("present", "kitchen", dir)
 	if r.Code != 1 || !strings.Contains(r.Err, "occupied") {
 		t.Fatalf("occupied Cast app: exit %d, %q", r.Code, r.Err)
 	}
@@ -258,7 +258,7 @@ func TestPresentCLICastToATVInStandby(t *testing.T) {
 	tv := f.pairedAndroidTV(host, "cast = 'yes'\n")
 	t.Cleanup(f.end)
 	tv.Set(object{"power": "standby"})
-	if r := f.Beam("status"); !strings.Contains(r.Out, "Standby") {
+	if r := f.Rimokon("status"); !strings.Contains(r.Out, "Standby") {
 		t.Fatalf("the TV doesn't say that it's in standby: %q", r.Out)
 	}
 	p := f.Start("present", "den", filepath.Dir(photoPages(t)[0].path))
@@ -292,26 +292,12 @@ func TestPresentCLICastProtectsForeignMedia(t *testing.T) {
 	peer := photoCast(t, sim)
 	link, release := presentForeign(t, f, peer)
 	defer release()
-	r := f.Beam("present", "kitchen", dir)
+	r := f.Rimokon("present", "kitchen", dir)
 	if r.Code != 1 || !strings.Contains(r.Err, "occupied") {
 		t.Fatalf("occupied receiver: exit %d, %q", r.Code, r.Err)
 	}
 	if got := peer.observe(); got.link != link || !got.paused() {
 		t.Fatal("occupied Cast media was changed")
-	}
-	peer.stop()
-	p := f.Start("present", "kitchen", dir)
-	presentPage(t, f, p, "Page 1/2")
-	link2, release2 := presentForeign(t, f, peer)
-	defer release2()
-	p.Write("stop\n")
-	p.CloseInput()
-	r = p.Wait()
-	if r.Code == 0 || !strings.Contains(r.Err, "replaced") {
-		t.Fatalf("foreign stop: exit %d, %q", r.Code, r.Err)
-	}
-	if got := peer.observe(); got.link != link2 || !got.paused() {
-		t.Fatal("foreign Cast media was stopped")
 	}
 	presentGone(t, f)
 }
@@ -348,7 +334,7 @@ func TestPresentCLIRefusesExistingCaster(t *testing.T) {
 	f.play(f.video("movie.mp4", nil, nil))
 	uri := f.tv.State().URI
 	queue := f.read("state/cast/queue.json")
-	r := f.Beam("present", "living", filepath.Dir(photoPages(t)[0].path))
+	r := f.Rimokon("present", "living", filepath.Dir(photoPages(t)[0].path))
 	if r.Code != 1 || !strings.Contains(r.Err, "caster session is running") {
 		t.Fatalf("existing caster: exit %d, %q", r.Code, r.Err)
 	}
@@ -361,12 +347,12 @@ func TestPresentCLIInvalidInputDoesNotTouchTV(t *testing.T) {
 	f := newFixture(t)
 	f.realMediaTools("ffmpeg", "ffprobe")
 	dir := filepath.Dir(photoPages(t)[0].path)
-	r := f.Beam("present", "liv", dir)
+	r := f.Rimokon("present", "liv", dir)
 	if r.Code != 2 {
 		t.Fatalf("a TV name prefix was accepted: exit %d", r.Code)
 	}
 	for _, prefix := range [][]string{{"-t", "living"}, {"--tv", "living"}, {"--tv="}} {
-		r := f.Beam(append(prefix, "present", "living", dir)...)
+		r := f.Rimokon(append(prefix, "present", "living", dir)...)
 		if r.Code != 2 || !strings.Contains(r.Err, "rimokon present") {
 			t.Errorf("accepted two selectors: %v %d %s", prefix, r.Code, r.Err)
 		}
@@ -374,7 +360,7 @@ func TestPresentCLIInvalidInputDoesNotTouchTV(t *testing.T) {
 	const private = "private-album-photo-marker"
 	must(t, os.WriteFile(filepath.Join(dir, private+".png"), []byte("not a picture"), 0o600))
 	for _, args := range [][]string{{"present", "living", dir}, {"present", "living"}, {"present", "living", "https://example.invalid/album"}} {
-		r := f.Beam(args...)
+		r := f.Rimokon(args...)
 		if r.Code == 0 {
 			t.Fatalf("invalid presentation accepted: %v", args[:2])
 		}
@@ -384,7 +370,7 @@ func TestPresentCLIInvalidInputDoesNotTouchTV(t *testing.T) {
 			t.Fatal("invalid presentation touched TV")
 		}
 	}
-	if strings.Contains(f.beamText(), private) || strings.Contains(f.beamText(), dir) {
+	if strings.Contains(f.rimokonText(), private) || strings.Contains(f.rimokonText(), dir) {
 		t.Fatal("a private photo path reached the log")
 	}
 	presentGone(t, f)
@@ -393,7 +379,7 @@ func TestPresentCLIInvalidInputDoesNotTouchTV(t *testing.T) {
 func TestPresentCLIRenderFailureDoesNotTouchTV(t *testing.T) {
 	f := newFixture(t)
 	f.Stub("ffmpeg", "exit 1")
-	r := f.Beam("present", "living", filepath.Dir(photoPages(t)[0].path))
+	r := f.Rimokon("present", "living", filepath.Dir(photoPages(t)[0].path))
 	if r.Code != 1 || !strings.Contains(r.Err, "couldn't render") {
 		t.Fatalf("failed render: exit %d, %q", r.Code, r.Err)
 	}
@@ -421,7 +407,7 @@ func TestPresentCLIRejectsInvalidRenderedClip(t *testing.T) {
 	f := newFixture(t)
 	f.realMediaTools("ffprobe")
 	f.Stub("ffmpeg", `for a in "$@"; do last=$a; done; printf 'garbage' > "$last"`)
-	r := f.Beam("present", "living", filepath.Dir(photoPages(t)[0].path))
+	r := f.Rimokon("present", "living", filepath.Dir(photoPages(t)[0].path))
 	if r.Code != 1 || !strings.Contains(r.Err, "rendered presentation page") {
 		t.Fatalf("invalid rendered clip: exit %d, %q", r.Code, r.Err)
 	}

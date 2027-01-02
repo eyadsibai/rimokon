@@ -2,7 +2,7 @@
 
 package status
 
-// beam tv off --in and --cancel: the sleep timer. systemd-run and systemctl are stand-ins:
+// rimokon tv off --in and --cancel: the sleep timer. systemd-run and systemctl are stand-ins:
 // what the timer runs is run by the test, as systemd's user manager would.
 
 import (
@@ -62,7 +62,7 @@ func (h sleepHome) startFire() *contract.Process {
 
 // startAsSystemd runs what a unit was given after its --, as systemd's user manager starts
 // it: from /, with its --setenv variables, and not the home's locale and time zone. (The
-// rest of the home's environment stays: what keeps a test's beam from the network and the
+// rest of the home's environment stays: what keeps a test's rimokon from the network and the
 // desktop.) It must pass each of the home's
 // folders, as the home has it: systemd's manager has none of them, and the seal won't have a
 // script set them, so one the unit left out is a failure here, not left to the home's.
@@ -141,7 +141,7 @@ func (h sleepHome) nothingSent(private ...string) {
 	}
 }
 
-// waiter is the beam that waits, without systemd, to turn the TV off: 0 once it has fired
+// waiter is the rimokon that waits, without systemd, to turn the TV off: 0 once it has fired
 // (on a slow machine).
 func (h sleepHome) waiter() int {
 	h.t.Helper()
@@ -173,14 +173,14 @@ func ended(pid int) bool {
 	return strings.HasPrefix(after, "Z")
 }
 
-// untilEnded waits for the timer's beam: it still writes in the home (the log, its lock) for
+// untilEnded waits for the timer's rimokon: it still writes in the home (the log, its lock) for
 // a moment after the TV is off.
 func (h sleepHome) untilEnded(pid int) {
 	h.t.Helper()
 	h.Within(30*time.Second, "the sleep timer's rimokon to end", func() bool { return ended(pid) })
 }
 
-// timer is a TV's sleep timer as beam status --json has it; nil, nil without one.
+// timer is a TV's sleep timer as rimokon status --json has it; nil, nil without one.
 type timer struct {
 	At *string  `json:"sleep_at"`
 	In *float64 `json:"sleep_in"`
@@ -197,7 +197,7 @@ func (s timer) left() float64 {
 
 func (h sleepHome) sleeping(tv string) timer {
 	h.t.Helper()
-	r := h.Beam("-t", "living", "status", "--json")
+	r := h.Rimokon("-t", "living", "status", "--json")
 	var got struct {
 		TVs []struct {
 			ID string `json:"id"`
@@ -205,14 +205,14 @@ func (h sleepHome) sleeping(tv string) timer {
 		} `json:"tvs"`
 	}
 	if err := json.Unmarshal([]byte(r.Out), &got); err != nil {
-		h.t.Fatalf("beam status --json: %v: %q %q", err, r.Out, r.Err)
+		h.t.Fatalf("rimokon status --json: %v: %q %q", err, r.Out, r.Err)
 	}
 	for _, row := range got.TVs {
 		if row.ID == tv {
 			return row.timer
 		}
 	}
-	h.t.Fatalf("beam status --json has no %s", tv)
+	h.t.Fatalf("rimokon status --json has no %s", tv)
 	return timer{}
 }
 
@@ -249,7 +249,7 @@ const in45 = `living turns off in 45 min, at \d\d:\d\d \(cancel: rimokon -t livi
 func TestSleep_SetShownAndCancelled(t *testing.T) {
 	h := newSleep(t)
 	before := time.Now()
-	r := h.Beam("tv", "off", "--in", "45m")
+	r := h.Rimokon("tv", "off", "--in", "45m")
 	r.WantMatch(0, in45, "")
 	s := h.sleeping("living")
 	if s.At == nil || s.In == nil {
@@ -270,7 +270,7 @@ func TestSleep_SetShownAndCancelled(t *testing.T) {
 		t.Errorf("it said %q, not at %s", r.Out, when.Format("15:04"))
 	}
 	h.wantNone("box")
-	h.Beam("status").WantMatch(0, `(?s).*\nsleep:   off in 4[45] min.*`, "")
+	h.Rimokon("status").WantMatch(0, `(?s).*\nsleep:   off in 4[45] min.*`, "")
 	if h.off() {
 		t.Error("the TV is off")
 	}
@@ -283,13 +283,13 @@ func TestSleep_SetShownAndCancelled(t *testing.T) {
 		t.Errorf("systemd-run wasn't given %s: %q", want, args)
 	}
 	at := slices.Index(args, "--")
-	if at < 0 || len(args[at+1:]) != 5 || args[at+1] != h.Dir+"/install/bin/beam" || !slices.Equal(args[at+2:at+5], []string{"--sleep-timer", "fire", "living"}) {
+	if at < 0 || len(args[at+1:]) != 5 || args[at+1] != h.Dir+"/install/bin/rimokon" || !slices.Equal(args[at+2:at+5], []string{"--sleep-timer", "fire", "living"}) {
 		t.Errorf("systemd-run didn't target the installed Go rimokon for the timer: %q", args)
 	}
-	h.Beam("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
+	h.Rimokon("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
 	h.wantStopped(name)
 	h.wantNone("living")
-	h.Beam("tv", "off", "--cancel").Want(0, "living has no sleep timer\n", "")
+	h.Rimokon("tv", "off", "--cancel").Want(0, "living has no sleep timer\n", "")
 }
 
 func TestSleep_HowATimeIsWritten(t *testing.T) {
@@ -300,7 +300,7 @@ func TestSleep_HowATimeIsWritten(t *testing.T) {
 		for _, u := range units {
 			h.remove(filepath.Join("units", u.Name()))
 		}
-		h.Beam("tv", "off", "--in="+c.said).WantMatch(0, "living turns off in "+c.means+", at (?s:.*)", "")
+		h.Rimokon("tv", "off", "--in="+c.said).WantMatch(0, "living turns off in "+c.means+", at (?s:.*)", "")
 	}
 }
 
@@ -309,7 +309,7 @@ func TestSleep_WhatsRefused(t *testing.T) {
 	const times = "isn't a time: use 90s, 45m, 1h30m or a number of minutes"
 	for _, c := range []struct{ said, why string }{{"soon", "'soon' " + times}, {"", "'' " + times},
 		{"1.5h", "'1.5h' " + times}, {"0", "the time must be more than zero"}, {"25h", "the longest sleep timer is 24h"}} {
-		h.Beam("tv", "off", "--in", c.said).Want(2, "", "beam: "+c.why+"\n")
+		h.Rimokon("tv", "off", "--in", c.said).Want(2, "", "rimokon: "+c.why+"\n")
 	}
 	usage := "usage: rimokon tv off --in <time>   (90s, 45m, 1h30m, or a number of minutes)"
 	for _, c := range []struct {
@@ -317,21 +317,21 @@ func TestSleep_WhatsRefused(t *testing.T) {
 		why  string
 	}{{[]string{"--in"}, usage}, {[]string{"--in", "1h", "30m"}, usage},
 		{[]string{"--in=1h", "30m"}, "usage: rimokon tv off --in <time>"}, {[]string{"--cancel", "now"}, "usage: rimokon tv off --cancel"}} {
-		h.Beam(append([]string{"tv", "off"}, c.args...)...).Want(2, "", "beam: "+c.why+"\n")
+		h.Rimokon(append([]string{"tv", "off"}, c.args...)...).Want(2, "", "rimokon: "+c.why+"\n")
 	}
-	h.Beam("-t", "box", "tv", "off", "--in", "1h").Want(2, "", "beam: the box (dlna) can't turn off\n")
-	h.Beam("-t", "kitchen", "tv", "off", "--in", "1h").Want(2, "", "beam: the kitchen (chromecast) can't turn off\n")
+	h.Rimokon("-t", "box", "tv", "off", "--in", "1h").Want(2, "", "rimokon: the box (dlna) can't turn off\n")
+	h.Rimokon("-t", "kitchen", "tv", "off", "--in", "1h").Want(2, "", "rimokon: the kitchen (chromecast) can't turn off\n")
 	if units, _ := os.ReadDir(h.Path("units")); len(units) > 0 {
 		t.Errorf("systemd has timers: %v", units)
 	}
 	h.write("")
-	h.Beam("tv", "off", "--in", "1h").Want(1, "", "beam: no TV set up yet; run: rimokon setup\n")
+	h.Rimokon("tv", "off", "--in", "1h").Want(1, "", "rimokon: no TV set up yet; run: rimokon setup\n")
 }
 
 func TestSleep_ItTurnsOffTheTVItWasSetFor(t *testing.T) {
 	h := newSleep(t)
-	h.Beam("tv", "off", "--in", "1h").WantMatch(0, "living turns off(?s:.*)", "")
-	h.Beam("use", "box")
+	h.Rimokon("tv", "off", "--in", "1h").WantMatch(0, "living turns off(?s:.*)", "")
+	h.Rimokon("use", "box")
 	h.wantFired(0)
 	h.untilOff()
 	h.wantNone("living")
@@ -339,16 +339,16 @@ func TestSleep_ItTurnsOffTheTVItWasSetFor(t *testing.T) {
 
 func TestSleep_ATimerReplacedOrCancelledDoesNothingWhenItFires(t *testing.T) {
 	h := newSleep(t)
-	h.Beam("tv", "off", "--in", "1h").WantMatch(0, "living(?s:.*)", "")
+	h.Rimokon("tv", "off", "--in", "1h").WantMatch(0, "living(?s:.*)", "")
 	name, old := h.unit()
 	h.remove(filepath.Join("units", name))
-	h.Beam("tv", "off", "--in", "2h").WantMatch(0, "living turns off in 2 h,(?s:.*)", "")
+	h.Rimokon("tv", "off", "--in", "2h").WantMatch(0, "living turns off in 2 h,(?s:.*)", "")
 	h.wantStopped(name)
 	if r := h.startAsSystemd(old).Wait(); r.Code != 0 {
 		t.Errorf("the old timer exited %d: %q", r.Code, r.Err)
 	}
 	h.wantLeft("living", 6000) // the new one is still there
-	h.Beam("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
+	h.Rimokon("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
 	h.wantFired(0)
 	if h.off() {
 		t.Error("the TV is off")
@@ -357,9 +357,9 @@ func TestSleep_ATimerReplacedOrCancelledDoesNothingWhenItFires(t *testing.T) {
 
 func TestSleep_TurningTheTVOffYourselfCancelsIt(t *testing.T) {
 	h := newSleep(t)
-	h.Beam("tv", "off", "--in", "1h").WantMatch(0, "living(?s:.*)", "")
-	if r := h.Beam("tv", "off"); r.Code != 0 {
-		t.Errorf("beam tv off: exit %d, %q", r.Code, r.Err)
+	h.Rimokon("tv", "off", "--in", "1h").WantMatch(0, "living(?s:.*)", "")
+	if r := h.Rimokon("tv", "off"); r.Code != 0 {
+		t.Errorf("rimokon tv off: exit %d, %q", r.Code, r.Err)
 	}
 	h.wantNone("living")
 }
@@ -367,9 +367,9 @@ func TestSleep_TurningTheTVOffYourselfCancelsIt(t *testing.T) {
 func TestSleep_OneTheTVDidntHearKeepsIt(t *testing.T) {
 	h := newSleep(t)
 	h.config(others+"tv.gone.kind = 'lg'\ntv.gone.host = '127.0.0.9'\n", "")
-	h.Beam("-t", "gone", "tv", "off", "--in", "1h").WantMatch(0, "gone(?s:.*)", "")
-	if r := h.Beam("-t", "gone", "tv", "off"); r.Code == 0 {
-		t.Error("beam -t gone tv off exited 0")
+	h.Rimokon("-t", "gone", "tv", "off", "--in", "1h").WantMatch(0, "gone(?s:.*)", "")
+	if r := h.Rimokon("-t", "gone", "tv", "off"); r.Code == 0 {
+		t.Error("rimokon -t gone tv off exited 0")
 	}
 	h.wantLeft("gone", 3500)
 }
@@ -377,9 +377,9 @@ func TestSleep_OneTheTVDidntHearKeepsIt(t *testing.T) {
 func TestSleep_AnotherTVsOffLeavesIt(t *testing.T) {
 	h := newSleep(t)
 	h.config(others+"tv.gone.kind = 'lg'\ntv.gone.host = '127.0.0.9'\n", "")
-	h.Beam("-t", "gone", "tv", "off", "--in", "1h").WantMatch(0, "gone(?s:.*)", "")
-	if r := h.Beam("tv", "off"); r.Code != 0 {
-		t.Errorf("beam tv off: exit %d, %q", r.Code, r.Err)
+	h.Rimokon("-t", "gone", "tv", "off", "--in", "1h").WantMatch(0, "gone(?s:.*)", "")
+	if r := h.Rimokon("tv", "off"); r.Code != 0 {
+		t.Errorf("rimokon tv off: exit %d, %q", r.Code, r.Err)
 	}
 	h.wantLeft("gone", 3500)
 }
@@ -387,9 +387,9 @@ func TestSleep_AnotherTVsOffLeavesIt(t *testing.T) {
 func TestSleep_ForgettingTheTVStopsIt(t *testing.T) {
 	h := newSleep(t)
 	h.config("tv.liv.kind = 'lg'\ntv.liv.host = '127.0.0.77'\n"+others, "")
-	h.Beam("-t", "liv", "tv", "off", "--in", "30m").WantMatch(0, "liv turns off(?s:.*)", "")
+	h.Rimokon("-t", "liv", "tv", "off", "--in", "30m").WantMatch(0, "liv turns off(?s:.*)", "")
 	name, _ := h.unit()
-	h.Beam("forget", "liv").Want(0, "forgot liv\n", "")
+	h.Rimokon("forget", "liv").Want(0, "forgot liv\n", "")
 	h.wantStopped(name)
 	if left, _ := filepath.Glob(h.Path(sleeps, "*.json")); len(left) > 0 {
 		t.Errorf("its record is still there: %q", left)
@@ -404,7 +404,7 @@ func TestSleep_ForgettingTheTVStopsIt(t *testing.T) {
 func TestSleep_ATVWhoseNameStartsTheSameIsntIt(t *testing.T) {
 	h := newSleep(t)
 	h.config("tv.liv.kind = 'lg'\ntv.liv.host = '127.0.0.77'\n"+others, "")
-	h.Beam("-t", "liv", "tv", "off", "--in", "30m").WantMatch(0, "liv turns off(?s:.*)", "")
+	h.Rimokon("-t", "liv", "tv", "off", "--in", "30m").WantMatch(0, "liv turns off(?s:.*)", "")
 	h.config(others, "") // taken out by hand
 	h.nothingSent("living", "127.0.0.77")
 }
@@ -412,7 +412,7 @@ func TestSleep_ATVWhoseNameStartsTheSameIsntIt(t *testing.T) {
 func TestSleep_NorIsTheOnlyOneOfItsKind(t *testing.T) {
 	h := newSleep(t)
 	h.config("tv.lg.kind = 'lg'\ntv.lg.host = '127.0.0.77'\n"+others, "")
-	h.Beam("-t", "lg", "tv", "off", "--in", "30m").WantMatch(0, "lg turns off(?s:.*)", "")
+	h.Rimokon("-t", "lg", "tv", "off", "--in", "30m").WantMatch(0, "lg turns off(?s:.*)", "")
 	h.config(others, "")
 	h.nothingSent("127.0.0.77")
 }
@@ -424,7 +424,7 @@ func TestSleep_NorIsAnotherTVWithItsName(t *testing.T) {
 		{"127.0.0.77", "tv.living.mac = 'aa:bb:cc:dd:ee:ff'\n", "tv.living.mac = 'aa:bb:cc:dd:ee:00'\n"},
 		{h.host, "tv.living.mac = 'aa:bb:cc:dd:ee:ff'\n", "tv.living.mac = 'aa:bb:cc:dd:ee:00'\n"}} {
 		h.write("tv.living.kind = 'lg'\ntv.living.host = '" + c.was + "'\n" + c.fields + others)
-		h.Beam("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
+		h.Rimokon("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
 		h.config(others, c.now)
 		h.wantNone("living") // nor is it shown as this one's
 		h.nothingSent("living", "127.0.0.77", "aa:bb", "aabb")
@@ -435,7 +435,7 @@ func TestSleep_ANewAddressDoesntMakeItAnotherTV(t *testing.T) {
 	h := newSleep(t)
 	const mac = "tv.living.mac = 'aa:bb:cc:dd:ee:ff'\n"
 	h.write("tv.living.kind = 'lg'\ntv.living.host = '127.0.0.77'\n" + mac + others)
-	h.Beam("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
+	h.Rimokon("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
 	h.config(others, mac)
 	h.wantFired(0)
 	h.untilOff()
@@ -446,7 +446,7 @@ func TestSleep_TheCurrentTVStaysAsItWas(t *testing.T) {
 	h := newSleep(t)
 	bed := "default = 'bed'\ntv.bed.kind = 'lg'\ntv.bed.host = '127.0.0.77'\ntv.bed.mac = 'aa:bb:cc:dd:ee:01'\n"
 	h.write(bed + "tv.living.kind = 'lg'\ntv.living.host = '" + h.host + "'\n")
-	h.Beam("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
+	h.Rimokon("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
 	h.wantFired(0)
 	h.untilOff()
 	if !strings.Contains(h.read(config), bed) {
@@ -465,14 +465,14 @@ func TestSleep_SettingsThatArentPlain(t *testing.T) {
 	must(t, err)
 	plain := "tv.living.kind = 'lg'\ntv.living.host = '" + h.host + "'\n" + others
 	shell := "WHERE=$(echo " + h.host + ")\n" + plain
-	why := "beam: " + path + ":1: invalid TOML settings\n"
+	why := "rimokon: " + path + ":1: invalid TOML settings\n"
 	h.write(shell)
-	h.Beam("-t", "living", "tv", "off", "--in", "30m").Want(2, "", why)
+	h.Rimokon("-t", "living", "tv", "off", "--in", "30m").Want(2, "", why)
 	if units, _ := os.ReadDir(h.Path("units")); len(units) > 0 {
 		t.Errorf("systemd has timers: %v", units)
 	}
 	h.write(plain)
-	h.Beam("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
+	h.Rimokon("-t", "living", "tv", "off", "--in", "30m").WantMatch(0, "living turns off(?s:.*)", "")
 	h.write(shell)
 	p := h.startFire()
 	h.Until("the first attempt to refuse the settings", func() bool {
@@ -497,10 +497,10 @@ func TestSleep_SettingsThatArentPlain(t *testing.T) {
 func TestSleep_WithoutSystemdItWaitsByItself(t *testing.T) {
 	h := newSleep(t)
 	h.Stub("systemd-run", "exit 1")
-	h.Beam("tv", "off", "--in", "1h").WantMatch(0, "living turns off in 1 h,(?s:.*)", "")
+	h.Rimokon("tv", "off", "--in", "1h").WantMatch(0, "living turns off in 1 h,(?s:.*)", "")
 	h.wantLeft("living", 3500)
-	h.Beam("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
-	h.Beam("tv", "off", "--in", "2s").DidMatch("living turns off in 2 s,(?s:.*)", "")
+	h.Rimokon("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
+	h.Rimokon("tv", "off", "--in", "2s").DidMatch("living turns off in 2 s,(?s:.*)", "")
 	waiter := h.waiter()
 	h.Within(30*time.Second, "the TV to turn off", h.off)
 	h.untilEnded(waiter)
@@ -511,8 +511,8 @@ func TestSleep_LegacyConfigSettingDoesNotDisableTimer(t *testing.T) {
 	h := newSleep(t)
 	h.Stub("systemd-run", "exit 1")
 	// A process's own variable isn't a setting: it's refused before a timer is set.
-	h.config(others+"environment.BEAM_SCENES = '1'\n", "")
-	h.Beam("tv", "off", "--in", "2s").WantMatch(2, "", `beam: .*: invalid or unknown TOML setting 'environment.BEAM_SCENES'
+	h.config(others+"environment.RIMOKON_SCENES = '1'\n", "")
+	h.Rimokon("tv", "off", "--in", "2s").WantMatch(2, "", `rimokon: .*: invalid or unknown TOML setting 'environment.RIMOKON_SCENES'
 `)
 	if h.exists(filepath.Join(sleeps, "living.json")) {
 		t.Fatal("the invalid config scheduled a timer")
@@ -522,7 +522,7 @@ func TestSleep_LegacyConfigSettingDoesNotDisableTimer(t *testing.T) {
 	}
 
 	h.config(others, "")
-	h.Beam("tv", "off", "--in", "2s").DidMatch("living turns off in 2 s,(?s:.*)", "")
+	h.Rimokon("tv", "off", "--in", "2s").DidMatch("living turns off in 2 s,(?s:.*)", "")
 	waiter := h.waiter()
 	h.Within(30*time.Second, "the TV to turn off", h.off)
 	h.untilEnded(waiter)
@@ -530,7 +530,7 @@ func TestSleep_LegacyConfigSettingDoesNotDisableTimer(t *testing.T) {
 }
 
 func TestSleepInAScene_ASceneSetsAndStopsIt(t *testing.T) {
-	// The sleep timer in a scene, whose lines beam runs
+	// The sleep timer in a scene, whose lines rimokon runs
 	h := newTV(t)
 	h.Stub("systemd-run", "exit 0")
 	h.Stub("systemctl", "exit 0")
@@ -539,15 +539,15 @@ func TestSleepInAScene_ASceneSetsAndStopsIt(t *testing.T) {
 	h.scene("awake", "tv off --cancel\n")
 	rec := filepath.Join(sleeps, "living.json")
 	for _, scene := range []string{"awake", "bedtime"} {
-		h.Beam("later").WantMatch(0, "(?s).*living turns off in 1 h, at .*", "")
+		h.Rimokon("later").WantMatch(0, "(?s).*living turns off in 1 h, at .*", "")
 		if !h.exists(rec) {
 			t.Fatal("no timer")
 		}
-		if r := h.Beam(scene); r.Code != 0 {
-			t.Errorf("beam %s: exit %d, %q", scene, r.Code, r.Err)
+		if r := h.Rimokon(scene); r.Code != 0 {
+			t.Errorf("rimokon %s: exit %d, %q", scene, r.Code, r.Err)
 		}
 		if h.exists(rec) {
-			t.Errorf("beam %s left the timer", scene)
+			t.Errorf("rimokon %s left the timer", scene)
 		}
 	}
 	if !h.off() {

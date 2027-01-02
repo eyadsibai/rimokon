@@ -14,29 +14,30 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The tests in core/internal/contract/mcp run the server end to end. These cover failures
 // and timing that are hard to drive through the protocol.
 
-// stubBeam is a beam that runs script.
-func stubBeam(t *testing.T, script string) Beam {
+// stubRimokon is a rimokon that runs script.
+func stubRimokon(t *testing.T, script string) Rimokon {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "beam")
+	path := filepath.Join(t.TempDir(), "rimokon")
 	if err := os.WriteFile(path, []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	return Beam{Path: func() string { return path }, Env: os.Environ(), IsCommand: func(w string) bool { return w == "off" }}
+	return Rimokon{Path: func() string { return path }, Env: os.Environ(), IsCommand: func(w string) bool { return w == "off" }}
 }
 
-func call(t *testing.T, b Beam, name, args string) (outcome, error) {
+func call(t *testing.T, b Rimokon, name, args string) (outcome, error) {
 	t.Helper()
-	v, err := py.Load([]byte(args))
+	v, err := jsonv.Load([]byte(args))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b.call(context.Background(), tools()[name], py.AsObject(v))
+	return b.call(context.Background(), tools()[name], jsonv.AsObject(v))
 }
 
 // Each schema is one that check understands, and each tool has a time limit.
@@ -44,8 +45,8 @@ func TestSchemas(t *testing.T) {
 	known := strings.Fields("type properties required additionalProperties description enum pattern " +
 		"minLength maxLength minimum maximum items minItems maxItems")
 	kinds := strings.Fields("object string integer boolean array")
-	var walk func(where string, s *py.Object)
-	walk = func(where string, s *py.Object) {
+	var walk func(where string, s *jsonv.Object)
+	walk = func(where string, s *jsonv.Object) {
 		for _, k := range s.Keys {
 			if !slices.Contains(known, k) {
 				t.Errorf("%s: %s", where, k)
@@ -58,12 +59,12 @@ func TestSchemas(t *testing.T) {
 		if kind == "integer" && (!s.Has("minimum") || !s.Has("maximum")) {
 			t.Errorf("%s: a whole number without its limits", where)
 		}
-		if props := py.AsObject(s.Get("properties")); props != nil {
+		if props := jsonv.AsObject(s.Get("properties")); props != nil {
 			for _, k := range props.Keys {
-				walk(where+"."+k, py.AsObject(props.Get(k)))
+				walk(where+"."+k, jsonv.AsObject(props.Get(k)))
 			}
 		}
-		if items := py.AsObject(s.Get("items")); items != nil {
+		if items := jsonv.AsObject(s.Get("items")); items != nil {
 			walk(where+"[]", items)
 		}
 	}
@@ -82,7 +83,7 @@ func TestSchemas(t *testing.T) {
 }
 
 func TestACommandThatTakesTooLong(t *testing.T) {
-	b := stubBeam(t, "sleep 60")
+	b := stubRimokon(t, "sleep 60")
 	began := time.Now()
 	got := b.do(context.Background(), 500*time.Millisecond, "", "", "status", "--json")
 	if want := (outcome{"rimokon status --json: no answer within 0.5 s", true}); got != want {
@@ -95,7 +96,7 @@ func TestACommandThatTakesTooLong(t *testing.T) {
 
 // Once the TV is on, the tool waits for it, and says how that went.
 func TestPowerOnWaits(t *testing.T) {
-	b := stubBeam(t, `case "$*" in "tv on") echo on ;; "tvs --json") echo '[{"name": "a"}]' ;; "-t a tv on") echo a on ;; *) echo "$*" >&2; exit 1 ;; esac`)
+	b := stubRimokon(t, `case "$*" in "tv on") echo on ;; "tvs --json") echo '[{"name": "a"}]' ;; "-t a tv on") echo a on ;; *) echo "$*" >&2; exit 1 ;; esac`)
 	got, err := call(t, b, "power_on", `{"wait": true}`)
 	if want := (outcome{"on\nrimokon wait-tv 40 failed: wait-tv 40", true}); got != want || err != nil {
 		t.Errorf("%+v, %v", got, err)
@@ -105,19 +106,19 @@ func TestPowerOnWaits(t *testing.T) {
 	}
 }
 
-// What the tools say of beam answering with something else than its lists.
+// What the tools say of rimokon answering with something else than its lists.
 func TestListsThatArent(t *testing.T) {
 	for _, says := range []string{"", "{}", "[1]", "nonsense"} {
-		got, err := call(t, stubBeam(t, "echo '"+says+"'"), "status", `{"tv": "a"}`)
+		got, err := call(t, stubRimokon(t, "echo '"+says+"'"), "status", `{"tv": "a"}`)
 		if got != (outcome{"couldn't list the TVs (rimokon tvs --json failed)", true}) || err != nil {
 			t.Errorf("%q: %+v, %v", says, got, err)
 		}
 	}
-	_, err := call(t, stubBeam(t, "echo '[]'"), "status", `{"tv": "a"}`)
+	_, err := call(t, stubRimokon(t, "echo '[]'"), "status", `{"tv": "a"}`)
 	if err == nil || err.Error() != "no TV called 'a'; the TVs are: none (run rimokon setup)" {
 		t.Error(err)
 	}
-	_, err = call(t, stubBeam(t, "exit 1"), "run_scene", `{"name": "movie"}`)
+	_, err = call(t, stubRimokon(t, "exit 1"), "run_scene", `{"name": "movie"}`)
 	if err == nil || err.Error() != "no scene called 'movie'; the scenes are: none" {
 		t.Error(err)
 	}
@@ -169,10 +170,10 @@ func (r *replies) String() string {
 // A fault in a tool is that call's alone, and is told nobody but the log.
 func TestAFaultInATool(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	b := stubBeam(t, "echo movie")
+	b := stubRimokon(t, "echo movie")
 	b.IsCommand = nil
 	var out replies
-	(&Server{Beam: b, Out: &out}).Serve(strings.NewReader(
+	(&Server{Rimokon: b, Out: &out}).Serve(strings.NewReader(
 		`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run_scene","arguments":{"name":"movie"}}}` + "\n"))
 	if want := `{"content":[{"text":"run_scene: internal error","type":"text"}],"isError":true}`; !strings.Contains(out.bytes.String(), want) {
 		t.Error(out.bytes.String())
@@ -182,7 +183,7 @@ func TestAFaultInATool(t *testing.T) {
 // What it prints of a fault starts with the program's name.
 func TestAFaultSaysWhichProgram(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	b := stubBeam(t, "echo movie")
+	b := stubRimokon(t, "echo movie")
 	b.IsCommand = nil
 	said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
 	if err != nil {
@@ -190,10 +191,10 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 	}
 	stderr := os.Stderr
 	os.Stderr = said
-	(&Server{Beam: b}).run(t.Context(), tools()["run_scene"], py.NewObject().Set("name", "movie"))
+	(&Server{Rimokon: b}).run(t.Context(), tools()["run_scene"], jsonv.NewObject().Set("name", "movie"))
 	os.Stderr = stderr
 	said.Close()
-	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon mcp: error in run_scene: ") {
+	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon: mcp: error in run_scene: ") {
 		t.Errorf("it printed %q", got)
 	}
 }
@@ -202,7 +203,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 // The calls that run wait for the gate, which opens once the one too many has been told it's busy.
 func TestTheEndWaitsForTheCalls(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "gate")
-	b := stubBeam(t, `while [ ! -e "$GATE" ]; do sleep 0.01; done; echo $1`)
+	b := stubRimokon(t, `while [ ! -e "$GATE" ]; do sleep 0.01; done; echo $1`)
 	b.Env = append(b.Env, "GATE="+gate)
 	var in strings.Builder
 	for i := range maxCalls + 1 {
@@ -212,7 +213,7 @@ func TestTheEndWaitsForTheCalls(t *testing.T) {
 	ended := make(chan struct{})
 	go func() {
 		defer close(ended)
-		(&Server{Beam: b, Out: &out}).Serve(strings.NewReader(in.String()))
+		(&Server{Rimokon: b, Out: &out}).Serve(strings.NewReader(in.String()))
 	}()
 	for began := time.Now(); !strings.Contains(out.String(), "busy"); time.Sleep(10 * time.Millisecond) {
 		if time.Since(began) > 10*time.Second {
@@ -283,5 +284,29 @@ func TestATooLongMessagesReply(t *testing.T) {
 	if _, data := e["data"]; data || string(e["code"]) != "-32600" ||
 		string(e["message"]) != `"Invalid request: message too large"` || len(e) != 2 {
 		t.Errorf("error %s, want code and message alone", reply["error"])
+	}
+}
+
+// An agent is told which kinds of TV there are, and which of them take text.
+func TestTheWordsNameEachKindOfTV(t *testing.T) {
+	var tools []struct{ Name, Description string }
+	if err := json.Unmarshal(words().Tools, &tools); err != nil {
+		t.Fatal(err)
+	}
+	typing := ""
+	for _, tl := range tools {
+		if tl.Name == "type_text" {
+			typing = tl.Description
+		}
+	}
+	for _, kind := range config.OwnKinds {
+		about := device.About(kind)
+		name := strings.TrimSuffix(about.Name, " webOS")
+		if !strings.Contains(words().Instructions, name) {
+			t.Errorf("the instructions don't name %s: %s", name, words().Instructions)
+		}
+		if strings.Contains(typing, name) != about.TypesText {
+			t.Errorf("a %s takes text: %t, and the tool says: %s", name, about.TypesText, typing)
+		}
 	}
 }

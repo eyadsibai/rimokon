@@ -17,13 +17,13 @@ import (
 
 // offerRenewal checks the saved session of each selected LG. The timer is a
 // single user service that renews all saved LG sessions, so one offer is enough.
-func (b *beam) offerRenewal(ctx context.Context, names []string, accept bool) error {
+func (b *rimokon) offerRenewal(ctx context.Context, names []string, accept bool) error {
 	// Status uses an override if supplied, but the timer renews saved
 	// sessions. Never mistake the override's session for another TV's.
-	if len(names) == 0 || os.Getenv("LGTV_DEVMODE_TOKEN") != "" {
+	if len(names) == 0 || os.Getenv("RIMOKON_LG_DEVMODE_TOKEN") != "" {
 		return nil
 	}
-	current := os.Getenv("BEAM_TV")
+	current := os.Getenv("RIMOKON_TV")
 	defer func() { b.current(current) }()
 	settings, err := config.Settings()
 	if err != nil {
@@ -39,10 +39,10 @@ func (b *beam) offerRenewal(ctx context.Context, names []string, accept bool) er
 		if err != nil || !st.Mode().IsRegular() || st.Size() == 0 {
 			continue
 		}
-		if _, ok := b.devModeStatus(ctx, tv); !ok || os.Getenv("LGTV_DEVMODE_TOKEN") != "" {
+		if _, ok := b.devModeStatus(ctx, tv); !ok || os.Getenv("RIMOKON_LG_DEVMODE_TOKEN") != "" {
 			continue
 		}
-		return screensetup.OfferRenewal(ctx, name, filepath.Join(filepath.Dir(b.beamPath()), "..", "..", "examples", "systemd"), b.stdout,
+		return screensetup.OfferRenewal(ctx, name, filepath.Join(filepath.Dir(b.rimokonPath()), "..", "..", "examples", "systemd"), b.stdout,
 			func(ctx context.Context, question string) (bool, error) {
 				if accept {
 					return true, nil
@@ -55,7 +55,7 @@ func (b *beam) offerRenewal(ctx context.Context, names []string, accept bool) er
 
 // offerFirewall lets the TVs set up reach this computer, if a firewall is on: not one that's
 // controlled over HDMI-CEC, which isn't cast to.
-func (b *beam) offerFirewall(ctx context.Context, names []string) error {
+func (b *rimokon) offerFirewall(ctx context.Context, names []string) error {
 	s, err := config.Settings()
 	if err != nil {
 		return err
@@ -90,7 +90,7 @@ func (b *beam) offerFirewall(ctx context.Context, names []string) error {
 }
 
 // widgetStatus is the installer's silent widget predicate, independent of TV settings.
-func (b *beam) widgetStatus(ctx context.Context) int {
+func (b *rimokon) widgetStatus(ctx context.Context) int {
 	b.logAs = "-"
 	switch omarchy.Read(ctx) {
 	case omarchy.Enabled:

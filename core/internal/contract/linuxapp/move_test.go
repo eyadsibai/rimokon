@@ -4,6 +4,7 @@ package linuxapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -18,6 +19,7 @@ func TestRemoteMovesToAnotherTV(t *testing.T) {
 	s := &controls{newSmoke(t), map[string]int{}}
 	s.copyApp()
 	s.withLook()
+	s.aTheme()
 	var status map[string]any
 	if err := json.Unmarshal([]byte(fakeStatus), &status); err != nil {
 		t.Fatal(err)
@@ -70,9 +72,64 @@ func TestRemoteMovesToAnotherTV(t *testing.T) {
 	s.sees("remote", "how it went", func(l looked) bool {
 		return l.text("Netflix is open there. living_room is paused.") && !strings.Contains(strings.Join(l.Texts, "\n"), "goes on until")
 	})
+	const unset = "opened Netflix, but couldn't set its startup volume (20): the TV doesn't say its volume"
+	s.write("warns", unset+"\n", 0600)
+	s.one("testPress", "remote", move)
+	s.one("testPress", "remote", "Move to den")
+	if l := s.sees("remote", "what it warns of", func(l looked) bool { return l.text("Netflix is open there. living_room is paused.\n" + unset) }); len(l.Alarming) > 0 {
+		t.Errorf("as if it had failed: %q", l.Alarming)
+	}
 	s.write("refuse-move", "", 0600)
 	s.one("testPress", "remote", move)
 	s.one("testPress", "remote", "Move to den")
-	s.sees("remote", "why it wasn't moved", func(l looked) bool { return l.text("living_room shows HDMI 1, which can't be moved") })
+	s.sees("remote", "why it wasn't moved", func(l looked) bool {
+		return slices.Contains(l.Alarming, "living_room shows HDMI 1, which can't be moved")
+	})
+	s.quit()
+}
+
+// A film that Rimokon casts has gone to the other TV: the remote says so in its own words, in both languages, and not
+// in the command's, which are for a terminal.
+func TestTheRemoteSaysWhereACastWent(t *testing.T) {
+	t.Parallel()
+	two := replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},{"id":"guest_room","kind":"lg","can_cast":true}]`)
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			words := appWords(t, lang)
+			said := func(key string) string { return strings.Replace(words[key].(string), "%1", "guest room", 1) }
+			s := controlsOn(t, two, "LANGUAGE="+lang)
+			s.says("cast", `{"state":"playing","tv":"living_room","title":"film.mkv","queue":[{"title":"film.mkv"}],"index":0,"position":3,"duration":60}`)
+			s.sees("remote", "the film", func(l looked) bool { return strings.Contains(strings.Join(l.Texts, "\n"), "film.mkv") })
+			s.one("testPress", "remote", words["remote.move"].(string))
+			s.sees("remote", "the other TV", func(l looked) bool { return slices.Contains(l.Buttons, said("remote.moveTo")) })
+			s.one("testPress", "remote", said("remote.moveTo"))
+			s.sees("remote", "where it went", func(l looked) bool { return l.text(said("service.moved")) })
+			s.quit()
+		})
+	}
+}
+
+// A live stream stays where it is: `rimokon move` refuses it, so the remote of its TV offers no other one. What plays
+// on another TV takes nothing away here.
+func TestTheRemoteOffersNoMoveOfALiveStream(t *testing.T) {
+	t.Parallel()
+	const move = "Go on watching on another TV"
+	s := controlsOn(t, replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},{"id":"guest_room","kind":"lg","can_cast":true}]`))
+	for _, c := range []struct {
+		title, on string
+		moves     bool
+	}{
+		{"film.mkv", `"tv":"living_room"`, true},
+		{"A radio station", `"tv":"living_room","live":true`, false},
+		{"Another film", `"tv":"living_room"`, true},
+		{"This computer's sound", `"tv":"living_room","live":true,"stop_only":true,"bluetooth":{"name":"living_room"}`, false},
+		{"A station in the guest room", `"tv":"guest_room","live":true`, true},
+	} {
+		s.says("cast", fmt.Sprintf(`{"state":"playing",%s,"title":%q,"queue":[{"title":%q}],"index":0,"position":3,"duration":0}`, c.on, c.title, c.title))
+		s.sees("remote", fmt.Sprintf("%s, which moves: %v", c.title, c.moves), func(l looked) bool {
+			return strings.Contains(strings.Join(l.Texts, "\n"), c.title) && slices.Contains(l.Tips, move) == c.moves
+		})
+	}
 	s.quit()
 }

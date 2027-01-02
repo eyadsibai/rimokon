@@ -13,7 +13,7 @@ import (
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
 )
 
-// A successful exit by the staged Beam is not evidence that its status is
+// A successful exit by the staged Rimokon is not evidence that its status is
 // safe to use. Exercise the same decoder and restorer together before any
 // device commands can be issued.
 type fixtureStatus struct {

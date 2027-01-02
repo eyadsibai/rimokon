@@ -43,7 +43,7 @@ func names(t *testing.T, kind string, local bool) {
 			fields = append(fields, fmt.Sprintf("port = %d", h.mc.Port()))
 		}
 		h.configured("room", []string{speakerTable("room", kind, host, fields...)})
-		runs := []contract.CommandWords{contract.Words(h.Beam("vol", "7")), contract.Words(h.Beam("vol")), contract.Words(h.Beam("mute"))}
+		runs := []contract.CommandWords{contract.Words(h.Rimokon("vol", "7")), contract.Words(h.Rimokon("vol")), contract.Words(h.Rimokon("mute"))}
 		actions := h.sonos.State().Actions
 		for i := range actions {
 			actions[i].Agent = ""

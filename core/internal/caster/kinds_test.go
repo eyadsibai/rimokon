@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
@@ -19,13 +20,15 @@ func TestHowEachKindTakesACast(t *testing.T) {
 		kind       string
 		via, field string // field: with cast = 'yes'
 		ignored    bool   // the cast field, with a word about it
-		inSettings bool   // its address is only in the settings: `beam tv host` isn't asked
+		inSettings bool   // its address is only in the settings: `rimokon tv host` isn't asked
 		broadcast  string // why it's left out of a broadcast
 		silent     string // over the way in via
 	}{
 		{kind: "lg", via: "dlna", field: "dlna", ignored: true, silent: "woken, asked until it's there"},
 		{kind: "samsung", via: "dlna", field: "dlna", ignored: true, silent: wakes},
 		{kind: "androidtv", via: "dlna", field: "chromecast", inSettings: true, silent: wakes},
+		{kind: "roku", via: "dlna", field: "dlna", ignored: true, broadcast: "Roku can't take a video", silent: wakes},
+		{kind: "firetv", via: "dlna", field: "dlna", ignored: true, broadcast: "Fire TV can't take a video", silent: wakes},
 		{kind: "chromecast", via: "chromecast", field: "chromecast", inSettings: true, silent: once},
 		{kind: "dlna", via: "dlna", field: "dlna", ignored: true, silent: wakes},
 		{kind: "cec", via: "dlna", field: "dlna", ignored: true, broadcast: "it's controlled over HDMI-CEC, which can't take a video", silent: wakes},
@@ -34,7 +37,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 		t.Run(c.kind, func(t *testing.T) {
 			h := newHome(t)
 			for name, value := range map[string]string{"HOME": h.dir, "XDG_CONFIG_HOME": h.path("config"), "XDG_STATE_HOME": h.path("state"),
-				"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", config.CastAddressVariable: "", config.AddressVariable("androidtv"): ""} {
+				"RIMOKON_NO_DISCOVERY": "1", "RIMOKON_TV": "", config.CastAddressVariable: "", config.AddressVariable("androidtv"): ""} {
 				t.Setenv(name, value)
 			}
 			for _, field := range []string{"", "yes"} {
@@ -53,7 +56,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 				}
 			}
 			over, cancel := context.WithCancel(t.Context())
-			cancel() // so beam can't be asked
+			cancel() // so rimokon can't be asked
 			if host, err := tvHost(over, "living"); (err == nil && host == "192.0.2.7") != c.inSettings {
 				t.Errorf("address %q, %v; in the settings only: want %v", host, err, c.inSettings)
 			}
@@ -63,10 +66,16 @@ func TestHowEachKindTakesACast(t *testing.T) {
 					t.Errorf("address %q, %v, with %s set", host, err, variable)
 				}
 			}
-			if got := groupRefusal(c.kind, "192.0.2.7", false); got != c.broadcast {
-				t.Errorf("left out of a broadcast: %q, want %q", got, c.broadcast)
+			for _, inApps := range []bool{false, true} {
+				want := c.broadcast
+				if inApps && device.About(c.kind).YouTube { // a link that its own YouTube app opens
+					want = ""
+				}
+				if got := groupRefusal(c.kind, "192.0.2.7", false, inApps); got != want {
+					t.Errorf("left out of a broadcast: %q, want %q (for the TVs' own apps: %t)", got, want, inApps)
+				}
 			}
-			if none := groupRefusal(c.kind, "", false); none == "" || (none == c.broadcast) != (c.broadcast != "") {
+			if none := groupRefusal(c.kind, "", false, false); none == "" || (none == c.broadcast) != (c.broadcast != "") {
 				t.Errorf("with no address: %q", none)
 			}
 			for model, want := range map[string]int{"Some box": 0, castHDModels[0]: 1080} {
@@ -109,7 +118,7 @@ func whenSilent(t *testing.T, kind, via string) string {
 	k.finder.kind = func(string) string { return kind }
 	k.finder.dlna = func(context.Context, string, int) (screen, error) { return open() }
 	k.finder.cast = func(context.Context, string) (screen, string, error) { s, err := open(); return s, "", err }
-	k.finder.beam = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
+	k.finder.rimokon = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
 		woken = woken || args[0] == "tv"
 		return true
 	}

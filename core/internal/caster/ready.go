@@ -4,17 +4,20 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -29,6 +32,7 @@ type item struct {
 	delay            subtitleOffset
 	Duration         int  // seconds, 0 when unknown
 	fromStart        bool // asked to play from its start, whatever is remembered; until it has
+	startAt          int  // or from so many seconds in, with fromStart
 
 	hd           bool // a Cast device didn't play it above 1080p
 	converts     bool // a DLNA TV didn't play the music as it is
@@ -76,7 +80,7 @@ type preparer struct {
 	encoders  *Encoders
 	positions *Positions
 	runtime   string     // the folder for its files
-	port      func() int // the relays': the server's, which DLNA_PORT=0 has it take (nil: 0)
+	port      func() int // the relays': the server's, which RIMOKON_DLNA_PORT=0 has it take (nil: 0)
 	kind      func(tv string) string
 	visit     func(ctx context.Context, link string) *Page
 	resolve   func(ctx context.Context, link string, encoder *Encoder) (*Link, error)
@@ -163,7 +167,10 @@ func (p *preparer) prepare(ctx context.Context, it item, link *found, t *tv, fro
 		resume = p.resumeAt(it)
 	}
 	target := Target{WAV: t.lg}
-	if t.screen != nil {
+	switch s := t.wants(); {
+	case s != nil:
+		target.Speakers = s.formats()
+	case t.screen != nil:
 		target.TV = t.screen
 	}
 	if t.cast() {
@@ -215,7 +222,7 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 			if !link.ranges {
 				resume = 0
 			}
-			v = &prepared{resume: resume, remote: it.Src, mime: link.mime, itself: link}
+			v = &prepared{title: link.Title, resume: resume, remote: it.Src, mime: link.mime, itself: link}
 			break
 		}
 		if link.qualityNotice != "" {
@@ -230,6 +237,9 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 	}
 	if err == nil {
 		err = ctx.Err()
+	}
+	if err == nil && asked && resume > 0 && v.length > 0 && float64(resume) >= v.length {
+		err = fmt.Errorf("can't start %s in: it's only %s long", clock(resume), clock(v.length))
 	}
 	if err != nil {
 		return nil, err
@@ -282,9 +292,12 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			return nil, &Error{"not an audio-only file", "not an audio-only file"}
 		}
 		if music && !it.Transcode && !it.converts {
-			if info.directMusic(it.Src) {
+			switch {
+			case target.Speakers != nil:
+				v.mime = info.playedAs(it.Src, target.Speakers)
+			case info.directMusic(it.Src):
 				v.mime = MIME(it.Src)
-			} else if target.TV != nil && info.mayBeListed(it.Src) {
+			case target.TV != nil && info.mayBeListed(it.Src):
 				v.mime = info.listedAs(it.Src, target.TV.plays(ctx))
 			}
 		}
@@ -294,14 +307,16 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			v.convert = target.sound(info.Duration, it.Src)
 		}
 		v.title, v.credits = cmp.Or(info.Song.Title, filepath.Base(it.Src)), info.Song.credits
-		v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		if target.Speakers == nil { // (speakers aren't told of it)
+			v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		}
 		return v, nil
 	}
 	if it.Subs && demo == nil {
 		note("Looking for subtitles…")
 		v.subs = FindSubs(ctx, it.Src, info, dir)
 	}
-	_, ext := py.Splitext(it.Src)
+	_, ext := textfmt.Splitext(it.Src)
 	if demo != nil {
 		encoder = func() *Encoder { return nil }
 	}
@@ -323,7 +338,15 @@ func (p *preparer) link(it item, l *found, target Target, resume int, encoder fu
 		resume = 0
 	}
 	if it.Audio {
-		c := target.sound(l.Duration.Float())
+		length := l.Duration.Float()
+		switch {
+		case target.Speakers == nil:
+		case l.Live:
+			length = 0 // it's no file, whatever its length so far
+		case length > 0:
+			length++ // it's told in whole seconds, and the end isn't to be missing
+		}
+		c := target.sound(length)
 		c.Live = l.Live
 		return &prepared{title: l.Title, length: l.Duration.Float(), resume: resume, convert: c, media: l.Media, page: l.page}
 	}
@@ -362,8 +385,8 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 			return nil, err
 		}
 	}
-	if _, ok := p.remembered(it); !asked && !ok {
-		resume = int(found.Position) // nothing remembered here: where the server says it was stopped
+	if here, ok := p.remembered(it); !asked && (!ok || found.Watched.After(here.At)) {
+		resume = int(found.Position) // where the server says it was stopped: nothing is remembered here, or it went on since
 	}
 	server := it.Server
 	if server == "" {
@@ -397,7 +420,7 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 		v.remote, v.mime = found.TVURL, found.MIME
 		return v, nil
 	}
-	// The user gave Beam the library's address; it's the page of its own video
+	// The user gave Rimokon the library's address; it's the page of its own video
 	v.convert, v.media = r.Convert, []Media{found.Media}
 	if found.Resource != nil {
 		v.media[0].Resource = found.Resource
@@ -407,7 +430,7 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 	return v, nil
 }
 
-// extOf is the extension of a container's type, "" for one Beam has none for.
+// extOf is the extension of a container's type, "" for one Rimokon has none for.
 func extOf(mime string) string {
 	for _, ext := range []string{".mp4", ".mov", ".mkv", ".webm", ".ts", ".avi"} {
 		if mediaMIME[ext] == mime {
@@ -417,12 +440,46 @@ func extOf(mime string) string {
 	return ""
 }
 
+// ownAppVideo is the YouTube video that a broadcast of this has the TVs' own YouTube apps open. It's "" for a
+// file, for any other link, and for one to be converted here or only heard.
+func ownAppVideo(src string, transcode, audio bool) string {
+	if !IsURL(src) || transcode || audio {
+		return ""
+	}
+	return youtubeVideo(src)
+}
+
+// inOwnApps says whether a broadcast of what the command names is one for the TVs' own YouTube apps. It isn't sure
+// of what comes on stdin, which only the caster reads: that may be one.
+func inOwnApps(items []string, flags map[string]bool) (may, sure bool) {
+	if flags["--library"] || flags["--transcode"] || flags["--audio"] {
+		return false, true
+	}
+	if flags["--stdin"] {
+		return true, false
+	}
+	return len(items) == 1 && ownAppVideo(items[0], false, false) != "", true
+}
+
+// OpensInApps is inOwnApps of cast's words: a TV that takes no video may take them.
+func OpensInApps(args []string) bool {
+	if len(args) > 0 && args[0] == "play" {
+		args = args[1:]
+	}
+	items, flags, _, _, err := playOptions(args)
+	if err != nil {
+		return false
+	}
+	may, _ := inOwnApps(items, flags)
+	return may
+}
+
 // youtubeVideo is the YouTube video a link is of, "" for any other link.
 func youtubeVideo(link string) string {
 	if !youtube.LinkRe.MatchString(link) {
 		return ""
 	}
-	id, err := youtube.ParseID(py.Strip(link))
+	id, err := youtube.ParseID(textfmt.Strip(link))
 	if err != nil {
 		return ""
 	}
@@ -434,10 +491,10 @@ var oembed = "https://www.youtube.com/oembed?format=json&url="
 
 // youtubeTitle is a YouTube video's title, "" when it can't be had: it's only shown.
 func youtubeTitle(id string) string {
-	answer, err := urlopen.Text(oembed+py.QuoteSafe("https://www.youtube.com/watch?v="+id, ""), nil, nil, 5*time.Second)
+	answer, err := urlopen.Text(oembed+weburl.QuoteSafe("https://www.youtube.com/watch?v="+id, ""), nil, nil, 5*time.Second)
 	if err != nil {
 		return ""
 	}
-	said, _ := py.LoadText([]byte(answer))
-	return py.Head(text(py.AsObject(said).Get("title")), 300)
+	said, _ := jsonv.LoadText([]byte(answer))
+	return textfmt.Head(text(jsonv.AsObject(said).Get("title")), 300)
 }

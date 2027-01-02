@@ -11,7 +11,7 @@ import (
 
 // Talking to the TV (#188), which was tried on the simulator only.
 var (
-	offerWait = 3 * time.Second        // for the TV to listen, once it's asked: androidtvremote2 gives it 2
+	offerWait = 3 * time.Second        // for the TV to listen, once it's asked
 	lastWait  = 2 * time.Second        // for the last of the sound to get to the TV
 	heardWait = 2 * time.Second        // for the TV to make out the last words, before the connection goes
 	quitWait  = 500 * time.Millisecond // for the TV to be told that it's over, when Rimokon is stopped
@@ -27,7 +27,7 @@ func (d *Driver) Talk(ctx context.Context, sound <-chan []byte, listening func()
 	defer s.Close()
 	switch st := s.r.State(); {
 	case !st.On:
-		return device.Errorf(device.ErrOff, "the TV is in standby. Turn it on first: "+d.beam("on"))
+		return device.Errorf(device.ErrOff, "the TV is in standby. Turn it on first: "+d.rimokon("on"))
 	case !listens(st):
 		return device.Unsupported("listen to what you say")
 	}

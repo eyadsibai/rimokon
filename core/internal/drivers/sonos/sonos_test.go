@@ -41,7 +41,7 @@ func newFake(t *testing.T) *fake {
 	f := &fake{t: t, replies: map[string]func(http.ResponseWriter){}, volume: 25, state: "PLAYING"}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(f.srv.Listener.Addr().(*net.TCPAddr).Port))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(f.srv.Listener.Addr().(*net.TCPAddr).Port))
 	return f
 }
 
@@ -126,7 +126,7 @@ func open(t *testing.T, host string) *Speaker {
 
 var ctx = context.Background()
 
-// The request is sonos.py's, byte for byte: the envelope, the path and the SOAPACTION.
+// Check the exact SOAP envelope, path and SOAPACTION header.
 func TestTheRequest(t *testing.T) {
 	f := newFake(t)
 	sp := open(t, "127.0.0.1")
@@ -153,7 +153,7 @@ func TestTheRequest(t *testing.T) {
 		!strings.Contains(r.body, `<u:GetTransportInfo xmlns:u="urn:schemas-upnp-org:service:AVTransport:1"><InstanceID>0</InstanceID></u:GetTransportInfo>`) {
 		t.Errorf("request %+v", r)
 	}
-	// an argument is escaped as saxutils.escape does it: &, < and > only
+	// Escape only &, < and > in argument text.
 	if got := string(envelope(avTransport, "X", []arg{{"A", `<&>"'`}})); !strings.Contains(got, `<A>&lt;&amp;&gt;"'</A>`) {
 		t.Errorf("escaped: %s", got)
 	}
@@ -232,7 +232,7 @@ func TestRefusals(t *testing.T) {
 	sp := open(t, "127.0.0.1")
 	f.on("GetVolume", fault(501))
 	f.on("SetMute", func(w http.ResponseWriter) { http.Error(w, "Service Unavailable", 503) })
-	f.on("SetVolume", func(w http.ResponseWriter) { // any script's digits, as Python's \d
+	f.on("SetVolume", func(w http.ResponseWriter) { // Decimal digits can come from any script.
 		w.WriteHeader(500)
 		io.WriteString(w, "<errorCode>٤٠٢</errorCode>")
 	})
@@ -285,7 +285,7 @@ func TestRepliesWithoutTheAnswer(t *testing.T) {
 	if _, err := sp.Volume(ctx); err == nil || err.Error() != "the speaker's reply had no CurrentVolume" {
 		t.Errorf("huge: %v", err)
 	}
-	// as Python's int(): whitespace around it, any script's digits
+	// Allow whitespace around decimal digits from any script.
 	f.on("GetVolume", func(w http.ResponseWriter) { io.WriteString(w, "<CurrentVolume> ٢٥\n</CurrentVolume>") })
 	if v, err := sp.Volume(ctx); err != nil || v.Level != 25 {
 		t.Errorf("Volume = %+v, %v", v, err)
@@ -299,7 +299,7 @@ func TestRepliesWithoutTheAnswer(t *testing.T) {
 	}
 }
 
-var noAnswer = regexp.MustCompile(`^no answer from the Sonos at 127\.0\.0\.1 \(.+\)$`)
+var noAnswer = regexp.MustCompile(`^no answer from the Sonos \(.+\)$`)
 
 func TestNoAnswer(t *testing.T) {
 	// nothing at the address
@@ -309,8 +309,8 @@ func TestNoAnswer(t *testing.T) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(port))
-	// Python's words: [Errno 111] on Linux, 61 on macOS
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(port))
+	// The connection error number depends on the operating system.
 	refused := fmt.Sprintf("[Errno %d] Connection refused", int(syscall.ECONNREFUSED))
 	_, err = open(t, "127.0.0.1").Volume(ctx)
 	if !errors.Is(err, device.ErrNoAnswer) || !noAnswer.MatchString(err.Error()) ||
@@ -318,8 +318,8 @@ func TestNoAnswer(t *testing.T) {
 		t.Errorf("refused: %v", err)
 	}
 
-	// silence: no more than the call's time. The request was sent, so it's http.client's
-	// own words, bare, as urllib leaves them (not "<urlopen error timed out>")
+	// Silence after the request went out should give a plain timeout with no connection error
+	// wrapper.
 	f := newFake(t)
 	sp := open(t, "127.0.0.1")
 	callTimeout = 300 * time.Millisecond
@@ -329,7 +329,7 @@ func TestNoAnswer(t *testing.T) {
 	f.on("GetVolume", func(http.ResponseWriter) { <-done })
 	start := time.Now()
 	_, err = sp.Volume(ctx)
-	if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos at 127.0.0.1 (timed out)" ||
+	if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos (timed out)" ||
 		time.Since(start) > 3*time.Second {
 		t.Errorf("silence: %v after %v", err, time.Since(start))
 	}
@@ -341,9 +341,9 @@ func TestNoAnswer(t *testing.T) {
 	} {
 		t.Run(want, func(t *testing.T) {
 			port := rawServer(t, reply)
-			t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(port))
+			t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(port))
 			_, err := open(t, "127.0.0.1").Volume(ctx)
-			if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos at 127.0.0.1 "+want {
+			if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos "+want {
 				t.Errorf("%q", err)
 			}
 		})
@@ -366,7 +366,7 @@ func TestNoAnswer(t *testing.T) {
 			c.Close()
 		}
 	}()
-	t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(raw.Addr().(*net.TCPAddr).Port))
+	t.Setenv("RIMOKON_SONOS_PORT", strconv.Itoa(raw.Addr().(*net.TCPAddr).Port))
 	err = open(t, "127.0.0.1").Mute(ctx, true)
 	if !errors.Is(err, device.ErrNoAnswer) || !noAnswer.MatchString(err.Error()) ||
 		!strings.Contains(err.Error(), "device nonsense") || strings.ContainsAny(err.Error(), "\x1b\x07") {
@@ -374,10 +374,8 @@ func TestNoAnswer(t *testing.T) {
 	}
 }
 
-// A proxy in the environment isn't used: a speaker is on the LAN (sonos.py's urllib took
-// HTTP_PROXY; the Go driver differs from it here). With a proxy listening on loopback, the
-// one dial is still to the speaker's address (a documentation one, which the dial stops).
-// Connecting, or looking the speaker's name up, goes no further than the action it was for.
+// Even with a proxy listening on loopback, dial only the speaker's address. The fake dialer stops the
+// call there. DNS and connection attempts must end with the action.
 func TestNoDialOutlivesItsCall(t *testing.T) {
 	was := dial
 	defer func() { dial = was }()
@@ -431,7 +429,7 @@ func TestNoProxy(t *testing.T) {
 	defer proxy.Close()
 	t.Setenv("HTTP_PROXY", "http://"+proxy.Addr().String())
 	t.Setenv("http_proxy", "http://"+proxy.Addr().String())
-	t.Setenv("BEAM_SONOS_PORT", "")
+	t.Setenv("RIMOKON_SONOS_PORT", "")
 	var dialed []string
 	was := dial
 	defer func() { dial = was }()
@@ -449,7 +447,7 @@ func TestNoProxy(t *testing.T) {
 }
 
 func TestSetup(t *testing.T) {
-	t.Setenv("BEAM_SONOS_PORT", "")
+	t.Setenv("RIMOKON_SONOS_PORT", "")
 	sp := open(t, "::1")
 	if sp.addr != "[::1]" || sp.port != 1400 || sp.Info() != (device.Info{Kind: "sonos", Name: "arc", Host: "::1"}) {
 		t.Errorf("%+v", sp)
@@ -460,14 +458,14 @@ func TestSetup(t *testing.T) {
 	if sp := open(t, "den.local"); sp.addr != "den.local" {
 		t.Errorf("a name: %q", sp.addr)
 	}
-	t.Setenv("BEAM_SONOS_PORT", " 1401 ")
+	t.Setenv("RIMOKON_SONOS_PORT", " 1401 ")
 	if sp := open(t, "127.0.0.1"); sp.port != 1401 {
 		t.Errorf("port %d", sp.port)
 	}
 	for _, bad := range []string{"x", "-1", "70000"} {
-		t.Setenv("BEAM_SONOS_PORT", bad)
+		t.Setenv("RIMOKON_SONOS_PORT", bad)
 		if _, err := device.OpenSpeaker(device.SpeakerConfig{Kind: "sonos", Host: "127.0.0.1"}); err == nil {
-			t.Errorf("BEAM_SONOS_PORT=%q taken", bad)
+			t.Errorf("RIMOKON_SONOS_PORT=%q taken", bad)
 		}
 	}
 }

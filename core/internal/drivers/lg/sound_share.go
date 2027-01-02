@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -92,7 +92,7 @@ func (s *session) stillConnected(ctx context.Context, input, appID string) bool 
 	}
 	devices, _ := p.Get("devices").([]any)
 	for _, raw := range devices {
-		d := py.AsObject(raw)
+		d := jsonv.AsObject(raw)
 		if d != nil && d.Get("id") == input && d.Get("appId") == appID && inputConnected(d) {
 			return true
 		}

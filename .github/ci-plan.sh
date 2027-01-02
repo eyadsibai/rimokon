@@ -2,7 +2,7 @@
 # ci-plan.sh EVENT [BASE [DRAFT]] — what ci.yml runs for this event, as GitHub job outputs:
 #   code=false   only documentation changed: the long tests don't run
 #   mac=false    the macOS jobs don't run
-#   draft=true   it's a draft pull request: `test` and `macos` pass under other names, not the
+#   draft=true   it's a draft pull request: `test`, `nix` and `macos` pass under other names, not the
 #                required ones
 #   full=false   the contract suites against the built program (contract-go) and with one loopback address
 #                (contract-one-loopback), and e2e, don't run
@@ -16,16 +16,16 @@
 # A pull request into main gets Linux's jobs, and the macOS ones only when it changes something of
 # macOS's own (for_macs): there are few Macs, and what only they find is rare. The nightly run on
 # main has them, and no release goes out without them (CONTRIBUTING.md, "CI"). The packages are
-# built (nix, the distros) only when it changes how Beam is packaged or installed (packaging).
+# built (nix, the distros) only when it changes how Rimokon is packaged or installed (packaging).
 # When all it does is add to or change documentation, the long tests do not run.
 # (Into another branch, its changes aren't all that it would bring to main, and its checks would
 # still count if it was then pointed at main, as GitHub doesn't run them again: so there it gets
 # everything.)
 # A draft gets the checks, the unit tests and the Go core's, which run the contracts too: runners are
 # few, and the rest (the built program's contracts, those with one loopback address, e2e) is for what's
-# ready. Its `test` and `macos` go by other names (ci.yml) and pass, so it shows no red for
+# ready. Its `test`, `nix` and `macos` go by other names (ci.yml) and pass, so it shows no red for
 # what didn't run; GitHub won't merge a draft. Marking it ready starts a new run, with all it
-# needs, and the required `test` and `macos` wait for that run's.
+# needs, and the required `test`, `nix` and `macos` wait for that run's.
 # A DRAFT that's neither true nor false counts as ready.
 # A push to main gets Linux's jobs, the packages and the fixed-port overlap check. The nightly
 # run, one started by hand, and anything this doesn't know get everything.
@@ -70,7 +70,7 @@ for_release() {
   return 1
 }
 
-# The change ($1, the line up to its tab) to the file ($2) has to do with how Beam is packaged or
+# The change ($1, the line up to its tab) to the file ($2) has to do with how Rimokon is packaged or
 # installed: the Nix flake, the AUR and Homebrew packages, install.sh and the install guide the
 # distros job runs, the Go toolchain and modules they build rimokon with (go.sum is in Nix's
 # vendor hash), what the Nix build runs its tests in, and the jobs themselves. Of what the

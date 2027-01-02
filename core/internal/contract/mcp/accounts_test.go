@@ -37,7 +37,7 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 		}
 	}
 	ended := func() int { // the commands that saw their video play
-		log, _ := os.ReadFile(f.Path("state/beam/beam.log")) // not there before the first line
+		log, _ := os.ReadFile(f.Path("state/rimokon/rimokon.log")) // not there before the first line
 		return strings.Count(string(log), "youtube: exit 0 in ")
 	}
 	chosen := func(video string) {
@@ -59,8 +59,8 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 	same(t, c.ok("youtube_play", object{"video": "C2Cq6MC0H5c"}), "done") // nobody is asked this time
 
 	// In a scene too. Its next line comes once the video plays
-	must(t, os.MkdirAll(f.Path("config/beam/scenes"), 0o700))
-	f.File("config/beam/scenes/evening", "youtube dQw4w9WgXcQ\nvol 21\n", 0o600)
+	must(t, os.MkdirAll(f.Path("config/rimokon/scenes"), 0o700))
+	f.File("config/rimokon/scenes/evening", "youtube dQw4w9WgXcQ\nvol 21\n", 0o600)
 	asked("run_scene", object{"name": "evening"})
 	if got := state().Volume; got == 21 {
 		t.Error("the scene went on without its video")
@@ -75,4 +75,20 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 		t.Errorf("exit %d after %v", r.Code, time.Since(began))
 	}
 	chosen("aqz-KE-bpKQ")
+}
+
+// With an account in the TV's settings the agent has nobody to ask, and is told which was chosen.
+func TestYouTubePlayChoosesTheAccount(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	sim := realLG(t, f, "living")
+	f.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + sim.Host() + "'\nyoutube_account = 'guest'\n")
+	sim.Set(object{"youtube_accounts": object{"accounts": 3}})
+	c := f.launch(f.With("RIMOKON_TEST_NO_WOL=1",
+		"RIMOKON_TEST_LOUNGE_URL="+lg.LoungeURL(sim.Host()), "RIMOKON_TEST_YOUTUBE_PACE=0.1"))
+	same(t, c.ok("youtube_play", object{"video": "dQw4w9WgXcQ"}), `chose "Watch as guest" in YouTube on the TV`)
+	var s lg.State
+	if sim.State(&s); s.Accounts.Chosen != "guest" || s.Lounge.Video != "dQw4w9WgXcQ" {
+		t.Errorf("%q is chosen, and YouTube is %+v", s.Accounts.Chosen, *s.Lounge)
+	}
 }

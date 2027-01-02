@@ -27,7 +27,7 @@ func TestCastPlanMisplacedFlagNeverDispatches(t *testing.T) {
 	before := explainFiles(t, h)
 	for _, command := range []string{"stop", "next", "resume", "pause", "toggle", "prev", "restart", "clear", "status", "quit", "resync", "jump", "seek", "remove", "move", "play", "add"} {
 		t.Run(command, func(t *testing.T) {
-			r := h.Beam("cast", command, "--plan")
+			r := h.Rimokon("cast", command, "--plan")
 			if r.Code != 2 || !strings.Contains(r.Err, "--plan") {
 				t.Errorf("misplaced plan flag: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 			}
@@ -42,7 +42,7 @@ func TestCastPlanMisplacedFlagNeverDispatches(t *testing.T) {
 		{"cast", "stop", "--plan=true"},
 		{"seek", "--plan"},
 	} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 2 || !strings.Contains(r.Err, "--plan") {
 			t.Errorf("misplaced plan flag: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
@@ -56,18 +56,18 @@ func TestCastPlanMisplacedFlagNeverDispatches(t *testing.T) {
 func TestCastPlanNeverRunsASceneBehindATVsName(t *testing.T) {
 	h := newCastPlan(t)
 	forbidOfflineProbe(h)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/movie-night", "use other\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/movie-night", "use other\n", 0o600)
 	before := explainFiles(t, h)
 	for _, args := range [][]string{{"box", "movie-night", "--plan"}, {"-t", "box", "movie-night", "--plan"}, {"movie-night", "--plan"}} {
-		if r := h.Beam(args...); r.Code != 2 || r.Out != "" || !strings.Contains(r.Err, "--plan is only accepted") {
+		if r := h.Rimokon(args...); r.Code != 2 || r.Out != "" || !strings.Contains(r.Err, "--plan is only accepted") {
 			t.Errorf("%q: exit %d, stdout %q, stderr %q", args, r.Code, r.Out, r.Err)
 		}
 	}
 	if !reflect.DeepEqual(before, explainFiles(t, h)) {
 		t.Error("the scene ran: the current TV changed")
 	}
-	h.Beam("box", "movie-night")
+	h.Rimokon("box", "movie-night")
 	if reflect.DeepEqual(before, explainFiles(t, h)) {
 		t.Error("the scene does nothing without --plan either, so this test would miss it")
 	}
@@ -78,8 +78,8 @@ func TestCastPlanRefusesSceneCollision(t *testing.T) {
 	forbidOfflineProbe(h)
 	// A scene takes precedence over the TV of the same name in execution.
 	// An apparently read-only cast request must run neither.
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0700))
-	h.File("config/beam/scenes/den", "use box\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0700))
+	h.File("config/rimokon/scenes/den", "use box\n", 0o600)
 	before := explainFiles(t, h)
 	for _, args := range [][]string{
 		{"den", "cast", "--plan", "movie.mp4"},
@@ -91,7 +91,7 @@ func TestCastPlanRefusesSceneCollision(t *testing.T) {
 		{"den", "--plan"},
 		{"den", "unknown", "cast", "--plan"},
 	} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 2 || !strings.Contains(r.Out+r.Err, "--plan") {
 			t.Errorf("ambiguous plan %q was not refused: exit %d", args, r.Code)
 		}
@@ -104,10 +104,10 @@ func TestCastPlanRefusesSceneCollision(t *testing.T) {
 func TestExplainRefusesSceneCollision(t *testing.T) {
 	h := newCastPlan(t)
 	forbidOfflineProbe(h)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0700))
-	h.File("config/beam/scenes/den", "use box\n", 0600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0700))
+	h.File("config/rimokon/scenes/den", "use box\n", 0600)
 	before := explainFiles(t, h)
-	r := h.Beam("den", "explain", "--json", "vol", "20")
+	r := h.Rimokon("den", "explain", "--json", "vol", "20")
 	plan := readExplain(t, r, 2)
 	if plan.Complete || !strings.Contains(plan.Error, "scene") {
 		t.Error("ambiguous explain did not return a safe refusal")
@@ -120,10 +120,10 @@ func TestExplainRefusesSceneCollision(t *testing.T) {
 func TestCastPlanSceneCollisionReturnsJSON(t *testing.T) {
 	h := newCastPlan(t)
 	forbidOfflineProbe(h)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0700))
-	h.File("config/beam/scenes/den", "use box\n", 0600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0700))
+	h.File("config/rimokon/scenes/den", "use box\n", 0600)
 	before := explainFiles(t, h)
-	r := h.Beam("den", "cast", "--plan", "--json", h.Path("movie.mp4"))
+	r := h.Rimokon("den", "cast", "--plan", "--json", h.Path("movie.mp4"))
 	plan := readCastPlan(t, r, 2)
 	if plan.Complete || !strings.Contains(plan.Error, "scene") {
 		t.Error("ambiguous cast plan did not return a safe refusal")
@@ -141,7 +141,7 @@ func TestPlannersRedactRawSettingsErrors(t *testing.T) {
 	// contain arbitrary user data. A parser syntax error alone wouldn't
 	// test the disclosure boundary.
 	h.ConfigTOML("[tv.den]\nkind='lg'\n" + sentinel + "='fixture-value'\n")
-	raw := h.Beam("status", "--json")
+	raw := h.Rimokon("status", "--json")
 	if raw.Code != 2 || !strings.Contains(raw.Err, sentinel) {
 		t.Fatal("fixture did not produce a raw diagnostic containing the sentinel")
 	}
@@ -151,7 +151,7 @@ func TestPlannersRedactRawSettingsErrors(t *testing.T) {
 			append(append([]string{"explain"}, jsonFlag...), "vol", "20"),
 			append(append([]string{"cast", "--plan"}, jsonFlag...), h.Path("movie.mp4")),
 		} {
-			r := h.Beam(command...)
+			r := h.Rimokon(command...)
 			if r.Code != 2 || !strings.Contains(r.Out, "settings cannot be read or validated") || strings.Contains(r.Out+r.Err, sentinel) || strings.Contains(r.Out+r.Err, h.Dir) {
 				t.Error("planning did not safely redact the settings error")
 			}
@@ -189,7 +189,7 @@ for name in $(env | cut -d= -f1); do
     case "$name" in PATH|HOME|XDG_CONFIG_HOME|LANG|PWD|SHLVL|_) ;; *) exit 99;; esac
 done
 printf '%s\n' '{"format":{"format_name":"mov,mp4"},"streams":[{"codec_type":"video","codec_name":"h264","pix_fmt":"yuv420p"}]}'`)
-	p := readCastPlan(t, h.Beam("cast", "--plan", "--json", h.Path("movie.mp4")), 0)
+	p := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", h.Path("movie.mp4")), 0)
 	if !p.Complete || len(p.Targets) != 1 || p.Targets[0].Mode != "direct" {
 		t.Fatal("ffprobe did not receive the restricted environment")
 	}
@@ -200,7 +200,7 @@ func TestCastPlanLocalPaths(t *testing.T) {
 	forbidOfflineProbe(h)
 	for _, name := range []string{"missing.mp4", "missing", "missing.mpd"} {
 		t.Run(name, func(t *testing.T) {
-			r := h.Beam("cast", "--plan", "--json", h.Path(name))
+			r := h.Rimokon("cast", "--plan", "--json", h.Path(name))
 			p := readCastPlan(t, r, 1)
 			if p.Complete || !strings.Contains(p.Error, "missing") || strings.Contains(r.Out+r.Err, h.Dir) {
 				t.Fatal("missing local source did not produce a redacted refusal")
@@ -208,13 +208,13 @@ func TestCastPlanLocalPaths(t *testing.T) {
 		})
 	}
 	h.File("manifest.mpd", "fixture manifest", 0600)
-	manifest := readCastPlan(t, h.Beam("cast", "--plan", "--json", h.Path("manifest.mpd")), 0)
+	manifest := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", h.Path("manifest.mpd")), 0)
 	if manifest.Complete || !manifest.DASH {
 		t.Fatalf("local manifest should be incomplete: %+v", manifest)
 	}
 	for _, name := range []string{"folder", "folder.mp4"} {
 		must(t, os.Mkdir(h.Path(name), 0700))
-		p := readCastPlan(t, h.Beam("cast", "--plan", "--json", h.Path(name)), 0)
+		p := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", h.Path(name)), 0)
 		if p.Complete || len(p.Targets) != 1 || !strings.Contains(p.Targets[0].Reason, "folder") {
 			t.Fatalf("folder plan did not identify unresolved folder media: %+v", p)
 		}
@@ -226,7 +226,7 @@ func TestExplainUnpairedAndroidTV(t *testing.T) {
 	forbidOfflineProbe(h)
 	before := explainFiles(t, h)
 	for _, args := range [][]string{{"vol", "20"}, {"tv", "mute"}, {"on"}, {"off"}, {"status", "--json"}} {
-		r := h.Beam(append([]string{"-t", "other", "explain", "--json"}, args...)...)
+		r := h.Rimokon(append([]string{"-t", "other", "explain", "--json"}, args...)...)
 		p := readExplain(t, r, 0)
 		if p.Complete || !strings.Contains(r.Out, "pair") || len(p.Targets) != 1 || p.Targets[0].Kind != "androidtv" {
 			t.Errorf("unpaired Android TV reported a complete decision: %+v", p)
@@ -237,11 +237,11 @@ func TestExplainUnpairedAndroidTV(t *testing.T) {
 	}
 	// This machine's identity files are shared by all Android TVs. Even
 	// when present, they cannot establish the selected TV still trusts it.
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0700))
-	h.File("config/beam/keys/androidtv-cert.pem", "fixture certificate", 0600)
-	h.File("config/beam/keys/androidtv-key.pem", "fixture key", 0600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0700))
+	h.File("config/rimokon/keys/androidtv-cert.pem", "fixture certificate", 0600)
+	h.File("config/rimokon/keys/androidtv-key.pem", "fixture key", 0600)
 	before = explainFiles(t, h)
-	r := h.Beam("-t", "other", "explain", "--json", "vol", "20")
+	r := h.Rimokon("-t", "other", "explain", "--json", "vol", "20")
 	p := readExplain(t, r, 0)
 	if p.Complete || !strings.Contains(r.Out, "pairing must be verified") {
 		t.Errorf("local files cannot establish a TV's pairing: %+v", p)
@@ -259,7 +259,7 @@ func TestPlanWordRemainsLiteralText(t *testing.T) {
 	})
 	h.ConfigTOML(fmt.Sprintf("default='den'\n[tv.den]\nkind='lg'\nhost=%q\n", host))
 	h.ForbidTools("cast", "ffprobe")
-	if r := h.Beam("pair"); r.Code != 0 {
+	if r := h.Rimokon("pair"); r.Code != 0 {
 		t.Fatalf("pair fixture: exit %d, stderr %q", r.Code, r.Err)
 	}
 	for _, args := range [][]string{
@@ -268,7 +268,7 @@ func TestPlanWordRemainsLiteralText(t *testing.T) {
 		{"tv", "type", "--plan", "cast", "explain"},
 	} {
 		tv.Set(map[string]any{"text": "", "clear": true})
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 0 {
 			t.Fatalf("literal text refused: exit %d, stderr %q", r.Code, r.Err)
 		}

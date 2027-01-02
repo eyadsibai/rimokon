@@ -676,7 +676,7 @@ func singly(l []string) (each [][]string) {
 }
 
 // Hyprland not answering once, at any look: no monitor of the user's is taken for a new one,
-// and off still knows the one that's Beam's.
+// and off still knows the one that's Rimokon's.
 func TestHyprlandDoesntAnswerOnce(t *testing.T) {
 	own := Monitor{Name: "HEADLESS-1", Width: 800, Height: 600, Refresh: 60, X: -800, Scale: 1} // the user's, virtual too
 	for _, cmds := range [][]string{{"on"}, {"mirror"}, {"headless on"}, {"on", "on --mode 1280x720@60"}, {"on", "mirror"}, {"on", "off"}, {"on", "toggle"}} {
@@ -705,7 +705,7 @@ func TestHyprlandDoesntAnswerOnce(t *testing.T) {
 	}
 }
 
-// A note of a monitor that Beam can't have made (an earlier one's mistake) isn't followed.
+// A note of a monitor that Rimokon can't have made (an earlier one's mistake) isn't followed.
 func TestOnlyItsOwnMonitor(t *testing.T) {
 	w, s, _ := newWorld(t)
 	for _, c := range []string{"off", "headless off", "headless on", "on", "off"} {
@@ -1491,8 +1491,8 @@ func TestItWaitsTwice(t *testing.T) {
 	}
 }
 
-// A virtual monitor that another program makes in the same moment isn't taken for Beam's, nor
-// removed. When it can't be told which is Beam's, that's said, and none is touched.
+// A virtual monitor that another program makes in the same moment isn't taken for Rimokon's, nor
+// removed. When it can't be told which is Rimokon's, that's said, and none is touched.
 func TestAnotherProgramsMonitor(t *testing.T) {
 	for _, c := range []struct {
 		makes []string
@@ -1561,7 +1561,7 @@ func TestAMonitorWhoseNameIsntKnown(t *testing.T) {
 	}
 }
 
-// The monitor to mirror is never Beam's own, also when a look at them gets no answer.
+// The monitor to mirror is never Rimokon's own, also when a look at them gets no answer.
 func TestMirrorWhenALookFails(t *testing.T) {
 	for at := 1; ; at++ {
 		w, s, out := newWorld(t)

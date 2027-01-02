@@ -6,7 +6,7 @@ The test-only `rimokon-e2e-real` executable is built explicitly with
 It is separate from the shipped Rimokon program.
 
 Run hardware journeys only after authorizing the specific device and
-operations. Set `RIMOKON_E2E_REAL=1` and `RIMOKON_E2E_BEAM` to the absolute path of
+operations. Set `RIMOKON_E2E_REAL=1` and `RIMOKON_E2E_BIN` to the absolute path of
 the staged native Rimokon artifact. `RIMOKON_E2E_HOST` selects the LG by the literal
 unicast address saved for it; unset, the run tests the first LG in the config,
 as Rimokon lists it, and says so before the first journey. The first LG must then
@@ -92,7 +92,7 @@ DLNA player where it is four times a second as it:
   the TV did is, and so is a TV the key didn't pause.
 
 Every sample goes to standard error as
-`e2e: sample <seconds> <beam or tv> <state> <second> <seconds to answer>`, then a
+`e2e: sample <seconds> <rimokon or tv> <state> <second> <seconds to answer>`, then a
 line for each action, `ok` or `WRONG`. A pause nobody asked Rimokon for, from the TV's
 own remote say, gets a line too. The TV has two answers, `0.12+0.03`: its
 state, then its position. The samples begin with the load, once a second until it
@@ -130,13 +130,21 @@ how long it expects them to take, and how long each took:
   for every TV, and the FLAC for one that doesn't list it. The TV's clock and cast status
   both have to count up 3 s in each, the queue goes on by itself after the AIFF,
   `cast next` goes to the FLAC, and `cast stop` brings back the app from before.
-- `whose_video` answers questions 1 to 4 of #824. Twice a second it asks the TV what
+- `whose_video` answers the six questions of #824. Twice a second it asks the TV what
   `GetMediaInfo` and `GetPositionInfo` name, as it casts a file, a converted one, one
   that's stopped a second later, and a queue whose first video ends by itself. Each change
   gets a line, with `HOST` for an address and `<16 characters>` for the part that only our
   own have; the `CASE:` lines say which of the cases it was. It fails if the TV names our
   video by an address without those characters, if a stopped video plays on, or if the
   queue doesn't go on. An empty address or no answer isn't a failure.
+  - Question 5 opens the Web Browser over a film, for 30 s, and reads the app in front,
+    too. After 10 s comes `cast quit`. If the TV still names our film then, the check sends
+    it the stop that a cast sends when it ends sooner. It fails if the other app goes off
+    the screen after either. With `RIMOKON_E2E_PUBLIC_YOUTUBE=1` the app is YouTube, which
+    plays the public video.
+  - Question 6 sends the TV the film once more, as another program would, from port 8766 of
+    this computer. It fails if that one doesn't go on after `cast quit`. If the TV never
+    fetches it, a `CASE:` line says that a firewall has to let it in.
 - `status_after_resume` pauses a cast for 10 s and resumes it. From 2 s after that, cast
   status has to say playing, within 2 s of the TV's own clock (#782).
 - `activity_plan_and_start` saves an activity in the scratch that mutes the TV and opens
@@ -286,11 +294,18 @@ The short guide for running this on your own TV, and the checks only a person
 can make (picture and sound, the TV's prompts, the bar, the Mac app, the
 wireless screen and speakers), is [Testing on a real TV](../../../docs/testing-on-a-real-tv.md).
 
+## Another make of TV
+
+The journeys need an LG. `rimokon-e2e-real --what-it-names <address>` takes any TV that plays
+over DLNA. It asks what `whose_video` asks, and prints each change in the same way until
+Ctrl-C. It needs no setting, no saved TV and no staged artifact, and sends the TV nothing
+else. The guide says [what to do meanwhile](../../../docs/testing-on-a-real-tv.md#whose-video-is-on-the-tv-824).
+
 ## Native simulator suite
 
 From the repository root, `tests/e2e/run -v` runs the native simulator
 and directed fake-device suites against the built Rimokon. Set
-`RIMOKON_E2E_BEAM` to the absolute path to test a specific staged executable.
+`RIMOKON_E2E_BIN` to the absolute path to test a specific staged executable.
 An unfiltered run requires the actual native LG and Sonos simulator,
 in-flight signal restoration drill, directed LG, Sonos and generic PASS markers,
 and the timing checks'.

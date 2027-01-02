@@ -173,7 +173,7 @@ func TestSoundOfAMacThatCantBeHad(t *testing.T) {
 	f.ok("play", "--audio", "desktop")
 	mediaEqual(t, f.until(object{"state": "error"})["message"],
 		"can't get this Mac's sound: Rimokon Sound didn't start. Open the Rimokon app once and try again, or see: rimokon logs")
-	log := f.Beam("logs").Out
+	log := f.Rimokon("logs").Out
 	if !strings.Contains(log, "macOS didn't open Rimokon Sound: The application the app cannot be opened.") || strings.Contains(log, f.Path("Applications")) {
 		t.Errorf("the log: %s", log)
 	}
@@ -194,13 +194,13 @@ func TestSoundOfAMacNeedsItsApp(t *testing.T) {
 	} {
 		f.Stub("sw_vers", "echo "+c.version)
 		f.fails(c.says, "play", "--audio", "desktop")
-		r := f.Beam("cast", "--plan", "--json", "--audio", "desktop")
+		r := f.Rimokon("cast", "--plan", "--json", "--audio", "desktop")
 		var plan object
 		must(t, json.Unmarshal([]byte(r.Out), &plan))
 		mediaEqual(t, []any{r.Code, plan["error"]}, []any{1, c.says})
 	}
 	f.macPlays()
-	r := f.Beam("cast", "--plan", "--json", "--audio", "desktop")
+	r := f.Rimokon("cast", "--plan", "--json", "--audio", "desktop")
 	var plan object
 	must(t, json.Unmarshal([]byte(r.Out), &plan))
 	mediaEqual(t, []any{r.Code, text(obj(list(plan["targets"])[0])["mode"])}, []any{0, "convert"})

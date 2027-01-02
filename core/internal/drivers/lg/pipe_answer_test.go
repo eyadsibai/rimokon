@@ -27,7 +27,7 @@ func TestKeyNeedsAnAnswer(t *testing.T) {
 	before := pointerFresh
 	pointerFresh = 0
 	t.Cleanup(func() { pointerFresh = before })
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	noPeriodicPointerPing(t, time.Minute)
 	pointer, opened := pointerPeer(t)
 	dropped := make(chan string, 10)

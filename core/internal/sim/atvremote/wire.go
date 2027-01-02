@@ -8,11 +8,11 @@ import (
 	"io"
 )
 
-// The protobuf wire format, as much of it as the simulator speaks: varints and
-// length-delimited fields. It is the simulator's own, kept apart from the driver's codec
-// (core/internal/shared/pbwire, Go core phase 5 part 2) on purpose, so a mistake in one
-// can't hide the same mistake in the other; the golden bytes in
-// tests/fixtures/atvremote, made with androidtvremote2's own protobuf classes, check both.
+// The protobuf wire format, as much of it as the simulator speaks: varints and length-delimited
+// fields. It is the simulator's own, kept apart from the driver's codec
+// (core/internal/shared/pbwire) on purpose, so a mistake in one can't hide the same mistake in
+// the other; the golden bytes in tests/fixtures/atvremote, made with androidtvremote2's own
+// protobuf classes, check both.
 
 const (
 	wireVarint = 0

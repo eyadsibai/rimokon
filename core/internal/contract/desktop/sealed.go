@@ -75,7 +75,7 @@ func focused() bool {
 // it reaches none of it. (It sets the process's variables: not for a parallel test.)
 func NeverReached(t *testing.T) {
 	t.Helper()
-	root, err := os.MkdirTemp("", "beam-decoy-")
+	root, err := os.MkdirTemp("", "rimokon-decoy-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,7 +113,7 @@ func NeverReached(t *testing.T) {
 			t.Errorf("%s: exit %d, %q", args, r.Code, r.Err)
 		}
 	}
-	h.Beam("screen", "status").Want(0, "screen:  off\n", "")
+	h.Rimokon("screen", "status").Want(0, "screen:  off\n", "")
 	if len(h.Lines("acts")) == 0 { // they did run, against the stand-ins
 		t.Error("nothing was done to the pretend desktop")
 	}

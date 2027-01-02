@@ -33,14 +33,14 @@ func TestNamespace(t *testing.T) {
 	if links[0].Flags&net.FlagUp == 0 {
 		t.Error("loopback is down")
 	}
-	// No connection out is given one of Sunshine's ports (beam screen won't start it while one is
-	// taken) or an LG TV's 36866. The runner's reservation isn't this network's, which has its own
+	// No connection out is given one of Sunshine's ports (rimokon screen won't start it while one is
+	// taken), an LG TV's 36866 or a Fire TV's 60000. The runner's reservation isn't this network's, which has its own
 	// (empty) one
 	b, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_reserved_ports")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, port := range []int{36866, 47984, 47989, 47990, 48010} {
+	for _, port := range []int{36866, 47984, 47989, 47990, 48010, 60000} {
 		if !inPortList(strings.TrimSpace(string(b)), port) {
 			t.Errorf("port %d isn't reserved here: %q", port, b)
 		}
@@ -83,7 +83,7 @@ func TestNamespace(t *testing.T) {
 	}
 }
 
-// Sunshine's ports are free for beam screen, and an LG TV's for its simulator, however few ports
+// Sunshine's ports are free for rimokon screen, and an LG TV's for its simulator, however few ports
 // connections out are given: with a range around them, each connection would take one in turn
 // (they're held open), and screen's own check would find 47989 in use, or the simulator 36866.
 // sunshine-ports runs in a network of its own, narrowed so.

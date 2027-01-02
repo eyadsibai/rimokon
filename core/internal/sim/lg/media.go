@@ -5,7 +5,7 @@ package lg
 import (
 	"errors"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -38,7 +38,7 @@ func mediaFrom(v any) (*Playing, error) {
 	if v == nil {
 		return nil, nil
 	}
-	o, p := py.AsObject(v), &Playing{}
+	o, p := jsonv.AsObject(v), &Playing{}
 	for key, field := range map[string]*string{"app": &p.App, "state": &p.State, "id": &p.ID} {
 		if *field, _ = o.Get(key).(string); *field == "" {
 			return nil, errors.New(`playing is {"app": ..., "state": ..., "id": ...}, or null`)

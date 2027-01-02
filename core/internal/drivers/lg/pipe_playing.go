@@ -5,7 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -35,7 +36,7 @@ func (p *pipeState) sayPlaying() {
 		now = obj("app", "YouTube", "id", p.yt.id, "title", p.yt.title, "channel", p.yt.channel,
 			"state", p.yt.st, "position", intNum(int(p.ytPosition())), "duration", intNum(int(p.yt.duration)))
 	}
-	line := py.Dumps(obj("playing", now), true)
+	line := jsonv.Dumps(obj("playing", now), true)
 	if line == p.saidPlaying || p.saidPlaying == "" && now == nil {
 		return
 	}
@@ -50,16 +51,16 @@ func (p *pipeState) sayPlaying() {
 func (p *pipeState) ytEvent(link *youtubeLink, name string, data any) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	d := py.AsObject(data)
+	d := jsonv.AsObject(data)
 	if link != p.yt.link || (name != "nowPlaying" && name != "onStateChange") || d == nil {
 		return // from a link since dropped, or not about playback
 	}
 	numOf := func(key string) float64 {
 		v := d.Get(key)
-		if !py.Truthy(v) {
+		if !jsonv.Truthy(v) {
 			return 0
 		}
-		f, ok := pyFloat(py.Str(v))
+		f, ok := textfmt.ParseFloat(jsonv.Str(v))
 		if !ok || math.IsInf(f, -1) {
 			return 0
 		}
@@ -113,7 +114,7 @@ func (p *pipeState) seekWork(rest string) func() {
 	if link == nil || link.isGone() || dur == 0 || p.yt.id == "" || p.yt.confirmedAt.IsZero() {
 		return nil
 	}
-	f, ok := pyFloat(rest)
+	f, ok := textfmt.ParseFloat(rest)
 	if !ok || math.IsInf(f, -1) {
 		return nil
 	}

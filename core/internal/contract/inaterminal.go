@@ -15,7 +15,7 @@ import (
 
 // leaderName is this test binary as what a script typed in a terminal runs under
 // (Home.ScriptInTerminal): the leader of a session whose controlling terminal is its stdin.
-const leaderName = "beam-contract-in-a-terminal"
+const leaderName = "rimokon-contract-in-a-terminal"
 
 // leftChanged is what the leader says before "ended" when what it ran left the terminal's
 // settings other than they were (Terminal.WantEnd).

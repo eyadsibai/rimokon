@@ -10,7 +10,7 @@ import (
 
 func TestAllInventoryCECReadsOnly(t *testing.T) {
 	h := newTV(t, "auto")
-	r := h.With(audio20Muted, "CECTV_ADAPTER=other").Beam("status", "--all", "--json")
+	r := h.With(audio20Muted, "RIMOKON_CEC_ADAPTER=other").Rimokon("status", "--all", "--json")
 	var out struct {
 		TVs []struct {
 			ID        string
@@ -34,7 +34,7 @@ func TestAllInventoryCECReadsOnly(t *testing.T) {
 
 func TestAllInventoryCECPartialPower(t *testing.T) {
 	h := newTV(t, "auto")
-	r := h.With("CEC_STUB_HANG=gas", "CEC_STUB_POWER=standby").Beam("status", "--all", "--json")
+	r := h.With("CEC_STUB_HANG=gas", "CEC_STUB_POWER=standby").Rimokon("status", "--all", "--json")
 	var out struct {
 		TVs []struct {
 			Reachable bool
@@ -61,7 +61,7 @@ func TestAllInventoryCECDeadlineIncludesCleanup(t *testing.T) {
 		t.Run(stuck, func(t *testing.T) {
 			h := newTV(t, "auto")
 			start := time.Now()
-			r := h.With("CEC_STUB_HANG="+stuck, "CEC_STUB_HELD_UP=4").Beam("status", "--all", "--json")
+			r := h.With("CEC_STUB_HANG="+stuck, "CEC_STUB_HELD_UP=4").Rimokon("status", "--all", "--json")
 			elapsed := time.Since(start)
 			var out struct {
 				TVs []struct {
@@ -87,7 +87,7 @@ func TestAllInventoryCECDeadlineIncludesCleanup(t *testing.T) {
 				}
 			}
 			// No orphan or held adapter lock may affect a healthy next read.
-			r = h.With(audio20).Beam("status", "--all", "--json")
+			r = h.With(audio20).Rimokon("status", "--all", "--json")
 			if err := json.Unmarshal([]byte(r.Out), &out); r.Code != 0 || err != nil || len(out.TVs) != 1 ||
 				!out.TVs[0].Reachable || out.TVs[0].Power == nil || *out.TVs[0].Power != "on" {
 				t.Fatalf("the adapter was not released: %d %q %q (%v)", r.Code, r.Out, r.Err, err)
@@ -104,7 +104,7 @@ func TestAllInventoryCECBusyAdapterRowsRemainUnknown(t *testing.T) {
 	release := h.holdAdapter()
 	defer release()
 	start := time.Now()
-	r := h.Beam("status", "--all", "--json")
+	r := h.Rimokon("status", "--all", "--json")
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
 		t.Errorf("the occupied adapter delayed all rows: %v", elapsed)
 	}

@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -226,17 +226,17 @@ func sendReviewCast(t *testing.T, c net.Conn, namespace, dest, payload string) {
 	}
 }
 
-func readReviewMedia(t *testing.T, c net.Conn, id int) *py.Object {
+func readReviewMedia(t *testing.T, c net.Conn, id int) *jsonv.Object {
 	t.Helper()
 	msg, err := castv2.ReadFrame(c)
 	if err != nil {
 		t.Fatal(err)
 	}
-	data, err := py.Load([]byte(msg.Payload))
+	data, err := jsonv.Load([]byte(msg.Payload))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply := py.AsObject(data)
+	reply := jsonv.AsObject(data)
 	if msg.Namespace != castv2.NSMedia || reply.Get("type") != "MEDIA_STATUS" || !numEqual(reply.Get("requestId"), id) {
 		t.Fatalf("unexpected media reply: %+v", msg)
 	}
@@ -244,7 +244,7 @@ func readReviewMedia(t *testing.T, c net.Conn, id int) *py.Object {
 	if len(items) != 1 {
 		t.Fatalf("expected one media session: %s", msg.Payload)
 	}
-	return py.AsObject(items[0])
+	return jsonv.AsObject(items[0])
 }
 
 func reviewCastState(t *testing.T, s *Sim) []byte {
@@ -316,13 +316,13 @@ func TestInvalidLoadNumbersPreservePreviousSession(t *testing.T) {
 			for !numEqual(s.State().Get("connections"), 1) && time.Now().Before(deadline) {
 				time.Sleep(time.Millisecond)
 			}
-			if got, want := string(reviewCastState(t, s)), py.Dumps(before, true); got != want {
+			if got, want := string(reviewCastState(t, s)), jsonv.Dumps(before, true); got != want {
 				t.Errorf("invalid LOAD changed the fixture\nbefore: %s\n after: %s", want, got)
 			}
 			sendReviewCast(t, observer, castv2.NSMedia, transport, `{"type":"GET_STATUS","requestId":3}`)
 			still := readReviewMedia(t, observer, 3)
-			if still.Get("mediaSessionId") != oldID || py.AsObject(still.Get("media")).Get("contentId") != "old.mp4" {
-				t.Fatalf("previous session was replaced: %s", py.Dumps(still, true))
+			if still.Get("mediaSessionId") != oldID || jsonv.AsObject(still.Get("media")).Get("contentId") != "old.mp4" {
+				t.Fatalf("previous session was replaced: %s", jsonv.Dumps(still, true))
 			}
 		})
 	}
@@ -345,11 +345,11 @@ func TestRefusedLoadKeepsAttemptLogWithUnusableTiming(t *testing.T) {
 			sendReviewCast(t, c, castv2.NSMedia, transport, `{"type":"GET_STATUS","requestId":1}`)
 			old := readReviewMedia(t, c, 1)
 			expected := s.State()
-			data, err := py.Load([]byte(tc.payload))
+			data, err := jsonv.Load([]byte(tc.payload))
 			if err != nil {
 				t.Fatal(err)
 			}
-			request := py.AsObject(data)
+			request := jsonv.AsObject(data)
 			messages, _ := expected.Get("messages").([]any)
 			loads, _ := expected.Get("loads").([]any)
 			expected.Set("messages", append(messages, simkit.Dict("ns", "media", "type", "LOAD", "dest", transport)))
@@ -364,13 +364,13 @@ func TestRefusedLoadKeepsAttemptLogWithUnusableTiming(t *testing.T) {
 			if msg.Namespace != castv2.NSMedia || msg.Payload != want {
 				t.Fatalf("expected %s, got %+v", want, msg)
 			}
-			if got, want := string(reviewCastState(t, s)), py.Dumps(expected, true); got != want {
+			if got, want := string(reviewCastState(t, s)), jsonv.Dumps(expected, true); got != want {
 				t.Errorf("refused LOAD changed the fixture outside its attempt log\nwant: %s\n got: %s", want, got)
 			}
 			sendReviewCast(t, c, castv2.NSMedia, transport, `{"type":"GET_STATUS","requestId":3}`)
 			still := readReviewMedia(t, c, 3)
-			if py.Dumps(still, true) != py.Dumps(old, true) {
-				t.Fatalf("previous session changed: %s", py.Dumps(still, true))
+			if jsonv.Dumps(still, true) != jsonv.Dumps(old, true) {
+				t.Fatalf("previous session changed: %s", jsonv.Dumps(still, true))
 			}
 		})
 	}
@@ -388,9 +388,9 @@ func TestLoadKeepsOrdinaryOpaqueNumbers(t *testing.T) {
 	const large = "9007199254740993"
 	sendReviewCast(t, c, castv2.NSMedia, transport, fmt.Sprintf(`{"type":"LOAD","requestId":1,"autoplay":false,"media":{"contentId":"new.mp4","customData":{"rating":42,"large":%s}}}`, large))
 	item := readReviewMedia(t, c, 1)
-	custom := py.AsObject(py.AsObject(item.Get("media")).Get("customData"))
-	if custom.Get("rating") != py.Number("42") || custom.Get("large") != py.Number(large) {
-		t.Fatalf("opaque metadata changed: %s", py.Dumps(custom, true))
+	custom := jsonv.AsObject(jsonv.AsObject(item.Get("media")).Get("customData"))
+	if custom.Get("rating") != jsonv.Number("42") || custom.Get("large") != jsonv.Number(large) {
+		t.Fatalf("opaque metadata changed: %s", jsonv.Dumps(custom, true))
 	}
 	state := reviewCastState(t, s)
 	if !strings.Contains(string(state), `"rating": 42, "large": `+large) {

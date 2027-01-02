@@ -65,33 +65,33 @@ var (
 
 func (h *home) adbStatus(rest string) string { return "adb:      " + h.Path("bin/adb") + "\n" + rest }
 
-// ---------- beam tv adb ----------
+// ---------- rimokon tv adb ----------
 
 func TestADB_StatusNotSetUp(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"tv", "adb"}, {"tv", "adb", "status"}} {
-		h.Beam(args...).Want(1, h.adbStatus("set up:   no (rimokon -t living tv adb setup)\n"), "")
+		h.Rimokon(args...).Want(1, h.adbStatus("set up:   no (rimokon -t living tv adb setup)\n"), "")
 	}
 }
 
 func TestADB_Status(t *testing.T) {
 	h := newTV(t)
 	h.withADB(nil)
-	h.Beam("tv", "adb", "status").Want(0, h.adbStatus("set up:   yes, "+h.serial()+"\nTV:       answers\n"), "")
+	h.Rimokon("tv", "adb", "status").Want(0, h.adbStatus("set up:   yes, "+h.serial()+"\nTV:       answers\n"), "")
 	h.wantADB(h.connectCalls()...)
 }
 
 func TestADB_StatusAlreadyConnected(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"devstate": "device", "serial": h.serial()})
-	h.Beam("tv", "adb", "status").Want(0, h.adbStatus("set up:   yes, "+h.serial()+"\nTV:       answers\n"), "")
+	h.Rimokon("tv", "adb", "status").Want(0, h.adbStatus("set up:   yes, "+h.serial()+"\nTV:       answers\n"), "")
 	h.wantADB([]string{"devices"})
 }
 
 func TestADB_StatusUnauthorized(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"devstate": "unauthorized", "serial": h.serial()})
-	h.Beam("tv", "adb", "status").Want(1, h.adbStatus("set up:   yes, "+h.serial()+"\n"), errf("the TV hasn't "+
+	h.Rimokon("tv", "adb", "status").Want(1, h.adbStatus("set up:   yes, "+h.serial()+"\n"), errf("the TV hasn't "+
 		"allowed this computer yet: accept \"Allow USB debugging?\" on the TV (tick \"Always allow\"), then try again. "+
 		"If no prompt shows: rimokon -t living tv adb setup"))
 }
@@ -101,13 +101,13 @@ func TestADB_StatusWithoutADBInstalled(t *testing.T) {
 	h.withADB(nil)
 	must(t, os.Remove(h.Path("bin/adb")))
 	noADB := "It comes with Android's platform-tools: " + installhint.ADB.Hint()
-	h.Beam("tv", "adb", "status").Want(1, "adb:      not installed: "+noADB+"\nset up:   yes, "+h.serial()+"\n", "")
-	h.Beam("tv", "shot").Want(1, "", errf("adb isn't installed. %s", noADB))
+	h.Rimokon("tv", "adb", "status").Want(1, "adb:      not installed: "+noADB+"\nset up:   yes, "+h.serial()+"\n", "")
+	h.Rimokon("tv", "shot").Want(1, "", errf("adb isn't installed. %s", noADB))
 }
 
 func TestADB_Connect(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "adb", "connect").Want(0, "network debugging is set up ("+h.serial()+"). Now: rimokon -t living tv "+
+	h.Rimokon("tv", "adb", "connect").Want(0, "network debugging is set up ("+h.serial()+"). Now: rimokon -t living tv "+
 		"shot, peek, apps, playing, seek\n", "")
 	h.wantFile(config, "default = 'living'\n"+h.table("living", line{adb: true}))
 	h.wantADB([]string{"devices"}, []string{"connect", h.serial()}, []string{"devices"})
@@ -115,7 +115,7 @@ func TestADB_Connect(t *testing.T) {
 
 func TestADB_ConnectOnAPort(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "adb", "connect", "37123").Want(0, "network debugging is set up ("+h.host+":37123). Now: rimokon -t "+
+	h.Rimokon("tv", "adb", "connect", "37123").Want(0, "network debugging is set up ("+h.host+":37123). Now: rimokon -t "+
 		"living tv shot, peek, apps, playing, seek\n", "")
 	h.wantFile(config, "default = 'living'\n"+h.table("living", line{adb: true})+"adbport = 37123\n")
 }
@@ -124,23 +124,23 @@ func TestADB_ConnectRefused(t *testing.T) {
 	h := newTV(t)
 	h.adb(map[string]string{"connect": "failed to connect to '" + h.serial() + "': Connection refused"})
 	before := h.read(config)
-	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb at %s: failed to connect to '%s': "+
-		"Connection refused. Is network debugging on? (rimokon -t living tv adb setup)", h.serial(), h.serial()))
+	h.Rimokon("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb: failed to connect to the TV: "+
+		"Connection refused. Is network debugging on? (rimokon -t living tv adb setup)"))
 	h.wantFile(config, before)
 }
 
 func TestADB_ConnectRefusedWithEscapes(t *testing.T) {
-	// A deliberate difference: androidtv printed the control characters
+	// Strip control characters before the error reaches the terminal.
 	h := newTV(t)
 	h.adb(map[string]string{"connect": "failed: \x1b[2J\x1b]0;x\x07no"})
-	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb at %s: failed: [2J]0;xno. Is network "+
-		"debugging on? (rimokon -t living tv adb setup)", h.serial()))
+	h.Rimokon("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb: failed: [2J]0;xno. Is network "+
+		"debugging on? (rimokon -t living tv adb setup)"))
 }
 
 func TestADB_PairWithoutATerminal(t *testing.T) {
-	// Paired, but with BEAM_NO_DISCOVERY adb isn't asked over mDNS for the port to connect on
+	// Paired, but with RIMOKON_NO_DISCOVERY adb isn't asked over mDNS for the port to connect on
 	h := newTV(t)
-	h.Beam("tv", "adb", "pair", "37099", "123456").Want(1, "paired.\n",
+	h.Rimokon("tv", "adb", "pair", "37099", "123456").Want(1, "paired.\n",
 		errf(`now connect with the port under "IP address & Port": rimokon -t living tv adb connect <port>`))
 	h.wantADB([]string{"pair", h.host + ":37099"})
 }
@@ -149,61 +149,61 @@ func TestADB_PairWithoutATerminal(t *testing.T) {
 func TestADB_TheServerStartsFirst(t *testing.T) {
 	h := newTV(t)
 	h.adb(map[string]string{"no_server": ""})
-	h.Beam("tv", "adb", "pair", "37099", "123456").Want(1, "paired.\n",
+	h.Rimokon("tv", "adb", "pair", "37099", "123456").Want(1, "paired.\n",
 		errf(`now connect with the port under "IP address & Port": rimokon -t living tv adb connect <port>`))
 	h.adb(map[string]string{"no_server": ""})
-	h.Beam("tv", "adb", "pair", "37099", "654321").Want(1, "", errf("pairing didn't work: Failed: Wrong "+
+	h.Rimokon("tv", "adb", "pair", "37099", "654321").Want(1, "", errf("pairing didn't work: Failed: Wrong "+
 		"password or connection was dropped. (the code changes each time the TV shows it)"))
 }
 
 func TestADB_PairWrongCode(t *testing.T) {
-	newTV(t).Beam("tv", "adb", "pair", "37099", "654321").Want(1, "", errf("pairing didn't work: Failed: Wrong "+
+	newTV(t).Rimokon("tv", "adb", "pair", "37099", "654321").Want(1, "", errf("pairing didn't work: Failed: Wrong "+
 		"password or connection was dropped. (the code changes each time the TV shows it)"))
 }
 
 func TestADB_PairUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "adb", "pair", "37099").Want(2, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
+	h.Rimokon("tv", "adb", "pair", "37099").Want(2, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
 		"(from \"Pair device with pairing code\")"))
-	h.Beam("tv", "adb", "pair", nowhere+":37099", "123456").Want(1, "", errf("that's %s, not this TV (%s)", nowhere, h.host))
+	h.Rimokon("tv", "adb", "pair", nowhere+":37099", "123456").Want(1, "", errf("that isn't this TV's address; rimokon tvs shows it"))
 	h.wantADB()
 }
 
 func TestADB_SetupWithoutATerminal(t *testing.T) {
-	newTV(t).Beam("tv", "adb", "setup").Want(1, "", errf("setup asks questions; without a terminal use: rimokon -t "+
+	newTV(t).Rimokon("tv", "adb", "setup").Want(1, "", errf("setup asks questions; without a terminal use: rimokon -t "+
 		"living tv adb pair ... / rimokon -t living tv adb connect"))
 }
 
 func TestADB_Off(t *testing.T) {
 	h := newTV(t)
 	h.withADB(nil)
-	h.Beam("tv", "adb", "off").Want(0, "Rimokon no longer uses network debugging on this TV; turn it off on the TV "+
+	h.Rimokon("tv", "adb", "off").Want(0, "Rimokon no longer uses network debugging on this TV; turn it off on the TV "+
 		"too (Developer options), if nothing else uses it\n", "")
 	h.wantFile(config, "default = 'living'\n"+h.table("living", line{}))
 	h.wantADB([]string{"disconnect", h.serial()})
 }
 
 func TestADB_Unknown(t *testing.T) {
-	newTV(t).Beam("tv", "adb", "nonsense").Want(1, "", "beam: unknown adb command 'nonsense'\n"+adbHelp)
+	newTV(t).Rimokon("tv", "adb", "nonsense").Want(1, "", "rimokon: unknown adb command 'nonsense'\n"+adbHelp)
 }
 
 func TestADB_AndroidTVHostElsewhere(t *testing.T) {
 	h := newTV(t)
 	h.withADB(nil)
-	elsewhere := h.with("ANDROIDTV_HOST=" + nowhere)
-	elsewhere.Beam("tv", "adb", "connect").Want(1, "", errf("network debugging is set up for the configured TV; "+
-		"pick it with rimokon -t <name>, not ANDROIDTV_HOST"))
-	elsewhere.Beam("tv", "shot").Want(1, "", needsADB("shot"))
+	elsewhere := h.with("RIMOKON_ANDROIDTV_HOST=" + nowhere)
+	elsewhere.Rimokon("tv", "adb", "connect").Want(1, "", errf("network debugging is set up for the configured TV; "+
+		"pick it with rimokon -t <name>, not RIMOKON_ANDROIDTV_HOST"))
+	elsewhere.Rimokon("tv", "shot").Want(1, "", needsADB("shot"))
 }
 
 func TestADB_Needed(t *testing.T) {
 	h := newTV(t)
 	for args, what := range map[string]string{"shot": "shot", "tv playing": "what's playing", "tv seek 10": "seek",
 		"tv close netflix": "close"} {
-		h.Beam(strings.Fields(args)...).Want(1, "", needsADB(what))
+		h.Rimokon(strings.Fields(args)...).Want(1, "", needsADB(what))
 	}
 	// (the home's PATH has no mpv, which peek asks for first)
-	h.Beam("tv", "peek").Want(1, "", errf("peek needs mpv to show the TV's screen (%s)", installhint.MPV.Hint()))
+	h.Rimokon("tv", "peek").Want(1, "", errf("peek needs mpv to show the TV's screen (%s)", installhint.MPV.Hint()))
 	h.wantADB()
 }
 
@@ -213,7 +213,7 @@ func TestScreenshots_ToAFile(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"screen.png": picture})
 	out := h.Path("tv.png")
-	h.Beam("shot", out).Want(0, out+"\n", "")
+	h.Rimokon("shot", out).Want(0, out+"\n", "")
 	h.wantFile("tv.png", picture)
 	h.wantADB(append(h.connectCalls(), []string{"-s", h.serial(), "exec-out", "screencap -p"})...)
 }
@@ -221,14 +221,14 @@ func TestScreenshots_ToAFile(t *testing.T) {
 func TestScreenshots_ToStdout(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"screen.png": picture})
-	h.Beam("shot", "-").Want(0, picture, "")
+	h.Rimokon("shot", "-").Want(0, picture, "")
 }
 
 func TestScreenshots_ToPictures(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"screen.png": picture})
 	pics := h.Path("pics")
-	r := h.with("XDG_PICTURES_DIR=" + pics).Beam("shot")
+	r := h.with("XDG_PICTURES_DIR=" + pics).Rimokon("shot")
 	r.WantMatch(0, regexp.QuoteMeta(pics)+`/tv-\d{8}-\d{6}\.png\n`, "")
 	if got, err := os.ReadFile(strings.TrimSpace(r.Out)); err != nil || string(got) != picture {
 		t.Errorf("%s: %v, %q", r.Out, err, got)
@@ -238,14 +238,14 @@ func TestScreenshots_ToPictures(t *testing.T) {
 func TestScreenshots_Black(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"screen.png": black})
-	h.Beam("shot", "-").Want(0, black, "note: the screenshot is black: the TV hides protected video (Netflix, "+
+	h.Rimokon("shot", "-").Want(0, black, "rimokon: the screenshot is black: the TV hides protected video (Netflix, "+
 		"Prime Video, live TV, HDMI inputs) from screenshots\n")
 }
 
 func TestScreenshots_NotAPicture(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"screen.png": "error: no display\n"})
-	h.Beam("shot", "-").Want(1, "", errf("the TV didn't send a picture: error: no display"))
+	h.Rimokon("shot", "-").Want(1, "", errf("the TV didn't send a picture: error: no display"))
 }
 
 // ---------- peek: ends by the signal that stops it, mpv closed and the TV's screenshots gone ----------
@@ -322,7 +322,7 @@ func (h *home) wantTidy() {
 
 func TestPeek_CtrlCStopsAScriptToo(t *testing.T) {
 	h := peeking(t)
-	tm := h.ScriptInTerminal(`for i in 1 2 3; do beam peek 0.3; echo "went on: $?"; done`)
+	tm := h.ScriptInTerminal(`for i in 1 2 3; do rimokon peek 0.3; echo "went on: $?"; done`)
 	h.aFrame()
 	tm.Type("\x03")
 	if r := tm.End(); r.Code != 0 {
@@ -372,14 +372,14 @@ func TestPeek_SigtermAndSighup(t *testing.T) {
 }
 
 func TestPeek_ABlackScreen(t *testing.T) {
-	// said once, however many frames come black (no test in Python had it)
+	// Warn once even if every frame is black.
 	h := peeking(t)
 	h.adb(map[string]string{"screen.png": black})
 	p := h.Start("peek", "0.3")
 	h.Until("two frames", func() bool { b, _ := os.ReadFile(h.Path("frames")); return bytes.Count(b, []byte("\n")) >= 2 })
 	p.Signal(syscall.SIGTERM)
 	r := p.Wait()
-	if note := "watching the TV; close the window or press Ctrl+C to stop\nnote: the screenshot is black: the TV hides protected video (Netflix, Prime Video, live TV, HDMI " +
+	if note := "rimokon: watching the TV; close the window or press Ctrl+C to stop\nrimokon: the screenshot is black: the TV hides protected video (Netflix, Prime Video, live TV, HDMI " +
 		"inputs) from screenshots\n"; r.Code != -int(syscall.SIGTERM) || r.Out != "" || r.Err != note {
 		t.Errorf("exit %d, stdout %q, stderr %q; want the note once", r.Code, r.Out, r.Err)
 	}
@@ -408,7 +408,7 @@ func TestPeek_BeforeItsWindowOpens(t *testing.T) {
 func TestPlaying(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + fixture("adb/dumpsys-media_session-13.txt")})
-	h.Beam("tv", "playing").Want(0, "app:      Netflix (com.netflix.ninja)\ntitle:    Stranger Things, Chapter One: "+
+	h.Rimokon("tv", "playing").Want(0, "app:      Netflix (com.netflix.ninja)\ntitle:    Stranger Things, Chapter One: "+
 		"The Vanishing\nchannel:  Season 1\nstate:    paused\nposition: 30:34\n", "")
 	h.wantADB(append(h.connectCalls(), h.shell("cat /proc/uptime; dumpsys media_session"))...)
 }
@@ -416,15 +416,15 @@ func TestPlaying(t *testing.T) {
 func TestPlaying_JSON(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + fixture("adb/dumpsys-media_session-14.txt")})
-	h.Beam("tv", "playing", "--json").Want(0, `{"app": "Spotify", "package": "com.spotify.tv.android", "id": "", `+
+	h.Rimokon("tv", "playing", "--json").Want(0, `{"app": "Spotify", "package": "com.spotify.tv.android", "id": "", `+
 		`"title": "Bohemian Rhapsody", "channel": "Queen", "state": "playing", "position": 70, "duration": 0}`+"\n", "")
 }
 
 func TestPlaying_Nothing(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt")})
-	h.Beam("tv", "playing").Want(1, "nothing is playing (or the app doesn't say)\n", "")
-	h.Beam("tv", "playing", "--json").Want(0, "null\n", "")
+	h.Rimokon("tv", "playing").Want(1, "nothing is playing (or the app doesn't say)\n", "")
+	h.Rimokon("tv", "playing", "--json").Want(0, "null\n", "")
 }
 
 // An app that doesn't say where it is has no place, in any of them, and can't be sent to another one.
@@ -436,20 +436,20 @@ func TestPlaying_NoPlace(t *testing.T) {
 			t.Fatal("the fixture has no position=1834000")
 		}
 		h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + dump})
-		if r := h.Beam("tv", "playing"); !strings.HasSuffix(r.Out, "state:    paused\nposition: ?\n") {
+		if r := h.Rimokon("tv", "playing"); !strings.HasSuffix(r.Out, "state:    paused\nposition: ?\n") {
 			t.Errorf("playing says %q", r.Out)
 		}
-		if r := h.Beam("tv", "playing", "--json"); !strings.Contains(r.Out, `"position": null,`) {
+		if r := h.Rimokon("tv", "playing", "--json"); !strings.Contains(r.Out, `"position": null,`) {
 			t.Errorf("playing --json says %q", r.Out)
 		}
-		if r := h.Beam("status"); !strings.Contains(r.Out, "state:   paused\n") || strings.Contains(r.Out, "position") {
+		if r := h.Rimokon("status"); !strings.Contains(r.Out, "state:   paused\n") || strings.Contains(r.Out, "position") {
 			t.Errorf("status says %q", r.Out)
 		}
-		if r := h.Beam("status", "--json"); !strings.Contains(strings.Join(strings.Fields(r.Out), ""), `"state":"paused","position":null`) {
+		if r := h.Rimokon("status", "--json"); !strings.Contains(strings.Join(strings.Fields(r.Out), ""), `"state":"paused","position":null`) {
 			t.Errorf("status --json says %q", r.Out)
 		}
 		for _, to := range []string{"10", "+10"} {
-			h.Beam("tv", "seek", to).Want(1, "", errf("nothing is playing that says where it is"))
+			h.Rimokon("tv", "seek", to).Want(1, "", errf("nothing is playing that says where it is"))
 		}
 	}
 }
@@ -457,7 +457,7 @@ func TestPlaying_NoPlace(t *testing.T) {
 func TestPlaying_Seek(t *testing.T) {
 	h := newTV(t)
 	h.withADB(withPlayer("100", "10"))
-	h.Beam("tv", "seek", "2:10").Want(0, "2:10\n", "")
+	h.Rimokon("tv", "seek", "2:10").Want(0, "2:10\n", "")
 	if at, err := strconv.ParseFloat(h.read("adb/position"), 64); err != nil || at != 130 {
 		t.Errorf("the player is at %q", h.read("adb/position"))
 	}
@@ -466,13 +466,13 @@ func TestPlaying_Seek(t *testing.T) {
 func TestPlaying_SeekRelative(t *testing.T) {
 	h := newTV(t)
 	h.withADB(withPlayer("100", "10"))
-	h.Beam("tv", "seek", "-20").Want(0, "1:20\n", "")
+	h.Rimokon("tv", "seek", "-20").Want(0, "1:20\n", "")
 }
 
 func TestPlaying_SeekCloseEnough(t *testing.T) {
 	h := newTV(t)
 	h.withADB(withPlayer("100", "10"))
-	h.Beam("tv", "seek", "104").Want(0, "1:40\n", "")
+	h.Rimokon("tv", "seek", "104").Want(0, "1:40\n", "")
 	if hasCall(h.adbCalls(), h.shell("cmd media_session dispatch fast-forward")) {
 		t.Error("it fast-forwarded")
 	}
@@ -482,27 +482,27 @@ func TestPlaying_SeekTooFar(t *testing.T) {
 	// Bounded: a long way in small steps ends short, and says so
 	h := newTV(t)
 	h.withADB(withPlayer("0", "1"))
-	h.Beam("tv", "seek", "1:00:00").Want(1, "2:01\n", errf("got to 2:01, not 1:00:00: the app jumps too little for "+
+	h.Rimokon("tv", "seek", "1:00:00").Want(1, "2:01\n", errf("got to 2:01, not 1:00:00: the app jumps too little for "+
 		"that distance; seek again, or seek in the app"))
 }
 
 func TestPlaying_SeekNothingPlaying(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt")})
-	h.Beam("tv", "seek", "10").Want(1, "", errf("nothing is playing that says where it is"))
+	h.Rimokon("tv", "seek", "10").Want(1, "", errf("nothing is playing that says where it is"))
 }
 
 func TestPlaying_SeekUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "seek").Want(2, "", errf("usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>"))
-	h.Beam("tv", "seek", "soon").Want(2, "", errf("not a time: 'soon' (seconds, M:SS or H:MM:SS)"))
+	h.Rimokon("tv", "seek").Want(2, "", errf("usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>"))
+	h.Rimokon("tv", "seek", "soon").Want(2, "", errf("not a time: 'soon' (seconds, M:SS or H:MM:SS)"))
 }
 
 func TestPlaying_Close(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"components": fixture("adb/query-activities.txt")})
-	h.Beam("tv", "close", "netflix").Want(0, "closed com.netflix.ninja\n", "")
-	h.Beam("tv", "close", "settings").Want(0, "closed com.android.tv.settings\n", "")
+	h.Rimokon("tv", "close", "netflix").Want(0, "closed com.netflix.ninja\n", "")
+	h.Rimokon("tv", "close", "settings").Want(0, "closed com.android.tv.settings\n", "")
 	var stopped [][]string
 	for _, c := range h.adbCalls() {
 		if strings.Contains(c[len(c)-1], "force-stop") {
@@ -515,13 +515,13 @@ func TestPlaying_Close(t *testing.T) {
 }
 
 func TestPlaying_CloseUsage(t *testing.T) {
-	newTV(t).Beam("tv", "close").Want(2, "", errf("usage: rimokon tv close <name|package>"))
+	newTV(t).Rimokon("tv", "close").Want(2, "", errf("usage: rimokon tv close <name|package>"))
 }
 
 func TestPlaying_Moonlight(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"installed": "1"})
-	h.Beam("tv", "moonlight", "0123456789abcdef", "5").Want(0, "opened Moonlight into the stream\n", "")
+	h.Rimokon("tv", "moonlight", "0123456789abcdef", "5").Want(0, "opened Moonlight into the stream\n", "")
 	h.wantADB(append(h.connectCalls(), h.shell("pm path com.limelight"), h.shell("am force-stop com.limelight"),
 		h.shell("am start -n com.limelight/.ShortcutTrampoline --es UUID 0123456789abcdef --es AppId 5 --es AppName Desktop"))...)
 	h.wantLaunches()
@@ -530,7 +530,7 @@ func TestPlaying_Moonlight(t *testing.T) {
 func TestPlaying_MoonlightNotInstalled(t *testing.T) {
 	h := newTV(t)
 	h.withADB(nil)
-	h.Beam("tv", "moonlight").Want(1, "", errf("Moonlight isn't installed on the TV; install it from Google Play "+
+	h.Rimokon("tv", "moonlight").Want(1, "", errf("Moonlight isn't installed on the TV; install it from Google Play "+
 		"(Moonlight Game Streaming)"))
 }
 
@@ -538,15 +538,15 @@ func TestPlaying_MoonlightRefused(t *testing.T) {
 	h := newTV(t)
 	refused := "Error: Activity class {com.limelight/com.limelight.ShortcutTrampoline} does not exist."
 	h.withADB(map[string]string{"installed": "1", "am_start_err": refused + "\n"})
-	h.Beam("tv", "moonlight", "0123456789abcdef", "5").Want(1, "", errf("Moonlight didn't open: %s", refused))
+	h.Rimokon("tv", "moonlight", "0123456789abcdef", "5").Want(1, "", errf("Moonlight didn't open: %s", refused))
 }
 
 func TestPlaying_MoonlightWithoutADB(t *testing.T) {
 	// Through the remote: only to Moonlight's own screen
 	h := newTV(t)
-	h.Beam("tv", "moonlight", "0123456789abcdef", "5").Want(0, "opened Moonlight; on the TV, pick this computer, then "+
+	h.Rimokon("tv", "moonlight", "0123456789abcdef", "5").Want(0, "opened Moonlight; on the TV, pick this computer, then "+
 		"Desktop\n", "")
-	h.Beam("tv", "moonlight").Want(0, "opened Moonlight\n", "")
+	h.Rimokon("tv", "moonlight").Want(0, "opened Moonlight\n", "")
 	h.wantLaunches(market+"com.limelight", market+"com.limelight")
-	h.Beam("tv", "moonlight", "one").Want(2, "", errf("usage: rimokon tv moonlight [<host-uuid> <app-id>]"))
+	h.Rimokon("tv", "moonlight", "one").Want(2, "", errf("usage: rimokon tv moonlight [<host-uuid> <app-id>]"))
 }

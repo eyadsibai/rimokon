@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
 // Package e2e runs the terminal's end-to-end simulator journeys against the
-// actual staged or built beam executable, with a new scratch home for each.
+// actual staged or built rimokon executable, with a new scratch home for each.
 package e2e
 
 import (
@@ -23,7 +23,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
@@ -54,9 +54,8 @@ type journey struct {
 	den, kitchen *sonos.Sim
 }
 
-// requireNetwork is also checked before adding external media programs to PATH
-// or starting the wildcard WOL listener. The native simulator E2E runner, like
-// its old runner, needs a verified private Linux network.
+// requireNetwork checks for a private Linux network before adding media tools
+// to PATH or starting the wildcard listener.
 func requireNetwork(t *testing.T) {
 	t.Helper()
 	if os.Getenv("RIMOKON_E2E_SIM") != "1" {
@@ -77,15 +76,15 @@ func newJourney(t *testing.T, wol bool) *journey {
 	h := &journey{Home: contract.New(t), t: t}
 	h.tv = startTV(t, wol, true)
 	h.Home = h.With(
-		"DLNA_PORT="+strconv.Itoa(contract.FreePort(t)), "XDG_PICTURES_DIR="+h.Path("Pictures"),
-		"LGTV_DEVMODE_URL=http://"+net.JoinHostPort(h.tv.Host(), strconv.Itoa(h.tv.ControlPort())),
+		"RIMOKON_DLNA_PORT="+strconv.Itoa(contract.FreePort(t)), "XDG_PICTURES_DIR="+h.Path("Pictures"),
+		"RIMOKON_LG_DEVMODE_URL=http://"+net.JoinHostPort(h.tv.Host(), strconv.Itoa(h.tv.ControlPort())),
 	)
 	must(t, os.Mkdir(h.Path("Pictures"), 0o700))
 	h.Stub("avahi-resolve", "exit 1")
 	h.writeConfig("")
 	h.ok("tv", "pair")
 	must(t, h.tv.Set(map[string]any{"clear": true}))
-	t.Cleanup(func() { h.Beam("tv", "off", "--cancel") })
+	t.Cleanup(func() { h.Rimokon("tv", "off", "--cancel") })
 	return h
 }
 
@@ -160,9 +159,9 @@ func (h *journey) writeConfig(link string, extra ...string) {
 
 func (h *journey) ok(args ...string) *contract.Result {
 	h.t.Helper()
-	r := h.Beam(args...)
+	r := h.Rimokon(args...)
 	if r.Code != 0 {
-		h.t.Fatalf("beam %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
+		h.t.Fatalf("rimokon %s: exit %d, stdout %q, stderr %q", strings.Join(args, " "), r.Code, r.Out, r.Err)
 	}
 	return r
 }
@@ -263,9 +262,8 @@ func (h *journey) mediaTool(name string) {
 	path, err = filepath.Abs(path)
 	must(h.t, err)
 	if name == "yt-dlp" {
-		// The explicitly installed optional media tool may need an env
-		// Python shebang. Only its resolved interpreter is available in
-		// this verified fixture, rather than ambient Python in every home.
+		// If the selected media tool uses an env shebang, expose only the
+		// interpreter it needs in this fixture.
 		interpreter, err := acceptance.YTDLPInterpreter(path, os.Getenv("PATH"))
 		if errors.Is(err, acceptance.ErrYTDLPInterpreterUnavailable) {
 			contract.Need(h.t, false, err.Error())
@@ -274,16 +272,15 @@ func (h *journey) mediaTool(name string) {
 		if interpreter != "" {
 			h.Stub("python3", acceptance.PythonInterpreterCommand(interpreter))
 		}
-		h.Stub(name, pythonBackedToolCommand(path))
+		h.Stub(name, withoutBytecode(path))
 		return
 	}
-	h.Stub(name, "exec "+py.ShellQuote(path)+` "$@"`)
+	h.Stub(name, "exec "+textfmt.ShellQuote(path)+` "$@"`)
 }
 
-// Only the explicitly selected Python-backed external test tools inherit
-// this setting. They must not write bytecode beside host-owned packages.
-func pythonBackedToolCommand(path string) string {
-	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + py.ShellQuote(path) + ` "$@"`
+// Keep external tools from writing bytecode beside installed packages.
+func withoutBytecode(path string) string {
+	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + textfmt.ShellQuote(path) + ` "$@"`
 }
 
 var direct = &http.Client{

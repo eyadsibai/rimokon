@@ -299,8 +299,7 @@ func TestLaunchReturnsWhatPassed(t *testing.T) {
 	wg.Wait()
 }
 
-// An app that says it has no session changes nothing, as in pychromecast: the session
-// before it stays.
+// An app that says it has no session changes nothing: the session before it stays.
 func TestEmptyMediaStatus(t *testing.T) {
 	c, _ := piped(t)
 	say := func(payload string) {
@@ -317,8 +316,8 @@ func TestEmptyMediaStatus(t *testing.T) {
 	}
 }
 
-// Each field of a media status as pychromecast keeps it: what an update leaves out stays, a
-// null clears it, and a number keeps whether it was written whole.
+// Each field of a media status as it's kept: what an update leaves out stays, a null clears it,
+// and a number keeps whether it was written whole.
 func TestMediaStatusFields(t *testing.T) {
 	c, _ := piped(t)
 	say := func(status string) MediaStatus {

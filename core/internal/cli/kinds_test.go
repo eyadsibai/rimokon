@@ -33,7 +33,7 @@ import (
 // Kinds with the same answer share a line. "unknown" is a kind that nobody registered. The
 // registered but invented one has a file of its own: what a new driver gets for free.
 
-var recordedKinds = []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "unknown"}
+var recordedKinds = []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "unknown"}
 
 // invented is a TV of a kind that only this test knows, which doesn't answer.
 type invented struct{ device.Config }
@@ -130,7 +130,7 @@ func askKind(t *testing.T, kind, named string, answer func(what, said string)) {
 	fakeUFW(t)
 	appsCache{name: "box", kind: named, host: "127.0.0.9"}.write([]apps.Listed{{ID: "org.example.netflix", Name: "Netflix"}})
 	run := func(words ...string) string {
-		code, out, errs, _ := runBeam(t, words...)
+		code, out, errs, _ := runRimokon(t, words...)
 		return strings.ReplaceAll(fmt.Sprintf("exit %d\n%s%s", code, out, errs), os.Getenv("HOME"), "<home>")
 	}
 	for _, words := range explained {
@@ -156,11 +156,11 @@ func askKind(t *testing.T, kind, named string, answer func(what, said string)) {
 	tv := parseTVConfig(t)
 	answer("another firewall than ufw, what it has to let in", letIn(tv))
 
-	answer("screen pair, whether it can", (&beam{}).cantPair(tv))
+	answer("screen pair, whether it can", (&rimokon{}).cantPair(tv))
 
 	// setup, as it lists a TV that the search found
 	var out strings.Builder
-	b := &beam{stdout: &out, stderr: &out}
+	b := &rimokon{stdout: &out, stderr: &out}
 	b.showTVs([]discover.Device{{IP: "127.0.0.9", Kind: named, Name: "Den"}, {IP: "127.0.0.9", Kind: named, Name: "Den", Cast: "id"}}, []string{"", "box"})
 	answer("setup's list", out.String())
 	out.Reset()
@@ -174,7 +174,7 @@ func askKind(t *testing.T, kind, named string, answer func(what, said string)) {
 	cancel()
 	for _, key := range []string{"none", "saved"} {
 		if key == "saved" {
-			for _, path := range []string{pair.Path("lg", "box", "client-key"), pair.Path("samsung", "box", "token")} {
+			for _, path := range []string{pair.Path("lg", "box", "client-key"), pair.Path("samsung", "box", "token"), pair.Path("firetv", "box", "adb-key")} {
 				if err := pair.Save(path, "key"); err != nil {
 					t.Fatal(err)
 				}
@@ -229,7 +229,7 @@ func fakeUFW(t *testing.T) {
 // planned is what explain or cast --plan says, one thing a line.
 func planned(t *testing.T, words ...string) string {
 	t.Helper()
-	code, out, errs, _ := runBeam(t, words...)
+	code, out, errs, _ := runRimokon(t, words...)
 	var p planning.Plan
 	if err := json.Unmarshal([]byte(out), &p); err != nil {
 		t.Fatalf("%q: exit %d, %q %q", words, code, out, errs)
@@ -261,7 +261,7 @@ func parseTVConfig(t *testing.T) *config.Dict {
 func TestTVStatusOfEachKindThatDoesntAnswer(t *testing.T) {
 	for _, kind := range recordedKinds {
 		var errs strings.Builder
-		c := &command{beam: &beam{stdout: io.Discard, stderr: &errs}, drv: invented{device.Config{Kind: kind}}, tv: "box", kind: kind}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errs}, drv: invented{device.Config{Kind: kind}}, tv: "box", kind: kind}
 		if code := c.tvStatusOnly(t.Context()); code != 1 {
 			t.Errorf("%s: exit %d", kind, code)
 		}
@@ -303,19 +303,19 @@ func TestScreenCheckOfEachKind(t *testing.T) {
 	} {
 		for field, want := range map[string]string{"no": c.plain, "yes": c.field} {
 			setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+c.kind+"'\nhost = '127.0.0.9'\ncast = '"+field+"'\n")
-			t.Setenv("CAST_HOST", "127.0.0.8") // so no TV is looked for
+			t.Setenv("RIMOKON_CAST_HOST", "127.0.0.8") // so no TV is looked for
 			got := ""
-			screenCheck = func(_ context.Context, _ string, useCast, lg bool, _ io.Reader, _ io.Writer, _ func(context.Context) caster.ScreenForeground) error {
+			screenCheck = func(_ context.Context, to caster.MessageTarget, _ io.Reader, _ io.Writer) error {
 				got = "dlna"
-				if useCast {
+				if to.Cast {
 					got = "cast"
 				}
-				if lg {
+				if to.LG {
 					got += ", an LG"
 				}
 				return nil
 			}
-			if runBeam(t, "test-screen"); got != want {
+			if runRimokon(t, "test-screen"); got != want {
 				t.Errorf("%s, cast = %s: %q, want %q", c.kind, field, got, want)
 			}
 		}
@@ -345,7 +345,7 @@ func TestScheduledAppOfEachKind(t *testing.T) {
 	}
 }
 
-// What the media player and beam web's page are told of each kind: the player shows what a TV with a
+// What the media player and rimokon web's page are told of each kind: the player shows what a TV with a
 // remote plays itself, and asks it, but not over HDMI-CEC, whose adapter that would keep busy.
 func TestWhatThePlayerAndThePageHearOfEachKind(t *testing.T) {
 	previous := runMpris
@@ -360,6 +360,7 @@ func TestWhatThePlayerAndThePageHearOfEachKind(t *testing.T) {
 		{"lg", true, true, web.Kind{Pipe: true, PipePlays: true, Apps: true, YouTube: true, Cast: true}},
 		{"samsung", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
 		{"androidtv", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
+		{"firetv", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true}},
 		{"chromecast", false, false, web.Kind{YouTube: true, Cast: true}},
 		{"dlna", false, false, web.Kind{Cast: true}},
 		{"cec", true, false, web.Kind{Pipe: true}},
@@ -372,7 +373,7 @@ func TestWhatThePlayerAndThePageHearOfEachKind(t *testing.T) {
 		}
 		setupBox(t, config)
 		if runtime.GOOS == "linux" {
-			b := &beam{stdout: io.Discard, stderr: io.Discard}
+			b := &rimokon{stdout: io.Discard, stderr: io.Discard}
 			if code := b.mpris(nil); code != 0 || player.Remote != c.remote || player.Asked != c.asked {
 				t.Errorf("%q: the player is told %+v (exit %d), want a remote %t, asked %t", c.kind, player, code, c.remote, c.asked)
 			}

@@ -52,8 +52,10 @@ func TestHistory(t *testing.T) {
 	put("library:films:12", places.Place{Pos: 300, Length: 600, Title: "Arrival (2016)", Media: places.Media{Server: "id1"}})
 	put("library:films:13", places.Place{Pos: 300, Length: 600})
 	put(film("song.flac"), places.Place{Length: 200, Watched: true})
+	put(film("song #2.mp3"), places.Place{Length: 200, Watched: true}) // a downloaded file's name may have its link's key after such a sign
 	got := say()
 	want := []string{
+		"2026-12-25 03:09  played  Local file",
 		"2026-12-25 03:08  played  song.flac",
 		"2026-12-25 03:07  5:00 of 10:00  Library video",
 		"2026-12-25 03:06  5:00 of 10:00  Arrival (2016)",
@@ -63,8 +65,8 @@ func TestHistory(t *testing.T) {
 		"2026-12-25 03:02  1:40 of 10:00 (another file is there now)  replaced.mkv",
 	}
 	lines := strings.Split(strings.TrimSuffix(got, "\n"), "\n")
-	if len(lines) != 8 || strings.Join(lines[:7], "\n") != strings.Join(want, "\n") ||
-		!strings.HasPrefix(lines[7], "2026-12-25 03:01  41:10 of 1:32:05  a ") || !strings.HasSuffix(lines[7], "film.mkv") {
+	if len(lines) != 9 || strings.Join(lines[:8], "\n") != strings.Join(want, "\n") ||
+		!strings.HasPrefix(lines[8], "2026-12-25 03:01  41:10 of 1:32:05  a ") || !strings.HasSuffix(lines[8], "film.mkv") {
 		t.Errorf("it says\n%s", got)
 	}
 	for _, private := range []string{dir, "s3cret", "hunter2", "example.com", "library:", "\x1b"} {

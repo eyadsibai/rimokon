@@ -16,7 +16,7 @@ func TestInventorySanitizesDeviceFields(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	row := inventoryRow{}
 	row.observe(device.Inventory{
 		Reachable: true,
@@ -42,13 +42,13 @@ func TestInventoryPreservesProcessSelection(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	environment := config.NewDict()
-	for _, key := range append([]string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_TV_KIND", "BEAM_TV_HOST"}, config.AddressVariables()...) {
+	for _, key := range append([]string{"RIMOKON_TV", "RIMOKON_SPEAKER", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST"}, config.AddressVariables()...) {
 		t.Setenv(key, "original")
 		environment.Set(key, "settings")
 	}
-	b := beam{settings: config.NewDict(), stdout: io.Discard, stderr: io.Discard}
+	b := rimokon{settings: config.NewDict(), stdout: io.Discard, stderr: io.Discard}
 	if code := b.inventory(context.Background(), []string{"status", "--all", "--json"}, environment); code != 0 {
 		t.Fatalf("inventory exited %d", code)
 	}

@@ -13,7 +13,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestMessageSaveIsLocalAndKeepsTextOutOfFFmpegArguments(t *testing.T) {
@@ -25,7 +25,7 @@ cat message.ass > "$HOME/subtitle"
 printf '%s' "$FFREPORT" > "$HOME/report-setting"
 exit 99`)
 	secret := `Private message {\an8} "50%" \N`
-	r := h.With("FFREPORT=file=private-message-report.log", "BEAM_DEBUG=1").Input(secret).Beam("message", "--save", h.Path("preview.png"), "--stdin")
+	r := h.With("FFREPORT=file=private-message-report.log", "RIMOKON_DEBUG=1").Input(secret).Rimokon("message", "--save", h.Path("preview.png"), "--stdin")
 	if r.Code != 1 || !strings.Contains(r.Err, "FFmpeg") || strings.Contains(r.Err, secret) {
 		t.Fatalf("message preview should reach only FFmpeg, got exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -34,7 +34,7 @@ exit 99`)
 	if len(report) != 0 {
 		t.Fatal("inherited FFREPORT could create a private-message log")
 	}
-	if log, err := os.ReadFile(h.Path("state/beam/beam.log")); err == nil && strings.Contains(string(log), "Private message") {
+	if log, err := os.ReadFile(h.Path("state/rimokon/rimokon.log")); err == nil && strings.Contains(string(log), "Private message") {
 		t.Fatal("message text reached the Rimokon log")
 	}
 	args, err := os.ReadFile(h.Path("ffmpeg-args"))
@@ -63,7 +63,7 @@ func TestMessageSaveRefusesTVOptionsBeforeReadingSettings(t *testing.T) {
 		{"message", "--save", h.Path("preview.png"), "--over", "hello"},
 		{"message", "--save", h.Path("preview.png"), "--stdin", "hello"},
 	} {
-		r := h.Beam(args...)
+		r := h.Rimokon(args...)
 		if r.Code != 2 || r.Out != "" || strings.Contains(r.Err, "TOML") {
 			t.Fatalf("preview arguments: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
@@ -78,9 +78,9 @@ func TestMessageSavesActualPictureWithoutSettings(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[broken\n")
 	h.ForbidTools("cast", "ffprobe", "adb", "cec-client", "curl", "wget")
-	h.Stub("ffmpeg", "exec "+py.ShellQuote(ffmpeg)+` "$@"`)
+	h.Stub("ffmpeg", "exec "+textfmt.ShellQuote(ffmpeg)+` "$@"`)
 	name := h.Path("picture.png")
-	h.Input("العشاء جاهز — Dinner is ready").Beam("message", "--save", name, "--stdin").Want(0, "Picture saved.\n", "")
+	h.Input("العشاء جاهز — Dinner is ready").Rimokon("message", "--save", name, "--stdin").Want(0, "Picture saved.\n", "")
 	f, err := os.Open(name)
 	must(t, err)
 	defer f.Close()
@@ -106,11 +106,11 @@ func TestMessageFindsHomebrewsFullFFmpeg(t *testing.T) {
 	}
 	program("bin/brew", "exit 9")
 	must(t, os.Symlink(program("Cellar/ffmpeg/9.1/bin/ffmpeg", "exit 8"), h.Path("bin/ffmpeg")))
-	r := h.Beam("message", "--save", h.Path("picture.png"), "Dinner is ready")
+	r := h.Rimokon("message", "--save", h.Path("picture.png"), "Dinner is ready")
 	if r.Code != 1 || !strings.Contains(r.Err, "brew install ffmpeg-full") {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 
-	program("opt/ffmpeg-full/bin/ffmpeg", "exec "+py.ShellQuote(ffmpeg)+` "$@"`)
-	h.Beam("message", "--save", h.Path("picture.png"), "Dinner is ready").Want(0, "Picture saved.\n", "")
+	program("opt/ffmpeg-full/bin/ffmpeg", "exec "+textfmt.ShellQuote(ffmpeg)+` "$@"`)
+	h.Rimokon("message", "--save", h.Path("picture.png"), "Dinner is ready").Want(0, "Picture saved.\n", "")
 }

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -17,11 +16,11 @@ import (
 
 var runMpris = mpris.Run
 
-// beam mpris: the media keys (internal/mpris), for the TV beam means (-t, BEAM_TV) and the
+// rimokon mpris: the media keys (internal/mpris), for the TV rimokon means (-t, RIMOKON_TV) and the
 // speaker linked to it. It runs this program for both, and for what's cast.
-func (b *beam) mpris(args []string) int {
+func (b *rimokon) mpris(args []string) int {
 	if goruntime.GOOS != "linux" {
-		fmt.Fprintln(b.stderr, naming.Command()+": rimokon mpris needs Linux (MPRIS is a D-Bus interface)")
+		say(b.stderr, "rimokon mpris needs Linux (MPRIS is a D-Bus interface)")
 		b.logErr = "rimokon mpris needs Linux (MPRIS is a D-Bus interface)"
 		return 1
 	}
@@ -29,25 +28,18 @@ func (b *beam) mpris(args []string) int {
 		fmt.Fprint(b.stdout, mpris.Help)
 		return 0
 	}
-	// Settings that aren't plain values: said, as by every command (never run as shell)
-	var notPlain config.NotPlain
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {
-		if errors.As(err, &notPlain) {
-			fmt.Fprintln(b.stderr, naming.Command()+" mpris: "+err.Error())
-			b.logErr = notPlain.ForLog()
-			return 2
-		}
 		return b.failed(err)
 	}
-	// What beam runs for the TV is told which: a -t given to beam goes on to it
+	// What rimokon runs for the TV is told which: a -t given to rimokon goes on to it
 	if b.wantTV != "" {
-		os.Setenv("BEAM_TV", b.wantTV)
+		os.Setenv("RIMOKON_TV", b.wantTV)
 	}
 	if b.wantSp != "" {
-		os.Setenv("BEAM_SPEAKER", b.wantSp)
+		os.Setenv("RIMOKON_SPEAKER", b.wantSp)
 	}
-	kind, speaker := config.DefaultKind, false // lg with no TV set up, as tvcommon.tv_brand
+	kind, speaker := config.DefaultKind, false // lg with no TV set up
 	s := snapshot.Values
 	tv, err := config.ResolveTV(b.wantTV, s)
 	if err == nil && tv != nil && tv.Value("kind") != "" {
@@ -56,14 +48,14 @@ func (b *beam) mpris(args []string) int {
 	if err == nil {
 		wantSp := b.wantSp
 		if wantSp == "" {
-			wantSp = s.Value("BEAM_SPEAKER")
+			wantSp = s.Value("RIMOKON_SPEAKER")
 		}
 		spk, err := config.ResolveSpeaker(wantSp, tv, s, false)
 		speaker = err == nil && spk != nil && spk.Value("host") != ""
 	}
-	beam := b.beamNow()
-	if st, err := os.Stat(beam); beam == "" || err != nil || st.IsDir() {
-		beam = lookPath(naming.New)
+	rimokon := b.rimokonNow()
+	if st, err := os.Stat(rimokon); rimokon == "" || err != nil || st.IsDir() {
+		rimokon = lookPath(naming.New)
 	}
 	about := device.About(kind)
 	// What other remotes do to this TV is listened to, unless it's at an address that they don't have
@@ -81,7 +73,7 @@ func (b *beam) mpris(args []string) int {
 			os.Setenv(key, snapshot.Environment.Value(key))
 		}
 	}
-	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Config: settings, TV: own, Speaker: speaker,
+	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Rimokon: rimokon, Cast: "cast", Config: settings, TV: own, Speaker: speaker,
 		Remote: about.Remote, Asked: about.Remote && !about.NoNetwork,
 		Casting: func() device.AppLink { return &caster.Casting{} }, Follow: b.followApp})
 }

@@ -13,8 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
-// The former tvcommon slug command was an internal entry point. Keep its test
-// vectors against the implementation now used by beam setup.
+// slug uses the same fallback as setup unless the caller supplies a name.
 func slug(args ...string) string {
 	fallback := "tv"
 	if len(args) > 1 {
@@ -67,43 +66,43 @@ func TestLookup_OldUnfoldedAndFoldedNames(t *testing.T) {
 	t.Parallel()
 
 	// TVs and speakers saved before accent folding (k_che for Küche, salon_d_t for Salon d'été,
-	// caf for Café) still resolve by their original accented names, both in Go and in Python.
+	// caf for Café) still resolve by their original accented names.
 	t.Run("OldUnfoldedSlugs", func(t *testing.T) {
 		t.Parallel()
 		h := contract.New(t)
 		h.ConfigTOML("default = 'salon_d_t'\n[tv.k_che]\nkind = 'dlna'\nhost = '127.0.0.9'\n[tv.salon_d_t]\nkind = 'dlna'\nhost = '127.0.0.10'\n[speaker.caf]\nkind = 'sonos'\nhost = '127.0.0.11'\n")
-		h.Beam("use", "Küche").Want(0, "commands now go to k_che\n", "")
-		h.Beam("-t", "Küche", "link", "Café").Want(0, "", "")
-		conf, err := os.ReadFile(h.Path("config/beam/config.toml"))
+		h.Rimokon("use", "Küche").Want(0, "commands now go to k_che\n", "")
+		h.Rimokon("-t", "Küche", "link", "Café").Want(0, "", "")
+		conf, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 		must(t, err)
 		if !strings.Contains(string(conf), "[tv.k_che]\nkind = 'dlna'\nhost = '127.0.0.9'\nspeaker = 'caf'\n") {
 			t.Errorf("config after link Café:\n%s", conf)
 		}
-		h.Beam("-t", "Küche", "link", "none").Want(0, "", "")
-		h.Beam("use", "Salon d'été").Want(0, "commands now go to salon_d_t\n", "")
-		h.Beam("use", "Küc").Want(0, "commands now go to k_che\n", "")
+		h.Rimokon("-t", "Küche", "link", "none").Want(0, "", "")
+		h.Rimokon("use", "Salon d'été").Want(0, "commands now go to salon_d_t\n", "")
+		h.Rimokon("use", "Küc").Want(0, "commands now go to k_che\n", "")
 	})
 
 	t.Run("FoldedSlugsAndPrecedence", func(t *testing.T) {
 		t.Parallel()
 		h := contract.New(t)
 		h.ConfigTOML("default = 'salon_d_ete'\n[tv.kuche]\nkind = 'dlna'\nhost = '127.0.0.9'\n[tv.salon_d_ete]\nkind = 'dlna'\nhost = '127.0.0.10'\n[speaker.cafe]\nkind = 'sonos'\nhost = '127.0.0.11'\n")
-		h.Beam("use", "Küche").Want(0, "commands now go to kuche\n", "")
-		h.Beam("-t", "Küche", "link", "Café").Want(0, "", "")
-		conf, err := os.ReadFile(h.Path("config/beam/config.toml"))
+		h.Rimokon("use", "Küche").Want(0, "commands now go to kuche\n", "")
+		h.Rimokon("-t", "Küche", "link", "Café").Want(0, "", "")
+		conf, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 		must(t, err)
 		if !strings.Contains(string(conf), "[tv.kuche]\nkind = 'dlna'\nhost = '127.0.0.9'\nspeaker = 'cafe'\n") {
 			t.Errorf("config after link Café:\n%s", conf)
 		}
-		h.Beam("-t", "Küche", "link", "none").Want(0, "", "")
-		h.Beam("use", "Salon d'été").Want(0, "commands now go to salon_d_ete\n", "")
-		h.Beam("use", "Küc").Want(0, "commands now go to kuche\n", "")
+		h.Rimokon("-t", "Küche", "link", "none").Want(0, "", "")
+		h.Rimokon("use", "Salon d'été").Want(0, "commands now go to salon_d_ete\n", "")
+		h.Rimokon("use", "Küc").Want(0, "commands now go to kuche\n", "")
 
 		// When both old and folded names exist, the folded name wins for "Küche",
 		// while exact "k_che" still picks the old entry.
 		h.ConfigTOML("default = 'k_che'\n[tv.k_che]\nkind = 'dlna'\nhost = '127.0.0.9'\n[tv.kuche]\nkind = 'dlna'\nhost = '127.0.0.10'\n")
-		h.Beam("use", "Küche").Want(0, "commands now go to kuche\n", "")
-		h.Beam("use", "k_che").Want(0, "commands now go to k_che\n", "")
+		h.Rimokon("use", "Küche").Want(0, "commands now go to kuche\n", "")
+		h.Rimokon("use", "k_che").Want(0, "commands now go to k_che\n", "")
 	})
 }
 
@@ -118,8 +117,8 @@ func TestSetup_NonASCIIOnATerminal(t *testing.T) {
 
 	runSetup := func(t *testing.T, steps [][2]string) (string, string) {
 		t.Helper()
-		_ = os.Remove(h.Path("config/beam/config.toml"))
-		_ = os.RemoveAll(h.Path("config/beam/keys"))
+		_ = os.Remove(h.Path("config/rimokon/config.toml"))
+		_ = os.RemoveAll(h.Path("config/rimokon/keys"))
 		tm := h.Terminal("setup", host)
 		seen := map[string]int{}
 		for _, step := range steps {
@@ -137,15 +136,15 @@ func TestSetup_NonASCIIOnATerminal(t *testing.T) {
 		}
 		r := tm.End()
 		if r.Code != 0 {
-			t.Fatalf("beam setup %s exited %d:\n%s", host, r.Code, tm.Screen())
+			t.Fatalf("rimokon setup %s exited %d:\n%s", host, r.Code, tm.Screen())
 		}
-		conf, err := os.ReadFile(h.Path("config/beam/config.toml"))
+		conf, err := os.ReadFile(h.Path("config/rimokon/config.toml"))
 		must(t, err)
 		return tm.Screen(), string(conf)
 	}
 
 	// Accented letters fold to plain a-z, the resulting name is shown before saving,
-	// and typing the accented name afterwards still finds the TV (beam use / -t).
+	// and typing the accented name afterwards still finds the TV (rimokon use / -t).
 	out, conf := runSetup(t, [][2]string{{prompt, "Küche"}})
 	if !strings.Contains(out, "using kuche (names are a-z, 0-9 and _)") {
 		t.Errorf("expected folded notice for Küche, got:\n%s", out)
@@ -153,8 +152,8 @@ func TestSetup_NonASCIIOnATerminal(t *testing.T) {
 	if !strings.Contains(conf, "[tv.kuche]\nkind = 'lg'\nhost = '"+host+"'\n") || !strings.Contains(conf, "default = 'kuche'\n") {
 		t.Errorf("unexpected config for Küche:\n%s", conf)
 	}
-	h.Beam("use", "Küche").Want(0, "commands now go to kuche\n", "")
-	h.Beam("-t", "Küche", "link", "none").Want(0, "", "")
+	h.Rimokon("use", "Küche").Want(0, "commands now go to kuche\n", "")
+	h.Rimokon("-t", "Küche", "link", "none").Want(0, "", "")
 
 	out, conf = runSetup(t, [][2]string{{prompt, "Salon d'été"}})
 	if !strings.Contains(out, "using salon_d_ete (names are a-z, 0-9 and _)") {

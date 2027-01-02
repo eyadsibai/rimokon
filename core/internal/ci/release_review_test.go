@@ -276,10 +276,11 @@ func linuxTagJobs(t *testing.T) []string {
 		if !strings.HasPrefix(run[1], "ubuntu-") {
 			t.Fatalf("CI job %s uses an unrecognized runner %s", name, run[1])
 		}
-		if name == "test" && !strings.Contains(body, "|| 'test' }}") {
-			t.Fatal("CI test gate does not use the expected name on a tag")
+		gate := name == "test" || name == "nix"
+		if gate && !strings.Contains(body, "|| '"+name+"' }}") {
+			t.Fatalf("CI's gate %s does not use the expected name on a tag", name)
 		}
-		if name != "test" && strings.Contains(body, "\n    name:") {
+		if !gate && strings.Contains(body, "\n    name:") {
 			t.Fatalf("CI job %s has a custom check name; update Linux tag gate derivation", name)
 		}
 		if strings.Contains(body, "\n      matrix:") {
@@ -288,7 +289,7 @@ func linuxTagJobs(t *testing.T) []string {
 			switch name {
 			case "distros":
 				matches = matrixImages.FindStringSubmatch(body)
-			case "go", "contract-go", "contract-one-loopback":
+			case "go", "contract-go", "contract-one-loopback", "nix-checks":
 				matches = matrixShards.FindStringSubmatch(body)
 			}
 			if len(matches) != 2 {
@@ -387,6 +388,7 @@ func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 		{"failed e2e", tag, sha, "e2e", "failure", false},
 		{"skipped distro", tag, sha, "distros (fedora:latest)", "skipped", false},
 		{"missing Nix", tag, sha, "nix", "missing", false},
+		{"half of Nix", tag, sha, "nix-checks (rimokon)", "failure", false},
 		{"wrong job head", tag, sha, "go (rest)", "wrong-head", false},
 	}
 	for _, job := range jobs {
@@ -417,7 +419,7 @@ func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 			}
 			fixtureRows(t, filepath.Join(dir, "jobs-12"), results)
 			cmd := exec.Command("bash", filepath.Join(packagingRoot(t), ".github/linux-check.sh"), sha, tag)
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/beam", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=1")
+			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/rimokon", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=1")
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != tc.pass {
 				t.Errorf("gate: %v, want success %v: %s", err, tc.pass, out)
@@ -460,7 +462,7 @@ func TestLinuxReleaseGateWaitsForARerunThatStartsDuringTheCheck(t *testing.T) {
 			// A wait is the time the rerun takes: after it, its jobs have passed.
 			testFile(t, filepath.Join(dir, "sleep"), "#!/bin/sh\necho \"$*\" >>\"$FIXTURE/slept\"\ncp \"$FIXTURE/jobs-after-wait\" \"$FIXTURE/jobs-12\"\n", 0o755)
 			cmd := exec.Command("bash", filepath.Join(packagingRoot(t), ".github/linux-check.sh"), sha, tag)
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/beam", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=2")
+			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/rimokon", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=2")
 			out, err := cmd.CombinedOutput()
 			if (err == nil) != tc.pass {
 				t.Errorf("gate: %v, want success %v: %s", err, tc.pass, out)

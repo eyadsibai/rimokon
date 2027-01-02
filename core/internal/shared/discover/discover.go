@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // output runs a command for its output, as subprocess.run(capture_output=True, timeout):
@@ -45,16 +45,16 @@ func output(ctx context.Context, timeout time.Duration, name string, args ...str
 	return string(out), true
 }
 
-// Disabled is the person's own choice, [discovery] disabled or BEAM_NO_DISCOVERY: Rimokon looks
+// Disabled is the person's own choice, [discovery] disabled or RIMOKON_NO_DISCOVERY: Rimokon looks
 // for no device it wasn't given the address of, and broadcasts nothing past loopback (no mDNS,
 // and Wake-on-LAN only to loopback). Any value but empty or "0" turns it on. Every test run
-// sets it; in a Go test binary it's on unless a test sets BEAM_NO_DISCOVERY=0 itself (unset or
+// sets it; in a Go test binary it's on unless a test sets RIMOKON_NO_DISCOVERY=0 itself (unset or
 // empty keep it on), so no go test can reach the network by mistake.
 func Disabled() bool {
 	if demomode.Active() != nil {
 		return true
 	}
-	v := os.Getenv("BEAM_NO_DISCOVERY")
+	v := os.Getenv("RIMOKON_NO_DISCOVERY")
 	if testing.Testing() {
 		return v != "0"
 	}
@@ -108,7 +108,7 @@ func MDNS(ctx context.Context, name string) string {
 		if !ok {
 			return ""
 		}
-		if f := py.Fields(out); len(f) > 1 {
+		if f := textfmt.Fields(out); len(f) > 1 {
 			return f[1]
 		}
 		return ""
@@ -190,7 +190,7 @@ func neighbour(host string, deadline time.Time) string {
 			continue
 		}
 		var entries []neighbourEntry
-		for line := range strings.Lines(py.Lower(out)) {
+		for line := range strings.Lines(textfmt.Lower(out)) {
 			fields := strings.Fields(line)
 			if c.cmd[0] == "ip" && len(fields) > 0 {
 				switch fields[len(fields)-1] {
@@ -247,6 +247,6 @@ func macInUse(addr netip.Addr, entries []neighbourEntry) string {
 // SameMAC says whether two MAC addresses are the same, however each is written; never
 // for an unknown ("") one.
 func SameMAC(a, b string) bool {
-	a, b = notDigit.ReplaceAllString(py.Lower(a), ""), notDigit.ReplaceAllString(py.Lower(b), "")
+	a, b = notDigit.ReplaceAllString(textfmt.Lower(a), ""), notDigit.ReplaceAllString(textfmt.Lower(b), "")
 	return a != "" && a == b
 }

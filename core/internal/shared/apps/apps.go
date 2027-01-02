@@ -1,7 +1,7 @@
-// Package apps is the apps Beam knows by name, and their IDs on each kind of TV; your
-// favourites among them (BEAM_APPS) and which of them a TV can open; and what to call the app
-// on a TV's screen (favourites.go). A driver resolves an app the user names with Find and the
-// IDs its kind has (Samsung's known-ID fallback, say). It was tvapps.py's, in Python, first.
+// Package apps is the apps Rimokon knows by name, and their IDs on each kind of TV; your
+// favourites among them (RIMOKON_APPS) and which of them a TV can open; and what to call the app
+// on a TV's screen (favourites.go). A driver resolves an app the user names with Find and the IDs
+// its kind has (Samsung's known-ID fallback, say).
 package apps
 
 import (
@@ -21,6 +21,9 @@ type App struct {
 	Samsung []string
 	// AndroidTV is the Android package.
 	AndroidTV string
+	// FireTV are its packages on a Fire TV, the one to try first first: Amazon's store has some apps under another
+	// name than Google's.
+	FireTV []string
 	// Roku is its ECP channel ID.
 	Roku string
 	// Icon is a Nerd Font glyph for the Omarchy remote's button ("" for none).
@@ -34,6 +37,7 @@ func (a *App) Names() []string { return append([]string{a.Label}, a.Aliases...) 
 var catalogIDs = map[string]func(*App) []string{
 	"samsung":   func(a *App) []string { return a.Samsung },
 	"androidtv": func(a *App) []string { return oneID(a.AndroidTV) },
+	"firetv":    func(a *App) []string { return a.FireTV },
 	"roku":      func(a *App) []string { return oneID(a.Roku) },
 }
 
@@ -53,43 +57,43 @@ func (a *App) IDs(kind string) []string {
 	return a.LG
 }
 
-// Catalog is every app Beam knows. Samsung IDs: the community list
+// Catalog is every app Rimokon knows. Samsung IDs: the community list
 // samsungtvws publishes (github.com/xchwarze/samsung-tv-ws-api, APPLICATIONS.md); Android
-// packages: each one's Google Play page.
+// packages: each one's Google Play page; Fire TV packages: those that python-androidtv knows
+// (github.com/JeffLIrion/python-androidtv, constants.py).
 var Catalog = []App{
-	{Label: "Netflix", Roku: "12", LG: []string{"netflix"}, Samsung: []string{"3201907018807", "11101200001"}, AndroidTV: "com.netflix.ninja", Icon: "\U000f0746"},
-	{Label: "YouTube", Roku: "837", LG: []string{"youtube.leanback.v4"}, Samsung: []string{"111299001912"}, AndroidTV: "com.google.android.youtube.tv", Icon: "\U000f05c3"},
-	{Label: "Prime Video", Roku: "13", Aliases: []string{"Prime", "Amazon Prime", "Amazon Prime Video"}, LG: []string{"amazon"}, Samsung: []string{"3201910019365", "3201512006785"}, AndroidTV: "com.amazon.amazonvideo.livingroom", Icon: "\uf270"},
-	{Label: "Plex", Roku: "13535", LG: []string{"cdp-30", "plex"}, Samsung: []string{"3201512006963"}, AndroidTV: "com.plexapp.android", Icon: "\U000f06ba"},
+	{Label: "Netflix", Roku: "12", LG: []string{"netflix"}, Samsung: []string{"3201907018807", "11101200001"}, AndroidTV: "com.netflix.ninja", FireTV: []string{"com.netflix.ninja"}, Icon: "\U000f0746"},
+	{Label: "YouTube", Roku: "837", LG: []string{"youtube.leanback.v4"}, Samsung: []string{"111299001912"}, AndroidTV: "com.google.android.youtube.tv", FireTV: []string{"com.amazon.firetv.youtube"}, Icon: "\U000f05c3"},
+	{Label: "Prime Video", Roku: "13", Aliases: []string{"Prime", "Amazon Prime", "Amazon Prime Video"}, LG: []string{"amazon"}, Samsung: []string{"3201910019365", "3201512006785"}, AndroidTV: "com.amazon.amazonvideo.livingroom", FireTV: []string{"com.amazon.firebat", "com.amazon.avod"}, Icon: "\uf270"},
+	{Label: "Plex", Roku: "13535", LG: []string{"cdp-30", "plex"}, Samsung: []string{"3201512006963"}, AndroidTV: "com.plexapp.android", FireTV: []string{"com.plexapp.android"}, Icon: "\U000f06ba"},
 	{Label: "Shahid", Aliases: []string{"MBC Shahid"}, LG: []string{"net.mbc.shahid-lgapp", "shahid"}, AndroidTV: "net.mbc.shahidTV", Icon: "\U000f057c"},
 	{Label: "OSN+", Aliases: []string{"OSN", "OSN Plus"}, AndroidTV: "com.osn.go"},
-	{Label: "Disney+", Roku: "291097", Aliases: []string{"Disney", "Disney Plus"}, LG: []string{"com.disney.disneyplus-prod"}, Samsung: []string{"3202204027038", "3202009021709", "3201901017640"}, AndroidTV: "com.disney.disneyplus"},
-	{Label: "Max", Aliases: []string{"HBO Max"}, Samsung: []string{"3202301029760"}, AndroidTV: "com.wbd.stream"},
-	{Label: "Apple TV", Aliases: []string{"Apple TV+"}, LG: []string{"com.apple.appletv"}, Samsung: []string{"3201807016597"}, AndroidTV: "com.apple.atve.androidtv.appletv"},
+	{Label: "Disney+", Roku: "291097", Aliases: []string{"Disney", "Disney Plus"}, LG: []string{"com.disney.disneyplus-prod"}, Samsung: []string{"3202204027038", "3202009021709", "3201901017640"}, AndroidTV: "com.disney.disneyplus", FireTV: []string{"com.disney.disneyplus"}},
+	{Label: "Max", Aliases: []string{"HBO Max"}, Samsung: []string{"3202301029760"}, AndroidTV: "com.wbd.stream", FireTV: []string{"com.hbo.hbonow", "com.wbd.stream"}},
+	{Label: "Apple TV", Aliases: []string{"Apple TV+"}, LG: []string{"com.apple.appletv"}, Samsung: []string{"3201807016597"}, AndroidTV: "com.apple.atve.androidtv.appletv", FireTV: []string{"com.apple.atve.amazon.appletv"}},
 	{Label: "Crunchyroll", AndroidTV: "com.crunchyroll.crunchyroid"},
-	{Label: "Paramount+", Aliases: []string{"Paramount", "Paramount Plus"}, Samsung: []string{"3202110025305", "3201710014981"}, AndroidTV: "com.cbs.ott"},
-	{Label: "Hulu", Roku: "2285", Samsung: []string{"3201601007625"}, AndroidTV: "com.hulu.livingroomplus"},
-	{Label: "Peacock", Aliases: []string{"Peacock TV"}, Samsung: []string{"3202006020991"}},
+	{Label: "Paramount+", Aliases: []string{"Paramount", "Paramount Plus"}, Samsung: []string{"3202110025305", "3201710014981"}, AndroidTV: "com.cbs.ott", FireTV: []string{"com.cbs.ott"}},
+	{Label: "Hulu", Roku: "2285", Samsung: []string{"3201601007625"}, AndroidTV: "com.hulu.livingroomplus", FireTV: []string{"com.hulu.plus"}},
+	{Label: "Peacock", Aliases: []string{"Peacock TV"}, Samsung: []string{"3202006020991"}, FireTV: []string{"com.peacocktv.peacockandroid"}},
 	{Label: "DAZN", Samsung: []string{"3201806016390"}, AndroidTV: "com.dazn"},
 	{Label: "Pluto TV", Aliases: []string{"Pluto"}, Samsung: []string{"3201808016802"}, AndroidTV: "tv.pluto.android"},
 	{Label: "MUBI", AndroidTV: "com.mubi"},
-	{Label: "Twitch", Samsung: []string{"3202203026841"}, AndroidTV: "tv.twitch.android.app"},
-	{Label: "Spotify", Roku: "22297", LG: []string{"spotify-beehive"}, Samsung: []string{"3201606009684"}, AndroidTV: "com.spotify.tv.android"},
+	{Label: "Twitch", Samsung: []string{"3202203026841"}, AndroidTV: "tv.twitch.android.app", FireTV: []string{"tv.twitch.android.viewer"}},
+	{Label: "Spotify", Roku: "22297", LG: []string{"spotify-beehive"}, Samsung: []string{"3201606009684"}, AndroidTV: "com.spotify.tv.android", FireTV: []string{"com.spotify.tv.android"}},
 	{Label: "Anghami", AndroidTV: "com.anghami"},
 	{Label: "YouTube Music", AndroidTV: "com.google.android.youtube.tvmusic"},
 	{Label: "Apple Music", Samsung: []string{"3201908019041"}},
-	{Label: "Jellyfin", AndroidTV: "org.jellyfin.androidtv"},
+	{Label: "Jellyfin", AndroidTV: "org.jellyfin.androidtv", FireTV: []string{"org.jellyfin.androidtv"}},
 	{Label: "Emby", Samsung: []string{"3201606009872"}},
-	{Label: "Kodi", AndroidTV: "org.xbmc.kodi"},
-	{Label: "VLC", AndroidTV: "org.videolan.vlc"},
+	{Label: "Kodi", AndroidTV: "org.xbmc.kodi", FireTV: []string{"org.xbmc.kodi"}},
+	{Label: "VLC", AndroidTV: "org.videolan.vlc", FireTV: []string{"org.videolan.vlc"}},
 	{Label: "Moonlight", LG: []string{"com.limelight.webos"}, AndroidTV: "com.limelight"},
 	{Label: "Steam Link", Samsung: []string{"3201702011851"}},
 	{Label: "Internet", Aliases: []string{"Browser", "Internet (browser)"}, Samsung: []string{"org.tizen.browser"}},
 }
 
-// Norm is what's compared when matching names: the text case-folded as
-// Python's str.casefold does it (casefold.go: ß to ss, ﬁ to fi, ı kept), then only its
-// letters and digits (any script), and +.
+// Norm is what's compared when matching names: the text case-folded in full (casefold.go: ß to
+// ss, ﬁ to fi, ı kept), then only its letters and digits (any script), and +.
 func Norm(text string) string {
 	var b strings.Builder
 	keep := func(r rune) {
@@ -111,7 +115,7 @@ func Norm(text string) string {
 }
 
 // Find is the app called name (its label or another name, any case or spacing), else
-// the one with name as one of its IDs; nil when Beam doesn't know it.
+// the one with name as one of its IDs; nil when Rimokon doesn't know it.
 func Find(name string) *App {
 	want := Norm(name)
 	if want == "" {
@@ -126,7 +130,7 @@ func Find(name string) *App {
 	}
 	for i := range Catalog {
 		a := &Catalog[i]
-		if contains(a.LG, name) || contains(a.Samsung, name) || a.AndroidTV == name {
+		if contains(a.LG, name) || contains(a.Samsung, name) || a.AndroidTV == name || contains(a.FireTV, name) {
 			return a
 		}
 	}

@@ -1,8 +1,8 @@
 //go:build linux || darwin
 
-// Package contract runs the real beam as a user has it, from outside, for the contract
-// tests: the Go program installed as beam in a scratch home, with its compatibility links,
-// and a check of what the caller sees: the exit code, stdout and stderr byte for byte,
+// Package contract runs the real rimokon as a user has it, from outside, for the contract
+// tests: the program installed in a scratch home, and a check of what the caller sees: the
+// exit code, stdout and stderr byte for byte,
 // and what the TV got. A suite is a folder here (cec/ is the one to copy):
 //
 //	func TestMain(m *testing.M) { contract.Main(m, nil) }
@@ -10,11 +10,11 @@
 //	func TestAdapters_Usage(t *testing.T) {
 //		t.Parallel()
 //		h := contract.New(t)
-//		h.Beam("adapters", "x").Want(2, "", "beam: usage: beam adapters [--json]\n")
+//		h.Rimokon("adapters", "x").Want(2, "", "rimokon: usage: rimokon adapters [--json]\n")
 //	}
 //
-// beam is built once a run from this tree, as the releases are (CGO_ENABLED=0);
-// RIMOKON_BIN=/path/to/beam tests another (with go test -count=1). What a test needs and this machine lacks
+// rimokon is built once a run from this tree, as the releases are (CGO_ENABLED=0);
+// RIMOKON_BIN=/path/to/rimokon tests another (with go test -count=1). What a test needs and this machine lacks
 // skips it, or fails it under RIMOKON_CONTRACT_STRICT=1 (CI).
 //
 // Nothing a test runs can reach you or your TVs: see namespace.go and seal.go. Nothing
@@ -81,7 +81,7 @@ func main(m *testing.M, programs Programs, external bool) {
 		os.Exit(0)
 	}
 	testguard.RefuseOldName()
-	if err := os.Setenv("BEAM_NO_DISCOVERY", "1"); err != nil {
+	if err := os.Setenv("RIMOKON_NO_DISCOVERY", "1"); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -115,7 +115,7 @@ func main(m *testing.M, programs Programs, external bool) {
 
 // shortTemp is where the run's folder goes: the system's temporary folder, or /tmp when that
 // is long (macOS's: /var/folders/xx/<30 characters>/T), as a Unix socket's path in a home
-// has a limit (104 bytes on macOS) and beam makes some (beam peek's mpv) in TMPDIR.
+// has a limit (104 bytes on macOS) and rimokon makes some (rimokon peek's mpv) in TMPDIR.
 func shortTemp() string {
 	dir := os.TempDir()
 	if !run.nixDarwin && len(dir) > 20 && syscall.Access("/tmp", 2 /* W_OK */) == nil {
@@ -135,7 +135,7 @@ func setUp(programs Programs) (err error) {
 	if run.repo, err = findRepo(); err != nil {
 		return err
 	}
-	if run.root, err = os.MkdirTemp(shortTemp(), "beam-contract-"); err != nil {
+	if run.root, err = os.MkdirTemp(shortTemp(), "rimokon-contract-"); err != nil {
 		return err
 	}
 	if run.root, err = filepath.EvalSymlinks(run.root); err != nil { // macOS: /var is a link
@@ -151,7 +151,7 @@ func setUp(programs Programs) (err error) {
 			os.Unsetenv(k)
 		}
 	}
-	for k, v := range map[string]string{"HOME": filepath.Join(run.root, "nobody"), "TMPDIR": run.root, "BEAM_NO_DISCOVERY": "1"} {
+	for k, v := range map[string]string{"HOME": filepath.Join(run.root, "nobody"), "TMPDIR": run.root, "RIMOKON_NO_DISCOVERY": "1"} {
 		os.Setenv(k, v)
 	}
 	// A run started in the background has SIGINT ignored, and what it starts would ignore it too.
@@ -192,11 +192,11 @@ func findRepo() (string, error) {
 			return d, nil
 		}
 	}
-	return "", fmt.Errorf("%s isn't in a checkout of Beam", dir)
+	return "", fmt.Errorf("%s isn't in a checkout of Rimokon", dir)
 }
 
-// trackInputs looks at every file of beam's source. go test reuses a passed result ("cached") while the files the
-// test looked at are unchanged, so without this a changed beam would still "pass". It
+// trackInputs looks at every file of rimokon's source. go test reuses a passed result ("cached") while the files the
+// test looked at are unchanged, so without this a changed rimokon would still "pass". It
 // counts only files looked at once the tests have begun (so not in Main), and only names
 // under core/.
 func trackInputs() error {
@@ -209,15 +209,15 @@ func trackInputs() error {
 	})
 }
 
-// mayBeCached is an error when go test would reuse this run's result for another beam:
+// mayBeCached is an error when go test would reuse this run's result for another rimokon:
 // one outside core/ isn't among the files it looks at again (trackInputs), so its result
 // would stay "ok (cached)" whatever becomes of the file. go test asks for a list of those
 // files (-test.testlogfile) when it means to keep the result, which -count=1 stops.
-func mayBeCached(flags *flag.FlagSet, beam string) error {
-	if list := flags.Lookup("test.testlogfile"); beam == "" || list == nil || list.Value.String() == "" {
+func mayBeCached(flags *flag.FlagSet, rimokon string) error {
+	if list := flags.Lookup("test.testlogfile"); rimokon == "" || list == nil || list.Value.String() == "" {
 		return nil
 	}
-	return errors.New("with RIMOKON_BIN, run go test with -count=1: it would go on saying ok (cached) for another beam there")
+	return errors.New("with RIMOKON_BIN, run go test with -count=1: it would go on saying ok (cached) for another rimokon there")
 }
 
 // Need skips the test unless ok, or fails it under RIMOKON_CONTRACT_STRICT=1.
@@ -232,8 +232,8 @@ func Need(t testing.TB, ok bool, why string) {
 	t.Skip(why)
 }
 
-// beamBinary is the program to test: $RIMOKON_BIN, or this tree's, built once.
-var beamBinary = sync.OnceValues(func() (string, error) {
+// rimokonBinary is the program to test: $RIMOKON_BIN, or this tree's, built once.
+var rimokonBinary = sync.OnceValues(func() (string, error) {
 	if err := trackInputs(); err != nil {
 		return "", err
 	}
@@ -244,7 +244,7 @@ var beamBinary = sync.OnceValues(func() (string, error) {
 		// Never put a hard link to a user's packaged artifact in a scratch
 		// installation; the tests may replace binaries during a simulated upgrade.
 		out := filepath.Join(run.root, "rimokon")
-		return out, copyBeam(path, out)
+		return out, copyRimokon(path, out)
 	}
 	out := filepath.Join(run.root, "rimokon")
 	cmd := exec.Command("go", "build", "-o", out, "./cmd/rimokon")
@@ -252,29 +252,26 @@ var beamBinary = sync.OnceValues(func() (string, error) {
 	// Not a packager's GOFLAGS: -linkmode=external (the AUR's) needs cgo
 	cmd.Env = append(run.hostEnv, "CGO_ENABLED=0", "GOFLAGS=-mod=vendor", "GOPROXY=off")
 	if msg, err := cmd.CombinedOutput(); err != nil {
-		return "", fmt.Errorf("building beam: %v\n%s", err, msg)
+		return "", fmt.Errorf("building rimokon: %v\n%s", err, msg)
 	}
 	return out, nil
 })
 
 // Alone runs this suite again, as a run of its own, with only the tests whose names match
-// pattern, and this run's beam: for what a test must know has passed even when go test
-// was told to leave it out. env is added to the run's. said is what the run said, when it failed.
+// pattern, and this run's rimokon: for what a test must know has passed even when go test
+// was told to leave it out. env is added to the run's. said is what the run said.
 func Alone(pattern string, env ...string) (said string, err error) {
-	beam, err := beamBinary()
+	rimokon, err := rimokonBinary()
 	if err != nil {
 		return "", err
 	}
 	cmd := exec.Command(run.self, "-test.run="+pattern, "-test.count=1", "-test.timeout=10m")
-	cmd.Env = append(append(os.Environ(), "RIMOKON_BIN="+beam), env...)
+	cmd.Env = append(append(os.Environ(), "RIMOKON_BIN="+rimokon), env...)
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return string(out), err
-	}
-	return "", nil
+	return string(out), err
 }
 
-// Repo is a path in the checkout, for a test that compares beam with another of its files.
+// Repo is a path in the checkout, for a test that compares rimokon with another of its files.
 func Repo(elem ...string) string {
 	return filepath.Join(append([]string{run.repo}, elem...)...)
 }

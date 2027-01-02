@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	screenLost       = "beam: lost the connection to the TV\n"
+	screenLost       = "rimokon: lost the connection to the TV\n"
 	screenPointerURL = "ssap://com.webos.service.networkinput/getPointerInputSocket"
 )
 
@@ -158,32 +158,32 @@ func TestScreenPipeVolumeChanges(t *testing.T) {
 	})
 }
 
+// Typing through rimokon pipe; through rimokon tv pipe it's TestLetterGridPipe.
 func TestScreenPipeGrid(t *testing.T) {
-	screenAliases(t, func(h *home, prefix []string) {
-		p := h.pipe(prefix...).opened()
-		h.sim.Set(to{"app": "amazon"})
-		p.say("{\"app\": \"amazon\", \"grid\": \"Prime Video\"}")
-		p.send("text ab")
-		p.say("{\"grid_left\": 0, \"grid_error\": \"open Prime Video's search first: its letter grid isn't on the screen (2 typed in the box didn't reach the TV)\"}")
-		if got := h.state().Text; got != "" {
-			h.t.Errorf("Prime Video without its grid typed %q", got)
-		}
-		h.sim.Set(to{"app": "cdp-30"})
-		p.say("{\"app\": \"cdp-30\", \"grid\": \"Plex\"}")
-		p.send("text abc")
-		p.say("{\"grid_left\": 0, \"grid_error\": \"open Plex's search first: its letter grid isn't on the screen (3 typed in the box didn't reach the TV)\"}")
-		if got := h.state().Text; got != "" {
-			h.t.Errorf("Plex without its grid typed %q", got)
-		}
-		h.sim.Set(to{"keyboard": true})
-		p.say("{\"keyboard\": true}")
-		p.send("text abc", "enter")
-		h.Until("enter on the TV keyboard", func() bool { return slices.Equal(h.state().Keys, []string{"ENTER"}) })
-		if got := h.state().Text; got != "abc" {
-			h.t.Errorf("Plex with the system keyboard typed %q", got)
-		}
-		p.close()
-	})
+	h := newTV(t)
+	p := h.pipe().opened()
+	h.sim.Set(to{"app": "amazon"})
+	p.say("{\"app\": \"amazon\", \"grid\": \"Prime Video\"}")
+	p.send("text ab")
+	p.say("{\"grid_left\": 0, \"grid_error\": \"open Prime Video's search first: its letter grid isn't on the screen (2 typed in the box didn't reach the TV)\"}")
+	if got := h.state().Text; got != "" {
+		t.Errorf("Prime Video without its grid typed %q", got)
+	}
+	h.sim.Set(to{"app": "cdp-30"})
+	p.say("{\"app\": \"cdp-30\", \"grid\": \"Plex\"}")
+	p.send("text abc")
+	p.say("{\"grid_left\": 0, \"grid_error\": \"open Plex's search first: its letter grid isn't on the screen (3 typed in the box didn't reach the TV)\"}")
+	if got := h.state().Text; got != "" {
+		t.Errorf("Plex without its grid typed %q", got)
+	}
+	h.sim.Set(to{"keyboard": true})
+	p.say("{\"keyboard\": true}")
+	p.send("text abc", "enter")
+	h.Until("enter on the TV keyboard", func() bool { return slices.Equal(h.state().Keys, []string{"ENTER"}) })
+	if got := h.state().Text; got != "abc" {
+		t.Errorf("Plex with the system keyboard typed %q", got)
+	}
+	p.close()
 }
 
 func TestScreenPipePowerOff(t *testing.T) {
@@ -216,7 +216,7 @@ func TestScreenPipeStartedInStandbyHearsTheAppOnWake(t *testing.T) {
 	p.close()
 }
 
-// beam tv screen on and off out of standby name the app again too, before the power, as a
+// rimokon tv screen on and off out of standby name the app again too, before the power, as a
 // wake does, so an open pipe has the app back (#632).
 func TestScreenPipeHearsTheAppWhenAScreenRequestLeavesStandby(t *testing.T) {
 	h := newTV(t)
@@ -226,14 +226,14 @@ func TestScreenPipeHearsTheAppWhenAScreenRequestLeavesStandby(t *testing.T) {
 		h.sim.Set(to{"power": "Active Standby"})
 		p.say("{\"power\": \"Active Standby\"}")
 		p.say("{\"app\": \"\", \"grid\": \"\"}")
-		h.Beam("tv", "screen", screen).Want(0, "", "")
+		h.Rimokon("tv", "screen", screen).Want(0, "", "")
 		p.say("{\"app\": \"" + liveTV + "\", \"grid\": \"\"}")
 		p.say("{\"power\": \"" + power + "\"}")
 	}
 	p.close()
 }
 
-// The bar retries when beam tv pipe exits. A pointer loss must end the old pipe even
+// The bar retries when rimokon tv pipe exits. A pointer loss must end the old pipe even
 // while the TV still answers SSAP, so a new pipe can deliver play/pause and other keys.
 func TestScreenPipeReconnectsAfterPointerLoss(t *testing.T) {
 	h := newTV(t)
@@ -246,7 +246,7 @@ func TestScreenPipeReconnectsAfterPointerLoss(t *testing.T) {
 	}
 	h.Within(5*time.Second, "the pipe to exit on pointer loss", p.Ended)
 	p.want(1, screenLost)
-	h.Home.Beam("tv", "vol").Want(0, "12\n", "") // SSAP still works
+	h.Home.Rimokon("tv", "vol").Want(0, "12\n", "") // SSAP still works
 	p = h.pipe().opened()
 	p.send("key PAUSE", "key RIGHT")
 	h.Until("pause and right from the new pipe", func() bool { return slices.Equal(h.state().Keys, []string{"PLAY", "PAUSE", "RIGHT"}) })
@@ -258,7 +258,7 @@ func TestScreenPipeAlreadyOff(t *testing.T) {
 	h.sim.Set(to{"power": "off"})
 	p := h.pipe()
 	p.expect(5*time.Second, "{\"power\": \"off\"}")
-	p.Wait().WantMatch(1, regexp.QuoteMeta(p.seen), unreachable(h.host))
+	p.Wait().WantMatch(1, regexp.QuoteMeta(p.seen), unreachable)
 }
 
 func TestScreenPipeDispatch(t *testing.T) {
@@ -310,19 +310,19 @@ func TestScreenPipeInterrupt(t *testing.T) {
 	for _, command := range []string{"pipe", "tv pipe"} {
 		t.Run("script "+command, func(t *testing.T) {
 			h := newTV(t)
-			term := h.ScriptInTerminal("for i in 1 2 3; do beam " + command + "; echo 'went on'; done")
+			term := h.ScriptInTerminal("for i in 1 2 3; do rimokon " + command + "; echo 'went on'; done")
 			term.WaitFor("\"keyboard\"")
 			term.Type("\x03")
 			wantInterruptedScript(t, term)
-			log := h.read("state/beam/beam.log")
+			log := h.read("state/rimokon/rimokon.log")
 			if !regexp.MustCompile(" ERROR \\[[0-9]+\\] " + command + ": exit 130 in \\S+ .*stopped by a signal\n\\z").MatchString(log) {
-				t.Errorf("signal error missing from beam.log: %q", log)
+				t.Errorf("signal error missing from rimokon.log: %q", log)
 			}
 		})
 	}
 	t.Run("ignored", func(t *testing.T) {
 		h := newTV(t)
-		p := (&screenPipe{Process: h.Script("trap '' INT; exec beam pipe"), h: h}).opened()
+		p := (&screenPipe{Process: h.Script("trap '' INT; exec rimokon pipe"), h: h}).opened()
 		p.CtrlC()
 		time.Sleep(700 * time.Millisecond)
 		if p.Ended() {

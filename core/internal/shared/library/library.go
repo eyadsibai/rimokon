@@ -1,11 +1,11 @@
-// Package library is the Jellyfin and Plex servers Beam plays from: which are set up (a line
+// Package library is the Jellyfin and Plex servers Rimokon plays from: which are set up (a line
 // in the config and a token in a file of its own), what's on them, and what the caster needs
-// to play an item. beam library is in the cli package; it and the caster share this.
+// to play an item. rimokon library is in the cli package; it and the caster share this.
 //
-// It answers as the Python library.py did: internal/contract/library holds the command to
-// that, and tests/library_corpus.json what the caster asks.
+// internal/contract/library holds the command to what it answers, and tests/library_corpus.json
+// what the caster asks.
 //
-// The libraries are read from the settings' text. The beam library command validates the
+// The libraries are read from the settings' text. The rimokon library command validates the
 // plain settings and exports them before calling this package, including proxy settings.
 //
 // A token goes to the address it was saved for and nowhere else. It's in no error: an error
@@ -13,6 +13,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -25,11 +26,14 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 // SrcPrefix starts an item's name, as the queue and the saved positions have it:
@@ -42,6 +46,7 @@ type Error struct {
 	Status int    // the server's HTTP status, 0 when it isn't about one
 	ForLog string // what the log says instead, when Msg names what it mustn't (a title, a library)
 	Wrong  bool   // the command itself is the mistake (exitcode.Of), and nothing that was tried
+	away   bool   // the server wasn't reached
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -65,6 +70,10 @@ func LogText(err error) string {
 	if errors.As(err, &notPlain) {
 		return notPlain.ForLog()
 	}
+	var account *plextv.Error
+	if errors.As(err, &account) {
+		return account.ForLog()
+	}
 	return err.Error()
 }
 
@@ -72,7 +81,7 @@ func LogText(err error) string {
 type Library struct {
 	Name, Kind, URL string
 	User            string // Jellyfin's id of the user it's for, "" for none
-	Server          string // the server's own id, "" for one saved before Beam knew them
+	Server          string // the server's own id, "" for one saved before Rimokon knew them
 }
 
 // DLNAKind is a ContentDirectory library, independent of the playback device.
@@ -153,7 +162,7 @@ func Pick(want string) (Library, error) {
 // PickFrom selects from the libraries already resolved by the caller.
 func PickFrom(want string, libs []Library) (Library, error) {
 	if len(libs) == 0 {
-		return Library{}, fail("no library set up; add one: rimokon library add jellyfin|plex URL")
+		return Library{}, fail("no library set up; add one: rimokon plex login, or rimokon library add jellyfin|plex URL")
 	}
 	var names []string
 	for _, l := range libs {
@@ -177,35 +186,35 @@ func PickFrom(want string, libs []Library) (Library, error) {
 // its end. One with a user, a password, a query or a fragment is refused.
 func CheckURL(given string) (string, error) {
 	const like = " (like http://192.168.1.10:8096)"
-	u, err := py.SplitURL(py.Strip(given))
+	u, err := weburl.SplitURL(textfmt.Strip(given))
 	if err != nil {
 		return "", wrong("not a server address%s", like)
 	}
-	if strings.ContainsFunc(py.Strip(given), func(r rune) bool { return py.IsSpace(r) || !unicode.IsPrint(r) }) {
-		return "", wrong("not a server address: %s%s", py.Repr(given), like) // its line in the config is words
+	if strings.ContainsFunc(textfmt.Strip(given), func(r rune) bool { return textfmt.IsSpace(r) || !unicode.IsPrint(r) }) {
+		return "", wrong("not a server address: %s%s", textfmt.Repr(given), like) // its line in the config is words
 	}
 	user, _, _ := strings.Cut(u.Netloc, "@")
 	switch {
 	case u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "":
-		return "", wrong("not a server address: %s%s", py.Repr(given), like)
+		return "", wrong("not a server address: %s%s", textfmt.Repr(given), like)
 	case strings.Contains(u.Netloc, "@") && user != "" || u.Query != "" || u.Fragment != "":
 		return "", wrong("give the server's address alone, without a user, password or ?query")
 	}
 	if _, ok := port(u); !ok {
-		return "", wrong("not a server address: %s", py.Repr(given))
+		return "", wrong("not a server address: %s", textfmt.Repr(given))
 	}
 	return u.Scheme + "://" + u.Netloc + strings.TrimRight(u.Path, "/"), nil
 }
 
 // ---------- the token ----------
 
-// TokenFile isn't beside the TVs' keys: beam forget NAME removes keys/NAME.*, and a TV and a
+// TokenFile isn't beside the TVs' keys: rimokon forget NAME removes keys/NAME.*, and a TV and a
 // library may share a name.
 func TokenFile(name string) string {
 	return config.SecretFile(filepath.Join("library", name+".token"))
 }
 
-func readToken(name string) *py.Object {
+func readToken(name string) *jsonv.Object {
 	data, err := os.ReadFile(TokenFile(name))
 	if err != nil {
 		return nil
@@ -213,17 +222,17 @@ func readToken(name string) *py.Object {
 	return parseToken(data)
 }
 
-func parseToken(data []byte) *py.Object {
-	v, err := py.Load(data)
+func parseToken(data []byte) *jsonv.Object {
+	v, err := jsonv.Load(data)
 	if err != nil {
 		return nil
 	}
-	return py.AsObject(v)
+	return jsonv.AsObject(v)
 }
 
 // tokenForCleanup distinguishes a missing credential from one we cannot reliably read.
 // Signing out a token that might still be in use is worse than leaving an old session.
-func tokenForCleanup(name string) (*py.Object, error) {
+func tokenForCleanup(name string) (*jsonv.Object, error) {
 	path := TokenFile(name)
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -249,18 +258,28 @@ func (l Library) Token() string {
 	return token
 }
 
+// Account is whose Plex account the library came with (rimokon plex use), "" for one that was set up by itself.
+func (l Library) Account() string { return l.accountIn(readToken(l.Name)) }
+
+func (l Library) accountIn(record *jsonv.Object) string {
+	if url, _ := record.Get("url").(string); url != l.URL || l.Kind != "plex" {
+		return ""
+	}
+	return text(record.Get("account"))
+}
+
 // savedCredentials reads the identity together with its token, from the same URL-bound
-// record. Legacy sessions and user-provided API keys use the original machine identity.
-func (l Library) savedCredentials(o *py.Object) (token, deviceID string) {
+// record. User-provided API keys use this computer's own.
+func (l Library) savedCredentials(o *jsonv.Object) (token, deviceID string) {
 	if l.Kind == DLNAKind {
 		return "", ""
 	}
-	if url, _ := o.Get("url").(string); url != l.URL || !py.Truthy(o.Get("token")) {
+	if url, _ := o.Get("url").(string); url != l.URL || !jsonv.Truthy(o.Get("token")) {
 		return "", ""
 	}
-	token = py.Str(o.Get("token"))
+	token = jsonv.Str(o.Get("token"))
 	rimokonlog.NoteSecret(token)
-	if l.Kind == "jellyfin" && o.Get("session") == true {
+	if l.Kind == "jellyfin" && o.Get("session") == true || l.accountIn(o) != "" {
 		id, _ := o.Get("device_id").(string)
 		if decoded, err := hex.DecodeString(id); len(decoded) == 16 && err == nil {
 			deviceID = id
@@ -272,18 +291,28 @@ func (l Library) savedCredentials(o *py.Object) (token, deviceID string) {
 // SaveToken saves a token with the address it's for, in one file, so a reader never pairs one
 // server's address with another's token while a library is replaced.
 func (l Library) SaveToken(token string, session bool) error {
-	return l.saveToken(token, session, "")
+	return (&Server{Library: l, token: token}).saveToken(session)
 }
 
-func (l Library) saveToken(token string, session bool, deviceID string) error {
-	o := py.NewObject().Set("url", l.URL).Set("token", token)
+func (s *Server) saveToken(session bool) error {
+	l := s.Library
+	o := jsonv.NewObject().Set("url", cmp.Or(s.set, l.URL)).Set("token", s.token)
 	if session {
 		o.Set("session", true)
-		if deviceID != "" {
-			o.Set("device_id", deviceID)
+	}
+	if s.account != "" {
+		o.Set("account", s.account)
+		if s.set != "" && s.set != l.URL {
+			o.Set("at", l.URL)
+			if !s.near {
+				o.Set("until", time.Now().Add(elsewhere).UTC().Format(time.RFC3339))
+			}
 		}
 	}
-	return config.WritePrivate(TokenFile(l.Name), []byte(py.Dumps(o, true)+"\n"))
+	if (session || s.account != "") && s.deviceID != "" {
+		o.Set("device_id", s.deviceID)
+	}
+	return config.WritePrivate(TokenFile(l.Name), []byte(jsonv.Dumps(o, true)+"\n"))
 }
 
 // ---------- items ----------
@@ -307,7 +336,7 @@ func ParseSrc(src string) (l Library, id string, err error) {
 			return Library{}, "", err
 		}
 	} else if !isID(s) {
-		return Library{}, "", &Error{Msg: "not a library item: " + py.Repr(src) + " (see: rimokon library search)",
+		return Library{}, "", &Error{Msg: "not a library item: " + textfmt.Repr(src) + " (see: rimokon library search)",
 			ForLog: "not a library item"}
 	}
 	return l, s, nil
@@ -333,14 +362,11 @@ func (l Library) ForgetPositions() error {
 	return places.Default().Forget(func(src string) bool { return strings.HasPrefix(src, l.Src("")) })
 }
 
-// remembered is where cast would go on with an item, by the place it keeps for it: ok is false when it
-// keeps none, or one of another server's item.
-func (l Library) remembered(all map[string]places.Place, src string) (at int, ok bool) {
-	p, ok := all[src]
-	if !ok || p.Media.Server != "" && !l.SameServer(p.Media.Server) {
-		return 0, false
-	}
-	return p.ResumeAt(), true
+// remembered is the place that cast keeps for an item: ok is false when it keeps none, or one of another
+// server's item.
+func (l Library) remembered(all map[string]places.Place, src string) (p places.Place, ok bool) {
+	p, ok = all[src]
+	return p, ok && (p.Media.Server == "" || l.SameServer(p.Media.Server))
 }
 
 // ---------- setting one up, and forgetting it ----------
@@ -360,7 +386,7 @@ func LockMutation(ctx context.Context) (func(), error) {
 
 // SaveHeld sets the library up, in place of one of that name: its token, then its line in the
 // config; where is the file that's in. When the line can't be saved the token goes back to what
-// it was. session: Beam signed in with a password to get the token. An old password session
+// it was. session: Rimokon signed in with a password to get the token. An old password session
 // is returned for cleanup only after both the token and the settings have been saved.
 // The caller holds LockMutation.
 func (s *Server) SaveHeld(session bool) (where string, replaced *Server, err error) {
@@ -373,7 +399,7 @@ func (s *Server) SaveHeld(session bool) (where string, replaced *Server, err err
 	if readErr != nil && !os.IsNotExist(readErr) {
 		return "", nil, unsaved("couldn't save the library: ", readErr)
 	}
-	if err := s.saveToken(s.token, session, s.deviceID); err != nil {
+	if err := s.saveToken(session); err != nil {
 		return "", nil, unsaved("couldn't save the library: ", err)
 	}
 	if where, err = config.SaveLibrary(s.Name, s.Setting()); err != nil {
@@ -431,7 +457,7 @@ func (l Library) ForgetHeld() error {
 func describeOS(err error) string {
 	var pe *os.PathError
 	if errors.As(err, &pe) {
-		if why, ok := py.OSError(pe.Err); ok && strings.Contains(why, "] ") {
+		if why, ok := textfmt.OSError(pe.Err); ok && strings.Contains(why, "] ") {
 			_, why, _ = strings.Cut(why, "] ")
 			return why
 		}

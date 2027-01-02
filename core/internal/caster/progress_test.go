@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestPlayingStreamWithFrozenClock(t *testing.T) {
@@ -48,7 +48,7 @@ func TestBroadcastPlayingStreamWithFrozenClock(t *testing.T) {
 	fetch := &Fetch{First: now, Last: now, Bytes: 1}
 	sent := &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(),
-		formats: map[bool]*format{false: {sent: sent}}, changed: func() {}}
+		formats: map[way]*format{byDLNA: {sent: sent}}, changed: func() {}}
 	screen := &stage{say: looked{state: "PLAYING"}, at: 1}
 	m := &member{g: g, tv: tv{screen: screen}, state: "playing", on: memberOn{mode: "stream", length: 600},
 		pos: memberPosition{at: 1, seen: now}, device: memberDevice{ips: []string{flowFixtureIP}}}
@@ -178,7 +178,7 @@ func TestPlayingTVsThatDontSayTheyLoad(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		kind  string
-		opts  *py.Object
+		opts  *jsonv.Object
 		ticks bool
 		looks int // that say PLAYING before it plays
 	}{{"an LG, its clock running", "lg", on("192.0.2.1"), true, 2}, {"an LG, its clock standing", "lg", on("192.0.2.1"), false, 3},
@@ -1177,7 +1177,7 @@ func TestAPauseInASeeksGraceStopsWhereStatusSaid(t *testing.T) {
 }
 
 // A pause from the TV's own remote while an LG's clock stands at 0:00 after a load of a video it
-// has played holds where status said, as a pause from beam does: the TV's 0:00 as it's paused
+// has played holds where status said, as a pause from rimokon does: the TV's 0:00 as it's paused
 // isn't where it is (#645).
 func TestARemotePauseInAStandHoldsWhereStatusSaid(t *testing.T) {
 	k := newTable(t)

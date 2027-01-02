@@ -13,7 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -107,7 +108,7 @@ func writeHTTPResponse(c net.Conn, req *http.Request, code int, reply string, cl
 }
 
 func (s *Sim) replyLocked(req *http.Request, host any, port int, body []byte) (int, string) {
-	encode := func(code int, v *py.Object) (int, string) { return code, py.Dumps(v, true) }
+	encode := func(code int, v *jsonv.Object) (int, string) { return code, jsonv.Dumps(v, true) }
 	path := req.URL.EscapedPath()
 	if req.Method == "GET" && path == "/setup/eureka_info" {
 		// Host is the only variable request data retained by Eureka.
@@ -127,7 +128,7 @@ func (s *Sim) replyLocked(req *http.Request, host any, port int, body []byte) (i
 		if s.eureka403 && host != "" {
 			return 403, "{}"
 		}
-		info := py.NewObject()
+		info := jsonv.NewObject()
 		if s.model != "" {
 			info.Set("model_name", s.model)
 		}
@@ -146,9 +147,9 @@ func (s *Sim) replyLocked(req *http.Request, host any, port int, body []byte) (i
 			if len(body) == 0 {
 				body = []byte("{}")
 			}
-			v, err := py.Load(body)
+			v, err := jsonv.Load(body)
 			if err == nil {
-				err = s.applyLocked(py.AsObject(v))
+				err = s.applyLocked(jsonv.AsObject(v))
 			}
 			if err != nil {
 				return encode(400, simkit.Dict("error", err.Error()))
@@ -157,7 +158,7 @@ func (s *Sim) replyLocked(req *http.Request, host any, port int, body []byte) (i
 		}
 	}
 	if req.Method != "GET" && req.Method != "POST" {
-		return encode(501, simkit.Dict("error", fmt.Sprintf("Unsupported method (%s)", py.Repr(req.Method))))
+		return encode(501, simkit.Dict("error", fmt.Sprintf("Unsupported method (%s)", textfmt.Repr(req.Method))))
 	}
 	return 404, "{}"
 }

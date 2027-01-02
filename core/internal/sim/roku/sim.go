@@ -1,7 +1,6 @@
 //go:build linux || darwin
 
-// Package roku is a simulated Roku: the server side of Roku's External Control Protocol (ECP),
-// for testing Beam's Roku support without one. Test-only: nothing shipped uses it.
+// Package roku simulates a Roku for tests. It serves the External Control Protocol (ECP).
 //
 //	sim, err := roku.Start(roku.Options{})               // on an address of its own
 //	sim.Set(map[string]any{"control": "limited"})        // as POST /_sim/set
@@ -36,10 +35,8 @@
 //
 // And for tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set).
 //
-// This tests a client's side of ECP, as Roku documents it and as client libraries see it
-// (python-rokuecp's captured responses); it isn't Roku's firmware. It was Python first
-// (formerly tests/sim/roku_sim.py), and answers as that did: testdata has the Python one's replies, and
-// parity_test.go says where this one differs on purpose.
+// The replies follow the ECP documentation and captured replies from Roku devices.
+// See parity_test.go for assumptions behind the recordings in testdata.
 package roku
 
 import (
@@ -51,7 +48,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -131,7 +128,7 @@ type Playing struct {
 	State                     string // "play" or "pause"
 }
 
-// Param is one of a query's: what Python's parse_qs made of it.
+// Param holds a decoded query parameter.
 type Param struct{ Name, Value string }
 
 // Params are a query's, each name once, in the order it first came, with its last value.
@@ -147,8 +144,8 @@ func (ps Params) Get(name string) string {
 	return ""
 }
 
-func (ps Params) object() *py.Object {
-	o := py.NewObject()
+func (ps Params) object() *jsonv.Object {
+	o := jsonv.NewObject()
 	for _, p := range ps {
 		o.Set(p.Name, p.Value)
 	}
@@ -361,7 +358,7 @@ func (s *Sim) state() State {
 	return st
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// stateJSON builds the reply to GET /_sim/state. The caller holds s.mu.
 func (s *Sim) stateJSON() string {
 	st := s.state()
 	strs := func(l []string) []any {
@@ -385,7 +382,7 @@ func (s *Sim) stateJSON() string {
 	if p := st.Playing; p != nil {
 		playing = simkit.Dict("app", p.App, "contentId", p.ContentID, "mediaType", p.MediaType, "state", p.State)
 	}
-	return py.Dumps(simkit.Dict("kind", st.Kind, "power", st.Power, "control", st.Control,
+	return jsonv.Dumps(simkit.Dict("kind", st.Kind, "power", st.Power, "control", st.Control,
 		"limited_allow", strs(st.LimitedAllow), "app", st.App, "input", st.Input, "screensaver", st.Screensaver,
 		"volume", st.Volume, "muted", st.Muted, "text", st.Text, "name", st.Name, "ssdp", st.SSDP, "apps", apps,
 		"playing", playing, "keys", strs(st.Keys), "launches", launches, "inputs", inputs,
@@ -395,7 +392,7 @@ func (s *Sim) stateJSON() string {
 // Set changes the Roku, as POST /_sim/set does: all of it, or, when a value is wrong, none. It
 // takes State's kind, power, control, limited_allow, app, screensaver, volume, muted, text and
 // name (nil: the model's), and:
-//   - "ssdp": false: it doesn't answer searches (any value Python takes as false);
+//   - "ssdp": false disables discovery replies. Zero, null and empty values do too.
 //   - "apps": [{"id": ..., "name": ..., "version": ...}, ...]: the apps it has (nil: the usual
 //     eight); an id may be a number;
 //   - "clear": true: what clients did goes.
@@ -411,8 +408,8 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked and changed things (s.mu held).
-func (s *Sim) set(changes *py.Object) error {
+// set applies changes in order. The caller holds s.mu.
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errors.New("send a JSON object")
 	}
@@ -500,20 +497,20 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	if changes.Has("ssdp") {
-		s.ssdp.Enable(py.Truthy(changes.Get("ssdp")))
+		s.ssdp.Enable(jsonv.Truthy(changes.Get("ssdp")))
 	}
 	if changes.Has("app") {
 		s.playing = nil
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.clear()
 	}
 	return nil
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}
@@ -532,7 +529,7 @@ func appList(v any) ([]App, error) {
 	}
 	apps := []App{}
 	for _, x := range list {
-		o := py.AsObject(x)
+		o := jsonv.AsObject(x)
 		if o == nil {
 			return nil, bad
 		}
@@ -540,9 +537,9 @@ func appList(v any) ([]App, error) {
 		switch id := o.Get("id").(type) {
 		case string:
 			a.ID = id
-		case bool: // str(True), as an int to Python
+		case bool: // The app list spells boolean IDs with an initial capital.
 			a.ID = map[bool]string{true: "True", false: "False"}[id]
-		case py.Number:
+		case jsonv.Number:
 			n, ok := wholeNumber(id)
 			if !ok {
 				return nil, bad
@@ -557,7 +554,7 @@ func appList(v any) ([]App, error) {
 		a.Type, a.Version = "appl", "1.0.0"
 		if o.Has("version") {
 			if a.Version, ok = o.Get("version").(string); !ok {
-				// The Python one took any, and its app list then failed with the connection
+				// Reject a bad version here so that the TV can still list its apps.
 				return nil, errors.New(`an app's version is a string`)
 			}
 		}

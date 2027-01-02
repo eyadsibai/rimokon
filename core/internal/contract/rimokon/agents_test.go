@@ -51,10 +51,10 @@ func TestAgentsFromInstalledBinary(t *testing.T) {
 	if _, err := os.Lstat(h.Path(".cursor")); !os.IsNotExist(err) {
 		t.Fatal("MCP configuration was changed")
 	}
-	if result := h.Beam("agents", "status"); result.Code != 0 || !strings.Contains(result.Out, "claude: current") {
+	if result := h.Rimokon("agents", "status"); result.Code != 0 || !strings.Contains(result.Out, "claude: current") {
 		t.Fatalf("status: %+v", result)
 	}
-	if result := h.Beam("agents", "remove", "claude"); result.Code != 0 || !strings.Contains(result.Out, "removed") {
+	if result := h.Rimokon("agents", "remove", "claude"); result.Code != 0 || !strings.Contains(result.Out, "removed") {
 		t.Fatalf("remove: %+v", result)
 	}
 	if _, err := os.Lstat(path); !os.IsNotExist(err) {
@@ -69,7 +69,7 @@ func TestAgentsShareSkillWithoutAffectingOthers(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.File(".gemini/settings.json", "unchanged", 0600)
-	r := h.Beam("agents", "install", "codex", "opencode", "gemini")
+	r := h.Rimokon("agents", "install", "codex", "opencode", "gemini")
 	if r.Code != 0 || !strings.Contains(r.Out, "codex, gemini, opencode") || strings.Count(r.Out, "installed") != 1 {
 		t.Fatal(r)
 	}
@@ -77,12 +77,12 @@ func TestAgentsShareSkillWithoutAffectingOthers(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Fatal(err)
 	}
-	for _, d := range []string{".claude", ".codex", ".gemini/skills", "config/opencode", "state/beam/beam.log"} {
+	for _, d := range []string{".claude", ".codex", ".gemini/skills", "config/opencode", "state/rimokon/rimokon.log"} {
 		if _, err := os.Lstat(h.Path(d)); !os.IsNotExist(err) {
 			t.Errorf("unexpected write %s: %v", d, err)
 		}
 	}
-	if args := h.Beam("agents", "remove", "codex"); args.Code != 0 || !strings.Contains(args.Out, "codex, gemini, opencode") {
+	if args := h.Rimokon("agents", "remove", "codex"); args.Code != 0 || !strings.Contains(args.Out, "codex, gemini, opencode") {
 		t.Fatal(args)
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {

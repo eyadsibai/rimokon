@@ -9,13 +9,11 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// What the tools save as they learn: tvcommon.py's save_tv_conf and what it writes
-// through (save_setting, _write_setting, the settings lock). The same files, lines and
-// lock as the Python tools, so either can run beside the other.
+// Commands that learn settings share a lock so a write keeps other changes made at the same time.
 
 // settingsLock is the file in the state folder that whoever changes the settings holds.
 const settingsLock = "settings.lock"
@@ -25,7 +23,7 @@ const settingsLock = "settings.lock"
 func lockSettings() (func(), error) { return lockSettingsIn(StateDir()) }
 
 func lockSettingsIn(d string) (func(), error) {
-	if err := os.MkdirAll(d, 0o700); err != nil { // the log's folder too: yours alone, as the bash beam made it
+	if err := os.MkdirAll(d, 0o700); err != nil { // Keep the settings and logs private.
 		return nil, err
 	}
 	f, err := os.OpenFile(filepath.Join(d, settingsLock), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o666)
@@ -48,13 +46,13 @@ func flock(f *os.File) error {
 	}
 }
 
-// space is Python's \s for text, which Go's leaves at ASCII.
+// space includes Unicode whitespace and the four information separators.
 const space = `[\s\v\x1c-\x1f\x{85}\p{Z}]`
 
 // assigns matches a line of the learned file that sets key, with before (a
 // comment's #, say) ahead of it.
 func assigns(before, key string) *regexp.Regexp {
-	return regexp.MustCompile(`^` + space + `*` + before + `(?:export` + space + `+)?` + inFile(key) + `=`)
+	return regexp.MustCompile(`^` + space + `*` + before + `(?:export` + space + `+)?` + key + `=`)
 }
 
 // saveSetting saves KEY=value in the config, or the learned file when the config is
@@ -69,7 +67,7 @@ func saveTV(name string, tv *Dict) error {
 
 func (c *change) saveTV(name string, tv *Dict) error {
 	if !isName(name) {
-		return fmt.Errorf("a TV's name is lowercase letters, digits and _, not %s", py.Repr(name))
+		return fmt.Errorf("a TV's name is lowercase letters, digits and _, not %s", textfmt.Repr(name))
 	}
 	key := TVPrefix + name
 	effective, err := c.settings()
@@ -195,8 +193,7 @@ func (c *change) clearLearnedReceiverConsent(name string) error {
 	return nil
 }
 
-// newTV is a kind TV at host as tvcommon.add_tv saves it over old, the TV there already
-// (nil: none), whose MAC, speaker and the rest it keeps.
+// newTV updates the kind and host, keeping fields such as the MAC address and speaker.
 func newTV(old *Dict, kind, host string) *Dict {
 	nt := NewDict()
 	nt.Set("kind", kind)
@@ -275,7 +272,7 @@ func LearnTV(o OpenedTV, host, mac string) error {
 			if err := c.saveTV(o.Kind, tv); err != nil {
 				return err
 			}
-			return c.save("BEAM_TV", o.Kind)
+			return c.save("RIMOKON_TV", o.Kind)
 		}
 		return c.saveTV(o.Name, tv)
 	})
@@ -475,11 +472,9 @@ func NormMAC(s string) string {
 	return strings.ToLower(strings.NewReplacer(":", "", "-", "").Replace(s))
 }
 
-// NameFor is the name of the TV at host, or a new, unused one for a kind TV (androidtv,
-// androidtv2, ...), as tvcommon.name_for. Two lines can be at one address (a box that's an
-// Android TV and a Chromecast): named, the TV the command was for, is taken if it's at
-// host, else one of this kind if there is one. name_for takes the first line at the
-// address, of any kind.
+// NameFor reuses the name at host or chooses an unused one (androidtv, androidtv2, ...).
+// One device may answer at that address in two ways, as an Android TV and a Chromecast.
+// Prefer the named TV at that address, then a TV of the requested kind.
 func NameFor(kind, host, named string) (string, error) {
 	s, err := Settings()
 	if err != nil {
@@ -510,8 +505,7 @@ func nameFor(s *Dict, kind, host, named string) string {
 	return name
 }
 
-// AdoptTV makes the TV at host the current one, adding it if it's new, as tvcommon's
-// adopt_tv (for pairing), under the name NameFor gives it: that name.
+// AdoptTV selects the TV at host for pairing. It adds the TV if needed and returns its name.
 func AdoptTV(kind, host, named string) (string, error) {
 	s, err := Settings()
 	if err != nil {
@@ -534,7 +528,7 @@ func saveCurrentTV(name string, tv *Dict) error {
 		if err := c.saveTV(name, tv); err != nil {
 			return err
 		}
-		return c.save("BEAM_TV", name)
+		return c.save("RIMOKON_TV", name)
 	})
 }
 
@@ -543,11 +537,10 @@ type Field struct{ Key, Value string }
 
 var fieldValueRe = lazy.Pattern(`^[\w.:-]*$`)
 
-// SetTVFields sets fields on the line of the TV called name, if it's one of this kind, as
-// tvcommon.set_tv_fields. A read-only config that sets one of them otherwise is an error
-// naming it. The read, the merge and the writes are under one lock, so two updates at once
-// (a port found again while beam tv adb off runs) can't undo each other. requires, when it
-// isn't "", is a yes/no field the line must still have on, or nothing changes.
+// SetTVFields updates the named TV if its kind matches. A conflicting value in a
+// read-only config is an error. Hold one lock across the read, merge and write so that
+// a port found during discovery cannot undo a change made by another command.
+// If requires names a flag, that flag must still be on.
 func SetTVFields(kind, name, requires string, fields ...Field) error {
 	_, err := setTVFields(name, requires, func(s *Dict) *Dict {
 		_, all := TVs(s)
@@ -568,7 +561,7 @@ func SetOpenedTVFields(o OpenedTV, requires string, fields ...Field) (set bool, 
 func setTVFields(name, requires string, line func(*Dict) *Dict, fields []Field) (set bool, err error) {
 	for _, f := range fields {
 		if !fieldValueRe.MatchString(f.Value) {
-			return false, fmt.Errorf("not a value for %s: %s", f.Key, py.Repr(f.Value))
+			return false, fmt.Errorf("not a value for %s: %s", f.Key, textfmt.Repr(f.Value))
 		}
 	}
 	err = changeSettings(func(c *change) error {
@@ -648,16 +641,16 @@ func setTVFields(name, requires string, line func(*Dict) *Dict, fields []Field) 
 }
 
 // FlagOn says whether a yes/no field on a TV's line (adb=1) is on: set, and not 0, no,
-// false or off, as tvcommon.flag_on.
+// false or off.
 func FlagOn(v string) bool {
-	switch py.Lower(py.Strip(v)) {
+	switch textfmt.Lower(textfmt.Strip(v)) {
 	case "0", "no", "false", "off":
 		return false
 	}
 	return v != ""
 }
 
-// CopyPrivate copies a secret with WritePrivate, keeping its times: lgtv takes a key's
+// CopyPrivate copies a secret with WritePrivate and keeps its times. The LG driver uses a key's
 // mtime as when the TV last took it.
 func CopyPrivate(src, dst string) error {
 	st, err := os.Stat(src)
@@ -688,7 +681,7 @@ func tomlFieldDescription(key, text string) string {
 	}
 	literal, err := literalTOML(value)
 	if err != nil {
-		literal = py.Repr(text)
+		literal = textfmt.Repr(text)
 	}
 	return key + " = " + literal
 }

@@ -43,7 +43,7 @@
       "id": "kitchen",
       "kind": "chromecast",
       "can_cast": true,
-      "host": "CAST_HOST",
+      "host": "RIMOKON_CAST_HOST",
       "speaker": "",
       "current": true,
       "default": true,

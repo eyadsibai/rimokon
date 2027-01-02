@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -51,7 +51,7 @@ func (p *pipeState) watch(ctx context.Context, tv *TV, wakeOnOpen bool, leave <-
 			// This uses the same configuration snapshot as the connected
 			// session. A refusal to wake doesn't end an otherwise live pipe.
 			if _, err := tv.conf.wake(ctx); err != nil {
-				fmt.Fprintf(tv.stderr(), "%s pipe: wake: %s\n", naming.Command(), err)
+				fmt.Fprintln(tv.stderr(), naming.Front(tv.conf.called, "pipe", "wake")+err.Error())
 			}
 		}
 	}
@@ -75,8 +75,8 @@ func (p *pipeState) hear(msg message) (power string) {
 		// "Active" when on; with Quick Start+ an "off" TV still answers, as "Active
 		// Standby" or "Suspend", and ignores the remote; "Screen Off" is on, the
 		// panel dark (#131)
-		if st := payload.Get("state"); py.Truthy(st) && py.Str(st) != p.power {
-			p.power = py.Str(st)
+		if st := payload.Get("state"); jsonv.Truthy(st) && jsonv.Str(st) != p.power {
+			p.power = jsonv.Str(st)
 			p.emit(obj("power", p.power))
 			return p.power
 		}
@@ -84,8 +84,8 @@ func (p *pipeState) hear(msg message) (power string) {
 		p.sayVolume(payload)
 	case "fg":
 		heard(p.appHeard)
-		if payload.Has("appId") && py.Str(payload.Get("appId")) != p.app {
-			p.foreground(py.Str(payload.Get("appId")))
+		if payload.Has("appId") && jsonv.Str(payload.Get("appId")) != p.app {
+			p.foreground(jsonv.Str(payload.Get("appId")))
 		}
 	}
 	return ""
@@ -118,11 +118,11 @@ func (p *pipeState) foreground(app string) {
 
 // sayVolume says the TV's own volume and mute when getVolume's subscription tells of a
 // change: the TV's remote was used, or a key the pipe sent landed (#617). The subscription's
-// own answer is where it starts and says nothing (the bar has it from beam status); when
+// own answer is where it starts and says nothing (the bar has it from rimokon status); when
 // that answer has no level it can read (refused, none, out of range), the first level after
 // it is a change and is said. The line is the TV's even with a speaker linked, whose level
 // stays the one the bar shows. An answer without a level is no change. Called with p.mu held.
-func (p *pipeState) sayVolume(payload *py.Object) {
+func (p *pipeState) sayVolume(payload *jsonv.Object) {
 	first := !p.volumeHeard
 	p.volumeHeard = true
 	vol, err := volumeOf(payload)

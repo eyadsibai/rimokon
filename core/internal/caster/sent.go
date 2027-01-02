@@ -10,7 +10,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 // Sent is what a TV, or several, can fetch: a video or a song as it is or converted, and its subtitles or cover.
@@ -179,7 +180,11 @@ func (v *Sent) Failed(tv ...string) bool {
 // FilePath and StreamPath are what follows the base in the video's address. A conversion starts
 // `at` seconds in, and n makes its address a new one for a TV that keeps what it has fetched.
 func (v *Sent) FilePath() string {
-	return "/file/" + v.token + "/" + py.Quote(v.File[strings.LastIndexByte(v.File, '/')+1:])
+	name := v.File[strings.LastIndexByte(v.File, '/')+1:]
+	if v.Convert.isFile() {
+		name = "audio.mp3"
+	}
+	return "/file/" + v.token + "/" + weburl.Quote(name)
 }
 
 // fileToken is the part of a FilePath's address that only this program has, "" for another's address.
@@ -222,8 +227,8 @@ var mediaMIME = map[string]string{".mp4": "video/mp4", ".m4v": "video/mp4", ".mo
 
 // MIME is a media file's type, by its name.
 func MIME(path string) string {
-	_, ext := py.Splitext(path)
-	if m := mediaMIME[py.Lower(ext)]; m != "" {
+	_, ext := textfmt.Splitext(path)
+	if m := mediaMIME[textfmt.Lower(ext)]; m != "" {
 		return m
 	}
 	return "video/mp4"

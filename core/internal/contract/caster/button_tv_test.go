@@ -8,12 +8,12 @@ import (
 )
 
 // A button for what's cast is for the TV that has it, whichever is the default: the phone page and the
-// media keys run a bare `cast next`, and beam passes its default TV on. What starts something from rest
+// media keys run a bare `cast next`, and rimokon passes its default TV on. What starts something from rest
 // is for the TV the command means.
 func TestACastsButtonsLeaveItOnItsTV(t *testing.T) {
 	f := newFixture(t, "bedroom", "living") // bedroom is the default
 	bedroom, living := f.tvs["bedroom"], f.tvs["living"]
-	f.Beam("-t", "living", "cast", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil), f.video("c.mp4", nil, nil)).Did("", "")
+	f.Rimokon("-t", "living", "cast", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil), f.video("c.mp4", nil, nil)).Did("", "")
 	f.until(object{"state": "playing", "tv": "living"})
 	for _, c := range []struct {
 		line string
@@ -33,8 +33,8 @@ func TestACastsButtonsLeaveItOnItsTV(t *testing.T) {
 		{"rimokon cast resume", object{"state": "playing", "index": 1}, nil},
 		{"rimokon cast next", object{"state": "playing", "index": 2}, nil},
 		// The media keys and the phone page, when they were started for the default TV by name
-		{"cast prev", object{"state": "playing", "index": 1}, []string{"BEAM_TV=bedroom"}},
-		{"cast next", object{"state": "playing", "index": 2}, []string{"BEAM_TV=bedroom"}},
+		{"cast prev", object{"state": "playing", "index": 1}, []string{"RIMOKON_TV=bedroom"}},
+		{"cast next", object{"state": "playing", "index": 2}, []string{"RIMOKON_TV=bedroom"}},
 	} {
 		words := strings.Fields(c.line)
 		plain := f.Home
@@ -56,37 +56,37 @@ func TestACastsButtonsLeaveItOnItsTV(t *testing.T) {
 func TestACastsButtonsDontNeedTheDefaultTV(t *testing.T) {
 	f := newFixture(t, "bedroom", "living")
 	living := f.tvs["living"].Host()
-	f.Beam("-t", "living", "cast", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)).Did("", "")
+	f.Rimokon("-t", "living", "cast", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)).Did("", "")
 	f.until(object{"state": "playing", "tv": "living"})
 	f.configure(tvConfig{"bedroom", "dlna", ""}, tvConfig{"living", "dlna", living}) // bedroom has no address
-	f.beamCast("next").Did("", "")
+	f.rimokonCast("next").Did("", "")
 	f.until(object{"state": "playing", "index": 1, "tv": "living"})
-	f.beamCast("toggle").Did("", "")
+	f.rimokonCast("toggle").Did("", "")
 	f.until(object{"state": "paused", "index": 1, "tv": "living"})
-	f.beamCast("prev").Did("", "")
+	f.rimokonCast("prev").Did("", "")
 	f.until(object{"state": "playing", "index": 0, "tv": "living"})
 
 	const why = "rimokon: can't find the address of the TV 'bedroom'; is it on? (`rimokon tvs` lists them)\n"
-	f.beamCast("add", f.video("c.mp4", nil, nil)).Want(1, "", why)
+	f.rimokonCast("add", f.video("c.mp4", nil, nil)).Want(1, "", why)
 	f.ok("stop")
-	f.beamCast("resume").Want(1, "", why)
+	f.rimokonCast("resume").Want(1, "", why)
 }
 
 // Its TV is taken out of the settings while it plays: its name is refused, and the buttons work without it.
 func TestACastsButtonsWhenItsTVIsGone(t *testing.T) {
 	f := newFixture(t, "bedroom", "living")
 	bedroom, living := f.tvs["bedroom"], f.tvs["living"]
-	f.Beam("-t", "living", "cast", f.video("a.mp4", nil, nil)).Did("", "")
+	f.Rimokon("-t", "living", "cast", f.video("a.mp4", nil, nil)).Did("", "")
 	f.until(object{"state": "playing", "tv": "living"})
 	f.configure(tvConfig{"bedroom", "dlna", bedroom.Host()})
-	if r := f.Beam("-t", "=living", "cast", "stop"); r.Code != 2 {
+	if r := f.Rimokon("-t", "=living", "cast", "stop"); r.Code != 2 {
 		t.Fatalf("the TV that's gone: %d %q", r.Code, r.Err)
 	}
-	f.Beam("-t", "=bedroom", "cast", "toggle").Did("", "")
+	f.Rimokon("-t", "=bedroom", "cast", "toggle").Did("", "")
 	f.until(object{"state": "paused", "tv": "living"})
-	f.With("BEAM_TV==living").Run("cast", "toggle").Did("", "")
+	f.With("RIMOKON_TV==living").Run("cast", "toggle").Did("", "")
 	f.until(object{"state": "playing", "tv": "living"})
-	f.Beam("-t", "=bedroom", "cast", "stop").Did("", "")
+	f.Rimokon("-t", "=bedroom", "cast", "stop").Did("", "")
 	f.until(object{"state": "stopped"})
 	if s := living.State().State; s != "STOPPED" || len(f.actions(bedroom)) != 0 {
 		t.Errorf("living is %s, and bedroom was told %q", s, f.actions(bedroom))

@@ -18,7 +18,7 @@ func TestTheHostOfATVThatMoved(t *testing.T) {
 	device.Register("moved187", device.Kind{Cast: device.ByGoogleCast, New: func(device.Config) device.Driver { return movedTV{} }})
 	h := newHome(t)
 	for name, value := range map[string]string{"HOME": h.dir, "XDG_CONFIG_HOME": h.path("config"), "XDG_STATE_HOME": h.path("state"),
-		"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", config.CastAddressVariable: ""} {
+		"RIMOKON_NO_DISCOVERY": "1", "RIMOKON_TV": "", config.CastAddressVariable: ""} {
 		t.Setenv(name, value)
 	}
 	h.write("config/rimokon/config.toml", "[tv.living]\nkind = 'moved187'\nhost = '192.0.2.7'\n", 0o600)

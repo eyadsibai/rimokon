@@ -11,7 +11,7 @@ func TestResolveDanglingParentLink(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dir, "beam")
+	link := filepath.Join(dir, "rimokon")
 	if err := os.Symlink("new-dir", link); err != nil {
 		t.Fatal(err)
 	}

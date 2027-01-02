@@ -24,7 +24,7 @@ func TestMain(m *testing.M) {
 		main()
 		return
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(m.Run())
 }
 
@@ -34,7 +34,7 @@ func command(args ...string) *exec.Cmd {
 	return cmd
 }
 
-// Its options and its first line preserve the retired Python simulator's startup contract.
+// The test waits for the first line before it connects.
 func TestAsThePythonOne(t *testing.T) {
 	simtest.Alone(t)
 	s, err := samsung.Start(samsung.Options{}) // for an address whose ports are free

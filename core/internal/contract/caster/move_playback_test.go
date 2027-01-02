@@ -83,7 +83,7 @@ func TestMovePlaybackRefusesUnprovenDestinations(t *testing.T) {
 			case "duplicate":
 				arg = "=also"
 			case "same receiver":
-				lines := f.read("config/beam/config.toml")
+				lines := f.read("config/rimokon/config.toml")
 				lines = strings.Replace(lines, "[tv.bed]", "mac = '"+strings.Repeat("02:", 5)+"01'\n[tv.bed]", 1)
 				lines = strings.Replace(lines, "[tv.also]", "mac = '"+strings.Repeat("02-", 5)+"01'\n[tv.also]", 1)
 				f.ConfigTOML(lines)

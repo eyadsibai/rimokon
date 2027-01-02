@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
@@ -22,11 +23,11 @@ import (
 // market://launch?id=<package>, which opens it; any other link as it is. The TV says
 // nothing when it opens one, and an error when it can't: so each waits a moment for that.
 
-// marketLaunch opens a package (androidtvremote2 puts it before anything with no scheme).
+// marketLaunch opens a package: it goes before whatever has no scheme.
 const marketLaunch = "market://launch?id="
 
-// refusalChecks is how many times a launch looks for the TV's refusal, pollEvery apart:
-// androidtv's second of them, and once more as it closed.
+// refusalChecks is how many times a launch looks for the TV's refusal, pollEvery apart: for a
+// second, and once more.
 const refusalChecks = 21
 
 // findApp is the app the user's words name: an exact known app, then a
@@ -40,7 +41,7 @@ func (d *Driver) findApp(words []string) (device.App, error) {
 	lower := textfmt.Lower(name)
 	want := strings.ReplaceAll(lower, " ", "")
 	link := hasScheme(name)
-	literal := packageRe.MatchString(name) || link
+	literal := androidshell.Package.MatchString(name) || link
 	known := apps.Known("androidtv")
 	found := apps.Find(name)
 	if a := found; a != nil && a.AndroidTV != "" {
@@ -85,7 +86,7 @@ func (d *Driver) findApp(words []string) (device.App, error) {
 	}
 	return device.App{}, device.Errorf(device.ErrCantDo, fmt.Sprintf("no app called %s that Rimokon knows; "+
 		"give its package name (e.g. com.example.app; see: %s), or set up network debugging "+
-		"(%s) so any installed app opens by name", textfmt.Repr(name), d.beam("tv apps"), d.beam("tv adb setup")))
+		"(%s) so any installed app opens by name", textfmt.Repr(name), d.rimokon("tv apps"), d.rimokon("tv adb setup")))
 }
 
 // hasScheme says whether a link starts with a URL scheme, as urlparse finds one: a letter,
@@ -106,9 +107,9 @@ func hasScheme(link string) bool {
 	return true
 }
 
-// launch opens an app (a package) or a link, and fails as androidtv did when the TV says
-// it can't: naming what, or else the link itself (a package's name). fallback, when there is
-// one, is tried first then; an adb that can't open it either leaves the remote's failure.
+// launch opens an app (a package) or a link, and fails when the TV says it can't: naming what, or
+// else the link itself (a package's name). fallback, when there is one, is tried first then; an
+// adb that can't open it either leaves the remote's failure.
 func (s *session) launch(ctx context.Context, link, what string, fallback func() error) error {
 	s.ev.mu.Lock()
 	s.ev.refused, s.ev.errs = 0, nil // what it said before this launch isn't this launch's
@@ -206,16 +207,16 @@ func (d *Driver) wakePacket(ctx context.Context, h string) (string, error) {
 		return "", route.ErrWake
 	}
 	if d.elsewhere() {
-		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s doesn't answer, and Wake-on-LAN needs "+
-			"its MAC address, which is only saved for the configured TV (ANDROIDTV_HOST points elsewhere)", h))
+		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer, and Wake-on-LAN needs "+
+			"its MAC address, which is only saved for the configured TV (RIMOKON_ANDROIDTV_HOST points elsewhere)")
 	}
 	mac := d.fields["mac"]
 	if mac == "" {
 		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer and no MAC address is saved for Wake-on-LAN")
 	}
 	if loopback(h) { // an emulator (or a tunnel) on this machine: a wake packet would leave it
-		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s doesn't answer; it's on this machine, "+
-			"so there's nothing to wake over the network", h))
+		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer; it's on this machine, "+
+			"so there's nothing to wake over the network")
 	}
 	if err := wol.Send(ctx, mac, d.host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, err.Error(), err)
@@ -258,17 +259,12 @@ func (d *Driver) OpenShowPrepared(ctx context.Context, t shows.Title, prepare fu
 		}
 		a := device.App{ID: apps.Find(t.Service).AndroidTV, Name: t.Service}
 		return prepare(ctx, nil, a, func(ctx context.Context) error {
-			pkg := a.ID
 			// Only this package may handle VIEW. Never retry an unscoped intent.
-			cmd := shellLine([]string{"am", "start", "-a", "android.intent.action.VIEW", "-d", link, "-p", pkg})
-			reply, err := tv.runWith(ctx, tv.timeout, cmd+" </dev/null; exit $?\n", "shell", "sh")
-			if err != nil {
-				return err
+			opened, err := androidshell.View(ctx, tv, link, a.ID)
+			if err == nil && !opened {
+				err = errAdb("the TV couldn't open " + ifInstalled(t))
 			}
-			if amErrorRe.Match(reply.stdout) || amErrorRe.Match(reply.stderr) {
-				return errAdb("the TV couldn't open " + ifInstalled(t))
-			}
-			return nil
+			return err
 		})
 	}
 	return d.openShowLink(ctx, t, link, prepare)

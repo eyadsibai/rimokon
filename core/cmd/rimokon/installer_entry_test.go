@@ -20,7 +20,7 @@ func TestCheckoutInstallerPrivateDispatch(t *testing.T) {
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	settings := filepath.Join(root, "config", "rimokon", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
 		t.Fatal(err)
@@ -96,7 +96,7 @@ func TestCheckoutInstallerIntegratedDispatch(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	t.Setenv("PATH", "") // the native uninstall must not need a compiler
 	if code := run([]string{"rimokon", installer.ProtocolFlag}); code != 0 {
 		t.Errorf("private protocol: exit %d", code)

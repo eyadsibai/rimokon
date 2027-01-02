@@ -117,7 +117,7 @@ func TestSongOnADLNATV(t *testing.T) {
 				[]string{"Rock & <Roll>", "An artist", "An artist", "The album", "object.item.audioItem.musicTrack", "JPEG_SM"})
 			mediaEqual(t, f.coverRuns(), [][]string{{file, "0:2"}})
 			f.fetchesCover(it.Cover.Address, f.tv.Host())
-			if log := f.daemonLog() + f.beamText(); strings.Contains(log, "An artist") || strings.Contains(log, "Rock") {
+			if log := f.daemonLog() + f.rimokonText(); strings.Contains(log, "An artist") || strings.Contains(log, "Rock") {
 				t.Errorf("the log says what was played: %s", log)
 			}
 		})
@@ -202,6 +202,29 @@ func TestSongsWithOddTags(t *testing.T) {
 		mediaEqual(t, []any{st["title"], st["artist"], st["album"]}, c.want)
 		it := f.told().Item
 		mediaEqual(t, []string{it.Title, it.Artist, it.Album, it.Cover.Address}, []string{text(c.want[0]), text(c.want[1]), text(c.want[2]), ""})
+	}
+}
+
+// A file may be named anything. Its TV is told XML all the same, which has no place for control characters, and a
+// terminal is sent none of them.
+func TestNamesWithControlCharacters(t *testing.T) {
+	f := newFixture(t)
+	film, music := f.video("film\x1b[2J.mp4", nil, nil), f.video("song\x1b]0;x\a\n2 أغنية.mp3", nil, musicProbe("mp3", "mp3"))
+	f.ok("play", film, music)
+	f.until(object{"state": "playing", "index": 0})
+	mediaEqual(t, f.told().Item.Title, "film[2J.mp4")
+	f.ok("next")
+	f.until(object{"state": "playing", "index": 1})
+	mediaEqual(t, f.told().Item.Title, "song]0;x\n2 أغنية.mp3")
+	if out := f.cast("status").Out; !strings.HasSuffix(out, "\n   1. film[2J.mp4\n▶  2. song]0;x 2 أغنية.mp3\n") || strings.ContainsAny(out, "\x1b\a") {
+		t.Errorf("status says %q", out)
+	}
+
+	// A message may name the file
+	f.rimokonCast("--audio", f.video("silent\x1b[2J.mp4", nil, mediaInfo(mediaMP4, "h264", ""))).Want(0, "", "")
+	f.until(object{"state": "error"})
+	if out := f.cast("status").Out; !strings.HasPrefix(out, "error  (there's no sound in silent[2J.mp4)\n") {
+		t.Errorf("status says %q", out)
 	}
 }
 

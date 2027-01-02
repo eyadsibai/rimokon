@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // dns is what the stand-in DNS server does with a question: "no" (no such name), "silent",
@@ -148,7 +148,7 @@ func TestDial(t *testing.T) {
 	port := listen(t)
 	for _, c := range []struct {
 		host, dns string
-		want      string // Python's words, "" for a connection
+		want      string // the error's words, "" for a connection
 		getent    string // its arguments
 		asksDNS   bool
 	}{
@@ -184,7 +184,7 @@ func TestDial(t *testing.T) {
 			if err == nil {
 				conn.Close()
 			} else {
-				got, _ = py.OSError(err)
+				got, _ = textfmt.OSError(err)
 				var op *net.OpError
 				if !errors.As(err, &op) || op.Op != "dial" {
 					t.Errorf("%#v isn't a dial error", err)
@@ -334,8 +334,7 @@ func TestDialerPreservesLocalAddress(t *testing.T) {
 	}
 }
 
-// An address that never answers leaves time for the next, and the last error is the one
-// said, as Python's create_connection.
+// An address that never answers leaves time for the next, and the last error is the one said.
 func TestDialEach(t *testing.T) {
 	port := listen(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -345,7 +344,7 @@ func TestDialEach(t *testing.T) {
 	ips := []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}, {IP: net.ParseIP("127.0.0.2")}} // hangs, refuses
 	start := time.Now()
 	_, err := (Dialer{}).dialEach(ctx, "tcp", ips, hung)
-	if s, _ := py.OSError(err); s != "[Errno 111] Connection refused" || time.Since(start) > 1900*time.Millisecond {
+	if s, _ := textfmt.OSError(err); s != "[Errno 111] Connection refused" || time.Since(start) > 1900*time.Millisecond {
 		t.Errorf("%q after %v", s, time.Since(start))
 	}
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 2*time.Second)
@@ -479,7 +478,7 @@ func TestSilentDNS(t *testing.T) {
 	}
 	// neither has it: the server's silence is what's said
 	_, err := LookupIPAddr(context.Background(), "gone")
-	if s, _ := py.OSError(err); runtime.GOOS == "linux" && s != "[Errno -3] Temporary failure in name resolution" {
+	if s, _ := textfmt.OSError(err); runtime.GOOS == "linux" && s != "[Errno -3] Temporary failure in name resolution" {
 		t.Errorf("%v", err)
 	}
 
@@ -497,7 +496,7 @@ func TestSilentDNS(t *testing.T) {
 	_, hung, _ := net.SplitHostPort(hanging(t))
 	start = time.Now()
 	_, err = Dialer{Timeout: time.Second}.DialContext(context.Background(), "tcp", "indns.test:"+hung)
-	if s, _ := py.OSError(err); s != "timed out" || time.Since(start) < 900*time.Millisecond || runs() != "" {
+	if s, _ := textfmt.OSError(err); s != "timed out" || time.Since(start) < 900*time.Millisecond || runs() != "" {
 		t.Errorf("%v after %v, getent %q", err, time.Since(start), runs())
 	}
 }
@@ -613,8 +612,8 @@ func TestOwnDials(t *testing.T) {
 	}
 }
 
-// Nothing else in beam-core dials or looks up a name itself: that would work in a cgo build
-// and miss a .local name in a release.
+// Nothing else in Rimokon dials or looks up a name itself: that would work in a cgo build and miss
+// a .local name in a release.
 func TestEveryDialIsHere(t *testing.T) {
 	except := map[string]string{
 		"internal/caster/client.go":      `net.Dial("unix"`,                                            // a socket file
@@ -623,6 +622,7 @@ func TestEveryDialIsHere(t *testing.T) {
 		"internal/caster/automation.go":  `(&net.Dialer{Deadline: deadline}).DialContext(ctx, "unix",`, // existing caster socket only
 		"internal/mpris/mpris_linux.go":  `net.Dial("unix"`,                                            // the caster's socket file
 		"internal/mpris/news.go":         `net.DialUnix("unixgram"`,                                    // rimokon mpris's
+		"internal/qthost/qthost.go":      `new(net.Dialer).DialContext(ctx, "unix", socket)`,           // the Linux windows' own socket
 		"internal/contract/lab_linux.go": `net.DialTimeout("unix"`,                                     // the tests' lab: whether a name service's socket answers
 		"internal/shared/dbus/conn.go":   `d := net.Dialer{Timeout: 10 * time.Second}`,                 // the bus's socket file: it dials only "unix"
 		"internal/shared/wol/wol.go":     `net.ResolveUDPAddr(`,                                        // broadcast addresses only

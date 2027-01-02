@@ -7,8 +7,8 @@ import (
 )
 
 func TestRefusalsOmitHeaders(t *testing.T) {
-	_, beam := newFake(t)
-	server := &Server{Beam: beam, keyNow: func() string { return "test-key-that-is-not-sent" }}
+	_, rimokon := newFake(t)
+	server := &Server{Rimokon: rimokon, keyNow: func() string { return "test-key-that-is-not-sent" }}
 	for _, c := range []struct{ method, path, origin, absent string }{
 		{"GET", "/?t=wrong", "", "Set-Cookie"},
 		{"OPTIONS", "/cast", "https://example.invalid", "Access-Control-Allow-Origin"},

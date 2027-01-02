@@ -55,7 +55,7 @@ func TestRendererFactoryResetDoesNotWakeTV(t *testing.T) {
 	f := newFinder(nil, nil, false)
 	f.kind = func(string) string { return "dlna" }
 	f.settle = 0
-	f.beam = func(_ context.Context, _, _ string, _ time.Duration, words ...string) bool {
+	f.rimokon = func(_ context.Context, _, _ string, _ time.Duration, words ...string) bool {
 		t.Errorf("unexpected TV command %v", words)
 		return false
 	}

@@ -36,11 +36,9 @@ func TestForegroundHelper(t *testing.T) {
 }
 
 func TestForegroundExecHelper(t *testing.T) {
-	if !slices.Contains(os.Args, foregroundExecTestRun) {
-		t.Skip("foreground child helper")
-	}
+	asChild(t, foregroundExecTestRun)
 	os.Exit(RunChild(func(ctx context.Context, tool string, args []string, input string) int {
-		if demomode.Active() == nil || os.Getenv("LGTV_HOST") != "" || os.Getenv("HTTP_PROXY") != "" || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+		if demomode.Active() == nil || os.Getenv("RIMOKON_LG_HOST") != "" || os.Getenv("HTTP_PROXY") != "" || os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 			return 40
 		}
 		if tool == "cast" && slices.Equal(args, []string{"daemon"}) {
@@ -92,7 +90,7 @@ func TestForegroundAllComponentsUsePrivateProfileAndCleanUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), os.Args[0], foregroundTestRun)
-	cmd.Env = append(os.Environ(), "HOME="+sentinel, "XDG_CONFIG_HOME="+sentinel, "XDG_STATE_HOME="+sentinel, "LGTV_HOST=192.0.2.1", "HTTP_PROXY=http://192.0.2.1", "BEAM_NO_DISCOVERY=1")
+	cmd.Env = append(os.Environ(), "HOME="+sentinel, "XDG_CONFIG_HOME="+sentinel, "XDG_STATE_HOME="+sentinel, "RIMOKON_LG_HOST=192.0.2.1", "HTTP_PROXY=http://192.0.2.1", "RIMOKON_NO_DISCOVERY=1")
 	cmd.Stdin = strings.NewReader("rimokon type 'private example'\nexit\n")
 	out, err := cmd.CombinedOutput()
 	if err != nil {

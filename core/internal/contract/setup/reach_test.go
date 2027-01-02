@@ -49,7 +49,7 @@ func newScreenFirewall(t *testing.T) *home {
 	return h
 }
 
-// onTerminal is beam firewall on a terminal, with these answers: what it shows, and what sudo ran.
+// onTerminal is rimokon firewall on a terminal, with these answers: what it shows, and what sudo ran.
 func (h *home) onTerminal(typed string) (shown string, sudo []string) {
 	h.t.Helper()
 	must(h.t, removeFile(h.Path(sudoRuns)))
@@ -135,12 +135,12 @@ func TestFirewall_ClosedAgainAfterThePortsChanged(t *testing.T) {
 		asksFor(other(deleted), other(delTCP), other(delUDP), delTCP), other(deleted), other(delTCP), other(delUDP), delTCP)
 }
 
-// CAST_HOST is where a cast goes, whatever TV is picked, so the casting rule is for it. The wireless screen
+// RIMOKON_CAST_HOST is where a cast goes, whatever TV is picked, so the casting rule is for it. The wireless screen
 // stays with the TV, and so do its rules (#855).
 func TestFirewall_CastingToAnotherAddress(t *testing.T) {
 	h := newScreenFirewall(t)
 	other := strings.NewReplacer("192.0.2.9", "192.0.2.77").Replace
-	to := h.with("CAST_HOST=192.0.2.77")
+	to := h.with("RIMOKON_CAST_HOST=192.0.2.77")
 	fw, remove := []string{"firewall"}, []string{"firewall", "remove"}
 	const addsCast = "adding:   rimokon cast (tcp+udp 8765)\ndone. 192.0.2.77 can now reach this machine for casting.\n"
 	h.ufw(rule+tcpRule+udpRule, false)
@@ -156,11 +156,11 @@ func TestFirewall_CastingToAnotherAddress(t *testing.T) {
 		asksFor(other(deleted), delTCP), other(deleted), delTCP)
 	// The TV's own address there is the usual case
 	h.ufw(rule+tcpRule+udpRule, false)
-	h.with("CAST_HOST=192.0.2.9").firewall(fw, 0, okCast+okTCP+okUDP, asksFor())
+	h.with("RIMOKON_CAST_HOST=192.0.2.9").firewall(fw, 0, okCast+okTCP+okUDP, asksFor())
 	// A TV that isn't found keeps nobody from casting
 	h.write("default = 'box'\n[tv.box]\nkind = 'lg'\n")
 	h.ufw("", false)
-	to.firewall(fw, 1, addsCast, regexp.MustCompile(`(?s)\A(lgtv|beam): .*beam: can't tell the TV's address\n`), other(add))
+	to.firewall(fw, 1, addsCast, regexp.MustCompile(`(?s)\A(lgtv|rimokon): .*rimokon: can't tell the TV's address\n`), other(add))
 	// The wireless screen is another TV's: this one can't show it
 	h.write("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
 	to.firewall(fw, 0, addsCast, asksFor(other(shown)), other(add))
@@ -179,14 +179,14 @@ func TestFirewall_AnotherTVForOneCommand(t *testing.T) {
 	h := newScreenFirewall(t)
 	other := strings.NewReplacer("192.0.2.9", "192.0.2.77").Replace
 	h.ufw(other(rule+tcpRule+udpRule), false)
-	h.with("ANDROIDTV_HOST=192.0.2.77").firewall([]string{"firewall"}, 0, okCast+okTCP+okUDP, asksFor())
+	h.with("RIMOKON_ANDROIDTV_HOST=192.0.2.77").firewall([]string{"firewall"}, 0, okCast+okTCP+okUDP, asksFor())
 	h.services("firewalld")
 	const firewalld = "firewalld is running, and Rimokon only changes ufw: there, let "
-	h.with("ANDROIDTV_HOST=192.0.2.77").firewall([]string{"firewall"}, 0,
+	h.with("RIMOKON_ANDROIDTV_HOST=192.0.2.77").firewall([]string{"firewall"}, 0,
 		firewalld+"192.0.2.77 reach TCP and UDP 8765 for casting, and "+allPorts+" for the wireless screen.\n", "")
-	h.with("CAST_HOST=192.0.2.77").firewall([]string{"firewall"}, 0,
+	h.with("RIMOKON_CAST_HOST=192.0.2.77").firewall([]string{"firewall"}, 0,
 		firewalld+"192.0.2.77 reach TCP and UDP 8765 for casting; there, let 192.0.2.9 reach "+allPorts+" for the wireless screen.\n", "")
-	h.with("CAST_HOST=192.0.2.77", "DLNA_PORT=0").firewall([]string{"firewall"}, 0, "firewalld is running, and Rimokon only changes ufw: "+
+	h.with("RIMOKON_CAST_HOST=192.0.2.77", "RIMOKON_DLNA_PORT=0").firewall([]string{"firewall"}, 0, "firewalld is running, and Rimokon only changes ufw: "+
 		"casting picks a free port each time, which no rule can follow (set cast.dlna_port); there, let 192.0.2.9 reach "+allPorts+" for the wireless screen.\n", "")
 }
 
@@ -234,7 +234,7 @@ func TestFirewall_TheWirelessScreensPortsThatCantBeOpened(t *testing.T) {
 	}
 }
 
-// beam screen status, a while after the wireless screen started, names what it finds in the way.
+// rimokon screen status, a while after the wireless screen started, names what it finds in the way.
 func TestScreenStatus_WhatKeepsTheTVOut(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the wireless screen is Linux only")
@@ -250,7 +250,7 @@ func TestScreenStatus_WhatKeepsTheTVOut(t *testing.T) {
 	h.File("config/sunshine/tv-screen.log", "", 0o600)
 	ago := time.Now().Add(-90 * time.Second)
 	must(t, os.Chtimes(h.Path("run/tv-screen/sunshine.conf.running"), ago, ago))
-	r := h.lab.Beam(h.Home, nil, "screen", "status")
+	r := h.lab.Rimokon(h.Home, nil, "screen", "status")
 	lines := strings.Split(r.Out, "\n")
 	if r.Code != 0 || len(lines) != 4 || !strings.HasPrefix(lines[0], "screen:  mirroring eDP-1, waiting for Moonlight, audio: ") ||
 		lines[1] != "no TV has connected in 1 minute. What's in the way:" ||
@@ -275,7 +275,7 @@ func TestDoctor_AVPNThatTakesTheAnswersToTheTV(t *testing.T) {
 	h := newFirewall(t)
 	h.services()
 	h.vpn("tailscale0")
-	r := h.lab.Beam(h.Home, nil, "doctor", "--json")
+	r := h.lab.Rimokon(h.Home, nil, "doctor", "--json")
 	var said struct {
 		Checks []struct{ Group, Status, Title, Detail, Fix string }
 	}

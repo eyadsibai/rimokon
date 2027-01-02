@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Synthetic credential values are compared without ever printing the header.
@@ -16,7 +16,7 @@ const linkCookieValue = "test-only-link-cookie"
 
 func cookieMedia(t *testing.T, address, cookies string) Media {
 	t.Helper()
-	o := py.NewObject().Set("url", address).Set("cookies", cookies).
+	o := jsonv.NewObject().Set("url", address).Set("cookies", cookies).
 		Set("http_headers", headers("Cookie", "unscoped-test-value", "X-Test", "preserved"))
 	l := linkOf(o, "")
 	if l == nil || len(l.Media) != 1 {
@@ -129,10 +129,10 @@ func TestLinkCookiesStayWithTheirSelectedFormat(t *testing.T) {
 	const picture = "https://pic.example.test/picture"
 	const sound = "https://snd.example.test/sound"
 	const page = "https://page.example.test/watch"
-	o := py.NewObject().Set("cookies", "top="+linkCookieValue+"; Domain=.example.test; Path=/").
+	o := jsonv.NewObject().Set("cookies", "top="+linkCookieValue+"; Domain=.example.test; Path=/").
 		Set("requested_formats", []any{
-			py.NewObject().Set("url", picture).Set("cookies", "pic="+linkCookieValue+"; Domain=.example.test; Path=/; Secure"),
-			py.NewObject().Set("url", sound),
+			jsonv.NewObject().Set("url", picture).Set("cookies", "pic="+linkCookieValue+"; Domain=.example.test; Path=/; Secure"),
+			jsonv.NewObject().Set("url", sound),
 		})
 	l := linkOf(o, "")
 	w := onWeb(t, map[string]func(*http.Request) *http.Response{picture: answer(200, "v"), sound: answer(200, "a")})
@@ -312,13 +312,13 @@ func TestLinkCookieValuesDoNotBecomeATitle(t *testing.T) {
 	const media = "https://media.example.test/v"
 	for _, row := range []struct {
 		raw     string
-		headers *py.Object
+		headers *jsonv.Object
 	}{
 		{"sid=" + linkCookieValue + "; Domain=media.example.test; Path=/", nil},
 		{"", headers("Cookie", "sid="+linkCookieValue)},
 		{"sid=" + linkCookieValue + "; Domain=unrelated.test; Path=/", nil},
 	} {
-		o := py.NewObject().Set("url", media).Set("title", "video "+linkCookieValue).Set("cookies", row.raw).Set("http_headers", row.headers)
+		o := jsonv.NewObject().Set("url", media).Set("title", "video "+linkCookieValue).Set("cookies", row.raw).Set("http_headers", row.headers)
 		l := linkOf(o, "")
 		if l == nil || strings.Contains(l.Title, linkCookieValue) {
 			t.Fatal("credentials survived in the title")
@@ -352,12 +352,12 @@ func TestLinkCookieExpiryIsCheckedForEachRequest(t *testing.T) {
 func TestLinkCookieMalformedMetadataDoesNotBecomeATitle(t *testing.T) {
 	for _, row := range []struct {
 		raw     string
-		headers *py.Object
+		headers *jsonv.Object
 	}{
 		{`sid="` + linkCookieValue + `; Domain=media.example.test`, nil},
 		{"", headers("Cookie", `sid="`+linkCookieValue)},
 	} {
-		o := py.NewObject().Set("url", "https://media.example.test/v").Set("title", "video "+linkCookieValue).Set("cookies", row.raw).Set("http_headers", row.headers)
+		o := jsonv.NewObject().Set("url", "https://media.example.test/v").Set("title", "video "+linkCookieValue).Set("cookies", row.raw).Set("http_headers", row.headers)
 		l := linkOf(o, "")
 		if l == nil || strings.Contains(l.Title, linkCookieValue) {
 			t.Fatal("malformed credentials survived in the title")
@@ -424,15 +424,15 @@ func TestLinkCookieUnselectedMetadataStaysPrivate(t *testing.T) {
 	const otherCookie = "offered-format-private"
 	const rawCookie = "offered-header-private"
 	const nestedCookie = "nested-download-private"
-	o := py.NewObject().Set("title", "Film "+otherCookie+" "+rawCookie+" "+nestedCookie).
+	o := jsonv.NewObject().Set("title", "Film "+otherCookie+" "+rawCookie+" "+nestedCookie).
 		Set("url", media).Set("protocol", "https").
 		Set("formats", []any{
-			py.NewObject().Set("url", "https://media.example.test/other.mp4").
+			jsonv.NewObject().Set("url", "https://media.example.test/other.mp4").
 				Set("cookies", "unused="+otherCookie+"; Domain=media.example.test; Path=/"),
-			py.NewObject().Set("http_headers", headers("Cookie", "unused="+rawCookie)),
+			jsonv.NewObject().Set("http_headers", headers("Cookie", "unused="+rawCookie)),
 		}).Set("requested_downloads", []any{
-		py.NewObject().Set("formats", []any{
-			py.NewObject().Set("cookies", "unused="+nestedCookie+"; Domain=media.example.test; Path=/"),
+		jsonv.NewObject().Set("formats", []any{
+			jsonv.NewObject().Set("cookies", "unused="+nestedCookie+"; Domain=media.example.test; Path=/"),
 		}),
 	})
 	l := linkOf(o, "")
@@ -454,7 +454,7 @@ func TestLinkCookieAmbiguousAttributeTitleFailsClosed(t *testing.T) {
 		{"malformed attribute", "session=allowed; Domain=media.example.test; Path=" + linkCookieValue},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			o := py.NewObject().Set("url", "https://media.example.test/v").
+			o := jsonv.NewObject().Set("url", "https://media.example.test/v").
 				Set("title", "Film "+linkCookieValue).Set("cookies", row.field)
 			l := linkOf(o, "")
 			if l == nil || strings.Contains(l.Title, linkCookieValue) {
@@ -471,7 +471,7 @@ func TestLinkCookieEscapedValuesDoNotBecomeATitle(t *testing.T) {
 		"Film review%3D%6f%6E%6c%79",
 		"Film 100% progress review%3donly",
 	} {
-		o := py.NewObject().Set("url", "https://media.example.test/v").
+		o := jsonv.NewObject().Set("url", "https://media.example.test/v").
 			Set("title", title).Set("cookies", "session="+value+"; Domain=media.example.test; Path=/; prefix=review; Domain=media.example.test; Path=/")
 		l := linkOf(o, "")
 		if l == nil || l.Title != "link" {
@@ -560,7 +560,7 @@ func TestLinkCookieTitleThreshold(t *testing.T) {
 		{"short octal", `pref="a\054b"`, "a,b", "a,b"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			l := linkOf(py.NewObject().Set("title", tc.title).Set("url", "https://media.example.test/v").Set("cookies", tc.cookies+"; Domain=.example.test; Path=/"), "")
+			l := linkOf(jsonv.NewObject().Set("title", tc.title).Set("url", "https://media.example.test/v").Set("cookies", tc.cookies+"; Domain=.example.test; Path=/"), "")
 			if l == nil || l.Title != tc.want {
 				t.Fatal("title did not protect long credentials while retaining ordinary short text")
 			}

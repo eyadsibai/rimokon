@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
-// Package cast is a simulated Google Cast device for Beam's tests. It provides
-// CASTV2 over TLS, Eureka over HTTPS and HTTP, and the HTTP control endpoints of
-// tests/sim/cast_sim.py. The simulator never listens outside loopback.
+// Package cast simulates a Google Cast receiver. It serves Cast V2 over TLS,
+// Eureka over HTTP and HTTPS, and HTTP controls for tests. It listens only on loopback.
 // Between clears or resets it records at most 4096 Cast/Eureka requests and
 // 4 MiB of variable input bytes. Over-limit Cast requests close their sender;
 // Eureka returns 503. State and control requests remain available.
@@ -15,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -65,15 +64,16 @@ type Sim struct {
 	muted                                                                                 bool
 	app                                                                                   *app
 	media                                                                                 *media
-	lastIdle                                                                              *py.Object
+	lastIdle                                                                              *jsonv.Object
 	duration, speed                                                                       float64
 	standby, inactiveInput                                                                bool
 	refuse, silent, noEureka, noHTTPS, eureka403, refuseLoad, refuseVolume, noMDX, noPong bool
 	dropAfter                                                                             int
 	messages, loads, screenIDs, eureka                                                    []any
 	historyBytes                                                                          int
-	refuseMedia                                                                           string // optional refusal reason for PLAY, PAUSE, STOP and SEEK
-	ignoreMediaStatus                                                                     bool   // GET_STATUS receives no reply; media control still works
+	refuseMedia                                                                           string  // optional refusal reason for PLAY, PAUSE, STOP and SEEK
+	ignoreMediaStatus                                                                     bool    // GET_STATUS receives no reply; media control still works
+	slowStatus                                                                            float64 // seconds until that reply gets through: a packet was lost on a long way
 	holdLoadReply                                                                         bool
 	heldLoads                                                                             map[*connection]heldLoadReply
 	foreignControlReply                                                                   string  // one-shot collision on the selected media command
@@ -272,6 +272,7 @@ func (s *Sim) resetLocked() {
 	s.refuseLoad, s.refuseVolume, s.noMDX, s.noPong, s.dropAfter = false, false, false, false, 0
 	s.refuseMedia = ""
 	s.ignoreMediaStatus = false
+	s.slowStatus = 0
 	s.holdLoadReply, s.heldLoads = false, nil
 	s.foreignControlReply = ""
 	s.slowLaunch, s.slowPause, s.slowStop, s.refuseLoads, s.standbyAfter, s.noCEC = 0, 0, 0, 0, 0, false
@@ -295,7 +296,7 @@ func (s *Sim) admitHistoryLocked(bytes int) bool {
 
 func (s *Sim) nextLocked() int { n := s.next; s.next++; return n }
 
-func (s *Sim) stateLocked() *py.Object {
+func (s *Sim) stateLocked() *jsonv.Object {
 	var id, name string
 	if s.app != nil {
 		id, name = s.app.id, s.app.name
@@ -319,18 +320,18 @@ func (s *Sim) stateLocked() *py.Object {
 }
 
 // State returns an independent snapshot, in the same JSON shape as /_sim/state.
-func (s *Sim) State() *py.Object {
+func (s *Sim) State() *jsonv.Object {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return clone(s.stateLocked()).(*py.Object)
+	return clone(s.stateLocked()).(*jsonv.Object)
 }
 
 // clone keeps a snapshot independent even for nested LOAD metadata and track
-// arrays. The state consists of the ordered JSON values accepted by py.Load.
+// arrays. The state consists of the ordered JSON values accepted by jsonv.Load.
 func clone(v any) any {
 	switch value := v.(type) {
-	case *py.Object:
-		out := py.NewObject()
+	case *jsonv.Object:
+		out := jsonv.NewObject()
 		for _, key := range value.Keys {
 			out.Set(key, clone(value.Get(key)))
 		}

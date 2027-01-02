@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -18,10 +18,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
 
-// beam tv off --in <time> and --cancel: the sleep timer (internal/sleeptimer), for the TV it's
+// rimokon tv off --in <time> and --cancel: the sleep timer (internal/sleeptimer), for the TV it's
 // set for, whichever is the current one by then.
 
-// sleepArgs is what follows off in beam off --in ... and beam tv off --in ..., or --cancel; ok is
+// sleepArgs is what follows off in rimokon off --in ... and rimokon tv off --in ..., or --cancel; ok is
 // false for any other command.
 func sleepArgs(words []string) (args []string, ok bool) {
 	if len(words) > 0 && words[0] == "tv" {
@@ -34,7 +34,7 @@ func sleepArgs(words []string) (args []string, ok bool) {
 }
 
 // sleepOf sets or cancels the timer of the TV tv.
-func (b *beam) sleepOf(ctx context.Context, tv *config.Dict, args []string) int {
+func (b *rimokon) sleepOf(ctx context.Context, tv *config.Dict, args []string) int {
 	name := tv.Value("name")
 	if name == "" {
 		return b.die(errNoTV.Error())
@@ -73,7 +73,7 @@ func (b *beam) sleepOf(ctx context.Context, tv *config.Dict, args []string) int 
 	}
 	secs, err := sleeptimer.Parse(length)
 	if err != nil {
-		fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
+		fmt.Fprintf(b.stderr, "%s: %s\n", naming.New, err)
 		return 2
 	}
 	when, err := sleeptimer.Set(ctx, name, sleeptimer.TVOf(tv), secs, b.launcher())
@@ -85,10 +85,10 @@ func (b *beam) sleepOf(ctx context.Context, tv *config.Dict, args []string) int 
 	return 0
 }
 
-// sleepHidden is beam --sleep-timer ..., which nobody types: fire, wait and off, which a timer
-// runs with its token and which do nothing with another, and status [--json] and cancel <tv>,
-// for what the bash beam still does itself.
-func (b *beam) sleepHidden(ctx context.Context, args []string) int {
+// sleepHidden is rimokon --sleep-timer ..., which nobody types: fire, wait and off, which a timer
+// runs with its token and which do nothing with another, and status [--json] and cancel <tv>, for
+// scripts.
+func (b *rimokon) sleepHidden(ctx context.Context, args []string) int {
 	b.logAs = "-"
 	switch {
 	case len(args) == 1 && args[0] == schedule.WorkerVerb:
@@ -118,7 +118,7 @@ func (b *beam) sleepHidden(ctx context.Context, args []string) int {
 
 // timers are the sleep timers that are running, but not one set for another TV than has its name
 // now: that one will turn nothing off.
-func (b *beam) timers(ctx context.Context) []sleeptimer.Left {
+func (b *rimokon) timers(ctx context.Context) []sleeptimer.Left {
 	var list []sleeptimer.Left
 	for _, t := range sleeptimer.List(ctx) {
 		if is := named(t.TV); is != nil && t.Is.Same(*is) {
@@ -128,18 +128,18 @@ func (b *beam) timers(ctx context.Context) []sleeptimer.Left {
 	return list
 }
 
-// sleeping is the timers as beam status --json has them: {tv: {"sleep_at", "sleep_in"}}.
-func (b *beam) sleeping(ctx context.Context) *py.Object {
-	all := py.NewObject()
+// sleeping is the timers as rimokon status --json has them: {tv: {"sleep_at", "sleep_in"}}.
+func (b *rimokon) sleeping(ctx context.Context) *jsonv.Object {
+	all := jsonv.NewObject()
 	for _, t := range b.timers(ctx) {
-		all.Set(t.TV, py.NewObject().Set("sleep_at", t.At).Set("sleep_in", py.Number(fmt.Sprint(t.In))))
+		all.Set(t.TV, jsonv.NewObject().Set("sleep_at", t.At).Set("sleep_in", jsonv.Number(fmt.Sprint(t.In))))
 	}
 	return all
 }
 
 // launcher is the stable executable a sleep timer runs when its time comes.
-func (b *beam) launcher() string {
-	for _, path := range []string{b.startedAs, b.beamPath()} {
+func (b *rimokon) launcher() string {
+	for _, path := range []string{b.startedAs, b.rimokonPath()} {
 		if st, err := os.Stat(path); err == nil && !st.IsDir() && filepath.IsAbs(path) {
 			return path
 		}
@@ -163,7 +163,7 @@ func named(name string) *sleeptimer.TV {
 // sleepOff turns off the TV that the timer with this token was set for, when the one called name
 // is still that TV; otherwise no TV gets anything (exit 2). It goes by the settings as it reads
 // them now, once.
-func (b *beam) sleepOff(ctx context.Context, name, token string) int {
+func (b *rimokon) sleepOff(ctx context.Context, name, token string) int {
 	b.words, b.logAs = []string{"tv", "off"}, ""
 	// The worker's stderr goes to the service manager's journal, where setting values
 	// don't belong. Restore the previous environment for a caller that continues.
@@ -196,7 +196,7 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 		}
 	}
 	if why != "" {
-		fmt.Fprintf(b.stderr, "%s: the sleep timer turned nothing off: %s\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(why)))
+		fmt.Fprintf(b.stderr, "%s: the sleep timer turned nothing off: %s\n", naming.New, textfmt.PrintableLines(fmt.Sprint(why)))
 		b.logAs = "-"
 		rimokonlog.LogSafe("sleep", "WARN", "the sleep timer turned nothing off: "+why, "")
 		return 2
@@ -204,9 +204,9 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 	is := sleeptimer.TVOf(tv)
 	b.exportSnapshot(snapshot.Environment, tv)
 	// This TV, not the settings' current one: what the driver learns is saved for it
-	os.Setenv("BEAM_TV", name)
-	os.Setenv("BEAM_TV_KIND", is.Kind)
-	os.Setenv("BEAM_TV_HOST", tv.Value("host"))
+	os.Setenv("RIMOKON_TV", name)
+	os.Setenv("RIMOKON_TV_KIND", is.Kind)
+	os.Setenv("RIMOKON_TV_HOST", tv.Value("host"))
 	cfg := device.Config{Name: name, Kind: is.Kind, Host: tv.Value("host"), Fields: map[string]string{}}
 	for _, k := range tv.Keys() {
 		cfg.Fields[k] = tv.Value(k)
@@ -216,6 +216,6 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 		return b.die(err.Error())
 	}
 	b.settings, b.byItself = s, true
-	c := &command{beam: b, drv: drv, tv: name, kind: cfg.Kind, timer: true}
+	c := &command{rimokon: b, drv: drv, tv: name, kind: cfg.Kind, timer: true}
 	return c.dispatch(pair.ByItself(ctx), opOff, nil, tv)
 }

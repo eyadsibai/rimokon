@@ -38,17 +38,31 @@ func TestAway_ALongWay(t *testing.T) {
 				if away {
 					h.Away()
 				}
-				answer := h.Beam("-s", "den", "vol")
+				answer := h.Rimokon("-s", "den", "vol")
 				answer.WantMatch(0, `.+\n`, "")
 				far.Late(tc.late)
 				if away {
-					h.Beam("-s", "den", "vol").Want(0, answer.Out, "")
+					h.Rimokon("-s", "den", "vol").Want(0, answer.Out, "")
 					return
 				}
-				contract.Within(t, tc.late, func() { h.Beam("-s", "den", "vol").WantMatch(1, "", `.+\n`) })
+				contract.Within(t, tc.late, func() { h.Rimokon("-s", "den", "vol").WantMatch(1, "", `.+\n`) })
 			})
 		})
 	}
+}
+
+// So it is when every device is asked at once, where each has 3 s at home.
+func TestAway_EveryDevice(t *testing.T) {
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h := newSpeakers(t)
+		far := contract.Far(t, loopback, h.sonos.Port())
+		h.ConfigTOML(speakerTable("den", "sonos", far.Host, fmt.Sprintf("port = %d", h.sonos.Port())))
+		if away {
+			h.Away()
+		}
+		far.Late(4 * time.Second)
+		h.Rimokon("status", "--all", "--json").WantMatch(0, fmt.Sprintf(`(?s).*"reachable": ?%v.*`, away), "")
+	})
 }
 
 // What a speaker is told goes straight to it: its volume works as at home, on any way to it.
@@ -56,8 +70,8 @@ func TestAway_Control(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(speakerTable("den", "sonos", loopback, fmt.Sprintf("port = %d", h.sonos.Port())))
 	h.Away()
-	h.Beam("-s", "den", "vol", "30").Want(0, "", "")
-	h.Beam("-s", "den", "mute").Want(0, "", "")
+	h.Rimokon("-s", "den", "vol", "30").Want(0, "", "")
+	h.Rimokon("-s", "den", "mute").Want(0, "", "")
 	if s := h.sonos.State(); s.Volume != 30 || !s.Muted {
 		t.Errorf("the speaker is at %d, muted: %v", s.Volume, s.Muted)
 	}

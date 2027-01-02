@@ -25,7 +25,7 @@ func TestEveryCommandsNameIsSaidOfAScene(t *testing.T) {
 		}
 	}
 	var out, errs bytes.Buffer
-	if code := (&beam{stdout: &out, stderr: &errs}).listScenes(); code != 0 {
+	if code := (&rimokon{stdout: &out, stderr: &errs}).listScenes(); code != 0 {
 		t.Fatalf("exit %d: %s", code, &errs)
 	}
 	for _, name := range commandWords {

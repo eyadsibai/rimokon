@@ -63,7 +63,8 @@ func (g *guide) try(command, name string, code int, says string) {
 func TestChecksForARealTV(t *testing.T) {
 	g := openGuide(t)
 	g.sim.Set(to{"record_key_actions": true})
-	g.has("rimokon setup") // (its own tests: cli/setup_samsung_linux_test.go)
+	g.has("rimokon setup")    // (its own tests: cli/setup_samsung_linux_test.go)
+	g.has("rimokon discover") // (for a set from before 2016: contract/discover's TestRecognised_ASamsungFromBefore2016)
 
 	// Pairing
 	g.try("rimokon pair", "", 0, "paired.\n")
@@ -134,7 +135,7 @@ func TestChecksForARealTV(t *testing.T) {
 	_, script, _ := strings.Cut(g.text, "\n```sh\n")
 	script, _, _ = strings.Cut(script, "\n```\n")
 	if _, err := exec.LookPath("openssl"); err == nil {
-		script = strings.Replace(script, "$(rimokon tv host)", strings.TrimSpace(g.Beam("tv", "host").Out), 1)
+		script = strings.Replace(script, "$(rimokon tv host)", strings.TrimSpace(g.Rimokon("tv", "host").Out), 1)
 		out, err := exec.CommandContext(t.Context(), "bash", "-c", script).CombinedOutput()
 		must(t, err)
 		c, err := tls.Dial("tcp", net.JoinHostPort(g.host, "8002"), &tls.Config{InsecureSkipVerify: true})

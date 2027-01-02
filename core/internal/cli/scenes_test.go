@@ -5,8 +5,8 @@ import (
 	"testing"
 )
 
-// A scene's line: its comment, then Python's shlex.split's words with a quote in the line,
-// read -ra's without, as the bash beam had them, but for a # in quotes (#260)
+// A scene's line: its comment, then its words: as a shell has them with a quote in the line, else
+// split at spaces and tabs. A # in quotes is the word's (#260)
 func TestSceneWords(t *testing.T) {
 	for _, c := range []struct {
 		line, shown string
@@ -51,13 +51,13 @@ func TestSceneWords(t *testing.T) {
 	}
 }
 
-// bashQuote is bash's printf %q
-func TestBashQuote(t *testing.T) {
+// As bash's printf %q writes them
+func TestShellEscape(t *testing.T) {
 	for in, want := range map[string]string{"/home/me/scenes/status": "/home/me/scenes/status", "a b": `a\ b`,
 		"it's": `it\'s`, "x~y": "x~y", "~x": `\~x`, "#x": `\#x`, "a#b": "a#b", "a=b": "a=b", "a,b": `a\,b`,
 		"a^b": `a\^b`, "a%b@c+d:e": "a%b@c+d:e", "é": "é", "a\tb": `$'a\tb'`, "a!b": `a\!b`, "a{b}": `a\{b\}`,
 		"a*b": `a\*b`, "a$b`c": "a\\$b\\`c"} {
-		if got := bashQuote(in); got != want {
+		if got := shellEscape(in); got != want {
 			t.Errorf("%q: %s, want %s", in, got, want)
 		}
 	}

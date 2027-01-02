@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const peekSignalRole = "RIMOKON_TEST_PEEK_SIGNAL_ROLE"
@@ -29,7 +29,7 @@ const peekSignalDescendant = "RIMOKON_TEST_PEEK_SIGNAL_DESCENDANT"
 const peekSignalStubborn = "RIMOKON_TEST_PEEK_SIGNAL_STUBBORN"
 
 // A terminal's signal reaches the process group, and the viewer can close its
-// IPC connection before Beam's own signal handler runs. Exercise that delivery
+// IPC connection before Rimokon's own signal handler runs. Exercise that delivery
 // order explicitly, then the real terminal-group signal with a separated mpv.
 func TestPeekTerminalSignalOrdering(t *testing.T) {
 	if role := os.Getenv(peekSignalRole); role != "" {
@@ -44,7 +44,7 @@ func TestPeekTerminalSignalOrdering(t *testing.T) {
 		default:
 			t.Fatalf("unexpected fixture role %q", role)
 		}
-		c := &command{beam: &beam{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg",
+		c := &command{rimokon: &rimokon{stdout: os.Stdout, stderr: os.Stderr}, kind: "lg",
 			drv: fakeDriver{s: &screenTV{shot: &image.Shot{Data: []byte("frame")}}}}
 		if role == "driver" {
 			c.kind, c.drv = "androidtv", &adbDriver{did: new([]string), shot: []byte("frame")}
@@ -78,7 +78,7 @@ func TestPeekTerminalSignalOrdering(t *testing.T) {
 		{"stubborn viewer", "driver", syscall.SIGINT, false, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			dir, err := os.MkdirTemp("/tmp", "beam-peek-signal-")
+			dir, err := os.MkdirTemp("/tmp", "rimokon-peek-signal-")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -91,7 +91,7 @@ func TestPeekTerminalSignalOrdering(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wrapper := "#!/bin/sh\nexport " + peekSignalRole + "=viewer\nexec " + py.ShellQuote(exe) + ` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"` + "\n"
+			wrapper := "#!/bin/sh\nexport " + peekSignalRole + "=viewer\nexec " + textfmt.ShellQuote(exe) + ` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"` + "\n"
 			if err := os.WriteFile(filepath.Join(dir, "mpv"), []byte(wrapper), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +141,7 @@ func TestPeekTerminalSignalOrdering(t *testing.T) {
 				}
 			} else if pgid == terminal {
 				// Reproduce delivery to the viewer first, while the shell waits
-				// for Beam. Delay Beam's own dispatch until its viewer-exit
+				// for Rimokon. Delay Rimokon's own dispatch until its viewer-exit
 				// path returns. A killed viewer must not be mistaken for a
 				// user's window close merely due to this ordering.
 				if tc.script {
@@ -358,7 +358,7 @@ func TestKilledPeekStopsViewer(t *testing.T) {
 		return
 	}
 	sandbox(t, "")
-	dir, err := os.MkdirTemp("/tmp", "beam-killed-peek-")
+	dir, err := os.MkdirTemp("/tmp", "rimokon-killed-peek-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,7 +368,7 @@ func TestKilledPeekStopsViewer(t *testing.T) {
 		t.Fatal(err)
 	}
 	mpv := filepath.Join(dir, "mpv")
-	if err := os.WriteFile(mpv, []byte("#!/bin/sh\nexport "+peekSignalRole+"=viewer\nexec "+py.ShellQuote(exe)+` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"`+"\n"), 0700); err != nil {
+	if err := os.WriteFile(mpv, []byte("#!/bin/sh\nexport "+peekSignalRole+"=viewer\nexec "+textfmt.ShellQuote(exe)+` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"`+"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)

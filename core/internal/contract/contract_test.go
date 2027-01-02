@@ -70,7 +70,7 @@ func stray([]string) int {
 }
 
 // holdsTheRange is a run in a network of its own that holds open as many connections as it's
-// given ports for them, and says which of an LG TV's ports are taken then, and what beam screen's
+// given ports for them, and says which of an LG TV's ports are taken then, and what rimokon screen's
 // check of Sunshine's finds.
 func holdsTheRange([]string) int {
 	if code, ran := runInNamespace(); ran {
@@ -132,13 +132,13 @@ func whichNetwork([]string) int {
 
 // What a run is given is the home's, whatever the run of the tests was started with.
 func TestARunGetsNothingOfYours(t *testing.T) {
-	for k, v := range map[string]string{"DISPLAY": ":77", "WAYLAND_DISPLAY": "wayland-77", "LGTV_HOST": "127.0.0.77",
-		"BEAM_TV": "yours", "HOME": "/home/yours", "SSH_AUTH_SOCK": "/run/yours", "BEAM_NO_DISCOVERY": "0"} {
+	for k, v := range map[string]string{"DISPLAY": ":77", "WAYLAND_DISPLAY": "wayland-77", "RIMOKON_LG_HOST": "127.0.0.77",
+		"RIMOKON_TV": "yours", "HOME": "/home/yours", "SSH_AUTH_SOCK": "/run/yours", "RIMOKON_NO_DISCOVERY": "0"} {
 		t.Setenv(k, v)
 	}
 	h := New(t)
 	r := h.Script("env; command -v systemctl hyprctl adb curl cec-client pkill; exit 0").Wait()
-	want := []string{"BEAM_NO_DISCOVERY=1", "BEAM_TEST_KEY_WAIT=3600", startedByRimokon + "=1", ownfile.OnPathVariable + "=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus",
+	want := []string{"RIMOKON_NO_DISCOVERY=1", "RIMOKON_TEST_KEY_WAIT=3600", ownfile.OnPathVariable + "=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus",
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus", "GORACE=atexit_sleep_ms=0", "HOME=" + h.Dir, "HTTPS_PROXY=" + deadProxy,
 		"HTTP_PROXY=" + deadProxy, "LANG=C.UTF-8", "PATH=" + h.Dir + "/bin",
 		"TMPDIR=" + h.Dir + "/tmp", "XDG_CACHE_HOME=" + h.Dir + "/cache", "XDG_CONFIG_HOME=" + h.Dir + "/config",
@@ -158,28 +158,28 @@ func TestARunGetsNothingOfYours(t *testing.T) {
 func TestInstalledBinaryAndAliases(t *testing.T) {
 	t.Parallel()
 	h := New(t)
-	beam, err := os.Lstat(h.Path("install/bin/beam"))
+	rimokon, err := os.Lstat(h.Path("install/bin/rimokon"))
 	h.must(err)
-	if !beam.Mode().IsRegular() || beam.Mode()&0o111 == 0 {
-		t.Fatalf("the installed rimokon is not an executable file: %s", beam.Mode())
+	if !rimokon.Mode().IsRegular() || rimokon.Mode()&0o111 == 0 {
+		t.Fatalf("the installed rimokon is not an executable file: %s", rimokon.Mode())
 	}
 	for _, dir := range []string{"bin", "install/bin"} {
 		if _, err := os.Lstat(h.Path(dir, "beam-core")); !os.IsNotExist(err) {
 			t.Errorf("retired alias in %s: %v", dir, err)
 		}
 	}
-	for _, name := range append([]string{"beam", "rimokon"}, ownTools...) {
+	for _, name := range append([]string{"rimokon"}, ownTools...) {
 		link, err := os.Stat(h.program(name))
 		h.must(err)
-		if !os.SameFile(beam, link) {
+		if !os.SameFile(rimokon, link) {
 			t.Errorf("%s does not name the installed binary", name)
 		}
 	}
-	help := h.Beam("--help")
+	help := h.Rimokon("--help")
 	if help.Code != 0 || help.Err != "" || !strings.Contains(help.Out, "rimokon help <command>") {
 		t.Fatalf("installed rimokon --help: %+v", help)
 	}
-	h.Run("beam", "--help").Want(help.Code, help.Out, help.Err)
+	h.Run("rimokon", "--help").Want(help.Code, help.Out, help.Err)
 	for _, name := range ownTools {
 		if _, err := os.Lstat(h.Path("bin", name)); !os.IsNotExist(err) {
 			t.Errorf("%s is in the PATH: %v", name, err)
@@ -191,8 +191,8 @@ func TestInstalledBinaryAndAliases(t *testing.T) {
 }
 
 // A packaged artifact must already be runnable. Copying it must not repair its
-// permissions or hang waiting for a writer on a FIFO named beam.
-func TestCopyBeamRejectsInvalidPackagedFiles(t *testing.T) {
+// permissions or hang waiting for a writer on a FIFO named rimokon.
+func TestCopyRimokonRejectsInvalidPackagedFiles(t *testing.T) {
 	for name, makeFile := range map[string]func(string) error{
 		"nonexecutable": func(path string) error { return os.WriteFile(path, []byte("not executable"), 0o600) },
 		"fifo":          func(path string) error { return syscall.Mkfifo(path, 0o755) },
@@ -200,12 +200,12 @@ func TestCopyBeamRejectsInvalidPackagedFiles(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()
-			src, dst := filepath.Join(dir, "beam"), filepath.Join(dir, "copy")
+			src, dst := filepath.Join(dir, "rimokon"), filepath.Join(dir, "copy")
 			if err := makeFile(src); err != nil {
 				t.Fatal(err)
 			}
-			if err := copyBeam(src, dst); err == nil || !strings.Contains(err.Error(), "regular executable file") {
-				t.Fatalf("copyBeam(%s) = %v", name, err)
+			if err := copyRimokon(src, dst); err == nil || !strings.Contains(err.Error(), "regular executable file") {
+				t.Fatalf("copyRimokon(%s) = %v", name, err)
 			}
 			if _, err := os.Stat(dst); !os.IsNotExist(err) {
 				t.Fatalf("the invalid artifact was copied: %v", err)
@@ -214,14 +214,14 @@ func TestCopyBeamRejectsInvalidPackagedFiles(t *testing.T) {
 	}
 }
 
-func TestCopyBeamRejectsWrapper(t *testing.T) {
+func TestCopyRimokonRejectsWrapper(t *testing.T) {
 	dir := t.TempDir()
-	src, dst := filepath.Join(dir, "beam"), filepath.Join(dir, "copy")
+	src, dst := filepath.Join(dir, "rimokon"), filepath.Join(dir, "copy")
 	if err := os.WriteFile(src, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := copyBeam(src, dst); err == nil || !strings.Contains(err.Error(), "actual beam executable") {
-		t.Fatalf("copyBeam(wrapper) = %v", err)
+	if err := copyRimokon(src, dst); err == nil || !strings.Contains(err.Error(), "actual rimokon executable") {
+		t.Fatalf("copyRimokon(wrapper) = %v", err)
 	}
 	if _, err := os.Stat(dst); !os.IsNotExist(err) {
 		t.Fatalf("the wrapper was copied: %v", err)
@@ -265,11 +265,11 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 		"X's":                         {func(h *Home) *Home { return h.With("DISPLAY=:0") }, "DISPLAY is set"},
 		"a file bash runs first":      {func(h *Home) *Home { return h.With("BASH_ENV=/etc/profile") }, "BASH_ENV is set"},
 		"a file sh runs first":        {func(h *Home) *Home { return h.With("ENV=/etc/profile") }, "ENV is set"},
-		"discovery":                   {func(h *Home) *Home { return h.With("BEAM_NO_DISCOVERY=0") }, "would search the network"},
-		"a TV's":                      {func(h *Home) *Home { return h.With("LGTV_HOST=192.0.2.7") }, "LGTV_HOST: 192.0.2.7 isn't"},
+		"discovery":                   {func(h *Home) *Home { return h.With("RIMOKON_NO_DISCOVERY=0") }, "would search the network"},
+		"a TV's":                      {func(h *Home) *Home { return h.With("RIMOKON_LG_HOST=192.0.2.7") }, "RIMOKON_LG_HOST: 192.0.2.7 isn't"},
 		"a web proxy":                 {func(h *Home) *Home { return h.With("https_proxy=http://192.0.2.7:8080") }, "https_proxy: 192.0.2.7 isn't"},
-		"a .local name":               {func(h *Home) *Home { return h.With("LGTV_HOST=LGwebOSTV.local") }, "looked up on the local network"},
-		"an IPv6 one":                 {func(h *Home) *Home { return h.With("LGTV_HOST=[fe80::1%eth0]:3000") }, "isn't a loopback address"},
+		"a .local name":               {func(h *Home) *Home { return h.With("RIMOKON_LG_HOST=LGwebOSTV.local") }, "looked up on the local network"},
+		"an IPv6 one":                 {func(h *Home) *Home { return h.With("RIMOKON_LG_HOST=[fe80::1%eth0]:3000") }, "isn't a loopback address"},
 		"the config": {func(h *Home) *Home {
 			h.ConfigTOML("default = 'den'\n[tv.den]\nmac = '02:00:00:00:00:01'\nkind = 'lg'\nhost = '192.0.2.7'\n")
 			return h
@@ -310,7 +310,7 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 		}, "3232235777 isn't a loopback address"},
 		"a scene": {func(h *Home) *Home {
 			h.must(os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
-			h.File("config/rimokon/scenes/movie", "beam -t lg:tv on\n", 0o600)
+			h.File("config/rimokon/scenes/movie", "rimokon -t lg:tv on\n", 0o600)
 			return h
 		}, "scenes/movie: tv isn't a loopback address"},
 		"a config that's a link": {func(h *Home) *Home {
@@ -318,9 +318,9 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 			h.must(os.Symlink(filepath.Join(outside, "config"), h.Path("config/rimokon/config.toml")))
 			return h
 		}, "is a link that leads out"},
-		"a name in the environment":   {func(h *Home) *Home { return h.With("LGTV_HOST=tv") }, "LGTV_HOST: tv isn't"},
-		"a TV in the environment":     {func(h *Home) *Home { return h.With("BEAM_TV_den=lg tv") }, "BEAM_TV_den: tv isn't"},
-		"a number in the environment": {func(h *Home) *Home { return h.With("CAST_HOST=10.1") }, "CAST_HOST: 10.1 isn't"},
+		"a name in the environment":   {func(h *Home) *Home { return h.With("RIMOKON_LG_HOST=tv") }, "RIMOKON_LG_HOST: tv isn't"},
+		"a TV in the environment":     {func(h *Home) *Home { return h.With("RIMOKON_TV_den=lg tv") }, "RIMOKON_TV_den: tv isn't"},
+		"a number in the environment": {func(h *Home) *Home { return h.With("RIMOKON_CAST_HOST=10.1") }, "RIMOKON_CAST_HOST: 10.1 isn't"},
 		"stdin":                       {func(h *Home) *Home { return h.Input("setup\n192.0.2.7\n") }, "stdin: 192.0.2.7 isn't"},
 		"a tool that's another": {func(h *Home) *Home {
 			bash, err := exec.LookPath("bash")
@@ -339,13 +339,13 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			h := New(t)
-			h.File("install/bin/beam", "#!/bin/sh\ntouch \"$HOME/beam-was-run\"\n", 0o755)
+			h.File("install/bin/rimokon", "#!/bin/sh\ntouch \"$HOME/rimokon-was-run\"\n", 0o755)
 			bad := c.spoil(h)
 			for way, start := range map[string]func(h *Home){
-				"Beam":     func(h *Home) { h.Beam("status") },
+				"Beam":     func(h *Home) { h.Rimokon("status") },
 				"Start":    func(h *Home) { h.Start("status") },
 				"Terminal": func(h *Home) { h.Terminal("remote") },
-				"Script":   func(h *Home) { h.Script("beam status") },
+				"Script":   func(h *Home) { h.Script("rimokon status") },
 				"Program":  func(h *Home) { h.Program("cat") },
 				"Run":      func(h *Home) { h.Run("cat") },
 			} {
@@ -353,8 +353,8 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 					t.Errorf("%s said %q, want %q", way, said, c.says)
 				}
 			}
-			if _, err := os.Stat(h.Path("beam-was-run")); err == nil {
-				t.Error("beam ran")
+			if _, err := os.Stat(h.Path("rimokon-was-run")); err == nil {
+				t.Error("rimokon ran")
 			}
 		})
 	}
@@ -363,8 +363,8 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 		t.Run("argument "+arg, func(t *testing.T) {
 			h := New(t)
 			for way, start := range map[string]func(h *Home){
-				"Beam":     func(h *Home) { h.Beam("-t", arg, "status") },
-				"Script":   func(h *Home) { h.Script("beam -t " + arg + " status") },
+				"Beam":     func(h *Home) { h.Rimokon("-t", arg, "status") },
+				"Script":   func(h *Home) { h.Script("rimokon -t " + arg + " status") },
 				"Terminal": func(h *Home) { h.Terminal("-t", arg, "remote") },
 			} {
 				if said := failures(t, h, start); !strings.Contains(said, "wasn't run") {
@@ -374,7 +374,7 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 		})
 	}
 	t.Run("a script that changes the PATH", func(t *testing.T) {
-		for _, script := range []string{"PATH=/usr/bin beam status", "export PATH+=:/usr/bin", "env HOME=/ beam status", "BEAM_NO_DISCOVERY=0 rimokon"} {
+		for _, script := range []string{"PATH=/usr/bin rimokon status", "export PATH+=:/usr/bin", "env HOME=/ rimokon status", "RIMOKON_NO_DISCOVERY=0 rimokon"} {
 			if said := failures(t, New(t), func(h *Home) { h.Script(script) }); !strings.Contains(said, "wasn't run") {
 				t.Errorf("%s: it said %q", script, said)
 			}
@@ -392,9 +392,9 @@ func TestAPretendDesktop(t *testing.T) {
 		Run("sh", "-c", `echo "$HYPRLAND_INSTANCE_SIGNATURE $SCREEN_DESKTOP"`).Want(0, "sim-1 "+h.Path("desktop")+"\n", "")
 }
 
-// A host Beam would find is refused, however the setting is written, and one that's loopback
+// A host Rimokon would find is refused, however the setting is written, and one that's loopback
 // is let through.
-func TestAHostAsBeamFindsIt(t *testing.T) {
+func TestAHostAsRimokonFindsIt(t *testing.T) {
 	t.Parallel()
 	config := func(text string) func(h *Home) *Home {
 		return func(h *Home) *Home { h.File("config/rimokon/learned", text, 0o600); return h }
@@ -423,7 +423,7 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		"an address after a video's bytes":       {file("state/rimokon/learned", "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\nRIMOKON_SPEAKER_den=arc\n"), false},
 		"after a comment's \\":                   {config("#\\\nRIMOKON_SPEAKER_den=arc\n"), false},
 		"auto, which isn't a host":               {config("RIMOKON_TV_den=\"lg auto\"\n"), false},
-		"a device for an LG":                     {env("LGTV_HOST=/dev/cec0"), false},
+		"a device for an LG":                     {env("RIMOKON_LG_HOST=/dev/cec0"), false},
 		"a library":                              {config("RIMOKON_LIBRARY_home=\"jellyfin http://tv:8096/?a=b user=1\"\n"), false},
 		"a library without http":                 {config("RIMOKON_LIBRARY_home=\"plex tv:32400\"\n"), false},
 		"quotes inside an address":               {config("RIMOKON_SPEAKER_den=192.0.\"2.7\"\n"), false},
@@ -452,13 +452,13 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		"a whole number in state":                {file("state/rimokon/tvs.json", `{"ip": 3232235777}`), false},
 		"state, a value a line":                  {file("state/rimokon/seen", "{\"a\": 1}\n{\"address\": \"tv\"}\n"), false},
 		"state, a value over lines":              {file("state/rimokon/tvs.json", "{\n \"host\":\n \"tv\"\n}\n"), false},
-		"a scene's speaker":                      {file("config/rimokon/scenes/movie", "beam -s 10.1 vol 5\n"), false},
-		"a speaker of a kind in the environment": {env("BEAM_SPEAKER=sonos:arc"), false},
-		"a speaker's number in the environment":  {env("BEAM_SPEAKER=heos:10.1"), false},
-		"the speaker in the environment":         {env("BEAM_SPEAKER=10.1"), false},
-		"the Sonos in the environment":           {env("BEAM_SONOS=10.1"), false},
-		"LG's server":                            {env("LGTV_DEVMODE_URL=http://tv"), false},
-		"LG's server, a user first":              {env("LGTV_DEVMODE_URL=http://127.0.0.1@tv/x"), false},
+		"a scene's speaker":                      {file("config/rimokon/scenes/movie", "rimokon -s 10.1 vol 5\n"), false},
+		"a speaker of a kind in the environment": {env("RIMOKON_SPEAKER=sonos:arc"), false},
+		"a speaker's number in the environment":  {env("RIMOKON_SPEAKER=heos:10.1"), false},
+		"the speaker in the environment":         {env("RIMOKON_SPEAKER=10.1"), false},
+		"the Sonos in the environment":           {env("RIMOKON_SONOS=10.1"), false},
+		"LG's server":                            {env("RIMOKON_LG_DEVMODE_URL=http://tv"), false},
+		"LG's server, a user first":              {env("RIMOKON_LG_DEVMODE_URL=http://127.0.0.1@tv/x"), false},
 		"a proxy":                                {env("ALL_PROXY=http://tv:80"), false},
 		"a proxy without http":                   {env("https_proxy=tv:80"), false},
 		"a name with a dot, typed":               {stdin("tv.example\n"), false},
@@ -472,10 +472,10 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 
 		"loopback, all ways": {config("A=tv\nRIMOKON_TV=$A\nRIMOKON_TV_den=lg\\ 127.0.0.1\nRIMOKON_TV_bed=\"samsung 127.0.0.2\"\nRIMOKON_SPEAKER_den=127.0.0.3\n" +
 			"RIMOKON_SPEAKER=den\nRIMOKON_SONOS_arc=127.0.0.4\nRIMOKON_TV_cec=\"cec auto speaker=den\"\nRIMOKON_LG_DEVMODE_URL=http://127.0.0.1:99/x\n"), true},
-		"a speaker's name":                 {env("BEAM_SPEAKER=den"), true},
+		"a speaker's name":                 {env("RIMOKON_SPEAKER=den"), true},
 		"a library on loopback":            {config("RIMOKON_LIBRARY_home=\"jellyfin http://127.0.0.1:8096 user=1\"\n"), true},
 		"an adapter":                       {config("RIMOKON_TV_den=\"cec /dev/cec0\"\nRIMOKON_TV_bed=\"hdmi auto\"\n"), true},
-		"a speaker on loopback":            {env("BEAM_SPEAKER=heos:127.0.0.3"), true},
+		"a speaker on loopback":            {env("RIMOKON_SPEAKER=heos:127.0.0.3"), true},
 		"no proxy for a name":              {env("no_proxy=tv"), true},
 		"a proxy on loopback without http": {env("https_proxy=127.0.0.1:9"), true},
 		"state on loopback":                {file("state/rimokon/tvs.json", `{"host": "127.0.0.1", "ip": null, "address": ""}`), true},
@@ -562,18 +562,18 @@ func TestSafeHost(t *testing.T) {
 
 func TestSafeSetting(t *testing.T) {
 	for setting, ok := range map[string]bool{
-		"BEAM_TV_den=lg 127.0.0.2 mac=02:00:00:00:00:01": true, "BEAM_TV_den=cec auto": true, "BEAM_TV_den=cec -x": true, "BEAM_TV=den": true,
-		"BEAM_TV_KIND=lg": true, "LGTV_HOST=": true, "BEAM_SPEAKER_den=heos 127.0.0.9": true, "CEC_STUB_VERSION=6.0.2": true,
-		"BEAM_TV_den=lg tv": false, "BEAM_SPEAKER_den=heos speaker": false, "BEAM_SONOS_den=arc": false, "BEAM_TV_HOST=tv": false,
-		"SONOS_HOST=arc": false, "BEAM_TV_den=cec tv": false,
+		"RIMOKON_TV_den=lg 127.0.0.2 mac=02:00:00:00:00:01": true, "RIMOKON_TV_den=cec auto": true, "RIMOKON_TV_den=cec -x": true, "RIMOKON_TV=den": true,
+		"RIMOKON_TV_KIND=lg": true, "RIMOKON_LG_HOST=": true, "RIMOKON_SPEAKER_den=heos 127.0.0.9": true, "CEC_STUB_VERSION=6.0.2": true,
+		"RIMOKON_TV_den=lg tv": false, "RIMOKON_SPEAKER_den=heos speaker": false, "RIMOKON_SONOS_den=arc": false, "RIMOKON_TV_HOST=tv": false,
+		"SONOS_HOST=arc": false, "RIMOKON_TV_den=cec tv": false,
 		// A TV's MAC may come from a setting before it: the host is still the line's own
-		"BEAM_TV_den=lg 127.0.0.2 mac=$TV_MAC": true, "BEAM_TV_den=lg 127.0.0.2 mac=${TV_MAC}": true,
-		"BEAM_TV_den=lg $TV_HOST mac=$TV_MAC": false, "BEAM_TV_den=lg 127.0.0.2 mac=$TV_MAC$X": false,
-		"BEAM_TV_den=lg 127.0.0.2 name=$N": false, "BEAM_TV_den=lg 127.0.0.2 mac=`m`": false,
-		"BEAM_TV_den=lg 127.0.0.2 mac=$(m)": false, "BEAM_SPEAKER_den=heos 127.0.0.9 mac=$M": false,
-		"BEAM_TV_den=lg 127.0.0.2xmac=$M": false,
-		"BEAM_SPEAKER_den=heos a..b":      false, "BEAM_SPEAKER_den=heos -x": false, "BEAM_SPEAKER_den=heos ..x": false,
-		"BEAM_SPEAKER_den=musiccast a..b": false, "BEAM_SPEAKER_den=musiccast a..b zone=zone9": false,
+		"RIMOKON_TV_den=lg 127.0.0.2 mac=$TV_MAC": true, "RIMOKON_TV_den=lg 127.0.0.2 mac=${TV_MAC}": true,
+		"RIMOKON_TV_den=lg $TV_HOST mac=$TV_MAC": false, "RIMOKON_TV_den=lg 127.0.0.2 mac=$TV_MAC$X": false,
+		"RIMOKON_TV_den=lg 127.0.0.2 name=$N": false, "RIMOKON_TV_den=lg 127.0.0.2 mac=`m`": false,
+		"RIMOKON_TV_den=lg 127.0.0.2 mac=$(m)": false, "RIMOKON_SPEAKER_den=heos 127.0.0.9 mac=$M": false,
+		"RIMOKON_TV_den=lg 127.0.0.2xmac=$M": false,
+		"RIMOKON_SPEAKER_den=heos a..b":      false, "RIMOKON_SPEAKER_den=heos -x": false, "RIMOKON_SPEAKER_den=heos ..x": false,
+		"RIMOKON_SPEAKER_den=musiccast a..b": false, "RIMOKON_SPEAKER_den=musiccast a..b zone=zone9": false,
 	} {
 		name, value, _ := strings.Cut(setting, "=")
 		if err := ordinary.safeSetting(name, value); (err == nil) != ok {
@@ -584,78 +584,78 @@ func TestSafeSetting(t *testing.T) {
 
 func TestSafeSettings(t *testing.T) {
 	for line, ok := range map[string]bool{
-		`true&&BEAM_TV_HOST=mytv`:                false,
-		`true&BEAM_TV_HOST=mytv`:                 false,
-		`false||BEAM_TV_HOST=mytv`:               false,
-		`true; BEAM_TV_den=dlna\ mytv`:           false,
-		`true; BEAM_TV_den="dlna 127.0.0.1"mytv`: false,
-		`true&&BEAM_TV_HOST=127.0.0.1`:           true,
-		`true; BEAM_TV_den=dlna\ 127.0.0.1`:      true,
-		`true; BEAM_TV_den='dlna 127.0.'0.1`:     true,
-		// beam's log, saying where an address goes: an unquoted value ends where bash's word does
-		"... rimokon ERROR [1] vol: exit 1 in 0.1s: set BEAM_TV_HOST=<tv ip> in /h/config (or run: rimokon setup)\n": true,
-		"x BEAM_TV_HOST=>f\n": true, "x BEAM_TV_HOST=|f\n": true, "x BEAM_TV_HOST=&\n": true, "x BEAM_TV_HOST=(\n": true,
-		"x BEAM_TV_HOST=192.0.2.7<f\n": false, "x BEAM_TV_HOST=tv|f\n": false, "x BEAM_TV_HOST=tv;f\n": false,
-		"x BEAM_TV_HOST='<tv'\n": false,
+		`true&&RIMOKON_TV_HOST=mytv`:                false,
+		`true&RIMOKON_TV_HOST=mytv`:                 false,
+		`false||RIMOKON_TV_HOST=mytv`:               false,
+		`true; RIMOKON_TV_den=dlna\ mytv`:           false,
+		`true; RIMOKON_TV_den="dlna 127.0.0.1"mytv`: false,
+		`true&&RIMOKON_TV_HOST=127.0.0.1`:           true,
+		`true; RIMOKON_TV_den=dlna\ 127.0.0.1`:      true,
+		`true; RIMOKON_TV_den='dlna 127.0.'0.1`:     true,
+		// An unquoted address in a log ends at the word boundary.
+		"... rimokon ERROR [1] vol: exit 1 in 0.1s: set RIMOKON_TV_HOST=<tv ip> in /h/config (or run: rimokon setup)\n": true,
+		"x RIMOKON_TV_HOST=>f\n": true, "x RIMOKON_TV_HOST=|f\n": true, "x RIMOKON_TV_HOST=&\n": true, "x RIMOKON_TV_HOST=(\n": true,
+		"x RIMOKON_TV_HOST=192.0.2.7<f\n": false, "x RIMOKON_TV_HOST=tv|f\n": false, "x RIMOKON_TV_HOST=tv;f\n": false,
+		"x RIMOKON_TV_HOST='<tv'\n": false,
 	} {
 		if err := ordinary.safeSettings(line); (err == nil) != ok {
 			t.Errorf("%q: %v", line, err)
 		}
 	}
-	// What bash, sourcing the config or what beam learned, can set a host with (#369): each
-	// line sets BEAM_TV_HOST (or BEAM_TV_den) to mytv
+	// Each line can set a TV host when a shell reads the settings, even without a
+	// simple assignment. The second pass must catch those forms (#369).
 	for line, ok := range map[string]bool{
-		`BEAM_TV_HOST[0]=mytv`:                                false,
-		`BEAM_TV_den[0]="dlna mytv"`:                          false,
-		`eval "BEAM_TV_HOST=mytv"`:                            false,
-		`eval 'BEAM_TV_HOST=mytv'`:                            false,
-		`eval BEAM_TV_HOS''T=mytv`:                            false,
-		`eval BEAM_TV_HOS\T=mytv`:                             false,
-		`: ${BEAM_TV_HOST:=mytv}`:                             false,
-		`printf -v BEAM_TV_HOST mytv`:                         false,
-		`printf -v BEAM_TV_HO"ST" mytv`:                       false,
-		`read -r BEAM_TV_HOST <<< mytv`:                       false,
-		`declare -n R=BEAM_TV_HOST; R=mytv`:                   false,
-		`declare -n R=BEAM_TV_HO''ST; R=mytv`:                 false,
-		`for BEAM_TV_HOST in mytv; do :; done`:                false,
-		`BEAM_TV_HOST[0]=127.0.0.1`:                           true,
-		`BEAM_TV=den` + "\n" + `BEAM_TV_den="dlna 127.0.0.1"`: true,
-		"# a comment\nBEAM_TV_HOST=127.0.0.1":                 true,
+		`RIMOKON_TV_HOST[0]=mytv`:                                   false,
+		`RIMOKON_TV_den[0]="dlna mytv"`:                             false,
+		`eval "RIMOKON_TV_HOST=mytv"`:                               false,
+		`eval 'RIMOKON_TV_HOST=mytv'`:                               false,
+		`eval RIMOKON_TV_HOS''T=mytv`:                               false,
+		`eval RIMOKON_TV_HOS\T=mytv`:                                false,
+		`: ${RIMOKON_TV_HOST:=mytv}`:                                false,
+		`printf -v RIMOKON_TV_HOST mytv`:                            false,
+		`printf -v RIMOKON_TV_HO"ST" mytv`:                          false,
+		`read -r RIMOKON_TV_HOST <<< mytv`:                          false,
+		`declare -n R=RIMOKON_TV_HOST; R=mytv`:                      false,
+		`declare -n R=RIMOKON_TV_HO''ST; R=mytv`:                    false,
+		`for RIMOKON_TV_HOST in mytv; do :; done`:                   false,
+		`RIMOKON_TV_HOST[0]=127.0.0.1`:                              true,
+		`RIMOKON_TV=den` + "\n" + `RIMOKON_TV_den="dlna 127.0.0.1"`: true,
+		"# a comment\nRIMOKON_TV_HOST=127.0.0.1":                    true,
 		// A subscript bash works out, a comment that ends in \, a # in a quoted value, an array
-		`X[(BEAM_TV_HOST=3232235777)]=x`:         false,
-		`X[i]=1`:                                 false,
-		`X[0]=1`:                                 true,
-		"# note \\\nprintf -v BEAM_TV_HOST mytv": false,
-		"X=1 # note \\\nprintf -v BEAM_TV_HOST mytv": false,
-		"X='\n#'; printf -v BEAM_TV_HOST mytv":       false,
-		"X=\"\n#\"; printf -v BEAM_TV_HOST mytv":     false,
-		`true; BEAM_TV_HOST=(mytv)`:                  false,
-		`BEAM_TV_den=(dlna mytv)`:                    false,
-		`X=a\;# ; printf -v BEAM_TV_HOST mytv`:       false,
-		"# it's\nBEAM_TV_HOST=127.0.0.1":             true,
-		"X='a # b'\nBEAM_TV_HOST=127.0.0.1":          true,
+		`X[(RIMOKON_TV_HOST=3232235777)]=x`: false,
+		`X[i]=1`:                            false,
+		`X[0]=1`:                            true,
+		"# note \\\nprintf -v RIMOKON_TV_HOST mytv":     false,
+		"X=1 # note \\\nprintf -v RIMOKON_TV_HOST mytv": false,
+		"X='\n#'; printf -v RIMOKON_TV_HOST mytv":       false,
+		"X=\"\n#\"; printf -v RIMOKON_TV_HOST mytv":     false,
+		`true; RIMOKON_TV_HOST=(mytv)`:                  false,
+		`RIMOKON_TV_den=(dlna mytv)`:                    false,
+		`X=a\;# ; printf -v RIMOKON_TV_HOST mytv`:       false,
+		"# it's\nRIMOKON_TV_HOST=127.0.0.1":             true,
+		"X='a # b'\nRIMOKON_TV_HOST=127.0.0.1":          true,
 		// An array is set where a word is an assignment: at a command's start, after other
 		// assignments, redirections, a reserved word, or declare and the like with options.
 		// After a command's name it's an argument, and the ( a syntax error: no host is set
-		`X=1 BEAM_TV_HOST=(mytv)`:               false,
-		`{ BEAM_TV_HOST=(mytv); }`:              false,
-		`>/dev/null BEAM_TV_HOST=(mytv)`:        false,
-		`> /dev/null BEAM_TV_HOST=(mytv)`:       false,
-		`2>&1 BEAM_TV_HOST=(mytv)`:              false,
-		`declare -g BEAM_TV_HOST=(mytv)`:        false,
-		`export BEAM_TV_HOST=(mytv)`:            false,
-		`X="a b" BEAM_TV_HOST=(mytv)`:           false,
-		`X='a;b c' BEAM_TV_HOST=(mytv)`:         false,
-		`if true; then BEAM_TV_HOST=(mytv); fi`: false,
-		`! BEAM_TV_HOST=(mytv)`:                 false,
-		`time BEAM_TV_HOST=(mytv)`:              false,
-		`f() { BEAM_TV_HOST=(mytv); }`:          false,
-		`true && BEAM_TV_HOST=(mytv)`:           false,
-		"X='a\nb c' BEAM_TV_HOST=(mytv)":        false,
-		`x BEAM_TV_HOST=(`:                      true,
-		`echo BEAM_TV_HOST=(a)`:                 true,
-		`cat >f BEAM_TV_HOST=(a)`:               true,
-		`command declare BEAM_TV_HOST=(a)`:      true,
+		`X=1 RIMOKON_TV_HOST=(mytv)`:               false,
+		`{ RIMOKON_TV_HOST=(mytv); }`:              false,
+		`>/dev/null RIMOKON_TV_HOST=(mytv)`:        false,
+		`> /dev/null RIMOKON_TV_HOST=(mytv)`:       false,
+		`2>&1 RIMOKON_TV_HOST=(mytv)`:              false,
+		`declare -g RIMOKON_TV_HOST=(mytv)`:        false,
+		`export RIMOKON_TV_HOST=(mytv)`:            false,
+		`X="a b" RIMOKON_TV_HOST=(mytv)`:           false,
+		`X='a;b c' RIMOKON_TV_HOST=(mytv)`:         false,
+		`if true; then RIMOKON_TV_HOST=(mytv); fi`: false,
+		`! RIMOKON_TV_HOST=(mytv)`:                 false,
+		`time RIMOKON_TV_HOST=(mytv)`:              false,
+		`f() { RIMOKON_TV_HOST=(mytv); }`:          false,
+		`true && RIMOKON_TV_HOST=(mytv)`:           false,
+		"X='a\nb c' RIMOKON_TV_HOST=(mytv)":        false,
+		`x RIMOKON_TV_HOST=(`:                      true,
+		`echo RIMOKON_TV_HOST=(a)`:                 true,
+		`cat >f RIMOKON_TV_HOST=(a)`:               true,
+		`command declare RIMOKON_TV_HOST=(a)`:      true,
 	} {
 		for _, name := range []string{"config", "learned"} {
 			if err := sourced(t, name, line); (err == nil) != ok {
@@ -665,7 +665,7 @@ func TestSafeSettings(t *testing.T) {
 	}
 }
 
-// sourced is what the seal says of a home whose config, or what beam learned, is text.
+// sourced is what the seal says of a home whose config, or what rimokon learned, is text.
 func sourced(t *testing.T, name, text string) error {
 	home := t.TempDir()
 	dir := filepath.Join(home, "config", "rimokon")
@@ -704,12 +704,12 @@ func TestNumeric(t *testing.T) {
 	}
 }
 
-// A result with a beam from elsewhere isn't one for go test to keep.
+// A result with a rimokon from elsewhere isn't one for go test to keep.
 func TestMayBeCached(t *testing.T) {
 	for _, c := range []struct {
 		core, list string
 		ok         bool
-	}{{"", "", true}, {"", "/tmp/testlog.txt", true}, {"/x/beam", "", true}, {"/x/beam", "/tmp/testlog.txt", false}} {
+	}{{"", "", true}, {"", "/tmp/testlog.txt", true}, {"/x/rimokon", "", true}, {"/x/rimokon", "/tmp/testlog.txt", false}} {
 		flags := flag.NewFlagSet("", flag.PanicOnError)
 		flags.String("test.testlogfile", c.list, "")
 		if err := mayBeCached(flags, c.core); (err == nil) != c.ok {
@@ -726,7 +726,7 @@ func TestOnlyLoopback(t *testing.T) {
 		"lg 10.0.0.1": false, "heos:192.0.2.1:1255": false, "http://u@192.0.2.1/x": false, "a=0.0.0.0": false,
 		"::ffff:192.0.2.1": false, "fe80::1%eth0": false, "1::2": false, "fe80:1::2": false, "lg:2001:db8:1::2": false, "::1:2001:db8::1": false, "tv.local": false, "http://TV.LOCAL.:80/": false, "lg:tv.local": false,
 		"lg:fe80::1": false, "tv.lan:3000": false, "tv.home.arpa": false, "config.local/x": false, "02:00:00:00:00:01": true,
-		// An LG TV's Home screen, as Beam notes what a TV showed: an app, never a host. Only it
+		// An LG TV's Home screen, as Rimokon notes what a TV showed: an app, never a host. Only it
 		`{"living": {"com.limelight.webos": {"prev": "com.webos.app.home", "at": 1}}}`: true, "com.webos.app.home": true,
 		"COM.WEBOS.APP.HOME": true, "tv.home": false, "app.home": false, "webos.app.home": false, "x.com.webos.app.home": false,
 		"com.webos.app.home.local": false, "lg:com.webos.app.home": true,
@@ -773,7 +773,7 @@ func TestInstall_StandInsEndAtOnce(t *testing.T) {
 	}
 }
 
-// A home leaves room for a Unix socket in a folder in its TMPDIR, as beam peek's mpv has one:
+// A home leaves room for a Unix socket in a folder in its TMPDIR, as rimokon peek's mpv has one:
 // 104 bytes at most on macOS, whose own temporary folder is long.
 func TestNew_RoomForASocket(t *testing.T) {
 	t.Parallel()
@@ -918,9 +918,9 @@ func TestTerminal_CtrlCTypedInAScriptsTerminal(t *testing.T) {
 	}
 }
 
-// In a terminal beam leads, a Ctrl-C typed reaches it and what it runs, and so does a signal
+// In a terminal rimokon leads, a Ctrl-C typed reaches it and what it runs, and so does a signal
 // to its group.
-func TestTerminal_CtrlCTypedInATerminalBeamLeads(t *testing.T) {
+func TestTerminal_CtrlCTypedInATerminalRimokonLeads(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux only")
@@ -936,7 +936,7 @@ func TestTerminal_CtrlCTypedInATerminalBeamLeads(t *testing.T) {
 			h := New(t)
 			h.Stub("child", `trap 'echo child INT; exit' INT; trap 'echo child TERM; exit' TERM; echo ready; `+
 				`while :; do sleep 0.05; done`)
-			h.File("install/bin/beam", "#!/bin/sh\ntrap 'exit 130' INT\ntrap 'exit 143' TERM\nchild\n", 0o755)
+			h.File("install/bin/rimokon", "#!/bin/sh\ntrap 'exit 130' INT\ntrap 'exit 143' TERM\nchild\n", 0o755)
 			tm := h.LeadTerminal()
 			tm.WaitFor("ready")
 			c.stop(tm)
@@ -948,7 +948,7 @@ func TestTerminal_CtrlCTypedInATerminalBeamLeads(t *testing.T) {
 	}
 }
 
-func TestTerminal_ABeamLeaderThatLeavesEchoOff(t *testing.T) {
+func TestTerminal_ARimokonLeaderThatLeavesEchoOff(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "linux" {
 		t.Skip("Linux only")
@@ -957,7 +957,7 @@ func TestTerminal_ABeamLeaderThatLeavesEchoOff(t *testing.T) {
 	stty, err := exec.LookPath("stty")
 	Need(t, err == nil, "needs stty")
 	h.must(os.Symlink(stty, h.Path("install/stty")))
-	h.File("install/bin/beam", `#!/bin/sh
+	h.File("install/bin/rimokon", `#!/bin/sh
 trap 'exit 130' INT
 "$HOME/install/stty" -echo || exit
 printf ready
@@ -987,7 +987,7 @@ func TestTerminal_LeftInAnotherState(t *testing.T) {
 			stty, err := exec.LookPath("stty")
 			Need(t, err == nil, "needs stty")
 			h.must(os.Symlink(stty, h.Path("install/stty")))
-			h.File("install/bin/beam", "#!/bin/sh\nPATH=$PATH:$HOME/install\n"+c.script+"\n", 0o755)
+			h.File("install/bin/rimokon", "#!/bin/sh\nPATH=$PATH:$HOME/install\n"+c.script+"\n", 0o755)
 			tm := h.Terminal()
 			tm.WaitFor("ready")
 			tm.Wait()
@@ -1595,7 +1595,7 @@ func TestARunningProgram(t *testing.T) {
 	}
 }
 
-// A folder a test made read-only (a config beam can't write) is removed with the rest.
+// A folder a test made read-only (a config rimokon can't write) is removed with the rest.
 func TestTheEndOfATest_AReadOnlyFolder(t *testing.T) {
 	t.Parallel()
 	r := &recorder{TB: t}
@@ -1628,11 +1628,14 @@ func TestTOMLSealRejectsUnresolvedDeviceNames(t *testing.T) {
 		"[tv.desk]\nkind = 'lg'\nhost = '127.0.0.1'":                           true,
 		"[speaker.first]\nkind = 'sonos'\nhost = 'outside.invalid'":            false,
 		"[library.movies]\nkind = 'plex'\nurl = 'http://outside.invalid:4567'": false,
-		"[environment]\nLGTV_HOST='outside.invalid'":                           false,
 		"[environment]\nRIMOKON_LG_HOST='outside.invalid'":                     false,
 		"[environment]\nRIMOKON_LG_HOST='127.0.0.1'":                           true,
 		"[discovery]\ndisabled = true":                                         true,
 		"[discovery]\ndisabled = false":                                        false,
+		// The address is in the name that Plex's certificate is for, so nobody is asked for it
+		"[library.attic]\nkind = 'plex'\nurl = 'https://127-0-0-1.0123abcdef.plex.direct:4567'":         true,
+		"[library.attic]\nkind = 'plex'\nurl = 'https://192-0-2-7.0123abcdef.plex.direct:4567'":         false,
+		"[library.attic]\nkind = 'plex'\nurl = 'https://127-0-0-1.0123abcdef.plex.direct.invalid:4567'": false,
 	} {
 		if err := sourced(t, "config.toml", text); (err == nil) != safe {
 			t.Errorf("%s: %v", text, err)

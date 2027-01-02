@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // cecPlan is explain's exit code for a command of an HDMI-CEC TV that would go through: on a Mac none does,
@@ -25,12 +24,13 @@ func cecPlan() int {
 func TestExplain_NamesTheVariableThatGivesTheAddress(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ kind, variable, selected, other, nowhere string }{
-		{"lg", "LGTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
-		{"samsung", "SAMSUNGTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
-		{"androidtv", "ANDROIDTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
-		{"chromecast", "CAST_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
-		{"dlna", "CAST_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
-		{"cec", "CECTV_ADAPTER", "/dev/cec0", "/dev/cec1", "/dev/cec9"},
+		{"lg", "RIMOKON_LG_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"samsung", "RIMOKON_SAMSUNG_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"androidtv", "RIMOKON_ANDROIDTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"firetv", "RIMOKON_FIRETV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"chromecast", "RIMOKON_CAST_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"dlna", "RIMOKON_CAST_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"cec", "RIMOKON_CEC_ADAPTER", "/dev/cec0", "/dev/cec1", "/dev/cec9"},
 	} {
 		t.Run(tc.kind, func(t *testing.T) {
 			t.Parallel()
@@ -48,9 +48,9 @@ func TestExplain_NamesTheVariableThatGivesTheAddress(t *testing.T) {
 			} {
 				plain, fromSettings := contract.New(t), contract.New(t)
 				plain.ConfigTOML(settings)
-				fromSettings.ConfigTOML(settings + "[environment]\n" + naming.NewVariable(tc.variable) + " = '" + c.value + "'\n")
+				fromSettings.ConfigTOML(settings + "[environment]\n" + tc.variable + " = '" + c.value + "'\n")
 				for where, h := range map[string]*contract.Home{"environment": plain.With(tc.variable + "=" + c.value), "settings": fromSettings} {
-					plan := readExplain(t, h.Beam("explain", "--json", "vol", "up"), code)
+					plan := readExplain(t, h.Rimokon("explain", "--json", "vol", "up"), code)
 					want := explainTarget{Role: "tv", Kind: tc.kind, Selection: "default", Name: c.name, SelectedName: c.selected,
 						AddressSource: c.source, Capability: "supported"}
 					if len(plan.Targets) == 1 {
@@ -65,17 +65,17 @@ func TestExplain_NamesTheVariableThatGivesTheAddress(t *testing.T) {
 	}
 }
 
-// Casting doesn't go by CECTV_ADAPTER: the TV it refuses is the one selected.
+// Casting doesn't go by RIMOKON_CEC_ADAPTER: the TV it refuses is the one selected.
 func TestCastPlanTakesNoCECAdapter(t *testing.T) {
 	t.Parallel()
-	h := newCastPlan(t).With("CECTV_ADAPTER=/dev/cec9")
-	p := readCastPlan(t, h.Beam("-t", "=cec", "cast", "--plan", "--json", h.Path("movie.mp4")), 1)
+	h := newCastPlan(t).With("RIMOKON_CEC_ADAPTER=/dev/cec9")
+	p := readCastPlan(t, h.Rimokon("-t", "=cec", "cast", "--plan", "--json", h.Path("movie.mp4")), 1)
 	if len(p.Targets) != 1 || p.Targets[0].Name != "cec" || p.Targets[0].AddressSource != "unconfigured" {
 		t.Errorf("%+v; want the TV cec, refused", p.Targets)
 	}
 }
 
-// Two TVs on one HDMI-CEC bus differ by their logical address, which CECTV_ADAPTER doesn't change: a
+// Two TVs on one HDMI-CEC bus differ by their logical address, which RIMOKON_CEC_ADAPTER doesn't change: a
 // saved TV on that adapter with another one isn't who gets the command.
 func TestExplain_AnAdapterAloneDoesntNameATV(t *testing.T) {
 	t.Parallel()
@@ -85,9 +85,9 @@ func TestExplain_AnAdapterAloneDoesntNameATV(t *testing.T) {
 		{"addr = 4\n", "addr = 4\n", "attic"},
 		{"", "addr = 0\n", "attic"},
 	} {
-		h := contract.New(t).With("CECTV_ADAPTER=/dev/cec1")
+		h := contract.New(t).With("RIMOKON_CEC_ADAPTER=/dev/cec1")
 		h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'cec'\nhost = '/dev/cec0'\n" + c.den + "[tv.attic]\nkind = 'cec'\nhost = '/dev/cec1'\n" + c.attic)
-		plan := readExplain(t, h.Beam("explain", "--json", "vol", "up"), cecPlan())
+		plan := readExplain(t, h.Rimokon("explain", "--json", "vol", "up"), cecPlan())
 		if len(plan.Targets) != 1 || plan.Targets[0].Name != c.name || plan.Targets[0].SelectedName != "den" {
 			t.Errorf("den %q, attic %q: %+v; want %q", c.den, c.attic, plan.Targets, c.name)
 		}

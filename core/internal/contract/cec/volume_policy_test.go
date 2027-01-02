@@ -21,12 +21,12 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
 	for _, args := range [][]string{{"vol", "26"}, {"vol", "up"}, {"key", "VOLUMEUP"}, {"key", "0x41"}} {
-		h.With("CEC_STUB_AUDIO=19").Beam(args...).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+		h.With("CEC_STUB_AUDIO=19").Rimokon(args...).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	}
 	if slices.Contains(h.sent(), "volup") {
 		t.Fatal("volume up reached the adapter")
 	}
-	h.With(audio20).Beam("vol", "down").Want(0, "", "")
+	h.With(audio20).Rimokon("vol", "down").Want(0, "", "")
 	if !slices.Contains(h.sent(), "voldown") {
 		t.Fatal("safe down did not reach adapter")
 	}
@@ -49,8 +49,8 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 [volume_limits.tv.other]
 quiet_hours=[{from="00:00",to="12:00",max=10},{from="12:00",to="00:00",max=10}]
 `)
-	h.With(audio20, "CECTV_ADAPTER=/dev/cec1").Beam("vol", "20").WantMatch(1, "^$", ".*volume limit is 10 right now.*\n")
-	h.With(audio20).Beam("vol", "20").Want(0, "20\n", "")
+	h.With(audio20, "RIMOKON_CEC_ADAPTER=/dev/cec1").Rimokon("vol", "20").WantMatch(1, "^$", ".*volume limit is 10 right now.*\n")
+	h.With(audio20).Rimokon("vol", "20").Want(0, "20\n", "")
 }
 
 func TestVolumePolicyCECRawMuteDoesNotUseAVRState(t *testing.T) {
@@ -65,9 +65,9 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
 	for _, key := range []string{"0x43", "0x66", "MUTEOFF"} {
-		h.With(audio20).Beam("key", key).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+		h.With(audio20).Rimokon("key", key).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	}
-	h.With(audio20).Beam("key", "0x65").Want(0, "", "")
+	h.With(audio20).Rimokon("key", "0x65").Want(0, "", "")
 	for _, sent := range h.sent() {
 		if sent == "mute" || strings.HasSuffix(sent, ":44:43") || strings.HasSuffix(sent, ":44:66") {
 			t.Fatalf("raw TV key misrouted or unsafe: %q", sent)
@@ -84,12 +84,12 @@ func TestVolumePolicyCECTheMuteKeyMutes(t *testing.T) {
 	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
 	for _, args := range [][]string{{"key", "MUTE"}, {"tv", "key", "mute"}} {
 		h.forget()
-		h.Beam(args...).Want(0, "", "")
+		h.Rimokon(args...).Want(0, "", "")
 		if sent := h.sent(); !slices.Contains(sent, "tx 40:44:65") || slices.Contains(sent, "tx 40:44:43") {
 			t.Errorf("%v: cec-client was sent %q", args, sent)
 		}
 	}
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 60 right now.*\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume limit is 60 right now.*\n")
 }
 
 func TestVolumePolicyCECLockUnavailable(t *testing.T) {
@@ -103,14 +103,14 @@ timezone="UTC"
 [volume_limits.tv.desk]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-	if err := os.MkdirAll(h.Path("state/beam", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "cec", Host: "auto"}, Channel: "0"}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
+	if err := os.MkdirAll(h.Path("state/rimokon", (device.AudioTarget{Output: "tv", Info: device.Info{Kind: "cec", Host: "auto"}, Channel: "0"}).PolicyLockNames(t.Context())[0]), 0700); err != nil {
 		t.Fatal(err)
 	}
-	h.With(audio20).Beam("vol", "down").Want(0, "", "")
-	h.Beam("mute").Want(0, "", "")
-	h.With(audio20).Beam("mute").WantMatch(1, "^$", ".*volume policy lock.*\n")
-	h.With(audio20).Beam("unmute").WantMatch(1, "^$", ".*volume policy lock.*\n")
-	h.With(audio20).Beam("key", "MUTE").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.With(audio20).Rimokon("vol", "down").Want(0, "", "")
+	h.Rimokon("mute").Want(0, "", "")
+	h.With(audio20).Rimokon("mute").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.With(audio20).Rimokon("unmute").WantMatch(1, "^$", ".*volume policy lock.*\n")
+	h.With(audio20).Rimokon("key", "MUTE").WantMatch(1, "^$", ".*volume policy lock.*\n")
 	sent := h.sent()
 	if !slices.Contains(sent, "voldown") || !slices.Contains(sent, "tx 40:44:65") || slices.Contains(sent, "mute") {
 		t.Fatalf("wrong mute/down writes: %v", sent)
@@ -136,14 +136,14 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 			h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) || p.Ended() })
 			h.ConfigTOML("")
 			if how == "missing" {
-				if err := os.Remove(h.Path("config/beam/config.toml")); err != nil {
+				if err := os.Remove(h.Path("config/rimokon/config.toml")); err != nil {
 					t.Fatal(err)
 				}
 			}
 			p.Write("key VOLUMEUP\nkey VOLUMEUP\nkey up\n")
 			p.CloseInput()
-			p.Wait().Want(0, active+ready, "beam pipe: config.toml could not be read; using last valid volume settings\n"+
-				strings.Repeat("beam pipe: key: volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps\n", 2))
+			p.Wait().Want(0, active+ready, "rimokon: pipe: config.toml could not be read; using last valid volume settings\n"+
+				strings.Repeat("rimokon: pipe: key: volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps\n", 2))
 			var volumes []string
 			sent := h.sent()
 			for _, k := range sent {
@@ -186,7 +186,7 @@ timezone="UTC"
 [volume_limits.tv.desk]
 quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]
 `)
-			r := h.With(append([]string{audio20}, tc.env...)...).Beam(tc.args...)
+			r := h.With(append([]string{audio20}, tc.env...)...).Rimokon(tc.args...)
 			if tc.code == 0 {
 				r.Want(0, tc.said, "")
 			} else {
@@ -216,7 +216,7 @@ timezone="UTC"
 [volume_limits.tv.desk]
 quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]
 `)
-	r := h.With("CEC_STUB_AUDIO=28", "CEC_STUB_VOL_STEP=12").Beam("vol", "50")
+	r := h.With("CEC_STUB_AUDIO=28", "CEC_STUB_VOL_STEP=12").Rimokon("vol", "50")
 	var presses []string
 	for _, s := range h.sent() {
 		if s == "volup" || s == "voldown" {

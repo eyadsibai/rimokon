@@ -3,7 +3,7 @@ package contract
 import "testing"
 
 // labName is this test binary as the lab's process (Linux only).
-const labName = "beam-contract-lab"
+const labName = "rimokon-contract-lab"
 
 // Lab is a network of its own, with the house's networks on it. macOS has no network
 // namespaces, so it can't be made there, and the test skips, under RIMOKON_CONTRACT_STRICT too.

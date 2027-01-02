@@ -328,10 +328,10 @@ func read(ctx context.Context, c *net.UDPConn, n Network, mu *sync.Mutex, got fu
 	}
 }
 
-var errOff = errors.New("BEAM_NO_DISCOVERY is set")
+var errOff = errors.New("RIMOKON_NO_DISCOVERY is set")
 
 // send sends p to dst, trying again until then when the system has no room for it. With
-// BEAM_NO_DISCOVERY only loopback gets anything (a multicast stays on the network of the
+// RIMOKON_NO_DISCOVERY only loopback gets anything (a multicast stays on the network of the
 // address it's sent from, which run checks).
 func send(ctx context.Context, c *net.UDPConn, p []byte, dst netip.AddrPort, until time.Time) error {
 	if ctx.Err() != nil {

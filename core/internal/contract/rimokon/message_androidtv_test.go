@@ -38,9 +38,9 @@ func androidMessageHome(t *testing.T) (*contract.Home, *contract.Sim, *contract.
 		return atvremote.Start(atvremote.Options{Host: cast.Host(), Paired: []*x509.Certificate{known}})
 	})
 	sim := tv.Simulator.(*atvremote.Sim)
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
-	h.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	h.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
+	h.File("config/rimokon/keys/androidtv-cert.pem", string(cert), 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", string(key), 0o600)
 	h.ConfigTOML(fmt.Sprintf("default = 'den'\n[cast]\ndlna_port = 0\n[tv.den]\nkind = 'androidtv'\ncast = 'yes'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n",
 		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC()))
 	tv.Set(map[string]any{"app": "com.google.android.youtube.tv"})
@@ -71,7 +71,7 @@ func TestMessageDoesNotWakeAnAndroidTV(t *testing.T) {
 	cast.Set(map[string]any{"no_cec": true})
 	tv.Set(map[string]any{"power": "standby"})
 	h.ForbidTools("ffmpeg")
-	r := h.Beam("message", "Dinner")
+	r := h.Rimokon("message", "Dinner")
 	if r.Code != 3 || r.Out != "" || !strings.HasSuffix(r.Err, "the den TV is off, so the message wasn't shown. To turn it on: rimokon -t den on\n") {
 		t.Errorf("%+v", r)
 	}
@@ -99,7 +99,7 @@ func TestMessageOnAnAndroidTVBringsBackItsApp(t *testing.T) {
 				code = -int(syscall.SIGINT)
 			}
 			if meanwhile != "Ctrl-C" {
-				h.Beam("message", "--clear").Want(0, "", "")
+				h.Rimokon("message", "--clear").Want(0, "", "")
 			}
 			if r := p.Wait(); r.Code != code || r.Err != "" {
 				t.Errorf("%+v", r)
@@ -119,7 +119,7 @@ func TestMessageLeavesAnAndroidTVOff(t *testing.T) {
 	p := h.Start("message", "--for", "1m", "Dinner")
 	castComesUp(t, h, p, cast, tv)
 	tv.Set(map[string]any{"power": "standby"})
-	h.Beam("message", "--clear").Want(0, "", "")
+	h.Rimokon("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
 		t.Errorf("%+v", r)
 	}

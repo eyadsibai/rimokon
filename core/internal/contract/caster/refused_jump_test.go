@@ -4,7 +4,6 @@ package caster
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"math"
 	"net/http"
@@ -16,40 +15,30 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
-// A jump the TV refuses ends cast seek with 1 and says so, and cast status goes on by the TV (#782). One
-// it refuses while it's paused at the TV itself, as a real LG C1 did, doesn't hide the pause.
+// A jump the TV refuses as it plays ends cast seek with 1 and says so, and cast status goes on by the TV
+// (#782). (One that it refuses while it's paused waits: paused_jump_test.go.)
 func TestLGCastSaysTheTVRefusedAJump(t *testing.T) {
 	f := bareFixture(t)
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad, PausedSeekRefused: true})
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad})
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
-	const refused = "the TV didn't take the jump"
 	f.ok("play", f.video("a.mp4", nil, nil))
 	f.untilFor(45*time.Second, object{"state": "playing", "position": func(v any) bool { return num(v) >= 3 }})
 	sim.LoadsAs(lg.RealLoad())
 
 	sim.RefuseSeeks(1)
-	f.fails(refused, "seek", "25")
+	f.fails("the TV didn't take the jump", "seek", "25")
 	for range 8 {
 		time.Sleep(250 * time.Millisecond)
 		if st, played := obj(f.ask(object{"cmd": "status"})["state"]), sim.Played(); st["state"] != "playing" || math.Abs(float64(num(st["position"])-played)) > 1.5 {
 			t.Errorf("cast status says %v at %v; the TV plays at %d", st["state"], st["position"], played)
 		}
 	}
-
-	player, err := dlna.FindPlayer(context.Background(), sim.Host(), 0)
-	must(t, err)
-	must(t, player.Pause(context.Background()))
-	f.fails(refused, "seek", "25")
-	f.untilFor(3*time.Second, object{"state": "paused", "position": func(v any) bool { return math.Abs(float64(num(v)-sim.Played())) <= 1 }})
-	must(t, player.Play(context.Background(), 30*time.Second))
-	f.until(object{"state": "playing"})
 	f.ok("seek", "25")
 	f.until(object{"position": func(v any) bool { return num(v) >= 25 }})
 }
@@ -98,35 +87,10 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 	f.ok("seek", "100")
 	f.until(object{"state": "playing", "position": func(v any) bool { return inRange(v, 100, 115) }})
 
-	web, address := f.WebOnFreePort("127.0.0.1", func(port string) *contract.Process {
-		p := f.Start("web", "--host", "127.0.0.1", "--port", port)
-		p.CloseInput()
-		return p
-	})
-	t.Cleanup(func() { web.Signal(syscall.SIGTERM); web.Wait() })
-	jar, err := cookiejar.New(nil)
-	must(t, err)
-	phone := http.Client{Jar: jar, Timeout: 60 * time.Second}
-	opened, err := phone.Get(regexp.MustCompile(`http://` + regexp.QuoteMeta(address) + `/\?t=\S+`).FindString(web.Out()))
-	must(t, err)
-	opened.Body.Close()
-	ask := func(action string, body object) (answer struct {
-		OK    bool
-		Error string
-		Data  object
-	}) {
-		t.Helper()
-		sent, err := json.Marshal(body)
-		must(t, err)
-		r, err := phone.Post("http://"+address+"/api/"+action, "application/json", bytes.NewReader(sent))
-		must(t, err)
-		defer r.Body.Close()
-		must(t, json.NewDecoder(r.Body).Decode(&answer))
-		return answer
-	}
+	ask := f.phonePage()
 
 	sim.RefuseSeeks(1)
-	if a := ask("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, "the TV didn't take the jump") {
+	if a := ask("cast", object{"cmd": "prev"}); a.OK || a.Error != "the TV didn't take the jump" { // (without the program's name in front)
 		t.Errorf("the page is told %+v", a)
 	}
 	shown, played := obj(ask("status", object{}).Data["cast"]), float64(sim.Played())
@@ -137,4 +101,38 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 		t.Errorf("the page is told %+v", a)
 	}
 	f.Until("the film at its start", func() bool { return num(f.status()["position"]) < 20 })
+}
+
+// pageAnswer is what the phone page gets for what it asks.
+type pageAnswer struct {
+	OK    bool
+	Error string
+	Data  object
+}
+
+// phonePage starts rimokon web, and asks it as an opened phone page does.
+func (f *fixture) phonePage() func(action string, body object) pageAnswer {
+	f.t.Helper()
+	web, address := f.WebOnFreePort("127.0.0.1", func(port string) *contract.Process {
+		p := f.Start("web", "--host", "127.0.0.1", "--port", port)
+		p.CloseInput()
+		return p
+	})
+	f.t.Cleanup(func() { web.Signal(syscall.SIGTERM); web.Wait() })
+	jar, err := cookiejar.New(nil)
+	must(f.t, err)
+	phone := http.Client{Jar: jar, Timeout: 60 * time.Second}
+	opened, err := phone.Get(regexp.MustCompile(`http://` + regexp.QuoteMeta(address) + `/\?t=\S+`).FindString(web.Out()))
+	must(f.t, err)
+	opened.Body.Close()
+	return func(action string, body object) (answer pageAnswer) {
+		f.t.Helper()
+		sent, err := json.Marshal(body)
+		must(f.t, err)
+		r, err := phone.Post("http://"+address+"/api/"+action, "application/json", bytes.NewReader(sent))
+		must(f.t, err)
+		defer r.Body.Close()
+		must(f.t, json.NewDecoder(r.Body).Decode(&answer))
+		return answer
+	}
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -72,6 +73,15 @@ func loudTVs(t *testing.T) map[string]loud {
 			must(t, a.Set(map[string]json.RawMessage{"volume": json.RawMessage(strconv.Itoa(level)), "muted": json.RawMessage(strconv.FormatBool(muted))}))
 		}, func() (int, bool) { s := a.State(); return *s.Volume, s.Muted }}
 
+	f, err := firetv.Start(firetv.Options{Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort, TV: map[string]any{"no_prompt": true}})
+	must(t, err)
+	t.Cleanup(func() { f.Close() })
+	tvs["firetv"] = loud{device.Config{Host: f.Host(), Fields: map[string]string{"api_port": strconv.Itoa(f.Port())}},
+		func(level int, muted bool) { // a stick: the TV it's plugged into is as loud as that
+			t.Helper()
+			must(t, f.Set(map[string]any{"other_volume": level, "muted": muted}))
+		}, func() (int, bool) { s := f.State(); return s.OtherLoud, s.Muted }}
+
 	r, err := roku.Start(roku.Options{Port: roku.FreePort, SSDPPort: roku.FreePort})
 	must(t, err)
 	t.Cleanup(func() { r.Close() })
@@ -121,8 +131,8 @@ func TestACeilingHoldsForEveryKind(t *testing.T) {
 	}
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": home + "/config", "XDG_STATE_HOME": home + "/state",
-		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "BEAM_TV": "", "BEAM_TEST_NO_WOL": "1",
-		"LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "ROKUTV_HOST": "", "CAST_HOST": ""} {
+		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "RIMOKON_TV": "", "RIMOKON_TEST_NO_WOL": "1",
+		"RIMOKON_LG_HOST": "", "RIMOKON_SAMSUNG_HOST": "", "RIMOKON_ANDROIDTV_HOST": "", "RIMOKON_FIRETV_HOST": "", "RIMOKON_ROKU_HOST": "", "RIMOKON_CAST_HOST": ""} {
 		t.Setenv(k, v)
 	}
 	must(t, os.MkdirAll(home+"/run", 0o700))

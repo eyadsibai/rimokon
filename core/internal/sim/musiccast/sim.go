@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
-// Package musiccast is a simulated Yamaha MusicCast speaker or receiver: the Yamaha Extended
-// Control (YXC) API over HTTP, for testing Beam's side of it (the Go musiccast driver) without
-// one. Test-only: nothing shipped uses it.
+// Package musiccast simulates the Yamaha Extended Control (YXC) HTTP API
+// of a MusicCast speaker or receiver for tests.
 //
 //	sim, err := musiccast.Start(musiccast.Options{})   // on an address of its own, a free port
 //	sim.Set(map[string]any{"mode": "drip"})             // as POST /_sim/set
@@ -23,9 +22,7 @@
 // For tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set), which can have
 // it answer in ways no client should take.
 //
-// It tests a client's side; it isn't Yamaha firmware. It was Python first
-// (tests/sim/musiccast_sim.py), and answers as that did: testdata has the Python one's replies,
-// and parity_test.go says where this one differs on purpose.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package musiccast
 
 import (
@@ -39,7 +36,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -49,9 +46,8 @@ import (
 // any sane size); "bad-status" (a status line that isn't HTTP, holding a terminal's escapes);
 // "hangup" (reads the request and hangs up); "short" (a whole answer, then hangs up before the
 // length it said); "cut-chunk" (a whole answer in a chunk that's cut short); "bad-header" (a
-// header line that isn't one, holding "secret"); "many-headers" (more than the 100 header
-// lines Python's http.client takes); "nan" (a NaN in each answer: not JSON, though Python's
-// json.loads takes it).
+// header line that isn't one, holding "secret"); "many-headers" (more than 100 header
+// lines); "nan" (a NaN makes each reply invalid JSON).
 var Modes = []string{"ok", "drip", "silent", "redirect", "http500", "not-json", "huge", "bad-status", "hangup", "short",
 	"cut-chunk", "bad-header", "many-headers", "nan"}
 
@@ -96,9 +92,9 @@ type Sim struct {
 	close    sync.Once
 
 	mu         sync.Mutex
-	zones      *py.Object // name: *py.Object, its keys as given
+	zones      *jsonv.Object // name: *jsonv.Object, its keys as given
 	mode       string
-	code       py.Number
+	code       jsonv.Number
 	noRange    bool
 	requests   []Request
 	redirected int
@@ -150,8 +146,8 @@ func (s *Sim) Close() error {
 	return nil
 }
 
-func defaultZone(min, max, step, volume int) *py.Object {
-	n := func(i int) py.Number { return py.Number(fmt.Sprint(i)) }
+func defaultZone(min, max, step, volume int) *jsonv.Object {
+	n := func(i int) jsonv.Number { return jsonv.Number(fmt.Sprint(i)) }
 	return simkit.Dict("min", n(min), "max", n(max), "step", n(step), "volume", n(volume), "mute", false)
 }
 
@@ -180,7 +176,7 @@ func (s *Sim) State() State {
 	return st
 }
 
-func (s *Sim) zone(name string) *py.Object { return s.zones.Get(name).(*py.Object) }
+func (s *Sim) zone(name string) *jsonv.Object { return s.zones.Get(name).(*jsonv.Object) }
 
 // toInt is a whole number's value, held to an int's range.
 func toInt(v any) int {
@@ -196,13 +192,13 @@ func toInt(v any) int {
 	return math.MaxInt
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// stateJSON builds the reply to GET /_sim/state. The caller holds s.mu.
 func (s *Sim) stateJSON() string {
 	requests := []any{}
 	for _, r := range s.requests {
 		requests = append(requests, simkit.Dict("path", r.Path, "agent", r.Agent))
 	}
-	return py.Dumps(simkit.Dict("host", s.host, "zones", s.zones, "mode", s.mode, "code", s.code, "no_range", s.noRange,
+	return jsonv.Dumps(simkit.Dict("host", s.host, "zones", s.zones, "mode", s.mode, "code", s.code, "no_range", s.noRange,
 		"requests", requests, "redirected", s.redirected), true)
 }
 
@@ -227,27 +223,27 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked things (s.mu held).
-func (s *Sim) set(changes *py.Object) error {
+// set applies changes in order. The caller holds s.mu.
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errNotJSON
 	}
-	if py.Truthy(changes.Get("reset")) { // first: the other changes apply to a speaker as it starts
+	if jsonv.Truthy(changes.Get("reset")) { // first: the other changes apply to a speaker as it starts
 		s.reset()
 	}
-	zones := py.NewObject()
+	zones := jsonv.NewObject()
 	if changes.Has("zones") {
-		zones = py.AsObject(changes.Get("zones"))
+		zones = jsonv.AsObject(changes.Get("zones"))
 		ok := zones != nil
 		for _, name := range keys(zones) {
-			ok = ok && py.AsObject(zones.Get(name)) != nil
+			ok = ok && jsonv.AsObject(zones.Get(name)) != nil
 		}
 		if !ok {
 			return errors.New(`zones: {"<zone>": {"min", "max", "step", "volume", "mute"}}`)
 		}
 	}
 	for _, name := range zones.Keys {
-		z := py.AsObject(zones.Get(name))
+		z := jsonv.AsObject(zones.Get(name))
 		ok := true
 		for _, k := range []string{"min", "max", "step", "volume"} {
 			_, whole := wholeNumber(z.Get(k))
@@ -274,14 +270,14 @@ func (s *Sim) set(changes *py.Object) error {
 		if !ok {
 			return errors.New("code: a whole number")
 		}
-		code = py.Number(n.String())
+		code = jsonv.Number(n.String())
 	}
 	for _, name := range zones.Keys {
 		merged := defaultZone(0, 161, 1, 80)
 		if s.zones.Has(name) {
 			merged = s.zone(name)
 		}
-		z := py.AsObject(zones.Get(name))
+		z := jsonv.AsObject(zones.Get(name))
 		for _, k := range z.Keys {
 			merged.Set(k, z.Get(k))
 		}
@@ -289,24 +285,24 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	s.mode, s.code = mode, code
 	if changes.Has("no_range") {
-		s.noRange = py.Truthy(changes.Get("no_range"))
+		s.noRange = jsonv.Truthy(changes.Get("no_range"))
 	}
-	if py.Truthy(changes.Get("clear")) {
+	if jsonv.Truthy(changes.Get("clear")) {
 		s.requests, s.redirected = []Request{}, 0
 	}
 	return nil
 }
 
-func keys(o *py.Object) []string {
+func keys(o *jsonv.Object) []string {
 	if o == nil {
 		return nil
 	}
 	return o.Keys
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}

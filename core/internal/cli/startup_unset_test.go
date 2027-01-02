@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
 // oddTV has a startup volume of 20 for an app, and its own way with a volume. It opens every app.
@@ -119,7 +120,7 @@ func TestAnAppOpensWithoutItsStartupVolume(t *testing.T) {
 			}
 			s := &oddTV{startupTV: startupTV{t: t, level: c.from}, says: c.says, takes: c.takes, launched: c.launched}
 			var out, stderr strings.Builder
-			cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+			cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
 			code := cmd.app(t.Context(), []string{"netflix"})
 			if s.level != c.level || !slices.Equal(s.asked, c.asked) {
 				t.Errorf("the volume is %d after %v, want %d after %v", s.level, s.asked, c.level, c.asked)
@@ -133,6 +134,9 @@ func TestAnAppOpensWithoutItsStartupVolume(t *testing.T) {
 			}
 			if tried := opens || c.launched != nil; (s.opened == 1) != tried {
 				t.Errorf("opened %d times", s.opened)
+			}
+			if log, _ := os.ReadFile(rimokonlog.Path()); c.said != "" && !strings.Contains(string(log), " rimokon WARN [") {
+				t.Errorf("the log has %q, want a line of rimokon's", log)
 			}
 		})
 	}

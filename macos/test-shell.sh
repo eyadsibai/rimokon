@@ -11,7 +11,7 @@ if [[ ! $repetitions =~ ^([1-9]|10)$ ]]; then
 fi
 out=$(mktemp -d)
 trap 'rm -rf -- "$out"' EXIT
-swiftc -o "$out/shelltests" Sources/Beam/{Shell,Child,LineProcess,BeamLog,Pin}.swift Sources/Beam/ActionError.swift Sources/Beam/SpeakerOutput.swift Sources/Beam/ComingUp.swift Tests/ShellTests/main.swift
+swiftc -o "$out/shelltests" Sources/Rimokon/{Shell,Child,LineProcess,RimokonLog,Pin}.swift Sources/Rimokon/ActionError.swift Sources/Rimokon/SpeakerOutput.swift Sources/Rimokon/ComingUp.swift Tests/ShellTests/main.swift
 # A deliberately stalled case must fail with its own name before the full
 # suite runs. Native Swift CI exercises the watchdog itself on every run.
 witness_status=0
@@ -29,14 +29,15 @@ for ((attempt = 1; attempt <= repetitions; attempt++)); do
 done
 
 # The caster's own lines, which a Go test keeps as the caster writes them.
-swiftc -o "$out/caststatetests" Sources/Beam/CastState.swift Tests/CastStateTests/main.swift
+swiftc -o "$out/caststatetests" Sources/Rimokon/CastState.swift Tests/CastStateTests/main.swift
 "$out/caststatetests" ../core/internal/caster/testdata/watch-lines.jsonl
 
-# The app inside it that hears what this Mac plays: all of it but the part that macOS would ask about
+# The app inside it that hears what this Mac plays, and its microphone: all of it but the parts that macOS would ask about
 swiftc -o "$out/soundtests" Sources/Sound/{Session,Ear,Converter}.swift Tests/SoundTests/main.swift
 "$out/soundtests"
 # And with the real rimokon, which has macOS start it
 RIMOKON_MAC_SWIFT_SOUND=1 RIMOKON_CONTRACT_STRICT=1 go -C ../core test -count=1 -run '^TestMacSoundApp$' -v ./internal/contract/caster
+RIMOKON_MAC_SWIFT_VOICE=1 RIMOKON_CONTRACT_STRICT=1 go -C ../core test -count=1 -run '^TestMacMicrophoneApp$' -v ./internal/contract/androidtv
 
 # The native Swift remote receives volume/mute updates from a sealed LG simulator.
 RIMOKON_MAC_SWIFT_VOLUME=1 RIMOKON_CONTRACT_STRICT=1 go -C ../core test -count=1 -run '^TestMacPipeVolumeSimulator$' -v ./internal/contract/frontend

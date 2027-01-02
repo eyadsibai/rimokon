@@ -25,8 +25,8 @@ func TestCheckoutLinkOwnership(t *testing.T) {
 		{"direct", f.srcPath(".local/bin/rimokon"), true},
 		{"relative", "../../../Rimokon checkout/.local/bin/rimokon", true},
 		{"through-alias", filepath.Join(root, "checkout-alias/.local/bin/rimokon"), true},
-		{"stale", f.srcPath(".local/share/beam/tvcommon.py"), true},
-		{"stale-through-alias", filepath.Join(root, "checkout-alias/.local/share/beam/tvcommon.py"), true},
+		{"stale", f.srcPath(".local/share/rimokon/tvcommon.py"), true},
+		{"stale-through-alias", filepath.Join(root, "checkout-alias/.local/share/rimokon/tvcommon.py"), true},
 		{"missing-then-back", f.src + "/missing/../.local/bin/rimokon", true},
 		{"sibling", filepath.Join(sibling, "rimokon"), false},
 		{"outside-via-checkout", f.srcPath("outside/rimokon"), false},
@@ -54,10 +54,10 @@ func TestPruneDoesNotWalkDirectorySymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	link := filepath.Join(outside, "stale")
-	symlink(t, f.srcPath(".local/share/beam/old"), link)
+	symlink(t, f.srcPath(".local/share/rimokon/old"), link)
 	symlink(t, outside, f.homePath(".config/omarchy/plugins/foreign"))
 	f.wantCode(0, "--uninstall")
-	wantLink(t, link, f.srcPath(".local/share/beam/old"))
+	wantLink(t, link, f.srcPath(".local/share/rimokon/old"))
 	wantLink(t, f.homePath(".config/omarchy/plugins/foreign"), outside)
 }
 
@@ -187,7 +187,7 @@ func TestCanonicalHomeReachesInstallerChild(t *testing.T) {
 	actual := filepath.Join(b, "home")
 	tools := filepath.Join(root, "tools")
 	writeFile(t, filepath.Join(tools, "omarchy"), "#!/bin/sh\nexit 0\n", 0o755)
-	artifact := filepath.Join(root, "dummy-beam")
+	artifact := filepath.Join(root, "dummy-rimokon")
 	writeFile(t, artifact, "#!/bin/sh\nprintf '%s\n' \"$HOME\" > \"$RECEIPT\"\n", 0o755)
 	receipt := filepath.Join(root, "receipt")
 	commands, err := NewOSCommands(root, []string{"PATH=" + tools, "HOME=" + rawHome, "RECEIPT=" + receipt, "RIMOKON_NO_DISCOVERY=1"}, nil)

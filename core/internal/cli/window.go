@@ -16,7 +16,7 @@ import (
 
 // windowForm recognizes the desktop window commands before connecting to a device.
 // The window asks for status and setup, and can open without a configured TV.
-func (b *beam) windowForm(ctx context.Context, words []string) (int, bool) {
+func (b *rimokon) windowForm(ctx context.Context, words []string) (int, bool) {
 	isWindow := func(words []string) bool {
 		return len(words) >= 2 && (words[0] == "remote" || words[0] == "cast") && words[1] == "--window"
 	}
@@ -34,8 +34,8 @@ func (b *beam) windowForm(ctx context.Context, words []string) (int, bool) {
 	}
 	b.words = words
 	args := words[2:]
-	// A window action reads the same validated settings as the rest of Beam. With no TV
-	// named (-t, BEAM_TV or first), a running app stays on its TV and a new one binds to
+	// A window action reads the same validated settings as the rest of Rimokon. With no TV
+	// named (-t, RIMOKON_TV or first), a running app stays on its TV and a new one binds to
 	// the default; a named TV goes to the app as a typed reference it must acknowledge.
 	// An ordinary capability check needs no settings, even if -t names a stale TV.
 	if positional != "" || validWindowArgs(args) && !(len(args) == 1 && args[0] == "--check") {
@@ -60,7 +60,7 @@ func (b *beam) windowForm(ctx context.Context, words []string) (int, bool) {
 				_, err = config.Pick(b.wantTV, nil, "TV")
 			}
 			if err != nil {
-				fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
+				fmt.Fprintf(b.stderr, "%s: %s\n", naming.New, err)
 				var lookup config.LookupError
 				if errors.As(err, &lookup) {
 					b.logErr = lookup.ForLog()
@@ -78,7 +78,7 @@ func (b *beam) windowForm(ctx context.Context, words []string) (int, bool) {
 			!b.explicitTVSet && positional == "" && len(names) > 0 {
 			spk, err := config.ResolveSpeaker(b.wantSp, nil, snapshot.Values, false)
 			if err != nil {
-				fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
+				fmt.Fprintf(b.stderr, "%s: %s\n", naming.New, err)
 				var lookup config.LookupError
 				if errors.As(err, &lookup) {
 					b.logErr = lookup.ForLog()
@@ -95,19 +95,18 @@ func validWindowArgs(args []string) bool {
 	return len(args) == 0 || len(args) == 1 && (args[0] == "--toggle" || args[0] == "--check")
 }
 
-// openWindow finds the app's QML beside the program, or at the explicit override.
-func (b *beam) openWindow(ctx context.Context, window string, args []string) int {
+// startWindow finds the app's QML beside the program, or at the explicit override.
+func (b *rimokon) startWindow(ctx context.Context, window string, args []string) int {
 	if !validWindowArgs(args) {
-		fmt.Fprintf(b.stderr, "usage: rimokon %s --window [--toggle | --check]\n", window)
-		return 2
+		return b.usage("usage: rimokon " + window + " --window [--toggle | --check]")
 	}
 	if runtime.GOOS == "darwin" {
 		return b.die("on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)")
 	}
-	executable := b.beamPath()
+	executable := b.rimokonPath()
 	bin := filepath.Dir(executable)
 	for _, dir := range []string{
-		os.Getenv("BEAM_APP_DIR"),
+		os.Getenv("RIMOKON_APP_DIR"),
 		filepath.Join(bin, "../../../share/rimokon/apps/linux"), // lib/rimokon/bin: the AUR and Nix
 		filepath.Join(bin, "../share/rimokon/apps/linux"),       // bin: Homebrew, the .deb and the .rpm
 		filepath.Join(bin, "../../apps/linux"),                  // .local/bin: a checkout
@@ -124,9 +123,9 @@ func (b *beam) openWindow(ctx context.Context, window string, args []string) int
 			// that TV. An app already running is asked about a named TV (launchWindow).
 			env := os.Environ()
 			if b.wantTV != "" {
-				env = append(env, "BEAM_TV="+b.wantTV)
+				env = append(env, "RIMOKON_TV="+b.wantTV)
 			} else if b.windowDefault != "" {
-				env = append(env, "BEAM_TV="+b.windowDefault)
+				env = append(env, "RIMOKON_TV="+b.windowDefault)
 			}
 			device := windowDevice{Name: b.wantTV, Kind: b.windowKind}
 			if b.windowSpeaker != "" {
@@ -134,17 +133,17 @@ func (b *beam) openWindow(ctx context.Context, window string, args []string) int
 				// TV's volume too once the remote is back on a TV.
 				env = slices.DeleteFunc(env, func(kv string) bool {
 					name, _, _ := strings.Cut(kv, "=")
-					return slices.Contains([]string{"BEAM_SPEAKER", "RIMOKON_SPEAKER"}, name)
+					return name == "RIMOKON_SPEAKER"
 				})
-				env = append(env, "BEAM_WINDOW_SPEAKER="+b.windowSpeaker)
+				env = append(env, "RIMOKON_WINDOW_SPEAKER="+b.windowSpeaker)
 				device = windowDevice{Name: b.windowSpeaker, Kind: b.windowSpeakerKind, speaker: true}
 			} else if b.wantSp != "" {
-				env = append(env, "BEAM_SPEAKER="+b.wantSp)
+				env = append(env, "RIMOKON_SPEAKER="+b.wantSp)
 			}
 			return launchWindow(ctx, app, window, args, device, env, windowToolBin(app, b.startedAs, executable), b.stdout, b.stderr)
 		}
 	}
-	fmt.Fprintln(b.stderr, naming.Command()+": "+missingWindowApp)
+	fmt.Fprintln(b.stderr, naming.New+": "+missingWindowApp)
 	return 5
 }
 

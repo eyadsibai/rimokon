@@ -14,18 +14,20 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
+	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// Driving the YouTube app the way a phone's cast button does (ytlounge.py): DIAL (the TV's
-// port 36866) starts the app and names its screen, and YouTube's lounge service tells that
-// screen what to play.
+// DIAL starts YouTube on the TV and identifies the screen. YouTube's lounge service tells that screen
+// what to play, just as it does for the cast button on a phone.
 
 // youtubeApp is webOS's YouTube app.
 const youtubeApp = "youtube.leanback.v4"
@@ -120,6 +122,13 @@ var (
 	launched   = map[string]time.Time{}
 )
 
+// justLaunched says whether this process launched the app on host over DIAL moments ago.
+func justLaunched(host string) bool {
+	launchedMu.Lock()
+	defer launchedMu.Unlock()
+	return time.Since(launched[host]) < 30*time.Second
+}
+
 // youtubeScreen starts the YouTube app if needed and returns its lounge screen id. It
 // gives up after about wait in all, the requests' own timeouts included, or when ctx ends.
 func youtubeScreen(ctx context.Context, host string, wait time.Duration) (string, error) {
@@ -157,13 +166,11 @@ func (s *youtubeStart) timeout() time.Duration {
 	return max(500*time.Millisecond, min(dialAnswer, s.left()))
 }
 
-// screen is the app's screen id, "" when it named none in time.
+// screen returns the screen ID or an empty string if none arrives in time.
 //
-// A YouTube started on the TV (its launcher, lgtv app) and then left in the background
-// says "running" over DIAL without a screen id. Launched over DIAL again it re-attaches
-// and names one; if it still doesn't within the reattach window, it's stopped over DIAL and
-// started afresh (#148). Only one that was running before: never one this process
-// launched over DIAL moments ago, which may only be starting.
+// YouTube can stay in the background and report no screen ID. Launch it again over DIAL to reattach.
+// If that fails, restart only an app already running before this command (#148). A newly launched app
+// may still be starting.
 func (s *youtubeStart) screen() (string, error) {
 	st, screen, err := dialYoutubeContext(s.ctx, s.host, s.timeout())
 	if err != nil || st == "running" && screen != "" {
@@ -284,14 +291,14 @@ func youtubeTitle(vid string) (string, string) {
 	if err != nil {
 		return "", ""
 	}
-	v, err := py.Load([]byte(text))
-	d := py.AsObject(v)
+	v, err := jsonv.Load([]byte(text))
+	d := jsonv.AsObject(v)
 	if err != nil || d == nil {
 		return "", ""
 	}
 	str := func(k string) string {
-		if py.Truthy(d.Get(k)) {
-			return py.Strip(py.Str(d.Get(k)))
+		if jsonv.Truthy(d.Get(k)) {
+			return textfmt.Strip(jsonv.Str(d.Get(k)))
 		}
 		return ""
 	}
@@ -306,7 +313,7 @@ type youtubeLink struct {
 	onEvent func(l *youtubeLink, name string, data any)
 	device  string
 	mu      sync.Mutex   // for q, aid and sent; send holds it through a POST of up to 10 s
-	gone    atomic.Bool  // without mu, so stop never waits for a send (Python sets link.gone)
+	gone    atomic.Bool  // stop can mark the link closed without waiting for a send.
 	q       urlopen.Form // the link's request parameters, while there is one
 	aid     int          // the last event received
 	sent    int          // commands sent on this link
@@ -407,9 +414,9 @@ func (l *youtubeLink) sendIf(command string, args urlopen.Form, guard func() boo
 
 // ---------- a TV that's on, or woken, for a video or a search ----------
 
-// ytDialWait is youtubeScreen's wait: LGTV_YT_DIAL seconds (the tests shorten it), else dialWait.
+// ytDialWait is youtubeScreen's wait: RIMOKON_LG_YT_DIAL seconds (the tests shorten it), else dialWait.
 func ytDialWait() time.Duration {
-	if f, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("LGTV_YT_DIAL")), 64); err == nil && f > 0 && f < 1e6 {
+	if f, err := strconv.ParseFloat(strings.TrimSpace(os.Getenv("RIMOKON_LG_YT_DIAL")), 64); err == nil && f > 0 && f < 1e6 {
 		return time.Duration(f * float64(time.Second))
 	}
 	return dialWait
@@ -428,17 +435,20 @@ var (
 	}
 )
 
-// youtubeTVOn is whether the TV is on, for beam youtube (one that isn't is woken), and the
-// app on screen. DIAL answering says it's on. When only SSAP answers, it may be a DIAL that
-// stumbled on a TV that's on (#148), or a TV that's off with Quick Start+, which still
-// answers SSAP (and may not DIAL): its power state says which. When it won't say, DIAL is
-// asked again a couple of times first, and a TV whose DIAL still doesn't answer is woken.
+// youtubeTVOn checks whether the TV needs waking. Quick Start+ keeps SSAP listening even in standby, and
+// on a real LG DIAL too: a video (foreground) asks for the power state as well, and a search does so on its
+// own connection (wakeFromStandby). If only SSAP answers, check the power state. When the state is unknown,
+// retry DIAL before trying to wake the TV (#148).
 func (d *Driver) youtubeTVOn(ctx context.Context, host string, foreground bool) (bool, string) {
 	if _, _, err := dialYoutubeContext(ctx, host, 5*time.Second); err == nil {
-		if foreground {
-			return true, peekApp(ctx, d.conf, host)
+		if !foreground {
+			return true, ""
 		}
-		return true, ""
+		power, app := peekPower(ctx, d.conf, host, d.port, true)
+		if power == activeStandby {
+			return false, ""
+		}
+		return true, app
 	}
 	if ctx.Err() != nil || !discover.Knock(host, d.port, 700*time.Millisecond) {
 		return false, ""
@@ -470,13 +480,13 @@ func (d *Driver) awaitYoutubeTV(ctx context.Context, host string, foreground boo
 	})
 }
 
-// wokenUp says whether a TV that was woken is on: DIAL answering, which playing a video needs.
-// A search (not foreground) needs only SSAP, and a TV that may not DIAL once it's on (the
-// Quick Start+ kind youtubeTVOn tells of) is on once its power state says so, Active
-// Standby not.
+// wokenUp says whether a TV that was woken is on: DIAL answering, which playing a video needs, and its power
+// state not Active Standby. A search (not foreground) needs only SSAP, and a TV that may not DIAL once it's on
+// (the Quick Start+ kind youtubeTVOn tells of) is on once its power state says so.
 func (d *Driver) wokenUp(ctx context.Context, host string, foreground bool) bool {
 	if _, _, err := dialYoutubeContext(ctx, host, 5*time.Second); err == nil {
-		return true
+		power, _ := peekPower(ctx, d.conf, host, d.port, false)
+		return power != activeStandby
 	}
 	if foreground || ctx.Err() != nil || !discover.Knock(host, d.port, 700*time.Millisecond) {
 		return false
@@ -507,7 +517,7 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 		return err
 	}
 	if c.elsewhere() {
-		return wakeOverrideError(host)
+		return errWakeOverride
 	}
 	if route.Remote(host) {
 		return route.ErrWake
@@ -517,9 +527,11 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 	}
 	wait, cancel := context.WithTimeout(ctx, wakeWait)
 	defer cancel()
+	// Nobody there, but `on` a moment ago, in the same scene: in standby the TV answers before it's on
+	coming := c.wokenLately(host)
 	say(wakingUp)
 	for wait.Err() == nil {
-		if err := sendWOL(ctx, c.mac, host); err != nil {
+		if err := sendWOL(ctx, c.mac, host); err != nil && !(coming && errors.Is(err, wol.ErrUnasked)) {
 			return err
 		}
 		if sleepCtx(wait, wakeEvery) != nil {
@@ -546,8 +558,13 @@ const keyFresh = 7 * 24 * time.Hour
 
 func keyRecentlyTaken(keyfile, host string) bool {
 	st, err := os.Stat(keyfile)
+	return err == nil && time.Since(st.ModTime()) < keyFresh && keyNotRefused(keyfile, host)
+}
+
+// keyNotRefused says whether a key is saved, and the TV at host hasn't refused it as far as is known here.
+func keyNotRefused(keyfile, host string) bool {
 	key, _ := pair.Load(keyfile)
-	return err == nil && time.Since(st.ModTime()) < keyFresh && !pair.NotPaired(keyfile, key, host)
+	return !pair.NotPaired(keyfile, key, host)
 }
 
 // peekForeground is the app on screen, asked quietly: "" when the TV isn't paired (or its
@@ -557,9 +574,8 @@ func peekForeground(ctx context.Context, c tvConf, host string, wait time.Durati
 	return app
 }
 
-// peekTV is the TV's power state (with power) and the app on screen, asked quietly as
-// peekForeground does: "" for each it doesn't say. A power state it said before the wait
-// ran out is kept, as the Python lgtv did.
+// peekTV asks for the power state and foreground app. Keep each answer that arrives before the
+// deadline.
 func peekTV(ctx context.Context, c tvConf, host, port string, wait time.Duration, power, app bool) (string, string) {
 	if ctx.Err() != nil {
 		return "", ""
@@ -581,8 +597,8 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 	var mu sync.Mutex
 	saidPower := ""
 	deadline := time.Now().Add(route.Wait(tv.host, wait))
-	// The goroutine owns the connection, and closes it itself: when it's done, or at its
-	// next step after the deadline (Python's asyncio.timeout cancels the whole of it)
+	// The goroutine owns the connection and closes it on completion or at its next step after the
+	// deadline.
 	go func() {
 		if err := tv.connect(wait); err != nil {
 			result <- answer{}
@@ -596,8 +612,8 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 		var a answer
 		if ctx.Err() == nil && !time.Now().After(deadline) && register() == nil && !time.Now().After(deadline) {
 			if power {
-				if p, err := tv.call("ssap://com.webos.service.tvpower/power/getPowerState", nil); err == nil && py.Truthy(p.Get("state")) {
-					a.power = py.Str(p.Get("state"))
+				if p, err := tv.call("ssap://com.webos.service.tvpower/power/getPowerState", nil); err == nil && jsonv.Truthy(p.Get("state")) {
+					a.power = jsonv.Str(p.Get("state"))
 					mu.Lock()
 					saidPower = a.power
 					mu.Unlock()
@@ -627,7 +643,7 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 	}
 }
 
-// ---------- beam youtube search --on-tv: the results on the TV's own screen ----------
+// Show YouTube search results on the TV.
 // The YouTube app draws its own letter grid, which typing can't reach. Launched with a
 // leanback search link as its contentTarget it opens its results page for that search
 // instead (seen on a real LG TV: the app already open took it at once). Whether an app
@@ -636,8 +652,8 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 
 const ytSearch = "https://www.youtube.com/tv?launch=search&q="
 
-// How long a launched YouTube app has to come on screen (LGTV_YT_START), and to settle
-// before a just-started one follows a link (LGTV_YT_SETTLE), seen loaded by 12 s.
+// How long a launched YouTube app has to come on screen (RIMOKON_LG_YT_START), and to settle
+// before a just-started one follows a link (RIMOKON_LG_YT_SETTLE), seen loaded by 12 s.
 const ytStartWait, ytSettleWait = 20.0, 8.0
 
 // What SearchYouTube ends with: the remotes tell them apart.
@@ -651,14 +667,14 @@ var errYTNotUp = errors.New("the TV's YouTube app didn't come on screen; once it
 
 // youtubeSearchTarget is the link the YouTube app opens a search's results with.
 func youtubeSearchTarget(query string) string {
-	return ytSearch + py.QuoteSafe(strings.Join(py.Fields(query), " "), "")
+	return ytSearch + weburl.QuoteSafe(strings.Join(textfmt.Fields(query), " "), "")
 }
 
 // ytSeconds is a wait from the environment (the tests shorten them), else def seconds.
 func ytSeconds(name string, def float64) time.Duration {
 	secs := def
 	if v := os.Getenv(name); v != "" {
-		if f, ok := py.ParseFloat(v); ok {
+		if f, ok := textfmt.ParseFloat(v); ok {
 			secs = f
 		}
 	}
@@ -693,9 +709,8 @@ func (d *Driver) AwaitOn(ctx context.Context, say func(string)) error {
 	return err
 }
 
-// SearchYouTube launches the YouTube app with the search's link; once more after it has
-// started, if it's still on screen. A TV that won't say what's on screen ("" from
-// foregroundOrBlank) gets one launch, and nothing is noted for beam close.
+// SearchYouTube opens the search link, then retries after startup if YouTube is still in front. If the
+// foreground app is unknown, launch once and save nothing to restore.
 func (s *session) SearchYouTube(ctx context.Context, query string, say func(string)) (string, error) {
 	takeYoutubeTurn(s.tv.host) // a video that still waits would start over the results
 	if err := s.wakeFromStandby(ctx, say); err != nil {
@@ -706,10 +721,9 @@ func (s *session) SearchYouTube(ctx context.Context, query string, say func(stri
 		return "", typed(err)
 	}
 	if before != "" && before != youtubeApp {
-		// It will start (or come back from the background): note what was on, for beam
-		// close, before the launch, so a reply that's lost (or not waited for: Ctrl-C) or a
-		// slow start still goes back to it. A launch refused leaves it noted, which is
-		// harmless: it's still what was on, should YouTube come over it later.
+		// Save the previous app before launching so close can restore it even if the reply is
+		// lost or the user interrupts. A refused launch leaves the app already on screen in
+		// the record.
 		noteLaunch(s.tv.conf, youtubeApp, before)
 	}
 	launch := map[string]any{"id": youtubeApp, "params": map[string]any{"contentTarget": youtubeSearchTarget(query)}}
@@ -722,7 +736,7 @@ func (s *session) SearchYouTube(ctx context.Context, query string, say func(stri
 	if before == "" {
 		return ytUnsure, nil
 	}
-	up, answered, err := s.youtubeComesUp(ctx, ytSeconds("LGTV_YT_START", ytStartWait))
+	up, answered, err := s.youtubeComesUp(ctx, ytSeconds("RIMOKON_LG_YT_START", ytStartWait))
 	if err != nil {
 		return "", err
 	}
@@ -732,7 +746,7 @@ func (s *session) SearchYouTube(ctx context.Context, query string, say func(stri
 	if !up {
 		return ytUnsure, nil
 	}
-	if err := sleepCtx(ctx, ytSeconds("LGTV_YT_SETTLE", ytSettleWait)); err != nil {
+	if err := sleepCtx(ctx, ytSeconds("RIMOKON_LG_YT_SETTLE", ytSettleWait)); err != nil {
 		return "", err
 	}
 	now, err := foregroundOrBlank(s.tv, 2*time.Second)
@@ -777,7 +791,7 @@ func (s *session) power() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return py.Str(p.Get("state")), nil
+	return jsonv.Str(p.Get("state")), nil
 }
 
 // youtubeComesUp waits for the YouTube app on screen: up once it is; otherwise answered

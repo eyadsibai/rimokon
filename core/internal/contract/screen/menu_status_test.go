@@ -32,9 +32,9 @@ func TestMenuScreenPredicates(t *testing.T) {
 			h.Screen("off").Want(0, off, "")
 			h.Screen("headless", "on").Want(0, headless, "")
 		}
-		h.Beam("screen", "status", "--active").Want(tc.active, "", "")
-		h.Beam("screen", "status", "--active=extend").Want(tc.extend, "", "")
-		h.Beam("screen", "status", "--active=mirror").Want(tc.mirror, "", "")
+		h.Rimokon("screen", "status", "--active").Want(tc.active, "", "")
+		h.Rimokon("screen", "status", "--active=extend").Want(tc.extend, "", "")
+		h.Rimokon("screen", "status", "--active=mirror").Want(tc.mirror, "", "")
 		for i, code := range []int{tc.active, tc.extend, tc.mirror} {
 			h.Run("bash", "-c", predicates[i]).Want(code, "", "")
 		}
@@ -47,7 +47,7 @@ func TestMenuScreenPredicates(t *testing.T) {
 // user's menu.
 func printedScreenPredicates(t *testing.T, h *contract.Home) [3]string {
 	t.Helper()
-	r := h.Beam("menu", "print")
+	r := h.Rimokon("menu", "print")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("menu print: exit %d, %s", r.Code, r.Err)
 	}

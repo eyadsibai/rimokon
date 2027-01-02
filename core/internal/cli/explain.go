@@ -22,12 +22,12 @@ addresses are omitted. --json prints the versioned plan for other tools.
 `
 
 // speakerOperation is the same routing predicate used by ordinary dispatch:
-// explicit beam tv volume stays on the TV, because it is parsed after this.
+// explicit rimokon tv volume stays on the TV, because it is parsed after this.
 func speakerOperation(o op, hasSpeaker bool) bool {
 	return o == opSonos || hasSpeaker && (o == opSoundMode || o == opVol || o == opMute || o == opUnmute)
 }
 
-func (b *beam) explain(args []string, positional string) int {
+func (b *rimokon) explain(args []string, positional string) int {
 	b.logAs = "-"
 	if len(args) == 1 && slices.Contains([]string{"--help", "-h"}, args[0]) {
 		fmt.Fprint(b.stdout, explainHelp)
@@ -44,7 +44,7 @@ func (b *beam) explain(args []string, positional string) int {
 	return code
 }
 
-func (b *beam) makeExplainPlan(args []string, positional string) (planning.Plan, int) {
+func (b *rimokon) makeExplainPlan(args []string, positional string) (planning.Plan, int) {
 	plan := planning.New("unknown")
 	if positional != "" && safeScene(positional) {
 		plan.Refuse("TV selector also names a scene; use -t TV with rimokon explain")
@@ -68,7 +68,7 @@ func (b *beam) makeExplainPlan(args []string, positional string) (planning.Plan,
 
 	// The real option parser already handles aliases and precedence.
 	// The outer positional selector is resolved by the same name-only
-	// rule as beam <tv> <command>, before inner options can override it.
+	// rule as rimokon <tv> <command>, before inner options can override it.
 	if positional != "" {
 		name, ok := config.TVNamed(positional, snapshot.Values)
 		if !ok {
@@ -84,7 +84,7 @@ func (b *beam) makeExplainPlan(args []string, positional string) (planning.Plan,
 	if b.wantSp != "" {
 		outer = append(outer, "-s", b.wantSp)
 	}
-	inner := beam{}
+	inner := rimokon{}
 	words, ok := inner.options(append(outer, args...))
 	if !ok || len(words) == 0 {
 		plan.Refuse("a command and all selector values are required")
@@ -94,7 +94,7 @@ func (b *beam) makeExplainPlan(args []string, positional string) (planning.Plan,
 		positional = ""
 	}
 	// The name as it was typed: what's in outer is already matched to a TV, or from the environment
-	own := beam{}
+	own := rimokon{}
 	if own.options(args); !own.explicitTVSet {
 		inner.explicitTV = cmp.Or(positional, b.explicitTV)
 	}
@@ -105,7 +105,7 @@ func (b *beam) makeExplainPlan(args []string, positional string) (planning.Plan,
 // predicate. It opens a driver only to ask where it works (supportedHere): that touches no TV,
 // file or network. It never calls dispatch, exportSnapshot,
 // a scene runner or a child command.
-func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, outerName string) (planning.Plan, int) {
+func (b *rimokon) explainWords(words []string, snapshot config.DispatchSettings, outerName string) (planning.Plan, int) {
 	plan := planning.New("unknown")
 	s := snapshot.Values
 	wantTV := b.wantTV

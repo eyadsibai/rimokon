@@ -4,11 +4,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// Dict is a string map that remembers the order keys were first set in, as a Python
-// dict does: Beam lists TVs in the order they were added.
+// Dict keeps keys in the order they were first set so TVs appear in setup order.
 type Dict struct {
 	keys         []string
 	vals         map[string]string
@@ -37,7 +36,7 @@ func (d *Dict) Set(key, val string) {
 	d.vals[key] = val
 }
 
-// Delete removes key, as Python's del d[key] (nothing when it isn't there).
+// Delete removes key if present.
 func (d *Dict) Delete(key string) {
 	if _, ok := d.vals[key]; !ok {
 		return
@@ -74,7 +73,7 @@ func (d *Dict) Keys() []string { return append([]string(nil), d.keys...) }
 // Len is the number of keys.
 func (d *Dict) Len() int { return len(d.keys) }
 
-// Update is Python's d |= other: other's values win, new keys go at the end.
+// Update takes the values from other and appends new keys in order.
 func (d *Dict) Update(other *Dict) {
 	if other.volumeLimits != nil {
 		d.volumeLimits = other.volumeLimits
@@ -170,7 +169,7 @@ func (d *Dict) Record(key string) *Dict {
 		return ParseSpeaker(value)
 	case strings.HasPrefix(key, LibraryPrefix):
 		r := NewDict()
-		words := py.Fields(value)
+		words := textfmt.Fields(value)
 		if len(words) > 0 {
 			r.Set("kind", words[0])
 		}

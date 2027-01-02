@@ -18,11 +18,9 @@ import (
 const execTestRun = "-test.run=^TestDemoExecutorHelper$"
 
 func TestDemoExecutorHelper(t *testing.T) {
-	if !slices.Contains(os.Args, execTestRun) {
-		t.Skip("private child helper")
-	}
+	asChild(t, execTestRun)
 	code := RunChild(func(ctx context.Context, tool string, args []string, input string) int {
-		if demomode.Active() == nil || os.Getenv("LGTV_HOST") != "" || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+		if demomode.Active() == nil || os.Getenv("RIMOKON_LG_HOST") != "" || os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 			return 23
 		}
 		if slices.Equal(args, []string{"type", "--stdin"}) {
@@ -60,7 +58,7 @@ func TestExecutorPinsProfileAndNeverDispatchesForbiddenActions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	t.Setenv("LGTV_HOST", "192.0.2.1")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.1")
 	exec, err := newSupervisor(t.Context(), s, os.Args[0], []string{execTestRun})
 	if err != nil {
 		t.Fatal(err)

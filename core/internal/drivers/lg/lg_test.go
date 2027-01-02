@@ -15,12 +15,12 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// What a pasted link gives, as the Python tvcommon.parse_youtube_id said before it went: the
-// rules are core/internal/shared/youtube's now, held to tests/link_cases.json too.
+// Check pasted links against the video ID rules shared with tests/link_cases.json.
 func TestYouTubeIDs(t *testing.T) {
 	const none, playlist, channel = "can't find a YouTube video id in the link",
 		"that YouTube link is a playlist with no video picked: open a video in it and copy that link",
@@ -56,8 +56,7 @@ func TestYouTubeIDs(t *testing.T) {
 }
 
 func TestPythonCompatibleHelpers(t *testing.T) {
-	// The exact CPython input/output transcript of the former live comparison, including
-	// the UUID and MAC arguments that the old script and Go side supplied as constants.
+	// The recorded inputs use fixed identifiers so the comparison is reproducible.
 	b, err := os.ReadFile(filepath.Join("testdata", "cpython-compatible-helpers.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -87,14 +86,14 @@ func TestPythonCompatibleHelpers(t *testing.T) {
 	}
 	var ints, fls []any
 	for _, s := range oracle.Input.Ints {
-		if n, ok := pyInt(s); ok {
+		if n, ok := parseInt(s); ok {
 			ints = append(ints, float64(n))
 		} else {
 			ints = append(ints, nil)
 		}
 	}
 	for _, s := range oracle.Input.Floats {
-		f, ok := pyFloat(s)
+		f, ok := textfmt.ParseFloat(s)
 		switch {
 		case !ok:
 			fls = append(fls, nil)
@@ -135,10 +134,10 @@ func hexOf(b []byte) string {
 	return s.String()
 }
 
-// What was on before is kept per TV: the configured one by name, an LGTV_HOST elsewhere
+// What was on before is kept per TV: the configured one by name, an RIMOKON_LG_HOST elsewhere
 // by its address, and with no LG TV set up under "lg".
 func TestPreviousIsPerTV(t *testing.T) {
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	living := tvConf{name: "living", host: "192.0.2.5"}
 	if k := living.previous().Key; k != "living" {
 		t.Errorf("the configured TV: %q", k)
@@ -146,46 +145,45 @@ func TestPreviousIsPerTV(t *testing.T) {
 	if k := (tvConf{}).previous().Key; k != "lg" {
 		t.Errorf("none set up: %q", k)
 	}
-	t.Setenv("LGTV_HOST", "192.0.2.5")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.5")
 	if k := living.previous().Key; k != "living" {
-		t.Errorf("LGTV_HOST at the configured TV: %q", k)
+		t.Errorf("RIMOKON_LG_HOST at the configured TV: %q", k)
 	}
-	t.Setenv("LGTV_HOST", "192.0.2.9")
+	t.Setenv("RIMOKON_LG_HOST", "192.0.2.9")
 	if k := living.previous().Key; k != "@192.0.2.9" {
-		t.Errorf("LGTV_HOST elsewhere: %q", k)
+		t.Errorf("RIMOKON_LG_HOST elsewhere: %q", k)
 	}
 }
 
 // The TV is known to be off when it doesn't take a connection, and not when there's no
 // TV to ask (pipe then says nothing of its power before it connects).
 func TestOffWhenTheTVDoesntAnswer(t *testing.T) {
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	if (tvConf{}).off("3001") {
 		t.Error("no TV is off")
 	}
 	if !(tvConf{name: "living", host: "127.77.77.77"}).off("3001") { // nothing listens there
 		t.Error("the TV set up doesn't answer")
 	}
-	t.Setenv("LGTV_HOST", "127.77.77.78")
+	t.Setenv("RIMOKON_LG_HOST", "127.77.77.78")
 	if !(tvConf{}).off("3001") {
-		t.Error("LGTV_HOST doesn't answer")
+		t.Error("RIMOKON_LG_HOST doesn't answer")
 	}
 }
 
 func TestDevmodeURLFromTheEnvironment(t *testing.T) {
-	t.Setenv("LGTV_DEVMODE_URL", "")
+	t.Setenv("RIMOKON_LG_DEVMODE_URL", "")
 	if got := devmodeCheck(); got != "https://developer.lge.com/secure/CheckDevModeSession.dev" {
 		t.Errorf("default check URL: %s", got)
 	}
-	t.Setenv("LGTV_DEVMODE_URL", "http://127.0.0.1:1817/")
+	t.Setenv("RIMOKON_LG_DEVMODE_URL", "http://127.0.0.1:1817/")
 	if got, want := devmodeReset(), "http://127.0.0.1:1817/secure/ResetDevModeSession.dev"; got != want {
 		t.Errorf("reset URL: %s, want %s", got, want)
 	}
 }
 
-// A failed call to LG's server never says the link: its query holds the Developer Mode
-// token, and the weekly renew's errors go to the journal. A server that hangs up is said
-// as Python says it.
+// A failed request to LG must keep the full URL out of the journal. The query contains the Developer
+// Mode token.
 func TestDevmodeErrorsKeepTheTokenOut(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -260,7 +258,7 @@ func TestDevmodeErrorsKeepTheTokenOut(t *testing.T) {
 	}
 }
 
-// A Developer Mode token from LGTV_DEVMODE_TOKEN or a hand-edited file is checked with
+// A Developer Mode token from RIMOKON_LG_DEVMODE_TOKEN or a hand-edited file is checked with
 // tokenRe before any call to LG's server, and never echoed in the error.
 func TestDevmodeTokenValidatedFromEnvAndFile(t *testing.T) {
 	home := t.TempDir()
@@ -273,7 +271,7 @@ func TestDevmodeTokenValidatedFromEnvAndFile(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]any{"result": "success", "errorMsg": "512:00:00"})
 	}))
 	defer srv.Close()
-	t.Setenv("LGTV_DEVMODE_URL", srv.URL)
+	t.Setenv("RIMOKON_LG_DEVMODE_URL", srv.URL)
 
 	d := &Driver{conf: tvConf{name: "living", host: "127.0.0.1"}}
 	file := d.conf.devmodeFile()
@@ -282,10 +280,10 @@ func TestDevmodeTokenValidatedFromEnvAndFile(t *testing.T) {
 	}
 	bad := []string{"short", `bad\tok/123`, "tok\u00e9123456", "other Tok+en/1&2"}
 
-	// Bad LGTV_DEVMODE_TOKEN: refused without falling back to the file, even with --quiet
-	wantEnvErr := "LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token"
+	// Bad RIMOKON_LG_DEVMODE_TOKEN: refused without falling back to the file, even with --quiet
+	wantEnvErr := "RIMOKON_LG_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset RIMOKON_LG_DEVMODE_TOKEN or set it to the token"
 	for _, tok := range bad {
-		t.Setenv("LGTV_DEVMODE_TOKEN", tok)
+		t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", tok)
 		for _, args := range [][]string{{"status"}, {"renew", "--quiet"}} {
 			var out strings.Builder
 			err := d.DevMode(context.Background(), args, &out)
@@ -306,7 +304,7 @@ func TestDevmodeTokenValidatedFromEnvAndFile(t *testing.T) {
 	}
 
 	// Bad token in the saved file: refused, names the file, never echoes the token
-	t.Setenv("LGTV_DEVMODE_TOKEN", "")
+	t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", "")
 	wantFileErr := file + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`"
 	for _, tok := range bad {
 		if err := os.WriteFile(file, []byte(tok+"\n"), 0o600); err != nil {

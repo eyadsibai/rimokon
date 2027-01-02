@@ -24,7 +24,7 @@ func (p *queuePlayer) keep(c *item, at float64, ended bool) {
 	err := p.positions.seen(*c, p.on.of, at, p.on.length, ended)
 	p.kept(err)
 	if err == nil && c.fromStart { // asked for once: this is its place now
-		c.fromStart = false
+		c.fromStart, c.startAt = false, 0
 		p.saveQueue()
 	}
 }
@@ -33,6 +33,7 @@ func (p *queuePlayer) keep(c *item, at float64, ended bool) {
 // it was last told, then where status is, and what follows from that. A broadcast's TV is followed by
 // the same steps (member.look, which says where the rules differ).
 func (p *queuePlayer) Poll() {
+	p.putsBack(false)
 	// Never advance the queue or retry a lost stop on the next tick.
 	if p.unconfirmed != nil {
 		return
@@ -81,11 +82,14 @@ func (p *queuePlayer) Poll() {
 	case l.state == "PLAYING" || l.state == "PAUSED_PLAYBACK" || loading(l.state):
 		p.heard.idles = 0
 		now = p.heeds(l, now, was)
+		if l.state == "PLAYING" && p.state == "playing" && p.asked.jumps {
+			p.makesJump()
+		}
 	case l.state == "STOPPED" || l.state == "NO_MEDIA_PRESENT":
 		if !now.After(p.heard.graceEnd) {
 			return
 		}
-		if p.heard.idles++; p.heard.idles >= looksIdle {
+		if p.heard.idles++; p.heard.idles >= looksIdle || p.tv.speakers != nil && (l.taken || p.nearEnd()) { // (they don't say so for a moment only)
 			p.over(l)
 		}
 		return
@@ -142,7 +146,7 @@ func (p *queuePlayer) unanswered(l looked) {
 	case p.heard.unknowns > looksLost || l.gone:
 		p.savePosition()
 		p.letGo()
-		p.set("stopped", "Lost the TV")
+		p.set("stopped", "Lost "+p.tv.the())
 	case p.state == "starting" && p.heard.silent(p.now()):
 		p.fail(p.unplayed(true))
 	}
@@ -154,6 +158,9 @@ func (p *queuePlayer) unplayed(silent bool) error {
 		return why
 	}
 	a := p.attempt
+	if p.tv.speakers != nil {
+		return p.tv.wants().unheard(a != nil && a.sent != nil && a.sent.Reached(), silent)
+	}
 	ours := a == nil || a.video == nil || a.video.app == "" && a.video.remote == ""
 	return unplayed(p.tv.screen.played(), ours, a != nil && a.sent != nil && a.sent.Reached(), silent)
 }
@@ -214,7 +221,7 @@ func (p *queuePlayer) turns(state string) {
 	} else if state == "PAUSED_PLAYBACK" && p.state == "playing" {
 		standing, counted, counting := !p.pos.stand.IsZero(), p.where(), p.counting()
 		p.set("paused", p.message)
-		p.pos.held, p.pos.heldMid = standing, false // as a pause from beam: its clock at 0:00 isn't where it is
+		p.pos.held, p.pos.heldMid = standing, false // as a pause from rimokon: its clock at 0:00 isn't where it is
 		if counting {                               // it stays where status said, until the TV's clock comes on to it (#664)
 			p.pos.at, p.pos.ahead, p.pos.held, p.pos.heldMid = counted, p.pos.ahead+counted-p.pos.at, true, true
 		}
@@ -360,10 +367,12 @@ func (p *queuePlayer) pollStart(l looked) {
 		p.set("playing", p.on.notice)
 		p.on.played = true
 		if p.asked.jumps {
-			if p.takesHeldJump() {
+			p.pos.goesTo(p.on.offset) // where it is: at its start
+			if p.takesHeldJump(true) {
 				break
 			}
-			p.missesHeldJump()
+			p.missesHeldJump("plays from its start")
+			p.on.keeps, p.on.resumed = p.on.resumed, 0
 		}
 		if p.heard.clock.have { // where its clock is now
 			p.pos.at = p.on.offset + p.heard.clock.from
@@ -386,6 +395,8 @@ func (p *queuePlayer) pollStart(l looked) {
 		}
 	case p.refused() != nil:
 		p.fail(p.refused())
+	case p.tv.speakers != nil && l.state == "STOPPED" && (l.taken || now.After(p.heard.graceEnd)):
+		p.stoppedEarly(l, since)
 	case stopped && l.why == "ERROR":
 		if !p.inHD(true) {
 			p.fail(p.asItIs(errors.New("The Cast device couldn't play the video")))
@@ -399,29 +410,49 @@ func (p *queuePlayer) pollStart(l looked) {
 	}
 }
 
-// takesHeldJump takes a TV that has begun to play to where it's to be. It may not take a jump yet: it's
-// asked three times.
-func (p *queuePlayer) takesHeldJump() bool {
-	to := p.asked.pending
+// makesJump has a TV that plays on after a pause go where it was told to meanwhile.
+func (p *queuePlayer) makesJump() {
+	if p.on.mode == "stream" { // it was moved to a TV that has it converted: that starts over, from there
+		p.asked.jumps = false
+		p.seek(clock(p.asked.pending))
+		return
+	}
+	if p.takesHeldJump(false) {
+		return
+	}
+	if keepsJump(p.tv.screen, false) { // paused again, before it took it: it goes on waiting
+		p.asked.jumps = true
+		return
+	}
+	p.missesHeldJump("goes on from where it was")
+}
+
+// takesHeldJump takes a TV that has begun to play, or plays on, to where it's to be. It may not take a jump
+// yet: it's asked three times. One that plays on isn't asked again if it says nothing: it hangs, and what anybody
+// presses meanwhile waits for it.
+func (p *queuePlayer) takesHeldJump(starts bool) bool {
+	to, onward := p.asked.pending, p.asked.onward
 	p.asked.jumps = false
 	for range 3 {
 		if p.tv.screen.seek(to) {
-			p.pos.goesTo(p.on.offset) // where it was: at its start
 			p.jumped(to)
+			p.pos.taken.onward = onward
 			return true
+		}
+		if !starts && silent(p.tv.screen) {
+			break
 		}
 		p.nap(time.Second)
 	}
 	return false
 }
 
-// missesHeldJump is for a TV that refused that: it plays on from its start, and is believed (#782).
-func (p *queuePlayer) missesHeldJump() {
+// missesHeldJump is for a TV that refused that: what it says is believed (#782). does is what the video does
+// instead.
+func (p *queuePlayer) missesHeldJump(does string) {
 	to := clock(p.asked.pending)
-	p.log("WARN", "the TV"+noJump+" to "+to+": the video plays from its start")
-	p.message = heldJump + to
-	p.on.keeps, p.on.resumed = p.on.resumed, 0
-	p.pos.goesTo(p.on.offset)
+	p.log("WARN", p.tv.the()+noJump+" to "+to+": it "+does)
+	p.message = p.tv.The() + noJump + " to " + to
 }
 
 // fetched is what the TV has fetched of the conversion it was given (nothing when it was given a
@@ -460,7 +491,12 @@ func (p *queuePlayer) goesOnInAnother() bool {
 // over is for a TV that has stopped: at the end of the video, or because somebody stopped it or
 // another app took over.
 func (p *queuePlayer) over(l looked) {
-	nearEnd := p.on.length > 0 && p.sure() >= p.on.length-30 && p.positionTrusted()
+	if l.taken && p.tv.speakers != nil {
+		p.savePosition()
+		p.takenOver()
+		return
+	}
+	nearEnd := p.nearEnd()
 	// A DLNA TV doesn't say which: near the end, or with all of a conversion sent, it's the end
 	// (this computer's sound has no other end than ffmpeg's giving up)
 	ended := nearEnd || p.on.mode == "stream" && (p.attempt.sent.Done() || p.current().Kind == computerSound && p.attempt.sent.Failed())
@@ -485,5 +521,9 @@ func (p *queuePlayer) over(l looked) {
 		p.fail(errors.New("The Cast device stopped playing the video"))
 		return
 	}
-	p.set("stopped", "Stopped on the TV")
+	p.set("stopped", "Stopped on "+p.tv.the())
+}
+
+func (p *queuePlayer) nearEnd() bool {
+	return p.on.length > 0 && p.sure() >= p.on.length-30 && p.positionTrusted()
 }

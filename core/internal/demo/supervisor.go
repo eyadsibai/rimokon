@@ -75,25 +75,25 @@ func (r childRequest) validate(policy *demomode.Policy) error {
 func RunChild(dispatch Dispatch) int {
 	control, err := acceptChild(os.NewFile(3, "demo-control"))
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		say(os.Stderr, err)
 		return 1
 	}
 	defer control.Close()
 	request := control.request
 	policy := demomode.Active()
 	if err := request.validate(policy); err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		say(os.Stderr, err)
 		return 2
 	}
 	if request.Role == "daemon" {
 		media, err := newMediaRegistrar(os.NewFile(4, "demo-media"))
 		if err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			say(os.Stderr, err)
 			return 1
 		}
 		defer media.Close()
 		if err := policy.AttachMediaRegistration(media); err != nil {
-			fmt.Fprintln(os.Stderr, err)
+			say(os.Stderr, err)
 			return 1
 		}
 	}

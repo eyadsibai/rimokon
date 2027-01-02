@@ -12,7 +12,7 @@ const savedShows = "[show.night]\nservice='Shahid'\nid='movie-122'\n[show.film]\
 func TestShowOnASamsungThatIsOff(t *testing.T) {
 	h := newTV(t)
 	h.File(config, h.read(config)+savedShows, 0o600)
-	h.Beam("status") // saves the TV's MAC address, to wake it by
+	h.Rimokon("status") // saves the TV's MAC address, to wake it by
 	h.sim.Set(to{"apps": [][]any{{"tv.player", "Shahid", 2}, {"3201512006963", "Plex", 2}}})
 	for _, name := range []string{"film", "night", "clip"} {
 		h.sim.Set(to{"power": "standby"})
@@ -32,7 +32,7 @@ func TestShowOnASamsungNeverOpensAnotherApp(t *testing.T) {
 	h := newTV(t)
 	h.File(config, h.read(config)+savedShows, 0o600)
 	h.sim.Set(to{"apps": [][]any{{"tv.dash", "Plex Dash", 2}}})
-	r := h.Beam("show", "film")
+	r := h.Rimokon("show", "film")
 	if r.Code == 0 {
 		t.Errorf("exit 0: %q", r.Out)
 	}
@@ -43,7 +43,7 @@ func TestShowOfYouTubeOnASamsungHasTheStartupVolume(t *testing.T) {
 	h := newTV(t)
 	h.File(config, h.read(config)+savedShows+"[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.living]\napp_startup={\"111299001912\"=20}\n", 0o600)
 	h.sim.Set(to{"volume": 45})
-	h.Beam("show", "clip").Want(0, "Asked YouTube to open it.\n", "")
+	h.Rimokon("show", "clip").Want(0, "Asked YouTube to open it.\n", "")
 	h.wantLaunches(playsVideo)
 	if v := h.state().Volume; v != 20 {
 		t.Errorf("volume %d, want 20", v)

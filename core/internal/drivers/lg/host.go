@@ -24,28 +24,30 @@ import (
 
 const mdnsName = "LGwebOSTV.local"
 
-// debug is a timing line on stderr with LGTV_DEBUG=1.
+// debug is a timing line on stderr with RIMOKON_LG_DEBUG=1.
 func debug(msg string) {
-	if v := os.Getenv("LGTV_DEBUG"); v != "" && v != "0" {
-		fmt.Fprintf(os.Stderr, "%s debug: %s\n", naming.Command(), msg)
+	if v := os.Getenv("RIMOKON_LG_DEBUG"); v != "" && v != "0" {
+		fmt.Fprintln(os.Stderr, naming.Front("debug")+msg)
 	}
 }
 
-// tvConf is the LG TV as set up: its name, address and MAC. It's empty when the TV beam
-// picked isn't an LG, or there's none: then LGTV_HOST, or mDNS, finds one.
+// tvConf is the LG TV as set up: its name, address and MAC. It's empty when the TV rimokon
+// picked isn't an LG, or there's none: then RIMOKON_LG_HOST, or mDNS, finds one.
 type tvConf struct {
 	name, host, mac string
-	pinned          bool // device.Config.Pinned
+	pinned          bool   // device.Config.Pinned
+	account         string // youtube_account: a number or "guest", "" for none
+	called          string // device.Config.Called
 }
 
 func confOf(c device.Config) tvConf {
 	if c.Kind != "lg" {
 		return tvConf{}
 	}
-	return tvConf{c.Name, c.Host, c.Field("mac"), c.Pinned}
+	return tvConf{name: c.Name, host: c.Host, mac: c.Field("mac"), pinned: c.Pinned, account: c.Field("youtube_account"), called: c.Called}
 }
 
-// override is LGTV_HOST: an LG TV given by address, for this command.
+// override is RIMOKON_LG_HOST: an LG TV given by address, for this command.
 func override() string {
 	if demomode.Active() != nil {
 		return ""
@@ -53,7 +55,7 @@ func override() string {
 	return config.OtherAddress("lg")
 }
 
-// elsewhere says whether LGTV_HOST points at another TV than the one set up.
+// elsewhere says whether RIMOKON_LG_HOST points at another TV than the one set up.
 func (c tvConf) elsewhere() bool { return override() != "" && override() != c.host }
 
 var notAddrChars = lazy.Pattern(`[^A-Za-z0-9.-]`)
@@ -61,7 +63,7 @@ var notAddrChars = lazy.Pattern(`[^A-Za-z0-9.-]`)
 // clientKey is what the file of a TV's key is called.
 const clientKey = "client-key"
 
-// keyFile is the client key to pair with. An LGTV_HOST at another address than the
+// keyFile is the client key to pair with. An RIMOKON_LG_HOST at another address than the
 // configured TV's is another TV, with a key file of its own named from the address.
 func (c tvConf) keyFile() (string, error) {
 	return c.keyFileWithMove(true)
@@ -84,7 +86,7 @@ func (c tvConf) keyFileWithMove(move bool) (string, error) {
 		}
 		return own(override()), nil
 	}
-	// A TV paired through LGTV_HOST and set up since keeps that pairing (moved, not copied)
+	// A TV paired through RIMOKON_LG_HOST and set up since keeps that pairing (moved, not copied)
 	if c.host != "" {
 		if _, err := os.Stat(keyfile); errors.Is(err, os.ErrNotExist) {
 			if _, err := os.Stat(own(c.host)); err == nil {
@@ -122,8 +124,8 @@ func sameTV(host, mac string) bool {
 	return discover.SameMAC(macOf(host), mac)
 }
 
-// errNoTV is no LG TV set up, none given by LGTV_HOST, and none found.
-var errNoTV = device.Wrap(device.ErrUnreachable, "can't find the TV ("+mdnsName+"); set LGTV_HOST", device.ErrNoTV)
+// errNoTV is no LG TV set up, none given by RIMOKON_LG_HOST, and none found.
+var errNoTV = device.Wrap(device.ErrUnreachable, "can't find the TV ("+mdnsName+"); set RIMOKON_LG_HOST", device.ErrNoTV)
 
 // Only a mismatch before registration permits trying another address.
 // A failure after sending a key or command must never replay it.
@@ -164,7 +166,7 @@ func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 		case found == "":
 			return errNoTV
 		case c.anotherTV(found):
-			return device.Wrap(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't %s's; if it is %[2]s, set tv.%[2]s.host in %[3]s", found, c.name, config.ConfigFile()), device.ErrNoTV)
+			return device.Wrap(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't this TV's; if it's the same TV, set tv.%s.host in %s", found, c.name, config.ConfigFile()), device.ErrNoTV)
 		}
 		return use(found)
 	}
@@ -210,7 +212,7 @@ func (c tvConf) opened(host string) config.OpenedTV {
 	return config.OpenedTV{Kind: "lg", Name: c.name, Host: c.host, MAC: c.mac, At: host}
 }
 
-// keep writes a key of this TV's to keyfile. One for another TV that LGTV_HOST names has a file of its own.
+// keep writes a key of this TV's to keyfile. One for another TV that RIMOKON_LG_HOST names has a file of its own.
 func (c tvConf) keep(keyfile, host string, save func() error) (kept bool, err error) {
 	if keyfile != pair.Path("lg", c.name, clientKey) && keyfile != c.devmodeFile() {
 		err = save()
@@ -223,7 +225,7 @@ func (c tvConf) keep(keyfile, host string, save func() error) (kept bool, err er
 var errGone = device.Errorf(device.ErrCantDo, "the TV was removed or changed in the settings meanwhile, so nothing was saved")
 
 // remember stores the TV's address and MAC after a successful connection, unless
-// LGTV_HOST is in use.
+// RIMOKON_LG_HOST is in use.
 func (c tvConf) remember(host, mac string) {
 	if demomode.Active() != nil || override() != "" || route.Marked(c.host) {
 		return
@@ -245,8 +247,8 @@ func (c tvConf) remember(host, mac string) {
 	}
 }
 
-// previous is what was on before Beam opened each app, kept for close: the configured
-// TV's by name, an LGTV_HOST's by address.
+// previous is what was on before Rimokon opened each app, kept for close: the configured
+// TV's by name, an RIMOKON_LG_HOST's by address.
 func (c tvConf) previous() previous.Store {
 	key := c.name
 	if c.elsewhere() {

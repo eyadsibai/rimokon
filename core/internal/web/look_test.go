@@ -14,9 +14,9 @@ func TestLookTakesNoLongerThanItsTime(t *testing.T) {
 	_, b := newFake(t)
 	b.run1 = nil
 	dir := t.TempDir()
-	beam := filepath.Join(dir, "beam")
-	b.Path = func() string { return beam }
-	if err := os.WriteFile(beam, []byte("#!/bin/sh\necho ran >\"${0%/*}/ran\"\nexec sleep 60\n"), 0o755); err != nil {
+	rimokon := filepath.Join(dir, "rimokon")
+	b.Path = func() string { return rimokon }
+	if err := os.WriteFile(rimokon, []byte("#!/bin/sh\necho ran >\"${0%/*}/ran\"\nexec sleep 60\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	const limit = 2 * time.Second

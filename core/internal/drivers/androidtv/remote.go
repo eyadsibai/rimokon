@@ -7,18 +7,16 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
-	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
-// beam remote: the remote in a terminal.
+// rimokon remote: the remote in a terminal.
 
 const remoteHelp = `remote: arrows move · Enter OK · Backspace back · h home · u menu · i info · s source
         + / - volume · m mute · space play/pause · t type text · q quit`
@@ -29,7 +27,7 @@ var remoteKeys = map[string]string{"\x1b[A": "UP", "\x1b[B": "DOWN", "\x1b[C": "
 	"i": "INFO", "s": "SOURCE", "+": "VOLUMEUP", "=": "VOLUMEUP", "-": "VOLUMEDOWN",
 	"m": "MUTE", " ": "PLAYPAUSE"}
 
-// Remote is beam remote (device.Remoter, on the Driver): its help, the connection, then the
+// Remote is rimokon remote (device.Remoter, on the Driver): its help, the connection, then the
 // terminal in raw mode until q, Ctrl-C or Ctrl-D, or the TV goes away. The terminal is put
 // back as it was, and a line ended, however it ends.
 func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) (err error) {
@@ -71,7 +69,7 @@ func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) (err e
 // end of input (nil: EIO, a terminal that went away, is one too), ctx's end, the TV going away,
 // or a key it didn't take. A key that can't go out in time is dropped, and that's said.
 func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypress.Presses, voice *voiceKey, out io.Writer) (err error) {
-	enhanced := os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1"
+	enhanced := os.Getenv("RIMOKON_REMOTE_KEY_EVENTS") == "1"
 	if s.canTalk() {
 		voice.help(enhanced)
 	}
@@ -252,32 +250,17 @@ func endOfTerminal(err error) error {
 	return device.Errorf(device.ErrCantDo, "can't read the terminal: "+osText(err))
 }
 
-// typeLine reads a line in the raw terminal and sends it as text: Enter sends, Esc cancels,
-// Ctrl-C or Ctrl-D quits the remote.
+// typeLine reads a line in the raw terminal (term.TypeLine) and sends it as text. Ctrl-C or Ctrl-D quits the remote.
 func (s *session) typeLine(ctx context.Context, next func() (string, error), out io.Writer) (quit bool, err error) {
-	io.WriteString(out, "\r\ntype (Enter sends, Esc cancels): ")
-	var text []rune
-	for {
-		k, err := next()
-		switch {
-		case err != nil:
-			return false, keypress.Ended(err, len(text) > 0 && s.gone() != nil)
-		case k == "\x03" || k == "\x04":
-			return true, nil
-		case k == "\x1b", k == "\r", k == "\n":
-			if k != "\x1b" && len(text) > 0 {
-				err = keypress.Ended(s.text(ctx, string(text)), ctx.Err() == nil)
-			}
-			io.WriteString(out, "\r\n")
-			return false, err
-		case k == "\x7f" || k == "\x08":
-			if len(text) > 0 {
-				text = text[:len(text)-1]
-				io.WriteString(out, "\b \b")
-			}
-		case !strings.ContainsFunc(k, func(r rune) bool { return !unicode.IsPrint(r) }):
-			text = append(text, []rune(k)...)
-			io.WriteString(out, k)
-		}
+	text, quit, err := term.TypeLine(next, out)
+	switch {
+	case err != nil:
+		return false, keypress.Ended(err, text != "" && s.gone() != nil)
+	case quit:
+		return true, nil
+	case text != "":
+		err = keypress.Ended(s.text(ctx, text), ctx.Err() == nil)
 	}
+	io.WriteString(out, "\r\n")
+	return false, err
 }

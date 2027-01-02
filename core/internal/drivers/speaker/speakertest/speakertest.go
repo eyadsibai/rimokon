@@ -16,7 +16,7 @@ import (
 // held to loopback: a test that tries to reach anything else fails, rather than reaching a
 // real speaker. It returns the exit code.
 func Main(m *testing.M, dial *speaker.Dial) int {
-	home, err := os.MkdirTemp("", "beam-speaker-test-")
+	home, err := os.MkdirTemp("", "rimokon-speaker-test-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
@@ -25,8 +25,8 @@ func Main(m *testing.M, dial *speaker.Dial) int {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_DATA_HOME": filepath.Join(home, "share"),
 		"XDG_CACHE_HOME": filepath.Join(home, "cache"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
-		"BEAM_TV": "", "BEAM_SPEAKER": "", "BEAM_SONOS_PORT": "", "LGTV_HOST": "",
-		"BEAM_NO_DISCOVERY": "1"} {
+		"RIMOKON_TV": "", "RIMOKON_SPEAKER": "", "RIMOKON_SONOS_PORT": "", "RIMOKON_LG_HOST": "",
+		"RIMOKON_NO_DISCOVERY": "1"} {
 		os.Setenv(k, v)
 	}
 	real := *dial

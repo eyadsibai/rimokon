@@ -28,7 +28,7 @@ func TestPaletteWindow(t *testing.T) {
 			s.write("bin/rimokon", `#!/bin/sh
 echo "$*" >>"$HOME/calls.log"
 case "$*" in
-"palette --json") [ "$MODE" != unread ] || exit 7; echo '[{"id":"one","kind":"app","name":"YouTube","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den2"]},{"id":"movie","kind":"scene","name":"Film","targets":["den","den2"],"devices":["tv","speaker"],"confirm":true}]' ;;
+"palette --json") [ "$MODE" != unread ] || exit 7; echo '[{"id":"one","kind":"app","name":"YouTube","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den2"]},{"id":"movie","kind":"scene","name":"film_night","targets":["den","den2"],"devices":["tv","speaker"],"confirm":true}]' ;;
 "palette --run two"|"palette --run movie --confirm") [ "$MODE" != failed ] ;;
 "log plugin WARN --stdin") read -r line; echo "$line" >>"$HOME/calls.log" ;;
 *) exit 6 ;;
@@ -45,8 +45,8 @@ esac`, 0755)
       interval: 80; running: true; repeat: true
       property int step: 0
       onTriggered: {
-        if (win.error && Quickshell.env("MODE") === "missing") { Qt.quit(); return }
-        if (win.error && ["failed", "unread"].includes(Quickshell.env("MODE"))) { if (note.line && !note.running) Qt.quit(); return }
+        if (win.error && Quickshell.env("MODE") === "missing") { Qt.exit(0); return }
+        if (win.error && ["failed", "unread"].includes(Quickshell.env("MODE"))) { if (note.line && !note.running) Qt.exit(0); return }
         if (step > 0) return
         if (win.error) { Qt.exit(16); return }
         if (win.rows.length !== 3) return
@@ -54,6 +54,7 @@ esac`, 0755)
         if (!query.activeFocus || win.width < 310) { Qt.exit(11); return }
         const mode=Quickshell.env("MODE")
         if (mode === "scene" && (!win.destination(win.rows[2]).includes("den2") || !win.destination(win.rows[2]).includes("Speaker"))) { Qt.exit(18); return }
+        if (mode === "scene" && win.titleOf(win.rows[2]) !== "Run film night") { Qt.exit(19); return }
         if (mode === "small") { win.implicitWidth=320; win.implicitHeight=230; if (win.selection.id!=="one") {Qt.exit(17);return} }
         if (mode === "cancel") { query.text="; arbitrary text"; win.key(Qt.Key_Escape, false); return }
         if (mode === "arabic" && (!I18n.rightToLeft || strings.t("palette.title").includes("palette."))) { Qt.exit(12); return }
@@ -156,17 +157,17 @@ func TestPaletteNamesASavedShowAsItsButton(t *testing.T) {
 case "$*" in
 "palette --json") echo '[{"id":"app","kind":"app","name":"Netflix","targets":["den"],"state":"stale"},{"id":"one","kind":"show","name":"family_night","service":"Netflix","targets":["den"],"state":"stale"},{"id":"two","kind":"show","name":"arabic","service":"Shahid","app_only":true,"targets":["den"],"state":"unknown"}]' ;;
 "palette --run one") echo one >>"$HOME/chosen" ;;
-"said") cat >>"$HOME/said" ;;
+"cast said") cat >>"$HOME/said" ;;
 *) exit 6 ;;
 esac`, 0755)
 			const probe = `
     Process {
       id: said
       property string lines
-      command: ["rimokon", "said"]
+      command: ["rimokon", "cast", "said"]
       stdinEnabled: true
       onStarted: { write(lines); stdinEnabled = false }
-      onExited: { query.text = "netflix night"; win.key(Qt.Key_Return, false) }
+      onExited: { query.text = "netflix family_night"; win.key(Qt.Key_Return, false) }
     }
     Repeater {
       model: win.rows.filter(row => row.kind === "show")
@@ -190,7 +191,75 @@ esac`, 0755)
 				t.Errorf("rows\n%s, want\n%s, %v", got, want, err)
 			}
 			if chosen, err := os.ReadFile(filepath.Join(s.home, "chosen")); err != nil || string(chosen) != "one\n" {
-				t.Errorf("searched by name and service, and ran %q, %v", chosen, err)
+				t.Errorf("searched by the service and the saved name, and ran %q, %v", chosen, err)
+			}
+		})
+	}
+}
+
+// An app that was chosen opens, but without its startup volume (#789). The palette closes once a choice is done, so that
+// nobody would know: with a warning it stays until a key or a click, and says it in the person's language.
+func TestPaletteStaysWithAWarning(t *testing.T) {
+	const unset = "opened Netflix, but couldn't set its startup volume (20): the TV doesn't say its volume"
+	for _, c := range []struct{ name, locale, meanwhile, closes, says string }{
+		{"a key", "en_US", "", "hand.keyClick(Qt.Key_A, Qt.NoModifier, 0)", "Done, but an app's startup volume couldn't be set:\nNetflix (20): the TV doesn't say its volume\nPress any key or click to close."},
+		{"a click", "ar_SA", "", "hand.mouseClick(list, 20, 20, Qt.LeftButton, Qt.NoModifier, 0)", "تم، لكن تعذّر ضبط مستوى الصوت عند بدء التطبيق:\nNetflix (20): the TV doesn't say its volume\nاضغط أي مفتاح أو انقر للإغلاق."},
+		{"already closed", "en_US", "win.visible = false", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			s := newSmoke(t)
+			s.copyApp()
+			s.aTheme()
+			s.write("bin/rimokon", `#!/bin/sh
+echo "$*" >>"$HOME/calls.log"
+case "$*" in
+"palette --json") echo '[{"id":"one","kind":"app","name":"Netflix","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den"]}]' ;;
+"palette --run one") sleep 0.5; echo "rimokon: warning: `+unset+`" >&2 ;;
+"cast said") cat >"$HOME/said" ;;
+*) exit 6 ;;
+esac`, 0755)
+			const probe = `
+    TestEvent { id: hand }
+    Process {
+      id: said
+      command: ["rimokon", "cast", "said"]
+      stdinEnabled: true
+      onExited: Qt.callLater(function() { CLOSES })   // not in a handler of something that goes with it
+    }
+    Timer {
+      interval: 100; running: true; repeat: true
+      property int waited: 0
+      function texts(item) { return Array.from(item.children).reduce((all, it) => all.concat(texts(it)), item.visible && item.font && typeof item.text === "string" ? [item] : []) }
+      onTriggered: {
+        if (!send.command.length) {
+          if (!win.rows.length) return
+          hand.keyClick(Qt.Key_Return, Qt.NoModifier, 0)
+          MEANWHILE
+        } else if (!win.busy && ++waited === 8) {   // as long as Enter may stay down, and not for the key of a shortcut
+          win.key(Qt.Key_Return, true)
+          hand.keyPress(Qt.Key_Shift, Qt.NoModifier, 0)
+          hand.keyRelease(Qt.Key_Shift, Qt.NoModifier, 0)
+        } else if (waited === 12) {
+          let last = texts(win.contentItem).pop()
+          said.running = true
+          said.write((String(last.color) === String(Style.urgent) ? "in the colour of a failure: " : "") + last.text)
+          said.stdinEnabled = false
+        }
+      }
+    }
+`
+			source := strings.Replace(readSource(t, "apps", "linux", "palette.qml"), "import QtQuick\n", "import QtQuick\nimport QtTest\n", 1)
+			does := strings.NewReplacer("CLOSES", c.closes, "MEANWHILE", c.meanwhile).Replace(probe)
+			s.write("app/palette.qml", strings.Replace(source, "// Search field", does+"\n    // Search field", 1), 0600)
+			s.app = filepath.Join(s.app, "palette.qml")
+			s.start("palette", "LANGUAGE="+c.locale, "QT_QUICK_BACKEND=software")
+			s.waitExit()
+			if got, _ := os.ReadFile(filepath.Join(s.home, "said")); string(got) != c.says {
+				t.Errorf("it says %q, want %q", got, c.says)
+			}
+			if got := s.calls(); strings.Count(got, "--run") != 1 {
+				t.Errorf("calls %q", got)
 			}
 		})
 	}

@@ -46,11 +46,11 @@ func unopened(t *testing.T, ready, lang string) *talker {
 	t.Helper()
 	s := &talker{hand: newHand(t, ready), words: appWords(t, lang)}
 	s.env = append(s.env, "LANGUAGE="+lang)
-	beam, err := os.ReadFile(filepath.Join(s.home, "bin", "rimokon"))
+	rimokon, err := os.ReadFile(filepath.Join(s.home, "bin", "rimokon"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.write("bin/rimokon", withSayingPipe(t, string(beam)), 0755)
+	s.write("bin/rimokon", withSayingPipe(t, string(rimokon)), 0755)
 	s.withLook()
 	s.eyes = &controls{s.smoke, map[string]int{}}
 	return s
@@ -74,7 +74,7 @@ func (s *talker) says(how string) { s.t.Helper(); s.eyes.says("tv", `{"talk":"`+
 // fails has the pipe say what went wrong, and is what the remote makes of it.
 func (s *talker) fails(why string) string {
 	s.t.Helper()
-	s.eyes.says("why", "rimokon pipe: voice: "+why)
+	s.eyes.says("why", "rimokon: pipe: voice: "+why)
 	return strings.Replace(s.word("remote.talk.failed"), "%1", why, 1)
 }
 
@@ -234,7 +234,7 @@ func TestWhatComesLateOfTalking(t *testing.T) {
 func TestAnotherKeysTroubleIsNotOfTalking(t *testing.T) {
 	t.Parallel()
 	s := newTalker(t, listens, "en")
-	s.eyes.says("why", "rimokon pipe: key: the TV refused that key")
+	s.eyes.says("why", "rimokon: pipe: key: the TV refused that key")
 	if l := s.eyes.sees("remote", "the trouble", func(l looked) bool { return l.text("the TV refused that key") }); s.talk(l) != "" {
 		t.Errorf("the remote shows %q of talking", s.talk(l))
 	}
@@ -249,7 +249,7 @@ func TestAnotherTVSaysNothingOfTheLastTalk(t *testing.T) {
 		s.write("status-"+name+".json", twoTVStatus(name), 0600)
 	}
 	s.write("status.json", twoTVStatus("den"), 0600)
-	s.start("remote", "BEAM_TV=den")
+	s.start("remote", "RIMOKON_TV=den")
 	s.waitFor("den", func(state appState) bool { return state.Connected && state.Target == "den" })
 	s.until("the window has the keyboard", s.active)
 	s.does("down VOICE")

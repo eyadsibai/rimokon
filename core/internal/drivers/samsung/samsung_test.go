@@ -97,7 +97,8 @@ func (tv *fakeTV) driver() *Driver {
 	d := New(device.Config{Name: "living", Kind: "samsung", Host: "127.0.0.1",
 		Fields: map[string]string{"mac": "02:00:00:00:00:30"}}).(*Driver)
 	d.infoPort, d.tlsPort = port(tv.infoSrv), port(tv.tlsSrv)
-	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 15, true, nil }
+	level := 15
+	d.volume = func(context.Context, string) (*int, *bool, error) { return &level, nil, nil }
 	return d
 }
 
@@ -250,7 +251,7 @@ func fresh(t *testing.T, config string) {
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 }
 
 const living = "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.1\"\n"
@@ -301,13 +302,13 @@ func TestStatus(t *testing.T) {
 	}
 	tv.set(func() { tv.info = "text" })
 	_, err = connect(t, tv.driver()).Status(ctx)
-	if !errors.Is(err, device.ErrUnreachable) || err.Error() != "TV at 127.0.0.1 not reachable. Is it on? Try: rimokon on" {
+	if !errors.Is(err, device.ErrUnreachable) || err.Error() != "TV not reachable. Is it on? Try: rimokon on" {
 		t.Errorf("not JSON: %v", err)
 	}
 	// the volume is asked for over DLNA: its failure is said as it is
 	tv.set(func() { tv.info = "" })
 	d = tv.driver()
-	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 0, false, errors.New("no answer") }
+	d.volume = func(context.Context, string) (*int, *bool, error) { return nil, nil, errors.New("no answer") }
 	if _, err = connect(t, d).Status(ctx); err == nil || err.Error() != "no answer" {
 		t.Errorf("dlna failing: %v", err)
 	}
@@ -316,7 +317,7 @@ func TestStatus(t *testing.T) {
 func TestStatusUnderAnOverrideSavesNothing(t *testing.T) {
 	fresh(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\n")
 	tv := newFakeTV(t)
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	before, _ := os.ReadFile(config.ConfigFile())
 	if _, err := connect(t, tv.driver()).Status(context.Background()); err != nil {
 		t.Fatal(err)
@@ -443,8 +444,7 @@ func TestKeysPacedWithDelayedReceiver(t *testing.T) {
 		arrived[1].Sub(arrived[0]), arrived[2].Sub(arrived[1]))
 }
 
-// A refusal says the TV's event, as samsungtv did, and nothing else the TV sent; the old
-// token stays.
+// On refusal, report only the event and keep the saved token.
 func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -458,7 +458,7 @@ func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	} {
 		tv.set(func() { tv.deny, tv.extra = event, "31415926 https://example.com/private" })
 		err := connect(t, tv.driver()).Key(context.Background(), "up")
-		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
+		want := "the TV didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
 		if !errors.Is(err, device.ErrNotPaired) || err == nil || err.Error() != want {
 			t.Errorf("%s: %v", event, err)
 		}
@@ -534,7 +534,7 @@ func TestRefusedKeyDiagnosticUsesPlatformErrno(t *testing.T) {
 		{"unrelated error", "Connection timed out", 61, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := fmt.Errorf("TV at 127.0.0.1 didn't take the key press (%s). Is it on and paired?", tc.reason)
+			err := fmt.Errorf("the TV didn't take the key press (%s). Is it on and paired?", tc.reason)
 			if got := refusedKeyDiagnostic(err, token, tc.errno); got != tc.want {
 				t.Errorf("refusal match = %v, want %v", got, tc.want)
 			}
@@ -660,11 +660,11 @@ func TestWakeAndTurnOff(t *testing.T) {
 	if _, err := d.Wake(ctx); err == nil || err.Error() != "no MAC address saved yet; run rimokon status once while the TV is on" {
 		t.Errorf("no MAC: %v", err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.9")
-	if _, err := d.Wake(ctx); err == nil || !strings.Contains(err.Error(), "SAMSUNGTV_HOST points elsewhere") {
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.9")
+	if _, err := d.Wake(ctx); err == nil || !strings.Contains(err.Error(), "RIMOKON_SAMSUNG_HOST points elsewhere") {
 		t.Errorf("elsewhere: %v", err)
 	}
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	tv.set(func() { tv.power, tv.info = "on", "no_device" })
 	if _, err := d.TurnOff(ctx); err == nil || !strings.Contains(err.Error(), "isn't a device description") {
 		t.Errorf("no device: %v", err)
@@ -678,18 +678,18 @@ func TestWakeAndTurnOff(t *testing.T) {
 	}
 }
 
-// SAMSUNGTV_HOST at another address has a token of its own, which moves to the TV's own
+// RIMOKON_SAMSUNG_HOST at another address has a token of its own, which moves to the TV's own
 // file once that address is the one set up.
 func TestOverrideToken(t *testing.T) {
 	fresh(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\n")
 	d := New(device.Config{Name: "living", Kind: "samsung", Host: "127.0.0.9"}).(*Driver)
-	t.Setenv("SAMSUNGTV_HOST", "127.0.0.1")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "127.0.0.1")
 	own := filepath.Join(config.KeysDir(), "override-127.0.0.1.token")
 	if f, _ := d.tokenFile(); f != own {
 		t.Errorf("override: %s", f)
 	}
 	config.WritePrivate(own, []byte("11223344"))
-	t.Setenv("SAMSUNGTV_HOST", "")
+	t.Setenv("RIMOKON_SAMSUNG_HOST", "")
 	d.host = "127.0.0.1"
 	if err := os.WriteFile(config.ConfigFile(), []byte(living), 0o600); err != nil {
 		t.Fatal(err)
@@ -786,8 +786,8 @@ func TestOnlyKeysAndAppsOpenTheRemote(t *testing.T) {
 	}
 }
 
-// The TV's TLS is Python's: 1.2 at least, and Go's forward-secret suites, not the RSA key
-// exchange ws.TLSConfig adds for old LG TVs.
+// Require TLS 1.2 or later and forward secrecy. The RSA key exchange for older LG TVs must stay
+// disabled.
 func TestTLSIsTwelveAtLeast(t *testing.T) {
 	for _, h := range []string{"127.0.0.1", "tv.local"} {
 		cfg := tlsConfig(h)
@@ -831,7 +831,7 @@ func TestConnectWaits(t *testing.T) {
 // the log.
 func TestOddAddressesNeverSayTheToken(t *testing.T) {
 	fresh(t, living)
-	t.Setenv("BEAM_DEBUG", "1")
+	t.Setenv("RIMOKON_DEBUG", "1")
 	log := rimokonlog.Path()
 	for _, h := range []string{"fe80::1%lo", "a b", "a%zz", "1.2.3.4%"} {
 		d := New(device.Config{Name: "living", Kind: "samsung", Host: h}).(*Driver)

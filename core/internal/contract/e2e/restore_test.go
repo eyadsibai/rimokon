@@ -65,7 +65,7 @@ func TestWrongExplicitSonosSimulatorBannerDoesNotSkip(t *testing.T) {
 	notContains(t, said, "--- SKIP:")
 }
 
-// drillControl directs restoration commands through the same packaged beam,
+// drillControl directs restoration commands through the same packaged rimokon,
 // with a separate saved speaker-only profile. The test-only touch after TV
 // unmute demonstrates that restoring the speaker last really matters.
 type drillControl struct {
@@ -91,13 +91,13 @@ func newDrillControl(t *testing.T) *drillControl {
 func (c *drillControl) setLink(link string) {
 	text, err := c.selection.ConfigText(link)
 	must(c.h.t, err)
-	c.h.File("config/beam/config.toml", text, 0o600)
+	c.h.File("config/rimokon/config.toml", text, 0o600)
 }
 
 func (c *drillControl) UnlinkSpeaker() error { c.setLink(""); return nil }
 
 func (c *drillControl) Status(_ context.Context) (acceptance.TV, error) {
-	r := c.h.Beam("status", "--json")
+	r := c.h.Rimokon("status", "--json")
 	if r.Code != 0 {
 		return acceptance.TV{}, fmt.Errorf("status failed: %s", r.Err)
 	}
@@ -109,12 +109,12 @@ func (c *drillControl) Status(_ context.Context) (acceptance.TV, error) {
 }
 
 func (c *drillControl) Run(_ context.Context, args ...string) error {
-	r := c.h.Beam(args...)
+	r := c.h.Rimokon(args...)
 	if r.Code != 0 {
-		return fmt.Errorf("beam %s: %d: %s", strings.Join(args, " "), r.Code, r.Err)
+		return fmt.Errorf("rimokon %s: %d: %s", strings.Join(args, " "), r.Code, r.Err)
 	}
 	if c.touch && slices.Equal(args, []string{"unmute"}) {
-		r = c.h.Beam("-s", "den", "vol", "77")
+		r = c.h.Rimokon("-s", "den", "vol", "77")
 		if r.Code != 0 {
 			return fmt.Errorf("drill touch: %d: %s", r.Code, r.Err)
 		}
@@ -126,7 +126,7 @@ func (c *drillControl) Speaker(_ context.Context, args ...string) (string, error
 	if len(args) == 0 || args[0] != "volume" && args[0] != "mute" {
 		return "", errors.New("only the saved speaker's volume and mute")
 	}
-	r := c.speakerHome.Beam(append([]string{"-s", "den", "sonos"}, args...)...)
+	r := c.speakerHome.Rimokon(append([]string{"-s", "den", "sonos"}, args...)...)
 	if r.Code != 0 {
 		return "", fmt.Errorf("speaker %s: %d: %s", strings.Join(args, " "), r.Code, r.Err)
 	}
@@ -190,7 +190,7 @@ func (c *drillControl) record(restorer *acceptance.Restorer, path string) {
 	record := drillRecord{Saved: saved, SavedSpeaker: savedSpeaker, TV: drillTV{tv.Volume, tv.Muted, tv.App},
 		Den: acceptance.SpeakerState{Volume: den.Volume, Muted: den.Muted}, DenSets: speakerSets(h.den),
 		Kitchen: acceptance.SpeakerState{Volume: kitchen.Volume, Muted: kitchen.Muted},
-		Config:  string(readFile(h.t, h.Path("config/beam/config.toml")))}
+		Config:  string(readFile(h.t, h.Path("config/rimokon/config.toml")))}
 	if c.inflight != nil {
 		record.GroupAlive = syscall.Kill(-c.inflight.PID(), 0) == nil
 	}
@@ -258,10 +258,10 @@ func runDrillChild(t *testing.T, how string) {
 		return
 	case "inflight":
 		midJourney()
-		h.Stub("slow-beam", `touch "$HOME/slow-speaker-started"
+		h.Stub("slow-rimokon", `touch "$HOME/slow-speaker-started"
 sleep 4
-exec "$HOME/install/bin/beam" vol `+strconv.Itoa(speaker.Volume+7))
-		c.inflight = h.Program("slow-beam")
+exec "$HOME/install/bin/rimokon" vol `+strconv.Itoa(speaker.Volume+7))
+		c.inflight = h.Program("slow-rimokon")
 		h.Until("the slow rimokon run to start", func() bool { _, err := os.Stat(h.Path("slow-speaker-started")); return err == nil })
 	default:
 		midJourney()
@@ -335,7 +335,7 @@ func restoreDrill(t *testing.T, how string, status int) drillRecord {
 
 func TestSigtermMidSpeakerJourney(t *testing.T) { restoreDrill(t, "sigterm", 128+int(syscall.SIGTERM)) }
 func TestSigintMidSpeakerJourney(t *testing.T)  { restoreDrill(t, "sigint", 128+int(syscall.SIGINT)) }
-func TestSigtermWithABeamRunInFlight(t *testing.T) {
+func TestSigtermWithARimokonRunInFlight(t *testing.T) {
 	got := restoreDrill(t, "inflight", 128+int(syscall.SIGTERM))
 	if os.Getenv(drillEnv) != "" {
 		return

@@ -28,7 +28,7 @@ host = 'HERE'
 	doctorFix = "rimokon use <tv>   (see: rimokon tvs)"
 )
 
-// doctorPorts are those beam doctor knocks on, for each kind of TV and speaker that has a port
+// doctorPorts are those rimokon doctor knocks on, for each kind of TV and speaker that has a port
 // of its own: none of them may be open where a doctor test's TVs are.
 var doctorPorts = []int{3000, 3001, 8001, 8002, 6466, 8009, 1400, 1255}
 
@@ -58,7 +58,7 @@ func doctorTripwires(t *testing.T, h *contract.Home) {
 	h.ForbidTools("cast", "sonos", "uv", "avahi-resolve")
 }
 
-// config is beam's config, these lines, HERE in them the home's address.
+// config is rimokon's config, these lines, HERE in them the home's address.
 func (h *docHome) config(lines ...string) {
 	h.t.Helper()
 	at := make([]string, len(lines))
@@ -107,14 +107,14 @@ func TestDoctor_WhatToFixAndItsLog(t *testing.T) {
 	t.Parallel()
 	h := doctorHome(t)
 	prefix := doctorVersionHeader(t, h.Home) + "config:\n  ✗ a TV: no TV set up in " + h.Path("config/rimokon/config.toml") + "  → rimokon setup\ntools:\n"
-	r := h.Beam("doctor")
+	r := h.Rimokon("doctor")
 	if r.Code != 1 || r.Err != "" || !strings.HasPrefix(r.Out, prefix) || !strings.HasSuffix(r.Out, "\n1 to fix\n") ||
 		strings.Contains(r.Out, "casting:") || strings.Contains(r.Out, "screen:") {
 		t.Fatalf("doctor: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	lastLogLine(t, h.Home, `rimokon (ERROR|INFO|WARN) \[\d+\] doctor: exit 1 in \d.*`)
 	for _, args := range [][]string{{"--bogus"}, {"now"}, {"--json", "--json"}} {
-		h.Beam(append([]string{"doctor"}, args...)...).Want(2, "", "usage: rimokon doctor [--json]\n")
+		h.Rimokon(append([]string{"doctor"}, args...)...).Want(2, "", "rimokon: usage: rimokon doctor [--json]\n")
 	}
 }
 
@@ -126,8 +126,8 @@ host = 'HERE'
 `)
 	const gone = "no TV called 'kitchen' (known: living, bed)"
 	checkDoctor(t, readDoctorReport(t, h.Home), "config", "commands go to", doctor.Fail, gone, doctorFix)
-	for _, rows := range [][]doctor.Check{readDoctorReport(t, h.With("BEAM_TV=kitchen")), readDoctorReport(t, h.Home, "-t", "kitchen")} {
-		checkDoctor(t, rows, "config", "commands go to", doctor.Fail, gone, doctorFix+"; BEAM_TV is set in the environment or by -t")
+	for _, rows := range [][]doctor.Check{readDoctorReport(t, h.With("RIMOKON_TV=kitchen")), readDoctorReport(t, h.Home, "-t", "kitchen")} {
+		checkDoctor(t, rows, "config", "commands go to", doctor.Fail, gone, doctorFix+"; RIMOKON_TV is set in the environment or by -t")
 	}
 	for _, args := range [][]string{{"-t", "bed"}, {"bed"}, {"--tv=be"}} {
 		checkDoctor(t, readDoctorReport(t, h.Home, args...), "config", "commands go to", doctor.OK, "bed", "")
@@ -172,9 +172,9 @@ kind = 'sonos'
 		{Group: "config", Title: "commands go to", Status: doctor.OK, Detail: "living"},
 		{Group: "config", Title: "droid", Status: doctor.Fail, Detail: "api_port = 70000 isn't a port number, so rimokon won't connect", Fix: "set tv.droid.api_port" + ports},
 		{Group: "config", Title: "droid2", Status: doctor.Fail, Detail: "pair_port = ² isn't a port number, so rimokon won't connect", Fix: "set tv.droid2.pair_port" + ports},
-		{Group: "config", Title: "living", Status: doctor.Warn, Detail: "the cast field is ignored on a lg TV (only androidtv takes it)", Fix: `remove cast from [tv.living] or set cast = "no" there`},
+		{Group: "config", Title: "living", Status: doctor.Warn, Detail: "the cast field is ignored on this TV (kind = lg): only androidtv takes it", Fix: `remove cast from [tv.living] or set cast = "no" there`},
 		{Group: "config", Title: "living", Status: doctor.Fail, Detail: "linked to a speaker that isn't set up: gone", Fix: "rimokon -t living link <speaker|none>"},
-		{Group: "config", Title: "odd", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use lg, samsung, androidtv, roku, chromecast, dlna or cec"},
+		{Group: "config", Title: "odd", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec"},
 		{Group: "config", Title: "bare", Status: doctor.Fail, Detail: "no address", Fix: "rimokon setup"},
 		{Group: "config", Title: "speaker a", Status: doctor.Fail, Detail: "port = 0 isn't a port (1-65535)", Fix: "set kind, host and a port from 1 to 65535 in [speaker.a] in " + h.Path("config/rimokon/config.toml")},
 		{Group: "config", Title: "speaker b", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use sonos, heos, musiccast or denon-avr"},
@@ -194,6 +194,11 @@ func TestDoctor_InvalidTypedConfig(t *testing.T) {
 	h := doctorHome(t, "[tv.droid]\nkind = 'androidtv'\nhost = 'HERE'\napi_port = 70000\n")
 	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
 		"line 4 of "+h.Path("config/rimokon/config.toml")+": invalid or unknown TOML setting 'tv.droid.api_port'", "edit config.toml")
+	h.config(doctorTV, "[volume_limits.tv.living]\napp_startup = {netflix = 20}")
+	checkDoctor(t, readDoctorReport(t, h.Home), "config", "config", doctor.OK, "1 TV, 0 speakers", "")
+	h.config(doctorTV, "[volume_limits.tv.living]\nquiet_hours = [{from = '23:00', to = '07:00', max = 25}]")
+	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
+		"line 6 of "+h.Path("config/rimokon/config.toml")+`: missing TOML setting 'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`, "edit config.toml")
 }
 
 func TestDoctor_UnreadableConfig(t *testing.T) {
@@ -222,12 +227,19 @@ host = 'HERE'
 	for n, mode := range map[string]os.FileMode{"b.lg-client-key": 0o640, "a.samsung-token": 0o604, "living.lg-client-key": 0o600} {
 		h.File("config/rimokon/keys/"+n, "k\n", mode)
 	}
+	keys := h.Path("config/rimokon/keys")
+	must(t, os.Mkdir(filepath.Join(keys, "plex"), 0o700))
+	must(t, os.Mkdir(filepath.Join(keys, "library"), 0o700))
+	h.File("config/rimokon/keys/plex/account.json", "private\n", 0o640)
+	h.File("config/rimokon/keys/library/home.token", "private\n", 0o644)
 	must(t, os.Chmod(h.Path("config/rimokon/config.toml"), 0o644))
 	must(t, os.Mkdir(h.Path("config/media"), 0o700))
 	h.File("config/media/config", "MEDIA_TV=lg\n", 0o600)
 	before := doctorFiles(t, h.Home)
 	rows := readDoctorReport(t, h.Home)
-	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail, "others can read a.samsung-token, b.lg-client-key", "chmod 600 "+h.Path("config/rimokon/keys")+"/*")
+	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail,
+		"others can read a.samsung-token, b.lg-client-key, library/home.token, plex/account.json",
+		"chmod 600 "+keys+"/a.samsung-token "+keys+"/b.lg-client-key "+keys+"/library/home.token "+keys+"/plex/account.json")
 	noDoctorCheck(t, rows, "config", "old settings")
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 	if after := doctorFiles(t, h.Home); !reflect.DeepEqual(after, before) {
@@ -294,7 +306,7 @@ func TestDoctor_SceneClashes(t *testing.T) {
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 }
 
-func TestDoctor_UnitsRunningBeam(t *testing.T) {
+func TestDoctor_UnitsRunningRimokon(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("systemd")
 	}
@@ -467,7 +479,7 @@ func TestDoctor_RecentLogErrors(t *testing.T) {
 	old := now.Add(-25 * time.Hour).Format("2006-01-02T15:04:05.000+0000")
 	h.File("state/rimokon/rimokon.log.1", old+" cast ERROR [1] long ago\n"+stamp+" cast ERROR [1] rotated out\n", 0o600)
 	h.File("state/rimokon/rimokon.log", stamp+" cast INFO [2] playing\n"+stamp+" cast ERROR [2] crashed: no such thing\n"+stamp+" cast ERROR [2] trace: line 3 in f\n", 0o600)
-	// Beam stamps its log in local time, and doctor's cutoff is local: the stamps here are UTC,
+	// Rimokon stamps its log in local time, and doctor's cutoff is local: the stamps here are UTC,
 	// so doctor is too, whatever the computer's zone (one behind UTC took the old one as recent)
 	utc := h.With("TZ=UTC")
 	rows := doctorGroup(readDoctorReport(t, utc), "log")

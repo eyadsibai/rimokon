@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A TV or speaker may get another address while the config with the old one can't be changed, as when home-manager
@@ -18,14 +18,14 @@ import (
 // It counts only while the config has a device of that name and kind at that old address. So a config that's
 // corrected wins at once, and such a line never makes a device that the config hasn't, or has under another name.
 
-var movedLine = lazy.Pattern(`^BEAM_MOVED_(TV|SPEAKER)_([a-z0-9_]+)$`)
+var movedLine = lazy.Pattern(`^RIMOKON_MOVED_(TV|SPEAKER)_([a-z0-9_]+)$`)
 
 // movedKey is the key of that line for the TV or speaker that key sets, by the name that the code has it under.
 func movedKey(key string) string {
 	if name, ok := strings.CutPrefix(key, TVPrefix); ok {
-		return "BEAM_MOVED_TV_" + name
+		return "RIMOKON_MOVED_TV_" + name
 	}
-	return "BEAM_MOVED_SPEAKER_" + strings.TrimPrefix(key, SpeakerPrefix)
+	return "RIMOKON_MOVED_SPEAKER_" + strings.TrimPrefix(key, SpeakerPrefix)
 }
 
 // movedDevice is the key that sets the device which this line of the learned file is about, and what every such key
@@ -101,12 +101,12 @@ func Moved() (all []Elsewhere, err error) {
 // another device of the kind doesn't: whoever wrote it there knows more.
 func movedTo(learned, conf *Dict, line string) string {
 	key, prefix := movedDevice(line)
-	moved := py.Fields(learned.Value(line))
+	moved := textfmt.Fields(learned.Value(line))
 	if len(moved) != 3 || !conf.Has(key) {
 		return ""
 	}
 	kind, from, to := moved[0], moved[1], moved[2]
-	if from == to || !hostRe.MatchString(to) || conf.Record(key).Value("host") != from || kindBoth(learned, conf, key) != kind {
+	if from == to || !isAddress(kind, to) || conf.Record(key).Value("host") != from || kindBoth(learned, conf, key) != kind {
 		return ""
 	}
 	for _, other := range conf.Keys() {

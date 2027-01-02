@@ -17,13 +17,12 @@ import (
 )
 
 // The wireless screen's contract tests (contract/screen, screentv, screensetup) share this: a
-// scratch home with beam installed in it, on a pretend desktop. It was
-// tests/contract/screen_harness.py.
+// scratch home with the program installed on a simulated desktop.
 //
-// The tests run it as its users do, `beam screen ...`, and check what it prints, its exit code,
+// The tests run it as its users do, `rimokon screen ...`, and check what it prints, its exit code,
 // the files it leaves and what became of the desktop.
 //
-// SAFETY. The computer this runs on may be someone's desktop, and beam screen changes one: it
+// SAFETY. The computer this runs on may be someone's desktop, and rimokon screen changes one: it
 // adds monitors, moves the sound and stops services. A home here has nothing of the real one.
 // contract.New's seal holds as for every suite: one folder on the PATH, every folder in the
 // home, no variable that leads to a session, checked before each run. On top of that, the
@@ -31,9 +30,9 @@ import (
 // suite's Main; the seal lets through only a Hyprland instance named sim-<n> and a
 // SCREEN_DESKTOP in the home.
 //
-// The waits between looks are a tenth of their length (BEAM_TEST_SCREEN_PACE).
+// The waits between looks are a tenth of their length (RIMOKON_TEST_SCREEN_PACE).
 
-// OtherTV is a config with a TV beam can't wake or open Moonlight on, so the screen leaves it
+// OtherTV is a config with a TV rimokon can't wake or open Moonlight on, so the screen leaves it
 // alone: for the desktop's half. 127.250.250.250 is this computer, and nothing answers there.
 var OtherTV = []string{"default = 'desk'", "tv.desk.kind = 'samsung'", "tv.desk.host = '127.250.250.250'"}
 
@@ -44,12 +43,12 @@ var Host = func() string {
 	return name
 }()
 
-// Home is a scratch home on a pretend desktop with one monitor, and no TV Beam can wake.
+// Home is a scratch home on a pretend desktop with one monitor, and no TV Rimokon can wake.
 type Home struct {
 	*contract.Home
 	t       testing.TB
 	Desk    string // $SCREEN_DESKTOP: the pretend desktop's state
-	Runtime string // $XDG_RUNTIME_DIR/tv-screen: what beam screen notes while it's on
+	Runtime string // $XDG_RUNTIME_DIR/tv-screen: what rimokon screen notes while it's on
 	Sun     string // ~/.config/sunshine
 }
 
@@ -62,7 +61,7 @@ func NewHome(t testing.TB) *Home {
 		c.Install(name)
 	}
 	c.Stub("hostname", `echo "`+Host+`"`)
-	h.Home = c.With("BEAM_TEST_SCREEN_PACE=0.1", "HYPRLAND_INSTANCE_SIGNATURE=sim-1", "SCREEN_DESKTOP="+h.Desk)
+	h.Home = c.With("RIMOKON_TEST_SCREEN_PACE=0.1", "HYPRLAND_INSTANCE_SIGNATURE=sim-1", "SCREEN_DESKTOP="+h.Desk)
 	h.Reset(OtherTV...)
 	return h
 }
@@ -95,7 +94,7 @@ func (h *Home) must(err error) {
 	}
 }
 
-// Reset is the desktop as it was before any screen command, and no file of beam's; the config
+// Reset is the desktop as it was before any screen command, and no file of rimokon's; the config
 // is these lines.
 func (h *Home) Reset(config ...string) {
 	h.t.Helper()
@@ -179,7 +178,7 @@ func (h *Home) Monitors() map[string]string {
 	return m
 }
 
-// SunshineRuns is whether beam screen's Sunshine is running.
+// SunshineRuns is whether rimokon screen's Sunshine is running.
 func (h *Home) SunshineRuns() bool {
 	h.t.Helper()
 	return h.State().Units[Unit]
@@ -304,10 +303,10 @@ func (h *Home) Untouched(but func(st *State)) {
 
 // ---------- running ----------
 
-// Screen runs beam screen with these arguments to its end.
+// Screen runs rimokon screen with these arguments to its end.
 func (h *Home) Screen(args ...string) *contract.Result {
 	h.t.Helper()
-	return h.Run("beam", append([]string{"screen"}, args...)...)
+	return h.Run("rimokon", append([]string{"screen"}, args...)...)
 }
 
 // Hold makes the next run of the desktop's that starts with call stay there, before its part
@@ -366,7 +365,7 @@ var Signals = []struct {
 }{{syscall.SIGINT, 130}, {syscall.SIGTERM, 143}, {syscall.SIGHUP, 129}}
 
 // Waits is what a command says that waited over two seconds for another to finish.
-const Waits = "beam: waiting for another rimokon screen command to finish\n"
+const Waits = "rimokon: waiting for another rimokon screen command to finish\n"
 
 // InItsTurn is err without the line of a command that waited for another: on a busy computer a
 // shorter wait becomes one, and that's right to say (once: a second one stays).

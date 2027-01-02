@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var (
@@ -28,7 +28,7 @@ var (
 func FindSubs(ctx context.Context, path string, info Info, tmp string) string {
 	out := filepath.Join(tmp, "subs.srt")
 	for _, side := range besides(path) {
-		if strings.HasSuffix(py.Lower(side), ".srt") {
+		if strings.HasSuffix(textfmt.Lower(side), ".srt") {
 			return side
 		}
 		if ToSRT(ctx, side, out) {
@@ -72,7 +72,7 @@ func ToSRT(ctx context.Context, from, to string) bool {
 // besides are the subtitle files next to a video: movie.srt, movie.en.srt, movie.ass for
 // movie.mkv, the shortest name first.
 func besides(path string) []string {
-	base, _ := py.Splitext(path)
+	base, _ := textfmt.Splitext(path)
 	slash := strings.LastIndexByte(base, '/') + 1
 	dir, stem := base[:slash], base[slash:]
 	from := dir
@@ -85,7 +85,7 @@ func besides(path string) []string {
 	}
 	var out []string
 	for _, e := range entries {
-		sub := slices.ContainsFunc(subExts, func(x string) bool { return strings.HasSuffix(py.Lower(e.Name()), x) })
+		sub := slices.ContainsFunc(subExts, func(x string) bool { return strings.HasSuffix(textfmt.Lower(e.Name()), x) })
 		if sub && strings.HasPrefix(e.Name(), stem+".") {
 			out = append(out, pathJoin(from, e.Name()))
 		}
@@ -98,7 +98,7 @@ func besides(path string) []string {
 
 // subText is a subtitle file's text, its line ends \n.
 func subText(data []byte) string {
-	s := strings.TrimPrefix(py.DecodeReplace(data), "\ufeff")
+	s := strings.TrimPrefix(textfmt.DecodeReplace(data), "\ufeff")
 	return strings.NewReplacer("\r\n", "\n", "\r", "\n").Replace(s)
 }
 
@@ -111,7 +111,7 @@ var (
 // milliseconds' commas. WebVTT stays as it is.
 func ToVTT(data []byte) []byte {
 	text := subText(data)
-	if strings.HasPrefix(strings.TrimLeftFunc(text, py.IsSpace), "WEBVTT") {
+	if strings.HasPrefix(strings.TrimLeftFunc(text, textfmt.IsSpace), "WEBVTT") {
 		return []byte(text)
 	}
 	// Only on the timing lines: a comma in the dialogue ("at 10:30:00,5 of them") stays

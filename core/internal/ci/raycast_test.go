@@ -11,7 +11,6 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // A command from Raycast goes to the TV that was picked there, so the extension takes every variable that gives
@@ -29,9 +28,6 @@ func TestRaycastTakesOutEveryAddressVariable(t *testing.T) {
 	}
 	slices.Sort(names)
 	want := config.AddressVariables()
-	for i, name := range want {
-		want[i] = naming.NewVariable(name)
-	}
 	slices.Sort(want)
 	if !slices.Equal(names, want) {
 		t.Errorf("%s takes out %q, and the program goes by %q", file, names, want)

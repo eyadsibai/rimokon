@@ -31,7 +31,7 @@ func TestWantReservationKeepsAdmittedOrder(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	if err := os.MkdirAll(StateDir(), 0700); err != nil {
@@ -89,7 +89,7 @@ func TestWantInterruptedReservationPreservesAdmittedRequest(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	accepted := Want(name, "mute")
@@ -140,7 +140,7 @@ func TestWantReservationRecoversBadSequence(t *testing.T) {
 			dir := t.TempDir()
 			t.Setenv("HOME", dir)
 			t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-			t.Setenv("BEAM_NO_DISCOVERY", "1")
+			t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 			const name = "lg-test.want"
 			path := filepath.Join(StateDir(), name)
 			accepted := Want(name, "mute")
@@ -187,7 +187,7 @@ func TestWantUnrecordedReservationDoesNotOverrideNewMute(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	old := Want(name, "mute")
@@ -218,7 +218,7 @@ func TestWantLostSequenceCannotReorderEarlierReservation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	old := Want(name, "mute")
@@ -243,7 +243,7 @@ func TestWantResequenceCannotHideLaterExplicitMute(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	old := Want(name, "mute")
@@ -271,7 +271,7 @@ func TestWantBusyReservationAndAdmission(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	old := Want(name, "mute")
 	pending := ReserveWant(name)
@@ -321,7 +321,7 @@ func TestWantCompletionRecordAndDeadIntent(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	const deadPID int64 = 1 << 40
 	path := filepath.Join(StateDir(), name)
@@ -361,7 +361,7 @@ func TestWantCompletionRecordAndDeadIntent(t *testing.T) {
 func TestWantUncertainExplicitMuteProtectsOnlyGuardedRaise(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	const deadPID int64 = 1 << 40
 	path := filepath.Join(StateDir(), name)
@@ -410,7 +410,7 @@ func TestWantUncertainExplicitMuteProtectsOnlyGuardedRaise(t *testing.T) {
 func TestWantNonregularRecordAfterAdmission(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	n := Want(name, "mute")
 	path := filepath.Join(StateDir(), name)
@@ -435,7 +435,7 @@ func TestWantNonregularRecordAfterAdmission(t *testing.T) {
 func TestWantLargeRecordIsUnavailable(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	if n := Want(name, "mute"); n == 0 {
@@ -456,7 +456,7 @@ func TestWantLargeRecordIsUnavailable(t *testing.T) {
 func TestWantSymlinkTargetNotTouched(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	path := filepath.Join(StateDir(), name)
 	target := filepath.Join(t.TempDir(), "other-state")
@@ -480,7 +480,7 @@ func TestWantSymlinkTargetNotTouched(t *testing.T) {
 func TestWantLateCompletionMarkerPruned(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	const name = "lg-test.want"
 	older := Want(name, "mute")
 	newer := Want(name, "unmute")

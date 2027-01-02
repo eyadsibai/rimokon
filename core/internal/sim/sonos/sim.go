@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
 // Package sonos is a simulated Sonos speaker: the UPnP/SOAP side of one Sonos player, for
-// testing Beam's Sonos client (and soco-cli's sonos) without one. Test-only: nothing shipped
+// testing Rimokon's Sonos client (and soco-cli's sonos) without one. Test-only: nothing shipped
 // uses it.
 //
 //	sim, err := sonos.Start(sonos.Options{})            // on an address of its own, port 1400
@@ -9,7 +9,7 @@
 //	sim.State().Actions                                 // as GET /_sim/state
 //	sim.Close()
 //
-// A Sonos serves UPnP over plain HTTP on port 1400, with no pairing. It serves what Beam
+// A Sonos serves UPnP over plain HTTP on port 1400, with no pairing. It serves what Rimokon
 // reaches, and what SoCo asks before it acts:
 //   - GET /xml/device_description.xml: a ZonePlayer, its room name, serial and UDN
 //     (RINCON_...), and the MediaRenderer's services;
@@ -22,7 +22,8 @@
 //   - POST /DeviceProperties/Control: GetHouseholdID, GetZoneAttributes, GetZoneInfo;
 //   - GET /xml/<Service>1.xml: each service's SCPD, the actions above and their arguments.
 //
-// In a House it also takes SetAVTransportURI (x-rincon: only) and BecomeCoordinatorOfStandaloneGroup.
+// In a House the rooms group and ungroup as they're asked to, and a group's coordinator fetches and plays an address:
+// SetAVTransportURI, BecomeCoordinatorOfStandaloneGroup and Seek (play.go).
 //
 // With Set's "eq" it's a home theatre player: GetEQ and SetEQ, for night sound and speech
 // enhancement. An EQType it hasn't is refused with 402. What a real one says to that isn't
@@ -32,18 +33,17 @@
 // 0, a Channel other than Master, and a DesiredVolume out of 0-100, rather than clamp it;
 // SetRelativeVolume takes any whole Adjustment and holds the result to 0-100. Any other action
 // answers UPnP error 401 (Invalid Action) and is noted in the state's Unknown. There is no
-// SSDP: Beam finds a speaker by the address in its config.
+// SSDP: Rimokon finds a speaker by the address in its config.
 //
 // And for tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set), which can
 // have an action refused, never answered, or answered with something that isn't SOAP.
 //
-// This tests a client's side, after SoCo's expectations and Sonos's published UPnP service
-// descriptions; it isn't Sonos firmware. It was Python first (tests/sim/sonos_sim.py), and
-// answers as that did: testdata has the Python one's replies, and parity_test.go says where
-// this one differs on purpose.
+// This tests a client's side, after SoCo's expectations and Sonos's published UPnP service descriptions; it isn't Sonos
+// firmware. testdata has the replies that it's held to, and parity_test.go says where it differs from them on purpose.
 package sonos
 
 import (
+	"context"
 	"crypto/sha1"
 	"errors"
 	"fmt"
@@ -54,7 +54,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -120,8 +120,8 @@ func (as Args) lookup(name string) (string, bool) {
 	return "", false
 }
 
-func (as Args) object() *py.Object {
-	o := py.NewObject()
+func (as Args) object() *jsonv.Object {
+	o := jsonv.NewObject()
 	for _, a := range as {
 		o.Set(a.Name, a.Value)
 	}
@@ -150,6 +150,7 @@ type State struct {
 	Actions  []Action          // every one asked for
 	Unknown  []string          // those it doesn't have: "AVTransport#Seek"
 	EQ       map[string]int    // each EQType it has, and what it's at (Set's "eq")
+	Fetches  []Fetch           // what it asked for, to play it (in a House)
 }
 
 // Sim is a running simulated Sonos.
@@ -160,7 +161,9 @@ type Sim struct {
 	uid    string
 	serial string
 	server simkit.Server
-	done   chan struct{} // closed by Close: a silent answer waits no more
+	done   chan struct{}   // closed by Close: a silent answer waits no more
+	ctx    context.Context // done then too: for what it fetches
+	cancel context.CancelFunc
 	close  sync.Once
 
 	mu                       sync.Mutex
@@ -172,14 +175,15 @@ type Sim struct {
 	house                    *Household
 	track                    *Track
 	subscribed, unsubscribed int
-	errors                   *py.Object // action: its code (py.Number), in the order given
+	errors                   *jsonv.Object // action: its code (jsonv.Number), in the order given
 	silent                   []string
-	garbled                  *py.Object // action: how (a string), in the order given
+	garbled                  *jsonv.Object // action: how (a string), in the order given
 	actions                  []Action
 	unknown                  []string
 	eq                       map[string]int
 	eqRefused                []string
-	eqStuck                  bool
+	eqStuck, blocked         bool
+	fetches                  []*Fetch
 }
 
 // Start starts the speaker; it's listening once Start returns.
@@ -234,8 +238,9 @@ func start(opts Options, volume int) (*Sim, error) {
 		return nil, err
 	}
 	s := &Sim{demo: opts.Demo, host: opts.Host, port: l.Addr().(*net.TCPAddr).Port, done: make(chan struct{}), name: opts.Name,
-		volume: volume, playback: "PLAYING", errors: py.NewObject(), silent: []string{}, garbled: py.NewObject(),
+		volume: volume, playback: "PLAYING", errors: jsonv.NewObject(), silent: []string{}, garbled: jsonv.NewObject(),
 		actions: []Action{}, unknown: []string{}}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
 	mac := s.mac()
 	s.serial = strings.ReplaceAll(mac, ":", "-") + ":9"
 	s.uid = fmt.Sprintf("RINCON_%s0%d", strings.ReplaceAll(mac, ":", ""), s.port)
@@ -246,8 +251,8 @@ func start(opts Options, volume int) (*Sim, error) {
 	return s, nil
 }
 
-// mac is the speaker's, made from its address as the Python one made it: 02:00:00 and the
-// first three bytes of uuid5(NAMESPACE_URL, host).
+// mac is the speaker's, made from its address: 02:00:00 and the first three bytes of
+// uuid5(NAMESPACE_URL, host).
 func (s *Sim) mac() string {
 	namespaceURL := []byte{0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8}
 	sum := sha1.Sum(append(namespaceURL, s.host...))
@@ -264,6 +269,7 @@ func (s *Sim) Port() int { return s.port }
 func (s *Sim) Close() error {
 	s.close.Do(func() {
 		close(s.done)
+		s.cancel()
 		s.server.Close()
 	})
 	return nil
@@ -273,11 +279,11 @@ func (s *Sim) Close() error {
 func (s *Sim) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := State{Name: s.name, Host: s.host, UID: s.uid, Volume: s.volume, Muted: s.muted, Playback: s.playback,
+	st := State{Name: s.name, Host: s.host, UID: s.uid, Volume: s.volume, Muted: s.muted, Playback: s.playing(),
 		Errors: map[string]string{}, Silent: slices.Clone(s.silent), Garbled: map[string]string{},
 		Actions: make([]Action, len(s.actions)), Unknown: slices.Clone(s.unknown), EQ: maps.Clone(s.eq)}
 	for _, k := range s.errors.Keys {
-		st.Errors[k] = string(s.errors.Get(k).(py.Number))
+		st.Errors[k] = string(s.errors.Get(k).(jsonv.Number))
 	}
 	for _, k := range s.garbled.Keys {
 		st.Garbled[k] = s.garbled.Get(k).(string)
@@ -286,10 +292,21 @@ func (s *Sim) State() State {
 		a.Args = slices.Clone(a.Args)
 		st.Actions[i] = a
 	}
+	for _, f := range s.fetches {
+		st.Fetches = append(st.Fetches, *f)
+	}
 	return st
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// playing is the state of its transport, or of its group's (s.mu held).
+func (s *Sim) playing() string {
+	if s.house != nil {
+		return s.house.state(s.uid)
+	}
+	return s.playback
+}
+
+// stateJSON is GET /_sim/state's answer (s.mu held).
 func (s *Sim) stateJSON() string {
 	strs := func(l []string) []any {
 		out := []any{}
@@ -302,8 +319,8 @@ func (s *Sim) stateJSON() string {
 	for _, a := range s.actions {
 		actions = append(actions, simkit.Dict("service", a.Service, "action", a.Action, "args", a.Args.object(), "agent", a.Agent))
 	}
-	return py.Dumps(simkit.Dict("name", s.name, "host", s.host, "uid", s.uid, "volume", s.volume, "muted", s.muted,
-		"playback", s.playback, "errors", s.errors, "silent", strs(s.silent), "garbled", s.garbled,
+	return jsonv.Dumps(simkit.Dict("name", s.name, "host", s.host, "uid", s.uid, "volume", s.volume, "muted", s.muted,
+		"playback", s.playing(), "errors", s.errors, "silent", strs(s.silent), "garbled", s.garbled,
 		"actions", actions, "unknown", strs(s.unknown)), true)
 }
 
@@ -321,6 +338,7 @@ func (s *Sim) stateJSON() string {
 //     it has and their values, as a home theatre player ({}: none, as it starts);
 //   - "eq_refused": ["<EQType>", ...]: SetEQ of these is refused, and GetEQ isn't;
 //   - "eq_stuck": true: SetEQ is answered, and changes nothing;
+//   - "blocked": true: it reaches nobody that it asks for sound, as with a firewall on that computer;
 //   - "clear": true: the actions asked for, and the unknown ones, go.
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
@@ -332,8 +350,8 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked things (s.mu held).
-func (s *Sim) set(changes *py.Object) error {
+// set is Set (s.mu held).
+func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errNotJSON
 	}
@@ -351,7 +369,7 @@ func (s *Sim) set(changes *py.Object) error {
 	if p, ok := changes.Get("playback").(string); changes.Has("playback") && (!ok || !slices.Contains(playbackStates, p)) {
 		return fmt.Errorf("playback: one of %s", strings.Join(playbackStates, ", "))
 	}
-	codes := py.AsObject(changes.Get("errors"))
+	codes := jsonv.AsObject(changes.Get("errors"))
 	if changes.Has("errors") {
 		ok := codes != nil
 		for _, k := range keys(codes) {
@@ -377,7 +395,7 @@ func (s *Sim) set(changes *py.Object) error {
 			return errors.New(`silent: ["<action>", ...] or ["*"]`)
 		}
 	}
-	how := py.AsObject(changes.Get("garbled"))
+	how := jsonv.AsObject(changes.Get("garbled"))
 	if changes.Has("garbled") {
 		ok := how != nil
 		for _, k := range keys(how) {
@@ -390,8 +408,8 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	eq := map[string]int{}
-	for _, k := range keys(py.AsObject(changes.Get("eq"))) {
-		n, ok := wholeNumber(py.AsObject(changes.Get("eq")).Get(k))
+	for _, k := range keys(jsonv.AsObject(changes.Get("eq"))) {
+		n, ok := wholeNumber(jsonv.AsObject(changes.Get("eq")).Get(k))
 		most, known := eqTypes[k]
 		if !ok || !known || n.Sign() < 0 || n.Cmp(big.NewInt(int64(most))) > 0 {
 			return errors.New(`eq: {"NightMode": 0-1, "DialogLevel": 0-4, "SpeechEnhanceEnabled": 0-1}`)
@@ -410,7 +428,10 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	if changes.Has("eq_stuck") {
-		s.eqStuck = py.Truthy(changes.Get("eq_stuck"))
+		s.eqStuck = jsonv.Truthy(changes.Get("eq_stuck"))
+	}
+	if changes.Has("blocked") {
+		s.blocked = jsonv.Truthy(changes.Get("blocked"))
 	}
 	if changes.Has("volume") {
 		s.volume = int(volume)
@@ -420,42 +441,45 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	if changes.Has("playback") {
 		s.playback = changes.Get("playback").(string)
+		if s.house != nil {
+			s.house.playback(s.uid, s.playback)
+		}
 	}
 	if changes.Has("name") {
 		s.name = changes.Get("name").(string)
 	}
 	if changes.Has("errors") {
-		s.errors = py.NewObject()
+		s.errors = jsonv.NewObject()
 		for _, k := range codes.Keys {
 			n, _ := wholeNumber(codes.Get(k))
-			s.errors.Set(k, py.Number(n.String()))
+			s.errors.Set(k, jsonv.Number(n.String()))
 		}
 	}
 	if changes.Has("silent") {
 		s.silent = append([]string{}, silent...)
 	}
 	if changes.Has("garbled") {
-		s.garbled = py.NewObject()
+		s.garbled = jsonv.NewObject()
 		for _, k := range how.Keys {
 			s.garbled.Set(k, how.Get(k))
 		}
 	}
-	if py.Truthy(changes.Get("clear")) {
-		s.actions, s.unknown = []Action{}, []string{}
+	if jsonv.Truthy(changes.Get("clear")) {
+		s.actions, s.unknown, s.fetches = []Action{}, []string{}, nil
 	}
 	return nil
 }
 
-func keys(o *py.Object) []string {
+func keys(o *jsonv.Object) []string {
 	if o == nil {
 		return nil
 	}
 	return o.Keys
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber is v when it's a number with no fraction or exponent written.
 func wholeNumber(v any) (*big.Int, bool) {
-	n, ok := v.(py.Number)
+	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {
 		return nil, false
 	}

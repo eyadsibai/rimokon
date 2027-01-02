@@ -32,7 +32,7 @@ func TestAsksAgain_EveryRequestIsSentAgain(t *testing.T) {
 	h := newHome(t)
 	_, heard := h.discover(bravia, chromecast)
 	for _, how := range []string{"multicast", "unicast"} {
-		for _, st := range []string{renderer, webos, samsung, heos, "roku:ecp"} {
+		for _, st := range []string{renderer, webos, samsung, heos, "roku:ecp", dial} {
 			n := 0
 			for _, s := range heard["192.0.2.9"].SSDP {
 				if s.How == how && s.ST == st {
@@ -96,7 +96,7 @@ func TestAsksAgain_AnAnswerThatComesVeryLate(t *testing.T) {
 
 func TestAsksAgain_TheFirstAnswerCounts(t *testing.T) {
 	h := newHome(t)
-	// The sweep's own test checks when Beam reads, against the next request.
+	// The sweep's own test checks when Rimokon reads, against the next request.
 	// Here the devices answer early and don't answer retries.
 	once := func(d *contract.Device) { d.Late, d.Once = 150*ms, true }
 	got, _ := h.discover(with(bravia, once), with(chromecast, once))

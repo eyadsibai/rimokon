@@ -1,14 +1,13 @@
 // Package desktop is a stand-in Linux desktop for the wireless screen's contract tests:
 // Hyprland (hyprctl), the systemd user session (systemctl, systemd-run), Sunshine, PipeWire
-// (pactl), ss and xdg-open, one small pretend machine between them. It was
-// tests/stubs/desktop.py.
+// (pactl), ss and xdg-open, one small pretend machine between them.
 //
 // Each is one of a suite's Programs (contract.Main), run by its name. Its state is
 // $SCREEN_DESKTOP/state.json, which a test reads and changes (State says what's in it); each run
 // holds a lock on it. $SCREEN_DESKTOP/acts has a JSON line for each run that changed something,
 // in order, and runs one for every run: a test pins what was done to the desktop, not how often
 // it was asked. It never runs another program or opens a socket. What the real ones say on
-// stderr, these do too: beam screen keeps it, or not, on purpose.
+// stderr, these do too: rimokon screen keeps it, or not, on purpose.
 //
 // Hang: [<the start of a command line>, "before" or "after", seconds] makes the next run that
 // matches wait there, before doing its part or after, so a test can kill what's going on then
@@ -29,7 +28,7 @@ import (
 	"time"
 )
 
-// Unit is the user unit beam screen runs Sunshine in.
+// Unit is the user unit rimokon screen runs Sunshine in.
 const Unit = "tv-sunshine.service"
 
 // What systemd-run says on stderr, when it worked and when it didn't.
@@ -456,8 +455,7 @@ func (d *desktop) systemdRun(args []string) result {
 	return result{0, "", Running}
 }
 
-// resolve is path made absolute with its links followed, as far as it exists (Python's
-// Path.resolve).
+// resolve makes the path absolute and follows links in the part that exists.
 func resolve(path string) string {
 	path, _ = filepath.Abs(path)
 	rest := ""

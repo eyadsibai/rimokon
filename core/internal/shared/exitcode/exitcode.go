@@ -1,6 +1,7 @@
 // Package exitcode is what Rimokon's commands end with: 0 once it's done, 1 when it was tried and failed, and 2 when the
 // command itself is the mistake, or asks for what that kind of TV can't do at all. A command that a signal ends has the
-// shell's 128 and the signal's number, and a message for a TV that's off has 3 (cli's notify).
+// shell's 128 and the signal's number, and a message for a TV that's off has 3 (cli's notify). So has a cast that would
+// change something in the speakers, when nobody is there to say yes to that: nothing was done, and it can be given again.
 package exitcode
 
 import (
@@ -10,8 +11,9 @@ import (
 )
 
 const (
-	Failed  = 1
-	Mistake = 2
+	Failed     = 1
+	Mistake    = 2
+	Unanswered = 3
 )
 
 // mistake is an error that the command itself is: Wrong's.

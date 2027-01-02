@@ -15,7 +15,7 @@ import (
 
 // Recognize a plan before settings, dispatch and logging. A misplaced plan
 // flag must never turn a queue control into a real command.
-func (b *beam) castPlanRequest(ctx context.Context, words []string) (int, bool) {
+func (b *rimokon) castPlanRequest(ctx context.Context, words []string) (int, bool) {
 	if len(words) == 0 || !caster.HasPlanFlag(words) {
 		return 0, false
 	}
@@ -36,13 +36,13 @@ func (b *beam) castPlanRequest(ctx context.Context, words []string) (int, bool) 
 		words[0] == "cast" || words[0] == "seek" ||
 		len(words) > 1 && words[0] == "tv" && (words[1] == "cast" || caster.HasPlanFlag(words[1:2])) {
 		b.logAs = "-"
-		fmt.Fprintln(b.stderr, naming.Command()+": use rimokon cast --plan FILE; --plan is only accepted at the start of cast's arguments")
+		fmt.Fprintln(b.stderr, naming.New+": use rimokon cast --plan FILE; --plan is only accepted at the start of cast's arguments")
 		return 2, true
 	}
 	return 0, false
 }
 
-func (b *beam) castPlan(ctx context.Context, args []string, positional string) int {
+func (b *rimokon) castPlan(ctx context.Context, args []string, positional string) int {
 	b.logAs = "-"
 	asJSON := slices.Contains(args, "--json")
 	args = slices.DeleteFunc(slices.Clone(args), func(s string) bool { return s == "--json" })
@@ -53,7 +53,7 @@ func (b *beam) castPlan(ctx context.Context, args []string, positional string) i
 	return code
 }
 
-func (b *beam) makeCastPlan(ctx context.Context, args []string, positional string) (planning.Plan, int) {
+func (b *rimokon) makeCastPlan(ctx context.Context, args []string, positional string) (planning.Plan, int) {
 	p := planning.New("cast")
 	if positional != "" && safeScene(positional) {
 		p.Refuse("TV selector also names a scene; use -t TV with rimokon cast --plan")
@@ -90,6 +90,9 @@ func (b *beam) makeCastPlan(ctx context.Context, args []string, positional strin
 	if _, _, err := planning.SpeakerChoice(b.wantSp, tv, snapshot.Values); err != nil {
 		p.Refuse(selectionError("speaker", err))
 		return p, 2
+	}
+	if device, _ := caster.BluetoothName(args); device != "" && positional == "" && !b.explicitTVSet {
+		tv = nil // the name isn't that TV's (castsOverBluetooth)
 	}
 	selection := planning.TVSelection(want, tv, snapshot.Values)
 	if positional != "" && tv != nil && positional != tv.Value("name") {

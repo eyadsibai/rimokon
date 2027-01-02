@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-func (b *beam) withSetupUndo(ctx context.Context, do func(context.Context) int) int {
+func (b *rimokon) withSetupUndo(ctx context.Context, do func(context.Context) int) int {
 	b.undo = &undoable{}
 	return b.stoppablyThen(ctx, func(reset func()) {
 		if b.undo.stop(reset) {
@@ -21,20 +21,20 @@ func (b *beam) withSetupUndo(ctx context.Context, do func(context.Context) int) 
 	}, do)
 }
 
-func (b *beam) announceSetupRollback() {
+func (b *rimokon) announceSetupRollback() {
 	if b.undo.announced.CompareAndSwap(false, true) {
 		fmt.Fprintln(b.stderr, "\nstopping, and putting your settings back...")
 	}
 }
 
-// undoable is the time beam setup has a TV half set up, from saving it until it's paired or
+// undoable is the time rimokon setup has a TV half set up, from saving it until it's paired or
 // everything is back as it was. A signal in it stops setup all the same, but further ones
 // wait until it's over: closing a terminal can send two, and a second Ctrl-C comes easily.
 type undoable struct {
 	announced     atomic.Bool
 	mu            sync.Mutex
 	half, stopped bool
-	reset         func() // what lets the next signal end beam outright, when that's still to do
+	reset         func() // what lets the next signal end rimokon outright, when that's still to do
 }
 
 // stop is for the first signal: whether something has to be undone first.
@@ -71,7 +71,7 @@ func (u *undoable) end() {
 // orPutBack saves the TV name, at host, and pairs it; when it isn't paired, the settings and the
 // keys are put back as they were. It's all that setup undoes, and the only time a signal waits.
 // An error of save means that nothing was saved.
-func (b *beam) orPutBack(ctx context.Context, name, host string, isNew bool, save, pair func() error) error {
+func (b *rimokon) orPutBack(ctx context.Context, name, host string, isNew bool, save, pair func() error) error {
 	before, err := config.Remember(name)
 	if err != nil {
 		return err
@@ -95,12 +95,12 @@ func (b *beam) orPutBack(ctx context.Context, name, host string, isNew bool, sav
 	return nil
 }
 
-// restoreTime is how long putting the settings back may take: another beam may hold them, or
+// restoreTime is how long putting the settings back may take: another rimokon may hold them, or
 // the disk may not answer.
 var restoreTime = 10 * time.Second
 
 // putBack undoes what setup saved of the TV name, at host, with restore, and says when it couldn't.
-func (b *beam) putBack(restore func() error, name, host string, isNew bool) {
+func (b *rimokon) putBack(restore func() error, name, host string, isNew bool) {
 	done := make(chan error, 1)
 	go func() { done <- restore() }()
 	var err error
@@ -112,7 +112,7 @@ func (b *beam) putBack(restore func() error, name, host string, isNew bool) {
 	if err == nil {
 		return
 	}
-	fmt.Fprintf(b.stderr, "%s: couldn't put the settings back as they were: %s\n", naming.Command(), config.Describe(err))
+	fmt.Fprintf(b.stderr, "%s: couldn't put the settings back as they were: %s\n", naming.New, config.Describe(err))
 	if isNew {
 		fmt.Fprintf(b.stderr, "%s may still be there, half set up; to take it out: rimokon forget %s\n", name, name)
 	} else {

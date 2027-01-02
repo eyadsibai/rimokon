@@ -21,7 +21,7 @@ func TestSetupOfATVThatCantBeSaved(t *testing.T) {
 	const line = "[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.9'\n"
 	for conf, add := range map[string]string{tvs: "default = 'dlna'\n" + line, "default = 'box'\n" + tvs: line} {
 		setupBox(t, conf, discover.Device{IP: "192.0.2.9", Kind: "dlna", Name: "Bravia", CanCast: true})
-		code, _, errs, _ := runBeam(t, "setup")
+		code, _, errs, _ := runRimokon(t, "setup")
 		if want := "Add this to " + config.ConfigFile() + " yourself, then run rimokon setup again:\n" + add; code != 2 || !strings.HasSuffix(errs, want) {
 			t.Errorf("exit %d, stderr %q; want it to end in %q", code, errs, want)
 		}
@@ -45,7 +45,7 @@ func TestSetupStoppedAsTheSearchEnds(t *testing.T) {
 			return found, false, nil
 		}
 		var stdout, stderr bytes.Buffer
-		b := &beam{stdout: &stdout, stderr: &stderr, undo: &undoable{}}
+		b := &rimokon{stdout: &stdout, stderr: &stderr, undo: &undoable{}}
 		if err := b.setUp(ctx, "", false); !errors.Is(err, context.Canceled) {
 			t.Errorf("%s: setup returned %v", name, err)
 		}
@@ -75,7 +75,7 @@ func TestSetupThatCantPutTheSettingsBack(t *testing.T) {
 				t.Error(err)
 			}
 		}}
-		b := &beam{stdout: io.Discard, stderr: stderr, undo: &undoable{}}
+		b := &rimokon{stdout: io.Discard, stderr: stderr, undo: &undoable{}}
 		if _, err := b.setUpTV(context.Background(), discover.Device{IP: host, Kind: "lg", Name: "Den"}, as, nil); err == nil {
 			t.Error("a TV that refuses was set up")
 		}

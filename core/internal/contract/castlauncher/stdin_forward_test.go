@@ -12,7 +12,7 @@ import (
 // The live Linux command-line check exercises cast play. Both public
 // dispatch forms must also forward stdin verbatim to cast on every
 // supported platform, with only the action and --stdin on its argv.
-func TestBeamCastAndAddKeepTheLinkOnStdin(t *testing.T) {
+func TestRimokonCastAndAddKeepTheLinkOnStdin(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.20'\n")
@@ -27,7 +27,7 @@ func TestBeamCastAndAddKeepTheLinkOnStdin(t *testing.T) {
 			if action == "add" {
 				args = []string{"cast", "add", "--stdin"}
 			}
-			h.Input(link+"\n").Beam(args...).Want(0, "", "")
+			h.Input(link+"\n").Rimokon(args...).Want(0, "", "")
 			got, err := os.ReadFile(h.Path("calls"))
 			must(t, err)
 			if string(got) != "cast "+action+" --stdin|"+link+"\n" {

@@ -36,7 +36,7 @@ func TestWhatsLearnedIsSavedForTheOpenedTV(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
-			for k, v := range map[string]string{"HOME": root, "XDG_CONFIG_HOME": filepath.Join(root, "config"), "XDG_STATE_HOME": filepath.Join(root, "state"), "BEAM_TV": "bed"} {
+			for k, v := range map[string]string{"HOME": root, "XDG_CONFIG_HOME": filepath.Join(root, "config"), "XDG_STATE_HOME": filepath.Join(root, "state"), "RIMOKON_TV": "bed"} {
 				t.Setenv(k, v)
 			}
 			if err := os.MkdirAll(filepath.Dir(ConfigFile()), 0o700); err != nil {

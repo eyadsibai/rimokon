@@ -20,7 +20,7 @@ func trialGuard(t *testing.T, runnerOS, job string) {
 	env := map[string]string{
 		"GITHUB_ACTIONS": "true", "GITHUB_REPOSITORY": "eyadsibai/rimokon", "GITHUB_JOB": job,
 		"RUNNER_OS": runnerOS, "RIMOKON_TRIAL_RUNNER": "github-hosted", "RIMOKON_SCHEDULE_TRIAL": "1",
-		"RUNNER_TEMP": dir, "BEAM_NO_DISCOVERY": "1",
+		"RUNNER_TEMP": dir, "RIMOKON_NO_DISCOVERY": "1",
 	}
 	allowed := func() bool {
 		_, err := trialExecutable(func(key string) string { return env[key] }, runnerOS, job)
@@ -65,7 +65,7 @@ func trialExecutable(get func(string) string, runnerOS, job string) (string, err
 	if get("RIMOKON_SCHEDULE_TRIAL") != "1" || get("RIMOKON_TRIAL_RUNNER") != "github-hosted" ||
 		get("GITHUB_ACTIONS") != "true" || get("RUNNER_OS") != runnerOS ||
 		get("GITHUB_JOB") != job || get("GITHUB_REPOSITORY") != "eyadsibai/rimokon" ||
-		get("BEAM_NO_DISCOVERY") != "1" || !filepath.IsAbs(get("RUNNER_TEMP")) {
+		get("RIMOKON_NO_DISCOVERY") != "1" || !filepath.IsAbs(get("RUNNER_TEMP")) {
 		return "", os.ErrPermission
 	}
 	bin := filepath.Join(get("RUNNER_TEMP"), "rimokon")

@@ -68,7 +68,7 @@ func TestInstalledPackageRequiresExactPackage(t *testing.T) {
 	}
 }
 
-func TestBeamArtifactRequiresNativeExecutable(t *testing.T) {
+func TestRimokonArtifactRequiresNativeExecutable(t *testing.T) {
 	magic := []byte("\x7fELFfixture")
 	for _, tc := range []struct {
 		name string
@@ -92,7 +92,7 @@ func TestBeamArtifactRequiresNativeExecutable(t *testing.T) {
 			} else {
 				must(t, os.WriteFile(path, tc.data, tc.mode))
 			}
-			artifact, err := openBeamArtifact(path)
+			artifact, err := openRimokonArtifact(path)
 			if artifact != nil {
 				defer artifact.Close()
 			}
@@ -271,7 +271,7 @@ func TestAVDConsoleReplyRequiresExactNameAndSuccess(t *testing.T) {
 		{"empty", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := beamAVDReply(tc.reply); got != tc.want {
+			if got := rimokonAVDReply(tc.reply); got != tc.want {
 				t.Errorf("reply %q accepted = %v, want %v", tc.reply, got, tc.want)
 			}
 		})
@@ -299,12 +299,12 @@ func TestForwardingConsoleReplyRequiresExactTwoIPv4Pairs(t *testing.T) {
 		{"none", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := beamForwardingReply(tc.reply, 6466, 6467); got != tc.want {
+			if got := rimokonForwardingReply(tc.reply, 6466, 6467); got != tc.want {
 				t.Errorf("reply %q accepted = %v, want %v", tc.reply, got, tc.want)
 			}
 		})
 	}
-	if !beamForwardingReply("ipv4 tcp:16467 => 6467 \r\nipv4 tcp:16466 => 6466 \r\nOK\r\n", 16466, 16467) {
+	if !rimokonForwardingReply("ipv4 tcp:16467 => 6467 \r\nipv4 tcp:16466 => 6466 \r\nOK\r\n", 16466, 16467) {
 		t.Error("explicit forwarded ports must be supported in either order")
 	}
 }

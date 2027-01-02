@@ -16,7 +16,7 @@ func TestSettingsDirectoryRefusesListing(t *testing.T) {
 				t.Fatal(err)
 			}
 			must(t, os.MkdirAll(path, 0o700))
-			h.Beam("tvs", "--json").Want(1, "", "beam: can't read "+path+": is a directory\n")
+			h.Rimokon("tvs", "--json").Want(1, "", "rimokon: can't read "+path+": is a directory\n")
 		})
 	}
 }

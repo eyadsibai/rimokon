@@ -68,7 +68,7 @@ func TestPartway_TheLastSunshineTakesAWhileToGo(t *testing.T) {
 func TestPartway_TheLastSunshineWontGo(t *testing.T) {
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.Lingers = -1 })
-	err := "beam: tv-sunshine.service didn't stop (see: systemctl --user status tv-sunshine)\n"
+	err := "rimokon: tv-sunshine.service didn't stop (see: systemctl --user status tv-sunshine)\n"
 	h.Screen("on").Want(1, "", err+undoing(monitors))
 	h.Untouched(nil)
 	h.Set(func(st *desktop.State) { st.Lingers = 3 }) // it does in a moment
@@ -91,7 +91,7 @@ func TestPartway_AMonitorThatWasThereStays(t *testing.T) {
 func TestPartway_NothingToMirror(t *testing.T) {
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.Monitors = []*desktop.Monitor{} })
-	h.Screen("mirror").Want(1, "", "beam: no monitor to mirror\n"+undoing())
+	h.Screen("mirror").Want(1, "", "rimokon: no monitor to mirror\n"+undoing())
 	acts(t, h)
 }
 
@@ -111,7 +111,7 @@ func TestPartway_NothingToSwitchTo(t *testing.T) {
 	h.Screen("on").Want(0, extended, "")
 	h.Connect(true)
 	h.Acts()
-	h.Screen("mirror").Want(1, "", "beam: no monitor to mirror\n"+undoing())
+	h.Screen("mirror").Want(1, "", "rimokon: no monitor to mirror\n"+undoing())
 	acts(t, h)
 	monitorsAre(t, h, map[string]string{"TV": "3840x2160"})
 	on := streamOn
@@ -226,7 +226,7 @@ func second(t *testing.T, h *desktop.Home, at string, args []string, first ...st
 		first = []string{"on"}
 	}
 	h.Hold(at, "after", 1)
-	p := h.Program("beam", append([]string{"screen"}, first...)...)
+	p := h.Program("rimokon", append([]string{"screen"}, first...)...)
 	hanging(t, h, p, at)
 	b = h.Screen(args...)
 	b.Err = desktop.InItsTurn(b.Err)
@@ -293,7 +293,7 @@ func TestPartway_WhatItWaitsForIsSaid(t *testing.T) {
 	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX); err != nil {
 		t.Fatal(err)
 	}
-	p := h.Program("beam", "screen", "off")
+	p := h.Program("rimokon", "screen", "off")
 	h.Within(15*time.Second, "the waiting notice", func() bool {
 		return strings.Contains(p.Err(), desktop.Waits) || p.Ended()
 	})
@@ -309,9 +309,9 @@ func TestPartway_WhatItWaitsForIsSaid(t *testing.T) {
 func TestPartway_StoppedWhileItWaitsItsTurn(t *testing.T) {
 	h := newHome(t)
 	h.Hold("hyprctl output create", "after", 3)
-	p := h.Program("beam", "screen", "on")
+	p := h.Program("rimokon", "screen", "on")
 	hanging(t, h, p, "the monitor")
-	q := h.Program("beam", "screen", "off")
+	q := h.Program("rimokon", "screen", "off")
 	time.Sleep(500 * time.Millisecond)
 	if q.Ended() {
 		t.Fatalf("off didn't wait: %+v", q.Wait())
@@ -341,7 +341,7 @@ func stopped(t *testing.T, h *desktop.Home, sig syscall.Signal, code int, call, 
 	h.Reset(desktop.OtherTV...)
 	h.Set(usersOn)
 	h.Hold(call, when, 20)
-	h.Interrupt(sig, "beam", append([]string{"screen"}, args...)...).Want(code, "", undoing(what...))
+	h.Interrupt(sig, "rimokon", append([]string{"screen"}, args...)...).Want(code, "", undoing(what...))
 	h.Untouched(usersOn)
 	status(t, h, "screen:  off", offStatus)
 }
@@ -383,7 +383,7 @@ func TestPartway_ASwitchThatsStoppedLeavesTheStreamFromBefore(t *testing.T) {
 				if at != stop {
 					what = append(what, sound)
 				}
-				h.Interrupt(syscall.SIGTERM, "beam", "screen", "mirror").Want(143, "", undoing(what...))
+				h.Interrupt(syscall.SIGTERM, "rimokon", "screen", "mirror").Want(143, "", undoing(what...))
 				if got := h.State().Run.Text; got != conf {
 					t.Errorf("Sunshine runs with %q, not %q", got, conf)
 				}
@@ -399,7 +399,7 @@ func TestPartway_MoreSignalsDontStopTheUndo(t *testing.T) {
 	h := newHome(t)
 	h.Set(usersOn)
 	h.Hold("hyprctl output create", "after", 20)
-	p := h.Program("beam", "screen", "on")
+	p := h.Program("rimokon", "screen", "on")
 	hanging(t, h, p, "the monitor")
 	h.Hold(remove, "before", 2)
 	p.Signal(syscall.SIGINT)
@@ -409,7 +409,7 @@ func TestPartway_MoreSignalsDontStopTheUndo(t *testing.T) {
 		p.Signal(sig)
 	}
 	r := p.Wait()
-	still := "beam: still putting things back, waiting for the monitors (10s at most)\n"
+	still := "rimokon: still putting things back, waiting for the monitors (10s at most)\n"
 	if r.Code != -int(syscall.SIGINT) || r.Out != "" {
 		t.Errorf("exit %d, stdout %q", r.Code, r.Out)
 	}
@@ -424,11 +424,11 @@ func TestPartway_WhatNeverAnswersDoesntHoldUpTheUndo(t *testing.T) {
 	h := newHome(t)
 	h.Set(usersOn)
 	h.Hold("hyprctl output create", "after", 20)
-	p := h.Program("beam", "screen", "on")
+	p := h.Program("rimokon", "screen", "on")
 	hanging(t, h, p, "the monitor")
 	h.Hold(remove, "before", 300)
 	p.Signal(syscall.SIGINT)
-	tries := "beam: couldn't put back the monitors: no answer in time (rimokon screen off tries again)\n"
+	tries := "rimokon: couldn't put back the monitors: no answer in time (rimokon screen off tries again)\n"
 	p.Wait().Want(-int(syscall.SIGINT), "", undoing(monitors)+tries)
 	files(t, h, map[string]string{"output": "TV\n"})
 	h.Screen("off").Want(0, off, "")
@@ -436,11 +436,11 @@ func TestPartway_WhatNeverAnswersDoesntHoldUpTheUndo(t *testing.T) {
 }
 
 func TestPartway_StoppedWithNobodyReadingWhatItSays(t *testing.T) {
-	// beam screen on | head: what it says of the undo reaches nobody, which mustn't end it
+	// rimokon screen on | head: what it says of the undo reaches nobody, which mustn't end it
 	h := newHome(t)
 	h.Set(usersOn)
 	h.Hold("hyprctl output create", "after", 20)
-	p := h.UnreadProgram("beam", "screen", "on")
+	p := h.UnreadProgram("rimokon", "screen", "on")
 	hanging(t, h, p, "the monitor")
 	p.Signal(syscall.SIGTERM)
 	if r := p.Wait(); r.Code != -int(syscall.SIGTERM) {
@@ -452,7 +452,7 @@ func TestPartway_StoppedWithNobodyReadingWhatItSays(t *testing.T) {
 func TestPartway_HeadlessStopped(t *testing.T) {
 	h := newHome(t)
 	h.Hold("hyprctl keyword monitor", "after", 20)
-	if r := h.Interrupt(syscall.SIGTERM, "beam", "screen", "headless"); r.Code != 143 {
+	if r := h.Interrupt(syscall.SIGTERM, "rimokon", "screen", "headless"); r.Code != 143 {
 		t.Errorf("exit %d, %q", r.Code, r.Err)
 	}
 	h.Untouched(nil)
@@ -463,7 +463,7 @@ func TestPartway_ASignalToItAlone(t *testing.T) {
 	// As kill and systemd send it, not to what it runs
 	h := newHome(t)
 	h.Hold("hyprctl output create", "after", 1)
-	p := h.Program("beam", "screen", "on")
+	p := h.Program("rimokon", "screen", "on")
 	hanging(t, h, p, "the monitor")
 	p.Signal(syscall.SIGTERM)
 	p.Wait().Want(-int(syscall.SIGTERM), "", undoing(monitors))
@@ -484,7 +484,7 @@ func TestPartway_KilledOutright(t *testing.T) {
 				h.Reset(desktop.OtherTV...)
 				h.Set(usersOn)
 				h.Hold(c.call, c.when, 20)
-				if r := h.Interrupt(syscall.SIGKILL, "beam", "screen", "on"); r.Code != 137 {
+				if r := h.Interrupt(syscall.SIGKILL, "rimokon", "screen", "on"); r.Code != 137 {
 					t.Errorf("exit %d", r.Code)
 				}
 				if _, ok := h.Monitors()["TV"]; !ok {
@@ -512,7 +512,7 @@ func TestPartway_KilledOutrightInTheUndo(t *testing.T) {
 				st.RunFails = true
 			})
 			h.Hold("systemctl --user start "+users, when, 20)
-			if r := h.Interrupt(syscall.SIGKILL, "beam", "screen", "on"); r.Code != 137 {
+			if r := h.Interrupt(syscall.SIGKILL, "rimokon", "screen", "on"); r.Code != 137 {
 				t.Errorf("exit %d", r.Code)
 			}
 			files(t, h, map[string]string{"user-sunshine": users + "\n"})
@@ -529,7 +529,7 @@ func TestPartway_TheUsersOwnWontStartAgain(t *testing.T) {
 		usersOn(st)
 		st.RunFails, st.StartFails = true, []string{users}
 	})
-	wont := "beam: couldn't start " + users + " again\n"
+	wont := "rimokon: couldn't start " + users + " again\n"
 	h.Screen("on").Want(1, "", noSunshine+undoing(monitors, sound, ours)+wont)
 	h.Untouched(withUnits(map[string]bool{users: false}))
 	files(t, h, map[string]string{"user-sunshine": users + "\n"})
@@ -581,7 +581,7 @@ func TestPartway_SunshineTakesLongToStop(t *testing.T) {
 }
 
 func TestPartway_WhatItWritesIsTheUsersAlone(t *testing.T) {
-	// The user's own settings of Sunshine are in its conf, from which an earlier Beam's had
+	// The user's own settings of Sunshine are in its conf, from which an earlier Rimokon's had
 	// looser modes
 	h := newHome(t)
 	conf := h.Sun + "/tv-screen.conf"
@@ -612,7 +612,7 @@ func TestPartway_TheUsersOwnLogIsLeftAlone(t *testing.T) {
 	h := newHome(t)
 	h.File("config/sunshine/sunshine.log", "Info: CLIENT CONNECTED\n", 0o600)
 	h.Set(usersOn)
-	h.Screen("off").Want(0, off, "") // nothing of beam's is on
+	h.Screen("off").Want(0, off, "") // nothing of rimokon's is on
 	h.Screen("on").Want(0, extended, "")
 	status(t, h, "screen:  extra screen TV, waiting for Moonlight, audio: tv", streamOn)
 	h.Connect(true)
@@ -626,7 +626,7 @@ func TestPartway_TheUsersOwnLogIsLeftAlone(t *testing.T) {
 }
 
 func TestPartway_AMonitorCalledTVThatsTheUsers(t *testing.T) {
-	// Made by hand (hyprctl output create headless TV), or by a beam whose note was lost
+	// Made by hand (hyprctl output create headless TV), or by a rimokon whose note was lost
 	h := newHome(t)
 	mons := func() []*desktop.Monitor {
 		m := desktop.NewState().Monitors
@@ -635,7 +635,7 @@ func TestPartway_AMonitorCalledTVThatsTheUsers(t *testing.T) {
 		return append(m, &tv)
 	}
 	h.Set(func(st *desktop.State) { st.Monitors = mons() })
-	there := "beam: there's a monitor called TV already that rimokon screen has no note of making; if you don't need it, " +
+	there := "rimokon: there's a monitor called TV already that rimokon screen has no note of making; if you don't need it, " +
 		"remove it and try again: hyprctl output remove TV\n"
 	status(t, h, "screen:  off", offStatus)
 	h.Screen("on").Want(1, "", there+undoing())
@@ -662,7 +662,7 @@ func TestPartway_StoppedBeforeTheMonitorsNameIsKnown(t *testing.T) {
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.Create = "HEADLESS-2" })
 	h.Hold("hyprctl output create", "after", 20)
-	h.Interrupt(syscall.SIGTERM, "beam", "screen", "on")
+	h.Interrupt(syscall.SIGTERM, "rimokon", "screen", "on")
 	h.Untouched(nil)
 }
 
@@ -683,7 +683,7 @@ func TestPartway_OffFinishesWhateverTheSignal(t *testing.T) {
 				h.Screen("on").Want(0, extended, "")
 				h.Connect(true)
 				h.Hold(c.call, when, 20)
-				h.Interrupt(syscall.SIGTERM, "beam", "screen", "off").Want(143, off, said)
+				h.Interrupt(syscall.SIGTERM, "rimokon", "screen", "off").Want(143, off, said)
 				h.Untouched(usersOn)
 				noFiles(t, h)
 			})
@@ -701,7 +701,7 @@ func TestPartway_OffKilledAndRunAgain(t *testing.T) {
 				h.Screen("on").Want(0, extended, "")
 				h.Connect(true)
 				h.Hold(call, "after", 20)
-				if r := h.Interrupt(sig, "beam", "screen", "off"); r.Code != 128+int(sig) {
+				if r := h.Interrupt(sig, "rimokon", "screen", "off"); r.Code != 128+int(sig) {
 					t.Errorf("exit %d", r.Code)
 				}
 				h.Screen("off").Want(0, off, "")

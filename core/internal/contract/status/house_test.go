@@ -2,7 +2,7 @@
 
 package status
 
-// beam status --json for whatever is set up: what the remotes draw.
+// rimokon status --json for whatever is set up: what the remotes draw.
 
 import (
 	"reflect"
@@ -13,7 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// nothingSetUp is what beam status --json prints with nothing set up.
+// nothingSetUp is what rimokon status --json prints with nothing set up.
 var nothingSetUp = `{
   "tv": {
     "id": "",
@@ -63,7 +63,7 @@ var nothingSetUp = `{
 func TestStatus_NothingSetUp(t *testing.T) {
 	// What the bar shows its Set up button for: it still answers, and exits 0
 	h := newHome(t)
-	h.Beam("status", "--json").Want(0, nothingSetUp, "")
+	h.Rimokon("status", "--json").Want(0, nothingSetUp, "")
 }
 
 func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
@@ -73,11 +73,11 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	h.scene("plain", "tv on\n")
 	h.mkdir(scenes + "/folder")
 	h.sim.Set(to{"volume": 7, "muted": true})
-	r := h.with("BEAM_SONOS_PORT=9").Beam("status", "--json") // nothing answers there
+	r := h.with("RIMOKON_SONOS_PORT=9").Rimokon("status", "--json") // nothing answers there
 	if r.Code != 0 || r.Err != "" {
-		t.Fatalf("beam status --json: exit %d, %q", r.Code, r.Err)
+		t.Fatalf("rimokon status --json: exit %d, %q", r.Code, r.Err)
 	}
-	if want := pyJSON(t, r.Out, true) + "\n"; r.Out != want {
+	if want := asPrinted(t, r.Out, true) + "\n"; r.Out != want {
 		t.Errorf("it isn't as jq writes it:\n%s\nwant\n%s", r.Out, want)
 	}
 	if got, want := keys(t, r.Out), []string{"tv", "speaker", "screen", "setup", "tvs", "speakers", "scenes"}; !slices.Equal(got, want) {
@@ -104,11 +104,11 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 		"speaker": speaker, "screen": decode(t, string(contract.InactiveScreenJSON())), "setup": map[string]any{"configured": true},
 		"tvs": []any{row("living", "lg", h.host, "arc", true), row("box", "dlna", "127.0.0.40", "", false),
 			row("kitchen", "chromecast", "127.0.0.45", "", false)},
-		"speakers": []any{map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "127.0.0.1", "current": true},
-			map[string]any{"id": "den", "kind": "heos", "kind_name": "HEOS", "host": "127.0.0.51", "current": false}},
+		"speakers": []any{map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "127.0.0.1", "can_cast": true, "current": true},
+			map[string]any{"id": "den", "kind": "heos", "kind_name": "HEOS", "host": "127.0.0.51", "can_cast": false, "current": false}},
 		"scenes": []any{map[string]any{"name": "movie", "description": "Lights down\\, sound up"},
 			map[string]any{"name": "plain", "description": ""}}}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("beam status --json, but its TV, is\n%#v\nwant\n%#v", got, want)
+		t.Errorf("rimokon status --json, but its TV, is\n%#v\nwant\n%#v", got, want)
 	}
 }

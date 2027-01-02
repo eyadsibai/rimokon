@@ -16,7 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam tv adb: setting up network debugging, which is optional. beam keeps adb=1 on the
+// rimokon tv adb: setting up network debugging, which is optional. rimokon keeps adb=1 on the
 // TV's line (and adbport=, when it isn't 5555); adb keeps its own key in ~/.android.
 
 const adbHelp = `rimokon tv adb [status|setup|pair|connect|off]  network debugging (ADB) on the TV
@@ -69,7 +69,7 @@ func sayf(format string, a ...any) error {
 	return device.Errorf(device.ErrCantDo, fmt.Sprintf(format, a...))
 }
 
-// adbCommand is beam tv adb [status|setup|pair|connect|off].
+// adbCommand is rimokon tv adb [status|setup|pair|connect|off].
 func (d *Driver) adbCommand(ctx context.Context, args []string, out io.Writer) error {
 	sub := "status"
 	if len(args) > 0 {
@@ -91,7 +91,7 @@ func (d *Driver) adbCommand(ctx context.Context, args []string, out io.Writer) e
 		return sayf("no Android TV set up yet. Run: rimokon setup")
 	}
 	if d.elsewhere() {
-		return sayf("network debugging is set up for the configured TV; pick it with rimokon -t <name>, not ANDROIDTV_HOST")
+		return sayf("network debugging is set up for the configured TV; pick it with rimokon -t <name>, not RIMOKON_ANDROIDTV_HOST")
 	}
 	q := &adbQuestions{ctx: ctx, lines: bufio.NewReader(adbStdin), out: out}
 	switch sub {
@@ -140,15 +140,15 @@ func (q *adbQuestions) port(prompt string) (int, error) {
 	return checkAdbPort(s[strings.LastIndexByte(s, ':')+1:])
 }
 
-// adbPairWith is beam tv adb pair [<ip>:]<port> <code>: it pairs, then connects to the port
+// adbPairWith is rimokon tv adb pair [<ip>:]<port> <code>: it pairs, then connects to the port
 // that adb finds, or that's asked for.
 func (d *Driver) adbPairWith(ctx context.Context, args []string, out io.Writer, q *adbQuestions) error {
 	if len(args) != 2 {
-		return sayf("usage: %s [<ip>:]<port> <code>   (from \"Pair device with pairing code\")", d.beam("tv adb pair"))
+		return sayf("usage: %s [<ip>:]<port> <code>   (from \"Pair device with pairing code\")", d.rimokon("tv adb pair"))
 	}
 	i := strings.LastIndexByte(args[0], ':')
 	if i > 0 && args[0][:i] != d.host {
-		return sayf("that's %s, not this TV (%s)", args[0][:i], d.host)
+		return sayf("that isn't this TV's address; rimokon tvs shows it")
 	}
 	port, err := checkAdbPort(args[0][i+1:])
 	if err != nil {
@@ -164,7 +164,7 @@ func (d *Driver) adbPairWith(ctx context.Context, args []string, out io.Writer, 
 	fmt.Fprintln(out, "paired.")
 	if port = adbMDNSPort(ctx, d.host, mdnsWait); port == 0 {
 		if !isTerminal() {
-			return sayf(`now connect with the port under "IP address & Port": %s <port>`, d.beam("tv adb connect"))
+			return sayf(`now connect with the port under "IP address & Port": %s <port>`, d.rimokon("tv adb connect"))
 		}
 		if port, err = q.port(`The port under Wireless debugging's "IP address & Port": `); err != nil {
 			return err
@@ -173,7 +173,7 @@ func (d *Driver) adbPairWith(ctx context.Context, args []string, out io.Writer, 
 	return d.adbFinish(ctx, port, out)
 }
 
-// adbStatus is beam tv adb status: the adb program, whether it's set up, and whether the TV
+// adbStatus is rimokon tv adb status: the adb program, whether it's set up, and whether the TV
 // answers. Not being set up (or no adb) is exit 1 with nothing more said.
 func (d *Driver) adbStatus(ctx context.Context, out io.Writer) error {
 	exe := adbBinary()
@@ -183,7 +183,7 @@ func (d *Driver) adbStatus(ctx context.Context, out io.Writer) error {
 		fmt.Fprintln(out, "adb:     ", exe)
 	}
 	if !d.adb() {
-		fmt.Fprintf(out, "set up:   no (%s)\n", d.beam("tv adb setup"))
+		fmt.Fprintf(out, "set up:   no (%s)\n", d.rimokon("tv adb setup"))
 		return device.ErrSaid
 	}
 	saved := or(d.fields["adbport"], fmt.Sprint(adbDefaultPort))
@@ -203,7 +203,7 @@ func (d *Driver) adbStatus(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
-// adbOff is beam tv adb off: Beam stops using it for this TV.
+// adbOff is rimokon tv adb off: Rimokon stops using it for this TV.
 func (d *Driver) adbOff(ctx context.Context, out io.Writer) error {
 	was := d.adb()
 	if _, err := config.SetOpenedTVFields(d.opened(""), "", config.Field{Key: "adb"}, config.Field{Key: "adbport"}); err != nil {
@@ -219,11 +219,11 @@ func (d *Driver) adbOff(ctx context.Context, out io.Writer) error {
 	return nil
 }
 
-// adbSetup is beam tv adb setup: the steps on the TV, then pairing (Android 11+) and
+// adbSetup is rimokon tv adb setup: the steps on the TV, then pairing (Android 11+) and
 // connecting.
 func (d *Driver) adbSetup(ctx context.Context, out io.Writer, q *adbQuestions) error {
 	if !isTerminal() {
-		return sayf("setup asks questions; without a terminal use: %s ... / %s", d.beam("tv adb pair"), d.beam("tv adb connect"))
+		return sayf("setup asks questions; without a terminal use: %s ... / %s", d.rimokon("tv adb pair"), d.rimokon("tv adb connect"))
 	}
 	fmt.Fprint(out, adbSteps+"\n")
 	a, err := q.ask(`Does the TV have "Wireless debugging"? [y/N] `)
@@ -251,7 +251,7 @@ func (d *Driver) adbSetup(ctx context.Context, out io.Writer, q *adbQuestions) e
 		return err
 	}
 	if !ok {
-		return sayf("pairing didn't work: %s; run %s again", or(msg, "no answer"), d.beam("tv adb setup"))
+		return sayf("pairing didn't work: %s; run %s again", or(msg, "no answer"), d.rimokon("tv adb setup"))
 	}
 	if port = adbMDNSPort(ctx, d.host, mdnsWait); port == 0 {
 		if port, err = q.port("\nNow the port under \"IP address & Port\" on the Wireless debugging screen: "); err != nil {
@@ -283,7 +283,7 @@ func (d *Driver) adbFinish(ctx context.Context, port int, out io.Writer) error {
 			told = true
 		}
 		if time.Now().After(end) {
-			return sayf("the TV didn't allow this computer in time; run: %s", d.beam("tv adb connect"))
+			return sayf("the TV didn't allow this computer in time; run: %s", d.rimokon("tv adb connect"))
 		}
 		sleep(ctx, allowGap)
 		if ctx.Err() != nil {
@@ -298,6 +298,6 @@ func (d *Driver) adbFinish(ctx context.Context, port int, out io.Writer) error {
 	if !set {
 		return errGone
 	}
-	fmt.Fprintf(out, "network debugging is set up (%s). Now: %s, peek, apps, playing, seek\n", t.serial(), d.beam("tv shot"))
+	fmt.Fprintf(out, "network debugging is set up (%s). Now: %s, peek, apps, playing, seek\n", t.serial(), d.rimokon("tv shot"))
 	return nil
 }

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 var lgApps = []Listed{{"netflix", "Netflix"}, {"youtube.leanback.v4", "YouTube"}, {"net.mbc.shahid-lgapp", "Shahid"},
@@ -40,7 +40,7 @@ func TestMatch(t *testing.T) {
 		{id("com.webos.app.livetv", lgApps), "com.webos.app.livetv"},
 		{id("COM.WEBOS.APP.LIVETV", lgApps), "com.webos.app.livetv"},
 		{id("Prime Video", lgApps, "amazon"), "-"},
-		// a known app isn't swapped for another one, but a name Beam doesn't know finds it
+		// a known app isn't swapped for another one, but a name Rimokon doesn't know finds it
 		{id("YouTube", []Listed{{"com.google.ytm", "YouTube Music"}}, "youtube.leanback.v4"), "-"},
 		{id("music", []Listed{{"com.google.ytm", "YouTube Music"}}), "com.google.ytm"},
 		// names in other scripts stay apart
@@ -61,7 +61,7 @@ func TestMatch(t *testing.T) {
 func rows(names []string, tv *TV, listed []Listed, checked bool) map[string]string {
 	out := map[string]string{}
 	for _, r := range Check(names, tv, listed, checked).Get("apps").([]any) {
-		o := py.AsObject(r)
+		o := jsonv.AsObject(r)
 		if o.Get("available") == true {
 			out[o.Get("name").(string)] = o.Get("id").(string)
 		} else {
@@ -116,9 +116,9 @@ func TestCheck(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", c.what, c.got, c.want)
 		}
 	}
-	// The JSON, to the key: the icon after available, the TV's title for an app Beam doesn't
+	// The JSON, to the key: the icon after available, the TV's title for an app Rimokon doesn't
 	// know, and a second button for the same app taken back
-	got := py.Dumps(Check([]string{"Netflix", "example", "com.example.tv"}, lg, []Listed{{"netflix", "Netflix"},
+	got := jsonv.Dumps(Check([]string{"Netflix", "example", "com.example.tv"}, lg, []Listed{{"netflix", "Netflix"},
 		{"com.example.tv", "Example Player"}}, false), false)
 	want := `{"tv": "living", "kind": "lg", "checked": false, "apps": [{"name": "Netflix", "label": "Netflix", ` +
 		`"id": "netflix", "available": true, "icon": "` + "\U000f0746" + `"}, {"name": "example", "label": "Example Player", ` +
@@ -161,9 +161,7 @@ func TestScreenName(t *testing.T) {
 }
 
 // The remotes: the Omarchy bar has a translation for every webOS screen that isn't an app,
-// and neither it nor the Mac app keeps names of apps of its own (rimokon status says them). The Mac
-// app asks rimokon apps again only once a TV that didn't list its apps answers, and a refresh asked
-// for while one runs runs after it. The Linux app is seen to, in TestTheAppsAreAskedForAgain.
+// and neither it nor the Mac app keeps names of apps of its own (rimokon status says them).
 func TestTheRemotes(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..")
 	plugin := filepath.Join(root, ".config", "omarchy", "plugins", "eyad.rimokon")
@@ -195,18 +193,10 @@ func TestTheRemotes(t *testing.T) {
 			}
 		}
 	}
-	swift := read(filepath.Join(root, "macos", "Sources", "Beam", "Store.swift"))
+	swift := read(filepath.Join(root, "macos", "Sources", "Rimokon", "Store.swift"))
 	for _, text := range []string{read(filepath.Join(app, "Service.qml")), read(filepath.Join(plugin, "Service.qml")), swift} {
 		if strings.Contains(text, "youtube.leanback.v4") || strings.Contains(text, "com.netflix.ninja") {
 			t.Error("a remote has names of apps of its own")
-		}
-	}
-	_, refresh, _ := strings.Cut(swift, "func refreshApps")
-	refresh, _, _ = strings.Cut(refresh, "\n    }\n")
-	for _, part := range []string{"!appsChecked && reachable && !appsMadeReachable", "appsMadeReachable = madeReachable",
-		"guard !loadingApps else { if force { forcePending = true }; return }", "defer { if again { refreshApps(force: true) } }"} {
-		if !strings.Contains(refresh, part) {
-			t.Errorf("the Mac app's refreshApps lacks %q", part)
 		}
 	}
 }

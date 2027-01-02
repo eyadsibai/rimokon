@@ -26,17 +26,17 @@ func (h *journey) clip() string {
 	h.t.Helper()
 	h.mediaTool("ffmpeg")
 	h.mediaTool("ffprobe")
-	// A six-second H.264/AAC MP4 made locally, the old journey's clip.
+	// Generate a six-second H.264/AAC clip locally.
 	dir := h.Path("Videos")
 	must(h.t, os.Mkdir(dir, 0o700))
-	path := filepath.Join(dir, "beam-e2e-clip.mp4")
+	path := filepath.Join(dir, "rimokon-e2e-clip.mp4")
 	r := h.Run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=6:size=320x240:rate=25",
 		"-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-c:v", "libx264", "-pix_fmt", "yuv420p",
 		"-c:a", "aac", "-shortest", "-movflags", "+faststart", path)
 	if r.Code != 0 {
 		h.t.Fatalf("ffmpeg: exit %d: %s", r.Code, r.Err)
 	}
-	h.t.Cleanup(func() { h.Beam("cast", "quit") })
+	h.t.Cleanup(func() { h.Rimokon("cast", "quit") })
 	return path
 }
 
@@ -47,7 +47,7 @@ func (h *journey) castStatus() map[string]any {
 
 func (h *journey) seePlayThenStop(title string) {
 	h.t.Helper()
-	h.Within(60*time.Second, "beam cast status: playing", func() bool { return h.castStatus()["state"] == "playing" })
+	h.Within(60*time.Second, "rimokon cast status: playing", func() bool { return h.castStatus()["state"] == "playing" })
 	h.waitTV("the TV to play it", 30*time.Second, func(s lg.State) bool {
 		return s.DLNA != nil && s.DLNA.State == "PLAYING" && len(s.DLNA.Fetches) > 0
 	})
@@ -86,7 +86,7 @@ func TestCastAFileAndStop(t *testing.T) {
 	h := newJourney(t, false)
 	video := h.clip()
 	h.ok("cast", video)
-	h.seePlayThenStop("beam-e2e-clip")
+	h.seePlayThenStop("rimokon-e2e-clip")
 	queue, ok := h.castStatus()["queue"].([]any)
 	if !ok || len(queue) == 0 {
 		t.Fatal("no cast queue")
@@ -124,10 +124,10 @@ func (h *journey) startWeb() (int, string) {
 		}
 		p.Wait()
 	})
-	tokenPath := h.Path("state/beam/web-token")
-	h.Within(30*time.Second, "beam web to answer", func() bool {
+	tokenPath := h.Path("state/rimokon/web-token")
+	h.Within(30*time.Second, "rimokon web to answer", func() bool {
 		if p.Ended() {
-			h.t.Fatalf("beam web exited: %s", p.Err())
+			h.t.Fatalf("rimokon web exited: %s", p.Err())
 		}
 		if _, err := os.Stat(tokenPath); err != nil {
 			return false
@@ -181,7 +181,7 @@ func TestWebTVsNeedsTheToken(t *testing.T) {
 	want(t, body.(map[string]any)["data"].(map[string]any)["tvs"], []any{
 		map[string]any{"name": tvName, "kind": "lg", "current": true, "can_cast": true},
 	})
-	// Even on a wrong token, use a loopback URL: no test asks Beam to
+	// Even on a wrong token, use a loopback URL: no test asks Rimokon to
 	// access an external address if the token guard breaks.
 	status, body = webRequest(t, port, "POST", "/cast", "wrong-key-wrong-key-x", map[string]any{"url": "http://127.0.0.1:9/v.mp4"})
 	want(t, status, 403)
@@ -198,8 +198,7 @@ func TestWebCastWithTheToken(t *testing.T) {
 	h.seePlayThenStop("")
 }
 
-// Real yt-dlp is an optional explicitly installed test tool. Its env
-// shebang, when present, must work without an ambient Python on Home's PATH.
+// The test home needs the interpreter named by yt-dlp only when its launcher uses env.
 func TestActualYTDLPFixtureDoesNotRequireAmbientPython(t *testing.T) {
 	h := newJourney(t, false)
 	h.Home = h.Without("PYTHONDONTWRITEBYTECODE")
@@ -214,9 +213,8 @@ func TestActualYTDLPFixtureDoesNotRequireAmbientPython(t *testing.T) {
 	if strings.TrimSpace(got.Out) == "" {
 		t.Fatal("actual yt-dlp fixture didn't report its version")
 	}
-	// An env-shebang interpreter is installed only for the actual optional
-	// tool that needs it. Isolated Python ignores environment variables;
-	// importing a disposable module must still leave no bytecode cache.
+	// An isolated interpreter ignores environment variables. Even then importing
+	// the temporary module must leave no bytecode files on disk.
 	if _, err := os.Lstat(h.Path("bin", "python3")); err == nil {
 		dir := h.Path("bytecode-module")
 		must(t, os.Mkdir(dir, 0o700))
@@ -233,8 +231,8 @@ func TestActualYTDLPFixtureDoesNotRequireAmbientPython(t *testing.T) {
 	}
 }
 
-// The actual optional launcher must prevent Python bytecode writes even
-// when the generic test home no longer carries a Python environment.
+// The media tool must leave installed packages alone even when the test home
+// has no environment setting to prevent bytecode writes.
 func TestMediaToolBytecodeGuardDoesNotRelyOnAmbientEnv(t *testing.T) {
 	h := newJourney(t, false)
 	h.Home = h.Without("PYTHONDONTWRITEBYTECODE")
@@ -255,7 +253,7 @@ printf 'fixture version\n'
 	}
 	want(t, got.Out, "fixture version\n")
 	// The optional pinned SoCo launcher uses the same scoped environment.
-	h.Stub("sonos", pythonBackedToolCommand(h.Path("fixture-media", "yt-dlp")))
+	h.Stub("sonos", withoutBytecode(h.Path("fixture-media", "yt-dlp")))
 	got = h.Run("sonos", "--version")
 	want(t, got.Code, 0)
 	want(t, got.Out, "fixture version\n")
@@ -265,8 +263,7 @@ printf 'fixture version\n'
 	want(t, got.Out, "\n")
 }
 
-// A shell interpreter witness accepts the original env-split argv. It
-// does not require an actual Python program to check the explicit -B.
+// A shell stand-in can check that -B appears alongside the flags from env -S.
 func TestMediaInterpreterPreservesEnvSplitFlagsWithBytecodeGuard(t *testing.T) {
 	for _, flag := range []string{"-I", "-E", "-IE"} {
 		t.Run(flag, func(t *testing.T) {

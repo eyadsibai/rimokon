@@ -20,7 +20,7 @@ func ByItself(ctx context.Context) context.Context { return context.WithValue(ct
 // MayAsk says whether a driver may have the TV ask.
 func MayAsk(ctx context.Context) bool { return ctx.Value(byItself{}) == nil }
 
-const noAsking = "BEAM_NO_PAIRING"
+const noAsking = "RIMOKON_NO_PAIRING"
 
 // NoAsking is the environment for a rimokon command that nobody typed, and for what that runs.
 const NoAsking = noAsking + "=1"

@@ -21,14 +21,14 @@ import (
 )
 
 // A scene's child commands read the config again. A speaker selected for the
-// scene (by option or environment) still wins over BEAM_SPEAKER in that config.
+// scene (by option or environment) still wins over RIMOKON_SPEAKER in that config.
 func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	sim, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { sim.Close() })
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", sim.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", sim.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_SPEAKER = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	scene(t, h, "movie", "vol 20\n")
 
@@ -37,12 +37,12 @@ func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 		args []string
 	}{
 		{h, []string{"-s", "bedroom", "movie"}},
-		{h.With("BEAM_SPEAKER=bedroom"), []string{"movie"}},
+		{h.With("RIMOKON_SPEAKER=bedroom"), []string{"movie"}},
 	} {
 		must(t, sim.Set(map[string]any{"volume": 25, "clear": true}))
-		tc.home.Beam(tc.args...).Want(0, "> beam vol 20\n", "")
+		tc.home.Rimokon(tc.args...).Want(0, "> rimokon vol 20\n", "")
 		if got := sim.State(); got.Volume != 20 || len(got.Actions) != 1 || got.Actions[0].Action != "SetVolume" {
-			t.Errorf("beam %v: selected speaker volume %d, actions %+v", tc.args, got.Volume, got.Actions)
+			t.Errorf("rimokon %v: selected speaker volume %d, actions %+v", tc.args, got.Volume, got.Actions)
 		}
 	}
 }
@@ -59,9 +59,9 @@ func TestSceneLaunchAndLinkedSpeakerSelection(t *testing.T) {
 	spk, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 	must(t, err)
 	t.Cleanup(func() { spk.Close() })
-	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
+	h = h.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + (tv.Host()) + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	for _, tc := range []struct{ line, why string }{
@@ -73,7 +73,7 @@ func TestSceneLaunchAndLinkedSpeakerSelection(t *testing.T) {
 		{"--tv=gone vol 5", "no TV called 'gone' (known: den)"},
 	} {
 		file := scene(t, h, "movie", "app netflix\n"+tc.line+"\n")
-		h.Beam("movie").Want(1, "", "beam: "+file+":2: "+tc.why+"; nothing in the scene ran\n")
+		h.Rimokon("movie").Want(1, "", "rimokon: "+file+":2: "+tc.why+"; nothing in the scene ran\n")
 		var s lg.State
 		tv.State(&s)
 		if len(s.Launches) != 0 || s.App != "com.webos.app.livetv" || s.Volume != 12 || len(spk.State().Actions) != 0 {
@@ -82,7 +82,7 @@ func TestSceneLaunchAndLinkedSpeakerSelection(t *testing.T) {
 	}
 
 	scene(t, h, "movie", "app netflix\nvol 20\n")
-	h.Beam("movie").Want(0, "> beam app netflix\nlaunched Netflix\n> beam vol 20\n", "")
+	h.Rimokon("movie").Want(0, "> rimokon app netflix\nlaunched Netflix\n> rimokon vol 20\n", "")
 	var s lg.State
 	tv.State(&s)
 	if s.App != "netflix" || s.Volume != 12 || spk.State().Volume != 20 {
@@ -105,13 +105,13 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 		fmt.Fprint(w, `{"result":"success","errorMsg":"512:00:00"}`)
 	}))
 	t.Cleanup(srv.Close)
-	h = h.With("LGTV_DEVMODE_URL=" + srv.URL)
-	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
+	h = h.With("RIMOKON_LG_DEVMODE_URL=" + srv.URL)
+	must(t, os.MkdirAll(h.Path("config/rimokon/keys"), 0o700))
 	for name, value := range map[string]string{"lounge": "loungeToken1", "office": "officeToken1", "den": "denToken1234", "attic": ""} {
-		h.File("config/beam/keys/"+name+".lg-devmode-token", value+"\n", 0o600)
+		h.File("config/rimokon/keys/"+name+".lg-devmode-token", value+"\n", 0o600)
 	}
 	// Empty file rather than a newline is the unsaved-token case.
-	h.File("config/beam/keys/attic.lg-devmode-token", "", 0o600)
+	h.File("config/rimokon/keys/attic.lg-devmode-token", "", 0o600)
 	drain := func() []string {
 		mu.Lock()
 		defer mu.Unlock()
@@ -130,7 +130,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 	for _, kind := range []string{"samsung 127.0.0.11", "cec auto", "dlna 127.0.0.11"} {
 		configure("den", kind)
 		scene(t, h, "renew", "devmode renew\n")
-		h.Beam("renew").Want(0, "> beam devmode renew\n"+renewal+renewal, "")
+		h.Rimokon("renew").Want(0, "> rimokon devmode renew\n"+renewal+renewal, "")
 		if got := drain(); !slices.Equal(got, want) {
 			t.Errorf("default %s: requests %q, want %q", kind, got, want)
 		}
@@ -147,7 +147,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 	} {
 		configure(tc.current, "cec auto")
 		scene(t, h, "renew", tc.line+"\n")
-		h.Beam(tc.args...).Want(2, "> beam "+tc.line+"\n", refused)
+		h.Rimokon(tc.args...).Want(2, "> rimokon "+tc.line+"\n", refused)
 		if got := drain(); len(got) != 0 {
 			t.Errorf("non-LG scene %q %v: unexpectedly renewed %q", tc.line, tc.args, got)
 		}
@@ -166,7 +166,7 @@ func TestSceneSleepTimerForms(t *testing.T) {
 	for i, set := range []string{"off --in 5", "off --in=5", "tv off --in 5"} {
 		cancel := []string{"off --cancel", "tv off --cancel", "tv off --cancel"}[i]
 		scene(t, h, "later", set+"\n")
-		h.Beam("later").WantMatch(0, regexp.QuoteMeta("> beam "+set+"\n")+
+		h.Rimokon("later").WantMatch(0, regexp.QuoteMeta("> rimokon "+set+"\n")+
 			`living turns off in 5 min, at \d\d:\d\d \(cancel: rimokon -t living tv off --cancel\)
 `, "")
 		data, err := os.ReadFile(record)
@@ -180,7 +180,7 @@ func TestSceneSleepTimerForms(t *testing.T) {
 			t.Errorf("%s saved timer %+v, want living 300 seconds", set, got)
 		}
 		scene(t, h, "awake", cancel+"\n")
-		h.Beam("awake").Want(0, "> beam "+cancel+"\ncancelled living's sleep timer\n", "")
+		h.Rimokon("awake").Want(0, "> rimokon "+cancel+"\ncancelled living's sleep timer\n", "")
 		if _, err := os.Stat(record); !os.IsNotExist(err) {
 			t.Errorf("%s left the timer: %v", cancel, err)
 		}

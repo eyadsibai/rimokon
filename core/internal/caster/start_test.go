@@ -12,16 +12,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-func TestStartLogKeepsUnknownTransportStateOutOfBeamLog(t *testing.T) {
+func TestStartLogKeepsUnknownTransportStateOutOfRimokonLog(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 
 	const private = "PRIVATE_TRANSPORT_STATE"
 	var watch clockWatch
@@ -233,7 +233,7 @@ func TestATVThatNeverPlaysWhatItFetchesElsewhere(t *testing.T) {
 	defer func() { oembed = was }()
 	for _, c := range []struct {
 		name, src, mode string
-		to              *py.Object
+		to              *jsonv.Object
 	}{{"in its YouTube app", "https://youtu.be/dQw4w9WgXcQ", "app", cast(on("192.0.2.1"))},
 		{"from the library", LibraryPrefix + "films/1", "direct", on("192.0.2.1")}} {
 		t.Run(c.name, func(t *testing.T) {
@@ -421,7 +421,7 @@ func TestStalledBroadcastCannotLeadOrReplaceTheCheckpoint(t *testing.T) {
 	positions := &Positions{Path: filepath.Join(t.TempDir(), "positions.json")}
 	src := LibraryPrefix + "example:2"
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{},
-		formats: map[bool]*format{false: {sent: sent, video: &prepared{length: 200, file: sent.File}}},
+		formats: map[way]*format{byDLNA: {sent: sent, video: &prepared{length: 200, file: sent.File}}},
 		length:  200, item: item{Src: src}, positions: positions, seen: true, changed: func() {},
 		kept: func(err error) {
 			if err != nil {
@@ -481,7 +481,7 @@ func TestSharedConversionFailureBeatsEstimatedEnd(t *testing.T) {
 			shared := &sharing{}
 			sent := &Sent{Shared: shared, fetches: map[string]*Fetch{flowFixtureIP: sustainedFetch(now)}}
 			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{},
-				formats: map[bool]*format{false: {sent: sent}}, changed: func() {}, log: func(string, string) {}}
+				formats: map[way]*format{byDLNA: {sent: sent}}, changed: func() {}, log: func(string, string) {}}
 			screen := &stage{say: looked{state: "PLAYING"}, at: 15}
 			m := &member{g: g, tv: tv{screen: screen}, state: "starting", on: memberOn{mode: "stream", offset: 120, length: 150}, device: memberDevice{ips: []string{flowFixtureIP}}}
 			if estimated {

@@ -23,7 +23,7 @@ func TestDocumentedExplainCommands(t *testing.T) {
 		{[]string{"explain", "bedroom", "vol", "20"}, "speaker arc (sonos)"},
 		{[]string{"explain", "bedroom", "tv", "vol", "20"}, "tv bedroom (lg)"},
 	} {
-		r := h.Beam(tc.args...)
+		r := h.Rimokon(tc.args...)
 		if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, tc.role) ||
 			strings.Contains(r.Out, "127.0.0.") || strings.Contains(r.Out, "20") {
 			t.Fatal("the documented explanation did not show the private device route")
@@ -33,7 +33,7 @@ func TestDocumentedExplainCommands(t *testing.T) {
 		{"explain", "--json", "-t", "bedroom", "vol", "20"},
 		{"explain", "--json", "bedroom", "vol", "20"},
 	} {
-		plan := readExplain(t, h.Beam(args...), 0)
+		plan := readExplain(t, h.Rimokon(args...), 0)
 		if len(plan.Targets) != 1 || plan.Targets[0].Role != "speaker" || plan.Targets[0].Name != "arc" {
 			t.Fatal("the JSON explanation did not select the linked speaker")
 		}
@@ -42,10 +42,10 @@ func TestDocumentedExplainCommands(t *testing.T) {
 		t.Fatal("documented explanations wrote state")
 	}
 	// A TV sharing its name with a scene must be selected before explain.
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/bedroom", "use living\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/bedroom", "use living\n", 0o600)
 	before = explainFiles(t, h)
-	plan := readExplain(t, h.Beam("-t", "bedroom", "explain", "--json", "tv", "vol", "20"), 0)
+	plan := readExplain(t, h.Rimokon("-t", "bedroom", "explain", "--json", "tv", "vol", "20"), 0)
 	if len(plan.Targets) != 1 || plan.Targets[0].Role != "tv" || plan.Targets[0].Name != "bedroom" ||
 		!reflect.DeepEqual(before, explainFiles(t, h)) {
 		t.Fatal("explicit TV selection did not safely resolve the scene collision")
@@ -66,7 +66,7 @@ func TestDocumentedCastPlanCommands(t *testing.T) {
 		{[]string{"cast", "--plan", "movie.mp4", "--to", "den,box"}, []string{"den", "box"}},
 		{[]string{"cast", "--plan", "movie.mp4", "--all"}, []string{"living", "bedroom", "den", "box"}},
 	} {
-		r := h.Beam(tc.args...)
+		r := h.Rimokon(tc.args...)
 		if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "direct:") ||
 			strings.Contains(r.Out, "movie.mp4") || strings.Contains(r.Out, "127.0.0.") {
 			t.Fatal("the documented media plan did not describe direct playback privately")
@@ -77,7 +77,7 @@ func TestDocumentedCastPlanCommands(t *testing.T) {
 			}
 		}
 	}
-	p := readCastPlan(t, h.Beam("cast", "--plan", "--json", "movie.mp4", "--to", "living,bedroom"), 0)
+	p := readCastPlan(t, h.Rimokon("cast", "--plan", "--json", "movie.mp4", "--to", "living,bedroom"), 0)
 	if len(p.Targets) != 2 || p.Targets[0].Name != "living" || p.Targets[1].Name != "bedroom" ||
 		p.Targets[0].Mode != "direct" || p.Targets[1].Mode != "direct" {
 		t.Fatal("the skill's JSON media plan did not describe both targets")
@@ -85,10 +85,10 @@ func TestDocumentedCastPlanCommands(t *testing.T) {
 	if !reflect.DeepEqual(before, explainFiles(t, h)) {
 		t.Fatal("documented media plans wrote state")
 	}
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/bedroom", "use living\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/bedroom", "use living\n", 0o600)
 	before = explainFiles(t, h)
-	p = readCastPlan(t, h.Beam("-t", "bedroom", "cast", "--plan", "--json", "movie.mp4"), 0)
+	p = readCastPlan(t, h.Rimokon("-t", "bedroom", "cast", "--plan", "--json", "movie.mp4"), 0)
 	if len(p.Targets) != 1 || p.Targets[0].Name != "bedroom" || !reflect.DeepEqual(before, explainFiles(t, h)) {
 		t.Fatal("explicit cast target did not safely resolve the scene collision")
 	}

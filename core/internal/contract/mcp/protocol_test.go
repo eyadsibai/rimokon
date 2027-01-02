@@ -204,7 +204,7 @@ func TestToolsListNamesSchemasAndAnnotations(t *testing.T) {
 func TestToolsAndInstructionsWordForWord(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	ver := f.Beam("version")
+	ver := f.Rimokon("version")
 	if ver.Code != 0 || !strings.HasPrefix(ver.Out, "Rimokon ") {
 		t.Fatalf("version = %+v", ver)
 	}
@@ -308,10 +308,10 @@ func TestOversizeMessageAndSessionGoesOn(t *testing.T) {
 	c.ping()
 }
 
-func TestServerVersionMatchesBeam(t *testing.T) {
+func TestServerVersionMatchesRimokon(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	ver := f.Beam("version")
+	ver := f.Rimokon("version")
 	if ver.Code != 0 || !strings.HasPrefix(ver.Out, "Rimokon ") {
 		t.Fatalf("version = %+v", ver)
 	}

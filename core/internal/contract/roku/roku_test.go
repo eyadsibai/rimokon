@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -97,12 +96,13 @@ func TestRemoteCapabilitiesReachTheCurrentTVAndPicker(t *testing.T) {
 		} `json:"tv"`
 		TVs []struct {
 			Casts bool `json:"can_cast"`
+			Links bool `json:"can_cast_youtube"`
 		} `json:"tvs"`
 	}
 	if err := json.Unmarshal([]byte(r.Out), &status); err != nil {
 		t.Fatal(err)
 	}
-	if status.TV.Casts || status.TV.Level || !status.TV.Types || len(status.TVs) != 1 || status.TVs[0].Casts {
+	if status.TV.Casts || status.TV.Level || !status.TV.Types || len(status.TVs) != 1 || status.TVs[0].Casts || !status.TVs[0].Links {
 		t.Errorf("status doesn't give the remote and picker the driver's capabilities: %+v", status)
 	}
 }
@@ -308,7 +308,7 @@ func TestLimitedAndDisabledControlsRefuseClearly(t *testing.T) {
 	h.Run("rimokon", "tv", "status").WantMatch(1, "", `rimokon: .*Control by mobile apps.*\n`)
 }
 
-func TestUnreachableNamesSelectedHost(t *testing.T) {
+func TestUnreachable(t *testing.T) {
 	// Reserve a loopback port throughout the command but do not listen for HTTP.
 	h := newTV(t)
 	listener, err := net.Listen("tcp", net.JoinHostPort(h.sim.Host(), "0"))
@@ -318,7 +318,7 @@ func TestUnreachableNamesSelectedHost(t *testing.T) {
 	defer listener.Close()
 	port := listener.Addr().(*net.TCPAddr).Port
 	h.ConfigTOML(fmt.Sprintf("[tv.living]\nkind='roku'\nhost='%s'\napi_port=%d\n", h.sim.Host(), port))
-	h.Run("rimokon", "tv", "status").WantMatch(1, "", `rimokon: .*`+regexp.QuoteMeta(h.sim.Host())+`.*\n`)
+	h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Roku didn't answer\n")
 }
 
 func TestPipeTextDeletionAndWake(t *testing.T) {

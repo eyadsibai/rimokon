@@ -89,7 +89,7 @@ func TestWhatAKindCantDo(t *testing.T) {
 		}{
 			"off":                    {about.Remote, "turn off"},
 			"tv off":                 {about.Remote, "turn off"},
-			"input 1":                {about.Remote, "switch inputs"},
+			"input 1":                {about.Remote && !about.NoInputs, "switch inputs"},
 			"key UP":                 {about.Remote, "press keys"},
 			"remote":                 {about.Remote, "run a remote"},
 			"pipe":                   {about.QuickPipe, "run a pipe"},
@@ -134,7 +134,7 @@ func TestWhatAKindCantDo(t *testing.T) {
 			}
 			var asked bool
 			var out, errOut bytes.Buffer
-			c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: kind, tv: "box", drv: reached{kind: kind, yes: &asked}}
+			c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind, tv: "box", drv: reached{kind: kind, yes: &asked}}
 			said := "rimokon: the den (" + kind + ") can't " + can.what + "\n"
 			if !can.is {
 				if code := c.dispatch(context.Background(), o, rest, nil); code != 2 || asked || out.Len() != 0 || errOut.String() != said {
@@ -143,7 +143,7 @@ func TestWhatAKindCantDo(t *testing.T) {
 			} else if what := cant(kind, o, rest); what != "" {
 				t.Errorf("%s: %s: can't %s", kind, words, what)
 			}
-			plan, code := (&beam{}).makeExplainPlan(args, "")
+			plan, code := (&rimokon{}).makeExplainPlan(args, "")
 			if refused := code == 2 && len(plan.Targets) == 1 && plan.Targets[0].Capability == "unsupported"; refused == can.is {
 				t.Errorf("%s: explain %s: exit %d, %+v, and it can: %t", kind, words, code, plan, can.is)
 			}
@@ -170,7 +170,7 @@ func TestEveryAbilityIsSomeKinds(t *testing.T) {
 // A kind's own command that its driver doesn't do after all is an unknown one.
 func TestAnOwnCommandWithoutItsDriver(t *testing.T) {
 	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "lg", drv: fakeDriver{s: bareTV{}}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "lg", drv: fakeDriver{s: bareTV{}}}
 	if code := c.do(context.Background(), opOwnCommand, []string{"find"}, nil); code != 2 || out.Len() != 0 ||
 		errOut.String() != "rimokon: unknown command 'find'; see: rimokon tv --help\n" {
 		t.Errorf("exit %d, said %q %q", code, out.String(), errOut.String())

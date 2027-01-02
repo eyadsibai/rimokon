@@ -59,13 +59,13 @@ func moonlightRepoURL(u *url.URL, test bool) bool {
 
 // A custom repository and CA are exclusively for sealed simulator contracts.
 // Refuse the override before SSH is opened, unless its destination is a
-// numeric loopback address. BEAM_NO_DISCOVERY alone is a normal user setting.
+// numeric loopback address. RIMOKON_NO_DISCOVERY alone is a normal user setting.
 func moonlightTestRepository(host string) (bool, error) {
-	manifest, ca := os.Getenv("BEAM_TEST_MOONLIGHT_MANIFEST_URL"), os.Getenv("BEAM_TEST_MOONLIGHT_CA_FILE")
+	manifest, ca := os.Getenv("RIMOKON_TEST_MOONLIGHT_MANIFEST_URL"), os.Getenv("RIMOKON_TEST_MOONLIGHT_CA_FILE")
 	if manifest == "" && ca == "" {
 		return false, nil
 	}
-	if os.Getenv("BEAM_NO_DISCOVERY") != "1" || !net.ParseIP(host).IsLoopback() {
+	if os.Getenv("RIMOKON_NO_DISCOVERY") != "1" || !net.ParseIP(host).IsLoopback() {
 		return false, errors.New("a Moonlight test repository requires a numeric loopback TV and disabled discovery")
 	}
 	if manifest == "" || ca == "" {
@@ -83,8 +83,8 @@ func downloadMoonlight(ctx context.Context, out io.Writer, test bool) ([]byte, e
 	}
 	defer transport.CloseIdleConnections()
 	if test {
-		rawURL = os.Getenv("BEAM_TEST_MOONLIGHT_MANIFEST_URL")
-		ca, err := os.ReadFile(os.Getenv("BEAM_TEST_MOONLIGHT_CA_FILE"))
+		rawURL = os.Getenv("RIMOKON_TEST_MOONLIGHT_MANIFEST_URL")
+		ca, err := os.ReadFile(os.Getenv("RIMOKON_TEST_MOONLIGHT_CA_FILE"))
 		if err != nil {
 			return nil, errors.New("cannot read the test repository CA")
 		}

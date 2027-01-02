@@ -16,13 +16,13 @@ import (
 	"time"
 )
 
-// A viewer can end while the terminal's Ctrl-C is still being dispatched to Beam.
+// A viewer can end while the terminal's Ctrl-C is still being dispatched to Rimokon.
 func TestSignalCaughtAsCommandFinishes(t *testing.T) {
 	const child = "RIMOKON_TEST_FINISH_SIGNAL"
 	const gate = "RIMOKON_TEST_FINISH_GATE"
 	if os.Getenv(child) == "1" {
 		runtime.GOMAXPROCS(1)
-		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}}
+		c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: io.Discard}}
 		code := c.signalled(context.Background(), func(ctx context.Context) int {
 			_, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 			catching.stop() // cleanup has returned after the viewer died
@@ -97,7 +97,7 @@ func TestSignalCaughtAsCommandFinishes(t *testing.T) {
 			}
 		}()
 		waitChildMarker(t, filepath.Join(dir, "ready"))
-		// The shell receives the terminal's interrupt while Beam's delivery is delayed.
+		// The shell receives the terminal's interrupt while Rimokon's delivery is delayed.
 		if err := cmd.Process.Signal(syscall.SIGINT); err != nil {
 			t.Fatal(err)
 		}

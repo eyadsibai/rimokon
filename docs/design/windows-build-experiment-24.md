@@ -6,6 +6,13 @@
 
 **Result:** The pre-rename native executable did not build for Windows on either amd64 or arm64. Both targets have the same first compile blockers. Several device and protocol packages already compile. No Windows binary was run, and no device, LAN, account or desktop installation was used.
 
+**Since then:** the rest of this paper is about the commit above, and the source has grown. On 2 January 2027, shortly before v0.14.0, the packages were built for Windows once more, for both architectures. That was `go build` only, with Go 1.27.4, and nothing was run. Less of it builds now. Of the nine packages under "Individual build checks" below, only `internal/shared/pbwire` and `internal/shared/proc` still do. The others are `internal/shared/netdial` and six that need it. It doesn't build any more for two reasons:
+
+- It asks `internal/shared/demomode` whether a demo is running and where that may connect to, and `demomode` has no Windows part: `policy.go` needs `syscall.Stat_t`, and `listening` is there for Linux and macOS only.
+- `answered.go` sees to it that a key press never arrives late. The three functions in which it asks the system, `answeredWithin`, `unanswered` and `hungUp`, are there for Linux and macOS only.
+
+So a port has to begin with these two packages. `internal/device` and the three speaker drivers also need `internal/shared/config` by now, which is in the table of blockers below.
+
 ## Reproduce
 
 The tested CI and release workflows pinned Go 1.27.5. The experiment used that exact toolchain (linux/amd64), obtained as the Go-verified module `golang.org/toolchain@v0.0.1-go1.27.5.linux-amd64` before entering the network seal. Its recorded Go module hash was `h1:sPYjVmg/vHAi/rEghTfQ5CSKqd8QbAv6L5gH4KGPkms=`, and the downloaded ZIP's SHA-256 was `4759eb3a2fe575e774414e1d470f4ba6306dabcd41721064d788ef09836a1476`. The toolchain, caches, logs and executable control build lived in scratch space. The vendored module dependency was not downloaded.

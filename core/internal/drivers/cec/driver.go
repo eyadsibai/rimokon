@@ -1,6 +1,5 @@
-// Package cec is the driver for a TV this computer is plugged into, over HDMI-CEC: power,
-// volume, keys and switching the TV to this computer, through libcec's cec-client (Linux
-// only), with no network. It's a port of cectv, and says what cectv said, byte for byte.
+// Package cec controls a TV over HDMI using libcec's cec-client on Linux. It sends power, volume and
+// key commands and can switch the TV to this computer without a network.
 package cec
 
 import (
@@ -19,12 +18,12 @@ import (
 )
 
 func init() {
-	device.Register("cec", device.Kind{New: New, NoNetwork: true, NoLevel: true, ExplicitTarget: ExplicitTarget,
+	device.Register("cec", device.Kind{New: New, NoNetwork: true, NoLevel: true, NoInfo: true, ExplicitTarget: ExplicitTarget,
 		Name: "HDMI-CEC", SetupWords: "the TV this computer is plugged into: power, input, volume, keys",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, QuickPipe: true, Commands: []string{"find", "host"}})
 }
 
-// Driver is a TV over HDMI-CEC, as set up: BEAM_TV_<name>="cec <adapter> [addr=<0-14>]".
+// Driver is a TV over HDMI-CEC, as set up: RIMOKON_TV_<name>="cec <adapter> [addr=<0-14>]".
 type Driver struct {
 	info              device.Info
 	addr              string // addr= as set up
@@ -44,7 +43,7 @@ func (d *Driver) Info() device.Info { return d.info }
 // goos is the system this runs on: a variable for the tests alone.
 var goos = goruntime.GOOS
 
-// Supported is cectv's refusal off Linux (device.Supporter): libcec's cec-client is Linux only.
+// Supported checks for Linux, the only system where we use cec-client.
 func (d *Driver) Supported() error {
 	if goos != "linux" {
 		return device.Errorf(device.ErrCantDo, "HDMI-CEC needs Linux (libcec's cec-client); it isn't supported on macOS")
@@ -52,7 +51,7 @@ func (d *Driver) Supported() error {
 	return nil
 }
 
-// adapter is the port to open: CECTV_ADAPTER, else the TV's, else auto (the first one
+// adapter is the port to open: RIMOKON_CEC_ADAPTER, else the TV's, else auto (the first one
 // cec-client finds). One that isn't a port's name (or starts with "-") is refused.
 func (d *Driver) adapter() (string, error) {
 	a := ""
@@ -71,14 +70,13 @@ func (d *Driver) adapter() (string, error) {
 	return a, nil
 }
 
-// tvAddress is the TV's CEC logical address (addr=, read as Python's int(a, 0)): 0, the
-// TV, unless set.
+// tvAddress reads addr= as a CEC logical address. It defaults to 0, the TV.
 func (d *Driver) tvAddress() (int, error) {
 	a := d.addr
 	if a == "" {
 		a = "0"
 	}
-	n, ok := pyIntBase0(a)
+	n, ok := parseIntAnyBase(a)
 	if !ok || n < 0 || n > 14 {
 		return 0, device.Errorf(device.ErrCantDo, fmt.Sprintf("addr=%s isn't a CEC logical address (0-14; the TV is 0)", a))
 	}
@@ -101,9 +99,9 @@ func ExplicitTarget(host, addr string) (string, int, error) {
 	return adapter, logical, err
 }
 
-// pyIntBase0 is Python's int(s, 0): white space around, a sign, a 0x, 0o or 0b prefix (or
-// none: decimal, without leading zeros), _ between digits.
-func pyIntBase0(s string) (int, bool) {
+// parseIntAnyBase allows surrounding whitespace, a sign and underscores between digits. Prefixes 0x, 0o and
+// 0b select hex, octal and binary. Reject leading zeros on nonzero decimal values.
+func parseIntAnyBase(s string) (int, bool) {
 	t := textfmt.Strip(s)
 	neg := false
 	if t != "" && (t[0] == '+' || t[0] == '-') {
@@ -156,7 +154,7 @@ func pyIntBase0(s string) (int, bool) {
 		}
 	}
 	if base == 10 && digits > 1 && first == 0 && !zeros {
-		return 0, false // 010: Python takes no leading zeros
+		return 0, false // Reject ambiguous forms such as 010.
 	}
 	if neg {
 		n = -n
@@ -218,8 +216,7 @@ func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Sess
 
 // session is cec-client held open while a command needs it.
 type session struct {
-	// HDMI-CEC has no apps or inputs to list: beam says the TV can't (its own SetInput
-	// switches the TV to this computer).
+	// HDMI-CEC cannot list apps or inputs. SetInput selects this computer.
 	device.NoApps
 	device.NoInputs
 
@@ -229,7 +226,7 @@ type session struct {
 	audioSettings *device.AudioPolicySettings
 }
 
-// WarnOnInvalidConfig has beam's pipe told when config.toml can't be read (device.SettingsWarner).
+// WarnOnInvalidConfig lets the pipe warn when it cannot read the settings.
 func (s *session) WarnOnInvalidConfig(w io.Writer, prefix string) {
 	s.audioSettings.WarnOnInvalidConfig(w, prefix)
 }
@@ -276,9 +273,8 @@ const noAnswer = "the TV didn't answer over HDMI-CEC. Is it plugged into this co
 
 const noLevel = "this TV doesn't report its volume over HDMI-CEC (only an audio system does); use vol up and vol down"
 
-// Status is the TV's power, its name and the audio system's volume, asked in that order:
-// all of it, or nothing and why. A TV that isn't on gives its status and an ErrOff that
-// says nothing more (cectv status exited 1, which wait-tv relies on).
+// Status asks for power, name and audio volume in order. A failed query discards the whole result. An
+// off TV returns its status and ErrOff so wait-tv knows to keep waiting.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
 	var st device.Status
 	tv, err := s.d.tvAddress()
@@ -320,9 +316,8 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	return st, nil
 }
 
-// Power turns the TV on or puts it in standby, on the held bus (beam's pipe's wake). A
-// failure lets the adapter go, as press does: an answer that comes late mustn't be read
-// as the next command's.
+// Power wakes the TV or puts it in standby. Close the adapter on failure so the next command cannot
+// pick up a late reply.
 func (s *session) Power(ctx context.Context, on bool) error {
 	tv, err := s.d.tvAddress()
 	if err != nil {
@@ -503,10 +498,8 @@ func (s *session) Media(ctx context.Context, action string) error {
 	return s.press(ctx, []string{k})
 }
 
-// press presses and releases each key on the TV, or volume and mute on the audio system
-// when there is one (libcec sends those only to an audio system, and says 7F without one).
-// The bus is opened first, then every name is checked before any is sent, as cectv's
-// press; a failure lets the adapter go.
+// press opens the bus, checks all key names and sends each press and release in order. Volume and mute
+// go to the audio system if present. Without one, libcec reports 7F. Any failure releases the adapter.
 func (s *session) press(ctx context.Context, names []string) error {
 	b, err := s.bus(ctx)
 	if err != nil {
@@ -517,7 +510,7 @@ func (s *session) press(ctx context.Context, names []string) error {
 		return err // nothing was sent, and nothing is wrong with the bus (or give has let it go)
 	}
 	if err != nil {
-		s.Close() // as cectv's remote and pipe did: the next key opens the adapter again
+		s.Close() // Reopen the adapter on the next key.
 		return err
 	}
 	return nil
@@ -577,12 +570,10 @@ func (s *session) SetInput(ctx context.Context, input device.Input) error {
 	return err
 }
 
-// PacesKeys says beam key adds no wait between keys (device.KeyPacer): cectv pressed them
-// back to back, each a press and a release that cec-client has answered.
+// PacesKeys lets the caller send the next key as soon as cec-client answers the release.
 func (s *session) PacesKeys() {}
 
-// PowerOn says whether the TV is on (device.PowerPoller), on the held bus: beam's pipe
-// asks it every PollEvery. A TV that doesn't answer is in standby here, as in cectv pipe.
+// PowerOn asks the TV on the open bus. Treat a missed reply as standby.
 func (s *session) PowerOn(ctx context.Context) (bool, error) {
 	tv, err := s.d.tvAddress()
 	if err != nil {
@@ -596,7 +587,7 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 	return power == "on", err
 }
 
-// PollEvery is how often beam's pipe asks the TV's power: 15 s, as cectv pipe did.
+// PollEvery sets the interval between power checks.
 func (s *session) PollEvery() time.Duration { return s.d.waits.poll.dur() }
 
 // IdleAfter, Wanted and Release let the adapter go when the pipe hasn't used it for 3 s, or
@@ -604,9 +595,5 @@ func (s *session) PollEvery() time.Duration { return s.d.waits.poll.dur() }
 func (s *session) IdleAfter() time.Duration { return idle }
 
 func (s *session) Wanted() bool { return wanted() }
-
-// InfoKey is false (device.InfoKeyer): INFO is DISPLAY_INFORMATION (0x35), which no TV is
-// documented to act on, so the remotes grey their (i). beam tv key info still sends it.
-func (s *session) InfoKey() bool { return false }
 
 func (s *session) Release() { s.Close() }

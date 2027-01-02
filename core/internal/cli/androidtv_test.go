@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 )
 
-// atvTV is a Session as the androidtv driver's looks to beam.
+// atvTV is a Session as the androidtv driver's looks to rimokon.
 type atvTV struct {
 	bareTV
 	did *[]string
@@ -57,7 +57,7 @@ func (d atvDriver) PairWithCode(ctx context.Context, address string, in io.Reade
 
 func androidtvOn(d atvDriver) (*command, *bytes.Buffer, *bytes.Buffer) {
 	var out, errOut bytes.Buffer
-	return &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "androidtv", drv: d}, &out, &errOut
+	return &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "androidtv", drv: d}, &out, &errOut
 }
 
 // key, app and open check what they were given before the TV is reached; nothing is printed
@@ -131,7 +131,7 @@ func TestPairWithCode(t *testing.T) {
 	}); code != 1 || out != "" || errOut != "rimokon: no code given\n" {
 		t.Errorf("failing: %d %q %q", code, out, errOut)
 	}
-	// Ctrl-C ends it, then beam by the signal
+	// Ctrl-C ends it, then rimokon by the signal
 	takeSignals(t)
 	if code, out, errOut := run(nil, func(ctx context.Context, _ string, _ io.Reader, _ io.Writer) (string, error) {
 		syscall.Kill(os.Getpid(), syscall.SIGINT)
@@ -162,7 +162,7 @@ func (d promptTV) PlayYouTube(context.Context, string, func(string)) error {
 	return nil
 }
 
-// on and youtube, which a driver does with no session of beam's, say what the TV reports too.
+// on and youtube, which a driver does with no session of rimokon's, say what the TV reports too.
 func TestOnAndYoutubeSayWhatTheTVReports(t *testing.T) {
 	for name, run := range map[string]func(*command) int{
 		"on":      func(c *command) int { return c.on(context.Background()) },

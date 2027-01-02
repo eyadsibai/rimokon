@@ -7,7 +7,7 @@ struct RemoteHoldTests {
     @MainActor
     static func main() async {
         let env = ProcessInfo.processInfo.environment
-        guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
+        guard env["RIMOKON_NO_DISCOVERY"] == "1", let home = env["HOME"],
               Shell.which("rimokon") == home + "/bin/rimokon" else { fatalError("isolated Rimokon required") }
         let remote = RemoteSession()
         defer { remote.stop() }
@@ -37,6 +37,16 @@ struct RemoteHoldTests {
         await until("new hold survives stale key-up") { received("fresh") }
         remote.release(fresh)
         await until("new release") { received("end") }
+
+        // Talking (#188): what the pipe itself says of it is what the remote shows
+        precondition(remote.listens, "the TV listens, and there's no key for it")
+        let voice = remote.press("VOICE")!
+        await until("the TV to listen") { remote.talk == .listening }
+        remote.release(voice)
+        await until("the next TV") { received("refuses") }
+        let refused = remote.press("VOICE")!
+        await until("the reason") { remote.talk == .failed("the TV refused to listen. Is another remote talking to it?") }
+        remote.release(refused)
     }
 
     @MainActor

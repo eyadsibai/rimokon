@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// What lgtv learns about its TV is written as tvcommon.save_tv_conf wrote it.
+// Check where the LG driver saves what it learns about a TV.
 func TestSaveTVConfMatchesPython(t *testing.T) {
 	cases := []struct {
 		name, config, learned, host, mac string
@@ -54,7 +54,7 @@ func TestSaveTVConfMatchesPython(t *testing.T) {
 			t.Setenv("HOME", goRoot)
 			t.Setenv("XDG_CONFIG_HOME", filepath.Join(goRoot, "config"))
 			t.Setenv("XDG_STATE_HOME", filepath.Join(goRoot, "state"))
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			name := "living"
 			if c.name == "no TV yet" {
 				name = ""
@@ -69,8 +69,7 @@ func TestSaveTVConfMatchesPython(t *testing.T) {
 	}
 }
 
-// A TV paired by its address is named and added as tvcommon.adopt_tv did it: the name given,
-// and the files after.
+// Check the name and both settings files after pairing a TV by address.
 func TestAdoptASamsungMatchesPython(t *testing.T) {
 	for _, c := range []struct{ name, config, want string }{
 		{"the first TV", "", "samsung"},
@@ -91,7 +90,7 @@ func TestAdoptASamsungMatchesPython(t *testing.T) {
 			t.Setenv("HOME", root)
 			t.Setenv("XDG_CONFIG_HOME", conf)
 			t.Setenv("XDG_STATE_HOME", state)
-			t.Setenv("BEAM_TV", "")
+			t.Setenv("RIMOKON_TV", "")
 			name, err := AdoptTV("samsung", "192.0.2.5", "")
 			if err != nil {
 				t.Fatal(err)

@@ -3,6 +3,7 @@ package caster
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -30,7 +31,7 @@ func TestAwayWhatIsRefusedAtOnce(t *testing.T) {
 		{"hall", video, nil}, {"hall", link + " " + video, nil}, {"hall", "--transcode " + video, route.ErrMedia}, {"hall", "--audio " + video, route.ErrMedia},
 		{"bare", link, nil}, {"bare", video, route.ErrMedia}, // it has no YouTube app that Rimokon knows of
 	} {
-		t.Setenv("BEAM_TV", c.tv)
+		t.Setenv("RIMOKON_TV", c.tv)
 		if got := Away(strings.Fields(c.words)); got != c.want {
 			t.Errorf("%s: cast %s: %v, not %v", c.tv, c.words, got, c.want)
 		}
@@ -79,6 +80,12 @@ func TestAwayWhatALinkLeadsTo(t *testing.T) {
 		"audio/flac|song":                    {"audio/flac", true, false, false},
 		"application/octet-stream|film.MKV":  {"video/x-matroska", true, false, false},
 		"text/plain|film.mp4?a=b.webm":       {"video/mp4", true, false, false},
+		"application/octet-stream|song.flac": {"audio/flac", true, false, false}, // what web servers often don't know
+		"binary/octet-stream|song.Opus":      {"audio/ogg", true, false, false},
+		"|film.mpg":                          {"video/mpeg", true, false, false},
+		"application/mp4|film":               {"video/mp4", true, false, false},
+		"application/ogg|film.ogv":           {"video/ogg", true, false, false},
+		"application/ogg|station":            {"audio/ogg", false, true, false},  // many a radio station
 		"application/octet-stream|moved":     {"video/webm", true, false, false}, // by the name it has there
 		"application/octet-stream|whole.mp4": {"video/mp4", false, false, false},
 		"audio/mpeg|station":                 {"audio/mpeg", false, true, false},
@@ -93,7 +100,7 @@ func TestAwayWhatALinkLeadsTo(t *testing.T) {
 	for path, want := range map[string]string{
 		"text/html|film.mp4": errAwayPage.Error(), "application/octet-stream|film": errAwayPage.Error(), "image/png|film": errAwayPage.Error(),
 		"video/mp4|list": errAwayList.Error(), "application/vnd.apple.mpegurl|film": errAwayList.Error(), "video/mp4|film.m3u8": errAwayList.Error(),
-		"video/mp4|manifest": errAwayList.Error(), "application/dash+xml|film": errAwayList.Error(),
+		"video/mp4|manifest": errAwayList.Error(), "application/dash+xml|film": errAwayList.Error(), "audio/x-scpls|station": errAwayList.Error(),
 		"video/mp4|gone": "couldn't fetch the link: HTTP 404",
 	} {
 		if _, err := p.lookUpFile(t.Context(), web.URL+"/"+path, "127.0.0.2"); err == nil || err.Error() != want {
@@ -168,6 +175,16 @@ func TestAwayALinkOnTheTV(t *testing.T) {
 	if got := tv.last; got.url != film || got.mime != "video/mp4" || !got.seekable || got.live || got.token != "" || k.on.mode != "direct" || k.attempt.sent != nil {
 		t.Errorf("the TV was handed %+v", got)
 	}
+	// It's called by the name that the file has there, as at home
+	for name, title := range map[string]string{"The%20Film%20(2008).mp4": "The Film (2008)", "%D9%81%D9%8A%D9%84%D9%85.mkv": "فيلم", "a%1B%5B31m%0Ab.v2": "a[31m b.v2"} {
+		if got := k.plays(on("127.0.0.2"), web.URL+"/video/mp4|/"+name); got.last.title != title || k.Status().State.Get("title") != title {
+			t.Errorf("%q is called %q on the TV, and %q here", name, got.last.title, k.Status().State.Get("title"))
+		}
+	}
+	if got := fileTitle(&url.URL{Path: "/"}); got != "" { // it's called by its address then
+		t.Errorf("a link without a name is called %q", got)
+	}
+	k.plays(on("127.0.0.2"), film)
 	// It goes on from where it was stopped, as at home
 	tv.at, tv.length = 200, 600
 	k.after(time.Second)
@@ -195,6 +212,11 @@ func TestAwayALinkOnTheTV(t *testing.T) {
 	var no refusal
 	if err := k.Do("seek", []any{"50"}, nil); !errors.As(err, &no) || no != noJumpLive {
 		t.Errorf("a jump in a live stream: %v", err)
+	}
+	cast1.at = 100
+	k.after(time.Second)
+	if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's nothing before this one in the queue" {
+		t.Errorf("Previous in a live stream: %v", err)
 	}
 }
 
@@ -237,17 +259,28 @@ func TestAwayWhyALinkDidntPlay(t *testing.T) {
 // A TV that's on, and whose player isn't found: its answer comes from another port, and may not get through.
 func TestAwayAPlayerThatIsntFound(t *testing.T) {
 	k, web := awayTable(t), films(t)
-	k.finder.dlna = func(context.Context, string, int) (screen, error) { return nil, dlna.ErrDiscoveryTimeout }
-	for kind, more := range map[string]string{"samsung": ". To open the link on the TV instead, run: rimokon open <link>", "dlna": ""} {
-		k.prep.kind = func(string) string { return kind }
-		k.runs = nil
+	silent := fmt.Errorf("127.0.0.2 %w", dlna.ErrDiscoveryTimeout)
+	k.finder.dlna = func(context.Context, string, int) (screen, error) { return nil, silent }
+	play := func(kind, want string, ran ...string) {
+		t.Helper()
+		k.finder.kind = func(string) string { return kind }
+		k.prep.kind, k.runs = k.finder.kind, nil
 		k.do("play", on("127.0.0.2"), web.URL+"/video/mp4|film")
 		k.settle()
-		k.is("error", "the TV's player didn't answer, and on a remote route its answer may not get through"+more)
-		if want := []string{"tv2|tv on", "tv2|wait-tv 45"}; !slices.Equal(k.runs, want) {
-			t.Errorf("ran %q", k.runs)
+		k.is("error", want)
+		if !slices.Equal(k.runs, ran) {
+			t.Errorf("%s: ran %q", kind, k.runs)
 		}
 	}
+	play("samsung", "the TV's player didn't answer, and on a remote route its answer may not get through. To open the link on the TV instead, run: rimokon open <link>",
+		"tv2|tv on", "tv2|wait-tv 45")
+	// Nothing turns on a TV set up for casting only. Its player's silence is all there is to say
+	rimokon := k.finder.rimokon
+	k.finder.rimokon = func(ctx context.Context, name, in string, wait time.Duration, args ...string) bool {
+		rimokon(ctx, name, in, wait, args...)
+		return false
+	}
+	play("dlna", silent.Error(), "tv2|tv on")
 }
 
 // A TV that doesn't answer may be off. There's no use in waiting for one that nothing could turn on.
@@ -256,7 +289,7 @@ func TestAwayATVThatIsOff(t *testing.T) {
 	film := web.URL + "/video/mp4|film"
 	tv, woken := k.tvs["127.0.0.2"], false
 	var waited time.Duration
-	k.finder.beam = func(_ context.Context, name, _ string, wait time.Duration, args ...string) bool {
+	k.finder.rimokon = func(_ context.Context, name, _ string, wait time.Duration, args ...string) bool {
 		k.posted <- func() { k.runs = append(k.runs, name+"|"+strings.Join(args, " ")) }
 		if args[0] == "tv" {
 			waited = wait

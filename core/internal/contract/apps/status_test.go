@@ -17,12 +17,12 @@ func TestStatus_NamesTheAppAfterTheTVAnswers(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (sim.Host()) + "'\n")
-	h.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	h.Rimokon("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 
 	const id = "com.webos.app.livetv"
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	if r.Code != 0 || r.Err != "" {
-		t.Fatalf("beam status --json: exit %d, stderr %q", r.Code, r.Err)
+		t.Fatalf("rimokon status --json: exit %d, stderr %q", r.Code, r.Err)
 	}
 	var state struct {
 		TV struct {

@@ -5,12 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -48,16 +47,16 @@ func (c *command) warnUnset(app device.App, unset *startupUnset) {
 	if c.warn != nil {
 		to = c.warn
 	}
-	name, level := cmp.Or(app.Name, app.ID), ""
-	if known := apps.Find(app.ID); app.Name == "" && known != nil {
-		name = known.Label
+	name, level := app.Name, ""
+	if name == "" || name == app.ID { // a move opens an app by its ID alone
+		name, _ = c.screenName(app.ID)
 	}
 	if unset.level != unknownLevel {
 		level = fmt.Sprintf(" (%d)", unset.level)
 	}
 	why := textfmt.OneLine(unset.Error())
-	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(name), level, why))
-	rimokonlog.LogSafe("beam-core", "WARN", "opened an app without its startup volume", why)
+	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(cmp.Or(name, app.ID)), level, why), c.called())
+	rimokonlog.LogSafe("rimokon", "WARN", "opened an app without its startup volume", why)
 }
 
 // atStartupVolume opens the app at its volume. An error is a *startupUnset when it may open without.
@@ -95,12 +94,17 @@ func (c *command) atStartupVolume(ctx context.Context, session device.Session, a
 		out = startupOutput{who: "the TV", target: target, read: session.Volume, write: session.SetVolume}
 	}
 	locked := false
-	err = out.target.WithVolumePolicy(ctx, func(ctx context.Context) error {
+	var later func(context.Context) error
+	err = out.target.WithVolumePolicy(ctx, func(ctx context.Context) (err error) {
 		locked = true
-		return c.launchAt(ctx, level, out, launch)
+		later, err = c.launchAt(ctx, level, out, launch)
+		return err
 	})
-	if !locked && errors.Is(err, device.ErrUnknownOutput) {
+	if !locked && errors.Is(err, device.ErrVolumePolicy) { // it can't be told which output that is, or somebody else is at its volume
 		return out.unset(ctx, level, err)
+	}
+	if later != nil {
+		return later(ctx)
 	}
 	return err
 }
@@ -189,31 +193,53 @@ func (out startupOutput) set(ctx context.Context, from, to int) (int, error) {
 	return reached, device.Errorf(device.ErrCantDo, fmt.Sprintf("%s went to %d instead", out.who, reached))
 }
 
+// startupHold is how long the volume stays locked while an app opens at its startup volume, so that two apps opened at the
+// same moment take turns. One that takes longer, such as YouTube while it asks who's watching, leaves it to others then. They
+// wait two seconds at most for the volume, so it's shorter than that.
+var startupHold = time.Second
+
 // launchAt sets the volume an app starts with, and opens the app once the output has confirmed it. When the
 // app doesn't open, the volume before is put back, unless somebody has changed it meanwhile. After no answer
 // the app may be open, and its volume stays. An output that doesn't say its volume is left alone, as that
-// couldn't be put back.
-func (c *command) launchAt(ctx context.Context, level int, out startupOutput, launch func(context.Context) error) error {
+// couldn't be put back. It runs with the volume locked. For an app that isn't open after startupHold there's more to do
+// later, without the lock.
+func (c *command) launchAt(ctx context.Context, level int, out startupOutput, launch func(context.Context) error) (later func(context.Context) error, err error) {
 	before, err := out.volume(ctx)
 	if err != nil {
-		return out.unset(ctx, level, err)
+		return nil, out.unset(ctx, level, err)
 	}
 	reached, err := out.set(ctx, before, level)
 	switch {
 	case ctx.Err() != nil:
-		return ctx.Err()
+		return nil, ctx.Err()
 	case err != nil && c.putBack(ctx, out, before, reached):
-		return out.unset(ctx, level, err)
+		return nil, out.unset(ctx, level, err)
 	case err != nil:
-		return fmt.Errorf("the app stays closed, as its startup volume (%d) couldn't be set: %w", level, err)
+		return nil, fmt.Errorf("the app stays closed, as its startup volume (%d) couldn't be set: %w", level, err)
 	}
-	if err = launch(ctx); err == nil || errors.Is(err, device.ErrNoAnswer) || ctx.Err() != nil {
+	ends := func(ctx context.Context, err error) error {
+		if err == nil || errors.Is(err, device.ErrNoAnswer) || ctx.Err() != nil {
+			return err
+		}
+		if now, e := out.volume(ctx); e == nil && now == reached {
+			c.putBack(ctx, out, before, reached)
+		}
 		return err
 	}
-	if now, e := out.volume(ctx); e == nil && now == reached {
-		c.putBack(ctx, out, before, reached)
+	opened := make(chan error, 1)
+	go func() { opened <- launch(ctx) }()
+	select {
+	case err := <-opened:
+		return nil, ends(ctx, err)
+	case <-time.After(startupHold):
 	}
-	return err
+	return func(ctx context.Context) error {
+		err := <-opened
+		if err != nil { // without the lock somebody else is at the volume just now, and it stays as they have it
+			_ = out.target.WithVolumePolicy(ctx, func(ctx context.Context) error { return ends(ctx, err) })
+		}
+		return err
+	}, nil
 }
 
 // putBack says whether the output is at the volume it had before, once it's put back there from the one it was
@@ -229,7 +255,7 @@ func (c *command) putBack(ctx context.Context, out startupOutput, before, reache
 	if now == unknownLevel {
 		now = reached
 	}
-	fmt.Fprintf(c.stderr, "%s: the volume is still %d; it was %d before\n", naming.Command(), now, before)
+	say(c.stderr, fmt.Sprintf("the volume is still %d; it was %d before", now, before), c.called())
 	return false
 }
 
@@ -251,7 +277,7 @@ func (c *command) startupTVTarget(ctx context.Context, session device.Session) (
 // A delegated soco-cli command can address a whole group, and a long-running
 // command can cross a quiet-hour boundary. Keep delegation only for a proven
 // read-only shape while any Sonos policy is configured.
-func (b *beam) sonosDelegationAllowed(args []string) bool {
+func (b *rimokon) sonosDelegationAllowed(args []string) bool {
 	if b.settings == nil {
 		return true
 	}

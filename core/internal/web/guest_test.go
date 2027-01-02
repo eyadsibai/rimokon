@@ -26,6 +26,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -47,7 +48,7 @@ func must(t *testing.T, err error) {
 // guestServer is a server whose settings have the TV living.
 func guestServer(t *testing.T, tv string) *Server {
 	t.Helper()
-	_, beam := newFake(t)
+	_, rimokon := newFake(t)
 	for _, kind := range device.Kinds() {
 		if v := config.AddressVariable(kind); v != "" {
 			t.Setenv(v, "")
@@ -55,7 +56,7 @@ func guestServer(t *testing.T, tv string) *Server {
 	}
 	must(t, os.MkdirAll(config.KeysDir(), 0o700))
 	must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+tv)))
-	s := &Server{Beam: beam, keyNow: func() string { return "the owner's key" }}
+	s := &Server{Rimokon: rimokon, keyNow: func() string { return "the owner's key" }}
 	t.Cleanup(s.guests.close)
 	return s
 }
@@ -222,11 +223,11 @@ func TestTVsWithoutGuests(t *testing.T) {
 	if err != nil || !target.Pinned {
 		t.Fatalf("%+v, %v", target, err)
 	}
-	t.Setenv("LGTV_HOST", "127.0.0.3")
+	t.Setenv("RIMOKON_LG_HOST", "127.0.0.3")
 	if _, err := targetOf("living"); err == nil {
-		t.Error("LGTV_HOST is another TV's")
+		t.Error("RIMOKON_LG_HOST is another TV's")
 	}
-	t.Setenv("LGTV_HOST", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
 	// A MAC address learned since is no change; another one is
 	must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\nkind = 'lg'\nhost = '127.0.0.2'\nmac = '02:00:00:00:00:42'\n")))
 	learned, err := targetOf("living")
@@ -347,7 +348,7 @@ func TestAGuestsLatePress(t *testing.T) {
 // A TV that doesn't open a connection in time doesn't get the press either, and the guest isn't left waiting: any
 // driver stops with its context.
 func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	s := fixedServer(t)
 	_, key := pass(t, s, time.Hour, 40)
 	for _, why := range []error{keypress.ErrLate, context.Canceled} {
@@ -365,7 +366,7 @@ func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
 // A driver stops waiting for the TV once the press is too late, and ends with its context. The guest is told that it
 // took too long, and not that the TV refused.
 func TestAGuestsPressThatTheTVKeepsWaiting(t *testing.T) {
-	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	t.Setenv("RIMOKON_TEST_KEY_WAIT", "1")
 	s := fixedServer(t)
 	_, key := pass(t, s, time.Hour, 40)
 	tv := &slowTV{volume: func(ctx context.Context) (device.Volume, error) { <-ctx.Done(); return device.Volume{}, ctx.Err() }}
@@ -489,13 +490,7 @@ const navigator = { language: "en" }, scrollTo = () => {};
 `
 
 // guestScript is the JavaScript of the guests' page: that of its simple layout comes first, as in a browser.
-func guestScript() string {
-	var all strings.Builder
-	for _, m := range regexp.MustCompile(`(?s)<script>\n"use strict";(.*?)</script>`).FindAllSubmatch(forGuests(guestPage), -1) {
-		all.Write(m[1])
-	}
-	return all.String()
-}
+func guestScript() string { return script(forGuests(guestPage)) }
 
 func TestTheGuestPageRuns(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -533,6 +528,8 @@ const fetch = async (path, o) => { asked.push([path, o.body]); if (reply.hold) a
   out.kept = await poll(fine({}));
   out.muted = made.most.textContent;
   out.away = [await poll({ status: 200, json: async () => { throw Error(); } }), await poll(fine({})), await poll(fine({ answers: false })), await poll(fine({}))];
+  await poll(fine({ volume: null, muted: false }));
+  out.unsaid = [made.vol.textContent, made.most.textContent];
   await poll(fine({ can_level: false, volume: null, muted: false }));
   out.steps = [made.up.hidden, made.mutes.hidden, made.vol.textContent, made.most.textContent];
   reply = { status: 403 };
@@ -560,6 +557,7 @@ const fetch = async (path, o) => { asked.push([path, o.body]); if (reply.hold) a
 		`"asked":[["/guest/api/volume","{\"step\":\"up\"}"]],"after":13,"late":"Not sent: the TV is taking too long.",` +
 		`"kept":"Not sent: the TV is taking too long.","muted":"muted",` +
 		`"away":["Can't reach Rimokon. Is this phone on the Wi-Fi?","","The TV doesn't answer. It may be off.",""],` +
+		`"unsaid":["Volume","up to 40"],` +
 		`"steps":[true,true,"Volume","down only"],` +
 		`"ended":[true,"This guest link has ended. Ask for a new one."],"then":0}`
 	if got := strings.TrimSpace(string(out)); got != want {
@@ -611,6 +609,7 @@ const open = (path, phone, had = {}) => {` + guestPhone + `
 
   await p.poll({ answers: false, volume: null });
   assert.deepEqual([made.says.textContent, keys()], ["التلفاز لا يجيب. قد يكون مطفأً.", "s-keys s-volume s-mute s-louder"]);
+  assert(!made["s-level"].hidden, "the level's place goes with it");
   await p.poll({ status: 200, json: async () => { throw Error(); } });
   assert.match(made.says.textContent, /^تعذّر الوصول إلى ريموكون/);
   await p.poll({});
@@ -624,7 +623,7 @@ const open = (path, phone, had = {}) => {` + guestPhone + `
   assert.equal(keys(), "s-volume s-mute s-louder");
   await p.poll({ can_level: false, volume: null });
   assert.equal(keys(), "s-keys s-volume");
-  assert.equal(made["s-level"].textContent, "");
+  assert(made["s-level"].hidden, "an empty line for a level that's never said");
 
   // The link is over: nothing is left to press, and it's said in the language that's chosen
   await p.poll({ status: 403 });

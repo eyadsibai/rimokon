@@ -11,7 +11,9 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,7 +21,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Route is one path of a simulator's server. A part of Path in braces ("/apps/{name}")
@@ -30,7 +32,8 @@ type Route struct {
 	Handle  func(w http.ResponseWriter, r *http.Request, part string)
 }
 
-// Routes is a server's routes. What none of them serves is answered as aiohttp does.
+// Routes maps methods and paths to handlers. A known path with the wrong method
+// gets 405 and an Allow header. An unknown path gets 404.
 type Routes []Route
 
 func (rs Routes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +93,7 @@ func ReplyJSON(w http.ResponseWriter, status int, v any) {
 	Reply(w, status, "application/json", JSON(v))
 }
 
-// Error answers with a status alone, in aiohttp's words ("404: Not Found").
+// Error writes the status and its text, for example "404: Not Found".
 func Error(w http.ResponseWriter, status int) {
 	Reply(w, status, "text/plain", fmt.Sprintf("%d: %s", status, http.StatusText(status)))
 }
@@ -98,7 +101,7 @@ func Error(w http.ResponseWriter, status int) {
 // ControlRoutes are the endpoints for tests. GET /_sim/state is the simulator's state as JSON;
 // POST /_sim/set takes a JSON object, has set apply it, and answers the new state. set's error
 // is a 400, and must have changed nothing.
-func ControlRoutes(state func() any, set func(changes *py.Object) error) Routes {
+func ControlRoutes(state func() any, set func(changes *jsonv.Object) error) Routes {
 	refuse := func(w http.ResponseWriter, why string) {
 		ReplyJSON(w, http.StatusBadRequest, Dict("error", why))
 	}
@@ -106,8 +109,8 @@ func ControlRoutes(state func() any, set func(changes *py.Object) error) Routes 
 		{"GET", "/_sim/state", func(w http.ResponseWriter, _ *http.Request, _ string) { ReplyJSON(w, 200, state()) }},
 		{"POST", "/_sim/set", func(w http.ResponseWriter, r *http.Request, _ string) {
 			body, _ := io.ReadAll(r.Body)
-			v, err := py.Load(body)
-			changes := py.AsObject(v)
+			v, err := jsonv.Load(body)
+			changes := jsonv.AsObject(v)
 			if err != nil || changes == nil {
 				refuse(w, "send a JSON object")
 				return
@@ -143,7 +146,7 @@ func SetText(name string, v any, to *string) error {
 
 // SetInt is SetBool for a whole number.
 func SetInt(name string, v any, to *int) error {
-	number, _ := v.(py.Number)
+	number, _ := v.(jsonv.Number)
 	n, err := strconv.Atoi(string(number))
 	if err != nil {
 		return errors.New(name + " is a whole number")
@@ -167,8 +170,47 @@ type Server struct {
 // Listen takes a TCP port for Serve. One that was just closed may still be held for a moment, by a
 // program that another test is starting, so it waits a little for a port that's taken.
 func Listen(host string, port int) (net.Listener, error) {
+	return whenFree(func() (net.Listener, error) { return ListenTCP("tcp4", net.JoinHostPort(host, strconv.Itoa(port))) })
+}
+
+// Reserve has a TCP port that nobody listens on, as a TV's that has it closed: who connects is refused, and who
+// asks for any free port isn't given this one until it's closed. Port 0 is one that's free itself.
+func Reserve(host string, port int) (shut io.Closer, at int, err error) {
+	addr, err := netip.ParseAddr(host)
+	if err != nil {
+		return nil, 0, err
+	}
+	syscall.ForkLock.RLock()
+	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+	if err == nil {
+		syscall.CloseOnExec(fd)
+	}
+	syscall.ForkLock.RUnlock()
+	if err != nil {
+		return nil, 0, os.NewSyscallError("socket", err)
+	}
+	shut = os.NewFile(uintptr(fd), "a closed port")
+	// Connections that have ended don't hold the port, as with net.Listen
+	err = errors.Join(syscall.SetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_REUSEADDR, 1),
+		syscall.Bind(fd, &syscall.SockaddrInet4{Port: port, Addr: addr.As4()}))
+	is, nameErr := syscall.Getsockname(fd)
+	if err = errors.Join(err, nameErr); err != nil {
+		shut.Close()
+		return nil, 0, os.NewSyscallError("bind", err)
+	}
+	return shut, is.(*syscall.SockaddrInet4).Port, nil
+}
+
+// ListenPacket takes a UDP port, and waits for it in the same way.
+func ListenPacket(host string, port int) (net.PacketConn, error) {
+	return whenFree(func() (net.PacketConn, error) {
+		return net.ListenPacket("udp4", net.JoinHostPort(host, strconv.Itoa(port)))
+	})
+}
+
+func whenFree[L any](listen func() (L, error)) (L, error) {
 	for end := time.Now().Add(listenWait); ; time.Sleep(5 * time.Millisecond) {
-		l, err := ListenTCP("tcp4", net.JoinHostPort(host, strconv.Itoa(port)))
+		l, err := listen()
 		if !errors.Is(err, syscall.EADDRINUSE) || time.Now().After(end) {
 			return l, err
 		}
@@ -189,8 +231,7 @@ func (s *Server) Serve(l net.Listener, cert *tls.Certificate, routes Routes) {
 	s.ServeHandler(l, cert, routes)
 }
 
-// ServeHandler is Serve for a simulator that answers every path itself: one whose Python
-// server wasn't aiohttp, and said other things for what it doesn't serve.
+// ServeHandler lets a simulator handle every path, including its own error replies.
 func (s *Server) ServeHandler(l net.Listener, cert *tls.Certificate, h http.Handler) {
 	s.mu.Lock()
 	s.listeners = append(s.listeners, l)

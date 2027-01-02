@@ -14,15 +14,15 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-// beam apps [--json] [--refresh]: your favourite apps (apps in config.toml), and which of them the TV can
+// rimokon apps [--json] [--refresh]: your favourite apps (apps in config.toml), and which of them the TV can
 // open (shared/apps), for the remotes' app buttons. An LG or a Samsung TV is asked for its list
-// of apps, which is kept ten minutes; beam apps --all, every app on the TV, is apps.go's.
+// of apps, which is kept ten minutes; rimokon apps --all, every app on the TV, is apps.go's.
 
 const (
 	appsCacheFor = 10 * time.Minute // how long a TV's list of its apps is trusted
@@ -41,14 +41,14 @@ instead of using the list it gave in the last %d minutes.
 rimokon apps --all [--json] lists the apps on the TV instead (Android TV: with network debugging).
 `, strings.Join(apps.DefaultFavourites, ", "), int(appsCacheFor/time.Minute))
 
-// isFavourites says whether beam apps' arguments ask for the favourites: anything but --all.
+// isFavourites says whether rimokon apps' arguments ask for the favourites: anything but --all.
 func isFavourites(words []string) bool {
 	return len(words) > 0 && words[0] == "apps" && !slices.Contains(words[1:], "--all")
 }
 
-// favourites is beam apps [--json] [--refresh] for tv (none: no name), its settings in the
+// favourites is rimokon apps [--json] [--refresh] for tv (none: no name), its settings in the
 // environment.
-func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) int {
+func (b *rimokon) favourites(ctx context.Context, tv *config.Dict, args []string) int {
 	asJSON, refresh := false, false
 	for _, a := range args {
 		switch a {
@@ -61,7 +61,7 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 				fmt.Fprint(b.stdout, appsHelp)
 				return 0
 			}
-			fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), appsUsage)
+			fmt.Fprintf(b.stderr, "%s: %s\n", naming.New, appsUsage)
 			return 2
 		}
 	}
@@ -76,8 +76,8 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 			checked = source == "cache" || source == "tv"
 		}
 	}
-	favourites := apps.ParseFavourites(os.Getenv("BEAM_APPS"))
-	if list, ok := b.settings.List("BEAM_APPS"); ok {
+	favourites := apps.ParseFavourites(os.Getenv("RIMOKON_APPS"))
+	if list, ok := b.settings.List("RIMOKON_APPS"); ok {
 		favourites = apps.NormalizeFavourites(list)
 	}
 	result := apps.Check(favourites, which, listed, checked)
@@ -87,7 +87,7 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 		if names := config.ShowNames(b.settings); len(names) > 0 && which != nil {
 			result.Set("shows", showButtons(b.settings, names, which, listed, checked))
 		}
-		fmt.Fprintln(b.stdout, py.Dumps(result, false))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(result, false))
 		return 0
 	}
 	name := strOf(result.Get("tv"))
@@ -103,7 +103,7 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 	}
 	fmt.Fprintln(b.stdout, head)
 	for _, r := range result.Get("apps").([]any) {
-		row := py.AsObject(r)
+		row := jsonv.AsObject(r)
 		mark, what := "--", strOf(row.Get("reason"))
 		if row.Get("available") == true {
 			mark, what = "ok", strOf(row.Get("id"))
@@ -127,7 +127,7 @@ func strOf(v any) string {
 
 // installed is an LG or Samsung TV's list of its apps, and where it came from: "cache" (asked
 // within ten minutes), "tv", "stale" (an older list: the TV didn't say), or "" with no list.
-func (b *beam) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]apps.Listed, string) {
+func (b *rimokon) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]apps.Listed, string) {
 	saved := cacheForTV(tv)
 	if !refresh {
 		if list, ok := saved.read(appsCacheFor); ok {
@@ -135,7 +135,7 @@ func (b *beam) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]
 		}
 	}
 	if list, ok := b.askForApps(ctx, tv); ok {
-		saved.write(list) // a list another beam apps saves at the same moment, or a full disk: the next asks again
+		saved.write(list) // a list another rimokon apps saves at the same moment, or a full disk: the next asks again
 		return list, "tv"
 	}
 	if list, ok := saved.read(0); ok {
@@ -144,9 +144,9 @@ func (b *beam) installed(ctx context.Context, tv *config.Dict, refresh bool) ([]
 	return nil, ""
 }
 
-// askForApps asks the TV for its list of apps, as beam tv apps --json does, saying nothing of
+// askForApps asks the TV for its list of apps, as rimokon tv apps --json does, saying nothing of
 // what goes wrong: false when it can't say (it's off, or a Samsung that won't list them).
-func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, bool) {
+func (b *rimokon) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, bool) {
 	ctx, cancel := context.WithTimeout(ctx, appsAskFor)
 	defer cancel()
 	cfg := device.Config{Name: tv.Value("name"), Kind: tv.Value("kind"), Host: tv.Value("host"), Fields: map[string]string{}}
@@ -159,7 +159,7 @@ func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, 
 	}
 	quiet := *b
 	quiet.stdout, quiet.stderr = io.Discard, io.Discard
-	c := &command{beam: &quiet, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	c := &command{rimokon: &quiet, drv: drv, tv: cfg.Name, kind: cfg.Kind}
 	s, code := c.connect(ctx, io.Discard)
 	if code != 0 {
 		return nil, false
@@ -179,11 +179,11 @@ func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, 
 }
 
 // appsCache is where a TV's list of its apps is kept: ~/.local/state/rimokon/apps/<tv>.json, with
-// the kind and address it was asked at, and when (as tvapps.py kept it, so an update keeps it).
+// the kind and address it was asked at, and when.
 type appsCache struct{ name, kind, host string }
 
 func cacheForTV(tv *config.Dict) appsCache {
-	return cacheAt(tv, cmp.Or(config.OtherAddress(tv.Value("kind")), tv.Value("host"))) // beam tv asks the TV there
+	return cacheAt(tv, cmp.Or(config.OtherAddress(tv.Value("kind")), tv.Value("host"))) // rimokon tv asks the TV there
 }
 
 // cacheAt is the list that the TV called this gave at this address.
@@ -210,15 +210,15 @@ func (a appsCache) read(maxAge time.Duration) ([]apps.Listed, bool) {
 	if err != nil {
 		return nil, false
 	}
-	v, err := py.Load(data)
-	o := py.AsObject(v)
+	v, err := jsonv.Load(data)
+	o := jsonv.AsObject(v)
 	if err != nil || o == nil || o.Get("kind") != a.kind {
 		return nil, false
 	}
 	if host := o.Get("host"); host != nil && host != a.host || host == nil && a.host != "" { // null: none
 		return nil, false
 	}
-	at, ok := o.Get("at").(py.Number)
+	at, ok := o.Get("at").(jsonv.Number)
 	if !ok {
 		return nil, false
 	}
@@ -231,7 +231,7 @@ func (a appsCache) read(maxAge time.Duration) ([]apps.Listed, bool) {
 	}
 	list := []apps.Listed{}
 	for _, x := range l {
-		e := py.AsObject(x)
+		e := jsonv.AsObject(x)
 		id, _ := e.Get("id").(string)
 		name, _ := e.Get("name").(string)
 		if id != "" {
@@ -245,14 +245,14 @@ func (a appsCache) read(maxAge time.Duration) ([]apps.Listed, bool) {
 func (a appsCache) write(list []apps.Listed) {
 	saved := []any{}
 	for _, l := range list {
-		saved = append(saved, py.NewObject().Set("id", l.ID).Set("name", l.Name))
+		saved = append(saved, jsonv.NewObject().Set("id", l.ID).Set("name", l.Name))
 	}
 	var host any
 	if a.host != "" {
 		host = a.host
 	}
-	body := py.Dumps(py.NewObject().Set("kind", a.kind).Set("host", host).
-		Set("at", py.Number(py.FloatRepr(float64(time.Now().UnixNano())/1e9))).Set("apps", saved), true)
+	body := jsonv.Dumps(jsonv.NewObject().Set("kind", a.kind).Set("host", host).
+		Set("at", jsonv.Number(jsonv.FloatRepr(float64(time.Now().UnixNano())/1e9))).Set("apps", saved), true)
 	// Caching is best effort; the private writer publishes a complete file atomically.
 	_ = config.WritePrivate(a.file(), []byte(body))
 }
@@ -271,12 +271,12 @@ func showButtons(settings *config.Dict, names []string, tv *apps.TV, listed []ap
 		if len(choices) != 1 {
 			continue
 		}
-		app, _ := choices[0].(*py.Object)
+		app, _ := choices[0].(*jsonv.Object)
 		if app == nil || app.Get("available") != true {
 			continue
 		}
 		notice := whyOnlyApp(title, tv.Kind)
-		rows = append(rows, py.NewObject().Set("name", name).Set("service", title.Service).Set("app_only", notice != ""))
+		rows = append(rows, jsonv.NewObject().Set("name", name).Set("service", title.Service).Set("app_only", notice != ""))
 	}
 	return rows
 }

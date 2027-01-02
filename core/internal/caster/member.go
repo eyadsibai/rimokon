@@ -2,10 +2,8 @@ package caster
 
 import (
 	"cmp"
-	"context"
 	"errors"
 	"fmt"
-	"math"
 	"runtime/debug"
 	"strings"
 	"time"
@@ -23,7 +21,9 @@ type member struct {
 	tv        tv
 	base      string
 	closeDoor func()
-	own       *Sent // a conversion of its own, for one that came late
+	own       *Sent     // a conversion of its own, for one that came late
+	app       *appWatch // what it does in its own app, for a TV that says any of that
+	runs      appRuns   // and for how long
 	asked     memberAsked
 	heard     heard
 
@@ -54,6 +54,8 @@ type memberOn struct {
 	length float64 // seconds; 0 when unknown
 	keeps  float64 // where the broadcast was to resume from, but the TV didn't take it there (as queueOn's)
 	waits  string  // what the video waits for in the TV's own YouTube app (youtube.WaitsFor)
+
+	app memberApp // in a TV's own app
 }
 
 // memberOrder is what the broadcast's commands want of the TV, and how far it has got with that.
@@ -61,11 +63,14 @@ type memberOrder struct {
 	jump        bool // to g.from
 	jumping     bool // it's on its way there
 	refusedJump bool // the TV didn't take the last one
-	turn        int  // the last command it has done
+	waits       bool // nor while it was paused: it goes there once it plays again (makesJump, #782)
+	there       float64
+	turn        int // the last command it has done
 }
 
 // memberDevice is what the TV said it is, once (answer).
 type memberDevice struct {
+	hd       bool // it didn't play the video above 1080p, and has it in 1080p since (inHD)
 	model    string
 	ips      []string
 	answered bool
@@ -81,6 +86,17 @@ type memberPart struct {
 func (m *member) cast() bool  { return m.via == "chromecast" }
 func (m *member) lg() bool    { return !m.cast() && device.About(m.kind).LatePlayer }
 func (m *member) going() bool { return m.state == "playing" || m.state == "paused" }
+
+// way is how it has the video. The lock is held.
+func (m *member) way() way {
+	switch {
+	case !m.cast():
+		return byDLNA
+	case m.device.hd:
+		return byCastInHD
+	}
+	return byCast
+}
 
 // apart is whether it has its own conversion, as that for the other TVs isn't for it: an LG among others gets
 // sound as WAV (Target.sound).
@@ -114,9 +130,9 @@ func (m *member) do(change func()) {
 	same := func() bool {
 		m.g.mu.Lock()
 		defer m.g.mu.Unlock()
-		state, message := m.state, m.message
+		state, message, waits := m.state, m.message, m.order.waits
 		change()
-		return state == m.state && message == m.message
+		return state == m.state && message == m.message && waits == m.order.waits
 	}()
 	if !same {
 		m.g.changed()
@@ -176,8 +192,12 @@ func (m *member) run() {
 		select {
 		case <-m.g.ctx.Done():
 		case <-m.wake:
+		case said := <-m.app.answer():
+			m.hears(said)
 		case <-tick.C:
-			if m.on.mode != "tvapp" {
+			if m.on.mode == "tvapp" {
+				m.endsUnseen()
+			} else {
 				m.look()
 			}
 		}
@@ -204,6 +224,9 @@ func (m *member) leave() {
 	}
 	if m.tv.screen != nil {
 		m.tv.screen.close()
+	}
+	if m.app != nil {
+		m.app.leaves()
 	}
 	if m.closeDoor != nil {
 		m.closeDoor()
@@ -263,25 +286,9 @@ func (m *member) begin() error {
 
 	g := m.g
 	if g.video != "" && !m.cast() && device.About(m.kind).YouTube {
-		m.note("Opening YouTube…")
-		if err := m.hold(); err != nil {
+		if opened, err := m.opensInApp(); opened || err != nil {
 			return err
 		}
-		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, beam: g.finder.beam})
-		m.tv.screen.load(handed{})
-		m.do(func() { m.part.handed, m.on.mode = true, "tvapp" })
-		took := g.finder.youtube(g.ctx, m.name, g.item.Src, m.heldUp)
-		if g.ctx.Err() != nil {
-			return g.ctx.Err()
-		}
-		if took {
-			m.asked.owes = true
-			m.do(func() { m.state, m.message, m.on.waits = "playing", "In its YouTube app", "" })
-			return nil
-		}
-		g.log("INFO", "broadcast: "+m.name+": its YouTube app didn't take the video; casting it instead")
-		m.tv.screen = nil
-		m.do(func() { m.part.handed, m.on.mode, m.on.waits = false, "", "" })
 	}
 	// No TV is woken for a link that can't be fetched, but a Cast device's YouTube app may take it
 	if g.item.Kind == "url" && (g.video == "" || !m.cast()) {
@@ -313,7 +320,7 @@ func (m *member) begin() error {
 		}
 		m.do(func() { m.part.handed, m.on.mode = false, "" })
 	}
-	if _, err := g.ready(m.cast(), m.note); err != nil {
+	if _, err := g.ready(m.way(), m.note); err != nil { // (which its own goroutine alone changes)
 		return err
 	}
 	if m.base, m.closeDoor, err = g.server.openFor(m.name, m.host, t.facing, t.addresses); err != nil {
@@ -361,7 +368,7 @@ func (m *member) load(joining bool) error {
 	var h handed
 	old := m.own
 	m.do(func() {
-		f := g.formats[m.cast()]
+		f := g.formats[m.way()]
 		v, sent, at := f.video, f.sent, g.from
 		convert, own := v.convert, m.apart(v.convert)
 		if own {
@@ -370,10 +377,9 @@ func (m *member) load(joining bool) error {
 		if m.asked.further > 0 {
 			at, own = m.asked.further, true
 		}
-		m.own, m.order.jump, m.asked.further = nil, false, 0
-		if lead := g.leader(); joining && lead != nil && lead != m && lead.going() && !(v.convert != nil && v.convert.Live) &&
-			g.where(lead)-at >= 5 {
-			at = math.Floor(g.where(lead))
+		m.own, m.order.jump, m.order.waits, m.asked.further = nil, false, false, 0
+		if lead, its := g.ahead(m, at); joining && lead != nil {
+			at = its
 			late = fmt.Sprintf("broadcast: %s joins late, at %s, where %s is", m.name, clock(at), lead.name)
 			own = convert != nil
 		}
@@ -430,13 +436,45 @@ func (m *member) load(joining bool) error {
 			}
 			return m.load(joining)
 		}
-		if m.cast() {
-			err = errors.New("The Cast device refused the video: " + err.Error())
+		if !m.cast() {
+			return err
 		}
-		return err
+		if goes, err := m.inHD(false); goes {
+			return err
+		}
+		return errors.New("The Cast device refused the video: " + err.Error())
 	}
 	m.starting()
 	return nil
+}
+
+// inHD is for a Cast device that was given the video as it is, above 1080p, and didn't play it, as for the
+// queue's player: it has it in 1080p from now on. False when that isn't why. taken: the device took it, so
+// what's on it by the time this is ready came since. No command waits for it meanwhile (caughtUp).
+func (m *member) inHD(taken bool) (goes bool, err error) {
+	g := m.g
+	m.do(func() {
+		v := g.formats[m.way()].video
+		if goes = v != nil && m.cast() && m.on.mode != "app" && !m.device.hd && v.uhd; goes {
+			m.device.hd, m.part.following, m.state, m.message = true, false, "connecting", intoHD
+		}
+	})
+	if !goes {
+		return false, nil
+	}
+	defer m.do(func() { m.part.following = true })
+	g.log("INFO", "broadcast: "+m.name+": the Cast device didn't play it above 1080p; converting it to 1080p")
+	if _, err := g.ready(m.way(), func(string) {}); err != nil {
+		return true, err
+	}
+	if err := m.hold(); err != nil {
+		return true, err
+	}
+	if taken && m.tv.screen.others() {
+		m.set("stopped", takenOver)
+		return true, nil
+	}
+	return true, m.load(true)
 }
 
 // catchUp does what the commands since it last looked ask of this TV.
@@ -450,8 +488,13 @@ func (m *member) catchUp() error {
 	if pauses != m.asked.pauses { // a jump leaves one that was paused from its own remote as it is
 		m.asked.owes, m.asked.pauses = true, pauses
 	}
+	if m.on.mode == "tvapp" {
+		m.steersApp(jump, to, paused)
+		m.do(func() { m.order.turn, m.order.jumping = turn, false })
+		return nil
+	}
 	switch {
-	case !jump || m.on.mode == "tvapp":
+	case !jump:
 	case m.on.mode == "stream": // the conversion that starts there
 		if err := m.load(false); err != nil {
 			return err
@@ -466,9 +509,16 @@ func (m *member) catchUp() error {
 	default:
 		if m.tv.screen.seek(to) {
 			m.jumped(to)
-		} else { // it goes on as it was, and what the TV says is believed (#782)
-			m.do(func() { m.order.refusedJump = true })
+			break
 		}
+		// it goes on as it was, and what the TV says is believed; one that's paused, as far as anybody knows or the
+		// TV says, goes there once it plays again (#782)
+		keeps := keepsJump(m.tv.screen, m.state == "paused" || m.order.waits)
+		m.do(func() {
+			if m.order.refusedJump = !keeps; keeps {
+				m.order.waits, m.order.there = true, to
+			}
+		})
 	}
 	if m.asked.owes && m.going() {
 		m.asked.owes = false
@@ -538,7 +588,9 @@ func (m *member) jumped(to float64) {
 	if m.pos.goesOn.IsZero() {
 		m.pos.taken = taken{}
 	}
-	m.do(func() { m.on.keeps, m.pos.taken = 0, m.pos.taken.takes(to, m.sure(), max(m.where(), m.shown()), now) })
+	m.do(func() {
+		m.on.keeps, m.order.waits, m.pos.taken = 0, false, m.pos.taken.takes(to, m.sure(), max(m.where(), m.shown()), now)
+	})
 	m.moved(to)
 	m.heard.clock.from = to - m.on.offset // the jump there isn't its clock moving
 	// it plays on from there, though what the TV says isn't believed until its clock is seen
@@ -546,29 +598,3 @@ func (m *member) jumped(to float64) {
 	m.do(func() { m.pos.goesOn = now.Add(seekLag(m.lg())) })
 	m.doubts()
 }
-
-// ---------- a TV's own app ----------
-
-// ownApp is a TV's own YouTube app, which beam opens and steers. What it's doing isn't known.
-type ownApp struct {
-	name string
-	beam func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool
-}
-
-func (a ownApp) tell(word string) {
-	a.beam(context.Background(), a.name, "", 20*time.Second, "tv", word)
-}
-
-func (a ownApp) load(handed) error               { return nil }
-func (a ownApp) stop()                           { a.tell("stop") }
-func (a ownApp) stopOurs()                       { a.stop() }
-func (a ownApp) others() bool                    { return false }
-func (a ownApp) pause()                          { a.tell("pause") }
-func (a ownApp) play(time.Duration)              { a.tell("play") }
-func (a ownApp) plays(context.Context) []string  { return nil }
-func (a ownApp) played() toPlay                  { return toPlay{} }
-func (a ownApp) seek(float64) bool               { return false }
-func (a ownApp) look() looked                    { return looked{state: "?"} }
-func (a ownApp) place() (float64, bool, float64) { return 0, false, 0 }
-func (a ownApp) answers(context.Context) bool    { return true }
-func (a ownApp) close()                          {}

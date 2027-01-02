@@ -30,7 +30,7 @@ func TestVolumeLimitsLinkedSonosAndDirectCommands(t *testing.T) {
 	h := newHome(t)
 	h.configured("arc", h.speakerLines(), speakerCaps)
 	for _, args := range [][]string{{"vol", "40"}, {"-s", "arc", "vol", "up"}, {"sonos", "volume", "40"}, {"sonos", "relative_volume", "+5"}} {
-		h.Beam(args...).WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+		h.Rimokon(args...).WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 		if v := h.sonosVolume(); v != 25 {
 			t.Fatalf("denied %v changed volume to %d", args, v)
 		}
@@ -41,7 +41,7 @@ func TestVolumeLimitsLinkedSonosAndDirectCommands(t *testing.T) {
 		t.Fatalf("safe volume changes ended at %d, want 25", v)
 	}
 	set(t, h.sonos, to{"volume": 40, "muted": true})
-	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("unmute").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	if !h.sonos.State().Muted {
 		t.Fatal("unmuted above the cap")
 	}
@@ -56,8 +56,8 @@ func TestVolumeLimitsLinkedSonosAndDirectCommands(t *testing.T) {
 func TestVolumeLimitsHEOSAndMusicCastSeparateZone(t *testing.T) {
 	h := newHome(t)
 	h.configured("den", h.speakerLines(), speakerCaps)
-	h.Beam("vol", "40").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
-	h.Beam("-s", "den", "vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("vol", "40").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("-s", "den", "vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	if v, _ := h.heosVolume(); v != 30 {
 		t.Fatalf("HEOS changed to %d", v)
 	}
@@ -66,9 +66,9 @@ func TestVolumeLimitsHEOSAndMusicCastSeparateZone(t *testing.T) {
 	if v, _ := h.heosVolume(); v != 25 {
 		t.Fatalf("HEOS down = %d", v)
 	}
-	h.Beam("-s", "study", "vol", "40").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	h.Rimokon("-s", "study", "vol", "40").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 	h.ok("", "-s", "study", "vol", "20")
-	h.Beam("-s", "study", "vol", "up").WantMatch(0, "", "")
+	h.Rimokon("-s", "study", "vol", "up").WantMatch(0, "", "")
 	h.ok("", "-s", "upstairs", "vol", "40")
 	h.tvUntouched()
 }
@@ -77,7 +77,7 @@ func TestVolumeLimitsMusicCastRounding(t *testing.T) {
 	h := newHome(t)
 	h.configured("study", h.speakerLines(), speakerCaps)
 	set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 3, "step": 1, "volume": 0, "mute": false}}})
-	h.Beam("vol", "25").Want(1, "", "beam: volume limit is 25 right now; this output would round the requested level above it\n")
+	h.Rimokon("vol", "25").Want(1, "", "rimokon: study: volume limit is 25 right now; this output would round the requested level above it\n")
 	if got := h.zone("main").Volume; got != 0 {
 		t.Fatalf("rounded level changed to %d", got)
 	}
@@ -89,14 +89,14 @@ func TestVolumeLimitsAppUsesLinkedPhysicalOutput(t *testing.T) {
 [volume_limits.tv.living]
 app_startup={netflix=20,amazon=30}
 `)
-	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "")
 	if got := h.sonosVolume(); got != 20 {
 		t.Fatalf("startup level = %d", got)
 	}
 	if got := tvState(h).Volume; got != 12 {
 		t.Fatalf("changed TV instead of its speaker: %d", got)
 	}
-	h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	h.Rimokon("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	if got := tvState(h).App; got != "netflix" {
 		t.Fatalf("launched despite speaker refusal: %s", got)
 	}
@@ -107,7 +107,7 @@ func TestVolumeLimitsSonosGroupAndDelegation(t *testing.T) {
 	h, member, coordinator := groupedSonos(t)
 	fixture := &home{Home: h, t: t, sonos: member}
 	fixture.installSoco(socoSays{Do: "ran"})
-	h.Beam("sonos", "group_volume", "80").Want(0, "ran\n", "")
+	h.Rimokon("sonos", "group_volume", "80").Want(0, "ran\n", "")
 	h.ConfigTOML(`
 [speaker.member]
 kind="sonos"
@@ -118,18 +118,18 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 `)
 	for _, args := range [][]string{{"group_volume", "80"}, {"group_mute", "off"}, {"list_queue", ":", "group_volume", "80"}} {
-		r := h.Beam(append([]string{"sonos"}, args...)...)
-		r.Want(1, "", "beam: volume limits are configured for Sonos; can't safely delegate this command to soco-cli\n")
+		r := h.Rimokon(append([]string{"sonos"}, args...)...)
+		r.Want(1, "", "rimokon: volume limits are configured for Sonos; can't safely delegate this command to soco-cli\n")
 	}
 	for _, args := range [][]string{{"list_queue"}, {"list_queue", "1"}, {"group_volume"}, {"group_mute"}} {
-		h.Beam(append([]string{"sonos"}, args...)...).Want(0, "ran\n", "")
+		h.Rimokon(append([]string{"sonos"}, args...)...).Want(0, "ran\n", "")
 	}
-	h.Beam("sonos", "volume", "20").Want(0, "", "")
+	h.Rimokon("sonos", "volume", "20").Want(0, "", "")
 	if member.State().Volume != 20 || coordinator.State().Volume != 25 {
 		t.Fatal("native room volume went to the group coordinator")
 	}
-	h.Beam("sonos", "volume", "30").Want(1, "", "beam: volume limit is 20 right now\n")
-	h.Beam("sonos", "pause").Want(0, "", "")
+	h.Rimokon("sonos", "volume", "30").Want(1, "", "rimokon: volume limit is 20 right now\n")
+	h.Rimokon("sonos", "pause").Want(0, "", "")
 	if coordinator.State().Playback != "PAUSED_PLAYBACK" {
 		t.Fatal("transport no longer goes to coordinator")
 	}
@@ -147,8 +147,8 @@ timezone="UTC"
 [volume_limits.speaker.member]
 quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 `)
-	h.Beam("-s", "member", "sonos", "group_volume", "80").Want(1, "", "beam: volume limits are configured for Sonos; can't safely delegate this command to soco-cli\n")
-	h.Beam("-s", "member", "sonos", "volume", "30").Want(1, "", "beam: volume limit is 20 right now\n")
+	h.Rimokon("-s", "member", "sonos", "group_volume", "80").Want(1, "", "rimokon: volume limits are configured for Sonos; can't safely delegate this command to soco-cli\n")
+	h.Rimokon("-s", "member", "sonos", "volume", "30").Want(1, "", "rimokon: volume limit is 20 right now\n")
 	if got := member.State().Volume; got != 25 {
 		t.Fatalf("host-only speaker changed to %d", got)
 	}
@@ -157,7 +157,7 @@ quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 // Where the linked speaker can't have an app's startup volume, the app opens, the speaker stays as it was, and a line
 // says so (#789). The TV's own volume isn't taken for it.
 func TestVolumeLimitsAppOpensWithoutItsStartupVolume(t *testing.T) {
-	const unset, startup = `beam: warning: opened Netflix, but couldn't set its startup volume \(20\): `, `
+	const unset, startup = `rimokon: warning: opened Netflix, but couldn't set its startup volume \(20\): `, `
 [volume_limits.tv.living]
 app_startup={netflix=20,amazon=30}
 `
@@ -165,21 +165,21 @@ app_startup={netflix=20,amazon=30}
 		h := newHome(t)
 		h.configured("study", h.speakerLines(), speakerCaps, startup)
 		set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 6, "step": 1, "volume": 0, "mute": false}}})
-		h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"the speaker has no level of exactly 20; the nearest is 17\n")
+		h.Rimokon("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"the speaker has no level of exactly 20; the nearest is 17\n")
 		for _, r := range h.mc.State().Requests {
 			if strings.Contains(r.Path, "setVolume") {
 				t.Errorf("the speaker was asked for %s", r.Path)
 			}
 		}
 		want(t, "the speaker's volume", h.zone("main").Volume, 0)
-		h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+		h.Rimokon("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
 		want(t, "the app on screen", tvState(h).App, "netflix")
 		h.tvUntouched()
 	})
 	t.Run("a speaker that's off", func(t *testing.T) {
 		h := newHome(t)
 		h.configured("gone", []string{speakerTable("gone", "musiccast", loopback, fmt.Sprintf("port = %d", closedPort(t)))}, "[volume_limits]\ntimezone=\"UTC\"", startup)
-		h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+".*MusicCast.*\n")
+		h.Rimokon("app", "netflix").WantMatch(0, "launched Netflix\n", unset+".*MusicCast.*\n")
 		h.tvUntouched()
 	})
 	t.Run("a receiver that counts in dB", func(t *testing.T) {
@@ -190,7 +190,7 @@ app_startup={netflix=20,amazon=30}
 		h.ConfigTOML(fmt.Sprintf("default='box'\n[tv.box]\nkind='roku'\nhost='%s'\napi_port=%d\nspeaker='avr'\n", tv.Host(), tv.Port()) + speakers +
 			"[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.box]\napp_startup={\"12\"=20}\n")
 		before := receiver.State().Volume
-		h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"speaker avr doesn't take a volume as a number\n")
+		h.Rimokon("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"speaker avr doesn't take a volume as a number\n")
 		want(t, "the receiver's volume", receiver.State().Volume, before)
 		if st := tv.State(); st.App != "12" || len(st.Keys) != 0 {
 			t.Errorf("the TV shows %q after the keys %v", st.App, st.Keys)
@@ -207,20 +207,20 @@ func TestVolumePolicySpeakerLockUnavailable(t *testing.T) {
 		{Output: "speaker", Info: device.Info{Kind: "musiccast", Host: loopback}, Channel: "main"},
 	} {
 		for _, name := range target.PolicyLockNames(t.Context()) {
-			if err := os.MkdirAll(h.Path("state/beam", name), 0700); err != nil {
+			if err := os.MkdirAll(h.Path("state/rimokon", name), 0700); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	for _, speaker := range []string{"arc", "den", "study"} {
 		if speaker == "study" {
-			h.Beam("-s", speaker, "vol", "down").WantMatch(1, "^$", ".*volume policy lock.*\n")
+			h.Rimokon("-s", speaker, "vol", "down").WantMatch(1, "^$", ".*volume policy lock.*\n")
 		} else {
-			h.Beam("-s", speaker, "vol", "down").Want(0, "", "")
+			h.Rimokon("-s", speaker, "vol", "down").Want(0, "", "")
 		}
-		h.Beam("-s", speaker, "mute").Want(0, "", "")
-		h.Beam("-s", speaker, "unmute").WantMatch(1, "^$", ".*volume policy lock.*\n")
-		h.Beam("-s", speaker, "vol", "up").WantMatch(1, "^$", ".*volume policy lock.*\n")
+		h.Rimokon("-s", speaker, "mute").Want(0, "", "")
+		h.Rimokon("-s", speaker, "unmute").WantMatch(1, "^$", ".*volume policy lock.*\n")
+		h.Rimokon("-s", speaker, "vol", "up").WantMatch(1, "^$", ".*volume policy lock.*\n")
 	}
 	heosLevel, heosMuted := h.heosVolume()
 	if h.sonosVolume() != 20 || !h.sonos.State().Muted || heosLevel != 25 || !heosMuted || !h.zone("main").Mute || h.zone("main").Volume != 80 {
@@ -241,7 +241,7 @@ quiet_hours=[{from=%q,to=%q,max=25}]
 	h.tv.Set(to{"unanswered": []string{"ssap://audio/setVolume"}})
 	slow := h.Start("tv", "vol", "10")
 	h.Within(10*time.Second, "LG command holds its audio lock", func() bool {
-		paths, _ := filepath.Glob(h.Path("state/beam/volume-policy*.lock"))
+		paths, _ := filepath.Glob(h.Path("state/rimokon/volume-policy*.lock"))
 		for _, path := range paths {
 			f, err := os.OpenFile(path, os.O_RDWR, 0600)
 			if err != nil {
@@ -260,8 +260,8 @@ quiet_hours=[{from=%q,to=%q,max=25}]
 	}
 	// Outside the quiet window, a different output can still raise and
 	// mute. Direct mute must not need a timeout/fallback behind the TV.
-	h.Beam("-s", "arc", "vol", "40").Want(0, "", "")
-	h.Beam("-s", "arc", "mute").Want(0, "", "")
+	h.Rimokon("-s", "arc", "vol", "40").Want(0, "", "")
+	h.Rimokon("-s", "arc", "mute").Want(0, "", "")
 	if h.sonosVolume() != 40 || !h.sonos.State().Muted {
 		t.Fatalf("unrelated speaker blocked: %d/%t", h.sonosVolume(), h.sonos.State().Muted)
 	}
@@ -272,7 +272,32 @@ quiet_hours=[{from=%q,to=%q,max=25}]
 	slow.Wait()
 }
 
+// An app that opens at its startup volume holds the volume of the output that gets it, here the linked speaker, and not the
+// TV's own.
 func TestVolumePolicyStartupHoldsOnlyLinkedOutput(t *testing.T) {
+	h := newHome(t)
+	h.configured("arc", h.speakerLines(), speakerCaps, `
+[volume_limits.tv.living]
+app_startup={netflix=20}
+`)
+	free := h.holds(device.AudioTarget{Output: "tv", Info: device.Info{Kind: "lg", Host: h.tvHost}})
+	h.ok("launched Netflix\n", "app", "netflix")
+	free()
+	if v := h.sonosVolume(); v != 20 {
+		t.Errorf("with somebody at the TV's own volume, the speaker is at %d", v)
+	}
+	set(t, h.sonos, to{"volume": 15})
+	free = h.holds(device.AudioTarget{Output: "speaker", Info: device.Info{Kind: "sonos", Host: loopback}})
+	h.Rimokon("app", "netflix").WantMatch(0, "^launched Netflix\n$", ".*warning: opened Netflix, but couldn't set its startup volume \\(20\\): volume policy lock.*\n")
+	free()
+	if v := h.sonosVolume(); v != 15 {
+		t.Errorf("with somebody at the speaker's volume, the speaker is at %d", v)
+	}
+	h.tvUntouched()
+}
+
+// An app that takes long to open leaves the volume to others after a moment.
+func TestVolumeWhileAnAppTakesLongToOpen(t *testing.T) {
 	h := newHome(t)
 	h.configured("arc", h.speakerLines(), speakerCaps, `
 [volume_limits.tv.living]
@@ -281,16 +306,41 @@ app_startup={netflix=20}
 	h.tv.Set(to{"unanswered": []string{"ssap://system.launcher/launch"}})
 	p := h.Start("app", "netflix")
 	h.Until("startup volume sent before slow launch", func() bool { return h.sonosVolume() == 20 || p.Ended() })
+	h.ok("", "tv", "vol", "15")
+	h.Until("the speaker's volume is free", func() bool { return h.Rimokon("-s", "arc", "vol", "25").Code == 0 })
 	if p.Ended() {
 		t.Fatalf("app ended early: %+v", p.Wait())
 	}
-	h.Beam("-s", "arc", "vol", "25").WantMatch(1, "^$", ".*volume policy lock.*\n")
-	h.Beam("tv", "vol", "15").Want(0, "", "")
-	if h.sonosVolume() != 20 || tvState(h).Volume != 15 {
-		t.Fatalf("startup lock affected wrong output: %d / %d", h.sonosVolume(), tvState(h).Volume)
+	if h.sonosVolume() != 25 || tvState(h).Volume != 15 {
+		t.Errorf("the speaker is at %d and the TV at %d, want 25 and 15", h.sonosVolume(), tvState(h).Volume)
 	}
 	p.Signal(syscall.SIGTERM)
 	p.Wait()
+}
+
+// holds keeps the volume of this output locked, as a command does that's at it, until what it returns is called.
+func (h *home) holds(out device.AudioTarget) (free func()) {
+	h.t.Helper()
+	var held []*os.File
+	for _, name := range out.PolicyLockNames(h.t.Context()) {
+		path := h.Path("state/rimokon", name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			h.t.Fatal(err)
+		}
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		held = append(held, f)
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	return func() {
+		for _, f := range held {
+			f.Close()
+		}
+	}
 }
 
 // The speaker's volume is put back too when the TV refuses to open the app.
@@ -301,7 +351,7 @@ func TestVolumePolicyStartupVolumeIsPutBackOnTheSpeaker(t *testing.T) {
 app_startup={netflix=10}
 `)
 	h.tv.Set(to{"errors": to{"ssap://system.launcher/launch": "500 not now"}})
-	h.Beam("app", "netflix").WantMatch(1, "^$", ".*500 not now.*\n")
+	h.Rimokon("app", "netflix").WantMatch(1, "^$", ".*500 not now.*\n")
 	if got := h.sonosVolume(); got != 25 { // as it was
 		t.Errorf("the speaker is at %d", got)
 	}

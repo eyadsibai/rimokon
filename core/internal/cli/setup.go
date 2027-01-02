@@ -18,8 +18,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam setup: looks for TVs and speakers on the network, pairs them, names them and saves them;
-// and beam firewall and wait-tv (firewall.go).
+// rimokon setup: looks for TVs and speakers on the network, pairs them, names them and saves them;
+// and rimokon firewall and wait-tv (firewall.go).
 //
 // What a device calls itself comes from the network. It's printed only as discover.Clean leaves
 // it, saved only as config.Slug makes a name of it, and never in a command.
@@ -29,10 +29,11 @@ const setupHelp = `rimokon setup [ip] [--yes]  look for TVs and speakers on this
 rimokon setup --remote HOST --kind KIND [--name NAME]  contact only this TV, by address or DNS name.
 Someone at the TV may need to approve pairing or enter a code.
 
-It looks for LG webOS, Samsung Tizen, Android/Google TVs and Roku receivers (control), Chromecasts and Nest
-displays (Google Cast), any other DLNA TV (casting only), and speakers: Sonos, Denon/Marantz
-(HEOS or IP Control) and Yamaha (MusicCast). An Android TV with Chromecast built-in is cast to over Google
-Cast. On Linux with libcec's cec-client, it also offers the TV this computer is plugged into,
+It looks for LG webOS, Samsung Tizen, Android/Google TVs, Amazon Fire TVs and Roku receivers (control),
+Chromecasts and Nest displays (Google Cast), any other DLNA TV (casting only), and speakers: Sonos,
+Denon/Marantz (HEOS or IP Control) and Yamaha (MusicCast). An Android TV with Chromecast built-in is
+cast to over Google Cast. For a Fire TV, setup says where to turn on ADB debugging on it, and waits for that.
+On Linux with libcec's cec-client, it also offers the TV this computer is plugged into,
 over HDMI-CEC. Set up one TV or all of them; run it again any time to add another. Nothing
 found? The TV must be on and on the same network as this machine
 (not a guest network); you can also give its address: rimokon setup 192.168.1.20, even when
@@ -45,8 +46,8 @@ On Omarchy, without Rimokon's bar widget, it then offers to put it on the bar (a
 // findDevices is search; the unit tests have their own.
 var findDevices = search
 
-// setup is beam setup [ip]: its exit code.
-func (b *beam) setup(ctx context.Context, args []string) int {
+// setup is rimokon setup [ip]: its exit code.
+func (b *rimokon) setup(ctx context.Context, args []string) int {
 	if len(args) > 0 && args[0] != "--remote" && slices.Contains(args, "--kind") {
 		args = append([]string{"--remote"}, args...)
 	}
@@ -81,7 +82,7 @@ func (b *beam) setup(ctx context.Context, args []string) int {
 		err := b.setUp(ctx, want, renewYes)
 		var quit exitCode
 		switch {
-		case err == nil || ctx.Err() != nil: // a signal: stoppably says how beam ends
+		case err == nil || ctx.Err() != nil: // a signal: stoppably says how rimokon ends
 			return 0
 		case errors.As(err, &quit): // said already
 			return int(quit)
@@ -90,18 +91,18 @@ func (b *beam) setup(ctx context.Context, args []string) int {
 	})
 }
 
-// exitCode is an error that's been said: how beam exits.
+// exitCode is an error that's been said: how rimokon exits.
 type exitCode int
 
 func (e exitCode) Error() string { return fmt.Sprintf("exit %d", int(e)) }
 
-func (b *beam) quit(format string, args ...any) error {
+func (b *rimokon) quit(format string, args ...any) error {
 	return exitCode(b.die(fmt.Sprintf(format, args...)))
 }
 
 // setUp goes through setup's phases. What one has saved stays, whatever ends a later one; only a
 // TV that isn't paired in the end is undone (orPutBack).
-func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
+func (b *rimokon) setUp(ctx context.Context, want string, renewYes bool) error {
 	if route.Remote(want) { // no search gets there (discover.At)
 		return b.quit("%[1]s is on a remote route, where Rimokon can't find out what a device is. For a TV, give its kind: rimokon setup --remote %[1]s --kind <kind>", want)
 	}
@@ -142,11 +143,18 @@ func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
 	}
 	setUpAs := namesOf(s, hosts)
 	tvs, speakers := sortOut(found, setUpAs)
+	all := len(tvs)
+	tvs = b.withoutShut(tvs)
 	var names []string // of the TVs set up now
-	if len(tvs) == 0 {
+	switch {
+	case len(tvs) > 0:
+		if names, err = b.setUpTVs(ctx, tvs, s); err != nil {
+			return err
+		}
+	case all == len(found):
+		return b.quit("no other TV or speaker found")
+	case all == 0:
 		fmt.Fprintln(b.stdout, "found speakers but no TV (a TV that's off doesn't answer)")
-	} else if names, err = b.setUpTVs(ctx, tvs, s); err != nil {
-		return err
 	}
 	b.nameGroupedRooms(found, setUpAs)
 	if err := b.saveSpeakers(ctx, speakers, doubtful); err != nil {
@@ -173,7 +181,7 @@ func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
 
 // lookFor searches for TVs and speakers on the network and for the TV on this computer's HDMI-CEC: only
 // what's at the address want, when there's one. quiet is search's.
-func (b *beam) lookFor(ctx context.Context, want string) (found []discover.Device, quiet bool, err error) {
+func (b *rimokon) lookFor(ctx context.Context, want string) (found []discover.Device, quiet bool, err error) {
 	fmt.Fprintln(b.stdout, "searching the network for TVs and speakers...")
 	found, quiet, err = findDevices(ctx, want, b.stderr)
 	if err != nil {
@@ -202,7 +210,7 @@ func sortOut(found []discover.Device, setUpAs func(discover.Device) string) (tvs
 }
 
 // adviseManaged says what to add to a config that another tool writes, which setup can't.
-func (b *beam) adviseManaged() error {
+func (b *rimokon) adviseManaged() error {
 	if !textfmt.Exists(config.ConfigFile()) || config.ConfigWritable() {
 		return nil
 	}
@@ -225,12 +233,12 @@ func (b *beam) adviseManaged() error {
 
 // summary lists the TVs and says what to do next. names are those set up now, asked those whose
 // speaker was asked about.
-func (b *beam) summary(names, asked []string) error {
+func (b *rimokon) summary(names, asked []string) error {
 	s, err := config.Settings()
 	if err != nil {
 		return err
 	}
-	b.current(s.Value("BEAM_TV"))
+	b.current(s.Value("RIMOKON_TV"))
 	fmt.Fprintln(b.stdout)
 	if err := config.ListTVs(false, b.stdout); err != nil {
 		return err
@@ -238,7 +246,7 @@ func (b *beam) summary(names, asked []string) error {
 	fmt.Fprintln(b.stdout)
 	switch {
 	case len(names) > 1:
-		fmt.Fprintf(b.stdout, "done. Commands go to %s; pick another with: rimokon -t <name> ..., or: rimokon use <name>\n", names[0])
+		fmt.Fprintf(b.stdout, "done. Commands go to %s; pick another with: rimokon -t <name> ..., or: rimokon use <name>\n", s.Value("RIMOKON_TV"))
 	case len(asked) == 0:
 		fmt.Fprintln(b.stdout, "done. No TV is set up yet to send its volume to a speaker: turn it on, then rimokon setup again")
 	default:
@@ -251,7 +259,7 @@ func (b *beam) summary(names, asked []string) error {
 // is controlled through it, with no network. Linux only, and only with libcec's cec-client.
 // One adapter is offered as "auto", which keeps working if its device name changes, unless a
 // TV is already saved under its port (so setup knows that TV again).
-func (b *beam) onHDMI(ctx context.Context) []discover.Device {
+func (b *rimokon) onHDMI(ctx context.Context) []discover.Device {
 	if _, err := exec.LookPath("cec-client"); err != nil {
 		return nil
 	}
@@ -294,7 +302,7 @@ func (b *beam) onHDMI(ctx context.Context) []discover.Device {
 
 // cantSave is err, with the lines to add by hand where a config that only a shell reads can't
 // safely be changed. Nothing of it was.
-func (b *beam) cantSave(err error, lines ...string) error {
+func (b *rimokon) cantSave(err error, lines ...string) error {
 	if !errors.As(err, new(config.Unsafe)) {
 		return err
 	}
@@ -307,7 +315,7 @@ func (b *beam) cantSave(err error, lines ...string) error {
 }
 
 // current makes name the TV that what runs after it here is for.
-func (b *beam) current(name string) {
+func (b *rimokon) current(name string) {
 	s, err := config.Settings()
 	tv := config.NewDict()
 	if err == nil {
@@ -315,7 +323,7 @@ func (b *beam) current(name string) {
 			tv = t
 		}
 	}
-	os.Setenv("BEAM_TV", tv.Value("name"))
-	os.Setenv("BEAM_TV_KIND", tv.Value("kind"))
-	os.Setenv("BEAM_TV_HOST", tv.Value("host"))
+	os.Setenv("RIMOKON_TV", tv.Value("name"))
+	os.Setenv("RIMOKON_TV_KIND", tv.Value("kind"))
+	os.Setenv("RIMOKON_TV_HOST", tv.Value("host"))
 }

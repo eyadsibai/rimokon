@@ -23,7 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
@@ -60,7 +61,7 @@ func TestMain(m *testing.M) {
 				}
 				return optionErr
 			}}
-			l, err := lc.Listen(context.Background(), "tcp4", net.JoinHostPort("", os.Getenv("DLNA_PORT")))
+			l, err := lc.Listen(context.Background(), "tcp4", net.JoinHostPort("", os.Getenv("RIMOKON_DLNA_PORT")))
 			if err != nil {
 				os.Exit(3)
 			}
@@ -87,7 +88,8 @@ func TestMain(m *testing.M) {
 	if os.Getenv("RIMOKON_TEST_PROXIED") == "" { // TestAProxyFromTheEnvironment's, which has one
 		proxyOf = func(*http.Request) (*url.URL, error) { return nil, nil } // not the developer's
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	recentWait = 10 * time.Second // a play is written down once or never, and a busy computer may hold that up
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	os.Exit(offTheNetwork(m.Run))
 }
 
@@ -106,7 +108,7 @@ func (p *pretend) End() {
 }
 
 func (p *pretend) Status() status {
-	o := py.NewObject().Set("state", p.state).Set("message", "").Set("index", p.index)
+	o := jsonv.NewObject().Set("state", p.state).Set("message", "").Set("index", p.index)
 	title, src, kind, at, length := "", "", "", 0, 0
 	if p.index >= 0 {
 		title, src, kind = filepath.Base(p.srcs[p.index]), p.srcs[p.index], "file"
@@ -116,14 +118,14 @@ func (p *pretend) Status() status {
 	}
 	queue := []any{}
 	for _, s := range p.srcs {
-		queue = append(queue, py.NewObject().Set("title", filepath.Base(s)).Set("src", s).Set("kind", "file").Set("duration", 0))
+		queue = append(queue, jsonv.NewObject().Set("title", filepath.Base(s)).Set("src", s).Set("kind", "file").Set("duration", 0))
 	}
 	o.Set("title", title).Set("src", src).Set("kind", kind).Set("position", at).Set("duration", length).Set("mode", "").
 		Set("subtitles", false).Set("resumed_from", 0).Set("via", p.via).Set("queue", queue)
 	return status{State: o, Host: p.host, TV: p.tv, Via: p.via}
 }
 
-func (p *pretend) Do(cmd string, args []any, opts *py.Object) error {
+func (p *pretend) Do(cmd string, args []any, opts *jsonv.Object) error {
 	start := func(i int) {
 		p.index, p.state = i, "playing"
 		if h := text(opts.Get("host")); h != "" {
@@ -164,12 +166,12 @@ func (p *pretend) Do(cmd string, args []any, opts *py.Object) error {
 		fmt.Fprintln(os.Stderr, "the player is busy")
 		time.Sleep(5 * time.Second)
 	default:
-		return refusal("unknown command " + py.Repr(cmd))
+		return refusal("unknown command " + textfmt.Repr(cmd))
 	}
 	return nil
 }
 
-// home is a scratch home, with one TV in it and a `beam` that says its address.
+// home sets up one TV and a command that reports its address.
 type home struct {
 	*testing.T
 	dir, run, state, exe string
@@ -203,8 +205,8 @@ func newHome(t *testing.T) *home {
 	h.write("a.mp4", "x", 0o600)
 	h.write("b.mp4", "x", 0o600)
 	h.env = []string{"CASTER_TEST_CAST=1", "HOME=" + dir, "XDG_RUNTIME_DIR=" + filepath.Join(dir, "r"), "XDG_STATE_HOME=" + filepath.Join(dir, "state"),
-		"XDG_CONFIG_HOME=" + filepath.Join(dir, "config"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "BEAM_NO_DISCOVERY=1", "LANG=C.UTF-8",
-		"DLNA_PORT=0", "PATH=" + filepath.Join(dir, "bin") + ":" + os.Getenv("PATH"), "TMPDIR=" + dir}
+		"XDG_CONFIG_HOME=" + filepath.Join(dir, "config"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "RIMOKON_NO_DISCOVERY=1", "LANG=C.UTF-8",
+		"RIMOKON_DLNA_PORT=0", "PATH=" + filepath.Join(dir, "bin") + ":" + os.Getenv("PATH"), "TMPDIR=" + dir}
 	return h
 }
 
@@ -541,7 +543,7 @@ func TestClaim(t *testing.T) {
 	}
 }
 
-func TestAnErrorsOtherTextInBeamsLog(t *testing.T) {
+func TestAnErrorsOtherTextInRimokonsLog(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	var own bytes.Buffer
 	(&serviceLog{w: &own}).failed("play", fmt.Errorf("it: %w", &Error{"can't play Secret Film", "can't play a file"}))
@@ -585,9 +587,9 @@ func TestTheSocket(t *testing.T) {
 			line, _ := bufio.NewReader(c).ReadBytes('\n')
 			c.Close()
 			var o map[string]any
-			v, err := py.LoadText(line) // a name's odd byte survives it
+			v, err := jsonv.LoadText(line) // a name's odd byte survives it
 			if err == nil {
-				err = json.Unmarshal([]byte(strings.ReplaceAll(py.Dumps(v, true), `\udc`, `_dc`)), &o)
+				err = json.Unmarshal([]byte(strings.ReplaceAll(jsonv.Dumps(v, true), `\udc`, `_dc`)), &o)
 			}
 			if err != nil {
 				h.Errorf("%s: %q %v", l, line, err)
@@ -602,7 +604,7 @@ func TestTheSocket(t *testing.T) {
 				if instance, _ := o["instance"].(string); instance == "" {
 					t.Errorf("%s: missing instance: %v", l, o)
 				}
-				delete(o, "instance") // the Python socket fixture did not have this field
+				delete(o, "instance") // The recorded replies predate the instance field.
 			}
 			out = append(out, o)
 		}
@@ -615,7 +617,7 @@ func TestTheSocket(t *testing.T) {
 	if got[0]["error"] != "bad request" || got[9]["tv"] != "living" || got[2]["tv"] != nil {
 		t.Error(got[0], got[9], got[2])
 	}
-	// Only Go's: cast hung up on these without a word
+	// Malformed requests must get an error before the connection closes.
 	for line, want := range map[string]string{`[1]`: "bad request", `{"cmd": "play", "args": 5}`: "bad request", `{"cmd": 5}`: "unknown command 5"} {
 		if o := h.tell(line); o["error"] != want {
 			t.Errorf("%s: %v", line, o)
@@ -628,7 +630,7 @@ func TestTheSocket(t *testing.T) {
 	io.WriteString(two, `{"cmd": "sta`)
 	h.tell(`{"cmd": "stop"}`)
 
-	// The Python service's, taken from it while it was here
+	// Compare with the recorded service replies.
 	var theirs []map[string]any
 	if data, err := os.ReadFile("testdata/python-socket.json"); err != nil || json.Unmarshal(data, &theirs) != nil || len(theirs) != len(lines) {
 		t.Fatal("testdata/python-socket.json:", err)

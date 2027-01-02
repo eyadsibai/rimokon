@@ -2,7 +2,7 @@ package atvremote
 
 // The messages the simulator sends and reads, from polo.proto (pairing) and
 // remotemessage.proto (the remote), as androidtvremote2 0.3.3 ships them. Only the fields a
-// TV and Beam use are here.
+// TV and Rimokon use are here.
 
 // Pairing: OuterMessage and what it carries (polo.proto, proto2).
 const (
@@ -48,7 +48,7 @@ const (
 	keyVolumeMute = 164
 )
 
-// Feature bits (androidtvremote2's Feature): what a TV says it supports in remote_configure.
+// Feature bits: what a TV says it supports in remote_configure.
 const (
 	featurePing    = 1 << 0
 	featureKey     = 1 << 1
@@ -59,7 +59,7 @@ const (
 	featureVolume  = 1 << 6
 	featureAppLink = 1 << 9
 
-	// What a Google TV says it has: everything androidtvremote2 knows of
+	// What a Google TV says it has: all of them
 	defaultFeatures = featurePing | featureKey | featureIME | featureVoice | featureUnknown | featurePower |
 		featureVolume | featureAppLink
 )
@@ -127,6 +127,8 @@ func setVolume(level, max int, muted bool) []byte {
 func pingRequest(val int) []byte {
 	return remote(rmPingRequest, enc(nil).varint(1, uint64(val)))
 }
+
+func pingResponse(val uint64) []byte { return remote(rmPingResponse, enc(nil).varint(1, val)) }
 
 // linkRefused: the remote_error a TV sends for a link it can't open, the request it refused
 // inside it, as the remote service echoes it back.

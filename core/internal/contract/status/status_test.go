@@ -1,10 +1,10 @@
 //go:build linux || darwin
 
-// Package status is beam's contract on what the remotes ask it for: beam status --json for
-// whatever is set up, the sleep timer (beam tv off --in and --cancel), the favourite apps
-// (beam apps) and the videos (beam videos). The Omarchy bar, the Mac app, beam web and the
-// MCP server all draw their remote from beam status --json and beam apps --json, the caster
-// lists beam videos, and each sets the timer. Each kind of TV's own half of the status is in
+// Package status is rimokon's contract on what the remotes ask it for: rimokon status --json for
+// whatever is set up, the sleep timer (rimokon tv off --in and --cancel), the favourite apps
+// (rimokon apps) and the videos (rimokon videos). The Omarchy bar, the Mac app, rimokon web and the
+// MCP server all draw their remote from rimokon status --json and rimokon apps --json, the caster
+// lists rimokon videos, and each sets the timer. Each kind of TV's own half of the status is in
 // its own suite (contract/lg, contract/samsung, ...).
 package status
 
@@ -26,10 +26,10 @@ import (
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
 const (
-	config  = "config/beam/config.toml"
-	scenes  = "config/beam/scenes"
-	learned = "state/beam/learned"
-	log     = "state/beam/beam.log"
+	config  = "config/rimokon/config.toml"
+	scenes  = "config/rimokon/scenes"
+	learned = "state/rimokon/learned"
+	log     = "state/rimokon/rimokon.log"
 	sleeps  = "run/rimokon-sleep"
 )
 
@@ -45,14 +45,13 @@ speaker.den.host = "127.0.0.51"
 speaker.den.pid = "5"
 `
 
-// deviceTools are what a TV or a speaker is reached with: none of these commands runs one
-// (the harness's own tripwires have the old TV tools).
+// deviceTools catch any command that tries to reach a TV or speaker directly.
 var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
 // to is changes to the simulator (lg.Sim.Set says what there is).
 type to = map[string]any
 
-// home is a scratch home with beam installed, with the device tools replaced by tripwires.
+// home is a scratch home with rimokon installed, with the device tools replaced by tripwires.
 type home struct {
 	*contract.Home
 	t    *testing.T
@@ -85,9 +84,9 @@ func newTV(t *testing.T) *home {
 	})
 	h.host = h.sim.Host()
 	h.config("", "")
-	r := h.Beam("tv", "status") // pairs
+	r := h.Rimokon("tv", "status") // pairs
 	if r.Code != 0 {
-		t.Fatalf("beam tv status, to pair: exit %d, %q", r.Code, r.Err)
+		t.Fatalf("rimokon tv status, to pair: exit %d, %q", r.Code, r.Err)
 	}
 	h.remove(log)
 	return h
@@ -178,14 +177,14 @@ func decode(t *testing.T, text string) (v any) {
 	return v
 }
 
-// pyJSON is JSON text again as Python's json.dumps(ensure_ascii=False) writes it, its
-// objects' keys in the order they came: with indent, indent=2.
-func pyJSON(t *testing.T, text string, indent bool) string {
+// asPrinted is text, a JSON value, in the form that Rimokon prints: its keys in their order and
+// non-ASCII text as it is. For multi-line output it indents each level by two spaces.
+func asPrinted(t *testing.T, text string, indent bool) string {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
 	var b strings.Builder
-	if err := pyValue(dec, &b, indent, 0); err != nil {
+	if err := printValue(dec, &b, indent, 0); err != nil {
 		t.Fatalf("not JSON (%v): %q", err, text)
 	}
 	if _, err := dec.Token(); err != io.EOF {
@@ -194,7 +193,7 @@ func pyJSON(t *testing.T, text string, indent bool) string {
 	return b.String()
 }
 
-func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) error {
+func printValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -216,9 +215,9 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 				if err != nil {
 					return err
 				}
-				b.WriteString(pyString(key.(string)) + ": ")
+				b.WriteString(quoted(key.(string)) + ": ")
 			}
-			if err := pyValue(dec, b, indent, depth+1); err != nil {
+			if err := printValue(dec, b, indent, depth+1); err != nil {
 				return err
 			}
 		}
@@ -230,7 +229,7 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 		}
 		b.WriteString(closing)
 	case string:
-		b.WriteString(pyString(v))
+		b.WriteString(quoted(v))
 	case json.Number:
 		b.WriteString(v.String())
 	case bool:
@@ -241,8 +240,8 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 	return nil
 }
 
-// pyString is a string as Python's json.dumps(ensure_ascii=False) quotes it.
-func pyString(s string) string {
+// quoted is s as a JSON string, with non-ASCII characters as they are.
+func quoted(s string) string {
 	var b bytes.Buffer
 	b.WriteByte('"')
 	for _, r := range s {

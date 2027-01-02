@@ -85,7 +85,7 @@ func TestDialRefusedOrSilent(t *testing.T) {
 	}
 }
 
-// A device that refuses to say its status isn't connected to (pychromecast waited for one).
+// A device that refuses to say its status isn't connected to.
 func TestDialStatusRefused(t *testing.T) {
 	d := device(t)
 	d.Deny = map[string]string{"GET_STATUS": "token=abc"}
@@ -497,7 +497,7 @@ func TestLaunchCancelled(t *testing.T) {
 	}
 }
 
-// A media command names the app's session, as pychromecast's do; GET_STATUS doesn't.
+// A media command names the app's session; GET_STATUS doesn't.
 func TestSessionID(t *testing.T) {
 	d := device(t)
 	d.Play("PLAYING")

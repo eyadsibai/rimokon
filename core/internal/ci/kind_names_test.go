@@ -17,7 +17,7 @@ import (
 )
 
 // What a kind of TV or speaker is like is its driver's to say (device.Kind, device.SpeakerKind, or an
-// interface), and how rimokon tv words it is cli's voices' (#848). So the rest of the program doesn't
+// interface), and how rimokon tv words it is in cli's wordings (#848). So the rest of the program doesn't
 // name kinds, but for what's here, each with its reason: "<file> <declaration>: <the names in it, in
 // order>". A name that isn't here fails the test, and so does a line that nothing needs any more.
 var kindNames = []struct {
@@ -25,7 +25,10 @@ var kindNames = []struct {
 	in  []string
 }{
 	{"the words of the website's page for each kind; what works is asked of device.Kind", []string{
-		"tvpages/tvpages.go pages: lg samsung androidtv roku chromecast dlna cec",
+		"tvpages/tvpages.go pages: lg samsung androidtv firetv roku chromecast dlna cec",
+	}},
+	{"the last word of some apps' package names on Android, which says nothing about the app", []string{
+		"shared/androidshell/shell.go Label: androidtv",
 	}},
 	{"the ContentDirectory library protocol, independent of the receiving TV", []string{
 		"shared/library/library.go DLNAKind: dlna",
@@ -38,26 +41,27 @@ var kindNames = []struct {
 		"caster/player.go newPlayer: dlna",
 		"caster/queue.go queuePlayer.loadQueue: chromecast chromecast",
 		"caster/queue.go savedQueue: dlna",
+		"caster/speakers_player.go tv.on: dlna",
 		"caster/start.go queuePlayer.goTo: dlna dlna chromecast chromecast chromecast",
 		"caster/takeover.go client.takeoverAdd: dlna chromecast chromecast",
 		"caster/takeover.go Service.do: dlna chromecast chromecast",
 		"caster/tv.go tv.cast: chromecast",
 	}},
 	{"each kind's own help, and the names of its keys: this is their table", []string{
-		"cli/voice.go voices: lg roku samsung chromecast dlna cec androidtv",
+		"cli/wording.go wordings: lg roku samsung chromecast dlna cec androidtv firetv",
 	}},
 	{"the steps that setup takes the user through to pair each kind; DLNA says it's there by its state", []string{
-		"cli/setup_pair.go beam.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",
-		"cli/setup_pair.go beam.asksTV: dlna dlna",
+		"cli/setup_pair.go rimokon.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",
+		"cli/setup_pair.go rimokon.asksTV: dlna dlna",
 	}},
 	{"looking for HDMI-CEC adapters on this computer", []string{
-		"cli/adapters.go beam.adapters: cec",
-		"cli/setup.go beam.onHDMI: cec cec cec",
+		"cli/adapters.go rimokon.adapters: cec",
+		"cli/setup.go rimokon.onHDMI: cec cec cec",
 	}},
 	{"an HDMI-CEC TV's address has the adapter and the device on it", []string{
 		"planning/plan.go TVTarget: cec",
 		"sleeptimer/tv.go TVOf: cec",
-		"shared/config/setup.go TVSetup.AddTV: cec",
+		"shared/config/setup.go isAddress: cec",
 	}},
 	{"rimokon status says nothing was wrong while another command has the adapter, or it stalls", []string{
 		"cli/commands.go command.status: cec",
@@ -69,12 +73,12 @@ var kindNames = []struct {
 		"cli/test_screen.go command.testScreen: lg",
 	}},
 	{"the two ways to drive Moonlight on the TV", []string{
-		"cli/wireless.go beam.screenTV: lg androidtv",
+		"cli/wireless.go rimokon.screenTV: lg androidtv",
 	}},
 	{"rimokon sonos is for a Sonos alone, and soco-cli does the rest of it", []string{
 		"cli/explain.go explainSpeaker: sonos",
-		"cli/speaker.go beam.sonos: sonos",
-		"cli/volume_policy.go beam.sonosDelegationAllowed: sonos",
+		"cli/speaker.go rimokon.sonos: sonos",
+		"cli/volume_policy.go rimokon.sonosDelegationAllowed: sonos",
 	}},
 	{"a word that isn't a kind: v0.13.0's command dlna", []string{
 		"doctor/units.go gone: dlna",
@@ -82,9 +86,10 @@ var kindNames = []struct {
 	{"a word that isn't a kind: the command sonos, or that tool's name", []string{
 		"cli/cli.go commandWords: sonos",
 		"cli/parse.go parse: sonos",
-		"cli/soco.go beam.soco: sonos sonos",
-		"web/actions.go Beam.media: sonos",
+		"cli/soco.go rimokon.soco: sonos sonos",
+		"web/actions.go Rimokon.media: sonos",
 		"demo/commands.go authorize: sonos",
+		"qthost/allowed.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go Name: sonos",
 	}},
@@ -96,26 +101,26 @@ var kindNames = []struct {
 		"device/volume_policy.go AudioTarget.matches: cec cec musiccast heos",
 	}},
 	{"the IDs of the apps that Rimokon knows, one list for each system", []string{
-		"shared/apps/apps.go catalogIDs: samsung androidtv roku",
+		"shared/apps/apps.go catalogIDs: samsung androidtv firetv roku",
 		"shared/apps/favourites.go Check: lg samsung dlna cec chromecast androidtv samsung lg",
 	}},
 	{"what a device found on the network is", []string{
 		"shared/discover/devices.go order: chromecast dlna sonos heos musiccast",
 		"shared/discover/identify.go candidates.at: chromecast dlna androidtv androidtv samsung androidtv",
-		"shared/discover/identify.go kindOf: roku lg lg heos musiccast samsung samsung sonos sonos androidtv lg chromecast dlna",
+		"shared/discover/identify.go kindOf: roku firetv lg lg heos musiccast samsung samsung sonos sonos androidtv lg chromecast dlna",
 		"shared/discover/identify.go deviceOf: chromecast chromecast lg androidtv androidtv chromecast lg samsung androidtv lg samsung",
 		"shared/discover/speakers.go speakerDescription: dlna sonos sonos heos heos musiccast musiccast",
 		"shared/discover/speakers.go sonosDescription: sonos",
 	}},
 	{"the names that the settings and the environment have for the kinds", []string{
-		"shared/config/kinds.go OwnKinds: lg samsung androidtv roku chromecast dlna cec",
+		"shared/config/kinds.go OwnKinds: lg samsung androidtv firetv roku chromecast dlna cec",
 		"shared/config/kinds.go OwnSpeakerKinds: sonos heos musiccast",
 		"shared/config/kinds.go ReceiverKind: denon-avr",
 		"shared/config/kinds.go DefaultKind: lg",
 		"shared/config/kinds.go DefaultSpeakerKind: sonos",
 		"shared/config/kinds.go notCast: dlna",
-		"shared/config/settings.go TVKinds: lg lg lg lg samsung samsung samsung samsung androidtv androidtv androidtv androidtv roku roku roku dlna dlna dlna chromecast chromecast chromecast chromecast cec cec cec cec",
-		"shared/config/settings.go AddressVariable: lg samsung androidtv roku chromecast dlna cec",
+		"shared/config/settings.go TVKinds: lg lg lg lg samsung samsung samsung samsung androidtv androidtv androidtv androidtv roku roku roku firetv firetv firetv dlna dlna dlna chromecast chromecast chromecast chromecast cec cec cec cec",
+		"shared/config/settings.go AddressVariable: lg samsung androidtv roku firetv chromecast dlna cec",
 		"shared/config/settings.go SpeakerKinds: sonos sonos heos heos heos heos musiccast musiccast musiccast",
 	}},
 	{"the vendor in a device-info XML reply", []string{
@@ -185,9 +190,9 @@ func TestKindNamesOf(t *testing.T) {
 import "dlna"
 var x, words = map[string]bool{"cec": true, "lgtv": true}, 1
 const none = "LG"
-func (b *beam) run(kind string) bool { return kind != "lg" && kind != "heos" }
+func (b *rimokon) run(kind string) bool { return kind != "lg" && kind != "heos" }
 func plain() { say("an lg") }`)
-	want := []string{"a.go x: cec", "a.go beam.run: lg heos"}
+	want := []string{"a.go x: cec", "a.go rimokon.run: lg heos"}
 	if err != nil || !slices.Equal(got, want) {
 		t.Errorf("%q, %v, want %q", got, err, want)
 	}

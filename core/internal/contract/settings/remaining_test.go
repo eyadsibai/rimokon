@@ -2,8 +2,7 @@
 
 package settings
 
-// These cases were in tests/contract/test_beam_settings_go.py. The ordinary
-// settings contract's loopback hosts stand in for its original TEST-NET hosts.
+// Use loopback hosts so the settings tests stay inside the lab.
 
 import (
 	"fmt"
@@ -20,7 +19,7 @@ import (
 func TestInTheLog_ACurrentTVThatsGone(t *testing.T) {
 	h := newHome(t)
 	h.write("default = 'a'\nlog.debug = true\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n", nil)
-	r := h.Beam("link", "den")
+	r := h.Rimokon("link", "den")
 	if r.Code == 0 {
 		t.Fatal("a missing TV was accepted")
 	}
@@ -33,13 +32,13 @@ func TestInTheLog_ACurrentTVThatsGone(t *testing.T) {
 func TestAFirstWordThatsACommandOrAScene(t *testing.T) {
 	h := newHome(t)
 	h.write("[tv.scenes]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.film]\nkind = 'lg'\nhost = '127.0.0.21'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.22'\n", nil)
-	h.mkdir("config/beam/scenes", 0o700)
-	h.File("config/beam/scenes/film", "use b\n", 0o600)
+	h.mkdir("config/rimokon/scenes", 0o700)
+	h.File("config/rimokon/scenes/film", "use b\n", 0o600)
 	// Neither is taken for the TV of that name, and neither takes a word behind it
-	h.Beam("scenes", "tvs").Want(2, "", "beam: usage: rimokon scenes\n")
-	h.Beam("film", "tvs").Want(2, "", "beam: the scene 'film' takes no words after its name; for the TV: rimokon -t film tvs\n")
-	h.Beam("film", "now").Want(2, "", "beam: the scene 'film' takes no words after its name\n")
-	if r := h.Beam("film"); r.Code != 0 || strings.Contains(r.Out, "127.0.0.") {
+	h.Rimokon("scenes", "tvs").Want(2, "", "rimokon: usage: rimokon scenes\n")
+	h.Rimokon("film", "tvs").Want(2, "", "rimokon: the scene 'film' takes no words after its name; for the TV: rimokon -t film tvs\n")
+	h.Rimokon("film", "now").Want(2, "", "rimokon: the scene 'film' takes no words after its name\n")
+	if r := h.Rimokon("film"); r.Code != 0 || strings.Contains(r.Out, "127.0.0.") {
 		t.Errorf("film: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
 	if !slices.Contains(h.lines(configFile), "default = 'b'") {
@@ -50,7 +49,7 @@ func TestAFirstWordThatsACommandOrAScene(t *testing.T) {
 func TestLink_ASpeakerPickedThatsGone(t *testing.T) {
 	h := newHome(t)
 	h.write(usual, nil)
-	h.Beam("-s", "nowhere", "link", "none").Want(2, "", "beam: no speaker called 'nowhere' (known: arc, den)\n")
+	h.Rimokon("-s", "nowhere", "link", "none").Want(2, "", "rimokon: no speaker called 'nowhere' (known: arc, den)\n")
 	h.wantConf(usual)
 }
 
@@ -123,7 +122,7 @@ func TestPublicSettingsCommandsAtOnce(t *testing.T) {
 			if got := h.mode(where); got != mode {
 				t.Errorf("mode = %o, want %o", got, mode)
 			}
-			for _, dir := range []string{"config/beam", "state/beam"} {
+			for _, dir := range []string{"config/rimokon", "state/rimokon"} {
 				files, err := os.ReadDir(h.Path(dir))
 				must(t, err)
 				for _, file := range files {
@@ -139,8 +138,8 @@ func TestPublicSettingsCommandsAtOnce(t *testing.T) {
 func TestSettingsListsExactUsage(t *testing.T) {
 	h := newHome(t)
 	h.write(usual, nil)
-	h.Beam("tvs", "--yaml").Want(2, "", "beam: usage: rimokon tvs [--json]\n")
-	h.Beam("speakers", "arc").Want(2, "", "beam: usage: rimokon speakers [--json]\n")
+	h.Rimokon("tvs", "--yaml").Want(2, "", "rimokon: usage: rimokon tvs [--json]\n")
+	h.Rimokon("speakers", "arc").Want(2, "", "rimokon: usage: rimokon speakers [--json]\n")
 }
 
 func TestSettingsCommandsNameAnUnreadableFile(t *testing.T) {
@@ -152,7 +151,7 @@ func TestSettingsCommandsNameAnUnreadableFile(t *testing.T) {
 	for _, file := range []string{configFile, learnedFile} {
 		must(t, os.Chmod(h.Path(file), 0o200))
 		for _, args := range [][]string{{"tvs", "--json"}, {"use", "bed2"}, {"forget", "bed2"}, {"link", "den"}} {
-			h.Beam(args...).Want(1, "", "beam: can't read "+h.Path(file)+": permission denied\n")
+			h.Rimokon(args...).Want(1, "", "rimokon: can't read "+h.Path(file)+": permission denied\n")
 		}
 		must(t, os.Chmod(h.Path(file), 0o600))
 	}
@@ -162,22 +161,22 @@ func TestSettingsCommandsNameAnUnreadableFile(t *testing.T) {
 func TestSettingsCommandsLocateInvalidUTF8(t *testing.T) {
 	h := newHome(t)
 	h.File(configFile, "# one\ndefault = 'a'\nenvironment.X = \xe9t\xe9\n", 0o600)
-	h.Beam("use", "a").Want(2, "", "beam: can't read "+h.Path(configFile)+": it isn't UTF-8 text (byte 0xe9 on line 3)\n")
+	h.Rimokon("use", "a").Want(2, "", "rimokon: can't read "+h.Path(configFile)+": it isn't UTF-8 text (byte 0xe9 on line 3)\n")
 	h.write("", ptr("\xff"))
-	h.Beam("tvs").Want(2, "", "beam: can't read "+h.Path(learnedFile)+": it isn't UTF-8 text (byte 0xff on line 1)\n")
+	h.Rimokon("tvs").Want(2, "", "rimokon: can't read "+h.Path(learnedFile)+": it isn't UTF-8 text (byte 0xff on line 1)\n")
 }
 
 func TestForget_ALearnedTVGoesFromBothFiles(t *testing.T) {
 	h := newHome(t)
 	const learned = "RIMOKON_TV_den=\"lg 127.0.0.50\"\nRIMOKON_TV=den\nX=1\n"
 	h.write("cast.dlna_port = 1\n", ptr(learned))
-	h.Beam("forget", "den").Want(0, "forgot den\n", "")
+	h.Rimokon("forget", "den").Want(0, "forgot den\n", "")
 	h.wantConf("cast.dlna_port = 1\n")
 	if got := h.read(learnedFile); got != "X=1\n" {
 		t.Errorf("learned = %q", got)
 	}
 	h.write("[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.51'\n", ptr(learned))
-	h.Beam("forget", "den").Want(0, "forgot den\n", "")
+	h.Rimokon("forget", "den").Want(0, "forgot den\n", "")
 	h.wantConf("default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n")
 	if got := h.read(learnedFile); got != "RIMOKON_TV=den\nX=1\n" {
 		t.Errorf("learned = %q", got)
@@ -188,12 +187,12 @@ func TestLink_ALearnedLinkGoes(t *testing.T) {
 	h := newHome(t)
 	const learned = "RIMOKON_TV_den=\"lg 127.0.0.50 speaker=arc mac=aa:bb:cc:dd:ee:ff\"\n"
 	h.write("[tv.den]\nkind = 'lg'\nhost = '127.0.0.50'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n", ptr(learned))
-	h.Beam("link", "arc").Want(0, "", "")
+	h.Rimokon("link", "arc").Want(0, "", "")
 	if got := h.read(learnedFile); got != learned {
 		t.Errorf("learned = %q", got)
 	}
-	h.Beam("link", "none").Want(0, "", "")
-	if r := h.Beam("tvs"); r.Code != 0 || strings.Contains(r.Out, "arc") {
+	h.Rimokon("link", "none").Want(0, "", "")
+	if r := h.Rimokon("tvs"); r.Code != 0 || strings.Contains(r.Out, "arc") {
 		t.Errorf("tvs: exit %d, %q", r.Code, r.Out)
 	}
 	if got := h.read(learnedFile); got != "RIMOKON_TV_den='lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff'\n" {
@@ -204,9 +203,9 @@ func TestLink_ALearnedLinkGoes(t *testing.T) {
 func TestForget_ATVOfAnUnknownKind(t *testing.T) {
 	h := newHome(t)
 	h.write("[tv.a]\nkind = 'betamax'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n", nil)
-	h.Beam("link", "arc").Want(0, "", "")
-	h.Beam("use", "b").Want(0, "commands now go to b\n", "")
-	h.Beam("forget", "a").Want(0, "forgot a\n", "")
+	h.Rimokon("link", "arc").Want(0, "", "")
+	h.Rimokon("use", "b").Want(0, "commands now go to b\n", "")
+	h.Rimokon("forget", "a").Want(0, "forgot a\n", "")
 	h.wantConf("default = 'b'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n")
 }
 
@@ -230,5 +229,5 @@ func TestLogs_WithNonplainSettings(t *testing.T) {
 	const line = "2026-12-11T10:00:00.000+0000 cast INFO [7] hello\n"
 	h.write("environment.X = $(exit 3)\n", ptr(""))
 	h.File(logFile, line, 0o600)
-	h.Beam("logs").Want(0, line, "")
+	h.Rimokon("logs").Want(0, line, "")
 }

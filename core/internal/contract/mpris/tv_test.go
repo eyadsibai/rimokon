@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 )
 
-// The simulator's name for itself, which beam tv status says
+// The simulator's name for itself, which rimokon tv status says
 const simName = "Sony BRAVIA 4K VH2"
 
 // A media app in front: the player is there, with the app's name and the TV's, and the
@@ -68,7 +68,7 @@ func TestTV_ItGoesWhenNothingPlays(t *testing.T) {
 			d.look()
 			d.waitGone()
 			if owner := d.owner(bridgeName); owner == "" {
-				t.Error("beam mpris left the bus along with the player")
+				t.Error("rimokon mpris left the bus along with the player")
 			}
 			d.tv.Set(map[string]any{"power": "on", "app": "com.disney.disneyplus"})
 			if name != "home screen" { // that one waits for what it sees by itself
@@ -82,22 +82,22 @@ func TestTV_ItGoesWhenNothingPlays(t *testing.T) {
 	}
 }
 
-// With nothing to control from the start, the player never comes, but beam mpris runs.
+// With nothing to control from the start, the player never comes, but rimokon mpris runs.
 func TestTV_NothingToControl(t *testing.T) {
 	d := newDesk(t)
 	before := d.television().Connections
 	p := d.start()
-	d.Until("beam mpris to ask the TV", func() bool { return d.television().Connections > before })
+	d.Until("rimokon mpris to ask the TV", func() bool { return d.television().Connections > before })
 	quiet(3 * time.Second)
 	if d.shown() {
 		t.Error("the player is there, with the home screen in front")
 	}
 	if p.Ended() {
-		t.Errorf("beam mpris ended: %q", p.Err())
+		t.Errorf("rimokon mpris ended: %q", p.Err())
 	}
 }
 
-// The keys go to the TV through beam tv; as the TV doesn't say whether it plays, the player
+// The keys go to the TV through rimokon tv; as the TV doesn't say whether it plays, the player
 // says what the last key made of it. Next and Previous are fast-forward and rewind.
 func TestTV_TheKeys(t *testing.T) {
 	d := newDesk(t, showing(netflix))
@@ -145,11 +145,11 @@ func TestTV_Volume(t *testing.T) {
 	d.Until("the player's volume to be 0.4", func() bool { return d.prop(playerIface, "Volume") == 0.4 })
 }
 
-// With a speaker linked to the TV, beam vol is the speaker's: the player has no volume to
+// With a speaker linked to the TV, rimokon vol is the speaker's: the player has no volume to
 // offer (it says 1.0), and setting it does nothing.
 func TestTV_ASpeakerKeepsTheVolume(t *testing.T) {
 	d := newDesk(t, showing(netflix), withSpeaker)
-	d.Home = d.With("BEAM_LOG_DEBUG=1")
+	d.Home = d.With("RIMOKON_LOG_DEBUG=1")
 	d.start()
 	d.waitShown("Playing")
 	if v := d.prop(playerIface, "Volume"); v != 1.0 {
@@ -162,7 +162,7 @@ func TestTV_ASpeakerKeepsTheVolume(t *testing.T) {
 		t.Errorf("the TV's volume is %d", v)
 	}
 	if len(d.keys()) != before || strings.Contains(d.logged(), " vol: exit ") {
-		t.Errorf("beam mpris sent a volume command with a linked speaker: %s", d.logged())
+		t.Errorf("rimokon mpris sent a volume command with a linked speaker: %s", d.logged())
 	}
 }
 
@@ -226,16 +226,16 @@ func wantProps(t *testing.T, got map[string]dbus.Variant, want map[string]prop) 
 	}
 }
 
-// What the bar or a remote learns of the TV is on the player at once: beam mpris needn't ask.
+// What the bar or a remote learns of the TV is on the player at once: rimokon mpris needn't ask.
 // Here it can't: once the player's there, the program it runs answers nothing.
 func TestTV_HearsWhatAStatusLearns(t *testing.T) {
 	d := newDesk(t, showing(netflix))
 	d.start()
 	d.waitShown("Playing")
-	must(t, os.Rename(d.Path("install/bin/beam"), d.Path("install/bin/kept")))
+	must(t, os.Rename(d.Path("install/bin/rimokon"), d.Path("install/bin/kept")))
 	must(t, os.Remove(d.Path("bin/rimokon")))
 	must(t, os.Symlink(d.Path("install/bin/kept"), d.Path("bin/rimokon")))
-	d.File("install/bin/beam", "#!/bin/sh\nexit 1\n", 0o755)
+	d.File("install/bin/rimokon", "#!/bin/sh\nexit 1\n", 0o755)
 	d.tv.Set(map[string]any{"volume": 40})
 	if r := d.Run("rimokon", "status", "--json"); r.Code != 0 {
 		t.Fatalf("exit %d, %q", r.Code, r.Err)

@@ -16,9 +16,8 @@ import (
 
 var oidDNQualifier = asn1.ObjectIdentifier{2, 5, 4, 46}
 
-// serverCert makes the TV's certificate. A TV says its name and MAC address in the
-// certificate's subject, which is how a client learns them before pairing
-// (androidtvremote2's _parse_name_and_mac):
+// serverCert makes the TV's certificate. A TV says its name and MAC address in the certificate's
+// subject, which is how a client learns them before pairing:
 //
 //	"nexus":  dnQualifier=sim/sim/<name>, CN=atvremote/<mac>  (the name from dnQualifier)
 //	"shield": CN=atvremote/sim/sim/<name>/<mac>              (the name from CN, no dnQualifier)
@@ -69,11 +68,10 @@ func rsaKey(cert *x509.Certificate) (*rsa.PublicKey, error) {
 	return pub, nil
 }
 
-// PairingSecret is what both sides of a pairing work out from the code the TV shows:
-// SHA-256 over the client's modulus and exponent, the server's, then the code's last four
-// hex digits as two bytes. Each number is big-endian with no leading zero bytes
-// (androidtvremote2's _int_to_bytes). The code's first two digits are the secret's first
-// byte, which is how a client checks a code before sending anything.
+// PairingSecret is what both sides of a pairing work out from the code the TV shows: SHA-256 over
+// the client's modulus and exponent, the server's, then the code's last four hex digits as two
+// bytes. Each number is big-endian with no leading zero bytes. The code's first two digits are
+// the secret's first byte, which is how a client checks a code before sending anything.
 func PairingSecret(client, server *rsa.PublicKey, nonce []byte) []byte {
 	h := sha256.New()
 	h.Write(client.N.Bytes())

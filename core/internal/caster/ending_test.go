@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The moments when a service is hard to reach: too busy to take a connection, ending, or with
@@ -84,7 +84,7 @@ func TestACommandForOneThatsEnding(t *testing.T) {
 	c := h.client(io.Discard)
 	h.fake(func(cmd string) string {
 		if cmd == "hello" {
-			return py.Dumps(py.NewObject().Set("script", c.self.Script).Set("build", c.self.Build).Set("state", "playing"), true) + "\n"
+			return jsonv.Dumps(jsonv.NewObject().Set("script", c.self.Script).Set("build", c.self.Build).Set("state", "playing"), true) + "\n"
 		}
 		return ""
 	})
@@ -134,7 +134,7 @@ type slow struct {
 	posted  int
 }
 
-func (p *slow) Do(string, []any, *py.Object) error {
+func (p *slow) Do(string, []any, *jsonv.Object) error {
 	<-p.let
 	for range p.posting {
 		p.s.Post("prepare", func() { p.mu.Lock(); p.posted++; p.mu.Unlock() })
@@ -228,7 +228,7 @@ func TestAClientOfABusyPlayer(t *testing.T) {
 	}
 	conn.SetDeadline(time.Now().Add(15 * time.Second))
 	o, err := ask(conn, request("pause", nil, nil))
-	if err != nil || o.Has("ok") || text(py.AsObject(o.Get("state")).Get("state")) != "idle" {
+	if err != nil || o.Has("ok") || text(jsonv.AsObject(o.Get("state")).Get("state")) != "idle" {
 		t.Error(o, err)
 	}
 }

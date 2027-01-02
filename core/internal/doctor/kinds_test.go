@@ -17,7 +17,7 @@ import (
 // RIMOKON_GOLDEN=write records them again. toaster is a kind that nobody knows.
 func TestWhatDoctorSaysOfEachKind(t *testing.T) {
 	const at = "192.0.2.10"
-	tvs := []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "toaster"}
+	tvs := []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "toaster"}
 	speakers := []string{"sonos", "heos", "musiccast"}
 	table := kindtable.New(append(tvs, speakers...)...)
 	say := func(what, kind, group, fields string, before func(l *lab)) {
@@ -39,7 +39,7 @@ func TestWhatDoctorSaysOfEachKind(t *testing.T) {
 		}
 	}
 	on := func(l *lab) {
-		for _, port := range []string{"3001", "8002", "6466", "8009", "1400", "1255", "80"} {
+		for _, port := range []string{"3001", "8002", "6466", "5555", "8009", "1400", "1255", "80"} {
 			l.open[at+":"+port] = true
 		}
 	}
@@ -50,7 +50,7 @@ func TestWhatDoctorSaysOfEachKind(t *testing.T) {
 		say("a TV that's on", kind, "tv", host, on)
 		say("a TV that's on, paired", kind, "tv", host, func(l *lab) {
 			on(l)
-			for _, path := range []string{pair.Path("lg", "box", "client-key"), pair.Path("samsung", "box", "token"),
+			for _, path := range []string{pair.Path("lg", "box", "client-key"), pair.Path("samsung", "box", "token"), pair.Path("firetv", "box", "adb-key"),
 				config.SecretFile("androidtv-cert.pem"), config.SecretFile("androidtv-key.pem")} {
 				l.write(path, "key")
 			}
@@ -87,7 +87,7 @@ func TestWhatDoctorSaysOfEachKind(t *testing.T) {
 			on(l)
 			l.tools["ufw"] = true
 			l.services("ufw")
-			t.Setenv("DLNA_PORT", "0")
+			t.Setenv("RIMOKON_DLNA_PORT", "0")
 		})
 	}
 	for _, kind := range speakers {

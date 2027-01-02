@@ -17,7 +17,7 @@ The best candidates come first.
 | **[Philips that asks for a code](#philips-that-asks-for-a-code)**, and Titan OS | **Not now.** The known way needs a key, and no page says where it came from | The origin of that key |
 | **[Hisense with VIDAA](#hisense-with-vidaa)** | **Not now.** The known way needs a certificate and a key out of Hisense's app | Hisense's description of its own way for other programs |
 
-A set with Android TV, Google TV or Roku works already, whatever its brand. That covers most Sony sets from about 2015 on, and many from Philips and Hisense. Some of the sets in the table may take casts today. `rimokon discover` then lists them as `dlna` or `chromecast`.
+A set with Android TV, Google TV, Roku or Fire TV works already, whatever its brand. (Fire TV means Amazon's Fire OS, and was tried on a simulator only.) That covers most Sony sets from about 2015 on, and many from Philips and Hisense. Some of the sets in the table may take casts today. `rimokon discover` then lists them as `dlna` or `chromecast`.
 
 ## What to do first
 

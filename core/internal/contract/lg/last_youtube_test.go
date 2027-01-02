@@ -11,12 +11,12 @@ import (
 	"time"
 )
 
-const lastSearchUsage = "beam: usage: rimokon youtube search [--on-tv] <query> | --stdin\n"
-const lastLinkNotSearch = "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n"
+const lastSearchUsage = "rimokon: usage: rimokon youtube search [--on-tv] <query> | --stdin\n"
+const lastLinkNotSearch = "rimokon: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n"
 
 func TestLGPublicYouTubeSearch_Launch(t *testing.T) {
 	h := newTV(t)
-	h.yt().Home.Beam("youtube", "search", "--on-tv", "nature", "documentary").Want(0, searched, "")
+	h.yt().Home.Rimokon("youtube", "search", "--on-tv", "nature", "documentary").Want(0, searched, "")
 	h.baseWantApp(baseYouTube)
 	h.wantSearch("nature documentary")
 	l := baseSearchLaunch("nature%20documentary")
@@ -25,8 +25,8 @@ func TestLGPublicYouTubeSearch_Launch(t *testing.T) {
 
 func TestLGPublicYouTubeSearch_CloseGoesBack(t *testing.T) {
 	h := newTV(t)
-	h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
-	h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
+	h.yt().Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	h.Home.Rimokon("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
 	h.baseWantApp(liveTV)
 }
 
@@ -43,7 +43,7 @@ func TestLGPublicYouTubeSearch_AlreadyOnScreen(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(to{"app": baseYouTube})
-			h.input(c.stdin).Home.Beam(append([]string{"youtube", "search"}, c.args...)...).Want(0, searched, "")
+			h.input(c.stdin).Home.Rimokon(append([]string{"youtube", "search"}, c.args...)...).Want(0, searched, "")
 			h.wantSearch(c.query)
 			h.baseWantLaunches(baseSearchLaunch(c.escaped))
 		})
@@ -54,7 +54,7 @@ func TestLGPublicYouTubeSearch_SlowStart(t *testing.T) {
 	t.Run("waits", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"launch_delay": 1.5})
-		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+		h.yt().Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
 		h.baseWantApp(baseYouTube)
 		h.wantSearch("rain")
 		l := baseSearchLaunch("rain")
@@ -63,42 +63,42 @@ func TestLGPublicYouTubeSearch_SlowStart(t *testing.T) {
 	t.Run("late start", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"launch_delay": 3})
-		h.yt().with("LGTV_YT_START=1").Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "beam: the TV's YouTube app didn't come on screen; once it's up, search again\n")
+		h.yt().with("RIMOKON_LG_YT_START=1").Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(1, "", "rimokon: the TV's YouTube app didn't come on screen; once it's up, search again\n")
 		h.baseWantLaunches(baseSearchLaunch("rain"))
 		h.Until("YouTube on screen", func() bool { return h.state().App == baseYouTube })
-		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
+		h.Home.Rimokon("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
 	})
 	t.Run("lost reply", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"unanswered": []string{"ssap://system.launcher/launch"}})
-		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "beam: ytsearch failed: the TV didn't answer\n")
+		h.yt().Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(1, "", "rimokon: ytsearch failed: the TV didn't answer\n")
 		h.sim.Set(to{"unanswered": []string{}, "app": baseYouTube})
-		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
+		h.Home.Rimokon("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
 	})
 }
 
 func TestLGPublicYouTubeSearch_ViewerLeavesOrTVRefuses(t *testing.T) {
 	t.Run("viewer leaves during settle", func(t *testing.T) {
 		h := newTV(t)
-		// Change at the simulator's foreground reply, so Beam has already seen YouTube.
+		// Change at the simulator's foreground reply, so Rimokon has already seen YouTube.
 		h.sim.Set(to{"foreground_delay": 0.3, "leave_once_seen": to{baseYouTube: "netflix"}})
-		h.with("LGTV_YT_SETTLE=3").Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, left, "")
+		h.with("RIMOKON_LG_YT_SETTLE=3").Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, left, "")
 		h.baseWantApp("netflix")
 		h.baseWantLaunches(baseSearchLaunch("rain"))
 	})
 	t.Run("foreground refused", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 insufficient permissions"}})
-		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, unsure, "")
+		h.yt().Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, unsure, "")
 		h.baseWantLaunches(baseSearchLaunch("rain"))
 		h.sim.Set(to{"errors": to{}})
-		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\n", "")
+		h.Home.Rimokon("close", "youtube").Want(0, "closed YouTube\n", "")
 		h.baseWantApp(baseHomeApp)
 	})
 	t.Run("launch refused", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"errors": to{"ssap://system.launcher/launch": "401 insufficient permissions"}})
-		h.Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "beam: ytsearch failed: 401 insufficient permissions\n")
+		h.Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(1, "", "rimokon: ytsearch failed: 401 insufficient permissions\n")
 	})
 }
 
@@ -108,20 +108,20 @@ func TestLGPublicYouTubeSearch_UsagePrivacyAndOff(t *testing.T) {
 		args  []string
 		stdin string
 	}{{[]string{"--on-tv"}, ""}, {[]string{"--on-tv", "--stdin"}, "  \n"}, {[]string{"--on-tv", "--stdin"}, ""}, {[]string{"--on-tv", "--stdin", "x"}, "y\n"}, {[]string{"--on-tv", " \t "}, ""}} {
-		h.input(c.stdin).Home.Beam(append([]string{"youtube", "search"}, c.args...)...).Want(2, "", lastSearchUsage)
+		h.input(c.stdin).Home.Rimokon(append([]string{"youtube", "search"}, c.args...)...).Want(2, "", lastSearchUsage)
 	}
-	for _, c := range []struct{ stdin, err string }{{"\xff\n", "beam: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 16385) + "\n", "beam: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "beam: the line on stdin is longer than 16 KB\n"}} {
-		h.input(c.stdin).Home.Beam("youtube", "search", "--on-tv", "--stdin").Want(1, "", c.err)
+	for _, c := range []struct{ stdin, err string }{{"\xff\n", "rimokon: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 16385) + "\n", "rimokon: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "rimokon: the line on stdin is longer than 16 KB\n"}} {
+		h.input(c.stdin).Home.Rimokon("youtube", "search", "--on-tv", "--stdin").Want(1, "", c.err)
 	}
-	h.with("LC_ALL=C").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(1, "", "beam: nothing came on stdin\n")
-	h.with("LC_ALL=C.UTF-8").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(2, "", lastSearchUsage)
+	h.with("LC_ALL=C").Home.Rimokon("youtube", "search", "--on-tv", "\u2003").Want(1, "", "rimokon: nothing came on stdin\n")
+	h.with("LC_ALL=C.UTF-8").Home.Rimokon("youtube", "search", "--on-tv", "\u2003").Want(2, "", lastSearchUsage)
 	for _, stdin := range []string{"https://youtu.be/dQw4w9WgXcQ?t=s3cret\n", "  HTTP://example.com/x?k=s3cret  \n"} {
-		h.input(stdin).Home.Beam("youtube", "search", "--on-tv", "--stdin").Want(1, "", lastLinkNotSearch)
+		h.input(stdin).Home.Rimokon("youtube", "search", "--on-tv", "--stdin").Want(1, "", lastLinkNotSearch)
 	}
-	h.Home.Beam("youtube", "search", "--on-tv", "https://example.com/s3cret").Want(1, "", lastLinkNotSearch)
+	h.Home.Rimokon("youtube", "search", "--on-tv", "https://example.com/s3cret").Want(1, "", lastLinkNotSearch)
 	h.baseWantLaunches()
 	h.sim.Set(to{"power": "off"})
-	h.Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", notOn)
+	h.Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(1, "", notOn)
 	h.baseWantLaunches()
 }
 
@@ -137,7 +137,7 @@ func TestLGPublicYouTubeSearch_WakeAndInterrupt(t *testing.T) {
 	})
 	t.Run("interrupt while settling", func(t *testing.T) {
 		h := newTV(t)
-		p := h.with("LGTV_YT_SETTLE=30").start("youtube", "search", "--on-tv", "rain")
+		p := h.with("RIMOKON_LG_YT_SETTLE=30").start("youtube", "search", "--on-tv", "rain")
 		h.Until("YouTube on screen", func() bool { return h.state().App == baseYouTube })
 		time.Sleep(500 * time.Millisecond) // the launch reply has arrived and the app is settling
 		p.CtrlC()
@@ -148,14 +148,14 @@ func TestLGPublicYouTubeSearch_WakeAndInterrupt(t *testing.T) {
 		h := newTV(t)
 		h.withMAC()
 		h.sim.Set(to{"power": "off"})
-		term := h.yt().with(noWOL).ScriptInTerminal("for i in 1 2 3; do beam youtube search --on-tv rain; echo 'went on'; done")
+		term := h.yt().with(noWOL).ScriptInTerminal("for i in 1 2 3; do rimokon youtube search --on-tv rain; echo 'went on'; done")
 		term.WaitFor(strings.TrimSpace(waking))
 		term.Type("\x03")
 		wantInterruptedScript(t, term)
 	})
 	t.Run("script while settling", func(t *testing.T) {
 		h := newTV(t)
-		term := h.with("LGTV_YT_SETTLE=30").ScriptInTerminal("for i in 1 2 3; do beam youtube search --on-tv rain; echo 'went on'; done")
+		term := h.with("RIMOKON_LG_YT_SETTLE=30").ScriptInTerminal("for i in 1 2 3; do rimokon youtube search --on-tv rain; echo 'went on'; done")
 		h.Until("YouTube on screen", func() bool { return h.state().App == baseYouTube })
 		term.Type("\x03")
 		wantInterruptedScript(t, term)
@@ -163,7 +163,7 @@ func TestLGPublicYouTubeSearch_WakeAndInterrupt(t *testing.T) {
 	})
 	t.Run("ignored signal", func(t *testing.T) {
 		h := newTV(t)
-		p := h.with("LGTV_YT_SETTLE=3").Script("trap '' INT; exec beam youtube search --on-tv rain")
+		p := h.with("RIMOKON_LG_YT_SETTLE=3").Script("trap '' INT; exec rimokon youtube search --on-tv rain")
 		h.Until("YouTube on screen", func() bool { return h.state().App == baseYouTube })
 		p.CtrlC()
 		time.Sleep(500 * time.Millisecond)
@@ -180,14 +180,14 @@ func TestLGPublicYouTubeSearch_ListedResults(t *testing.T) {
 cat > "$HOME/yt-input"
 printf '%s\n' '{"entries":[{"id":"aaaaaaaaaaa","title":"Rain","channel":"C","duration":60},{"title":"no id"}]}'`)
 	const result = `{"id": "aaaaaaaaaaa", "title": "Rain", "channel": "C", "duration": 60, "live": false, "views": null}` + "\n"
-	h.Home.Beam("youtube", "search", "cats", "#shorts", "s3cret").Want(0, result, "")
+	h.Home.Rimokon("youtube", "search", "cats", "#shorts", "s3cret").Want(0, result, "")
 	if got := h.read("yt-argv"); got != "--flat-playlist\n-J\n--no-warnings\n--config-locations\n-\n" {
 		t.Errorf("yt-dlp argv = %q", got)
 	}
 	if got := h.read("yt-input"); got != "'ytsearch15:cats #shorts s3cret'\n" {
 		t.Errorf("yt-dlp stdin = %q", got)
 	}
-	h.input("  it's   raining \nmore\n").Home.Beam("youtube", "search", "--stdin").Want(0, result, "")
+	h.input("  it's   raining \nmore\n").Home.Rimokon("youtube", "search", "--stdin").Want(0, result, "")
 	if got := h.read("yt-input"); got != "'ytsearch15:it'\"'\"'s raining'\n" {
 		t.Errorf("yt-dlp stdin = %q", got)
 	}
@@ -195,7 +195,7 @@ printf '%s\n' '{"entries":[{"id":"aaaaaaaaaaa","title":"Rain","channel":"C","dur
 		cmd  []string
 		want string
 	}{{[]string{"youtube", "search"}, "ytsearch15:cats\n"}, {[]string{"tv", "ytsearch"}, "'ytsearch15:cats https://evil.example/x'\n"}} {
-		h.Home.Beam(append(c.cmd, "cats\nhttps://evil.example/x")...).Want(0, result, "")
+		h.Home.Rimokon(append(c.cmd, "cats\nhttps://evil.example/x")...).Want(0, result, "")
 		if got := h.read("yt-input"); got != c.want {
 			t.Errorf("yt-dlp stdin = %q", got)
 		}
@@ -203,7 +203,7 @@ printf '%s\n' '{"entries":[{"id":"aaaaaaaaaaa","title":"Rain","channel":"C","dur
 	h.baseWantLaunches()
 	h.Stub("yt-dlp", `cat >/dev/null
 printf '%s\n' '{"entries":[{"id":"bbbbbbbbbbb","title":"Ünïcode ☔","channel":null,"duration":61.5,"live_status":"is_live","view_count":12}]}'`)
-	h.Home.Beam("youtube", "search", "x").Want(0, `{"id": "bbbbbbbbbbb", "title": "Ünïcode ☔", "channel": "", "duration": 61.5, "live": true, "views": 12}`+"\n", "")
+	h.Home.Rimokon("youtube", "search", "x").Want(0, `{"id": "bbbbbbbbbbb", "title": "Ünïcode ☔", "channel": "", "duration": 61.5, "live": true, "views": 12}`+"\n", "")
 }
 
 func TestLGPublicYouTubeSearch_ListedErrors(t *testing.T) {
@@ -211,21 +211,21 @@ func TestLGPublicYouTubeSearch_ListedErrors(t *testing.T) {
 	h.Stub("yt-dlp", `cat >/dev/null
 printf '%s\n' 'WARNING: x' "ERROR: [youtube:search] query 'rain s3cret' page 1 via https://www.youtube.com/s?q=s3cret failed" >&2
 exit 1`)
-	h.Home.Beam("youtube", "search", "rain", "s3cret").Want(1, "", "beam: ERROR: [youtube:search] query 'the search' page 1 via the link failed\n")
+	h.Home.Rimokon("youtube", "search", "rain", "s3cret").Want(1, "", "rimokon: ERROR: [youtube:search] query 'the search' page 1 via the link failed\n")
 	h.Stub("yt-dlp", `cat >/dev/null; echo notjson`)
-	p := h.Home.Beam("youtube", "search", "rain")
-	if p.Code != 2 || p.Out != "" || !strings.HasPrefix(p.Err, "beam: ") || strings.Contains(p.Err, "rain") {
+	p := h.Home.Rimokon("youtube", "search", "rain")
+	if p.Code != 2 || p.Out != "" || !strings.HasPrefix(p.Err, "rimokon: ") || strings.Contains(p.Err, "rain") {
 		t.Errorf("malformed yt-dlp response: %d %q %q", p.Code, p.Out, p.Err)
 	}
 	seen := h.ytdlp()
-	h.input("https://youtu.be/dQw4w9WgXcQ?t=s3cret\n").Home.Beam("youtube", "search", "--stdin").Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+	h.input("https://youtu.be/dQw4w9WgXcQ?t=s3cret\n").Home.Rimokon("youtube", "search", "--stdin").Want(1, "", "rimokon: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
 	if _, err := os.Stat(h.Path(seen)); !os.IsNotExist(err) {
 		t.Errorf("link invoked yt-dlp: %v", err)
 	}
-	h.Home.Beam("youtube", "search").Want(2, "", lastSearchUsage)
-	h.input("\n").Home.Beam("youtube", "search", "--stdin").Want(2, "", lastSearchUsage)
-	for _, c := range []struct{ input, msg string }{{"\xff\n", "beam: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 20000), "beam: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "beam: the line on stdin is longer than 16 KB\n"}} {
-		h.input(c.input).Home.Beam("youtube", "search", "--stdin").Want(2, "", c.msg)
+	h.Home.Rimokon("youtube", "search").Want(2, "", lastSearchUsage)
+	h.input("\n").Home.Rimokon("youtube", "search", "--stdin").Want(2, "", lastSearchUsage)
+	for _, c := range []struct{ input, msg string }{{"\xff\n", "rimokon: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 20000), "rimokon: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "rimokon: the line on stdin is longer than 16 KB\n"}} {
+		h.input(c.input).Home.Rimokon("youtube", "search", "--stdin").Want(2, "", c.msg)
 	}
 }
 
@@ -238,7 +238,7 @@ func TestLGPublicYouTubePlay_StartAndClose(t *testing.T) {
 		}
 		h.baseWantApp(baseYouTube)
 		h.baseWantDIALLog("POST")
-		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
+		h.Home.Rimokon("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
 		h.baseWantApp(liveTV)
 	})
 	t.Run("stdin", func(t *testing.T) {
@@ -251,11 +251,11 @@ func TestLGPublicYouTubePlay_StartAndClose(t *testing.T) {
 	})
 }
 
-// YouTube was opened through Beam's public app alias, then left for another app.
+// YouTube was opened through Rimokon's public app alias, then left for another app.
 func (h *home) lastDIALPreviouslyOpenedOverSSAP() {
 	h.t.Helper()
-	h.Home.Beam("app", "youtube").Want(0, "launched YouTube\n", "")
-	h.Home.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.Home.Rimokon("app", "youtube").Want(0, "launched YouTube\n", "")
+	h.Home.Rimokon("app", "netflix").Want(0, "launched Netflix\n", "")
 	if got := h.state().DIAL.Screen; got != "" {
 		h.t.Fatalf("SSAP unexpectedly produced DIAL screen %q", got)
 	}
@@ -278,7 +278,7 @@ func TestLGPublicYouTubePlay_Reattach(t *testing.T) {
 				if strings.Contains(r.Out, waking) {
 					t.Errorf("unexpected wake %q", r.Out)
 				}
-				h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Netflix\n", "")
+				h.Home.Rimokon("close", "youtube").Want(0, "closed YouTube\nback to Netflix\n", "")
 			}
 		})
 	}
@@ -290,7 +290,7 @@ func TestLGPublicYouTubePlay_NoScreenOrRefusedStop(t *testing.T) {
 		h.sim.Set(to{"dial_screens": false})
 		h.lastDIALPreviouslyOpenedOverSSAP()
 		began := time.Now()
-		h.with(noWOL, "LGTV_YT_DIAL=3").Home.Beam("youtube", baseYTVideo).Want(1, "", "beam: the TV's YouTube app didn't give a screen id\n")
+		h.with(noWOL, "RIMOKON_LG_YT_DIAL=3").Home.Rimokon("youtube", baseYTVideo).Want(1, "", "rimokon: the TV's YouTube app didn't give a screen id\n")
 		if elapsed := time.Since(began); elapsed >= 20*time.Second {
 			t.Errorf("waited %s", elapsed)
 		}
@@ -300,7 +300,8 @@ func TestLGPublicYouTubePlay_NoScreenOrRefusedStop(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"dial_reattach": false, "dial_stop_refused": true})
 		h.lastDIALPreviouslyOpenedOverSSAP()
-		h.with(noWOL, "LGTV_YT_DIAL=15").Home.Beam("youtube", baseYTVideo).Want(1, "", "beam: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
+		h.lounged("RIMOKON_LG_YT_DIAL=15").Home.Rimokon("youtube", baseYTVideo).Want(1, "", "rimokon: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
+		h.baseWantDIALLog("POST", "DELETE")
 	})
 }
 
@@ -328,7 +329,25 @@ func TestLGPublicYouTubePlay_Wake(t *testing.T) {
 	t.Run("no MAC", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"power": "off"})
-		h.Home.Beam("youtube", "https://www.youtube.com/watch?v="+baseYTVideo).Want(1, "", notOn)
+		h.Home.Rimokon("youtube", "https://www.youtube.com/watch?v="+baseYTVideo).Want(1, "", notOn)
+		h.baseWantDIALLog()
+	})
+	// A real LG in Quick Start+ standby answers DIAL too, and would start YouTube with its screen off
+	t.Run("standby DIAL answers", func(t *testing.T) {
+		h := newTV(t)
+		h.withMAC()
+		h.sim.Set(to{"quick_start": true, "power": "Active Standby"})
+		p := h.with(noWOL).start("youtube", baseYTVideo)
+		h.Until("word of the TV, or YouTube", func() bool { return p.Out() != "" || p.Ended() || len(h.state().DIAL.Log) > 0 })
+		h.baseWantDIALLog()
+		h.baseWakeForYouTube(p)
+		h.baseStopAfterDIALScreen(p)
+		h.baseWantDIALLog("POST")
+	})
+	t.Run("standby DIAL answers, no MAC", func(t *testing.T) {
+		h := newTV(t)
+		h.sim.Set(to{"quick_start": true, "power": "Active Standby"})
+		h.with(noWOL).Rimokon("youtube", baseYTVideo).Want(1, "", notOn)
 		h.baseWantDIALLog()
 	})
 }
@@ -338,20 +357,20 @@ func TestLGPublicYouTubePlay_Usage(t *testing.T) {
 	for _, c := range []struct {
 		args       []string
 		stdin, err string
-	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "beam: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "beam: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
-		h.input(c.stdin).Home.Beam(append([]string{"youtube"}, c.args...)...).Want(2, "", c.err)
+	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "rimokon: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "rimokon: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
+		h.input(c.stdin).Home.Rimokon(append([]string{"youtube"}, c.args...)...).Want(2, "", c.err)
 	}
-	h.input("\n").Home.Beam("youtube", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
+	h.input("\n").Home.Rimokon("youtube", "--stdin").Want(1, "", "rimokon: nothing came on stdin\n")
 	h.baseWantDIALLog()
 }
 
 func TestLGPublicYouTube_WhichTV(t *testing.T) {
 	h := newTwoTVs(t)
-	h.yt().Home.Beam("bed", "youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	h.yt().Home.Rimokon("bed", "youtube", "search", "--on-tv", "rain").Want(0, searched, "")
 	if a, b := len(h.state().Launches), len(stateOf(t, h.sim2).Launches); a != 0 || b != 2 {
 		t.Errorf("launches: living %d bedroom %d", a, b)
 	}
-	h.Home.Beam("-t", "bedroom", "close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
+	h.Home.Rimokon("-t", "bedroom", "close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
 	p := h.with(noWOL).start("bedroom", "youtube", baseYTVideo)
 	h.Within(40*time.Second, "bedroom's DIAL screen", func() bool { return stateOf(t, h.sim2).DIAL.Screen != "" || p.Ended() })
 	if p.Ended() {
@@ -367,14 +386,14 @@ func TestLGPublicYouTube_WhichTV(t *testing.T) {
 func TestLGPublicYouTube_SpeakerAndOtherTVs(t *testing.T) {
 	h := newTV(t)
 	h.speaker()
-	h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	h.yt().Home.Rimokon("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
 	h.sim.Set(to{"clear": true})
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("sam", "samsung", "127.0.0.9"), tvSettings("box", "dlna", "127.0.0.9"), tvSettings("atv", "androidtv", "127.0.0.9"))
-	if p := h.Home.Beam("box", "youtube", baseYTVideo); p.Code != 2 {
+	if p := h.Home.Rimokon("box", "youtube", baseYTVideo); p.Code != 2 {
 		t.Errorf("DLNA youtube: exit %d, stderr %q", p.Code, p.Err)
 	}
 	for _, tv := range []string{"sam", "atv"} {
-		if p := h.Home.Beam(tv, "youtube", "search", "--on-tv", "rain"); p.Code != 2 {
+		if p := h.Home.Rimokon(tv, "youtube", "search", "--on-tv", "rain"); p.Code != 2 {
 			t.Errorf("%s search: exit %d, stderr %q", tv, p.Code, p.Err)
 		}
 	}

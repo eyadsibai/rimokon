@@ -26,7 +26,7 @@ import (
 type Server struct {
 	Port  int // 0 asks the kernel for a port when the first door opens
 	Log   func(level, line string)
-	Debug bool // log what the TVs ask for (CAST_DEBUG=1), to see why one won't play something
+	Debug bool // log what the TVs ask for (RIMOKON_CAST_DEBUG=1), to see why one won't play something
 
 	boundPort atomic.Int32 // the kernel-selected port for Port == 0
 
@@ -220,7 +220,7 @@ func (s *Server) Refused() (why *Error) {
 }
 
 // wentAround notes that an ffmpeg asked for an address other than the relay's, if it's one of
-// Beam's by its login: any program here can ask.
+// Rimokon's by its login: any program here can ask.
 func (s *Server) wentAround(login string) bool {
 	s.mu.Lock()
 	relays := slices.Clone(s.relays)

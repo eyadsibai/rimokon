@@ -3,11 +3,18 @@ package dlna
 import (
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// escape is xml.sax.saxutils.escape: &, < and >.
+// escape is a text as XML holds it. That's without control characters, which it can't hold at all: a file may have them
+// in its name, and a TV would refuse everything that it's told.
 func escape(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\t' && r != '\n' && r != '\r' || r == 0xFFFE || r == 0xFFFF {
+			return -1
+		}
+		return r // U+FFFD for what's no text
+	}, s)
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
@@ -16,7 +23,7 @@ func truncateUTF8(text string, max int) string {
 	if len(text) <= max {
 		return text
 	}
-	return py.RStrip(py.DecodeIgnore([]byte(text[:max-3]))) + "…"
+	return textfmt.RStrip(textfmt.DecodeIgnore([]byte(text[:max-3]))) + "…"
 }
 
 // didlVideo is what a TV is told of a video or a song; protocol is how it's sent.

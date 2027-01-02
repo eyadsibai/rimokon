@@ -24,36 +24,36 @@ func (h *home) adbFresh() {
 func TestCommands_ATVOnlyInTheLearnedFile(t *testing.T) {
 	// The read-only config can leave the TV's whole line to the learned file.
 	h := newTV(t)
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "RIMOKON_TV=living\nRIMOKON_TV_living='"+h.line(line{})+"'\n", 0o600)
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", "RIMOKON_TV=living\nRIMOKON_TV_living='"+h.line(line{})+"'\n", 0o600)
 	h.File(config, "", 0o600)
-	h.Beam("tv", "status").Want(0, status, "")
-	h.Beam("tv", "vol", "28").Want(0, "28\n", "")
-	h.Beam("living", "vol").Want(0, "28\n", "")
+	h.Rimokon("tv", "status").Want(0, status, "")
+	h.Rimokon("tv", "vol", "28").Want(0, "28\n", "")
+	h.Rimokon("living", "vol").Want(0, "28\n", "")
 	h.sim.Set(to{"clear": true})
-	h.Beam("tv", "key", "up").Want(0, "", "")
-	h.Beam("key", "up").Want(0, "", "")
+	h.Rimokon("tv", "key", "up").Want(0, "", "")
+	h.Rimokon("key", "up").Want(0, "", "")
 	h.wantKeys("DPAD_UP", "DPAD_UP")
-	h.Beam("tv", "app", "netflix").Want(0, "", "")
+	h.Rimokon("tv", "app", "netflix").Want(0, "", "")
 	h.wantLaunches(market + "com.netflix.ninja")
-	h.Beam("tv", "adb").Want(1, h.adbStatus("set up:   no (rimokon -t living tv adb setup)\n"), "")
+	h.Rimokon("tv", "adb").Want(1, h.adbStatus("set up:   no (rimokon -t living tv adb setup)\n"), "")
 	h.sim.Set(to{"app": launcher})
 	p := h.started()
 	if e := p.finish(); e != "" {
 		t.Errorf("stderr %q", e)
 	}
-	h.Beam("tv", "frob").Want(2, "", errf("unknown command 'frob'; see: rimokon tv --help"))
-	r := h.Beam("tv", "--help")
+	h.Rimokon("tv", "frob").Want(2, "", errf("unknown command 'frob'; see: rimokon tv --help"))
+	r := h.Rimokon("tv", "--help")
 	if r.Code != 0 || !strings.Contains(r.Out, "On an Android TV or Google TV") || r.Err != "" {
 		t.Errorf("rimokon tv --help: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 }
 
 func TestCommands_TheBar(t *testing.T) {
-	// beam status --json is what the bar and web remote read.
+	// rimokon status --json is what the bar and web remote read.
 	h := newTV(t)
 	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + fixture("adb/dumpsys-media_session-13.txt")})
-	r := h.Beam("status", "--json")
+	r := h.Rimokon("status", "--json")
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -70,18 +70,18 @@ func TestCommands_WithASpeakerLinked(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n" + h.table("living", line{}) + "speaker = 'den'\n[speaker.den]\nkind = 'heos'\nhost = '" + nowhere + "'\n")
 	louder := strings.Replace(status, "25", "26", 1)
 	h.reset()
-	h.Beam("tv", "vol").Want(0, "25\n", "")
-	h.Beam("tv", "vol", "up").Want(0, "", "")
-	h.Beam("tv", "mute").Want(0, "", "")
+	h.Rimokon("tv", "vol").Want(0, "25\n", "")
+	h.Rimokon("tv", "vol", "up").Want(0, "", "")
+	h.Rimokon("tv", "mute").Want(0, "", "")
 	if s := h.state(); s.Volume == nil || *s.Volume != 26 || !s.Muted {
 		t.Errorf("the TV is at %v, muted: %v", s.Volume, s.Muted)
 	}
-	h.Beam("tv", "unmute").Want(0, "", "")
-	h.Beam("tv", "status").Want(0, louder, "")
-	// beam status and pipe also work with a linked speaker.
-	h.Beam("status").Want(0, louder+"heos:    volume ?\n", "")
+	h.Rimokon("tv", "unmute").Want(0, "", "")
+	h.Rimokon("tv", "status").Want(0, louder, "")
+	// rimokon status and pipe also work with a linked speaker.
+	h.Rimokon("status").Want(0, louder+"heos:    volume ?\n", "")
 	h.sim.Set(to{"clear": true})
-	r := h.input("key up\n").Home.Beam("pipe")
+	r := h.input("key up\n").Home.Rimokon("pipe")
 	if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, `"ready"`) {
 		t.Errorf("rimokon pipe: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
@@ -92,16 +92,16 @@ func TestCommands_EveryNameOfTheKind(t *testing.T) {
 	h := newTV(t)
 	for _, kind := range []string{"androidtv", "android", "googletv", "AndroidTV"} {
 		h.ConfigTOML("default = 'living'\n" + strings.Replace(h.table("living", line{}), "kind = 'androidtv'", "kind = '"+kind+"'", 1))
-		h.Beam("tv", "key", "up").Want(0, "", "")
+		h.Rimokon("tv", "key", "up").Want(0, "", "")
 	}
 	h.wantKeys(slices.Repeat([]string{"DPAD_UP"}, 4)...)
 }
 
 func TestCommands_AScene(t *testing.T) {
 	h := newTV(t)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-	h.File("config/beam/scenes/movie", "tv vol 27\nkey up\napp netflix\n", 0o600)
-	h.Beam("movie").Want(0, "> beam tv vol 27\n27\n> beam key up\n> beam app netflix\n", "")
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+	h.File("config/rimokon/scenes/movie", "tv vol 27\nkey up\napp netflix\n", 0o600)
+	h.Rimokon("movie").Want(0, "> rimokon tv vol 27\n27\n> rimokon key up\n> rimokon app netflix\n", "")
 	s := h.state()
 	if ks := h.keys(); s.Volume == nil || *s.Volume != 27 || len(ks) == 0 || ks[len(ks)-1] != "DPAD_UP" {
 		t.Errorf("the TV is at %v, got the keys %q", s.Volume, ks)
@@ -112,30 +112,30 @@ func TestCommands_AScene(t *testing.T) {
 func TestCommands_WaitTV(t *testing.T) {
 	// Wait for the TV to answer.
 	h := newTV(t)
-	h.Home.Beam("wait-tv", "5").Want(0, "waiting for the TV (up to 5s)...\n", "")
+	h.Home.Rimokon("wait-tv", "5").Want(0, "waiting for the TV (up to 5s)...\n", "")
 	h.tv(line{host: nowhere})
-	h.Home.Beam("wait-tv", "1").Want(1, "waiting for the TV (up to 1s)...\n", "beam: TV didn't come up within 1s\n")
+	h.Home.Rimokon("wait-tv", "1").Want(1, "waiting for the TV (up to 1s)...\n", "rimokon: TV didn't come up within 1s\n")
 }
 
 func TestCommands_Help(t *testing.T) {
 	h := newTV(t)
-	want := h.Home.Beam("tv", "--help").Out
+	want := h.Home.Rimokon("tv", "--help").Out
 	if !strings.Contains(want, "On an Android TV or Google TV") || strings.Contains(want, "androidtv ") {
-		t.Errorf("rimokon tv --help says %q", want) // (beam: a command that's gone)
+		t.Errorf("rimokon tv --help says %q", want) // (rimokon: a command that's gone)
 	}
-	if out := h.Home.Beam("tv").Out; out != want { // rimokon tv alone
+	if out := h.Home.Rimokon("tv").Out; out != want { // rimokon tv alone
 		t.Errorf("rimokon tv says %q", out)
 	}
 }
 
 func TestYouTubeSearchOnTVIsRefused(t *testing.T) {
-	newTV(t).Beam("youtube", "search", "--on-tv", "cats").Want(2, "",
-		"beam: the living (androidtv) can't show a YouTube search on its screen; without --on-tv it's listed here\n")
+	newTV(t).Rimokon("youtube", "search", "--on-tv", "cats").Want(2, "",
+		"rimokon: the living (androidtv) can't show a YouTube search on its screen; without --on-tv it's listed here\n")
 }
 
-// ---------- beam setup with the simulator's address ----------
+// ---------- rimokon setup with the simulator's address ----------
 //
-// One on this computer is asked even under BEAM_NO_DISCOVERY. On a whole network:
+// One on this computer is asked even under RIMOKON_NO_DISCOVERY. On a whole network:
 // core/internal/contract/setup.
 
 // newSetup is a home whose TV is on a TV's own ports, as setup saves an address alone, and
@@ -169,7 +169,7 @@ func TestSetup_OneSetUpAlreadyIsntPairedAgain(t *testing.T) {
 	}
 	config := h.saved()
 	h.sim.Set(to{"clear": true})
-	if r := h.Home.Beam("setup", h.host); r.Code != 0 {
+	if r := h.Home.Rimokon("setup", h.host); r.Code != 0 {
 		t.Errorf("setup: exit %d, stderr %q", r.Code, r.Err)
 	}
 	if got := h.saved(); got != config {
@@ -210,7 +210,7 @@ func TestSetup_NetworkDebuggingIsSetUpOnTheTVFound(t *testing.T) {
 
 func TestSetup_APairingThatFails(t *testing.T) {
 	h := newSetup(t)
-	r := h.input("zz\nzz\nzz\n").Home.Beam("setup", h.host)
+	r := h.input("zz\nzz\nzz\n").Home.Rimokon("setup", h.host)
 	if r.Code != 1 || !strings.Contains(r.Err, "pairing didn't finish; run rimokon setup again") {
 		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -219,17 +219,14 @@ func TestSetup_APairingThatFails(t *testing.T) {
 	}
 }
 
-// ---------- a TV paired and set up with the Python androidtv ----------
-//
-// It works on, with nothing done again: its certificate and key, MAC address and
-// network-debugging port. The user document uses the new native equivalent of the
-// settings that androidtv wrote; the learned fixture and keys retain their formats.
+// A saved pairing must still work after an update. Keep the certificate, key,
+// MAC address and debugging port intact.
 
-// fromPython prepares that saved state, with the file contents for unchanged checks.
-func fromPython(t *testing.T, kind string) (*home, map[string]string) {
+// Keep a copy of the saved files so each test can check them byte for byte.
+func savedPairing(t *testing.T, kind string) (*home, map[string]string) {
 	t.Helper()
 	h := newPairedTV(t, atvremote.Options{APIPort: 6466, PairPort: 6467})
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
 	files := map[string]string{keys + "/androidtv-cert.pem": h.read(keys + "/androidtv-cert.pem"),
 		keys + "/androidtv-key.pem": h.read(keys + "/androidtv-key.pem")}
 	if kind == "config-writable" {
@@ -237,16 +234,16 @@ func fromPython(t *testing.T, kind string) (*home, map[string]string) {
 			"'\nmac = '" + mac + "'\nadb = true\nadbport = 37123\n"
 	} else {
 		files[config] = "default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '" + h.host + "'\n"
-		b, err := os.ReadFile(contract.Repo("tests/fixtures/androidtv-python", kind, "learned"))
+		b, err := os.ReadFile(contract.Repo("tests/fixtures/androidtv-pairing", kind, "learned"))
 		must(t, err)
-		files["state/beam/learned"] = strings.ReplaceAll(string(b), "{host}", h.host)
-		h.File("state/beam/learned", files["state/beam/learned"], 0o644)
+		files["state/rimokon/learned"] = strings.ReplaceAll(string(b), "{host}", h.host)
+		h.File("state/rimokon/learned", files["state/rimokon/learned"], 0o644)
 	}
 	h.File(config, files[config], 0o644)
 	if kind == "config-read-only" {
 		must(t, os.Chmod(h.Path(config), 0o444))
-		must(t, os.Chmod(h.Path("config/beam"), 0o555))
-		t.Cleanup(func() { os.Chmod(h.Path("config/beam"), 0o755) })
+		must(t, os.Chmod(h.Path("config/rimokon"), 0o555))
+		t.Cleanup(func() { os.Chmod(h.Path("config/rimokon"), 0o755) })
 	}
 	return h, files
 }
@@ -261,26 +258,26 @@ func (h *home) wantFiles(files map[string]string) {
 	}
 }
 
-var pythonKinds = map[string]string{"config-writable": "androidtv", "config-read-only": "living"} // and the TV's name
+var savedPairings = map[string]string{"config-writable": "androidtv", "config-read-only": "living"} // and the TV's name
 
-func TestFromPython_NothingIsSetUpAgain(t *testing.T) {
+func TestSavedPairing_NothingIsSetUpAgain(t *testing.T) {
 	t.Parallel()
 	shot := pngOf(4, 2, color.NRGBA{10, 20, 30, 255})
-	for kind, name := range pythonKinds {
+	for kind, name := range savedPairings {
 		t.Run(kind, func(t *testing.T) {
-			h, files := fromPython(t, kind)
+			h, files := savedPairing(t, kind)
 			h.adbFresh()
 			h.adb(map[string]string{"screen.png": shot})
 			h.sim.Set(to{"clear": true})
-			h.Beam("status").Want(0, status, "")
-			h.Beam("key", "up").Want(0, "", "")
-			h.Beam(name, "key", "down").Want(0, "", "")
+			h.Rimokon("status").Want(0, status, "")
+			h.Rimokon("key", "up").Want(0, "", "")
+			h.Rimokon(name, "key", "down").Want(0, "", "")
 			h.wantKeys("DPAD_UP", "DPAD_DOWN")
-			h.Beam("shot", "-").Want(0, shot, "")
+			h.Rimokon("shot", "-").Want(0, shot, "")
 			if !hasCall(h.adbCalls(), []string{"connect", h.host + ":37123"}) {
 				t.Errorf("adb was run with %q", h.adbCalls())
 			}
-			if r := h.Home.Beam("tv", "adb", "status"); !strings.Contains(r.Out, h.host+":37123") {
+			if r := h.Home.Rimokon("tv", "adb", "status"); !strings.Contains(r.Out, h.host+":37123") {
 				t.Errorf("rimokon tv adb status says %q", r.Out)
 			}
 			if n := h.state().PairConnections; n != 0 {
@@ -291,28 +288,27 @@ func TestFromPython_NothingIsSetUpAgain(t *testing.T) {
 	}
 }
 
-func TestFromPython_ADifferentDeviceIsRefusedByTheMACItSaved(t *testing.T) {
-	h, _ := fromPython(t, "config-writable")
+func TestSavedPairing_ADifferentDeviceIsRefusedByTheMACItSaved(t *testing.T) {
+	h, _ := savedPairing(t, "config-writable")
 	h.File(config, strings.ReplaceAll(h.read(config), mac, otherMAC), 0o644)
-	h.Beam("key", "up").Want(1, "", anotherDevice(h.host, "androidtv"))
+	h.Rimokon("key", "up").Want(1, "", anotherDevice("androidtv"))
 }
 
-func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
-	// androidtv pair <ip> for a second TV could save its MAC address on the first one's line
-	// (or in the learned file, with a config it couldn't write)
+func TestSavedPairing_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
+	// Pairing again must repair a MAC saved against the wrong TV.
 	t.Parallel()
-	for kind, name := range pythonKinds {
+	for kind, name := range savedPairings {
 		t.Run(kind, func(t *testing.T) {
-			h, _ := fromPython(t, kind)
+			h, _ := savedPairing(t, kind)
 			file := config
 			if kind == "config-read-only" {
-				file = "state/beam/learned"
+				file = "state/rimokon/learned"
 			}
 			if !strings.Contains(h.read(file), mac) {
 				t.Fatalf("%s is %q", file, h.read(file))
 			}
 			h.File(file, strings.ReplaceAll(h.read(file), mac, otherMAC), 0o644)
-			h.Beam("key", "up").Want(1, "", anotherDevice(h.host, name))
+			h.Rimokon("key", "up").Want(1, "", anotherDevice(name))
 			if r := h.pair(nil, nil, "-t", name, "pair"); r.Code != 0 || r.Err != "" {
 				t.Fatalf("pair: exit %d, stderr %q", r.Code, r.Err)
 			}
@@ -320,19 +316,19 @@ func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
 				t.Errorf("%s is %q", file, text)
 			}
 			h.sim.Set(to{"clear": true})
-			h.Beam("key", "up").Want(0, "", "")
+			h.Rimokon("key", "up").Want(0, "", "")
 			h.wantKeys("DPAD_UP")
 		})
 	}
 }
 
-func TestFromPython_PairingAnotherTVKeepsTheCertificate(t *testing.T) {
+func TestSavedPairing_PairingAnotherTVKeepsTheCertificate(t *testing.T) {
 	// Every TV knows this machine by the one certificate: a new one would unpair them all
-	h, files := fromPython(t, "config-writable")
+	h, files := savedPairing(t, "config-writable")
 	h.sim.Set(to{"forget_client": true})
 	if r := h.pair(nil, nil, "pair"); r.Code != 0 || r.Err != "" {
 		t.Fatalf("pair: exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.wantFiles(files)
-	h.Beam("status").Want(0, status, "")
+	h.Rimokon("status").Want(0, status, "")
 }

@@ -1,20 +1,19 @@
 //go:build linux || darwin
 
-// Package discover is beam's contract on `beam discover`, against devices on a network of
+// Package discover is rimokon's contract on `rimokon discover`, against devices on a network of
 // its own (contract.Lab, Linux only).
 //
-// These are the only contract tests that turn Beam's searches on (BEAM_NO_DISCOVERY empty),
+// These are the only contract tests that turn Rimokon's searches on (RIMOKON_NO_DISCOVERY empty),
 // and only in a lab: loopback and dummy interfaces on TEST-NET-1, which can't reach anything.
 //
-// `beam setup` reads what `beam discover --json` prints, so its fields and their order are
+// `rimokon setup` reads what `rimokon discover --json` prints, so its fields and their order are
 // held word for word.
 //
-// It was tests/contract/test_beam_discover.py. What a lab can't show, as every address in it
-// is TEST-NET-1's, is in internal/shared/discover's own tests: that only private networks are
-// searched, that a network of more than 1024 addresses is narrowed to the /24 around this
-// computer, that /31 and /32 networks are left out, every name in networks.go's notLANs,
-// the packets' TTLs, and a public address asked for by itself (TestAt). A name given to
-// beam setup is held by internal/cli's TestWanted.
+// What a lab can't show, as every address in it is TEST-NET-1's, is in internal/shared/discover's
+// own tests: that only private networks are searched, that a network of more than 1024 addresses
+// is narrowed to the /24 around this computer, that /31 and /32 networks are left out, every name
+// in networks.go's notLANs, the packets' TTLs, and a public address asked for by itself (TestAt).
+// A name given to rimokon setup is held by internal/cli's TestWanted.
 package discover
 
 import (
@@ -41,18 +40,19 @@ const (
 	webos     = "urn:lge-com:service:webos-second-screen:1"
 	samsung   = "urn:samsung.com:device:RemoteControlReceiver:1"
 	heos      = "urn:schemas-denon-com:device:ACT-Denon:1"
+	dial      = "urn:dial-multiscreen-org:service:dial:1"
 	searching = "searching the network...\n"
 	uid       = "0123456789abcdef0123456789abcdef"
 	castID    = "01234567-89ab-cdef-0123-456789abcdef"
-	config    = "config/beam/config.toml"
-	logFile   = "state/beam/beam.log"
+	config    = "config/rimokon/config.toml"
+	logFile   = "state/rimokon/rimokon.log"
 )
 
-// deviceTools are what a TV or a speaker is reached with: beam discover runs none (the
+// deviceTools are what a TV or a speaker is reached with: rimokon discover runs none (the
 // harness's own tripwires have the old TV tools).
 var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
-// home is a scratch home with beam installed and a lab of its own.
+// home is a scratch home with rimokon installed and a lab of its own.
 type home struct {
 	*contract.Home
 	t   *testing.T
@@ -74,24 +74,24 @@ func newHomeIn(t *testing.T, lab *contract.Network) *home {
 	}
 	t.Cleanup(func() {
 		if ran := h.lines("device-runs"); len(ran) > 0 {
-			t.Errorf("beam discover ran a device's tool: %q", ran)
+			t.Errorf("rimokon discover ran a device's tool: %q", ran)
 		}
 	})
 	return h
 }
 
-// on is the home with Beam's searches on: only ever in its lab.
+// on is the home with Rimokon's searches on: only ever in its lab.
 func (h *home) on(env ...string) *contract.Home {
-	return h.With(append([]string{"BEAM_NO_DISCOVERY="}, env...)...)
+	return h.With(append([]string{"RIMOKON_NO_DISCOVERY="}, env...)...)
 }
 
-// beam runs beam in the lab, the search on, with these devices on its network.
-func (h *home) beam(devices []contract.Device, args ...string) *contract.LabResult {
+// rimokon runs rimokon in the lab, the search on, with these devices on its network.
+func (h *home) rimokon(devices []contract.Device, args ...string) *contract.LabResult {
 	h.t.Helper()
-	return h.lab.Beam(h.on(), devices, args...)
+	return h.lab.Rimokon(h.on(), devices, args...)
 }
 
-// discover is what beam discover --json finds, and what each device heard.
+// discover is what rimokon discover --json finds, and what each device heard.
 func (h *home) discover(devices ...contract.Device) ([]found, map[string]contract.Heard) {
 	h.t.Helper()
 	return h.discoverWith(h.on(), devices...)
@@ -99,9 +99,9 @@ func (h *home) discover(devices ...contract.Device) ([]found, map[string]contrac
 
 func (h *home) discoverWith(in *contract.Home, devices ...contract.Device) ([]found, map[string]contract.Heard) {
 	h.t.Helper()
-	r := h.lab.Beam(in, devices, "discover", "--json")
+	r := h.lab.Rimokon(in, devices, "discover", "--json")
 	if r.Code != 0 || r.Err != searching {
-		h.t.Fatalf("beam discover --json: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+		h.t.Fatalf("rimokon discover --json: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	return decode(h.t, r.Out), r.Heard
 }
@@ -138,7 +138,7 @@ func (h *home) lines(name string) []string {
 	return nil
 }
 
-// found is a device as beam discover --json has it, its fields in their order.
+// found is a device as rimokon discover --json has it, its fields in their order.
 type found struct {
 	IP           string `json:"ip"`
 	Kind         string `json:"kind"`
@@ -276,7 +276,7 @@ func or(s, otherwise string) string {
 	return s
 }
 
-// castQuestion is beam's mDNS question: PTR, class IN, with the bit that asks for the answer
+// castQuestion is rimokon's mDNS question: PTR, class IN, with the bit that asks for the answer
 // to come straight back.
 var castQuestion = slices.Concat([]byte{0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0}, dnsName("_googlecast._tcp.local"), []byte{0, 12, 0x80, 1})
 var androidQuestion = slices.Concat([]byte{0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0}, dnsName("_androidtvremote2._tcp.local"), []byte{0, 12, 0x80, 1})
@@ -294,7 +294,7 @@ var (
 	castFound   = dev("192.0.2.14", "chromecast", "Den TV", "Google", "Chromecast", castAs(castID))
 )
 
-// samsungAPI is a Samsung TV's /api/v2/ page, as Python's json.dumps writes it.
+// samsungAPI is a Samsung TV's /api/v2/ page.
 func samsungAPI(name, model string) string {
 	return fmt.Sprintf(`{"device": {"name": %q, "modelName": %q}}`, name, model)
 }
@@ -320,6 +320,10 @@ var house = []contract.Device{
 	castDevice("192.0.2.22", cast{uid: "no-id", name: "Nest Hub", model: "Google Nest Hub"}),
 	upnp("192.0.2.23", renderer, page(description("Tom &amp; Jerry&#39;s\n   \x1b[2JTV\x07", "Panasonic", ""))),
 	upnp("192.0.2.24", samsung, page(description("The Frame", "Samsung Electronics", "QE43LS03"))),
+	// A Fire TV has the port of Cast devices open, and the newest sticks have no Android
+	upnp("192.0.2.25", dial, page(describe("Den's Fire TV", "Amazon", "AFTKM", "")), tcp(8009)),
+	upnp("192.0.2.26", dial, page(describe("Attic Fire TV", "Amazon", "AFTCA002", "")), tcp(8009)),
+	upnp("192.0.2.27", dial, page(describe("A box with DIAL", "Acme", "B1", ""))),
 }
 
 var houseFound = []found{
@@ -329,6 +333,8 @@ var houseFound = []found{
 	dev("192.0.2.13", "androidtv", "Attic TV", "", "BRAVIA 4K", control, castAs("ffffffff-ffff-ffff-ffff-ffffffffffff")),
 	dev("192.0.2.20", "lg", "LG webOS TV", "LG", "", control),
 	dev("192.0.2.24", "samsung", "The Frame", "Samsung Electronics", "QE43LS03", control),
+	dev("192.0.2.25", "firetv", "Den's Fire TV", "Amazon", "AFTKM", noCast, control),
+	dev("192.0.2.26", "firetv", "Attic Fire TV", "Amazon", "AFTCA002", noCast),
 	braviaFound,
 	castFound,
 	dev("192.0.2.22", "chromecast", "Nest Hub", "Google", "Google Nest Hub", castAs("yes")),
@@ -344,6 +350,8 @@ const houseText = `192.0.2.10  lg          LG webOS TV OLED83C1PVA  LG Electroni
 192.0.2.13  androidtv   Attic TV                  BRAVIA 4K
 192.0.2.20  lg          LG webOS TV              LG
 192.0.2.24  samsung     The Frame                Samsung Electronics QE43LS03
+192.0.2.25  firetv      Den's Fire TV            Amazon AFTKM
+192.0.2.26  firetv      Attic Fire TV            Amazon AFTCA002               (can't be controlled)
 192.0.2.9   dlna        Bravia                   Sony KD-55
 192.0.2.14  chromecast  Den TV                   Google Chromecast
 192.0.2.22  chromecast  Nest Hub                 Google Google Nest Hub

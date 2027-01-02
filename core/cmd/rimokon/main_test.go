@@ -11,11 +11,11 @@ func TestDispatch(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", home+"/config")
 	t.Setenv("XDG_STATE_HOME", home+"/state")
-	t.Setenv("BEAM_TV", "")
-	t.Setenv("LGTV_HOST", "")
-	t.Setenv("BEAM_NO_DISCOVERY", "1") // no LAN lookups, in this binary or what it runs
+	t.Setenv("RIMOKON_TV", "")
+	t.Setenv("RIMOKON_LG_HOST", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1") // no LAN lookups, in this binary or what it runs
 	t.Setenv("XDG_RUNTIME_DIR", home+"/run")
-	t.Setenv("BEAM_SCRIPT", "")
+	t.Setenv("RIMOKON_SCRIPT", "")
 	cases := []struct {
 		argv []string
 		code int
@@ -28,9 +28,11 @@ func TestDispatch(t *testing.T) {
 		{[]string{"/x/cast", "status"}, 127},
 		{[]string{"/x/dlna", "--help"}, 127},
 		{[]string{"/x/tv-screen", "--help"}, 127},
-		{[]string{"beam-core", "beam", "--help"}, 127},
+		{[]string{"beam-core", "rimokon", "--help"}, 127},
 		{[]string{"/x/lgtv", "--help"}, 127},
 		{[]string{"/x/androidtv", "on"}, 127},
+		// Nor what this program is run as by itself, for the Linux windows without Quickshell
+		{[]string{"/x/rimokon-window", "-p", "."}, 127},
 	}
 	for _, c := range cases {
 		if got := run(c.argv); got != c.code {

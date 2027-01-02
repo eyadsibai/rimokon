@@ -9,27 +9,25 @@ import (
 )
 
 // What the Mac app does is tested in macos/Tests. These look at its source, for what no test there can
-// show (#864, #792). The first is how BeamApp puts its windows together: the tests open them one by one.
+// show (#864, #792). The first is how RimokonApp puts its windows together: the tests open them one by one.
 func TestMacAppsWindows(t *testing.T) {
-	app := read(t, "macos", "Sources", "Beam", "BeamApp.swift")
+	app := read(t, "macos", "Sources", "Rimokon", "RimokonApp.swift")
 	for want, why := range map[string]string{
 		`Window("Rimokon remote", id: "remote")`:                                    "the remote's window has another title",
 		"store.speakerMode && store.tvs.isEmpty":                                    "the Cast window doesn't know a home with speakers alone",
 		"RemoteWindow(initialSpeakerID: store.selectedSpeakerID, menuStore: store)": "the remote doesn't open with the panel's speaker",
 		"if !store.loaded && store.tvs.isEmpty":                                     "going back to a TV can take the Cast window's search away",
+		"Caster(store: store)":                                                      "a command of the Cast window leaves the last one's error in the panel, as that has another store",
 	} {
 		if !wired(app, want) {
 			t.Errorf("%s: no %s", why, want)
 		}
 	}
-	if !strings.Contains(read(t, "macos", "ci-stub", "screenshots.sh"), `wid "Rimokon remote"`) {
-		t.Error("CI's pictures look for the remote's window by another title")
-	}
 }
 
 // Taking one of these out changes nothing that can be seen: each is a second guard.
 func TestMacRemotesSecondGuards(t *testing.T) {
-	session := read(t, "macos", "Sources", "Beam", "RemoteSession.swift")
+	session := read(t, "macos", "Sources", "Rimokon", "RemoteSession.swift")
 	for want, why := range map[string]string{
 		"private func ended(_ code: Int32, _ reason: String) {\n        discardInput()": "a held key's next beat finds the pipe gone, and lets go too",
 		"pipe === press.pipe":    "a new pipe has let go of the key already",

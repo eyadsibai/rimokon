@@ -1,5 +1,5 @@
 // How the app reads the caster's own lines (core/internal/caster/testdata/watch-lines.jsonl, which a
-// Go test keeps as the caster writes them). Built with Sources/Beam/CastState.swift alone, by
+// Go test keeps as the caster writes them). Built with Sources/Rimokon/CastState.swift alone, by
 // macos/test-shell.sh; it needs nothing of macOS.
 import Foundation
 
@@ -12,7 +12,7 @@ func check<T: Equatable>(_ got: T, _ want: T, _ what: String) {
 
 let text = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
 let states = text.split(separator: "\n").map { CastState(line: String($0))! }
-check(states.count, 7, "every line is read")
+check(states.count, 10, "every line is read")
 
 let preparing = states[0]
 check(preparing.line, "Getting ready…", "preparing: what the caster says")
@@ -53,7 +53,7 @@ check(radio.live, true, "a radio station: it's live")
 check(radio.line, "Playing · Live", "and says so")
 check(refused.live, false, "a video isn't")
 
-let song = states[6]
+let song = states[7]
 check([song.title, song.artist, song.album], ["A song", "An artist", "An album"], "a song: what its tags say")
 check(song.name, "A song · An artist", "a song in one line")
 check(song.queue, ["A song · An artist"], "and in the queue")
@@ -64,19 +64,44 @@ check(refused.tv, "tv1", "playing: its TV")
 check(refused.elsewhere("tv1"), "", "a cast on the remote's TV")
 check(refused.elsewhere("den"), "tv1", "a cast on another TV")
 check(refused.elsewhere(""), "", "a remote that doesn't know its TV yet")
-check(oneOfTwo.elsewhere("den"), "", "a broadcast has no TV of its own")
+check(oneOfTwo.elsewhere("a"), "", "a broadcast on the remote's TV")
+check(oneOfTwo.line(on: "b"), "Casting on A", "a broadcast that's over on the remote's TV")
+check(oneOfTwo.line(on: "den"), "Casting on A", "a broadcast on other TVs")
+check(none.line(on: "den"), "A, B · No TV could play it: Lost the TV", "a broadcast that failed on other TVs")
 check(refused.line(on: "tv1"), refused.line, "on the remote's TV: how it is")
 check(refused.line(on: "den"), "Casting on Tv1 · The TV didn't take the jump to 3:20", "playing on another TV")
 check(preparing.line(on: "den"), "Casting on Tv1 · Getting ready…", "on its way to another TV")
 check(failed.line(on: "den"), "Tv1 · can't read broken.mp4: broken: Invalid data found", "failed on another TV")
 check(radio.line(on: "den"), "Casting on Tv1 · Live", "a radio station on another TV")
+check(radio.stays(on: "tv1"), true, "a radio station can't be moved from its TV")
+check(radio.stays(on: "den"), false, "it keeps nothing on another one")
+check(refused.stays(on: "tv1"), false, "a video can be moved")
+
+// On speakers, which are never the remote's TV
+let rooms = states[6]
+check(rooms.line, "Playing on Kitchen, Guest Bath · Live", "on speakers: which")
+check(rooms.elsewhere("den"), "kitchen, guest_bath", "they aren't the remote's TV")
+check(rooms.line(on: "den"), "Casting on Kitchen, Guest Bath · Live", "and a remote says so")
+
+// A TV may take no jump while it's paused. It's there once the video plays again
+let waits = states[8], oneWaits = states[9]
+check(waits.line, "Paused", "a jump that waits: the state")
+check(waits.goesOnFrom, 200, "a jump that waits: where the video goes on from")
+check(refused.goesOnFrom, nil, "a video that plays says nothing of it")
+check(oneWaits.group.map(\.goesOnFrom), [200, nil], "a jump that waits on one of two TVs")
+check(oneWaits.group.map(\.line), ["a · paused", "b · paused"], "and the state of each")
 
 // What the file hasn't
 func read(_ line: String) -> CastState? { CastState(line: line) }
+check(read(#"{"state": "playing", "position": 200, "jump_waits": true, "group": [{"name": "a", "state": "playing", "position": 200, "jump_waits": true}]}"#)
+      .map { [$0.goesOnFrom] + $0.group.map(\.goesOnFrom) }, [nil, nil], "a jump that's about to be made")
+check(read(#"{"state": "paused", "position": 200}"#)?.goesOnFrom, nil, "paused without a jump")
 let second = #"{"state": "paused", "tv": "living_room", "index": 1, "subtitles": true, "queue": [{"title": "a"}, {"title": "b"}, {"title": "c"}]}"#
 check(read(second)?.line(on: "living_room"), "Paused · 2 of 3 · subtitles", "in a remote: its place in the queue, and subtitles")
 check(read(second)?.line(on: "den"), "Casting on Living Room · Paused · 2 of 3 · subtitles", "and on another TV")
 check(read(#"{"state": "playing"}"#)?.elsewhere("den"), "", "an older service doesn't say which TV")
+check(read(#"{"state": "paused", "speakers": ["bath"]}"#)?.line(on: ""), "Casting on Bath · Paused", "paused on a speaker, in a remote without a TV")
+check(read(#"{"state": "starting", "message": "Starting on the speakers…", "speakers": ["bath"]}"#)?.line, "Starting on the speakers…", "on its way to a speaker")
 check(read(#"{"state": "paused", "message": "The TV didn't take the jump to 3:20", "waiting": true}"#)?.line,
       "Paused · The TV didn't take the jump to 3:20", "paused: the message is beside the state")
 check(read(#"{"state": "paused", "waiting": true}"#)?.waiting, true, "a queue that only waits, paused")

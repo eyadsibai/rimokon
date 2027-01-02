@@ -92,7 +92,7 @@ func TestTheSendPageUsesTheCookieFromTheSameOrigin(t *testing.T) {
 	equals(t, r.object(t)["ok"], true)
 	absentHeader(t, r.head, "Access-Control-Allow-Origin")
 	equals(t, w.req("GET", "/tvs", nil, w.cookie()).code, 200)
-	equals(t, w.casts(), []call{{Argv: []string{"beam", "cast", "add", "--stdin"}, In: "https://example.com/v.mp4\n"}})
+	equals(t, w.casts(), []call{{Argv: []string{"rimokon", "cast", "add", "--stdin"}, In: "https://example.com/v.mp4\n"}})
 }
 
 func (w *remote) send(body any, code int) object {
@@ -111,12 +111,12 @@ func TestWhatItSendsAndWhere(t *testing.T) {
 		argv  []string
 		data  object
 	}{
-		{nil, []string{"beam", "cast", "play", "--stdin"}, object{"tv": nil, "mode": "now"}},
-		{object{"mode": "queue"}, []string{"beam", "cast", "add", "--stdin"}, object{"tv": nil, "mode": "queue"}},
-		{object{"tv": "bedroom"}, []string{"beam", "-t", "bedroom", "cast", "play", "--stdin"}, object{"tv": "bedroom", "mode": "now"}},
-		{object{"tv": "", "mode": "queue"}, []string{"beam", "cast", "add", "--stdin"}, object{"tv": nil, "mode": "queue"}},
-		{object{"tv": nil}, []string{"beam", "cast", "play", "--stdin"}, object{"tv": nil, "mode": "now"}},
-		{object{"all": true}, []string{"beam", "cast", "play", "--all", "--stdin"}, object{"tv": nil, "all": true, "mode": "now"}},
+		{nil, []string{"rimokon", "cast", "play", "--stdin"}, object{"tv": nil, "mode": "now"}},
+		{object{"mode": "queue"}, []string{"rimokon", "cast", "add", "--stdin"}, object{"tv": nil, "mode": "queue"}},
+		{object{"tv": "bedroom"}, []string{"rimokon", "-t", "bedroom", "cast", "play", "--stdin"}, object{"tv": "bedroom", "mode": "now"}},
+		{object{"tv": "", "mode": "queue"}, []string{"rimokon", "cast", "add", "--stdin"}, object{"tv": nil, "mode": "queue"}},
+		{object{"tv": nil}, []string{"rimokon", "cast", "play", "--stdin"}, object{"tv": nil, "mode": "now"}},
+		{object{"all": true}, []string{"rimokon", "cast", "play", "--all", "--stdin"}, object{"tv": nil, "all": true, "mode": "now"}},
 	} {
 		jsonEqual(t, w.send(plus(object{"url": link}, tc.extra), 200), successful(tc.data))
 		casts := w.casts()
@@ -174,7 +174,7 @@ func TestBadCastRequestsRunNothing(t *testing.T) {
 
 func TestTheTVList(t *testing.T) {
 	w := running(t)
-	w.answer(object{"beam tvs --json": []any{
+	w.answer(object{"rimokon tvs --json": []any{
 		object{"name": "living", "kind": "lg", "host": "127.0.0.20", "current": true},
 		object{"name": "bedroom", "kind": "androidtv"}, object{"kind": "odd"}, "x",
 	}})
@@ -183,7 +183,7 @@ func TestTheTVList(t *testing.T) {
 		"tvs": []object{{"name": "living", "kind": "lg", "current": true, "can_cast": true}, {"name": "bedroom", "kind": "androidtv", "current": false, "can_cast": true}}, "pinned": "",
 	}))
 	for _, odd := range []string{"not json", "5"} {
-		w.answer(object{"beam tvs --json": odd})
+		w.answer(object{"rimokon tvs --json": odd})
 		jsonEqual(t, w.req("GET", "/tvs", nil, h).object(t), object{"ok": false, "error": "rimokon tvs didn't return its usual JSON", "data": nil})
 	}
 }

@@ -24,7 +24,7 @@ func TestTheMACLeavesAnotherTVAlone(t *testing.T) {
 		if err := os.WriteFile(config.ConfigFile(), []byte(conf), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		t.Setenv("BEAM_TV", "living")
+		t.Setenv("RIMOKON_TV", "living")
 		in, out := typing(sim, right)
 		if _, err := d.PairWithCode(bg, address, in, out); err != nil {
 			t.Fatal(err)
@@ -35,7 +35,7 @@ func TestTheMACLeavesAnotherTVAlone(t *testing.T) {
 		}
 		_, all := config.TVs(s)
 		if all["den"].Value("mac") != "02:00:00:00:00:09" || all["living"].Value("mac") != sim.MAC() ||
-			all["hall"].Value("mac") != sim.MAC() || s.Value("BEAM_TV") != "living" {
+			all["hall"].Value("mac") != sim.MAC() || s.Value("RIMOKON_TV") != "living" {
 			b, _ := os.ReadFile(config.ConfigFile())
 			t.Errorf("pair %q: %s", address, b)
 		}

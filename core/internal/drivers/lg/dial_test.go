@@ -211,7 +211,7 @@ func TestCloseFallsBackToDIALOnA403(t *testing.T) {
 	if d.running {
 		t.Error("YouTube still running")
 	}
-	// beam close's way, the session's Quit, does the same
+	// Quitting the app through the session should do the same.
 	d.running, d.started, d.log = true, true, nil
 	if err := (&session{tv: tv}).Quit(context.Background(), device.App{ID: youtubeApp}); err != nil {
 		t.Fatal(err)
@@ -365,9 +365,9 @@ func TestYoutubeScreenDoesntStopAnAppItJustLaunched(t *testing.T) {
 	}
 }
 
-// lgtv youtube's "is the TV on?": DIAL answering says so. When DIAL answers 503 and SSAP's
-// port listens, the TV's power state decides: on (Active, Screen Off), or off with Quick
-// Start+ (Active Standby), or unknown, which is woken. Nothing on SSAP's port is off.
+// A DIAL reply usually means the TV is on. After a 503, check the power state over SSAP. Active
+// Standby means Quick Start+ is answering for an off TV. Wake the TV if its state is unknown or the
+// SSAP port is closed.
 func TestYoutubeTVOnWhenDIALDoesntAnswer(t *testing.T) {
 	var ssap net.Listener
 	for i := 0; i < 20 && ssap == nil; i++ { // a loopback address of its own, for SSAP's fixed port
@@ -436,8 +436,7 @@ func TestYoutubeTVOnWhenDIALDoesntAnswer(t *testing.T) {
 	}
 }
 
-// peekOn says the power state the TV gave, even when the wait runs out before the app on
-// screen comes (as the Python lgtv did); and both when both come.
+// Keep the power state even if the app name arrives too late.
 func TestPeekKeepsThePowerStateAtItsDeadline(t *testing.T) {
 	for _, answerApp := range []bool{false, true} {
 		ssap := wstest.NewTLS(t, func(c *wstest.Conn, text string) {
@@ -503,10 +502,10 @@ func TestAwaitOnUsesPowerWhenDIALIsSilent(t *testing.T) {
 			oldWait := dialRetryWait
 			dialRetryWait = time.Millisecond
 			t.Cleanup(func() { dialRetryWait = oldWait })
-			t.Setenv("LGTV_HOST", host)
+			t.Setenv("RIMOKON_LG_HOST", host)
 			d := &Driver{conf: tvConf{name: "standby", host: host}, port: port}
 			if tc.elsewhere {
-				t.Setenv("BEAM_TEST_NO_WOL", "1")
+				t.Setenv("RIMOKON_TEST_NO_WOL", "1")
 				d.conf.host, d.conf.mac = "127.0.0.2", "02:00:00:00:00:01"
 			}
 			freshKey(t, d.conf, time.Now())
@@ -545,6 +544,53 @@ func TestFakeDIALReattachIsOffForEveryLaunch(t *testing.T) {
 	}
 }
 
+// A real LG in Quick Start+ standby answers DIAL as well. It's off until its power state says otherwise, both before and
+// after the wake. One that doesn't say its state (not paired, or no key used lately) is on once DIAL answers, as ever.
+func TestStandbyThatAnswersDIALIsOff(t *testing.T) {
+	const host = "127.0.0.1"
+	serveDIALOn(t, &fakeDIAL{}, host)
+	oldPower, oldWait, oldEvery := peekPower, wakeWait, wakeEvery
+	t.Cleanup(func() { peekPower, wakeWait, wakeEvery = oldPower, oldWait, oldEvery })
+	wakeWait, wakeEvery = 500*time.Millisecond, 10*time.Millisecond
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", host)
+	for _, c := range []struct {
+		name   string
+		powers []string // what each peek says in turn, the last one again
+		app    string
+		said   []string
+		want   error
+	}{
+		{"on", []string{"Active"}, "netflix", nil, nil},
+		{"on, its screen off", []string{"Screen Off"}, "netflix", nil, nil},
+		{"not saying", []string{""}, "netflix", nil, nil},
+		{"woken from standby", []string{"Active Standby", "Active Standby", "Active"}, "", []string{wakingUp}, nil},
+		{"still in standby", []string{"Active Standby"}, "", []string{wakingUp}, errDidntWake},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var mu sync.Mutex
+			asked := 0
+			peekPower = func(context.Context, tvConf, string, string, bool) (string, string) {
+				mu.Lock()
+				defer mu.Unlock()
+				asked++
+				return c.powers[min(asked, len(c.powers))-1], "netflix"
+			}
+			d := &Driver{conf: tvConf{name: "den", host: host, mac: "02:00:00:00:00:01"}, port: "3001"}
+			var said []string
+			app, err := d.awaitYoutubeTV(t.Context(), host, true, func(msg string) { said = append(said, msg) })
+			if app != c.app || err != c.want || !slices.Equal(said, c.said) {
+				t.Errorf("got %q, %v, said %q; want %q, %v, %q", app, err, said, c.app, c.want, c.said)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if c.want == nil && asked != len(c.powers) {
+				t.Errorf("asked the power %d times, want %d", asked, len(c.powers))
+			}
+		})
+	}
+}
+
 // A TV woken for a search is on once DIAL answers, or once SSAP answers and its power state is
 // Active or Screen Off: one that may not DIAL once it's on isn't given up on. Active Standby
 // isn't on, and playing a video still needs DIAL.
@@ -570,8 +616,8 @@ func TestAWokenTVIsOnForASearchByItsPower(t *testing.T) {
 	// The fake advances one power state per request. Leave fifty chances
 	// to get through the longest script (three answers), even under load.
 	wakeWait, wakeEvery, dialRetryWait = 500*time.Millisecond, 10*time.Millisecond, time.Millisecond
-	t.Setenv("BEAM_TEST_NO_WOL", "1")
-	t.Setenv("LGTV_HOST", host)
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
+	t.Setenv("RIMOKON_LG_HOST", host)
 	for _, c := range []struct {
 		name       string
 		foreground bool

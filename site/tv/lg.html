@@ -95,19 +95,19 @@
  <div class="wrap">
   <h2 id="can">What you can do</h2>
   <dl class="does">
-   <div><dt><code>rimokon on</code></dt><dd>Turn it on, and off with <code>rimokon off</code>. <code>rimokon off --in 45m</code> is a sleep timer.</dd></div>
+   <div><dt><code>rimokon on</code></dt><dd>Turn it on, and off with <code>rimokon off</code>. <code>rimokon off <span class="keep">--in</span> 45m</code> is a sleep timer.</dd></div>
    <div><dt><code>rimokon vol 20</code></dt><dd>Set the volume, or step it with <code>rimokon vol up</code>. <code>rimokon mute</code> mutes it.</dd></div>
    <div><dt><code>rimokon remote</code></dt><dd>A remote in the terminal: arrows, OK, Back, Home, volume, and the TV’s pointer.</dd></div>
    <div><dt><code>rimokon app netflix</code></dt><dd>Open an app by its name.</dd></div>
    <div><dt><code>rimokon type &#39;the big race&#39;</code></dt><dd>Type into a search box that’s open on the TV.</dd></div>
    <div><dt><code>rimokon youtube LINK</code></dt><dd>Play a YouTube video in the TV’s own YouTube app.</dd></div>
    <div><dt><code>rimokon cast movie.mkv</code></dt><dd>Play files, folders and web links, with subtitles. What the TV can’t play is converted.</dd></div>
-   <div><dt><code>rimokon remote --window</code></dt><dd>The remote in a window, on Linux with Quickshell. Its touchpad moves the TV’s pointer.</dd></div>
+   <div><dt><code>rimokon remote <span class="keep">--window</span></code></dt><dd>The remote in a window, on Linux. Its touchpad moves the TV’s pointer.</dd></div>
    <div><dt><code>rimokon shot</code></dt><dd>Save a picture of what’s on the TV. Protected video shows black. <code>rimokon peek</code> follows the screen in a window, with <code>mpv</code>.</dd></div>
-   <div><dt><code>rimokon remote --window</code></dt><dd>For YouTube only: the remote window shows where the video is, and jumps in it.</dd></div>
+   <div><dt><code>rimokon web</code></dt><dd>For YouTube only: the remote on your phone shows the video’s title and where it is, and jumps in it. So does the remote window.</dd></div>
    <div><dt><code>rimokon notify &#39;Dinner is ready&#39;</code></dt><dd>Show a short message over what’s on. <code>rimokon alert</code> shows one with an OK button, and <code>rimokon message</code> fills the screen with it.</dd></div>
    <div><dt><code>rimokon screen extend</code></dt><dd>Use the TV as a wireless screen, from Linux with Hyprland. Moonlight goes on the TV through LG’s Developer Mode. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/wireless-screen.md">The setup</a></dd></div>
-   <div><dt><code>rimokon youtube search --on-tv &#39;nature&#39;</code></dt><dd>Show a YouTube search on the TV, to pick from with the arrows.</dd></div>
+   <div><dt><code>rimokon youtube search <span class="keep">--on-tv</span> &#39;nature&#39;</code></dt><dd>Show a YouTube search on the TV, to pick from with the arrows.</dd></div>
    <div><dt><code>rimokon gridtype &#39;arrival&#39;</code></dt><dd>Type on the letter grids that Plex, Prime Video and Shahid have of their own.</dd></div>
    <div><dt><code>rimokon tv screen off</code></dt><dd>Turn the picture off and keep the sound.</dd></div>
   </dl>
@@ -137,7 +137,7 @@
 </section>
 </main>
 <footer class="ink"><div class="wrap">
- <nav class="kinds" aria-label="Other kinds of TV"><a href="samsung.html">Samsung</a><a href="androidtv.html">Android TV and Google TV</a><a href="roku.html">Roku</a><a href="chromecast.html">Chromecast</a><a href="dlna.html">Other TVs with DLNA</a><a href="cec.html">HDMI-CEC</a></nav>
+ <nav class="kinds" aria-label="Other kinds of TV"><a href="samsung.html">Samsung</a><a href="androidtv.html">Android TV and Google TV</a><a href="firetv.html">Fire TV</a><a href="roku.html">Roku</a><a href="chromecast.html">Chromecast</a><a href="dlna.html">Other TVs with DLNA</a><a href="cec.html">HDMI-CEC</a></nav>
  <div class="ends">
  <p>Rimokon also sets the volume of Sonos, Denon and Marantz, and Yamaha MusicCast speakers that play a TV’s sound. Denon and Marantz receivers over IP Control are tested on a simulator only.</p>
  <p>By <a href="https://github.com/eyadsibai">Eyad Sibai</a>, under the <a href="https://github.com/eyadsibai/rimokon/blob/main/LICENSE">MIT license</a>. Rimokon is an independent, free and open source project. It isn’t affiliated with, sponsored or endorsed by the makers of the TVs, speakers and apps it works with.</p></div>

@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 )
@@ -47,7 +49,7 @@ func newCallDesk(t *testing.T, calls string, o lg.Options) *callDesk {
 	})
 	d.tvs = "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + d.lg.Host() + "'\n"
 	d.calls(calls)
-	d.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
+	d.Rimokon("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	d.lg.Set(map[string]any{"clear": true, "app": "netflix"})
 	d.film("playing", "_1")
 	d.listen()
@@ -143,20 +145,26 @@ func TestCall_OnlyTheAppsOfTheSettings(t *testing.T) {
 	d.waitTold("pause")
 }
 
-// Where the TV can't say whether something plays, and where nothing does, it's left alone.
+// Where the TV can't say whether something plays, and where nothing does, it's left alone. So is one that's away
+// from home: whoever watches there isn't on this call.
 func TestCall_LeavesTheTVAlone(t *testing.T) {
 	for name, c := range map[string]struct {
-		o   lg.Options
-		set map[string]any
+		o    lg.Options
+		set  map[string]any
+		says string // of the TV, in the settings
 	}{
 		"an LG before webOS 7":   {},
-		"a film that's paused":   {lg.Options{SaysPlaying: true}, map[string]any{"playing": map[string]any{"app": "netflix", "state": "paused", "id": "_1"}}},
-		"a list of films":        {lg.Options{SaysPlaying: true}, map[string]any{"playing": nil}},
-		"a TV that's off":        {lg.Options{SaysPlaying: true}, map[string]any{"power": "off"}},
-		"this computer's screen": {lg.Options{SaysPlaying: true}, map[string]any{"app": "com.limelight.webos", "playing": map[string]any{"app": "com.limelight.webos", "state": "playing", "id": "_1"}}},
+		"a film that's paused":   {o: lg.Options{SaysPlaying: true}, set: map[string]any{"playing": map[string]any{"app": "netflix", "state": "paused", "id": "_1"}}},
+		"a list of films":        {o: lg.Options{SaysPlaying: true}, set: map[string]any{"playing": nil}},
+		"a TV that's off":        {o: lg.Options{SaysPlaying: true}, set: map[string]any{"power": "off"}},
+		"this computer's screen": {o: lg.Options{SaysPlaying: true}, set: map[string]any{"app": "com.limelight.webos", "playing": map[string]any{"app": "com.limelight.webos", "state": "playing", "id": "_1"}}},
+		"a TV away from home":    {o: lg.Options{SaysPlaying: true}, says: "remote = true\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := newCallDesk(t, callsOn, c.o)
+			if d.tvs += c.says; c.says != "" {
+				d.calls(callsOn)
+			}
 			if c.set != nil {
 				d.lg.Set(c.set)
 			}
@@ -195,8 +203,8 @@ func TestCall_SomebodysPlayWins(t *testing.T) {
 func TestCall_SomebodysPauseWins(t *testing.T) {
 	for name, pauses := range map[string]func(*callDesk){
 		"the media keys": func(d *callDesk) { d.press("Pause", "") },
-		"a terminal":     func(d *callDesk) { d.Beam("pause").Want(0, "", "") },
-		"a terminal, with media keys for a TV of their own": func(d *callDesk) { d.Beam("pause").Want(0, "", "") },
+		"a terminal":     func(d *callDesk) { d.Rimokon("pause").Want(0, "", "") },
+		"a terminal, with media keys for a TV of their own": func(d *callDesk) { d.Rimokon("pause").Want(0, "", "") },
 		"another remote": func(d *callDesk) {
 			p := d.Start("pipe")
 			p.Write("key PAUSE\n")
@@ -300,10 +308,58 @@ func TestCall_ItEndsDuringOne(t *testing.T) {
 	}
 }
 
+// Of a TV that's only known over DLNA, a call pauses what a phone has sent to its player. Something else that the
+// phone sends there during the call is left alone at its end.
+func TestCall_ATVWithDLNA(t *testing.T) {
+	d := &callDesk{desk: newDesk(t, dlnaTV)}
+	tv, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900)})
+	must(t, err)
+	t.Cleanup(func() { tv.Close() })
+	tv.ReportsOnly(true) // the phone isn't there
+	d.tvs = "default = 'living'\n[tv.living]\nkind = 'dlna'\nhost = '" + tv.Host() + "'\n"
+	d.calls(callsOn)
+	d.listen()
+	d.Home = d.With("RIMOKON_DLNA_PORT=0")
+	sends := func(video string) {
+		tv.Do("SetAVTransportURI", "<CurrentURI>http://192.0.2.60:8080/"+video+"</CurrentURI>")
+		tv.Do("Play", "")
+	}
+	told := func() []string {
+		return slices.DeleteFunc(tv.State().Actions, func(a string) bool { return strings.HasPrefix(a, "Get") })
+	}
+	waitPlayer := func(state string) {
+		t.Helper()
+		d.Until("the TV's player to be "+state, func() bool { return tv.State().State == state })
+	}
+	sends("film.mp4")
+	d.start()
+	d.Until("it to listen", func() bool { return d.sound.Asked("subscribe") > 0 })
+	d.sound.Records(onZoom)
+	waitPlayer("PAUSED_PLAYBACK")
+	d.waitLog("a call began: what played is paused")
+	d.sound.Records()
+	waitPlayer("PLAYING")
+	d.waitLog("the call is over: what was paused for it plays on")
+	if got := told(); !slices.Equal(got, []string{"SetAVTransportURI", "Play", "Pause", "Play"}) {
+		t.Errorf("its player was told %v", got)
+	}
+
+	d.sound.Records(onZoom)
+	waitPlayer("PAUSED_PLAYBACK")
+	d.Until("the log to say that it's paused again", func() bool { return strings.Count(d.logged(), "a call began: what played is paused") == 2 })
+	sends("another.mp4")
+	tv.Do("Pause", "")
+	d.sound.Records()
+	d.waitLog("what played isn't as the call left it")
+	if got := told(); len(got) != 8 || got[7] != "Pause" {
+		t.Errorf("its player was told %v", got)
+	}
+}
+
 // An Android TV says it with network debugging: of the app that plays, in the same way.
 func TestCall_AnAndroidTV(t *testing.T) {
 	d := &callDesk{desk: newDesk(t, showing(netflix))}
-	settings, err := os.ReadFile(d.Path("config/beam/config.toml"))
+	settings, err := os.ReadFile(d.Path("config/rimokon/config.toml"))
 	must(t, err)
 	d.tvs = string(settings) + "adb = true\n"
 	d.calls(callsOn)
@@ -336,5 +392,34 @@ func TestCall_AnAndroidTV(t *testing.T) {
 	}
 	if keys := d.keys(); len(keys) != 0 {
 		t.Errorf("the TV got keys %v, which go to what's on its screen", keys)
+	}
+}
+
+// A Fire TV says it of the app that plays too. It's asked with nobody there, so it isn't made to ask whether to allow
+// this computer.
+func TestCall_AFireTV(t *testing.T) {
+	d := &callDesk{desk: newDesk(t, func(s *settings) { s.kind = "firetv" })}
+	tv, err := firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+		TV: map[string]any{"fire_os": 8, "no_prompt": true, "app": netflix,
+			"playing": map[string]any{"package": netflix, "title": "A Film", "state": 3, "position": 60}}})
+	must(t, err)
+	t.Cleanup(func() { tv.Close() })
+	d.tvs = fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", tv.Host(), tv.Port())
+	d.calls(callsOn)
+	d.listen()
+	plays := func(state int) {
+		t.Helper()
+		d.Until(fmt.Sprintf("the film to be in state %d", state), func() bool { p := tv.State().Playing; return p != nil && p.State == state })
+	}
+	d.start()
+	d.waitShown("Playing")
+	d.sound.Records(onZoom)
+	plays(2)
+	d.waitShown("Paused")
+	d.sound.Records()
+	plays(3)
+	d.waitShown("Playing")
+	if s := tv.State(); len(s.Keys) > 0 || s.Prompts > 0 || len(s.Unknown) > 0 {
+		t.Errorf("the TV got keys %v, which go to what's on its screen, asked %d times, and doesn't know %q", s.Keys, s.Prompts, s.Unknown)
 	}
 }

@@ -36,12 +36,12 @@ func TestAnOldNameAloneStopsTheRun(t *testing.T) {
 }
 
 func TestEnableOverridesDiscoveryOptIn(t *testing.T) {
-	if got := os.Getenv("BEAM_NO_DISCOVERY"); got != "1" {
+	if got := os.Getenv("RIMOKON_NO_DISCOVERY"); got != "1" {
 		t.Fatalf("TestMain discovery guard=%q", got)
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	testguard.Enable()
-	if got := os.Getenv("BEAM_NO_DISCOVERY"); got != "1" {
+	if got := os.Getenv("RIMOKON_NO_DISCOVERY"); got != "1" {
 		t.Errorf("Enable discovery guard=%q", got)
 	}
 }

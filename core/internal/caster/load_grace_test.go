@@ -25,7 +25,7 @@ func loadsInABroadcast(t *testing.T, kind string) *loadedTV {
 	}
 	l := &loadedTV{t: t, screen: &stage{say: looked{state: "TRANSITIONING"}, length: 600}, at: time.Unix(1_800_000_000, 0)}
 	g := &broadcast{now: func() time.Time { return l.at }, ctx: context.Background(), changed: func() {},
-		server: &Server{}, formats: map[bool]*format{false: {}, true: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
+		server: &Server{}, formats: map[way]*format{byDLNA: {}, byCast: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
 		positions: &Positions{Path: filepath.Join(t.TempDir(), "positions.json")}, kept: func(err error) {
 			if err != nil {
 				t.Error(err)
@@ -203,7 +203,7 @@ func convertsInABroadcast(t *testing.T, kind string) *loadedTV {
 	l := loadsInABroadcast(t, kind)
 	fetch := &Fetch{First: l.at.Add(-time.Minute), Last: l.at, Bytes: 1}
 	l.on.mode, l.device.ips = "stream", []string{flowFixtureIP}
-	l.g.formats[false] = &format{sent: &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}}
+	l.g.formats[byDLNA] = &format{sent: &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}}
 	l.fetched = func() { fetch.Last, fetch.Bytes = l.at, fetch.Bytes+1024 }
 	return l
 }
@@ -226,7 +226,7 @@ func TestABroadcastsConversionGoesByItsClockInTheLoadGrace(t *testing.T) {
 	}
 }
 
-// A seek or a resume from beam has a grace of its own, long after a load too: what the TV's clock
+// A seek or a resume from rimokon has a grace of its own, long after a load too: what the TV's clock
 // says then is from before it (#719).
 func TestACommandEndsABroadcastsLoadGrace(t *testing.T) {
 	playing := func(t *testing.T) *loadedTV {

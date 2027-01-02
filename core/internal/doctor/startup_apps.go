@@ -6,9 +6,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // checkStartupApps names the startup volumes that never count, as they go by the app's ID on the
@@ -21,7 +21,7 @@ func checkStartupApps(r *Report, tv *config.Dict, limits *config.VolumeLimits) {
 	}
 	name := tv.Value("name")
 	for _, app := range limits.StartupApps(name) {
-		names := fmt.Sprintf("app_startup in [volume_limits.tv.%s] names %s, ", name, py.Repr(app))
+		names := fmt.Sprintf("app_startup in [volume_limits.tv.%s] names %s, ", name, textfmt.Repr(app))
 		known := apps.Find(app)
 		if known == nil {
 			if like := similarApp(kind, app); like != "" {

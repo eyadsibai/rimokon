@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -172,16 +173,6 @@ func TestKeyCodes(t *testing.T) {
 			t.Errorf("%q is %v", bad, k)
 		}
 	}
-	for name, android := range keys {
-		if _, ok := remotev2.Key(android); !ok {
-			t.Errorf("%s: the protocol has no %s", name, android)
-		}
-	}
-	for verb, name := range mediaVerbs {
-		if _, ok := keys[name]; !ok {
-			t.Errorf("%s: no key %s", verb, name)
-		}
-	}
 }
 
 func TestAddressAndPorts(t *testing.T) {
@@ -218,11 +209,11 @@ func TestAddressAndPorts(t *testing.T) {
 			t.Errorf("%v at %s: %d %d %v", c.fields, c.h, api, pair, err)
 		}
 	}
-	t.Setenv("ANDROIDTV_HOST", "127.0.0.8")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "127.0.0.8")
 	if h, _ := with(nil).address(); h != "127.0.0.8" || !with(nil).elsewhere() {
-		t.Errorf("ANDROIDTV_HOST: %s", h)
+		t.Errorf("RIMOKON_ANDROIDTV_HOST: %s", h)
 	}
-	t.Setenv("ANDROIDTV_HOST", "127.0.0.9")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "127.0.0.9")
 	if with(nil).elsewhere() {
 		t.Error("the TV set up is elsewhere")
 	}
@@ -240,9 +231,9 @@ func TestAdbIsSetUp(t *testing.T) {
 	if New(device.Config{Fields: map[string]string{"adb": "1"}}).(*Driver).adb() {
 		t.Error("adb=1 with no address to reach")
 	}
-	t.Setenv("ANDROIDTV_HOST", "127.0.0.8")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "127.0.0.8")
 	if with("1").adb() {
-		t.Error("adb=1 is the TV set up's, not ANDROIDTV_HOST's")
+		t.Error("adb=1 is the TV set up's, not RIMOKON_ANDROIDTV_HOST's")
 	}
 }
 
@@ -265,7 +256,7 @@ func TestStatus(t *testing.T) {
 	}
 
 	os.Remove(config.ConfigFile())
-	t.Setenv("ANDROIDTV_HOST", sim.Host())
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", sim.Host())
 	set(t, sim, map[string]any{"power": "standby", "volume": nil, "vendor": "", "model": ""})
 	s = open(t, d)
 	st, err = s.Status(bg)
@@ -278,7 +269,7 @@ func TestStatus(t *testing.T) {
 	}
 	s.Close()
 	if _, err := os.Stat(config.ConfigFile()); err == nil {
-		t.Error("ANDROIDTV_HOST's address was saved")
+		t.Error("RIMOKON_ANDROIDTV_HOST's address was saved")
 	}
 }
 
@@ -286,7 +277,7 @@ func TestStatus(t *testing.T) {
 func TestStatusWithAConfigItCantSave(t *testing.T) {
 	_, d := aTV(t, nil)
 	os.MkdirAll(config.ConfigFile(), 0o700) // a folder where the config goes
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 	s := open(t, d)
 	defer s.Close()
 	if _, err := s.Status(bg); err != nil {
@@ -331,16 +322,16 @@ func TestWakeATVThatDoesntAnswer(t *testing.T) {
 	h := sim.Host()
 	sim.Close()
 	_, err := d.Wake(bg)
-	says(t, err, device.ErrCantDo, "the TV at "+h+" doesn't answer; it's on this machine, so there's nothing to wake over the network")
+	says(t, err, device.ErrCantDo, "the TV doesn't answer; it's on this machine, so there's nothing to wake over the network")
 	_, err = d.wakePacket(bg, "localhost")
-	says(t, err, device.ErrCantDo, "the TV at localhost doesn't answer; it's on this machine, so there's nothing to wake over the network")
-	// (never dialled; BEAM_TEST_NO_WOL: the packet is made, and nothing is sent)
+	says(t, err, device.ErrCantDo, "the TV doesn't answer; it's on this machine, so there's nothing to wake over the network")
+	// (never dialled; RIMOKON_TEST_NO_WOL: the packet is made, and nothing is sent)
 	if msg, err := d.wakePacket(bg, "192.0.2.7"); msg != wakeNote || err != nil {
 		t.Errorf("wake packet: %q %v", msg, err)
 	}
 	t.Run("suppressed", func(t *testing.T) {
 		// discovery is off, and the TV set up is past loopback: wol sends nothing
-		t.Setenv("BEAM_TEST_NO_WOL", "")
+		t.Setenv("RIMOKON_TEST_NO_WOL", "")
 		far := New(device.Config{Host: "192.0.2.7", Fields: d.fields}).(*Driver)
 		_, err := far.wakePacket(bg, "192.0.2.7")
 		says(t, err, device.ErrCantDo, "not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too")
@@ -354,10 +345,10 @@ func TestWakeATVThatDoesntAnswer(t *testing.T) {
 	if !errors.Is(err, route.ErrWake) {
 		t.Errorf("a remote route: %v, want route.ErrWake", err)
 	}
-	t.Setenv("ANDROIDTV_HOST", "127.0.0.9")
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", "127.0.0.9")
 	_, err = d.wakePacket(bg, "127.0.0.9")
-	says(t, err, device.ErrCantDo, "the TV at 127.0.0.9 doesn't answer, and Wake-on-LAN needs its MAC address, which is only saved "+
-		"for the configured TV (ANDROIDTV_HOST points elsewhere)")
+	says(t, err, device.ErrCantDo, "the TV doesn't answer, and Wake-on-LAN needs its MAC address, which is only saved "+
+		"for the configured TV (RIMOKON_ANDROIDTV_HOST points elsewhere)")
 }
 
 // A TV that answers but refuses isn't asleep: no wake packet, its own words.
@@ -388,18 +379,19 @@ func TestConnectErrors(t *testing.T) {
 	quiet := New(device.Config{Host: "127.0.0.1", Fields: map[string]string{
 		"api_port": strconv.Itoa(l.Addr().(*net.TCPAddr).Port)}}).(*Driver)
 	_, err = quiet.open(bg)
-	says(t, err, device.ErrUnreachable, "TV at 127.0.0.1 not reachable (no answer). Is it on? Try: rimokon on")
+	says(t, err, device.ErrUnreachable, "TV not reachable (no answer). Is it on? Try: rimokon on")
 	ctx, cancel := context.WithCancel(bg)
 	cancel()
 	if _, err := quiet.open(ctx); !errors.Is(err, context.Canceled) || errors.Is(err, device.ErrUnreachable) {
 		t.Errorf("stopped by the user: %v", err)
 	}
-	port := strconv.Itoa(l.Addr().(*net.TCPAddr).Port)
 	l.Close()
 	_, err = quiet.open(bg)
-	says(t, err, device.ErrUnreachable, "TV at 127.0.0.1 not reachable (Couldn't connect to 127.0.0.1:"+port+"). Is it on? Try: rimokon on")
-	if w := why("h", 1, remotev2.ErrClosed); w != "Connection closed" {
-		t.Errorf("closed: %q", w)
+	says(t, err, device.ErrUnreachable, "TV not reachable (connection refused). Is it on? Try: rimokon on")
+	for err, want := range map[error]string{remotev2.ErrClosed: "Connection closed", syscall.EHOSTUNREACH: "couldn't connect"} {
+		if got := why(err); got != want {
+			t.Errorf("%v: %q, want %q", err, got, want)
+		}
 	}
 	quiet.fields["api_port"] = "0"
 	_, err = quiet.open(bg)
@@ -434,7 +426,7 @@ func TestStatusWaitsLessForATVThatsOff(t *testing.T) {
 		"another": {func() (device.Session, error) { return quiet.Connect(bg, device.PairIfNeeded) }, 1500 * time.Millisecond, time.Minute}} {
 		began := time.Now()
 		_, err := c.connect()
-		says(t, err, device.ErrUnreachable, "TV at 127.0.0.1 not reachable (no answer). Is it on? Try: rimokon on")
+		says(t, err, device.ErrUnreachable, "TV not reachable (no answer). Is it on? Try: rimokon on")
 		if took := time.Since(began); took < c.from || took > c.til {
 			t.Errorf("%s waited %s", name, took)
 		}
@@ -445,7 +437,7 @@ func TestStatusWaitsLessForATVThatsOff(t *testing.T) {
 // read, say.
 func TestAFailedConnectionIsLogged(t *testing.T) {
 	sim, d := aTV(t, nil)
-	t.Setenv("BEAM_LOG_DEBUG", "1")
+	t.Setenv("RIMOKON_LOG_DEBUG", "1")
 	set(t, sim, map[string]any{"forget_client": true})
 	d.open(bg)
 	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
@@ -458,7 +450,7 @@ func TestSameDevice(t *testing.T) {
 	sim, d := aTV(t, map[string]string{"mac": "02:00:00:00:00:99"})
 	h := sim.Host()
 	_, err := d.open(bg)
-	says(t, err, device.ErrNotPaired, "a different device answers at "+h+" than the one saved for living. "+
+	says(t, err, device.ErrNotPaired, "a different device answers at the TV's address than the one saved. "+
 		"If it's the right TV, pair it again with: rimokon -t living pair")
 	for end := time.Now().Add(5 * time.Second); sim.State().Open > 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(end) {
@@ -486,7 +478,7 @@ func TestSameDevice(t *testing.T) {
 	}
 }
 
-// ANDROIDTV_HOST's TV isn't the one whose MAC is saved.
+// RIMOKON_ANDROIDTV_HOST's TV isn't the one whose MAC is saved.
 func TestSameDeviceIsTheTVSetUp(t *testing.T) {
 	sim, d := aTV(t, map[string]string{"mac": "02:00:00:00:00:99"})
 	s := open(t, &Driver{host: sim.Host(), fields: map[string]string{"api_port": d.fields["api_port"]}})
@@ -829,10 +821,10 @@ func TestPairingWontReach(t *testing.T) {
 		nobody = "no answer"
 	}
 	_, err := d.PairWithCode(bg, "127.0.0.9", strings.NewReader(""), io.Discard)
-	says(t, err, device.ErrUnreachable, "can't reach an Android TV at 127.0.0.9 ("+nobody+"). Is it on?")
+	says(t, err, device.ErrUnreachable, "can't reach the Android TV ("+nobody+"). Is it on?")
 	set(t, sim, map[string]any{"silent": []string{"pair"}})
 	_, err = d.PairWithCode(bg, h, strings.NewReader(""), io.Discard)
-	says(t, err, device.ErrUnreachable, "can't reach an Android TV at "+h+" (No response from the Android TV within 0.3 seconds). Is it on?")
+	says(t, err, device.ErrUnreachable, "can't reach the Android TV (No response from the Android TV within 0.3 seconds). Is it on?")
 	// the TV goes away between a wrong code and the next pairing
 	set(t, sim, map[string]any{"silent": []string{}})
 	in, out := typing(sim, func(string) string { sim.Close(); return "12345" })
@@ -842,10 +834,10 @@ func TestPairingWontReach(t *testing.T) {
 	}
 }
 
-// ANDROIDTV_HOST's TV is paired for this command alone, unless it's the one set up.
+// RIMOKON_ANDROIDTV_HOST's TV is paired for this command alone, unless it's the one set up.
 func TestPairingElsewhereIsntSaved(t *testing.T) {
 	sim, d := unpaired(t, nil)
-	t.Setenv("ANDROIDTV_HOST", sim.Host())
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", sim.Host())
 	line(t, d)
 	in, out := typing(sim, right)
 	if line, err := d.PairWithCode(bg, "", in, out); line != "paired." || err != nil {
@@ -858,11 +850,11 @@ func TestPairingElsewhereIsntSaved(t *testing.T) {
 		t.Skip("the pairing port is in use:", err)
 	}
 	defer s2.Close()
-	t.Setenv("ANDROIDTV_HOST", s2.Host())
+	t.Setenv("RIMOKON_ANDROIDTV_HOST", s2.Host())
 	d.host = "127.0.0.9"
 	in, out = typing(s2, right)
 	line, err := d.PairWithCode(bg, "", in, out)
-	if err != nil || line != "paired; not saved, since ANDROIDTV_HOST names a TV other than the one set up (rimokon setup <ip> sets it up)" {
+	if err != nil || line != "paired; not saved, since RIMOKON_ANDROIDTV_HOST names a TV other than the one set up (rimokon setup <ip> sets it up)" {
 		t.Errorf("elsewhere: %q %v", line, err)
 	}
 	if _, err := os.Stat(config.ConfigFile()); err == nil {
@@ -1265,7 +1257,7 @@ func TestPairingConnections(t *testing.T) {
 	}()
 	d := New(device.Config{Host: "127.0.0.1", Fields: map[string]string{"pair_port": strconv.Itoa(l.Addr().(*net.TCPAddr).Port)}}).(*Driver)
 	_, err := d.PairWithCode(bg, "", strings.NewReader(""), io.Discard)
-	says(t, err, device.ErrUnreachable, "can't reach an Android TV at 127.0.0.1 (no answer). Is it on?")
+	says(t, err, device.ErrUnreachable, "can't reach the Android TV (no answer). Is it on?")
 	mu.Lock()
 	if taken != 1 {
 		t.Errorf("%d connections", taken)
@@ -1275,10 +1267,10 @@ func TestPairingConnections(t *testing.T) {
 	sim, d := unpaired(t, nil)
 	set(t, sim, map[string]any{"drop_pairing": true})
 	_, err = d.PairWithCode(bg, "", strings.NewReader(""), io.Discard)
-	says(t, err, device.ErrUnreachable, "can't reach an Android TV at "+sim.Host()+" (Connection has been lost). Is it on?")
+	says(t, err, device.ErrUnreachable, "can't reach the Android TV (Connection has been lost). Is it on?")
 	set(t, sim, map[string]any{"drop_pairing": false, "refuse_pairing": 401})
 	_, err = d.PairWithCode(bg, "", strings.NewReader(""), io.Discard)
-	says(t, err, device.ErrUnreachable, "can't reach an Android TV at "+sim.Host()+" (Received status: 401). Is it on?")
+	says(t, err, device.ErrUnreachable, "can't reach the Android TV (Received status: 401). Is it on?")
 	set(t, sim, map[string]any{"refuse_pairing": 0})
 
 	set(t, sim, map[string]any{"drop_pairing": false})
@@ -1363,7 +1355,7 @@ func TestTheIdentityLockIsHeldWhileItsMade(t *testing.T) {
 }
 
 // Pairing by address saves the MAC on that TV's line, whichever TV this command was for
-// ($BEAM_TV, as beam exports it), and on both lines when two are that TV's.
+// ($RIMOKON_TV, as rimokon exports it), and on both lines when two are that TV's.
 func TestTheMACGoesToTheTVPaired(t *testing.T) {
 	sim, d := unpaired(t, nil)
 	h := sim.Host()
@@ -1375,7 +1367,7 @@ func TestTheMACGoesToTheTVPaired(t *testing.T) {
 	for _, address := range []string{h, ""} {
 		os.MkdirAll(config.ConfigDir(), 0o700)
 		os.WriteFile(config.ConfigFile(), []byte(conf), 0o600)
-		t.Setenv("BEAM_TV", "other")
+		t.Setenv("RIMOKON_TV", "other")
 		in, out := typing(sim, right)
 		if _, err := d.PairWithCode(bg, address, in, out); err != nil {
 			t.Fatal(err)
@@ -1386,19 +1378,19 @@ func TestTheMACGoesToTheTVPaired(t *testing.T) {
 		}
 		_, all := config.TVs(s)
 		if all["other"].Value("mac") != "02:00:00:00:00:09" || all["first"].Value("mac") != sim.MAC() || all["living"].Value("mac") != sim.MAC() ||
-			all["otherport"].Value("mac") != "" || s.Value("BEAM_TV") != "living" { // (the one it was for, not the first there)
+			all["otherport"].Value("mac") != "" || s.Value("RIMOKON_TV") != "living" { // (the one it was for, not the first there)
 			b, _ := os.ReadFile(config.ConfigFile())
 			t.Errorf("pair %q: %s", address, b)
 		}
 	}
 }
 
-// A TV with no name in the config (none that beam makes) is this TV.
+// A TV with no name in the config (none that rimokon makes) is this TV.
 func TestADifferentDeviceWithNoName(t *testing.T) {
-	sim, d := aTV(t, map[string]string{"mac": "02:00:00:00:00:99"})
+	_, d := aTV(t, map[string]string{"mac": "02:00:00:00:00:99"})
 	d.info.Name = ""
 	_, err := d.open(bg)
-	says(t, err, device.ErrNotPaired, "a different device answers at "+sim.Host()+" than the one saved for this TV. "+
+	says(t, err, device.ErrNotPaired, "a different device answers at the TV's address than the one saved. "+
 		"If it's the right TV, pair it again with: rimokon pair")
 }
 

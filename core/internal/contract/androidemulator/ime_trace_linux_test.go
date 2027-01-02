@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// The only log lines we print from the actual Beam process contain counters,
+// The only log lines we print from the actual Rimokon process contain counters,
 // timings and readiness. Never print its free-form debug log or editor text.
 var imeTraceLine = regexp.MustCompile(`^[0-9T:.+\-]+ rimokon DEBUG \[[0-9]+\] androidtv: IME (observed|ready|deadline) ime=-?[0-9]+ field=-?[0-9]+ focused=(true|false) wait_ms=[0-9]+ age_ms=-?[0-9]+$`)
 
@@ -36,7 +36,7 @@ func TestIMETraceContainsOnlyFixedCountersAndTimings(t *testing.T) {
 func (e *emulator) typeWithIMETrace(t *testing.T, text string) result {
 	t.Helper()
 	debug := *e
-	debug.beamEnv = append(slices.Clone(e.beamEnv), "RIMOKON_DEBUG=1")
+	debug.rimokonEnv = append(slices.Clone(e.rimokonEnv), "RIMOKON_DEBUG=1")
 	path := filepath.Join(e.home, "state", "rimokon", "rimokon.log")
 	before, _ := os.ReadFile(path)
 	defer func() {

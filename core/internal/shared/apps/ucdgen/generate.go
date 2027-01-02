@@ -78,8 +78,7 @@ func casefoldSource(fold map[rune]string) ([]byte, error) {
 	return format.Source(code.Bytes())
 }
 
-// The existing CPython oracle is an independent historical reference. Compare
-// every range including its exact category and normalization answer.
+// Check every range, category and normalization against the independently recorded answers.
 func verifyHistorical(data []byte, got normOracle) error {
 	var historical struct {
 		Python  string        `json:"python"`

@@ -412,6 +412,26 @@ func TestColoursFollowTheDesktop(t *testing.T) {
 	s.waitExit("i.ytimg.com") // the results' pictures, which no test fetches
 }
 
+// Qt doesn't know of day and night on many a desktop: on GNOME that's so up to 6.8, Debian's, and on those that it has
+// no theme for, up to now. There the windows' host asks the desktop itself, where there's no Quickshell (#162).
+func TestColoursFollowADesktopThatQtDoesNotKnow(t *testing.T) {
+	if !underPlainQt() {
+		t.Skip("under Quickshell nothing but Qt says it: on such a desktop the windows stay dark")
+	}
+	s := newSmoke(t)
+	d := s.withDesktop(prefersLight)
+	s.env = append(s.env, "QT_QPA_PLATFORMTHEME=none")
+	s.start("remote")
+	for _, step := range []struct {
+		scheme uint32
+		look   look
+	}{{prefersLight, byDay}, {prefersDark, atNight}, {prefersLight, byDay}, {noPreference, atNight}} {
+		d.set(step.scheme)
+		s.waitFor(step.look.name, func(state appState) bool { return state.Connected && state.Background == step.look.ground })
+	}
+	s.quit()
+}
+
 // In Omarchy its theme is the look, whatever the desktop says of light and dark, and every
 // colour is made from the theme's as it was before the app had its own two.
 func TestColoursInOmarchyAreTheThemes(t *testing.T) {

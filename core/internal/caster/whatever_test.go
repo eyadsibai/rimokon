@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // castHere has p as the player of a service in a home of its own.
@@ -85,6 +85,38 @@ func TestACallsPauseBelongsToOnePlayback(t *testing.T) {
 	}
 }
 
+// A new route can be saved between looking at the cast and giving it a command.
+func TestACallChecksAgainBeforeControllingACast(t *testing.T) {
+	for _, resume := range []bool{false, true} {
+		t.Run(map[bool]string{false: "pause", true: "resume"}[resume], func(t *testing.T) {
+			h := castHere(t, &pretend{state: "idle", index: -1})
+			save := func(away string) {
+				h.write("config/rimokon/config.toml", "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote="+away+"\n", 0o600)
+			}
+			save("false")
+			h.tell(`{"cmd":"play","args":["/a.mkv","/b.mkv"],"opts":{"tv":"den","host":"127.0.0.1"}}`)
+			c := &Casting{}
+			if resume {
+				castNow(t, c)
+				if err := c.Tell(t.Context(), false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := castNow(t, c)
+			if before == nil || before.ID == "" {
+				t.Fatal("no cast at home")
+			}
+			save("true")
+			if err := c.Tell(t.Context(), resume); err == nil {
+				t.Error("the call still controlled a cast that was now away from home")
+			}
+			if got := castNow(t, c); got == nil || got.State != forTheCall {
+				t.Error("a fresh look did not leave the cast alone")
+			}
+		})
+	}
+}
+
 // Whoever has it pause, go on or seek has the say from then on, with what the call was about to send on its way
 // already. What doesn't touch the playback changes nothing.
 func TestSomebodysCommandEndsACallsSay(t *testing.T) {
@@ -122,7 +154,7 @@ func TestSomebodysCommandEndsACallsSay(t *testing.T) {
 // quick seeks at once.
 type quick struct{ pretend }
 
-func (p *quick) Do(cmd string, args []any, opts *py.Object) error {
+func (p *quick) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "seek" {
 		return nil
 	}
@@ -196,11 +228,11 @@ type groupOf struct {
 func (p *groupOf) Status() status {
 	st := p.pretend.Status()
 	st.group = p.on
-	st.State.Set("group", []any{py.NewObject().Set("name", "den"), py.NewObject().Set("name", "kitchen")})
+	st.State.Set("group", []any{jsonv.NewObject().Set("name", "den"), jsonv.NewObject().Set("name", "kitchen")})
 	return st
 }
 
-func (p *groupOf) Do(cmd string, args []any, opts *py.Object) error {
+func (p *groupOf) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "play" {
 		p.on = &broadcast{}
 	}
@@ -234,7 +266,7 @@ func TestACallPausesAGroup(t *testing.T) {
 // slowTV takes longer for a pause than the time in which one has to begin.
 type slowTV struct{ pretend }
 
-func (p *slowTV) Do(cmd string, args []any, opts *py.Object) error {
+func (p *slowTV) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "pause" {
 		time.Sleep(1500 * time.Millisecond)
 	}

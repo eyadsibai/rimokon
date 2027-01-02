@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package simtest plays recorded traffic to a Go simulator and compares its replies with
-// the independent transcript captured from the simulator it replaced.
+// Package simtest sends recorded requests to a simulator and checks its replies
+// against the saved transcript.
 //
 // A scenario is a list of steps, a JSON object each. Its transcript is what came back, in
 // order: every HTTP reply (status and its text, headers, body), every WebSocket reply to a
@@ -22,8 +22,7 @@
 //   - a reply or a line past 64 KiB or 1500 bytes, but for its length and hash;
 //   - the certificate, but for the name on it.
 //
-// testdata/<scenario>.txt is the retired simulator's transcript. Check always compares the
-// Go simulator with it. The captured oracle is frozen; the test cannot regenerate it.
+// Check compares each run with testdata/<scenario>.txt. The test cannot overwrite it.
 package simtest
 
 import (
@@ -54,7 +53,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -123,7 +122,7 @@ type Step struct {
 	Hex     string            `json:"hex,omitempty"`
 }
 
-// Sim is a running Go simulator.
+// Sim is a running simulator.
 type Sim interface {
 	Host() string
 	Close() error
@@ -182,8 +181,7 @@ func Load(t *testing.T, path string) []Step {
 	}
 }
 
-// Check plays the steps to the Go simulator, and fails unless it matches the captured
-// testdata/<name>.txt transcript.
+// Check replays the steps and compares the replies with testdata/<name>.txt.
 func (tv TV) Check(t *testing.T, name string, steps []Step) {
 	t.Helper()
 	golden := filepath.Join("testdata", name+".txt")
@@ -242,7 +240,7 @@ type player struct {
 	// spellings, the fixture uses a distinct wire address for the literal.
 	literalAlias string
 	said         map[string]int // long replies, by the line each was first written on
-	last         *py.Object     // the state, when it was last asked
+	last         *jsonv.Object  // the state, when it was last asked
 
 	mu     sync.Mutex
 	random map[string][]string // all of each of TV.Random there has been
@@ -594,22 +592,22 @@ func (p *player) request(s Step) {
 	p.sayNamed(text)
 }
 
-// state says what changed in the TV's state since it was last asked, or all of it the first
-// time, and whenever it isn't written as Python writes JSON.
+// state prints the changes since the last reply. It prints the full state on the
+// first reply and whenever the JSON layout or key order changes.
 func (p *player) state(body string) {
-	if v, err := py.Load([]byte(body)); err == nil && py.AsObject(v) != nil {
-		p.clocks(py.AsObject(v))
+	if v, err := jsonv.Load([]byte(body)); err == nil && jsonv.AsObject(v) != nil {
+		p.clocks(jsonv.AsObject(v))
 	}
 	body = p.name(body)
-	v, _ := py.Load([]byte(body))
-	now := py.AsObject(v)
-	if now == nil || py.Dumps(now, true) != body || p.last == nil || !slices.Equal(p.last.Keys, now.Keys) {
+	v, _ := jsonv.Load([]byte(body))
+	now := jsonv.AsObject(v)
+	if now == nil || jsonv.Dumps(now, true) != body || p.last == nil || !slices.Equal(p.last.Keys, now.Keys) {
 		p.last = now
 		p.sayNamed(body)
 		return
 	}
 	for _, k := range now.Keys {
-		if v := py.Dumps(now.Get(k), true); v != py.Dumps(p.last.Get(k), true) {
+		if v := jsonv.Dumps(now.Get(k), true); v != jsonv.Dumps(p.last.Get(k), true) {
 			p.sayNamed("now " + k + ": " + v)
 		}
 	}
@@ -732,13 +730,13 @@ func (p *player) again(s Step) {
 }
 
 // clocks fails when a time in the state is before the one before it.
-func (p *player) clocks(state *py.Object) {
+func (p *player) clocks(state *jsonv.Object) {
 	p.t.Helper()
 	var times func(v any, at string)
 	last := map[string]float64{}
 	times = func(v any, at string) {
 		switch v := v.(type) {
-		case py.Number:
+		case jsonv.Number:
 			if v.Float() < last[at] {
 				p.t.Errorf("%s: %v comes after %v", at, v, last[at])
 			}
@@ -749,12 +747,12 @@ func (p *player) clocks(state *py.Object) {
 			}
 		}
 	}
-	dlna := py.AsObject(state.Get("dlna"))
+	dlna := jsonv.AsObject(state.Get("dlna"))
 	times(state.Get("key_times"), "key_times")
 	times(dlna.Get("action_times"), "action_times")
 	fetches, _ := dlna.Get("fetches").([]any)
 	for _, f := range fetches {
-		times(py.AsObject(f).Get("at"), "fetches")
+		times(jsonv.AsObject(f).Get("at"), "fetches")
 	}
 }
 

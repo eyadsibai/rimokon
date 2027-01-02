@@ -19,7 +19,7 @@ func sandbox(t *testing.T) {
 	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_RUNTIME_DIR"} {
 		t.Setenv(k, t.TempDir())
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 }
 
 func TestBrokerNeedsPrivateFileAndVerifiedTLS(t *testing.T) {

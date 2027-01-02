@@ -1,0 +1,783 @@
+package cli
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+)
+
+// An LG TV has the shared usage lines; what it refused reads "<command> failed: <why>".
+func TestWordingLG(t *testing.T) {
+	for _, kind := range []string{"", "lg"} {
+		v := wordingOf(kind)
+		for cmd, want := range map[string]string{
+			"vol":      "usage: rimokon tv vol [N|up|down]",
+			"app":      "usage: rimokon tv app <name|id> [--params JSON]",
+			"close":    "usage: rimokon tv close [--home] <name|id>",
+			"key":      "usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)",
+			"notify":   "usage: rimokon tv notify [--wake] <message> | --stdin",
+			"open":     "usage: rimokon tv open <url> | --stdin",
+			"type":     "usage: rimokon tv type [--enter] <text> | --stdin   (with the TV's keyboard open)",
+			"gridtype": "usage: rimokon tv gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)",
+			"peek":     "usage: rimokon tv peek [seconds between frames]",
+			"youtube":  "usage: rimokon tv youtube <url|id> | --stdin",
+		} {
+			if got := v.usage(cmd); got != want {
+				t.Errorf("%q usage(%s) = %q, want %q", kind, cmd, got, want)
+			}
+		}
+		var b bytes.Buffer
+		v.failed(&b, "off", errors.New("timed out"), "")
+		v.failed(&b, "off", errors.New("timed out"), "den")
+		say(&b, "warning: x")
+		if want := "rimokon: off failed: timed out\nrimokon: den: off failed: timed out\nrimokon: warning: x\n"; b.String() != want {
+			t.Errorf("%q said %q, want %q", kind, b.String(), want)
+		}
+	}
+}
+
+// A Samsung TV has its own keys and inputs in its usage lines, and a failure is the driver's sentence alone.
+func TestWordingSamsung(t *testing.T) {
+	v := wordingOf("samsung")
+	for cmd, want := range map[string]string{
+		"vol":     "usage: rimokon tv vol [N|up|down]",
+		"key":     "usage: rimokon tv key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)",
+		"input":   "usage: rimokon tv input [N]   (N = HDMI number)",
+		"open":    "usage: rimokon tv open <url> | --stdin",
+		"youtube": "usage: rimokon tv youtube <url|id> | --stdin",
+	} {
+		if got := v.usage(cmd); got != want {
+			t.Errorf("usage(%s) = %q, want %q", cmd, got, want)
+		}
+	}
+	var b bytes.Buffer
+	v.failed(&b, "key", errors.New("TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?"), "")
+	if want := "rimokon: TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?\n"; b.String() != want {
+		t.Errorf("said %q, want %q", b.String(), want)
+	}
+	// a kind with no words of its own has the shared ones
+	if got := wordingOf("invented").usage("vol"); got != "usage: rimokon tv vol [N|up|down]" {
+		t.Errorf("invented: %q", got)
+	}
+}
+
+// HDMI-CEC: its keys in the usage line, and its own help.
+func TestVoiceCEC(t *testing.T) {
+	v := wordingOf("cec")
+	for cmd, want := range map[string]string{
+		"vol": "usage: rimokon tv vol [N|up|down]",
+		"key": "usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)",
+	} {
+		if got := v.usage(cmd); got != want {
+			t.Errorf("usage(%s) = %q, want %q", cmd, got, want)
+		}
+	}
+	if !strings.HasPrefix(v.help, "rimokon tv — the TV this computer is plugged into") ||
+		!strings.Contains(v.help, "`rimokon adapters`") || strings.Contains(v.help, "cectv") {
+		t.Errorf("help: %q", v.help)
+	}
+	st := device.Status{Name: "TV (HDMI-CEC, auto)", Power: "on", Volume: device.Volume{Level: 30, Known: true},
+		Answered: device.Answered{Power: true, Volume: true}}
+	if got, want := statusLines(st), "tv:      TV (HDMI-CEC, auto)\npower:   on\nvolume:  30\n"; got != want {
+		t.Errorf("statusLines = %q, want %q", got, want)
+	}
+}
+
+func TestStatusLinesName(t *testing.T) {
+	st := device.Status{Name: "Living Room QN55", Power: "on", Answered: device.Answered{Power: true}}
+	if got, want := statusLines(st), "tv:      Living Room QN55\npower:   on\n"; got != want {
+		t.Errorf("statusLines = %q, want %q", got, want)
+	}
+	st.Name = ""
+	if got, want := statusLines(st), "power:   on\n"; got != want {
+		t.Errorf("no name: %q, want %q", got, want)
+	}
+}
+
+// powerOffDriver turns its TV off without a session.
+type powerOffDriver struct {
+	fakeDriver
+	msg string
+	err error
+}
+
+func (d powerOffDriver) TurnOff(ctx context.Context) (string, error) { return d.msg, d.err }
+
+func TestOffWithPowerOff(t *testing.T) {
+	var out, errOut bytes.Buffer
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung",
+		drv: powerOffDriver{fakeDriver: fakeDriver{s: bareTV{}}, msg: "already off"}}
+	if code := c.off(context.Background()); code != 0 || out.String() != "already off\n" || errOut.Len() != 0 {
+		t.Errorf("off: exit %d, out %q, err %q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	c.drv = powerOffDriver{fakeDriver: fakeDriver{s: bareTV{}},
+		err: errors.New("the TV at h sent an answer that isn't a device description, so the power key wasn't sent")}
+	if code := c.off(context.Background()); code != 1 || out.Len() != 0 ||
+		errOut.String() != "rimokon: the TV at h sent an answer that isn't a device description, so the power key wasn't sent\n" {
+		t.Errorf("off failing: exit %d, out %q, err %q", code, out.String(), errOut.String())
+	}
+}
+
+// resolverTV finds apps its own way.
+type resolverTV struct {
+	bareTV
+	launched *[]device.App
+	err      error
+}
+
+func (r resolverTV) Resolve(ctx context.Context, words []string) (device.App, error) {
+	if r.err != nil {
+		return device.App{}, r.err
+	}
+	return device.App{ID: "3201907018807", Name: "Netflix"}, nil
+}
+
+func (r resolverTV) Launch(ctx context.Context, a device.App, p device.Params) error {
+	*r.launched = append(*r.launched, a)
+	return nil
+}
+
+func (resolverTV) Apps(ctx context.Context) ([]device.App, error) {
+	panic("Apps asked: the resolver finds the app")
+}
+
+func TestAppWithResolver(t *testing.T) {
+	var out, errOut bytes.Buffer
+	var launched []device.App
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung",
+		drv: fakeDriver{s: resolverTV{launched: &launched}}}
+	if code := c.app(context.Background(), []string{"netf"}); code != 0 || out.String() != "launched Netflix\n" ||
+		len(launched) != 1 || launched[0].ID != "3201907018807" {
+		t.Errorf("app: exit %d, out %q, err %q, launched %v", code, out.String(), errOut.String(), launched)
+	}
+	out.Reset()
+	c.drv = fakeDriver{s: resolverTV{launched: &launched,
+		err: device.Errorf(device.ErrCantDo, "the TV doesn't have Nope")}}
+	if code := c.app(context.Background(), []string{"Nope"}); code != 1 || errOut.String() != "rimokon: the TV doesn't have Nope\n" {
+		t.Errorf("app not found: exit %d, err %q", code, errOut.String())
+	}
+}
+
+// appsTV lists no apps: its kind can't.
+type appsTV struct{ bareTV }
+
+func (appsTV) Apps(ctx context.Context) ([]device.App, error) {
+	return nil, device.Unsupported("list its apps")
+}
+
+// The one rule: ErrUnsupported is rimokon's exit-2 line for every kind, wherever it comes
+// from; ErrCantDo (can't now) is said in the kind's words, exit 1.
+func TestUnsupportedAndCantDo(t *testing.T) {
+	for _, kind := range []string{"lg", "samsung"} {
+		var out, errOut bytes.Buffer
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: appsTV{}}}
+		for _, asJSON := range []bool{false, true} {
+			errOut.Reset()
+			if code := c.appsAll(context.Background(), asJSON); code != 2 || out.Len() != 0 ||
+				errOut.String() != "rimokon: the den (fake) can't list its apps\n" {
+				t.Errorf("%s apps --all (json %v): exit %d, out %q, err %q", kind, asJSON, code, out.String(), errOut.String())
+			}
+		}
+		errOut.Reset()
+		if code := c.failed("off", device.Unsupported("turn off")); code != 2 || errOut.String() != "rimokon: the den (fake) can't turn off\n" {
+			t.Errorf("%s failed(unsupported): exit %d, %q", kind, code, errOut.String())
+		}
+		errOut.Reset()
+		code := c.say(device.Errorf(device.ErrCantDo, "no MAC address saved yet"))
+		want := map[string]string{"lg": "rimokon: no MAC address saved yet\n", "samsung": "rimokon: no MAC address saved yet\n"}[kind]
+		if code != 1 || errOut.String() != want {
+			t.Errorf("%s say(cant do): exit %d, %q, want %q", kind, code, errOut.String(), want)
+		}
+	}
+	// a Connect that says the kind can't: the same line, exit 2
+	var errOut bytes.Buffer
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "samsung", drv: refusingDriver{}}
+	if code := c.key(context.Background(), []string{"UP"}); code != 2 || errOut.String() != "rimokon: the den (fake) can't connect\n" {
+		t.Errorf("connect unsupported: exit %d, %q", code, errOut.String())
+	}
+}
+
+type refusingDriver struct{ fakeDriver }
+
+func (refusingDriver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
+	return nil, device.Unsupported("connect")
+}
+
+// promptingOff turns off without a session, and notes where its prompts go.
+type promptingOff struct {
+	powerOffDriver
+	to *io.Writer
+}
+
+func (p promptingOff) PromptTo(w io.Writer) { *p.to = w }
+
+func TestOffPromptsToStderr(t *testing.T) {
+	var out, errOut bytes.Buffer
+	var to io.Writer
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung",
+		drv: promptingOff{powerOffDriver: powerOffDriver{fakeDriver: fakeDriver{s: bareTV{}}, msg: "already off"}, to: &to}}
+	if code := c.off(context.Background()); code != 0 || to != io.Writer(&errOut) {
+		t.Errorf("off: exit %d, prompts to %v", code, to)
+	}
+}
+
+// A blank name with an AppResolver is "no app named", as without one; the resolver isn't asked.
+func TestAppBlankWithResolver(t *testing.T) {
+	var errOut bytes.Buffer
+	var launched []device.App
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "samsung",
+		drv: fakeDriver{s: resolverTV{launched: &launched, err: errors.New("asked")}}}
+	if code := c.app(context.Background(), []string{" ", ""}); code != 2 || errOut.String() != "rimokon: no app named; see: rimokon tv apps\n" {
+		t.Errorf("blank app: exit %d, %q", code, errOut.String())
+	}
+}
+
+// A wrapped Unsupported still says its own thing, not the wrapper's words.
+func TestUnsupportedWrapped(t *testing.T) {
+	var errOut bytes.Buffer
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "samsung", drv: fakeDriver{s: bareTV{}}}
+	for _, err := range []error{
+		fmt.Errorf("listing: %w", device.Unsupported("list its inputs")),
+		device.Wrap(device.ErrRefused, "the TV said no", device.Unsupported("list its inputs")),
+		fmt.Errorf("outer: %w", device.Wrap(device.ErrNoAnswer, "", fmt.Errorf("inner: %w", device.Unsupported("list its inputs")))),
+	} {
+		errOut.Reset()
+		if code := c.say(err); code != 2 || errOut.String() != "rimokon: the den (fake) can't list its inputs\n" {
+			t.Errorf("%v: exit %d, %q", err, code, errOut.String())
+		}
+	}
+}
+
+// volTV keeps a volume, and notes each change.
+type volTV struct {
+	bareTV
+	level   int
+	changes *[]device.VolumeChange
+}
+
+func (v *volTV) Volume(ctx context.Context) (device.Volume, error) {
+	return device.Volume{Level: v.level, Known: true}, nil
+}
+
+func (v *volTV) SetVolume(ctx context.Context, ch device.VolumeChange) error {
+	*v.changes = append(*v.changes, ch)
+	if ch.Step != 0 {
+		v.level += 5 * ch.Step
+	} else {
+		v.level = ch.To
+	}
+	return nil
+}
+
+func (v *volTV) Power(ctx context.Context, on bool) error { return nil }
+
+// Volume is one thing for every kind: the level alone, nothing after a change, and a level that isn't from 0
+// to 100 refused before the TV is reached (never "as loud as it goes" for 150, nor silence for -5).
+func TestVolumeOfEveryKind(t *testing.T) {
+	const bad = "rimokon: the volume is a number from 0 to 100, up or down\n"
+	for _, kind := range append(device.Kinds(), "invented") {
+		var changes []device.VolumeChange
+		tv := &volTV{level: 30, changes: &changes}
+		for _, c := range []struct {
+			args     []string
+			code     int
+			out, err string
+			level    int
+			nchanges int
+		}{
+			{nil, 0, "30\n", "", 30, 0},
+			{[]string{"45"}, 0, "", "", 45, 1},
+			{[]string{"٤٥"}, 0, "", "", 45, 2}, // Arabic digits
+			{[]string{"100"}, 0, "", "", 100, 3},
+			{[]string{"0"}, 0, "", "", 0, 4},
+			{[]string{"up"}, 0, "", "", 5, 5},
+			{[]string{"down"}, 0, "", "", 0, 6},
+			{[]string{"+"}, 0, "", "", 5, 7},
+			{[]string{"-"}, 0, "", "", 0, 8},
+			{[]string{"101"}, 2, "", bad, 0, 8},
+			{[]string{"150"}, 2, "", bad, 0, 8},
+			{[]string{"1000000000000000000000000"}, 2, "", bad, 0, 8},
+			{[]string{"-5"}, 2, "", bad, 0, 8},
+			{[]string{"4.5"}, 2, "", bad, 0, 8},
+			{[]string{""}, 2, "", bad, 0, 8},
+			{[]string{"loud"}, 2, "", bad, 0, 8},
+			{[]string{"5", "6"}, 2, "", bad, 0, 8},
+		} {
+			var out, errOut bytes.Buffer
+			c2 := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: tv}}
+			if c.code != 0 {
+				c2.drv = refusingDriver{} // refused before anything is asked of the TV
+			}
+			code := c2.vol(context.Background(), c.args)
+			if code != c.code || out.String() != c.out || errOut.String() != c.err || tv.level != c.level || len(changes) != c.nchanges {
+				t.Errorf("%s: vol %q: exit %d, out %q, err %q, level %d, %d changes", kind, c.args, code, out.String(), errOut.String(),
+					tv.level, len(changes))
+			}
+		}
+	}
+	for _, c := range []struct {
+		vol  device.Volume
+		want string
+	}{
+		{device.Volume{Level: 45, Known: true}, "volume:  45\n"},
+		{device.Volume{Level: 45, Known: true, Muted: true}, "volume:  45 (muted)\n"},
+		{device.Volume{}, "volume:  ?\n"},
+	} {
+		if got := statusLines(device.Status{Volume: c.vol, Answered: device.Answered{Volume: true}}); got != c.want {
+			t.Errorf("status of %+v: %q, want %q", c.vol, got, c.want)
+		}
+	}
+}
+
+// levelTV sets its volume a step at a time, and says where it got to.
+type levelTV struct {
+	volTV
+	got int
+}
+
+func (l *levelTV) SetLevel(ctx context.Context, to int) (int, error) { return l.got, nil }
+
+// A TV that can only step says the level it got to, which may not be the one asked for.
+func TestVolumeSaysTheLevelItGotTo(t *testing.T) {
+	for _, kind := range append(device.Kinds(), "invented") {
+		var out, errOut bytes.Buffer
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: kind,
+			drv: fakeDriver{s: &levelTV{volTV: volTV{changes: new([]device.VolumeChange)}, got: 19}}}
+		if code := c.vol(context.Background(), []string{"20"}); code != 0 || out.String() != "19\n" || errOut.Len() != 0 {
+			t.Errorf("%s: exit %d, out %q, err %q", kind, code, out.String(), errOut.String())
+		}
+	}
+}
+
+// unreachableDriver connects to nothing.
+type unreachableDriver struct{ fakeDriver }
+
+func (unreachableDriver) Info() device.Info {
+	return device.Info{Kind: "chromecast", Name: "kitchen", Host: "10.0.0.3"}
+}
+
+func (unreachableDriver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
+	return nil, device.Errorf(device.ErrUnreachable, "can't reach the Cast device")
+}
+
+// rimokon on with no Waker: the TV answering is on; one that doesn't is an error.
+func TestOnWithoutWaker(t *testing.T) {
+	var out, errOut bytes.Buffer
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "chromecast",
+		drv: fakeDriver{s: &volTV{changes: new([]device.VolumeChange)}}}
+	if code := c.on(context.Background()); code != 0 || out.Len() != 0 || errOut.Len() != 0 {
+		t.Errorf("on: exit %d, out %q, err %q", code, out.String(), errOut.String())
+	}
+	c.drv = unreachableDriver{}
+	if code := c.on(context.Background()); code != 1 || out.Len() != 0 || errOut.String() !=
+		"rimokon: can't reach the Cast device\nrimokon: this kind of TV can't be turned on over the network; use its own remote\n" {
+		t.Errorf("on, unreachable: exit %d, out %q, err %q", code, out.String(), errOut.String())
+	}
+}
+
+// rimokon youtube checks its link before the TV is reached: a fault in it is exit 2.
+func TestYoutubeArguments(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		code int
+		err  string
+	}{
+		{nil, 2, "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n"},
+		{[]string{"a", "b"}, 2, "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n"},
+		{[]string{"notalink"}, 2, "rimokon: can't find a YouTube video id in the link\n"},
+		{[]string{"https://www.youtube.com/playlist?list=PLx"}, 2,
+			"rimokon: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"},
+	} {
+		var out, errOut bytes.Buffer
+		c2 := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: refusingDriver{}}
+		if code := c2.youtube(context.Background(), c.args); code != c.code || errOut.String() != c.err || out.Len() != 0 {
+			t.Errorf("youtube %q: exit %d, out %q, err %q", c.args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+// offTV says its power and that it's off.
+type offTV struct{ bareTV }
+
+func (offTV) Status(ctx context.Context) (device.Status, error) {
+	return device.Status{Power: "standby", Answered: device.Answered{Power: true}},
+		&device.Error{Kind: device.ErrOff, Msg: "the TV is standby"}
+}
+
+// A TV that said its power and isn't on: the power line says it all, and it isn't reachable.
+func TestStatusOff(t *testing.T) {
+	var out, errOut bytes.Buffer
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "cec", drv: fakeDriver{s: offTV{}}}
+	if _, ok := c.tvStatus(context.Background(), &out, &errOut); ok || out.String() != "power:   standby\n" || errOut.Len() != 0 {
+		t.Errorf("ok %v, out %q, err %q", ok, out.String(), errOut.String())
+	}
+}
+
+// samsungTV is a Session as the samsung driver's looks to rimokon: no input list but a
+// source menu, no app list but Rimokon's known apps, its volume and status through DLNA.
+type samsungTV struct {
+	bareTV
+	did    *[]string
+	status device.Status
+	err    error
+}
+
+func (s samsungTV) Status(ctx context.Context) (device.Status, error) { return s.status, s.err }
+func (s samsungTV) Volume(ctx context.Context) (device.Volume, error) {
+	return device.Volume{Level: 15, Known: true}, s.err
+}
+func (s samsungTV) Inputs(ctx context.Context) ([]device.Input, error) {
+	return nil, device.Unsupported("list its inputs")
+}
+func (s samsungTV) SetInput(ctx context.Context, in device.Input) error {
+	*s.did = append(*s.did, "input "+in.ID)
+	return nil
+}
+func (s samsungTV) InputMenu(ctx context.Context) error {
+	*s.did = append(*s.did, "menu")
+	return nil
+}
+func (s samsungTV) Apps(ctx context.Context) ([]device.App, error) {
+	return nil, device.Unsupported("list its apps")
+}
+func (s samsungTV) FallbackApps(error) ([]device.App, bool) {
+	return []device.App{{ID: "3201907018807", Name: "Netflix"}}, true
+}
+
+func samsungOn(s device.Session) (*command, *bytes.Buffer, *bytes.Buffer) {
+	var out, errOut bytes.Buffer
+	return &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: fakeDriver{s: s}}, &out, &errOut
+}
+
+// rimokon input on a TV that can't list its inputs: its menu, HDMI by number, else the usage.
+func TestInputUnlisted(t *testing.T) {
+	var did []string
+	ctx := context.Background()
+	for _, c := range []struct {
+		args      []string
+		code      int
+		err, done string
+	}{
+		{nil, 0, "", "menu"},
+		{[]string{"3"}, 0, "", "input HDMI_3"},
+		{[]string{"hdmi2"}, 2, "rimokon: usage: rimokon tv input [N]   (N = HDMI number)\n", ""},
+	} {
+		did = nil
+		c2, out, errOut := samsungOn(samsungTV{did: &did})
+		if code := c2.input(ctx, c.args); code != c.code || out.Len() != 0 || errOut.String() != c.err ||
+			strings.Join(did, ",") != c.done {
+			t.Errorf("input %q: exit %d, out %q, err %q, did %v", c.args, code, out.String(), errOut.String(), did)
+		}
+	}
+	// without a menu, input alone says the TV can't list its inputs
+	c, _, errOut := samsungOn(noInputsTV{})
+	if code := c.input(ctx, nil); code != 2 || errOut.String() != "rimokon: the den (fake) can't list its inputs\n" {
+		t.Errorf("no menu: exit %d, %q", code, errOut.String())
+	}
+}
+
+// rimokon app alone lists Rimokon's known apps when the TV won't list its own; apps --all doesn't.
+func TestAppListsTheFallback(t *testing.T) {
+	var did []string
+	c, out, errOut := samsungOn(samsungTV{did: &did})
+	if code := c.app(context.Background(), nil); code != 0 || out.String() != "Netflix                      3201907018807\n" {
+		t.Errorf("app: exit %d, %q %q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	if code := c.appsAll(context.Background(), false); code != 2 || out.Len() != 0 ||
+		errOut.String() != "rimokon: the den (fake) can't list its apps\n" {
+		t.Errorf("apps --all: exit %d, %q %q", code, out.String(), errOut.String())
+	}
+}
+
+// Samsung's volume reads as dlna printed it; a dlna failure is said in dlna's words; a TV
+// in standby is its two lines, and nothing on stderr.
+func TestSamsungVolumeAndStatus(t *testing.T) {
+	var did []string
+	ctx := context.Background()
+	c, out, errOut := samsungOn(samsungTV{did: &did})
+	if code := c.vol(ctx, nil); code != 0 || out.String() != "15\n" {
+		t.Errorf("vol: exit %d, %q", code, out.String())
+	}
+	c, out, errOut = samsungOn(samsungTV{did: &did, err: errors.New("no answer")})
+	if code := c.vol(ctx, nil); code != 1 || out.Len() != 0 || errOut.String() != "rimokon: no answer\n" {
+		t.Errorf("vol failing: exit %d, %q %q", code, out.String(), errOut.String())
+	}
+	on := device.Status{Name: "TV Q60", Power: "on", Volume: device.Volume{Level: 15, Known: true},
+		Answered: device.Answered{Power: true, Volume: true}}
+	c, out, errOut = samsungOn(samsungTV{did: &did, status: on})
+	if _, ok := c.tvStatus(ctx, out, errOut); !ok || out.String() != "tv:      TV Q60\npower:   on\nvolume:  15\n" {
+		t.Errorf("status: %q", out.String())
+	}
+	standby := device.Status{Name: "TV Q60", Power: "standby", Answered: device.Answered{Power: true}}
+	c, out, errOut = samsungOn(samsungTV{did: &did, status: standby, err: device.Errorf(device.ErrOff, "off")})
+	if _, ok := c.tvStatus(ctx, out, errOut); ok || out.String() != "tv:      TV Q60\npower:   standby\n" || errOut.Len() != 0 {
+		t.Errorf("standby: %v %q %q", ok, out.String(), errOut.String())
+	}
+}
+
+// noInputsTV can't list its inputs, and has no menu of them.
+type noInputsTV struct{ bareTV }
+
+func (noInputsTV) Inputs(ctx context.Context) ([]device.Input, error) {
+	return nil, device.Unsupported("list its inputs")
+}
+
+// A Samsung TV whose REST answers and whose DLNA doesn't: its name and power, no volume
+// line, and dlna's error on stderr.
+func TestSamsungStatusWithoutDLNA(t *testing.T) {
+	var did []string
+	st := device.Status{Name: "TV Q60", Power: "on", Answered: device.Answered{Power: true}}
+	c, out, errOut := samsungOn(samsungTV{did: &did, status: st,
+		err: errors.New("no answer")})
+	if _, ok := c.tvStatus(context.Background(), out, errOut); ok || out.String() != "tv:      TV Q60\npower:   on\n" ||
+		errOut.String() != "rimokon: no answer\n" {
+		t.Errorf("status: %v %q %q", ok, out.String(), errOut.String())
+	}
+}
+
+// app --params on a TV that takes none is refused before the app is looked up.
+type noParamsTV struct {
+	samsungTV
+}
+
+func (noParamsTV) NoLaunchParams() {}
+func (s noParamsTV) Resolve(ctx context.Context, words []string) (device.App, error) {
+	*s.did = append(*s.did, "resolve")
+	return device.App{ID: "x", Name: "X"}, nil
+}
+func (s noParamsTV) Launch(ctx context.Context, a device.App, p device.Params) error {
+	*s.did = append(*s.did, "launch")
+	return nil
+}
+
+func TestAppParamsRefusedFirst(t *testing.T) {
+	var did []string
+	c, out, errOut := samsungOn(noParamsTV{samsungTV{did: &did}})
+	if code := c.app(context.Background(), []string{"netflix", "--params", `{"a": 1}`}); code != 2 || out.Len() != 0 ||
+		errOut.String() != "rimokon: the den (fake) can't open an app with --params\n" || len(did) != 0 {
+		t.Errorf("exit %d, %q %q, did %v", code, out.String(), errOut.String(), did)
+	}
+	if code := c.app(context.Background(), []string{"netflix"}); code != 0 || strings.Join(did, ",") != "resolve,launch" {
+		t.Errorf("without: exit %d, did %v", code, did)
+	}
+}
+
+// pacedTV spaces its keys itself (device.KeyPacer), as Samsung's does.
+type pacedTV struct{ samsungTV }
+
+func (pacedTV) PacesKeys() {}
+func (s pacedTV) Key(ctx context.Context, k device.Key) error {
+	*s.did = append(*s.did, string(k))
+	return nil
+}
+
+// rimokon key adds no wait for a session that paces its own keys (Samsung's: nothing after the
+// last key); for the others it waits 150 ms after each.
+func TestKeyWaits(t *testing.T) {
+	var did []string
+	c, _, _ := samsungOn(pacedTV{samsungTV{did: &did}})
+	start := time.Now()
+	if code := c.key(context.Background(), []string{"up"}); code != 0 || time.Since(start) > 100*time.Millisecond {
+		t.Errorf("paced: exit %d, took %v", code, time.Since(start))
+	}
+	c, _, _ = samsungOn(keysTV{did: &did})
+	start = time.Now()
+	if code := c.key(context.Background(), []string{"up"}); code != 0 || time.Since(start) < 150*time.Millisecond {
+		t.Errorf("unpaced: exit %d, took %v", code, time.Since(start))
+	}
+}
+
+// keysTV takes keys and paces nothing.
+type keysTV struct {
+	bareTV
+	did *[]string
+}
+
+func (s keysTV) Key(ctx context.Context, k device.Key) error {
+	*s.did = append(*s.did, string(k))
+	return nil
+}
+
+// pairingDriver pairs its own way (device.Pairer): until ctx ends, then failing as the
+// Samsung driver does when cut off (a pairing error, not ctx's), saying it was cleaned
+// up. With succeed, it pairs even so (the signal came once the TV had paired).
+type pairingDriver struct {
+	fakeDriver
+	started, cleaned chan struct{}
+	succeed          bool
+}
+
+func (d pairingDriver) Pair(ctx context.Context, out io.Writer) (string, error) {
+	close(d.started)
+	fmt.Fprintln(out, "Accept the prompt on the TV...")
+	<-ctx.Done()
+	close(d.cleaned)
+	if d.succeed {
+		return "paired.", nil
+	}
+	return "", device.Errorf(device.ErrNoAnswer, "pairing failed: Connection timed out")
+}
+
+// Ctrl-C during rimokon pair ends the pairing (its clean-up runs) and rimokon by the signal; one
+// that comes after the TV paired doesn't undo it (exit 0).
+func TestPairInterrupted(t *testing.T) {
+	takeSignals(t)
+	for _, succeed := range []bool{false, true} {
+		var out, errOut bytes.Buffer
+		d := pairingDriver{fakeDriver{s: bareTV{}}, make(chan struct{}), make(chan struct{}), succeed}
+		c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: d}
+		done := make(chan int, 1)
+		go func() { done <- c.pair(context.Background(), nil) }()
+		select {
+		case <-d.started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("the pairing didn't start")
+		}
+		syscall.Kill(os.Getpid(), syscall.SIGINT)
+		want, wantOut := 130, "Accept the prompt on the TV...\n"
+		if succeed {
+			want, wantOut = 0, wantOut+"paired.\n"
+		}
+		select {
+		case code := <-done:
+			if code != want || errOut.Len() != 0 || out.String() != wantOut {
+				t.Errorf("succeed %v: exit %d, %q %q", succeed, code, out.String(), errOut.String())
+			}
+			if (c.endBy == syscall.SIGINT) == succeed {
+				t.Errorf("succeed %v: to end by signal %d", succeed, c.endBy)
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("Ctrl-C didn't end it")
+		}
+		select {
+		case <-d.cleaned:
+		default:
+			t.Error("the pairing wasn't ended")
+		}
+	}
+}
+
+// rimokon tv apps on a TV that may not list its apps: the ones Rimokon knows IDs for instead,
+// and as JSON which of the two it was.
+func TestSamsungTVApps(t *testing.T) {
+	var did []string
+	for _, c := range []struct {
+		s    device.Session
+		args []string
+		out  string
+	}{
+		{samsungTV{did: &did}, nil, "Netflix                      3201907018807\n"},
+		{samsungTV{did: &did}, []string{"--json"}, `{"listed": false, "apps": [{"id": "3201907018807", "name": "Netflix"}]}` + "\n"},
+		{listingTV{samsungTV{did: &did}}, []string{"--json"}, `{"listed": true, "apps": [{"id": "x", "name": "X"}]}` + "\n"},
+	} {
+		cmd, out, errOut := samsungOn(c.s)
+		if code := cmd.tvApps(context.Background(), c.args); code != 0 || out.String() != c.out || errOut.Len() != 0 {
+			t.Errorf("%q: exit %d, %q %q", c.args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+// listingTV is a Samsung that lists its apps.
+type listingTV struct{ samsungTV }
+
+func (listingTV) Apps(ctx context.Context) ([]device.App, error) {
+	return []device.App{{ID: "x", Name: "X"}}, nil
+}
+
+// pairAtDriver pairs at an address too (device.AddressPairer).
+type pairAtDriver struct{ pairingDriver }
+
+func (d pairAtDriver) PairAt(ctx context.Context, addr string, out io.Writer) (string, error) {
+	return "paired " + addr, nil
+}
+
+// rimokon pair <address> pairs the TV there; a driver that can't refuses the address,
+// and never pairs with its own TV instead.
+func TestPairWithAnAddress(t *testing.T) {
+	var out, errOut bytes.Buffer
+	d := pairingDriver{fakeDriver: fakeDriver{s: bareTV{}}}
+	c := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", drv: pairAtDriver{d}}
+	if code := c.pair(context.Background(), []string{"127.0.0.9"}); code != 0 || out.String() != "paired 127.0.0.9\n" {
+		t.Errorf("exit %d, %q %q", code, out.String(), errOut.String())
+	}
+	c = &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "samsung", tv: "living", drv: d}
+	if code := c.pair(context.Background(), []string{"127.0.0.9"}); code != 2 || errOut.String() != "rimokon: rimokon pair takes no address for the living ("+d.Info().Kind+
+		"); to set up the TV at an address: rimokon setup <ip>\n" || out.Len() != len("paired 127.0.0.9\n") {
+		t.Errorf("not an AddressPairer: exit %d, %q", code, errOut.String())
+	}
+	// the address of another TV that's set up: how to pair that one
+	sandbox(t, "default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '127.0.0.8'\n[tv.bedroom]\nkind = 'androidtv'\nhost = '127.0.0.9'\n")
+	s, err := config.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for addr, want := range map[string]string{"127.0.0.9": "the TV at 127.0.0.9 is the bedroom: rimokon -t bedroom pair\n",
+		"127.0.0.8": "to set up the TV at an address: rimokon setup <ip>\n"} {
+		errOut.Reset()
+		c = &command{rimokon: &rimokon{stdout: &out, stderr: &errOut, settings: s}, kind: "samsung", tv: "living", drv: d}
+		if code := c.pair(context.Background(), []string{addr}); code != 2 || !strings.HasSuffix(errOut.String(), "; "+want) {
+			t.Errorf("%s: exit %d, %q", addr, code, errOut.String())
+		}
+	}
+}
+
+// What asks nothing of the TV isn't refused as what it can't do: rimokon youtube search is listed on the
+// computer, and rimokon apps are the favourites. rimokon launch is no command, whatever the TV.
+func TestWhatAsksNothingOfTheTV(t *testing.T) {
+	sandbox(t, "default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n")
+	var launchOut, launchErr bytes.Buffer
+	b := &rimokon{stdout: &launchOut, stderr: &launchErr}
+	if code := b.run(context.Background(), []string{"launch", "x"}); code != 2 || launchOut.String() != "" ||
+		launchErr.String() != "rimokon: unknown command or scene 'launch' (rimokon --help, rimokon scenes)\n" {
+		t.Errorf("rimokon launch x: exit %d, said %q %q", code, launchOut.String(), launchErr.String())
+	}
+	for _, c := range []struct {
+		args      []string
+		code      int
+		out, errs string
+	}{
+		{[]string{"youtube", "search", "--on-tv", "x"}, 2, "", "rimokon: the desk (cec) can't show a YouTube search on its screen; " +
+			"without --on-tv it's listed here\n"},
+		{[]string{"desk", "apps"}, 0, "favourites (apps) on desk (cec)\n" +
+			"  --  Netflix          HDMI-CEC can't open apps\n  --  YouTube          HDMI-CEC can't open apps\n" +
+			"  --  Prime Video      HDMI-CEC can't open apps\n  --  Plex             HDMI-CEC can't open apps\n", ""},
+	} {
+		var out, errOut bytes.Buffer
+		b := &rimokon{stdout: &out, stderr: &errOut}
+		if code := b.run(context.Background(), c.args); code != c.code || out.String() != c.out ||
+			errOut.String() != c.errs {
+			t.Errorf("%q: exit %d, said %q %q", c.args, code, out.String(), errOut.String())
+		}
+	}
+}
+
+// statusDriver gives its TV less time when it's only asked for its status (device.StatusConnector).
+type statusDriver struct{ fakeDriver }
+
+func (statusDriver) ConnectForStatus(context.Context) (device.Session, error) {
+	return nil, device.Errorf(device.ErrUnreachable, "asked for status")
+}
+
+// Only status connects that way.
+func TestStatusConnectsItsOwnWay(t *testing.T) {
+	var errOut bytes.Buffer
+	c := &command{rimokon: &rimokon{stdout: io.Discard, stderr: &errOut}, kind: "androidtv", tv: "den", drv: statusDriver{fakeDriver{s: bareTV{}}}}
+	if _, ok := c.tvStatus(context.Background(), io.Discard, &errOut); ok || !strings.Contains(errOut.String(), "asked for status") {
+		t.Errorf("status: %q", errOut.String())
+	}
+	if s, code := c.connect(context.Background(), &errOut); code != 0 || s == nil {
+		t.Errorf("connect: %d", code)
+	}
+}

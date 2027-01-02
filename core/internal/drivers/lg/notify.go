@@ -68,7 +68,7 @@ func (d *Driver) atMessageHost(ctx context.Context, direct bool, use func(host s
 	}
 	host := d.conf.host
 	if over := override(); over != "" && over != host {
-		return device.Errorf(device.ErrCantDo, "LGTV_HOST points at a different TV; no notification sent")
+		return device.Errorf(device.ErrCantDo, "RIMOKON_LG_HOST points at a different TV; no notification sent")
 	}
 	if host == "" {
 		return device.Errorf(device.ErrCantDo, "set the TV's host first; no notification sent")
@@ -84,7 +84,7 @@ func (d *Driver) CheckMessage(ctx context.Context, host string) error {
 	}
 	keyFile := d.conf.keyFile
 	if host == d.conf.host && d.conf.elsewhere() {
-		// CAST_HOST selected the configured TV even though LGTV_HOST
+		// RIMOKON_CAST_HOST selected the configured TV even though RIMOKON_LG_HOST
 		// names another. Never send the override's key to the saved TV.
 		keyFile = func() (string, error) { return pair.Path("lg", d.conf.name, clientKey), nil }
 	}
@@ -146,7 +146,8 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 		name = ""
 	}
 	gone := func(err error) error {
-		return device.Wrap(device.ErrUnreachable, route.Lost(host, device.MessageUnreachable(d, name, err).Error()), err)
+		said := device.MessageUnreachable(d, name, err)
+		return &device.Error{Kind: device.ErrUnreachable, Msg: route.Lost(host, said.Error()), Err: err, Named: device.Named(said)}
 	}
 	tv := &TV{conf: d.conf, host: host, port: d.port, say: io.Discard}
 	if direct {

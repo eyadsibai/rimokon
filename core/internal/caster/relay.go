@@ -15,13 +15,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 const (
@@ -100,7 +102,7 @@ func newRelay(key string, m Media, page *Page, port int) *relay {
 	}
 	if m.Headers != nil {
 		for _, k := range m.Headers.Keys {
-			r.headers = append(r.headers, header{k, py.Str(m.Headers.Vals[k])})
+			r.headers = append(r.headers, header{k, jsonv.Str(m.Headers.Vals[k])})
 		}
 	}
 	return r
@@ -115,11 +117,11 @@ var mediaExtRe = lazy.Pattern(`^\.[A-Za-z0-9]{1,8}$`)
 
 // mediaExt is an address's extension (.m3u8, .ts, ...): ffmpeg goes by it to read HLS at all.
 func mediaExt(url string) string {
-	u, err := py.SplitURL(url)
+	u, err := weburl.SplitURL(url)
 	if err != nil {
 		return ""
 	}
-	_, ext := py.Splitext(u.Path)
+	_, ext := textfmt.Splitext(u.Path)
 	if !mediaExtRe.MatchString(ext) {
 		return ""
 	}
@@ -269,7 +271,7 @@ func withoutTokens(address string) string {
 	}
 	kept := slices.DeleteFunc(strings.Split(query, "&"), func(p string) bool {
 		name, _, _ := strings.Cut(p, "=")
-		return slices.Contains(tokenParams, strings.ToLower(py.Unquote(strings.ReplaceAll(name, "+", " "))))
+		return slices.Contains(tokenParams, strings.ToLower(weburl.Unquote(strings.ReplaceAll(name, "+", " "))))
 	})
 	if len(kept) > 0 {
 		path += "?" + strings.Join(kept, "&")
@@ -285,6 +287,7 @@ func withoutTokens(address string) string {
 var relayClient = func() *http.Client {
 	c := urlopen.ClientBy(netdial.Dialer{Timeout: 30 * time.Second, ControlContext: guard})
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	plextv.Direct(c) // as a library is asked: guard is still asked about the address
 	t := c.Transport.(*http.Transport)
 	t.DisableCompression = true
 	t.DisableKeepAlives = true // guard is asked as a connection is made, not when one is used again
@@ -413,7 +416,7 @@ func (r *relay) fetch(ctx context.Context, method, address string, own bool, byt
 			return got, nil
 		case slices.Contains([]int{301, 302, 303, 307, 308}, code) && resp.Header.Get("Location") != "":
 			got.close()
-			if address, err = py.Join(address, resp.Header.Get("Location")); err != nil {
+			if address, err = weburl.Join(address, resp.Header.Get("Location")); err != nil {
 				return nil, errBadUpstream
 			}
 		default:
@@ -483,7 +486,7 @@ func isPlaylist(contentType, address string) bool {
 	if strings.Contains(strings.ToLower(contentType), "mpegurl") {
 		return true
 	}
-	u, err := py.SplitURL(address)
+	u, err := weburl.SplitURL(address)
 	path := strings.ToLower(u.Path)
 	return err == nil && (strings.HasSuffix(path, ".m3u8") || strings.HasSuffix(path, ".m3u"))
 }
@@ -575,7 +578,7 @@ func (r *relay) serve(w http.ResponseWriter, req *http.Request, name string, hel
 		return
 	}
 	if bytes.HasPrefix(bytes.TrimLeft(data, "\xef\xbb\xbf \r\n\t"), []byte("#EXTM3U")) {
-		text, err := r.rewrite(py.DecodeReplace(data), from, resp.own)
+		text, err := r.rewrite(textfmt.DecodeReplace(data), from, resp.own)
 		if err != nil {
 			fail(err)
 			return
@@ -614,7 +617,7 @@ func (r *relay) rewrite(text, base string, own bool) (string, error) {
 		return "", errBadUpstream
 	}
 	found := newEntries(base, r.limits)
-	for line := range py.Lines(text) {
+	for line := range textfmt.Lines(text) {
 		if _, ok := eachEntry(line, func(entry string) (string, bool) { return "", found.add(entry) }); !ok {
 			if found.foreign {
 				return "", r.refuse(errPlaylist)
@@ -624,7 +627,7 @@ func (r *relay) rewrite(text, base string, own bool) (string, error) {
 	}
 	names := r.refsFor(found.urls, own)
 	var out strings.Builder
-	for line := range py.Lines(text) {
+	for line := range textfmt.Lines(text) {
 		line, _ = eachEntry(line, func(entry string) (string, bool) {
 			if u := found.at[entry]; u != "" {
 				return names[u], true
@@ -640,7 +643,7 @@ func (r *relay) rewrite(text, base string, own bool) (string, error) {
 // eachEntry is a playlist's line with its addresses replaced by via's answers, until via says no
 // more.
 func eachEntry(line string, via func(entry string) (string, bool)) (string, bool) {
-	switch t := py.Strip(line); {
+	switch t := textfmt.Strip(line); {
 	case t == "":
 	case !strings.HasPrefix(t, "#"):
 		return via(t)
@@ -744,10 +747,10 @@ func (e *entries) add(entry string) bool {
 		return true
 	}
 	e.at[entry] = ""
-	if e.foreign = strings.ContainsAny(entry, ":+,") && notForFFmpeg.MatchString(py.Strip(entry)); e.foreign {
+	if e.foreign = strings.ContainsAny(entry, ":+,") && notForFFmpeg.MatchString(textfmt.Strip(entry)); e.foreign {
 		return false
 	}
-	u, err := py.Join(e.base, py.Strip(entry))
+	u, err := weburl.Join(e.base, textfmt.Strip(entry))
 	switch {
 	case err != nil: // a malformed address ("http://[x"): left for ffmpeg to fail on
 		return true

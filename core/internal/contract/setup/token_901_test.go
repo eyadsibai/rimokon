@@ -63,7 +63,7 @@ func TestToken901ASamsungThatMovedToACable(t *testing.T) {
 	h.cards(map[string]string{samsungOld: samsung.DefaultMAC, samsungIP: samsungCable})
 	key := func(when, at string, code int, shown string) {
 		t.Helper()
-		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{h.den(at)}, "-t", "den", "key", "up")
+		r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), []contract.Device{h.den(at)}, "-t", "den", "key", "up")
 		if r.Code != code || (r.Err == "") != (code == 0) {
 			t.Errorf("%s: exit %d, %q, %q", when, r.Code, r.Out, r.Err)
 		}
@@ -115,7 +115,7 @@ func TestToken901TheTVIsFoundBehindWhatPosesAsIt(t *testing.T) {
 			if found {
 				devices = append(devices, h.den(samsungIP))
 			}
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, "-t", "den", "key", "up")
+			r := h.lab.Rimokon(h.With("RIMOKON_NO_DISCOVERY="), devices, "-t", "den", "key", "up")
 			if n := r.Heard[samsungOld].TCP[8002]; n != 0 {
 				t.Errorf("its remote's port was connected to %d times", n)
 			}

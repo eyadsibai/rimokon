@@ -113,7 +113,7 @@ func checkSpeakers(t *testing.T, file string, kinds []string, named func(string)
 		kind := named(k)
 		answer := func(asked, said string) { table.Add(k, kind, asked, said) }
 		run := func(words ...string) string {
-			code, out, errs, _ := runBeam(t, words...)
+			code, out, errs, _ := runRimokon(t, words...)
 			return strings.ReplaceAll(fmt.Sprintf("exit %d\n%s%s", code, out, errs), os.Getenv("HOME"), "<home>")
 		}
 		const quiet = "[[volume_limits.speaker.box.quiet_hours]]\nfrom = '00:00'\nto = '12:00'\nmax = 20\n" +
@@ -164,7 +164,7 @@ func delegated(t *testing.T, args ...string) bool {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return (&beam{settings: s}).sonosDelegationAllowed(args)
+	return (&rimokon{settings: s}).sonosDelegationAllowed(args)
 }
 
 // Whatever a command does for a kind that nothing else knows of, a volume limit holds: nothing
@@ -212,7 +212,7 @@ func TestAnInventedKindKeepsItsVolumeLimit(t *testing.T) {
 			if words[0] == "tv" && c.output == "speaker" {
 				continue // the TV's own volume: a real driver
 			}
-			runBeam(t, words...)
+			runRimokon(t, words...)
 			for _, level := range heard.take() {
 				if level > 20 {
 					t.Errorf("%s: %q sent %d, past the limit of 20", c.output, words, level)

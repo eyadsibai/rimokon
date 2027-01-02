@@ -48,7 +48,7 @@ func (f forgotten) at(host string) {
 func (f forgotten) run(code int, words ...string) (asked int, out string) {
 	f.t.Helper()
 	before := f.asked()
-	r := f.Beam(words...)
+	r := f.Rimokon(words...)
 	if code >= 0 && r.Code != code {
 		f.t.Fatalf("%v: exit %d %q", words, r.Code, r.Err)
 	}
@@ -114,7 +114,7 @@ func TestARefusedKeyIsntShownAgain(t *testing.T) {
 			if n, is := f.looks(), f.paired(); n != 0 || is != nil {
 				t.Errorf("once it's paired: the TV asked %d times; status says paired: %v", n, is)
 			}
-			if r := f.With("BEAM_NO_PAIRING=1").Beam("tv", "key", "UP"); r.Code != 0 {
+			if r := f.With("RIMOKON_NO_PAIRING=1").Rimokon("tv", "key", "UP"); r.Code != 0 {
 				t.Errorf("a key from the phone's page, once it's paired: exit %d %q", r.Code, r.Err)
 			}
 		})
@@ -132,7 +132,7 @@ func TestARefusalIsForOneKey(t *testing.T) {
 				t.Fatalf("the TV asked %d times", n)
 			}
 			file := map[string]string{"lg": "lg-client-key", "samsung": "samsung-token"}[kind]
-			f.File("config/beam/keys/living."+file, "11112222", 0o600)
+			f.File("config/rimokon/keys/living."+file, "11112222", 0o600)
 			if n := f.looks(); n != 1 {
 				t.Errorf("with another key: the TV asked %d times", n)
 			}
@@ -147,7 +147,7 @@ func TestASamsungWithoutATokenIsPaired(t *testing.T) {
 	f := forgets(t, "samsung", to{"issue_token": false})
 	f.sim.Set(to{"pairing": "accept"})
 	f.run(0, "tv", "key", "UP")
-	if r := f.With("BEAM_NO_PAIRING=1").Beam("tv", "key", "UP"); r.Code != 0 {
+	if r := f.With("RIMOKON_NO_PAIRING=1").Rimokon("tv", "key", "UP"); r.Code != 0 {
 		t.Errorf("a key from the phone's page: exit %d %q", r.Code, r.Err)
 	}
 	if n, is := f.looks(), f.paired(); n != 0 || is != nil {

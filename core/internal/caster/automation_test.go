@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestAutomationCommandsBelongToTheOneObservedCast(t *testing.T) {
@@ -22,7 +22,7 @@ func TestAutomationCommandsBelongToTheOneObservedCast(t *testing.T) {
 	if _, err := os.Stat(socketIn(h.run)); !os.IsNotExist(err) {
 		t.Fatal("poll started a service")
 	}
-	opts := py.NewObject().Set("tv", "den").Set("host", "127.0.0.1")
+	opts := jsonv.NewObject().Set("tv", "den").Set("host", "127.0.0.1")
 	s := newService(h.run, 0, &serviceLog{w: os.Stderr})
 	p := &pretend{state: "idle", index: -1}
 	if err := p.Do("play", []any{"private-movie-name"}, opts); err != nil {

@@ -2,7 +2,7 @@ package androidemulator
 
 // Actual SDK emulator integration. The isolated Go Android simulator contract
 // tests live in ../androidtv. This suite requires a caller-started SDK emulator
-// inside a sealed network and a separately built Beam binary.
+// inside a sealed network and a separately built Rimokon binary.
 
 import (
 	"bytes"
@@ -39,11 +39,11 @@ type result struct {
 }
 
 type emulator struct {
-	t               *testing.T
-	adb, beam       string
-	adbEnv, beamEnv []string
-	home, cache     string
-	identity        emulatorIdentity
+	t                  *testing.T
+	adb, rimokon       string
+	adbEnv, rimokonEnv []string
+	home, cache        string
+	identity           emulatorIdentity
 }
 
 type emulatorIdentity struct {
@@ -137,7 +137,7 @@ func explicitPath(t *testing.T, name string) string {
 	return filepath.Clean(p)
 }
 
-func openBeamArtifact(binary string) (*os.File, error) {
+func openRimokonArtifact(binary string) (*os.File, error) {
 	if !filepath.IsAbs(binary) || filepath.Base(binary) != "rimokon" {
 		return nil, fmt.Errorf("RIMOKON_BIN must name an absolute executable file called rimokon")
 	}
@@ -267,14 +267,14 @@ func verifyADBServer(t *testing.T) {
 	must(t, conn.Close())
 }
 
-func beamAVDReply(output string) bool {
+func rimokonAVDReply(output string) bool {
 	// The console replies with CRLF and ADB prints those bytes unchanged.
 	// The console can report KO even when the ADB process exits successfully.
 	normalized := strings.ReplaceAll(output, "\r\n", "\n")
 	return strings.TrimSuffix(normalized, "\n") == "rimokon-atv\nOK"
 }
 
-func beamForwardingReply(output string, api, pair int) bool {
+func rimokonForwardingReply(output string, api, pair int) bool {
 	// Newer emulator consoles prefix each redirection with its address family
 	// and pad both ports. Reject unexpected routes and non-success replies.
 	lines := strings.Split(strings.TrimSuffix(strings.ReplaceAll(output, "\r\n", "\n"), "\n"), "\n")
@@ -333,8 +333,8 @@ func newEmulator(t *testing.T) *emulator {
 	if os.Getenv("RIMOKON_ANDROID_EMULATOR_TEST") != "1" {
 		t.Skip("opt in to the caller-started SDK emulator in a sealed loopback network")
 	}
-	if os.Getenv("BEAM_NO_DISCOVERY") != "1" {
-		t.Fatal("BEAM_NO_DISCOVERY=1 is required")
+	if os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
+		t.Fatal("RIMOKON_NO_DISCOVERY=1 is required")
 	}
 	must(t, contract.CheckAndroidEmulatorNetwork())
 	cache := explicitPath(t, "RIMOKON_ATV_CACHE")
@@ -345,9 +345,9 @@ func newEmulator(t *testing.T) *emulator {
 	e.adbEnv = []string{"PATH=/usr/bin:/bin", "HOME=" + authHome,
 		"ANDROID_USER_HOME=" + authHome, "ANDROID_EMULATOR_HOME=" + authHome,
 		"ANDROID_SDK_ROOT=" + filepath.Join(cache, "sdk"), "ANDROID_HOME=" + filepath.Join(cache, "sdk"),
-		"ADB_SERVER_SOCKET=tcp:127.0.0.1:5037", "BEAM_NO_DISCOVERY=1"}
+		"ADB_SERVER_SOCKET=tcp:127.0.0.1:5037", "RIMOKON_NO_DISCOVERY=1"}
 	avdReply := e.adbRun("emu", "avd", "name").ok(t)
-	if !beamAVDReply(avdReply) {
+	if !rimokonAVDReply(avdReply) {
 		t.Fatalf("the SDK console does not identify the Rimokon AVD (reply %d bytes, %d CRLF lines)", len(avdReply), strings.Count(avdReply, "\r\n"))
 	}
 	// Only the fixed, validated response is printed for the hosted witness.
@@ -362,7 +362,7 @@ func newEmulator(t *testing.T) *emulator {
 	if api == pair {
 		t.Fatal("emulator ports must differ")
 	}
-	if !beamForwardingReply(e.adbRun("emu", "redir", "list").ok(t), api, pair) {
+	if !rimokonForwardingReply(e.adbRun("emu", "redir", "list").ok(t), api, pair) {
 		t.Fatal("emulator forwarding does not match configured ports")
 	}
 	e.home = explicitPath(t, "RIMOKON_EMULATOR_HOME")
@@ -371,7 +371,7 @@ func newEmulator(t *testing.T) *emulator {
 	if parent != filepath.Dir(e.home) {
 		t.Fatal("the emulator test home parent must not pass through symlinks")
 	}
-	marker := filepath.Join(e.home, ".beam-android-emulator-test")
+	marker := filepath.Join(e.home, ".rimokon-android-emulator-test")
 	if err := os.Mkdir(e.home, 0o700); err == nil {
 		must(t, os.WriteFile(marker, []byte("rimokon-atv\n"), 0o600))
 	} else {
@@ -435,17 +435,17 @@ func newEmulator(t *testing.T) *emulator {
 	must(t, err)
 	t.Cleanup(func() { must(t, os.RemoveAll(bin)) })
 	binary := explicitPath(t, "RIMOKON_BIN")
-	src, err := openBeamArtifact(binary)
+	src, err := openRimokonArtifact(binary)
 	must(t, err)
 	defer src.Close()
-	e.beam = filepath.Join(bin, "rimokon")
-	dst, err := os.OpenFile(e.beam, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
+	e.rimokon = filepath.Join(bin, "rimokon")
+	dst, err := os.OpenFile(e.rimokon, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
 	must(t, err)
 	defer dst.Close()
 	_, err = io.Copy(dst, src)
 	must(t, err)
 	must(t, dst.Close())
-	e.beamEnv = []string{"HOME=" + e.home, "PATH=" + bin, "RIMOKON_NO_DISCOVERY=1", "LANG=C.UTF-8",
+	e.rimokonEnv = []string{"HOME=" + e.home, "PATH=" + bin, "RIMOKON_NO_DISCOVERY=1", "LANG=C.UTF-8",
 		"XDG_CONFIG_HOME=" + filepath.Join(e.home, "config"), "XDG_STATE_HOME=" + filepath.Join(e.home, "state"),
 		"XDG_CACHE_HOME=" + filepath.Join(e.home, "cache"), "XDG_DATA_HOME=" + filepath.Join(e.home, "data"),
 		"XDG_RUNTIME_DIR=" + filepath.Join(e.home, "run"),
@@ -539,7 +539,7 @@ func (e *emulator) shell(cmd string) string {
 func (e *emulator) command(args ...string) result {
 	e.verify()
 	e.checkConfig()
-	return run(e.t, e.beamEnv, 120*time.Second, e.beam, args...)
+	return run(e.t, e.rimokonEnv, 120*time.Second, e.rimokon, args...)
 }
 
 func waitUntil(timeout time.Duration, fn func() bool) bool {
@@ -626,9 +626,9 @@ func parseUI(text string) ([]uiNode, error) {
 }
 func (e *emulator) ui() []uiNode {
 	for i := 0; i < 5; i++ {
-		r := e.adbRun("shell", "uiautomator dump /data/local/tmp/beam-test.xml")
+		r := e.adbRun("shell", "uiautomator dump /data/local/tmp/rimokon-test.xml")
 		if r.code == 0 && strings.Contains(strings.ToLower(r.out), "dumped") {
-			nodes, err := parseUI(e.shell("cat /data/local/tmp/beam-test.xml"))
+			nodes, err := parseUI(e.shell("cat /data/local/tmp/rimokon-test.xml"))
 			must(e.t, err)
 			return nodes
 		}
@@ -638,31 +638,45 @@ func (e *emulator) ui() []uiNode {
 	return nil
 }
 
-// openSearchField opens the home screen's search, with its text field in focus.
+// openSearchField opens the home screen's search, with its text field in focus. Once no field came right after Settings was
+// closed (2027-01-02), and the log didn't say what was there instead. So the key is pressed a second time, and a failure
+// says what's on the screen.
 func (e *emulator) openSearchField() {
 	e.t.Helper()
-	e.goHome()
-	e.shell("input keyevent KEYCODE_SEARCH")
 	var field uiNode
-	if !waitUntil(10*time.Second, func() bool {
-		for _, n := range e.ui() {
-			if n.Class == "android.widget.EditText" {
-				field = n
-				return true
+	var shows []string
+	opened := func() bool {
+		e.goHome()
+		e.shell("input keyevent KEYCODE_SEARCH")
+		return waitUntil(10*time.Second, func() bool {
+			shows = nil
+			for _, n := range e.ui() {
+				if n.Class == "android.widget.EditText" {
+					field = n
+					return true
+				}
+				shows = append(shows, n.Class+" "+n.Resource+" "+strconv.Quote(n.Text))
 			}
-		}
-		return false
-	}) {
-		e.t.Fatal("no text field after SEARCH")
+			return false
+		})
 	}
-	bounds := regexp.MustCompile(`\d+`).FindAllString(field.Bounds, -1)
-	if len(bounds) != 4 {
-		e.t.Fatal("invalid input field bounds")
+	if !opened() && !opened() {
+		e.t.Fatalf("no text field after SEARCH, pressed twice: %s is in front, with\n%s", e.front(), strings.Join(shows, "\n"))
 	}
-	e.shell(fmt.Sprintf("input tap %d %d", (integer(e.t, bounds[0])+integer(e.t, bounds[2]))/2, (integer(e.t, bounds[1])+integer(e.t, bounds[3]))/2))
+	e.tap(field)
 	e.wait("search editor to have focus", 20*time.Second, func() bool {
 		return slices.ContainsFunc(e.ui(), func(n uiNode) bool { return n.Class == "android.widget.EditText" && n.Focused == "true" })
 	})
+}
+
+// tap taps the middle of what's on the screen.
+func (e *emulator) tap(n uiNode) {
+	e.t.Helper()
+	bounds := regexp.MustCompile(`\d+`).FindAllString(n.Bounds, -1)
+	if len(bounds) != 4 {
+		e.t.Fatal("invalid bounds on the screen")
+	}
+	e.shell(fmt.Sprintf("input tap %d %d", (integer(e.t, bounds[0])+integer(e.t, bounds[2]))/2, (integer(e.t, bounds[1])+integer(e.t, bounds[3]))/2))
 }
 
 func (e *emulator) fieldHas(text string) bool {
@@ -678,8 +692,7 @@ func (e *emulator) throughADB() {
 	dir, err := os.MkdirTemp(e.home, "adb-")
 	must(e.t, err)
 	e.t.Cleanup(func() { must(e.t, os.RemoveAll(dir)) })
-	console, err := strconv.Atoi(strings.TrimPrefix(e.identity.serial, "emulator-"))
-	must(e.t, err)
+	console := e.console()
 	from, to := filepath.Join(e.home, "config/rimokon"), filepath.Join(dir, "rimokon")
 	must(e.t, os.MkdirAll(filepath.Join(to, "keys"), 0o700))
 	for _, name := range []string{"config.toml", "keys/androidtv-cert.pem", "keys/androidtv-key.pem"} {
@@ -691,8 +704,8 @@ func (e *emulator) throughADB() {
 		must(e.t, os.WriteFile(filepath.Join(to, name), data, 0o600))
 	}
 	must(e.t, os.Symlink(e.adb, filepath.Join(dir, "adb")))
-	e.beamEnv = append(slices.Clone(e.beamEnv), "XDG_CONFIG_HOME="+dir, "ADB_SERVER_SOCKET=tcp:127.0.0.1:5037",
-		"PATH="+filepath.Dir(e.beam)+":"+dir)
+	e.rimokonEnv = append(slices.Clone(e.rimokonEnv), "XDG_CONFIG_HOME="+dir, "ADB_SERVER_SOCKET=tcp:127.0.0.1:5037",
+		"PATH="+filepath.Dir(e.rimokon)+":"+dir)
 	e.t.Cleanup(func() { e.adbRun("disconnect", fmt.Sprintf("127.0.0.1:%d", console+1)) })
 }
 
@@ -706,7 +719,7 @@ func (e *emulator) records() {
 	self, err := os.Executable()
 	must(e.t, err)
 	must(e.t, os.Symlink(self, filepath.Join(dir, "arecord")))
-	e.beamEnv = append(slices.Clone(e.beamEnv), "PATH="+filepath.Dir(e.beam)+":"+dir, "MIC_STUB_THEN=noise",
+	e.rimokonEnv = append(slices.Clone(e.rimokonEnv), "PATH="+filepath.Dir(e.rimokon)+":"+dir, "MIC_STUB_THEN=noise",
 		"MIC_STUB_SOUND="+contract.Repo("core", "internal", "sim", "atvremote", "testdata", "voice-synthetic.pcm"))
 }
 
@@ -805,8 +818,8 @@ func (e *emulator) live(args ...string) *live {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	e.t.Cleanup(cancel)
 	p := &live{t: e.t, cancel: cancel, done: make(chan struct{})}
-	p.cmd = commandInGroup(ctx, e.beam, args...)
-	p.cmd.Env = e.beamEnv
+	p.cmd = commandInGroup(ctx, e.rimokon, args...)
+	p.cmd.Env = e.rimokonEnv
 	var err error
 	p.pipe, err = p.cmd.StdinPipe()
 	must(e.t, err)

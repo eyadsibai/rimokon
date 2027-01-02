@@ -17,17 +17,17 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// interruption is beam stopped while cec-client hangs.
+// interruption is rimokon stopped while cec-client hangs.
 type interruption struct {
 	args []string
 	env  string // what has cec-client hang, and any more the stand-in is told
 	at   string // the line it's sent then; "": none, it hangs as it starts
 	sig  syscall.Signal
-	stop func(*contract.Process) // sends it, if not to beam alone
+	stop func(*contract.Process) // sends it, if not to rimokon alone
 
 }
 
-// interrupt checks that beam ends by the signal, as a shell expects of a command (bash then says
+// interrupt checks that rimokon ends by the signal, as a shell expects of a command (bash then says
 // 130 for SIGINT), and stops cec-client as Ctrl-C does.
 func (h *home) interrupt(c interruption) *contract.Result {
 	h.t.Helper()
@@ -36,7 +36,7 @@ func (h *home) interrupt(c interruption) *contract.Result {
 	h.Until("cec-client to hang", func() bool {
 		return c.at == "" && len(h.runs()) > 0 || slices.Contains(h.sent(), c.at)
 	})
-	// A cec-client that's held isn't in beam's process group, so a terminal's SIGINT reaches beam alone
+	// A cec-client that's held isn't in rimokon's process group, so a terminal's SIGINT reaches rimokon alone
 	if group, err := syscall.Getpgid(h.log()[0].PID); slices.Equal(h.runs()[0], held) && (err != nil || group == p.PID()) {
 		h.t.Errorf("cec-client is in process group %d (%v), with rimokon", group, err)
 	}
@@ -50,7 +50,7 @@ func (h *home) interrupt(c interruption) *contract.Result {
 		h.t.Errorf("it ended with exit %d, stdout %q; want exit %d and nothing", r.Code, r.Out, -int(c.sig))
 	}
 	last := fmt.Sprintf(`exit %d in \S+ .*stopped by a signal\n\z`, 128+int(c.sig))
-	if log := h.beamLog(); !regexp.MustCompile(last).MatchString(log) {
+	if log := h.rimokonLog(); !regexp.MustCompile(last).MatchString(log) {
 		h.t.Errorf("the log says %q, want its end like %s", log, last)
 	}
 	h.Until("cec-client to be stopped", func() bool { return h.stopped() == 1 })
@@ -76,20 +76,20 @@ func TestInterrupted_AKeyTheBusNeverAnswers(t *testing.T) {
 }
 
 func TestInterrupted_CecClientIsSlowToStop(t *testing.T) {
-	// On a busy computer cec-client may note its SIGINT later than the 5 s Beam gives it
+	// On a busy computer cec-client may note its SIGINT later than the 5 s Rimokon gives it
 	// before it's killed: a test must see how it was stopped all the same
 	t.Parallel()
 	const heldUp = "CEC_STUB_HELD_UP=6"
 	t.Run("a session's end", func(t *testing.T) {
 		h := newTV(t, "auto")
-		h.With(heldUp).Beam("status").Want(0, on, "")
+		h.With(heldUp).Rimokon("status").Want(0, on, "")
 		h.wantStopped(1)
 	})
 	t.Run("a single command", func(t *testing.T) {
 		newTV(t, "auto").interrupt(interruption{args: []string{"on"}, env: "CEC_STUB_HANG=on " + heldUp, at: "on 0",
 			sig: syscall.SIGTERM})
 	})
-	t.Run("beam adapters", func(t *testing.T) {
+	t.Run("rimokon adapters", func(t *testing.T) {
 		newTV(t, "auto").interrupt(interruption{args: []string{"adapters"}, env: "CEC_STUB_HANG=list " + heldUp,
 			sig: syscall.SIGTERM})
 	})
@@ -118,9 +118,9 @@ func (h *home) stuck() {
 }
 
 func TestInterrupted_AScriptStopsToo(t *testing.T) {
-	// beam ends by the signal, not only with exit 130, so the script that runs it ends as well
+	// rimokon ends by the signal, not only with exit 130, so the script that runs it ends as well
 	h := newTV(t, "auto")
-	p := h.With("CEC_STUB_HANG=tx").Script(`for i in 1 2 3; do beam key up; echo "went on: $?"; done`)
+	p := h.With("CEC_STUB_HANG=tx").Script(`for i in 1 2 3; do rimokon key up; echo "went on: $?"; done`)
 	h.stuck()
 	p.CtrlC()
 	if r := p.Wait(); r.Code != -int(syscall.SIGINT) || r.Out != "" {
@@ -130,11 +130,11 @@ func TestInterrupted_AScriptStopsToo(t *testing.T) {
 	h.wantStopped(1)
 }
 
-// ignoring is beam key up, stuck, with these signals ignored since its start, after it was sent
+// ignoring is rimokon key up, stuck, with these signals ignored since its start, after it was sent
 // one: as nohup ignores SIGHUP, and a script SIGINT for what it runs in the background.
 func (h *home) ignoring(s syscall.Signal) *contract.Process {
 	h.t.Helper()
-	p := h.With("BEAM_TEST_CEC_WAIT=4", "CEC_STUB_HANG=tx").Script(`trap '' INT HUP; exec beam key up`)
+	p := h.With("RIMOKON_TEST_CEC_WAIT=4", "CEC_STUB_HANG=tx").Script(`trap '' INT HUP; exec rimokon key up`)
 	h.stuck()
 	if err := syscall.Kill(-p.PID(), s); err != nil {
 		h.t.Fatal(err)
@@ -147,12 +147,12 @@ func TestInterrupted_SignalsIgnoredSinceTheStart(t *testing.T) {
 	for _, s := range []syscall.Signal{syscall.SIGINT, syscall.SIGHUP} {
 		t.Run(s.String(), func(t *testing.T) {
 			h := newTV(t, "auto")
-			h.ignoring(s).Wait().Want(1, "", "beam: cec-client didn't answer (tx) within 4s\n")
+			h.ignoring(s).Wait().Want(1, "", "rimokon: cec-client didn't answer (tx) within 4s\n")
 		})
 	}
 }
 
-func TestInterrupted_BeamAdapters(t *testing.T) {
+func TestInterrupted_RimokonAdapters(t *testing.T) {
 	t.Parallel()
 	for _, s := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		t.Run(s.String(), func(t *testing.T) {
@@ -172,8 +172,8 @@ func TestInterrupted_VolNMidSteps(t *testing.T) {
 	h.wantSent("gas", "self", "volup")
 }
 
-// A cec-client that ends (no adapter, say) while beam writes to it: the write raises a SIGPIPE,
-// as one to a stdout nobody reads does, but only that one is for beam.
+// A cec-client that ends (no adapter, say) while rimokon writes to it: the write raises a SIGPIPE,
+// as one to a stdout nobody reads does, but only that one is for rimokon.
 
 func TestClientGone_ItEndsBeforeItReadsItsCommand(t *testing.T) {
 	// Single commands (cec-client -s). It may be gone before the command is written or after,
@@ -182,22 +182,22 @@ func TestClientGone_ItEndsBeforeItReadsItsCommand(t *testing.T) {
 	h.Stub("cec-client", "exec <&-\necho 'ERROR:   unable to open the device on port auto'\nexit 1")
 	for range 8 {
 		for _, args := range [][]string{{"on"}, {"off"}, {"tv", "on"}} {
-			h.Beam(args...).Want(1, "", unknownAdapter)
+			h.Rimokon(args...).Want(1, "", unknownAdapter)
 		}
 	}
 }
 
 func TestClientGone_AHeldOneEndsOnceItsOpen(t *testing.T) {
-	// It has closed its stdin before beam writes the first command: every time
+	// It has closed its stdin before rimokon writes the first command: every time
 	h := newTV(t, "auto")
 	h.Stub("cec-client", "exec <&-\necho 'waiting for input'\nsleep 0.3\necho 'ERROR:   the adapter went away'\nexit 1")
 	for _, args := range [][]string{{"vol"}, {"vol", "up"}, {"mute"}, {"key", "up"}} {
-		h.Beam(args...).Want(1, "", "beam: cec-client stopped (ERROR:   the adapter went away)\n")
+		h.Rimokon(args...).Want(1, "", "rimokon: cec-client stopped (ERROR:   the adapter went away)\n")
 	}
 }
 
 func TestClientGone_NobodyReadsStdout(t *testing.T) {
-	// As in beam status | head -1: 128 + SIGPIPE, nothing said, and cec-client stopped as
+	// As in rimokon status | head -1: 128 + SIGPIPE, nothing said, and cec-client stopped as
 	// Ctrl-C stops it (not left for the kernel to)
 	h := newTV(t, "auto")
 	for _, args := range [][]string{{"status"}, {"vol"}, {"adapters"}} {
@@ -216,7 +216,7 @@ const remoteHelp = "remote: arrows move · Enter OK · Backspace back · h home 
 
 const up = "\x1b[A" // what the up arrow types
 
-// remote is beam remote, ready for keys.
+// remote is rimokon remote, ready for keys.
 func (h *home) remote() *contract.Terminal {
 	h.t.Helper()
 	tm := h.Terminal("remote")
@@ -234,7 +234,7 @@ func (h *home) types(tm *contract.Terminal, key string, n int) {
 
 func TestRemote_NeedsATerminal(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("remote").Want(1, "", "beam: remote needs a terminal\n")
+	h.Rimokon("remote").Want(1, "", "rimokon: remote needs a terminal\n")
 	h.wantUntouched()
 }
 
@@ -263,8 +263,8 @@ func TestRemote_ATVSetUpWrongEndsIt(t *testing.T) {
 	// A key that can't work as the TV is set up ends the remote with why, the terminal put
 	// back; a key the bus fails is said and the remote goes on
 	h := newTV(t, "auto")
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "RIMOKON_TV_desk='cec auto addr=20'\n", 0o600)
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", "RIMOKON_TV_desk='cec auto addr=20'\n", 0o600)
 	tm := h.remote()
 	tm.Type(up)
 	tm.WantEnd(1)
@@ -334,8 +334,8 @@ func TestPipe_LinesInJSONOut(t *testing.T) {
 	// text, del and move have nothing to do over HDMI-CEC; a bad key is said, not fatal,
 	// and lets the adapter go: the next line opens it again
 	h := newTV(t, "auto")
-	h.Input("key up\ntext hello\ndel 2\nmove 3 4\nenter\nkey nope\nwake\n").Beam("pipe").Want(0, active+ready,
-		"beam pipe: key: "+strings.TrimPrefix(noKey("nope"), "beam: "))
+	h.Input("key up\ntext hello\ndel 2\nmove 3 4\nenter\nkey nope\nwake\n").Rimokon("pipe").Want(0, active+ready,
+		"rimokon: pipe: key: "+strings.TrimPrefix(noKey("nope"), "rimokon: "))
 	h.wantSent(append(append(withSelf("pow 0"), press("01", "00")...), withSelf("on 0")...)...)
 	h.wantRuns(held, held)
 	h.wantStopped(2)
@@ -343,19 +343,19 @@ func TestPipe_LinesInJSONOut(t *testing.T) {
 
 func TestPipe_ATVInStandby(t *testing.T) {
 	h := newTV(t, "auto")
-	h.With("CEC_STUB_POWER=standby").Beam("pipe").Want(0, standby+ready, "")
+	h.With("CEC_STUB_POWER=standby").Rimokon("pipe").Want(0, standby+ready, "")
 	h.wantSession("pow 0")
 }
 
 func TestPipe_LinesItDoesntKnow(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Input("bogus\nkey\nclick\n").Beam("pipe").Want(0, active+ready, "")
+	h.Input("bogus\nkey\nclick\n").Rimokon("pipe").Want(0, active+ready, "")
 	h.wantSession("pow 0")
 }
 
 func TestPipe_NoAdapterEndsIt(t *testing.T) {
 	h := newTV(t, "auto")
-	h.With(noAdapters).Input("key up\n").Beam("pipe").Want(1, "", noAdapter)
+	h.With(noAdapters).Input("key up\n").Rimokon("pipe").Want(1, "", noAdapter)
 	h.wantSent()
 }
 
@@ -363,31 +363,31 @@ func TestPipe_AWakeTheBusNeverAnswers(t *testing.T) {
 	// A failed wake lets the adapter go, so a late answer can't be read as the next
 	// command's: the key after it opens it again
 	h := newTV(t, "auto")
-	h.With(impatient, "CEC_STUB_HANG=on").Input("wake\nkey up\n").Beam("pipe").Want(0, active+ready,
-		"beam pipe: wake: cec-client didn't answer (on) within 2s\n")
+	h.With(impatient, "CEC_STUB_HANG=on").Input("wake\nkey up\n").Rimokon("pipe").Want(0, active+ready,
+		"rimokon: pipe: wake: cec-client didn't answer (on) within 2s\n")
 	h.wantSent(append(withSelf("pow 0", "on 0"), press("01")...)...)
 	h.wantRuns(held, held)
 	h.wantStopped(2)
 }
 
 func TestPipe_TVPipe(t *testing.T) {
-	// The bar runs beam tv pipe
+	// The bar runs rimokon tv pipe
 	h := newTV(t, "auto")
-	h.Input("key up\n").Beam("tv", "pipe").Want(0, active+ready, "")
+	h.Input("key up\n").Rimokon("tv", "pipe").Want(0, active+ready, "")
 	h.wantSent(append(withSelf("pow 0"), press("01")...)...)
 }
 
 func TestPipe_Busy(t *testing.T) {
 	h := newTV(t, "auto")
 	h.holdAdapter()
-	h.With(impatient).Input("key up\n").Beam("pipe").Want(1, "", busy)
+	h.With(impatient).Input("key up\n").Rimokon("pipe").Want(1, "", busy)
 	h.wantUntouched()
 }
 
 func TestPipe_AKeyTheBusNeverAnswers(t *testing.T) {
 	h := newTV(t, "auto")
-	h.With(impatient, "CEC_STUB_HANG=tx").Input("key up\nwake\n").Beam("pipe").Want(0, active+ready,
-		"beam pipe: key: cec-client didn't answer (tx) within 2s\n")
+	h.With(impatient, "CEC_STUB_HANG=tx").Input("key up\nwake\n").Rimokon("pipe").Want(0, active+ready,
+		"rimokon: pipe: key: cec-client didn't answer (tx) within 2s\n")
 	h.wantSent("pow 0", "self", "tx 40:44:01", "on 0", "self")
 	h.wantStopped(2)
 }
@@ -396,7 +396,7 @@ func TestPipe_ItLetsTheAdapterGoWhenIdle(t *testing.T) {
 	// 3 s without a key or a poll (the poll is every 10 s here), it lets the adapter go, so
 	// the bar's status gets it; the next key opens it again
 	h := newTV(t, "auto")
-	p := h.With("BEAM_TEST_CEC_WAIT=10").Start("pipe")
+	p := h.With("RIMOKON_TEST_CEC_WAIT=10").Start("pipe")
 	p.Write("key up\n")
 	h.Until("the adapter to be let go", func() bool { return h.stopped() == 1 })
 	p.Write("key down\n")
@@ -408,7 +408,7 @@ func TestPipe_ItLetsTheAdapterGoWhenIdle(t *testing.T) {
 }
 
 func TestPipe_ThePowerPoll(t *testing.T) {
-	// Polled every BEAM_TEST_CEC_WAIT: a change is said once
+	// Polled every RIMOKON_TEST_CEC_WAIT: a change is said once
 	h := newTV(t, "auto")
 	p := h.With(impatient, "CEC_STUB_POWER_AFTER=1:standby").Start("pipe")
 	h.Until("the TV to be in standby", func() bool { return strings.Count(p.Out(), "\n") >= 3 })

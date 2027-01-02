@@ -25,13 +25,14 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 	const saved, other = "127.7.7.1", "127.7.7.2"
 	variables := config.AddressVariables()
 	for _, c := range []struct{ kind, commands, casting string }{
-		{"lg", "LGTV_HOST", "LGTV_HOST"},
-		{"samsung", "SAMSUNGTV_HOST", "SAMSUNGTV_HOST"},
-		{"androidtv", "ANDROIDTV_HOST", "ANDROIDTV_HOST"},
-		{"roku", "ROKUTV_HOST", "ROKUTV_HOST"},
-		{"chromecast", "CAST_HOST", "CAST_HOST"},
-		{"dlna", "CAST_HOST", "CAST_HOST"},
-		{"cec", "CECTV_ADAPTER", ""}, // casting goes by no adapter
+		{"lg", "RIMOKON_LG_HOST", "RIMOKON_LG_HOST"},
+		{"samsung", "RIMOKON_SAMSUNG_HOST", "RIMOKON_SAMSUNG_HOST"},
+		{"androidtv", "RIMOKON_ANDROIDTV_HOST", "RIMOKON_ANDROIDTV_HOST"},
+		{"firetv", "RIMOKON_FIRETV_HOST", "RIMOKON_FIRETV_HOST"},
+		{"roku", "RIMOKON_ROKU_HOST", "RIMOKON_ROKU_HOST"},
+		{"chromecast", "RIMOKON_CAST_HOST", "RIMOKON_CAST_HOST"},
+		{"dlna", "RIMOKON_CAST_HOST", "RIMOKON_CAST_HOST"},
+		{"cec", "RIMOKON_CEC_ADAPTER", ""}, // casting goes by no adapter
 	} {
 		for _, variable := range variables {
 			t.Run(c.kind+" "+variable, func(t *testing.T) {
@@ -45,8 +46,8 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 				if variable == c.commands {
 					host, source = other, variable
 				}
-				// CAST_HOST is the address to cast to, whatever the TV
-				if variable == c.casting || variable == "CAST_HOST" {
+				// RIMOKON_CAST_HOST is the address to cast to, whatever the TV
+				if variable == c.casting || variable == "RIMOKON_CAST_HOST" {
 					casting = variable
 				}
 				tv := config.NewDict()
@@ -78,7 +79,7 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 				restore()
 				// (off Linux, an HDMI-CEC TV has no commands)
 				if c.kind != "cec" || runtime.GOOS == "linux" {
-					if code, out, errs, _ := runBeam(t, "tv", "host"); code != 0 || strings.TrimSpace(out) != host || errs != "" {
+					if code, out, errs, _ := runRimokon(t, "tv", "host"); code != 0 || strings.TrimSpace(out) != host || errs != "" {
 						t.Errorf("tv host: exit %d, %q %q, want %s", code, out, errs, host)
 					}
 				}
@@ -86,7 +87,7 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 					words []string
 					want  string
 				}{{[]string{"explain", "--json", "vol", "20"}, source}, {[]string{"cast", "--plan", "--json", "http://127.0.0.1/a.mp4"}, casting}} {
-					_, out, errs, _ := runBeam(t, e.words...)
+					_, out, errs, _ := runRimokon(t, e.words...)
 					var plan planning.Plan
 					if err := json.Unmarshal([]byte(out), &plan); err != nil || len(plan.Targets) != 1 {
 						t.Fatalf("%q: %q %q", e.words, out, errs)
@@ -95,14 +96,14 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 						t.Errorf("%q: the address is from %q, want %q", e.words, got, e.want)
 					}
 				}
-				// and casting goes by CAST_HOST first, when both are set
-				if variable == "CAST_HOST" {
+				// and casting goes by RIMOKON_CAST_HOST first, when both are set
+				if variable == "RIMOKON_CAST_HOST" {
 					return
 				}
-				t.Setenv("CAST_HOST", "127.7.7.3")
-				_, out, errs, _ := runBeam(t, "cast", "--plan", "--json", "http://127.0.0.1/a.mp4")
-				if !strings.Contains(out, `"address_source":"CAST_HOST"`) {
-					t.Errorf("with CAST_HOST too: %q %q", out, errs)
+				t.Setenv("RIMOKON_CAST_HOST", "127.7.7.3")
+				_, out, errs, _ := runRimokon(t, "cast", "--plan", "--json", "http://127.0.0.1/a.mp4")
+				if !strings.Contains(out, `"address_source":"RIMOKON_CAST_HOST"`) {
+					t.Errorf("with RIMOKON_CAST_HOST too: %q %q", out, errs)
 				}
 			})
 		}
@@ -122,43 +123,43 @@ func TestWhoAsksForWhichAddressVariable(t *testing.T) {
 		who, variable, address, conf string
 		goesByIt                     func(t *testing.T) bool
 	}{
-		{"setup, before it pairs a Samsung TV", "SAMSUNGTV_HOST", other, "tv.den.kind = \"samsung\"\ntv.den.host = \"" + saved + "\"\n", func(t *testing.T) bool {
+		{"setup, before it pairs a Samsung TV", "RIMOKON_SAMSUNG_HOST", other, "tv.den.kind = \"samsung\"\ntv.den.host = \"" + saved + "\"\n", func(t *testing.T) bool {
 			var said bytes.Buffer
-			b := &beam{stdout: io.Discard, stderr: &said}
+			b := &rimokon{stdout: io.Discard, stderr: &said}
 			if err := b.pairNew(t.Context(), discover.Device{IP: saved, Kind: "samsung", Name: "Den"}, "den"); err == nil {
 				t.Error("it paired")
 			}
-			return said.String() == "rimokon: SAMSUNGTV_HOST points at a different TV; unset it, then run rimokon setup again\n"
+			return said.String() == "rimokon: RIMOKON_SAMSUNG_HOST points at a different TV; unset it, then run rimokon setup again\n"
 		}},
-		{"setup, when it checks a DLNA TV", "CAST_HOST", tv.Host(), "tv.den.kind = \"dlna\"\ntv.den.host = \"" + saved + "\"\n", func(t *testing.T) bool {
+		{"setup, when it checks a DLNA TV", "RIMOKON_CAST_HOST", tv.Host(), "tv.den.kind = \"dlna\"\ntv.den.host = \"" + saved + "\"\n", func(t *testing.T) bool {
 			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 			defer cancel()
-			return (&beam{stdout: io.Discard, stderr: io.Discard}).answers(ctx, "den", io.Discard)
+			return (&rimokon{stdout: io.Discard, stderr: io.Discard}).answers(ctx, "den", io.Discard)
 		}},
-		{"a cast with an HDMI-CEC TV picked", "CAST_HOST", other, "", func(t *testing.T) bool {
-			t.Setenv("BEAM_TV", "den")
-			t.Setenv("BEAM_TV_KIND", "cec")
+		{"a cast with an HDMI-CEC TV picked", "RIMOKON_CAST_HOST", other, "", func(t *testing.T) bool {
+			t.Setenv("RIMOKON_TV", "den")
+			t.Setenv("RIMOKON_TV_KIND", "cec")
 			bin := t.TempDir()
 			if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/bin/sh\n"), 0o755); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin)
-			return (&beam{stdout: io.Discard, stderr: io.Discard}).casterWords(t.Context(), []string{"cast", "http://127.0.0.1/a.mp4"}) == 0
+			return (&rimokon{stdout: io.Discard, stderr: io.Discard}).casterWords(t.Context(), []string{"cast", "http://127.0.0.1/a.mp4"}) == 0
 		}},
-		{"the wireless screen's closing of Moonlight", "ANDROIDTV_HOST", other, "", func(t *testing.T) bool {
+		{"the wireless screen's closing of Moonlight", "RIMOKON_ANDROIDTV_HOST", other, "", func(t *testing.T) bool {
 			tv, _ := androidScreen{drivenTV: drivenTV{cfg: device.Config{Kind: "androidtv", Name: "den", Host: saved}}}.BackgroundCloseTarget()
 			return tv == ""
 		}},
-		{"a home with a speaker and no TV", "LGTV_HOST", other, "speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"" + saved + "\"\n", func(t *testing.T) bool {
-			_, out, _, _ := runBeam(t, "explain", "--json", "vol", "20")
+		{"a home with a speaker and no TV", "RIMOKON_LG_HOST", other, "speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"" + saved + "\"\n", func(t *testing.T) bool {
+			_, out, _, _ := runRimokon(t, "explain", "--json", "vol", "20")
 			return !strings.Contains(out, `"role":"speaker"`)
 		}},
 	} {
 		for _, variable := range append([]string{""}, config.AddressVariables()...) {
 			t.Run(c.who+"/"+variable, func(t *testing.T) {
 				sandbox(t, c.conf)
-				t.Setenv("CECTV_ADAPTER", "")
-				t.Setenv("DLNA_PORT", "0")
+				t.Setenv("RIMOKON_CEC_ADAPTER", "")
+				t.Setenv("RIMOKON_DLNA_PORT", "0")
 				if variable != "" {
 					t.Setenv(variable, c.address)
 				}

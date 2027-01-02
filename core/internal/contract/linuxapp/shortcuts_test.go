@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // What the remote says of its keys, in the list behind "?" and in the words that come up over its
@@ -23,15 +24,24 @@ type control struct {
 	X, Y         float64
 }
 
-// worded is every control that has words, also one under the list of keys.
+// worded is every control that has words, also one under the list of keys. What a key has just brought gets its place
+// with the next frame, so this was seen twice, as in sees.
 func (s *person) worded() []control {
 	s.t.Helper()
-	var all []control
-	out, err := s.ipc("testTips", s.at)
-	if err != nil || json.Unmarshal([]byte(out), &all) != nil || len(all) == 0 {
-		s.t.Fatalf("the words over the controls: %q (%v)\n%s", out, err, s.log())
+	var last string
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		out, err := s.ipc("testTips", s.at)
+		var all []control
+		if err != nil || json.Unmarshal([]byte(out), &all) != nil || len(all) == 0 {
+			s.t.Fatalf("the words over the controls: %q (%v)\n%s", out, err, s.log())
+		}
+		if out == last {
+			return all
+		}
+		last = out
 	}
-	return all
+	s.t.Fatalf("the controls never stay where they are: %s\n%s", last, s.log())
+	return nil
 }
 
 // tips is every control that has words, which come up with the mouse over it, and no others with them.
@@ -168,6 +178,18 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 		{on: "h", says: "remote.help.home", deed: deed{sends: "key HOME"}},
 		{on: "Space", says: "remote.help.playPause", deed: deed{sends: "key PLAY"}, click: &deed{sends: "key PAUSE"}}, // one after the other
 	}
+	info := []key{{on: "i", says: "remote.key.info", deed: deed{sends: "key INFO"}, unnamed: true}}
+	box := []key{
+		{on: "/", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
+		{on: "t", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
+	}
+	touchpad := []key{
+		{on: "c", says: "remote.help.touchpad", deed: deed{shows: pad, back: "c"}, click: onPad},
+		{on: "[", says: "remote.help.speed", deed: deed{shows: speed("0.6"), back: "]"}, click: onPad},
+		{on: "]", says: "remote.help.speed", deed: deed{shows: speed("1.5"), back: "["}, click: onPad},
+	}
+	focusPad := slices.Clone(touchpad)
+	focusPad[0].shows = func(l looked) bool { return l.text(word("remote.pad.dpadOnShort")) }
 	for _, page := range []struct {
 		name, status, ready string // what `status` and the TV's pipe say
 		env, there          string // what it's started with, and the keys that go to the page
@@ -175,13 +197,7 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 		keys                []key
 		nothing             string // the keys that do nothing here, and aren't in the list
 	}{
-		{name: "a TV", status: fakeStatus, title: "remote.help.title", keys: slices.Concat(keys, []key{
-			{on: "i", says: "remote.key.info", deed: deed{sends: "key INFO"}, unnamed: true},
-			{on: "/", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
-			{on: "t", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
-			{on: "c", says: "remote.help.touchpad", deed: deed{shows: pad, back: "c"}, click: onPad},
-			{on: "[", says: "remote.help.speed", deed: deed{shows: speed("0.6"), back: "]"}, click: onPad},
-			{on: "]", says: "remote.help.speed", deed: deed{shows: speed("1.5"), back: "["}, click: onPad},
+		{name: "a TV", status: fakeStatus, title: "remote.help.title", keys: slices.Concat(keys, info, box, touchpad, []key{
 			{on: "Tab", says: "remote.help.toCast", deed: deed{shows: casts, back: "Tab"}, label: "remote.tab.cast"},
 		}, audio, []key{power})},
 		{name: "casting", status: fakeStatus, there: "Tab", title: "remote.help.titleCast", keys: slices.Concat([]key{
@@ -190,6 +206,9 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 			{on: "Tab", says: "remote.help.toRemote", deed: deed{shows: remote, back: "Tab"}, label: "remote.tab.remote"},
 			{on: "⏎", says: "remote.help.castFirst", unnamed: true}, // from the box
 		}, audio, []key{power}), nothing: "← ↑ ↓ → ⌫ h i c [ ]"},
+		{name: "a TV away from home", status: awayFrom(t, "lg"), title: "remote.help.title", keys: slices.Concat(keys, info, box, touchpad, audio, []key{power}), nothing: "Tab"},
+		{name: "a TV that takes no cast, and has a focus to move (a Fire TV)", status: onKind(t, "firetv"), title: "remote.help.title",
+			ready: `{"ready":true,"keyboard":true,"pad":"dpad"}`, keys: slices.Concat(keys, info, box, focusPad, audio, []key{power}), nothing: "Tab"},
 		{name: "a TV over its cable", ready: `{"ready":true,"info":false}`, title: "remote.help.title",
 			status: replaceOne(t, onKind(t, "cec"), `,"volume":12`, ``), // which HDMI-CEC doesn't say
 			keys: slices.Concat(keys, []key{
@@ -197,7 +216,7 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 				{on: "−", says: "remote.help.volume", deed: deed{sends: "key VOLUMEDOWN"}, unnamed: true},
 				{on: "m", says: "remote.help.mute", deed: deed{sends: "key MUTE"}},
 			}, []key{power}), nothing: "i / t c [ ] Tab"},
-		{name: "a speaker", status: speakerStatus("kitchen", "PLAYING", false, "kitchen"), env: "BEAM_TV=", title: "remote.help.title", keys: []key{
+		{name: "a speaker", status: speakerStatus("kitchen", "PLAYING", false, "kitchen"), env: "RIMOKON_TV=", title: "remote.help.title", keys: []key{
 			{on: "Space", says: "remote.help.playPause", deed: deed{runs: `\w+ pause`}, unnamed: true},
 			{on: "+", says: "remote.help.volume", deed: deed{runs: "vol 30"}, click: onLevel},
 			{on: "−", says: "remote.help.volume", deed: deed{runs: "vol 20"}, click: onLevel},
@@ -330,7 +349,7 @@ func TestTheRemotesKeysGoByHowTheTVIs(t *testing.T) {
 	}{
 		{"off", fakeStatus, `{"power":"Suspend"}`, "", "p", "remote.powerOn", deed{runs: "tv on", sends: "wake"}},
 		{"muted", strings.Replace(fakeStatus, `"volume":12`, `"volume":12,"muted":true`, 1), "", "", "m", "remote.tvUnmute", deed{runs: "unmute"}},
-		{"a muted speaker", strings.Replace(speakerStatus("kitchen", "", false, "kitchen"), `"muted":false`, `"muted":true`, 1), "", "BEAM_TV=", "m", "remote.speakerUnmute", deed{runs: "unmute"}},
+		{"a muted speaker", strings.Replace(speakerStatus("kitchen", "", false, "kitchen"), `"muted":false`, `"muted":true`, 1), "", "RIMOKON_TV=", "m", "remote.speakerUnmute", deed{runs: "unmute"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

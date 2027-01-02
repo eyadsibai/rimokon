@@ -2,8 +2,8 @@
 
 package androidtv
 
-// The commands that keep going: beam tv pipe, which the bar's remote keeps open (commands in,
-// JSON lines out), and beam remote, in a terminal.
+// The commands that keep going: rimokon tv pipe, which the bar's remote keeps open (commands in,
+// JSON lines out), and rimokon remote, in a terminal.
 
 import (
 	"encoding/json"
@@ -29,7 +29,7 @@ const (
 // player is the stand-in adb's player (position=, step=): one session, com.example.player's.
 var player = map[string]string{"dump_head": "  Sessions Stack - have 1 sessions:\n    Player com.example.player/Player (userId=0)\n"}
 
-// pipe is beam with these arguments (a pipe), running: what it says is a JSON object a line.
+// pipe is rimokon with these arguments (a pipe), running: what it says is a JSON object a line.
 type pipe struct {
 	*contract.Process
 	h    *home
@@ -127,10 +127,10 @@ func (h *home) wantTexts(texts ...string) {
 // ---------- the pipe ----------
 
 func TestPipe_CtrlCStopsAScriptToo(t *testing.T) {
-	// A Ctrl-C in the terminal where a script runs beam pipe in a loop (its terminal is its
+	// A Ctrl-C in the terminal where a script runs rimokon pipe in a loop (its terminal is its
 	// stdin: nothing is typed there but the Ctrl-C).
 	h := newTV(t)
-	tm := h.ScriptInTerminal(`for i in 1 2 3; do beam pipe; echo "went on: $?"; done`)
+	tm := h.ScriptInTerminal(`for i in 1 2 3; do rimokon pipe; echo "went on: $?"; done`)
 	tm.WaitFor(launcher)
 	tm.Type("\x03")
 	if r := tm.End(); r.Code != 0 {
@@ -140,15 +140,15 @@ func TestPipe_CtrlCStopsAScriptToo(t *testing.T) {
 		t.Errorf("the terminal shows %q, want the script ended by SIGINT (ended -2)", s)
 	}
 	logged := regexp.MustCompile(` ERROR \[\d+\] pipe: exit 130 in \S+ .*stopped by a signal\n\z`)
-	if log := h.read("state/beam/beam.log"); !logged.MatchString(log) {
-		t.Errorf("beam.log ends %q", log[max(0, len(log)-200):])
+	if log := h.read("state/rimokon/rimokon.log"); !logged.MatchString(log) {
+		t.Errorf("rimokon.log ends %q", log[max(0, len(log)-200):])
 	}
 }
 
 func TestPipe_AnIgnoredCtrlC(t *testing.T) {
-	// as a script's `beam pipe &` ignores it
+	// as a script's `rimokon pipe &` ignores it
 	h := newTV(t)
-	p := &pipe{h: h, args: []string{"pipe"}, Process: h.Script(`trap '' INT; exec beam pipe`)}
+	p := &pipe{h: h, args: []string{"pipe"}, Process: h.Script(`trap '' INT; exec rimokon pipe`)}
 	p.expect(ready, active, onLauncher)
 	p.CtrlC()
 	time.Sleep(700 * time.Millisecond) // (what doesn't happen has no moment to wait for)
@@ -178,8 +178,8 @@ func TestPipe_ABadLineDoesntEndIt(t *testing.T) {
 	p := h.started()
 	p.send("key nonsense", "move nan 1", "scroll x", "nothing", "key DOWN")
 	h.Until("the key after the bad ones", func() bool { return len(h.state().Keys) > 0 })
-	if e, want := p.finish(), "beam pipe: key: unknown key 'nonsense'\n"+
-		"beam pipe: scroll: could not convert string to float: 'x'\n"; e != want {
+	if e, want := p.finish(), "rimokon: pipe: key: unknown key 'nonsense'\n"+
+		"rimokon: pipe: scroll: could not convert string to float: 'x'\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys("DPAD_DOWN")
@@ -245,8 +245,8 @@ func TestPipe_SeekWithADB(t *testing.T) {
 }
 
 func TestPipe_AConnectionLost(t *testing.T) {
-	// The pipe ends, said, so the bar opens another. androidtv's went on, its keys going
-	// nowhere, until its input ended
+	// The pipe ends, said, so that the bar opens another: keys sent on into this one would go
+	// nowhere
 	h := newTV(t)
 	p := h.started()
 	h.sim.Set(to{"forget_client": true})
@@ -257,7 +257,7 @@ func TestPipe_AConnectionLost(t *testing.T) {
 func TestPipe_Unreachable(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{host: nowhere})
-	h.Beam("tv", "pipe").WantMatch(1, "", notReachable(nowhere))
+	h.Rimokon("tv", "pipe").WantMatch(1, "", notReachable)
 }
 
 // ---------- the remote ----------
@@ -265,7 +265,7 @@ func TestPipe_Unreachable(t *testing.T) {
 const remoteHelp = "remote: arrows move · Enter OK · Backspace back · h home · u menu · i info · s source\r\n" +
 	"        + / - volume · m mute · space play/pause · t type text · q quit\r\n"
 
-// remote is beam remote in a terminal, ready for keys.
+// remote is rimokon remote in a terminal, ready for keys.
 func (h *home) remote() *contract.Terminal {
 	h.t.Helper()
 	tm := h.Terminal("remote")
@@ -275,7 +275,7 @@ func (h *home) remote() *contract.Terminal {
 }
 
 func TestRemote_NeedsATerminal(t *testing.T) {
-	newTV(t).Beam("remote").Want(1, "", errf("remote needs a terminal"))
+	newTV(t).Rimokon("remote").Want(1, "", errf("remote needs a terminal"))
 }
 
 func TestRemote_KeysAndALineOfText(t *testing.T) {
@@ -319,7 +319,7 @@ func TestRemote_ATerminalNobodyReads(t *testing.T) {
 func TestRemote_CtrlCThereIsAKey(t *testing.T) {
 	// It quits the remote, as q does: exit 0, and a script that ran it goes on
 	h := newTV(t)
-	tm := h.ScriptInTerminal(`beam remote; echo "went on: $?"`)
+	tm := h.ScriptInTerminal(`rimokon remote; echo "went on: $?"`)
 	tm.WaitFor("q quit")
 	tm.WaitRaw()
 	tm.Type("\x03")

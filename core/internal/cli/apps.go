@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -54,8 +54,8 @@ func label(s device.Session, id string, apps []device.App) string {
 	return textfmt.Printable(id)
 }
 
-// listApps is beam app with no name: the TV's apps by name, as lgtv apps listed them.
-// With guess, a TV that didn't list them lists the ones Rimokon knows instead (appsOrKnown).
+// listApps is rimokon app with no name: the TV's apps by name. With guess, a TV that didn't list
+// them lists the ones Rimokon knows instead (appsOrKnown).
 func (c *command) listApps(ctx context.Context, s device.Session, name string, guess bool) int {
 	var apps []device.App
 	var why, err error
@@ -97,12 +97,12 @@ func (c *command) appsOrKnown(ctx context.Context, s device.Session) (apps []dev
 // sayKnown says, under a list of the apps that Rimokon knows, why it isn't the TV's own.
 func (c *command) sayKnown(why error) {
 	if why != nil {
-		say(c.stderr, why)
-		fmt.Fprintln(c.stderr, "(these are the apps that Rimokon knows, not the TV's own list)")
+		say(c.stderr, why, c.calledIn(why))
+		say(c.stderr, "these are the apps that Rimokon knows, not the TV's own list", c.called())
 	}
 }
 
-// allApps says whether beam apps' arguments ask for every app on the TV: --all, with
+// allApps says whether rimokon apps' arguments ask for every app on the TV: --all, with
 // --json or not, and nothing else. The dispatcher reports invalid combinations.
 func allApps(args []string) bool {
 	all := false
@@ -118,13 +118,13 @@ func allApps(args []string) bool {
 	return all
 }
 
-// appsAll is beam apps --all: every app on the TV, as beam app with no name lists them,
+// appsAll is rimokon apps --all: every app on the TV, as rimokon app with no name lists them,
 // or with --json as [{"id", "title"}], as jq prints it.
 func (c *command) appsAll(ctx context.Context, asJSON bool) int {
 	print := func(apps []device.App) {
 		list := []any{}
 		for _, a := range apps {
-			list = append(list, py.NewObject().Set("id", a.ID).Set("title", a.Name))
+			list = append(list, jsonv.NewObject().Set("id", a.ID).Set("title", a.Name))
 		}
 		fmt.Fprint(c.stdout, jqDump(list))
 	}
@@ -153,8 +153,8 @@ func (c *command) appsAll(ctx context.Context, asJSON bool) int {
 // the exit code when there's none (said already).
 func (c *command) findApp(ctx context.Context, s device.Session, name string, words []string, apps []device.App) (app device.App, code int) {
 	literal := strings.Join(words, " ")
-	q := py.Lower(literal)
-	if py.Strip(q) == "" {
+	q := textfmt.Lower(literal)
+	if textfmt.Strip(q) == "" {
 		return app, c.usage("no app named; see: " + tvCommand + " apps")
 	}
 	if screens, ok := s.(device.SystemScreens); ok {
@@ -169,12 +169,12 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 		}
 	}
 	for _, a := range apps {
-		if py.Lower(a.ID) == q || py.Lower(a.Name) == q {
+		if textfmt.Lower(a.ID) == q || textfmt.Lower(a.Name) == q {
 			return a, 0
 		}
 	}
 	for _, a := range apps {
-		if strings.Contains(py.Lower(a.Name), q) {
+		if strings.Contains(textfmt.Lower(a.Name), q) {
 			return a, 0
 		}
 	}
@@ -182,16 +182,15 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 		return device.App{ID: literal, Name: label(s, literal, apps)}, 0
 	}
 	for _, a := range apps {
-		if strings.Contains(py.Lower(a.ID), q) {
+		if strings.Contains(textfmt.Lower(a.ID), q) {
 			return a, 0
 		}
 	}
-	return app, c.die(fmt.Sprintf("no app matching %s; see: %s apps", py.Repr(q), tvCommand))
+	return app, c.die(fmt.Sprintf("no app matching %s; see: %s apps", textfmt.Repr(q), tvCommand))
 }
 
-// appParams takes --params JSON out of args: the object to open the app with (nil when
-// it's empty), and ok false when it isn't JSON. lgtv sent any JSON that wasn't empty; an
-// app takes an object, so beam refuses anything else, with lgtv's own words for it.
+// appParams takes --params JSON out of args: the object to open the app with (nil when it's
+// empty), and ok false when it isn't JSON. An app takes an object, so anything else is refused.
 func appParams(args []string) (rest []string, params device.Params, ok bool) {
 	for i, a := range args {
 		if a != "--params" {
@@ -200,28 +199,28 @@ func appParams(args []string) (rest []string, params device.Params, ok bool) {
 		if i+1 >= len(args) {
 			return nil, nil, false
 		}
-		v, err := py.Load([]byte(args[i+1]))
+		v, err := jsonv.Load([]byte(args[i+1]))
 		if err != nil {
 			return nil, nil, false
 		}
 		rest = append(append([]string(nil), args[:i]...), args[i+2:]...)
-		if !py.Truthy(v) {
+		if !jsonv.Truthy(v) {
 			return rest, nil, true
 		}
-		o, isObject := v.(*py.Object)
+		o, isObject := v.(*jsonv.Object)
 		if !isObject {
 			return nil, nil, false
 		}
 		params = device.Params{}
 		for _, k := range o.Keys {
-			params[k] = json.RawMessage(py.Dumps(o.Vals[k], true)) // as written: 1.0 stays 1.0
+			params[k] = json.RawMessage(jsonv.Dumps(o.Vals[k], true)) // as written: 1.0 stays 1.0
 		}
 		return rest, params, true
 	}
 	return args, nil, true
 }
 
-// app is beam app <name|id> [--params JSON]: open an app (with no name, list them).
+// app is rimokon app <name|id> [--params JSON]: open an app (with no name, list them).
 func (c *command) app(ctx context.Context, args []string) int {
 	return c.launchApp(ctx, args, "")
 }
@@ -241,7 +240,7 @@ func (c *command) launchApp(ctx context.Context, args []string, notice string) i
 		return c.usage(`--params needs a JSON object, e.g. --params '{"key": 1}'`)
 	}
 	if len(args) == 0 && !list { // an empty name would match the first app installed
-		return c.usage(c.voice().usage("app"))
+		return c.usage(c.wording().usage("app"))
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -256,7 +255,7 @@ func (c *command) launchApp(ctx context.Context, args []string, notice string) i
 	}
 	var a device.App
 	if r, ok := s.(device.AppResolver); ok { // the driver's own way of finding it
-		if py.Strip(strings.Join(args, " ")) == "" { // as findApp says it
+		if textfmt.Strip(strings.Join(args, " ")) == "" { // as findApp says it
 			return c.usage("no app named; see: " + tvCommand + " apps")
 		}
 		if code := c.wakeForApp(ctx); code != 0 {
@@ -308,7 +307,7 @@ func (c *command) startApp(ctx context.Context, s device.Session, a device.App, 
 	return 0
 }
 
-// openApp is beam app <name|package|link> on a TV whose driver finds the app and opens it
+// openApp is rimokon app <name|package|link> on a TV whose driver finds the app and opens it
 // itself (device.AppOpener, Android TV). --params is refused before anything else (none of
 // these TVs opens an app with parameters). Nothing is printed once it opens.
 func (c *command) openApp(ctx context.Context, o device.AppOpener, args []string) int {
@@ -320,7 +319,7 @@ func (c *command) openApp(ctx context.Context, o device.AppOpener, args []string
 		return c.say(device.Unsupported("open an app with --params"))
 	}
 	if len(args) == 0 {
-		return c.usage(c.voice().usage("app"))
+		return c.usage(c.wording().usage("app"))
 	}
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
@@ -349,8 +348,8 @@ func onScreen(ctx context.Context, host string, s device.Session) (string, error
 	return a.ID, err
 }
 
-// closeApp is beam close [--home] <name|id>: close an app, and when it was on screen, go
-// back to what was on before beam opened it (--home: stay on the Home screen).
+// closeApp is rimokon close [--home] <name|id>: close an app, and when it was on screen, go
+// back to what was on before rimokon opened it (--home: stay on the Home screen).
 func (c *command) closeApp(ctx context.Context, args []string) int {
 	home := false
 	words := slices.DeleteFunc(slices.Clone(args), func(a string) bool {
@@ -358,7 +357,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 		return a == "--home"
 	})
 	if len(words) == 0 || slices.ContainsFunc(words, isOption) {
-		return c.usage(c.voice().usage("close"))
+		return c.usage(c.wording().usage("close"))
 	}
 	if a, ok := c.drv.(device.AppCloser); ok {
 		closed, err := a.CloseApp(ctx, args)
@@ -429,11 +428,11 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 	if err := goBack(); err != nil { // the close worked; going back is a bonus
 		why := err.Error()
 		if errors.Is(err, device.ErrNoAnswer) {
-			why = "TimeoutError" // what lgtv said
+			why = "TimeoutError"
 		} else if why == "" {
 			why = "RuntimeError"
 		}
-		say(c.stderr, fmt.Sprintf("couldn't go back to %s (%s); the TV stays where it went", name, why))
+		say(c.stderr, fmt.Sprintf("couldn't go back to %s (%s); the TV stays where it went", name, why), c.called())
 		return 0
 	}
 	fmt.Fprintf(c.stdout, "back to %s\n", name)
@@ -443,17 +442,17 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 // isOption says whether a word is written as an option: no app or input has a name like that.
 func isOption(word string) bool { return strings.HasPrefix(word, "--") }
 
-// input is beam input [<n|name>]: list the inputs, or switch to one (a number is HDMI n).
+// input is rimokon input [<n|name>]: list the inputs, or switch to one (a number is HDMI n).
 // A TV that can only be switched to this computer (device.ActiveSourcer) is switched to it.
 func (c *command) input(ctx context.Context, args []string) int {
 	listJSON := len(args) == 1 && args[0] == "--json"
 	exact := len(args) == 2 && args[0] == "--exact"
 	if !listJSON && !exact && len(args) > 0 {
 		if slices.ContainsFunc(args, isOption) {
-			return c.usage(c.voice().usage("input"))
+			return c.usage(c.wording().usage("input"))
 		}
 		args = []string{strings.Join(args, " ")} // a name may be given as it's read: HDMI 2, Living Room
-		if n, ok := py.Int(args[0]); ok && py.IsDigits(args[0]) {
+		if n, ok := textfmt.Int(args[0]); ok && textfmt.IsDigits(args[0]) {
 			args[0] = n.String() // 04 and ٤ are 4
 		}
 	}
@@ -461,8 +460,8 @@ func (c *command) input(ctx context.Context, args []string) int {
 		if listJSON || exact {
 			return c.cantDo("list and select inputs by ID")
 		}
-		if len(args) > 0 && !py.IsDigits(args[0]) {
-			return c.usage(c.voice().usage("input"))
+		if len(args) > 0 && !textfmt.IsDigits(args[0]) {
+			return c.usage(c.wording().usage("input"))
 		}
 	}
 	if a, ok := c.drv.(device.ActiveSourcer); ok {
@@ -494,7 +493,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 	if listJSON {
 		rows := []any{}
 		for _, in := range inputs {
-			rows = append(rows, py.NewObject().Set("id", in.ID).Set("label", in.Label).Set("connected", in.Connected))
+			rows = append(rows, jsonv.NewObject().Set("id", in.ID).Set("label", in.Label).Set("connected", in.Connected))
 		}
 		fmt.Fprint(c.stdout, jqDump(rows))
 		return 0
@@ -514,7 +513,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 		q = args[1]
 	}
 	want := q
-	if !exact && py.IsDigits(q) {
+	if !exact && textfmt.IsDigits(q) {
 		want = "HDMI_" + q
 	}
 	// An exact input ID wins even if an earlier input's label contains the query.
@@ -522,13 +521,13 @@ func (c *command) input(ctx context.Context, args []string) int {
 		if exact {
 			return in.ID == want
 		}
-		return py.Lower(in.ID) == py.Lower(want)
+		return textfmt.Lower(in.ID) == textfmt.Lower(want)
 	})
 	if index < 0 && !exact {
-		index = slices.IndexFunc(inputs, func(in device.Input) bool { return strings.Contains(py.Lower(in.Label), py.Lower(q)) })
+		index = slices.IndexFunc(inputs, func(in device.Input) bool { return strings.Contains(textfmt.Lower(in.Label), textfmt.Lower(q)) })
 	}
 	if index < 0 {
-		return c.die(fmt.Sprintf("no input matching %s; see: %s input", py.Repr(q), tvCommand))
+		return c.die(fmt.Sprintf("no input matching %s; see: %s input", textfmt.Repr(q), tvCommand))
 	}
 	in := inputs[index]
 	if err := s.SetInput(ctx, in); err != nil {
@@ -538,9 +537,9 @@ func (c *command) input(ctx context.Context, args []string) int {
 	return 0
 }
 
-// inputUnlisted is beam input on a TV that can't list its inputs (cant says so): with no
-// argument, its own menu of them, if it has one (device.InputMenu); with a number, HDMI
-// that number, quietly, as samsungtv input did; anything else is the usage.
+// inputUnlisted is rimokon input on a TV that can't list its inputs (cant says so): with no
+// argument, its own menu of them, if it has one (device.InputMenu); with a number, HDMI that
+// number, quietly; anything else is the usage.
 func (c *command) inputUnlisted(ctx context.Context, s device.Session, args []string, cant error) int {
 	if len(args) == 0 {
 		m, ok := s.(device.InputMenu)
@@ -552,8 +551,8 @@ func (c *command) inputUnlisted(ctx context.Context, s device.Session, args []st
 		}
 		return 0
 	}
-	if !py.IsDigits(args[0]) {
-		return c.usage(c.voice().usage("input"))
+	if !textfmt.IsDigits(args[0]) {
+		return c.usage(c.wording().usage("input"))
 	}
 	if err := s.SetInput(ctx, device.Input{ID: "HDMI_" + args[0], Label: "HDMI " + args[0]}); err != nil {
 		return c.gone("input", err)
@@ -568,10 +567,10 @@ func (c *command) key(ctx context.Context, args []string) int {
 		return c.holdKey(ctx, args[1:])
 	}
 	if len(args) == 0 {
-		return c.usage(c.voice().usage("key"))
+		return c.usage(c.wording().usage("key"))
 	}
 	if slices.ContainsFunc(args, isOption) { // --hold goes first
-		return c.usage(c.voice().usage("key --hold"))
+		return c.usage(c.wording().usage("key --hold"))
 	}
 	if k, ok := c.drv.(device.KeyChecker); ok {
 		keys := make([]device.Key, len(args))
@@ -593,7 +592,7 @@ func (c *command) key(ctx context.Context, args []string) int {
 		if err := s.Key(ctx, device.Key(k)); err != nil {
 			return c.gone("key", err)
 		}
-		if !paced { // lgtv waited 0.15 s after each key, the last too
+		if !paced { // after each key, the last too
 			time.Sleep(150 * time.Millisecond)
 		}
 	}
@@ -601,7 +600,7 @@ func (c *command) key(ctx context.Context, args []string) int {
 }
 
 func (c *command) holdKey(ctx context.Context, args []string) int {
-	usage := c.voice().usage("key --hold")
+	usage := c.wording().usage("key --hold")
 	if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
 		return c.usage(usage)
 	}
@@ -613,7 +612,7 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	if !ok {
 		return c.say(device.Unsupported("hold a remote key"))
 	}
-	if k, ok := c.drv.(device.KeyChecker); ok { // as beam key: a key the TV hasn't is never pressed
+	if k, ok := c.drv.(device.KeyChecker); ok { // as rimokon key: a key the TV hasn't is never pressed
 		if err := k.CheckKeys([]device.Key{device.Key(args[1])}); err != nil {
 			return c.usage(err.Error())
 		}
@@ -621,8 +620,8 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	// The first signal ends the hold, and the next ones wait until the key is up: a key left
 	// pressed keeps repeating on the TV. One Ctrl-C can come twice (from the terminal's process
 	// group and from a parent that passes it on), and the second, at SIGINT's default, used to
-	// end beam before the release (#413). The release is a message or two, each with its own limit,
-	// and closing waits a second at most; beam still ends by the signal then.
+	// end rimokon before the release (#413). The release is a message or two, each with its own limit,
+	// and closing waits a second at most; rimokon still ends by the signal then.
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	err = holder.HoldKey(ctx, device.Key(args[1]), duration)

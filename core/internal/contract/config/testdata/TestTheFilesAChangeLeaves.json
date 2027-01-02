@@ -30,7 +30,7 @@
   "CRLF, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "default = 'b'\r\n[tv.a]\r\nkind = 'lg'\r\nhost = '127.0.0.20' # x\r\n[tv.b]\r\nkind = 'lg'\r\n[speaker.s]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -72,35 +72,35 @@
   "CRLF, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "default = 'b'\r\n[tv.a]\r\nkind = 'lg'\r\nhost = '127.0.0.20' # x\r\n[tv.b]\r\nkind = 'lg'\r\n[speaker.s]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "CRLF, the usual, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "CRLF, the usual, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "CRLF, the usual, learned: forget a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "CRLF, the usual, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -135,14 +135,14 @@
   "CRLF, the usual, learned: use a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "CRLF, the usual, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -156,25 +156,25 @@
   "CRLF, the usual: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n"
   },
   "CRLF, the usual: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n"
   },
   "CRLF, the usual: forget a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n"
   },
   "CRLF, the usual: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n"
   },
   "CRLF, the usual: forget living": {
@@ -204,13 +204,13 @@
   "CRLF, the usual: use a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n"
   },
   "CRLF, the usual: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\r\ndefault = 'living'\r\n[tv.living]\r\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\r\nspeaker = 'arc'\r\nkind = 'lg'\r\nhost = '127.0.0.20'\r\n\r\n[tv.bedroom]\r\ncast = 'abc-1'\r\nkind = 'androidtv'\r\nhost = '127.0.0.30'\r\n[tv.bed2]\r\nkind = 'samsung'\r\nhost = '127.0.0.31'\r\n# [tv.attic]\r\n[speaker.arc]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\npid = '5'\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n[cast]\r\ndlna_port = 8765\r\n"
   },
   "CRLF, the usual: use living": {
@@ -246,7 +246,7 @@
   "CRLF: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "default = 'b'\r\n[tv.a]\r\nkind = 'lg'\r\nhost = '127.0.0.20' # x\r\n[tv.b]\r\nkind = 'lg'\r\n[speaker.s]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n"
   },
   "CRLF: link den": {
@@ -282,20 +282,20 @@
   "CRLF: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "default = 'b'\r\n[tv.a]\r\nkind = 'lg'\r\nhost = '127.0.0.20' # x\r\n[tv.b]\r\nkind = 'lg'\r\n[speaker.s]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n"
   },
   "a comment after a value, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a comment after a value, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -309,21 +309,21 @@
   "a comment after a value, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a comment after a value, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a comment after a value, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -351,27 +351,27 @@
   "a comment after a value, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a comment after a value, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a comment after a value: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a comment after a value: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a comment after a value: forget a": {
@@ -383,19 +383,19 @@
   "a comment after a value: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a comment after a value: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a comment after a value: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a comment after a value: link none": {
@@ -419,26 +419,26 @@
   "a comment after a value: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a comment after a value: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "video_dirs = ['a#b'] # c\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20' # one\n"
   },
   "a shell's words in a comment, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a shell's words in a comment, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -452,21 +452,21 @@
   "a shell's words in a comment, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a shell's words in a comment, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a shell's words in a comment, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -494,27 +494,27 @@
   "a shell's words in a comment, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a shell's words in a comment, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a shell's words in a comment: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a shell's words in a comment: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a shell's words in a comment: forget a": {
@@ -526,19 +526,19 @@
   "a shell's words in a comment: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a shell's words in a comment: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a shell's words in a comment: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a shell's words in a comment: link none": {
@@ -562,26 +562,26 @@
   "a shell's words in a comment: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a shell's words in a comment: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "# X=$(pass show tv) `x` \"\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a variable in single quotes, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -595,21 +595,21 @@
   "a variable in single quotes, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a variable in single quotes, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a variable in single quotes, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -637,27 +637,27 @@
   "a variable in single quotes, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a variable in single quotes, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "a variable in single quotes: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes: forget a": {
@@ -669,19 +669,19 @@
   "a variable in single quotes: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes: link none": {
@@ -705,26 +705,26 @@
   "a variable in single quotes: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "a variable in single quotes: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "video_dirs = ['$NOWHERE $(x) `y`']\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "aliases and case, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "aliases and case, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -745,21 +745,21 @@
   "aliases and case, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b, c)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b, c)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "aliases and case, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'webos' (known: z, a, b, c)\n",
+    "Err": "rimokon: no TV called 'webos' (known: z, a, b, c)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "aliases and case, learned: link none": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'webos' (known: z, a, b, c)\n",
+    "Err": "rimokon: no TV called 'webos' (known: z, a, b, c)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -787,20 +787,20 @@
   "aliases and case, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b, c)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b, c)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "aliases and case: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n"
   },
   "aliases and case: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n"
   },
   "aliases and case: forget a": {
@@ -818,13 +818,13 @@
   "aliases and case: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b, c)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b, c)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n"
   },
   "aliases and case: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n"
   },
   "aliases and case: link none": {
@@ -854,20 +854,20 @@
   "aliases and case: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b, c)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b, c)\n",
     "Config": "default = 'webos'\n[tv.a]\nkind = 'webOS'\nhost = '127.0.0.32'\n[tv.b]\nkind = 'TIZEN'\nhost = '127.0.0.31'\n[tv.c]\nkind = 'hdmi'\n"
   },
   "export and tabs, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "export and tabs, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -881,21 +881,21 @@
   "export and tabs, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "export and tabs, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "export and tabs, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -923,27 +923,27 @@
   "export and tabs, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "export and tabs, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "export and tabs: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "export and tabs: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "export and tabs: forget a": {
@@ -955,19 +955,19 @@
   "export and tabs: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "export and tabs: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "export and tabs: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "export and tabs: link none": {
@@ -991,26 +991,26 @@
   "export and tabs: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "export and tabs: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "\tdefault = 'a'\t# a note with a ' \n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "last legacy value, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "last legacy value, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1031,14 +1031,14 @@
   "last legacy value, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "last legacy value, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1073,20 +1073,20 @@
   "last legacy value, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "last legacy value: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n"
   },
   "last legacy value: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n"
   },
   "last legacy value: forget a": {
@@ -1104,13 +1104,13 @@
   "last legacy value: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n"
   },
   "last legacy value: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n"
   },
   "last legacy value: link none": {
@@ -1140,20 +1140,20 @@
   "last legacy value: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "default = 'b'\n[tv.a]\nkind = 'samsung'\nhost = '127.0.0.22'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n"
   },
   "no newline at the end, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "no newline at the end, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1167,21 +1167,21 @@
   "no newline at the end, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "no newline at the end, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "no newline at the end, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1209,27 +1209,27 @@
   "no newline at the end, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "no newline at the end, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "no newline at the end: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "no newline at the end: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "no newline at the end: forget a": {
@@ -1241,19 +1241,19 @@
   "no newline at the end: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "no newline at the end: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "no newline at the end: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "no newline at the end: link none": {
@@ -1277,26 +1277,26 @@
   "no newline at the end: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "no newline at the end: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'"
   },
   "nothing to say, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: y, x)\n",
+    "Err": "rimokon: no speaker called 'den' (known: y, x)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "nothing to say, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: y, x)\n",
+    "Err": "rimokon: no speaker called 's' (known: y, x)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1310,21 +1310,21 @@
   "nothing to say, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "nothing to say, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "nothing to say, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: y, x)\n",
+    "Err": "rimokon: no speaker called 'den' (known: y, x)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1352,27 +1352,27 @@
   "nothing to say, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "nothing to say, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "nothing to say: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: y, x)\n",
+    "Err": "rimokon: no speaker called 'den' (known: y, x)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "nothing to say: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: y, x)\n",
+    "Err": "rimokon: no speaker called 's' (known: y, x)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "nothing to say: forget a": {
@@ -1384,19 +1384,19 @@
   "nothing to say: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "nothing to say: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "nothing to say: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: y, x)\n",
+    "Err": "rimokon: no speaker called 'den' (known: y, x)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "nothing to say: link none": {
@@ -1420,26 +1420,26 @@
   "nothing to say: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "nothing to say: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "[tv.a]\n[speaker.y]\nkind = 'sonos'\nhost = ''\n[speaker.x]\nkind = ''\n"
   },
   "other fields, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "other fields, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1453,21 +1453,21 @@
   "other fields, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "other fields, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "other fields, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1495,27 +1495,27 @@
   "other fields, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "other fields, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "other fields: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "other fields: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "other fields: forget a": {
@@ -1527,19 +1527,19 @@
   "other fields: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "other fields: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "other fields: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "other fields: link none": {
@@ -1563,26 +1563,26 @@
   "other fields: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "other fields: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "[tv.a]\nextra.current = 'x'\nextra.zz = '1'\nmac = ''\ncast = 'c-1'\nspeaker = 's'\nkind = 'lg'\nhost = '127.0.0.20'\n"
   },
   "quotes side by side, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "quotes side by side, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1603,14 +1603,14 @@
   "quotes side by side, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "quotes side by side, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1645,20 +1645,20 @@
   "quotes side by side, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "quotes side by side: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n"
   },
   "quotes side by side: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 's' (known: none yet; run: rimokon setup)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n"
   },
   "quotes side by side: forget a": {
@@ -1676,13 +1676,13 @@
   "quotes side by side: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n"
   },
   "quotes side by side: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
+    "Err": "rimokon: no speaker called 'den' (known: none yet; run: rimokon setup)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n"
   },
   "quotes side by side: link none": {
@@ -1712,7 +1712,7 @@
   "quotes side by side: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "tv.'a'.kind = 'lg'\ntv.'a'.host = '127.0.0.20'\ntv.b.kind = 'lg'\ntv.b.host = '127.0.0.21'\ntv.b.extra.note = \"it's\"\n"
   },
   "single LF, learned: -t a link den": {
@@ -1725,7 +1725,7 @@
   "single LF, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: den)\n",
+    "Err": "rimokon: no speaker called 's' (known: den)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.den]\nkind = 'heos'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1746,7 +1746,7 @@
   "single LF, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.den]\nkind = 'heos'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1788,7 +1788,7 @@
   "single LF, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a, b)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.den]\nkind = 'heos'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1801,7 +1801,7 @@
   "single LF: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 's' (known: den)\n",
+    "Err": "rimokon: no speaker called 's' (known: den)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.den]\nkind = 'heos'\nhost = '127.0.0.41'\n"
   },
   "single LF: forget a": {
@@ -1819,7 +1819,7 @@
   "single LF: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.den]\nkind = 'heos'\nhost = '127.0.0.41'\n"
   },
   "single LF: link den": {
@@ -1855,13 +1855,13 @@
   "single LF: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a, b)\n",
+    "Err": "rimokon: no TV called 'living' (known: a, b)\n",
     "Config": "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.21'\n[speaker.den]\nkind = 'heos'\nhost = '127.0.0.41'\n"
   },
   "text, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: s)\n",
+    "Err": "rimokon: no speaker called 'den' (known: s)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1882,21 +1882,21 @@
   "text, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "text, learned: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "text, learned: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: s)\n",
+    "Err": "rimokon: no speaker called 'den' (known: s)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -1924,21 +1924,21 @@
   "text, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'b' (known: z, a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "text, learned: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: z, a)\n",
+    "Err": "rimokon: no TV called 'living' (known: z, a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "text: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: s)\n",
+    "Err": "rimokon: no speaker called 'den' (known: s)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n"
   },
   "text: -t a link s": {
@@ -1956,19 +1956,19 @@
   "text: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n"
   },
   "text: forget living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n"
   },
   "text: link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no speaker called 'den' (known: s)\n",
+    "Err": "rimokon: no speaker called 'den' (known: s)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n"
   },
   "text: link none": {
@@ -1992,40 +1992,40 @@
   "text: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (known: a)\n",
+    "Err": "rimokon: no TV called 'b' (known: a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n"
   },
   "text: use living": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'living' (known: a)\n",
+    "Err": "rimokon: no TV called 'living' (known: a)\n",
     "Config": "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n"
   },
   "the usual, learned: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "the usual, learned: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "the usual, learned: forget a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "the usual, learned: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -2060,14 +2060,14 @@
   "the usual, learned: use a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: z, living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: z, living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
   "the usual, learned: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n",
     "Learned": "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
   },
@@ -2081,25 +2081,25 @@
   "the usual: -t a link den": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n"
   },
   "the usual: -t a link s": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n"
   },
   "the usual: forget a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n"
   },
   "the usual: forget b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n"
   },
   "the usual: forget living": {
@@ -2129,13 +2129,13 @@
   "the usual: use a": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'a' (known: living, bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'a' (known: living, bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n"
   },
   "the usual: use b": {
     "Code": 2,
     "Out": "",
-    "Err": "beam: no TV called 'b' (several match: bedroom, bed2)\n",
+    "Err": "rimokon: no TV called 'b' (several match: bedroom, bed2)\n",
     "Config": "# The TVs at home\ndefault = 'living'\n[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff' # the big one\nspeaker = 'arc'\nkind = 'lg'\nhost = '127.0.0.20'\n\n[tv.bedroom]\ncast = 'abc-1'\nkind = 'androidtv'\nhost = '127.0.0.30'\n[tv.bed2]\nkind = 'samsung'\nhost = '127.0.0.31'\n# [tv.attic]\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n[speaker.den]\npid = '5'\nkind = 'heos'\nhost = '127.0.0.41'\n[cast]\ndlna_port = 8765\n"
   },
   "the usual: use living": {

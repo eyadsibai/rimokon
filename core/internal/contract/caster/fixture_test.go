@@ -1,8 +1,8 @@
 //go:build linux || darwin
 
-// Package caster exercises the installed Beam and its cast compatibility command,
+// Package caster exercises the installed Rimokon and its cast compatibility command,
 // a real background service, and native loopback receivers. The only stand-ins are
-// the media tools and the service's calls to the beam command on PATH.
+// the media tools and the service's calls to the rimokon command on PATH.
 package caster
 
 import (
@@ -79,16 +79,16 @@ var quickLoad = lg.RealLoad().Scaled(0.05)
 func bareFixture(t *testing.T) *fixture {
 	t.Helper()
 	port := reserveCasterPort(t)
-	h := contract.New(t).With("DLNA_PORT="+strconv.Itoa(port), "CAST_HWENC=off")
+	h := contract.New(t).With("RIMOKON_DLNA_PORT="+strconv.Itoa(port), "RIMOKON_CAST_HWENC=off")
 	f := &fixture{Home: h, t: t, port: port, tvs: map[string]*dlnasim.Sim{}}
 	f.installMediaTools()
 	must(t, os.MkdirAll(f.Path("tv-hosts"), 0o700))
 	// What the service runs rimokon for (a TV's address, a wake, an app to open) is written down here, by a
-	// stand-in on the PATH. The commands themselves are always the real program (Beam, Run).
-	f.Stub("rimokon", `printf '%s|%s\n' "${BEAM_TV-}" "$*" >> "$HOME/beam-runs"
-if [ "$*" = "tv host" ]; then cat "$HOME/tv-hosts/${BEAM_TV:-current}" 2>/dev/null; exit; fi
-[ "$*" != "tv youtube --stdin" ] || cat >> "$HOME/beam-runs"
-[ ! -e "$HOME/beam-exit" ] || exit "$(cat "$HOME/beam-exit")"`)
+	// stand-in on the PATH. The commands themselves are always the real program (Rimokon, Run).
+	f.Stub("rimokon", `printf '%s|%s\n' "${RIMOKON_TV-}" "$*" >> "$HOME/rimokon-runs"
+if [ "$*" = "tv host" ]; then cat "$HOME/tv-hosts/${RIMOKON_TV:-current}" 2>/dev/null; exit; fi
+[ "$*" != "tv youtube --stdin" ] || cat >> "$HOME/rimokon-runs"
+[ ! -e "$HOME/rimokon-exit" ] || exit "$(cat "$HOME/rimokon-exit")"`)
 	return f
 }
 
@@ -155,12 +155,11 @@ func newCastFixture(t *testing.T) (*fixture, *contract.Sim) {
 	return f, sim
 }
 
-// Reserve the same non-ephemeral port range as the previous Python harness. The
-// per-port flock is held through daemon cleanup; another test cannot select it
-// between checking the TCP/UDP ports and the daemon binding them.
+// Hold the lock until the service exits so another test cannot take the port
+// between the TCP and UDP checks and the service opening it.
 func reserveCasterPort(t *testing.T) int {
 	t.Helper()
-	dir := filepath.Join(filepath.Dir(os.TempDir()), fmt.Sprintf("beam-test-ports-%d", os.Getuid()))
+	dir := filepath.Join(filepath.Dir(os.TempDir()), fmt.Sprintf("rimokon-test-ports-%d", os.Getuid()))
 	must(t, os.MkdirAll(dir, 0o700))
 	for range 200 {
 		port := 20000 + rand.IntN(32768-20000)
@@ -300,8 +299,7 @@ func (f *fixture) metadata() string {
 	return f.lastMetadata
 }
 
-// Keep the previous suite's 45-second condition deadline; short-lived command
-// and socket operations remain separately bounded by the contract harness.
+// Allow 45 seconds for a state change. Each command and socket has its own shorter limit.
 func (f *fixture) Until(what string, cond func() bool) {
 	f.t.Helper()
 	f.Home.Within(45*time.Second, what, cond)
@@ -309,8 +307,8 @@ func (f *fixture) Until(what string, cond func() bool) {
 
 func (f *fixture) cast(args ...string) *contract.Result { return f.Run("cast", args...) }
 
-func (f *fixture) beamCast(args ...string) *contract.Result {
-	return f.Beam(append([]string{"cast"}, args...)...)
+func (f *fixture) rimokonCast(args ...string) *contract.Result {
+	return f.Rimokon(append([]string{"cast"}, args...)...)
 }
 
 func (f *fixture) ok(args ...string) { f.t.Helper(); f.cast(args...).Did("", "") }
@@ -446,11 +444,11 @@ func (f *fixture) read(name string) string {
 
 func (f *fixture) daemonLog() string { return f.read("state/cast/daemon.log") }
 
-func (f *fixture) beamText() string { return f.read("state/beam/beam.log") }
+func (f *fixture) rimokonText() string { return f.read("state/rimokon/rimokon.log") }
 
-func (f *fixture) beamRuns() []string {
+func (f *fixture) rimokonRuns() []string {
 	var rows []string
-	for line := range strings.Lines(f.read("beam-runs")) {
+	for line := range strings.Lines(f.read("rimokon-runs")) {
 		line = strings.TrimSuffix(line, "\n")
 		if !strings.HasSuffix(line, "|tv host") {
 			rows = append(rows, line)
@@ -469,7 +467,7 @@ func (f *fixture) titles() []string {
 
 func (f *fixture) upgraded() {
 	f.t.Helper()
-	path := f.Path("install/bin/beam")
+	path := f.Path("install/bin/rimokon")
 	data, err := os.ReadFile(path)
 	must(f.t, err)
 	// Home's normal executable may be a hardlink to the common artifact. Replace

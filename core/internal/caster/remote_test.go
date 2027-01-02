@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -68,9 +68,9 @@ func roomRoutes(t *testing.T, conf string) {
 	t.Setenv("HOME", h.dir)
 	t.Setenv("XDG_CONFIG_HOME", h.path("config"))
 	t.Setenv("XDG_STATE_HOME", h.path("state"))
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
-	t.Setenv("BEAM_TV", "den")
-	t.Setenv("CAST_HOST", "")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_TV", "den")
+	t.Setenv("RIMOKON_CAST_HOST", "")
 	t.Setenv(route.Selected, "")
 	t.Setenv(route.Local, "")
 	h.write("config/rimokon/config.toml", conf, 0600)
@@ -92,7 +92,7 @@ func leavesCastableMembers(t *testing.T, den string) {
 		if names != "" {
 			to = &names
 		}
-		m, skipped, err := c.group(to)
+		m, skipped, err := c.group(to, false)
 		if !strings.Contains(log.String(), "skipping den: it's reached over a remote route") {
 			t.Errorf("no clear reason: %v %s", err, log.String())
 		}
@@ -102,7 +102,7 @@ func leavesCastableMembers(t *testing.T, den string) {
 			}
 			continue
 		}
-		if err != nil || len(m) != 1 || len(skipped) != 1 || py.AsObject(m[0]).Get("name") != "hall" || py.AsObject(skipped[0]).Get("name") != "den" {
+		if err != nil || len(m) != 1 || len(skipped) != 1 || jsonv.AsObject(m[0]).Get("name") != "hall" || jsonv.AsObject(skipped[0]).Get("name") != "den" {
 			t.Errorf("home TV lost: %v %v %v", m, skipped, err)
 		}
 	}
@@ -112,11 +112,11 @@ func TestRemoteMemberDoesNotPoisonSharedVideo(t *testing.T) {
 	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n[tv.hall]\nkind='dlna'\nhost='127.0.0.2'\n")
 	f := &format{}
 	f.once.Do(func() {}) // a home member has already prepared this copy
-	g := &broadcast{ctx: t.Context(), formats: map[bool]*format{false: f}}
+	g := &broadcast{ctx: t.Context(), formats: map[way]*format{byDLNA: f}}
 	a := &member{g: g, name: "den", host: "127.0.0.1"}
 	b := &member{g: g, name: "hall", host: "127.0.0.2"}
 	g.members = []*member{a, b}
-	if _, err := g.ready(false, func(string) {}); err != nil {
+	if _, err := g.ready(byDLNA, func(string) {}); err != nil {
 		t.Fatal("blocked the ready home copy", err)
 	}
 	if err := a.begin(); err != route.ErrMedia {
@@ -190,5 +190,22 @@ func TestAMoveToARemoteTVIsRefusedAtOnce(t *testing.T) {
 	}
 	if _, err := p.targets("den", "hall"); err != nil {
 		t.Errorf("one at home: %v", err)
+	}
+}
+
+// A call on this computer pauses what it casts at home, and not what somebody watches elsewhere.
+func TestACallLeavesATVAwayFromHomeAlone(t *testing.T) {
+	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=false\n[tv.hall]\nkind='lg'\nhost='127.0.0.2'\nremote=true\n")
+	for _, c := range []struct{ tv, host, want string }{{"den", "127.0.0.1", "playing"}, {"hall", "127.0.0.2", forTheCall}} {
+		for _, state := range []string{"playing", "starting"} {
+			st := &status{handle: "h", TV: c.tv, Host: c.host, State: jsonv.NewObject().Set("state", state)}
+			want := c.want
+			if state == "starting" && c.want != forTheCall {
+				want = "starting"
+			}
+			if got := castSummary(st); got.Get("playing") != want || (got.Get("handle") != nil) != (want == "playing") {
+				t.Errorf("%s, %s: %v", c.tv, state, got)
+			}
+		}
 	}
 }

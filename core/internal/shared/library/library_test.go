@@ -19,9 +19,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -29,7 +29,7 @@ import (
 const secret = "tok-3f9a1c0d5e7b4a2f"
 
 func TestMain(m *testing.M) { // a scratch home: never the user's libraries
-	dir, err := os.MkdirTemp("", "beam-library-")
+	dir, err := os.MkdirTemp("", "rimokon-library-")
 	if err != nil {
 		panic(err)
 	}
@@ -40,7 +40,7 @@ func TestMain(m *testing.M) { // a scratch home: never the user's libraries
 		os.Unsetenv(k)
 		os.Unsetenv(strings.ToUpper(k))
 	}
-	os.Setenv("BEAM_NO_DISCOVERY", "1")
+	os.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
@@ -51,7 +51,7 @@ func home(t *testing.T, libs ...Library) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(dir, "cache"))
@@ -84,7 +84,7 @@ func hasSecret(r *http.Request) bool {
 	return strings.Contains(fmt.Sprint(r.Header, r.URL), secret)
 }
 
-// ---------- the corpus (tests/library_corpus.json), which library.py was held to as well ----------
+// ---------- the corpus (tests/library_corpus.json) ----------
 
 type corpus struct {
 	URL, Token string
@@ -136,8 +136,8 @@ func headersOf(h http.Header) map[string]any {
 	return m
 }
 
-// asPython is a Playable as library.py gave it, through JSON: the corpus's form.
-func asPython(t *testing.T, p *Playable) any {
+// corpusForm is a Playable through JSON, in the form that the corpus has.
+func corpusForm(t *testing.T, p *Playable) any {
 	orNil := func(v any) any {
 		if reflect.ValueOf(v).IsZero() {
 			return nil
@@ -173,15 +173,15 @@ func TestCorpusItems(t *testing.T) {
 	c := readCorpus(t)
 	for _, k := range c.Items {
 		t.Run(k.Server+"/"+k.Name, func(t *testing.T) {
-			v, err := py.Load(k.Item)
+			v, err := jsonv.Load(k.Item)
 			if err != nil {
 				t.Fatal(err)
 			}
 			s := Library{Name: "films", Kind: k.Server, URL: c.URL, User: "u1"}.With(c.Token)
-			if got := s.api.row(s, py.AsObject(v)).Label(); got != discover.Clean(k.Label) { // no space before a year alone
+			if got := s.api.row(s, jsonv.AsObject(v)).Label(); got != discover.Clean(k.Label) { // no space before a year alone
 				t.Errorf("label %q, want %q", got, k.Label)
 			}
-			p, err := s.api.play(s, "x", py.AsObject(v))
+			p, err := s.api.play(s, "x", jsonv.AsObject(v))
 			if k.Error != "" {
 				if err == nil || err.Error() != k.Error || LogText(err) != k.Log {
 					t.Errorf("error %v, want %q (%q in the log)", err, k.Error, k.Log)
@@ -191,7 +191,7 @@ func TestCorpusItems(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := asPython(t, p); !reflect.DeepEqual(got, k.Playable) {
+			if got := corpusForm(t, p); !reflect.DeepEqual(got, k.Playable) {
 				t.Errorf("got  %v\nwant %v", got, k.Playable)
 			}
 		})
@@ -248,7 +248,7 @@ func TestRedirectsLeaveTheTokenBehind(t *testing.T) {
 		}
 	})
 	headers := http.Header{"X-Plex-Token": {secret}, "Authorization": {"MediaBrowser Token=" + secret}, "Cookie": {"a=" + secret},
-		"X-Emby-Token": {secret}, "X-Mediabrowser-Token": {secret}, "X-Plex-Product": {"Beam"}}
+		"X-Emby-Token": {secret}, "X-Mediabrowser-Token": {secret}, "X-Plex-Product": {"Rimokon"}}
 	for _, path := range []string{"/away", "/round", "/here", "/within"} {
 		if _, err := fetch(context.Background(), home+path, headers, nil, timeout); err != nil {
 			t.Fatalf("%s: %v", path, err)
@@ -363,8 +363,8 @@ func TestNothingSaysTheToken(t *testing.T) {
 		}
 	}
 	s := Library{Name: "a", Kind: "jellyfin", URL: "http://h"}.With(secret)
-	it := py.NewObject().Set("Id", "m1").Set("MediaSources", []any{py.NewObject().Set("Id", "s").Set("MediaStreams",
-		[]any{py.NewObject().Set("Type", "Subtitle").Set("IsTextSubtitleStream", true)})})
+	it := jsonv.NewObject().Set("Id", "m1").Set("MediaSources", []any{jsonv.NewObject().Set("Id", "s").Set("MediaStreams",
+		[]any{jsonv.NewObject().Set("Type", "Subtitle").Set("IsTextSubtitleStream", true)})})
 	p, err := s.api.play(s, "m1", it)
 	if err != nil || p.Subtitles == nil {
 		t.Fatal(err, p)
@@ -543,7 +543,7 @@ func TestFetchSubtitles(t *testing.T) {
 
 // ---------- replies that aren't as they should be ----------
 
-// A field missing or of another type is as good as empty: no reply can stop Beam.
+// A field missing or of another type is as good as empty: no reply can stop Rimokon.
 func TestOddReplies(t *testing.T) {
 	odd := []string{"null", "5", `"x"`, "[]", "{}", "[null, 5, [], {}]", `[{"Id": 5, "ratingKey": 5}]`}
 	for _, kind := range Kinds {
@@ -565,7 +565,7 @@ func TestOddReplies(t *testing.T) {
 				rows, _ := s.Search(ctx, "q", 5)
 				more, _ := s.Recent(ctx, 5)
 				for _, r := range append(rows, more...) {
-					_, _ = r.Label(), py.Dumps(r.Object(), false)
+					_, _ = r.Label(), jsonv.Dumps(r.Object(), false)
 				}
 				s.Check(ctx, "alice")
 				Describe(ctx, []string{"x:1"}, true)
@@ -576,7 +576,7 @@ func TestOddReplies(t *testing.T) {
 	}
 }
 
-// JSON of another shape than a media server's is an error, for everything Beam asks.
+// JSON of another shape than a media server's is an error, for everything Rimokon asks.
 func TestRepliesOfAnotherShape(t *testing.T) {
 	ctx := context.Background()
 	for _, k := range []struct{ kind, body string }{
@@ -628,16 +628,16 @@ func TestNamesAreSafeToPrint(t *testing.T) {
 	const odd = "A \x1b[31mred\u202e\x07  film\r\n"
 	const safe = "A [31mred film"
 	s := Library{Name: "films", Kind: "plex", URL: "http://h"}.With(secret)
-	it := py.NewObject().Set("title", odd).Set("type", "episode").Set("grandparentTitle", odd).Set("parentIndex", "\x1b").Set("index", []any{})
+	it := jsonv.NewObject().Set("title", odd).Set("type", "episode").Set("grandparentTitle", odd).Set("parentIndex", "\x1b").Set("index", []any{})
 	if got := s.api.row(s, it).Label(); got != safe+" · "+safe {
 		t.Errorf("%q", got)
 	}
 	if _, err := s.api.play(s, "1", it); err == nil || err.Error() != "films has no file for "+safe {
 		t.Errorf("%v", err)
 	}
-	for kind, reply := range map[string]any{"jellyfin": py.NewObject().Set("ServerName", odd),
-		"plex": py.NewObject().Set("MediaContainer", py.NewObject().Set("friendlyName", odd))} {
-		url, _ := serve(t, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, py.Dumps(reply, true)) })
+	for kind, reply := range map[string]any{"jellyfin": jsonv.NewObject().Set("ServerName", odd),
+		"plex": jsonv.NewObject().Set("MediaContainer", jsonv.NewObject().Set("friendlyName", odd))} {
+		url, _ := serve(t, func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, jsonv.Dumps(reply, true)) })
 		if name, err := (Library{Name: "x", Kind: kind, URL: url}).With(secret).Check(context.Background(), ""); name != safe || err != nil {
 			t.Errorf("%s: %q %v", kind, name, err)
 		}
@@ -646,14 +646,14 @@ func TestNamesAreSafeToPrint(t *testing.T) {
 
 // An id a server gives goes into the library's line in the config: it can't add to it.
 func TestAServersIdStaysOneWord(t *testing.T) {
-	for id, want := range map[string]string{"jf-1": "jf-1", "a server=b": "", "a\nBEAM_TV=x": "", "a'b": "", strings.Repeat("a", 129): ""} {
+	for id, want := range map[string]string{"jf-1": "jf-1", "a server=b": "", "a\nRIMOKON_TV=x": "", "a'b": "", strings.Repeat("a", 129): ""} {
 		url, _ := serve(t, func(w http.ResponseWriter, r *http.Request) {
-			o := py.NewObject().Set("Id", id).Set("AccessToken", secret).Set("User", py.NewObject().Set("Id", id))
+			o := jsonv.NewObject().Set("Id", id).Set("AccessToken", secret).Set("User", jsonv.NewObject().Set("Id", id))
 			if r.URL.Path == "/Users" {
-				io.WriteString(w, py.Dumps([]any{py.NewObject().Set("Id", id).Set("Name", "Al")}, true))
+				io.WriteString(w, jsonv.Dumps([]any{jsonv.NewObject().Set("Id", id).Set("Name", "Al")}, true))
 				return
 			}
-			io.WriteString(w, py.Dumps(o, true))
+			io.WriteString(w, jsonv.Dumps(o, true))
 		})
 		s := Library{Name: "x", Kind: "jellyfin", URL: url}.With(secret)
 		_, err := s.Check(context.Background(), "al")
@@ -685,12 +685,12 @@ func TestCheckURL(t *testing.T) {
 
 // Numbers no video has (a hostile or broken server's) are as good as none.
 func TestOddNumbers(t *testing.T) {
-	for _, n := range []any{py.Number("1e400"), py.Number("-1e300"), "nan", "inf", true} {
+	for _, n := range []any{jsonv.Number("1e400"), jsonv.Number("-1e300"), "nan", "inf", true} {
 		if got := number(n); got != 0 {
 			t.Errorf("%v: %v", n, got)
 		}
 	}
-	if number("12.5") != 12.5 || number(py.Number("7")) != 7 {
+	if number("12.5") != 12.5 || number(jsonv.Number("7")) != 7 {
 		t.Error("a usual one is lost")
 	}
 }
@@ -715,22 +715,25 @@ func TestAnIdThatIsntOne(t *testing.T) {
 // A path from Plex that isn't one would make the address another server's, with the token in it.
 func TestPlexsPathsStayOnItsServer(t *testing.T) {
 	s := Library{Name: "films", Kind: "plex", URL: "http://192.0.2.10:32400"}.With(secret)
-	item := func(file, subs string) *py.Object {
-		return py.NewObject().Set("ratingKey", "1").Set("title", "Dune").Set("Media", []any{py.NewObject().Set("Part",
-			[]any{py.NewObject().Set("key", file).Set("Stream", []any{py.NewObject().Set("streamType", py.Number("3")).
+	item := func(file, subs string) *jsonv.Object {
+		return jsonv.NewObject().Set("ratingKey", "1").Set("title", "Dune").Set("Media", []any{jsonv.NewObject().Set("Part",
+			[]any{jsonv.NewObject().Set("key", file).Set("Stream", []any{jsonv.NewObject().Set("streamType", jsonv.Number("3")).
 				Set("codec", "ssa").Set("key", subs)})})})
 	}
 	for _, bad := range []string{"@elsewhere.example/a.mkv", ".elsewhere.example/a.mkv", "http://elsewhere.example/a", "9/a"} {
 		if p, err := s.api.play(s, "1", item(bad, "/s")); err == nil || s.api.row(s, item(bad, "/s")).stream != "" {
-			t.Errorf("%s: %s", bad, p.TVURL)
+			t.Errorf("%s: %s", bad, p.URL)
 		}
 		if p, err := s.api.play(s, "1", item("/a.mkv", bad)); err != nil || p.Subtitles != nil {
 			t.Errorf("%s: %v %v", bad, p.Subtitles, err)
 		}
 	}
 	p, err := s.api.play(s, "1", item("/a.mkv?x=1", "/s/5"))
-	if err != nil || p.TVURL != s.URL+"/a.mkv?x=1&X-Plex-Token="+secret || p.Subtitles.Format != "ssa" || p.Subtitles.URL != s.URL+"/s/5" {
+	if err != nil || p.URL != s.URL+"/a.mkv?x=1" || p.Headers.Get("X-Plex-Token") != secret || p.Subtitles.Format != "ssa" || p.Subtitles.URL != s.URL+"/s/5" {
 		t.Errorf("%+v %v", p, err)
+	}
+	if p != nil && p.TVURL != "" { // a TV has no way to ask with the token but to have it in the address
+		t.Errorf("a TV may be told to fetch %s itself", p.TVURL)
 	}
 	if r := s.api.row(s, item("/a.mkv", "/s")); !r.subtitles {
 		t.Error("the row says it has no subtitles")
@@ -740,10 +743,10 @@ func TestPlexsPathsStayOnItsServer(t *testing.T) {
 func TestJellyfinSubtitles(t *testing.T) {
 	s := Library{Name: "films", Kind: "jellyfin", URL: "http://192.0.2.10:8096"}.With(secret)
 	sub := func(index string, words bool) any {
-		return py.NewObject().Set("Type", "Subtitle").Set("Index", py.Number(index)).Set("IsTextSubtitleStream", words)
+		return jsonv.NewObject().Set("Type", "Subtitle").Set("Index", jsonv.Number(index)).Set("IsTextSubtitleStream", words)
 	}
-	item := func(subs ...any) *py.Object {
-		return py.NewObject().Set("Id", "m1").Set("MediaSources", []any{py.NewObject().Set("Id", "s1").Set("MediaStreams", subs)})
+	item := func(subs ...any) *jsonv.Object {
+		return jsonv.NewObject().Set("Id", "m1").Set("MediaSources", []any{jsonv.NewObject().Set("Id", "s1").Set("MediaStreams", subs)})
 	}
 	if r := s.api.row(s, item(sub("2", false))); r.subtitles { // a picture of them
 		t.Error("the row says it has subtitles")
@@ -867,7 +870,7 @@ func TestAStopIsntAFailure(t *testing.T) {
 	}
 }
 
-// Signing out is the last thing beam library remove does: it waits 5 s at most.
+// Signing out is the last thing rimokon library remove does: it waits 5 s at most.
 func TestSignOutDoesntWaitLong(t *testing.T) {
 	url, _ := serve(t, func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 	err := Library{Name: "jf", Kind: "jellyfin", URL: url}.With(secret).SignOut(context.Background())
@@ -877,7 +880,7 @@ func TestSignOutDoesntWaitLong(t *testing.T) {
 }
 
 func TestTheLogNamesNoLibrary(t *testing.T) {
-	err := fmt.Errorf("x: %w", config.Unsafe{Path: "/c", Why: "line 3 sets BEAM_LIBRARY_kids; edit it there", Setting: "BEAM_LIBRARY_kids"})
+	err := fmt.Errorf("x: %w", config.Unsafe{Path: "/c", Why: "line 3 sets RIMOKON_LIBRARY_kids; edit it there", Setting: "RIMOKON_LIBRARY_kids"})
 	if got := LogText(err); strings.Contains(got, "kids") {
 		t.Error(got)
 	}

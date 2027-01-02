@@ -28,6 +28,7 @@ const askWait = 5 * time.Second
 // stream is what an app records, as pactl lists it.
 type stream struct {
 	Source     int64  `json:"source"`
+	Client     any    `json:"client"` // who asked the sound server for it: nobody, for one of its own
 	Corked     bool   `json:"corked"` // it's there, and paused
 	Properties labels `json:"properties"`
 }
@@ -47,6 +48,12 @@ func (s stream) app() config.Recorder {
 		id = s.Properties.Sandbox
 	}
 	return config.Recorder{Name: s.Properties.Name, Program: s.Properties.Program, ID: id}
+}
+
+// own says whether the sound server records for itself: a loopback, or a filter in front of the microphone, which
+// takes the noise out for whichever app asks. That's no app, and it names none.
+func (s stream) own() bool {
+	return (s.Client == nil || s.Client == "n/a") && s.app() == (config.Recorder{})
 }
 
 // source is what can be recorded from.
@@ -70,7 +77,7 @@ func Recording(ctx context.Context, counts func(config.Recorder) bool) (apps []c
 	}
 	var on []stream
 	for _, s := range streams {
-		if counts(s.app()) {
+		if !s.own() && counts(s.app()) {
 			if maybe = true; !s.Corked {
 				on = append(on, s)
 			}

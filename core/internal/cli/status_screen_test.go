@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Something wrong in the screen's part costs that part alone.
@@ -21,13 +21,13 @@ func TestScreenNow_AFaultThere(t *testing.T) {
 	was := lookAtScreen
 	t.Cleanup(func() { lookAtScreen = was })
 	lookAtScreen = func(context.Context, *screen.Screen) screen.Status { panic("a fault") }
-	c := &command{beam: &beam{settings: config.NewDict(), stdout: io.Discard, stderr: io.Discard}}
-	if got := py.Dumps(c.screenNow(context.Background()), false); got != "{}" {
+	c := &command{rimokon: &rimokon{settings: config.NewDict(), stdout: io.Discard, stderr: io.Discard}}
+	if got := jsonv.Dumps(c.screenNow(context.Background()), false); got != "{}" {
 		t.Errorf("a fault gives %s", got)
 	}
 	lookAtScreen = func(context.Context, *screen.Screen) screen.Status { return screen.Status{Audio: "local"} }
 	want := `{"active": false, "mode": "", "layout": "", "output": "", "sunshine": false, "streaming": false, "audio": "local"}`
-	if got := py.Dumps(c.screenNow(context.Background()), false); got != want {
+	if got := jsonv.Dumps(c.screenNow(context.Background()), false); got != want {
 		t.Errorf("it says %s, want %s", got, want)
 	}
 }
@@ -75,7 +75,7 @@ func TestIsThisProgram(t *testing.T) {
 		if err := os.Symlink(program, running); err != nil {
 			t.Fatal(err)
 		}
-		if got := (&beam{executable: program}).isThisProgram(c.path); got != c.want {
+		if got := (&rimokon{executable: program}).isThisProgram(c.path); got != c.want {
 			t.Errorf("%s: %v, want %v", c.what, got, c.want)
 		}
 		if err := os.Remove(running); err != nil {
@@ -87,7 +87,7 @@ func TestIsThisProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	file("lib/rimokon")
-	if (&beam{executable: program}).isThisProgram(at("bin/rimokon")) {
+	if (&rimokon{executable: program}).isThisProgram(at("bin/rimokon")) {
 		t.Error("the program that replaced this one is taken for it")
 	}
 }

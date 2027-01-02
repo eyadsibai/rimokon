@@ -24,8 +24,8 @@ var directedSpeakerJourneys = []journey{
 	{"vol_set_goes_to_the_speaker", speakerVolumeSet},
 	{"mute_and_unmute_go_to_the_speaker", speakerMuteUnmute},
 	{"s_picks_the_speaker", speakerPick},
-	{"beam_sonos_commands_of_its_own", speakerOwnCommands},
-	{"beam_sonos_play_pause_stop_and_track", func(context.Context, *runner, io.Writer) error {
+	{"rimokon_sonos_commands_of_its_own", speakerOwnCommands},
+	{"rimokon_sonos_play_pause_stop_and_track", func(context.Context, *runner, io.Writer) error {
 		return skipped{"not on a real speaker: play, pause and stop change what its group plays (the grouped simulators cover them)"}
 	}},
 	{"status_reports_the_speaker", speakerStatusJourney},
@@ -165,7 +165,7 @@ func speakerPick(ctx context.Context, r *runner, _ io.Writer) error {
 			{[]string{"--speaker=" + name, "vol", strconv.Itoa(sp.Volume)}, nil, sp},
 			{[]string{"vol", strconv.Itoa(near.Volume)}, map[string]string{"RIMOKON_SPEAKER": name}, near},
 		} {
-			result, err := r.beamResult(ctx, 30*time.Second, step.overrides, step.args...)
+			result, err := r.rimokonResult(ctx, 30*time.Second, step.overrides, step.args...)
 			if err != nil {
 				return err
 			}
@@ -185,7 +185,7 @@ func speakerPick(ctx context.Context, r *runner, _ io.Writer) error {
 		if err := r.waitSpeaker(ctx, sp); err != nil {
 			return err
 		}
-		result, err := r.beamResult(ctx, 30*time.Second, nil, "-s", "no-such-speaker", "vol", strconv.Itoa(near.Volume))
+		result, err := r.rimokonResult(ctx, 30*time.Second, nil, "-s", "no-such-speaker", "vol", strconv.Itoa(near.Volume))
 		if err != nil {
 			return err
 		}
@@ -256,7 +256,7 @@ func speakerOwnCommands(ctx context.Context, r *runner, _ io.Writer) error {
 			{[]string{"sonos", "relative_volume", "x"}, "usage: rimokon sonos relative_volume N"},
 			{[]string{"sonos", "mute", "maybe"}, "usage: rimokon sonos mute [on|off]"},
 		} {
-			result, err := r.beamResult(ctx, 30*time.Second, nil, tc.args...)
+			result, err := r.rimokonResult(ctx, 30*time.Second, nil, tc.args...)
 			if err != nil {
 				return err
 			}
@@ -294,7 +294,7 @@ func (r *runner) checkSpeakerReport(ctx context.Context, sp acceptance.SpeakerSt
 	}
 	var report speakerReport
 	if err := json.Unmarshal([]byte(result.Out), &report); err != nil {
-		return errors.New("beam status did not return the selected speaker")
+		return errors.New("rimokon status did not return the selected speaker")
 	}
 	name := r.selection.Speaker.Name
 	for k, want := range map[string]any{

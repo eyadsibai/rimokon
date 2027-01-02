@@ -21,29 +21,27 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/pelletier/go-toml/v2"
 )
 
 // The seal, a second layer. What keeps a run from your TVs is that it has a network of its own,
 // with only loopback in it (namespace_linux.go), and the suites don't run without one, but for
-// GitHub's runners (namespace.go). This catches a test's mistake before it starts beam, and
+// GitHub's runners (namespace.go). This catches a test's mistake before it starts rimokon, and
 // says which: every folder it's told of is in the scratch home; its PATH is the
 // home's bin folder, with plain tools and stand-ins; no variable leads to a desktop session;
-// Beam's searches of the network are off; no link in the home leads out of it; and every
-// address it's given, in its arguments, stdin, environment or files, is loopback. Where Beam
+// Rimokon's searches of the network are off; no link in the home leads out of it; and every
+// address it's given, in its arguments, stdin, environment or files, is loopback. Where Rimokon
 // expects a TV or a speaker, which its own parsers are asked (safeSetting), only what's known to
 // be safe is let through (safeHost): a name, or an address written another way (10.1,
 // 0xc0a80101), would reach the network too.
 //
-// It can't be complete, and isn't meant to be. The bash beam sources the config, and a shell has
-// endless ways to write a name or an address (a file it sources, eval, printf); this only reads
-// the text. Nor does it see an address made up by the code under test, a bare name that's an
-// argument or an answer (tv), or what a stand-in or a script runs by its whole path.
+// This text check can miss addresses built at run time as well as stand-ins
+// launched by absolute path. The private network keeps the tests isolated.
 
-// deadProxy is where the web goes, nobody being there. (Beam talks to a TV directly.)
+// deadProxy is where the web goes, nobody being there. (Rimokon talks to a TV directly.)
 const deadProxy = "http://127.0.0.1:9"
 
 // folders are the variables that must name a folder in the home.
@@ -61,7 +59,7 @@ var buses = []string{"DBUS_SESSION_BUS_ADDRESS", "DBUS_SYSTEM_BUS_ADDRESS"}
 // unseals is a script that changes what is checked here, for what it runs.
 var unseals = regexp.MustCompile(`\b(?:` + sealedNames + `)\+?=`)
 
-var sealedNameList = slices.Concat(folders, buses, leadsOut, []string{"BEAM_NO_DISCOVERY", "RIMOKON_NO_DISCOVERY", hyprland, pretendDesktop})
+var sealedNameList = slices.Concat(folders, buses, leadsOut, []string{"RIMOKON_NO_DISCOVERY", hyprland, pretendDesktop})
 
 var sealedNames = strings.Join(sealedNameList, "|")
 
@@ -76,7 +74,7 @@ const (
 var changes = regexp.MustCompile(unseals.String() + `|\b(?:unset|export|declare|typeset|readonly)\b[^\n;]*\b(?:` + sealedNames + `)\b`)
 
 // rules are what a run may reach. The zero value, ordinary, is the seal's own: loopback alone,
-// with Beam's searches of the network off. A run in a lab whose check passed (lab_linux.go)
+// with Rimokon's searches of the network off. A run in a lab whose check passed (lab_linux.go)
 // may search, and may be given TEST-NET-1's addresses (192.0.2.0/24) and IPv6 link-local
 // ones, which are all the lab's network has. Nothing else changes for it. Only sealed makes
 // those rules: from the checked *Network that Lab(t) gives its test, or after EmulatorMain
@@ -104,23 +102,9 @@ var realTools = sync.OnceValue(func() map[string]string {
 	return at
 })
 
-// asRead is the environment as beam reads it: RIMOKON_X is BEAM_X, and wins.
-func asRead(env map[string]string) map[string]string {
-	out := maps.Clone(env)
-	for name, value := range env {
-		if as := naming.Variable(name); as != name {
-			delete(out, name)
-			out[as] = value
-		}
-	}
-	return out
-}
-
 // sealed is nil when a run in this home with these arguments, this on stdin and this
-// environment can reach only the home and loopback. The run gets the variables by both names:
-// beam reads the new one's (asRead), and a script or an older beam the old one's (raw).
-func sealed(home string, args []string, input string, raw map[string]string, lab *Network) error {
-	env := asRead(raw)
+// environment can reach only the test home and loopback.
+func sealed(home string, args []string, input string, env map[string]string, lab *Network) error {
 	r := rules{lab: lab != nil && lab.checked}
 	if emulatorMode {
 		if err := CheckEmulatorNetwork(); err != nil {
@@ -154,13 +138,8 @@ func sealed(home string, args []string, input string, raw map[string]string, lab
 	if dir, ok := env[pretendDesktop]; ok && !inside(home, dir) {
 		return fmt.Errorf("%s is %q, outside the scratch home", pretendDesktop, dir)
 	}
-	searches := func(off string) bool { return off != "1" && !(r.lab && off == "") }
-	off := env["BEAM_NO_DISCOVERY"]
-	if old, set := raw["BEAM_NO_DISCOVERY"]; set && !searches(off) {
-		off = old
-	}
-	if searches(off) {
-		return fmt.Errorf("BEAM_NO_DISCOVERY is %q: beam would search the network", off)
+	if off := env["RIMOKON_NO_DISCOVERY"]; off != "1" && !(r.lab && off == "") {
+		return fmt.Errorf("RIMOKON_NO_DISCOVERY is %q: rimokon would search the network", off)
 	}
 	programs, err := os.ReadDir(env["PATH"])
 	if err != nil {
@@ -173,8 +152,8 @@ func sealed(home string, args []string, input string, raw map[string]string, lab
 		}
 		return fmt.Errorf("%s on the PATH is %s, neither the plain tool of that name nor a stand-in", p.Name(), path)
 	}
-	for name, value := range raw { // whichever of the two names is read
-		if err := cmp.Or(r.onlyLoopback(value), r.safeSetting(naming.Variable(name), value)); err != nil {
+	for name, value := range env {
+		if err := cmp.Or(r.onlyLoopback(value), r.safeSetting(name, value)); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
 		}
 	}
@@ -192,7 +171,7 @@ func sealed(home string, args []string, input string, raw map[string]string, lab
 	return r.sealedFiles(home)
 }
 
-// sealedFiles checks what's in the home: the config, and what beam has learned and kept.
+// sealedFiles checks what's in the home: the config, and what rimokon has learned and kept.
 func (r rules) sealedFiles(home string) error {
 	// macOS commonly exposes the scratch root through a /var symlink.
 	if resolved, err := filepath.EvalSymlinks(home); err == nil {
@@ -240,7 +219,7 @@ func (r rules) sealedFiles(home string) error {
 				err = safeSourced(string(b))
 			}
 		}
-		if err == nil && filepath.Base(filepath.Dir(path)) == "scenes" { // beam's arguments, a command a line
+		if err == nil && filepath.Base(filepath.Dir(path)) == "scenes" { // rimokon's arguments, a command a line
 			err = r.safeInput(string(b))
 		}
 		if err != nil {
@@ -259,7 +238,7 @@ func (r rules) sealedFiles(home string) error {
 	settings, err := config.ReadSettings(path)
 	if err != nil {
 		// A malformed fixture tests refusal, but the seal is independent
-		// of Beam's schema validation. Do not permit real-network values
+		// of Rimokon's schema validation. Do not permit real-network values
 		// just because another setting in the document was rejected.
 		data, readErr := os.ReadFile(path)
 		if os.IsNotExist(readErr) || os.IsPermission(readErr) {
@@ -276,7 +255,7 @@ func (r rules) sealedFiles(home string) error {
 	}
 	for _, key := range settings.Keys() {
 		value := settings.Value(key)
-		off := key == "BEAM_NO_DISCOVERY" && value == "1" // it takes the searches away, and can't bring them back
+		off := key == "RIMOKON_NO_DISCOVERY" && value == "1" // it takes the searches away, and can't bring them back
 		if slices.Contains(sealedNameList, key) && !off {
 			return fmt.Errorf("%q changes what is checked here: use With", key)
 		}
@@ -335,7 +314,7 @@ func (r rules) safeMalformedTOML(data []byte) error {
 		return err
 	}
 	if parseErr != nil {
-		// Syntax-invalid documents cannot be read by Beam; the raw scan
+		// Syntax-invalid documents cannot be read by Rimokon; the raw scan
 		// above still protects numeric addresses and local-name suffixes.
 		return nil
 	}
@@ -362,7 +341,7 @@ func (r rules) safeMalformedTOML(data []byte) error {
 	environment, _ := doc["environment"].(map[string]any)
 	for name, value := range environment {
 		if text, ok := value.(string); ok {
-			if err := r.safeSetting(naming.Variable(name), text); err != nil {
+			if err := r.safeSetting(name, text); err != nil {
 				return err
 			}
 		}
@@ -396,7 +375,7 @@ func isPicture(b []byte) bool {
 	return slices.Contains([]string{"video/mp4", "image/png", "image/jpeg"}, http.DetectContentType(b))
 }
 
-// safeFile checks a file of Beam's: settings, or JSON, or neither.
+// safeFile checks a file of Rimokon's: settings, or JSON, or neither.
 func (r rules) safeFile(text string) error {
 	joined := strings.Join(shellLines(text), "\n") // as bash reads it: a line that ends in \ joined, no comments
 	return cmp.Or(r.onlyLoopback(text), r.safeTVs(text), r.safeJSON(text), r.safeSettings(text), r.safeSettings(joined))
@@ -404,15 +383,15 @@ func (r rules) safeFile(text string) error {
 
 // assignments are the settings in a file, wherever in a line they are: an array's element
 // (NAME[0]=) too, by a number. Bash works out any other subscript, which may set a host
-// (X[(BEAM_TV_HOST=...)]): that's no setting here, so what's in it is read as one, and
+// (X[(RIMOKON_TV_HOST=...)]): that's no setting here, so what's in it is read as one, and
 // safeSourced refuses it in what bash sources.
 var assignments = regexp.MustCompile(`(?m)(?:^|[\s;&|()<>!{}])([A-Za-z_]\w*(?:\[[0-9]+\])?\+?)=((?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^\s;<>|&()"'\\])*)`)
 
 // subscript is an array's element by anything but a number: X[i]=, X[$(...)]=.
 var subscript = regexp.MustCompile(`[A-Za-z_]\w*\[([^\]\n]*[^0-9\]\n][^\]\n]*|)\]\+?=`)
 
-// safeSettings checks the hosts in a file of settings, read by Beam's own parser and then, in
-// case that has a fault or the bash beam (which sources the file) sees more, by a rougher look.
+// safeSettings checks each host twice. A second pass over the text catches
+// host assignments the settings parser might miss.
 func (r rules) safeSettings(text string) error {
 	// A $ is kept, not replaced with this process's variables: safeSetting refuses it in a host
 	const dollar = "\ue000"
@@ -427,7 +406,6 @@ func (r rules) safeSettings(text string) error {
 		m := []string{text[at[0]:at[1]], text[at[2]:at[3]], text[at[4]:at[5]]}
 		name, adds := strings.CutSuffix(m[1], "+")
 		name, _, _ = strings.Cut(name, "[") // an element is the setting: bash's NAME is NAME[0]
-		name = naming.Variable(name)
 		if !namesHost(name) {
 			continue
 		}
@@ -524,12 +502,9 @@ func assigns(text string, i int) bool {
 	return quote == 0 && !target && (!inCommand || declaring)
 }
 
-// safeSourced checks a file that the bash beam sources (the config, what it learned) for
-// what safeSettings doesn't read as a setting but bash would still run (#369): a name that's
-// a host's anywhere but where safeSettings read it as one (for NAME in, printf -v NAME,
-// read NAME, declare -n R=NAME, ${NAME:=...}), however it's quoted, and eval, and $'...',
-// which could spell either. A name made of other variables' values it can't see: the
-// network the tests run in is the guard for that.
+// safeSourced guards against shell commands that set a host outside a normal setting (#369).
+// Check subscripts, name references, parameter expansion, read, printf -v and eval.
+// The private network guards against names built at run time.
 func safeSourced(text string) error {
 	var b strings.Builder
 	for _, line := range shellLines(text) { // as bash reads them: no comments
@@ -615,8 +590,8 @@ func shellLines(text string) []string {
 
 // The settings that are a host and nothing else, and those that are a URL.
 func isHost(name string) bool {
-	return strings.HasSuffix(name, "_HOST") || name == "MEDIA_SONOS" || // MEDIA_SONOS: before Beam
-		strings.HasPrefix(name, config.SonosPrefix) && name != "BEAM_SONOS_NAME" && name != "BEAM_SONOS_PORT"
+	return strings.HasSuffix(name, "_HOST") || name == "MEDIA_SONOS" || // MEDIA_SONOS: before Rimokon
+		strings.HasPrefix(name, config.SonosPrefix) && name != "RIMOKON_SONOS_NAME" && name != "RIMOKON_SONOS_PORT"
 }
 
 func isURL(name string) bool {
@@ -626,14 +601,13 @@ func isURL(name string) bool {
 
 // namesHost is whether a setting can have a host in it.
 func namesHost(name string) bool {
-	name = naming.Variable(name)
-	return isHost(name) || isURL(name) || name == "BEAM_SPEAKER" || name == "BEAM_SONOS" ||
-		strings.HasPrefix(name, "BEAM_LIBRARY_") ||
+	return isHost(name) || isURL(name) || name == "RIMOKON_SPEAKER" || name == "RIMOKON_SONOS" ||
+		strings.HasPrefix(name, "RIMOKON_LIBRARY_") ||
 		strings.HasPrefix(name, config.TVPrefix) || strings.HasPrefix(name, config.SpeakerPrefix)
 }
 
-// safeSetting checks the host in a setting that has one, found as Beam finds it:
-// BEAM_TV_den="lg <host> ...", BEAM_SPEAKER_den, BEAM_SPEAKER=heos:<host>, LGTV_HOST, https_proxy.
+// safeSetting checks the host in a setting that has one, found as Rimokon finds it:
+// RIMOKON_TV_den="lg <host> ...", RIMOKON_SPEAKER_den, RIMOKON_SPEAKER=heos:<host>, RIMOKON_LG_HOST, https_proxy.
 func (r rules) safeSetting(name, value string) error {
 	if value == "" || !namesHost(name) {
 		return nil
@@ -657,7 +631,7 @@ func (r rules) safeSetting(name, value string) error {
 		hosts = []string{value}
 	case isURL(name):
 		return r.safeURL(value)
-	case strings.HasPrefix(name, "BEAM_LIBRARY_"): // "<kind> <url> [user=<id>]"
+	case strings.HasPrefix(name, "RIMOKON_LIBRARY_"): // "<kind> <url> [user=<id>]"
 		for i, word := range strings.Fields(value) {
 			if i == 1 || strings.Contains(word, "://") {
 				if err := r.safeURL(word); err != nil {
@@ -665,7 +639,7 @@ func (r rules) safeSetting(name, value string) error {
 				}
 			}
 		}
-	case name == "BEAM_SPEAKER" || name == "BEAM_SONOS": // a speaker's name, or its address
+	case name == "RIMOKON_SPEAKER" || name == "RIMOKON_SONOS": // a speaker's name, or its address
 		if speaker, err := config.ResolveSpeaker(value, nil, config.NewDict(), false); err == nil && speaker != nil {
 			hosts = []string{speaker.Value("host")}
 		}
@@ -697,6 +671,10 @@ func (r rules) safeSetting(name, value string) error {
 // may change in a TV's line here.
 var macFromSetting = regexp.MustCompile(`(^|\s)mac=\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})(\s|$)`)
 
+// plexName is a name that Plex's certificates have: 127-0-0-1.<a server's own part>.plex.direct. Its address is in it, and
+// Rimokon goes there without looking the name up.
+var plexName = regexp.MustCompile(`^([0-9]{1,3}(?:-[0-9]{1,3}){3})\.[0-9a-f]+\.plex\.direct(:[0-9]+)?$`)
+
 // safeURL is safeHost for a URL's host. A proxy may be written without http://.
 func (r rules) safeURL(text string) error {
 	if !strings.Contains(text, "://") {
@@ -706,7 +684,11 @@ func (r rules) safeURL(text string) error {
 	if err != nil {
 		return fmt.Errorf("%s isn't a URL whose host is known to be safe", text)
 	}
-	return r.safeHost(u.Host)
+	host := u.Host
+	if m := plexName.FindStringSubmatch(host); m != nil {
+		host = strings.ReplaceAll(m[1], "-", ".") + m[2]
+	}
+	return r.safeHost(host)
 }
 
 // safeJSON checks each host in a JSON file, or in one with a JSON value a line.
@@ -848,8 +830,8 @@ func ascii(text string) string {
 		switch {
 		case r < 0x80:
 			return r
-		case py.DigitValue(r) >= 0:
-			return '0' + rune(py.DigitValue(r))
+		case textfmt.DigitValue(r) >= 0:
+			return '0' + rune(textfmt.DigitValue(r))
 		case r == '\u3002' || r == '\uff61': // full stops
 			return '.'
 		case r >= '\uff01' && r <= '\uff5e':
@@ -892,7 +874,7 @@ func numeric(text string) (netip.Addr, bool) {
 // localNames are the endings of names that a local network's own name service answers for.
 var localNames = []string{".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa", ".box"}
 
-// lgHomeScreen is an LG TV's Home screen, an app, which Beam notes as what a TV showed
+// lgHomeScreen is an LG TV's Home screen, an app, which Rimokon notes as what a TV showed
 // (~/.local/state/rimokon/lg-previous.json): its name ends as a local one's does, but nothing
 // looks it up.
 const lgHomeScreen = "com.webos.app.home"

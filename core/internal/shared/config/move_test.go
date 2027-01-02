@@ -162,18 +162,15 @@ func TestMoveFoldersFollowsLinksWithin(t *testing.T) {
 	}
 }
 
-func TestEnvironmentTableTakesTheNewNames(t *testing.T) {
+func TestEnvironmentTable(t *testing.T) {
 	d, err := parseTOML("config.toml", "[environment]\nRIMOKON_DEBUG = \"new\"\nRIMOKON_SONOS_PORT = \"1\"\nRIMOKON_LG_DEBUG = \"2\"\nDEBUG = \"mine\"\n")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for key, want := range map[string]string{"BEAM_DEBUG": "new", "BEAM_SONOS_PORT": "1", "LGTV_DEBUG": "2", "DEBUG": "mine"} {
+	for key, want := range map[string]string{"RIMOKON_DEBUG": "new", "RIMOKON_SONOS_PORT": "1", "RIMOKON_LG_DEBUG": "2", "DEBUG": "mine"} {
 		if got := d.Value(key); got != want {
 			t.Errorf("%s is %q, want %q", key, got, want)
 		}
-	}
-	if d.Has("RIMOKON_DEBUG") {
-		t.Error("RIMOKON_DEBUG is kept too: it would win in the programs rimokon runs")
 	}
 	for _, key := range []string{"RIMOKON_SCENES", "RIMOKON_TV", "RIMOKON_TEST_X", "BEAM_SCENES", "BEAM_DEBUG", "BEAM_WHATEVER", "LGTV_DEBUG"} {
 		if _, err := parseTOML("config.toml", "[environment]\n"+key+" = \"x\"\n"); err == nil {
@@ -430,8 +427,63 @@ func TestMoveFoldersRenamesWhatsLearned(t *testing.T) {
 		if err := Plain(); err != nil || FoldersToMove() {
 			t.Errorf("%s: after the move: %v, more to do %t", folder, err, FoldersToMove())
 		}
-		if v, err := Setting("BEAM_TV", ""); err != nil || v != "den" {
+		if v, err := Setting("RIMOKON_TV", ""); err != nil || v != "den" {
 			t.Errorf("%s: the TV is %q, %v", folder, v, err)
 		}
+	}
+}
+
+func TestMoveFoldersLeavesKeysBehindAtADestinationLink(t *testing.T) {
+	movable(t)
+	settings := folders()[0]
+	dir := filepath.Join(settings.before, "keys")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pairing"), []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(settings.now, 0700); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	if err := os.Symlink(other, filepath.Join(settings.now, "keys")); err != nil {
+		t.Fatal(err)
+	}
+	left, err := MoveFolders(&bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) == 0 {
+		t.Error("did not report the managed folder")
+	}
+	if _, err := os.Stat(filepath.Join(other, "pairing")); !os.IsNotExist(err) {
+		t.Error("a file was moved outside the settings folder")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "pairing")); err != nil {
+		t.Error("the original file was moved", err)
+	}
+}
+
+func TestMoveFoldersLeavesSettingsBehindAtALinkedFolder(t *testing.T) {
+	movable(t)
+	settings := folders()[0]
+	name := "config.toml"
+	if err := os.WriteFile(filepath.Join(settings.before, name), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	if err := os.Symlink(other, settings.now); err != nil {
+		t.Fatal(err)
+	}
+	left, err := MoveFolders(&bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) == 0 {
+		t.Error("did not report the managed folder")
+	}
+	if _, err := os.Stat(filepath.Join(other, name)); !os.IsNotExist(err) {
+		t.Error("the move wrote into a different folder")
 	}
 }

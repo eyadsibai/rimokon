@@ -22,7 +22,7 @@ func TestMenuInstallAndRemoveThroughALink(t *testing.T) {
 		{"install", added, "{\n" + begin + rows(t) + end + "}\n"},
 		{"remove", removed, "{\n}\n"},
 	} {
-		h.Beam("menu", c.action).Want(0, c.out, "")
+		h.Rimokon("menu", c.action).Want(0, c.out, "")
 		link, err := os.Readlink(h.Path(menuFile))
 		must(t, err)
 		if link != h.Path(real) {

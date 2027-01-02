@@ -43,7 +43,7 @@ func TestWhereATVWorksComesFirst(t *testing.T) {
 		{opTVHelp, nil, 0, ""},
 	} {
 		var out, errOut bytes.Buffer
-		cmd := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "cec", drv: notHere{cec}}
+		cmd := &command{rimokon: &rimokon{stdout: &out, stderr: &errOut}, kind: "cec", drv: notHere{cec}}
 		code := cmd.dispatch(context.Background(), c.o, c.rest, nil)
 		if code != c.code || errOut.String() != c.says {
 			t.Errorf("op %d %q: exit %d, %q", c.o, c.rest, code, errOut.String())
@@ -54,18 +54,18 @@ func TestWhereATVWorksComesFirst(t *testing.T) {
 	}
 	// rimokon status says it itself, with the rest of its lines, and exits 0
 	t.Setenv("PATH", t.TempDir())
-	cmd := &command{beam: &beam{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}, kind: "cec", drv: notHere{cec}}
+	cmd := &command{rimokon: &rimokon{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}, kind: "cec", drv: notHere{cec}}
 	if code := cmd.dispatch(context.Background(), opStatus, nil, nil); code != 0 {
 		t.Errorf("rimokon status: exit %d", code)
 	}
 }
 
-// beam tv help is selected by kind.
+// rimokon tv help is selected by kind.
 func TestTVHelpKinds(t *testing.T) {
 	run := func(config string, args ...string) (int, string, string) {
 		sandbox(t, config)
 		var out, errOut bytes.Buffer
-		b := &beam{stdout: &out, stderr: &errOut}
+		b := &rimokon{stdout: &out, stderr: &errOut}
 		return b.run(context.Background(), append([]string{"tv"}, args...)), out.String(), errOut.String()
 	}
 	if code, out, err := run("[tv.den]\nkind = 'dlna'\nhost = '127.250.250.250'\n", "--help"); code != 0 || out != commandlist.Text(dlnaHelp) || err != "" {
@@ -97,13 +97,13 @@ func TestCECIsASupporter(t *testing.T) {
 	}
 }
 
-// beam adapters runs even with broken settings or no TV, and checks arguments first.
+// rimokon adapters runs even with broken settings or no TV, and checks arguments first.
 func TestAdapters(t *testing.T) {
-	sandbox(t, "BEAM_TV=gone\nBEAM_TV_desk=\"cec auto\"\nX=$HOME\n") // not plain settings
-	t.Setenv("PATH", t.TempDir())                                    // no cec-client
+	sandbox(t, "RIMOKON_TV=gone\nRIMOKON_TV_desk=\"cec auto\"\nX=$HOME\n") // not plain settings
+	t.Setenv("PATH", t.TempDir())                                          // no cec-client
 	run := func(args ...string) (int, string) {
 		var out, errOut bytes.Buffer
-		b := &beam{stdout: &out, stderr: &errOut}
+		b := &rimokon{stdout: &out, stderr: &errOut}
 		code := b.run(context.Background(), args)
 		if out.Len() != 0 {
 			t.Errorf("%q: said %q", args, out.String())
@@ -129,7 +129,7 @@ func TestAdapters(t *testing.T) {
 	}
 }
 
-// A write to a child that has ended raises a SIGPIPE too, which isn't one for beam: only a
+// A write to a child that has ended raises a SIGPIPE too, which isn't one for rimokon: only a
 // stdout or stderr nobody reads ends it.
 func TestAPipeNobodyReads(t *testing.T) {
 	broken := func() *os.File {
@@ -142,16 +142,16 @@ func TestAPipeNobodyReads(t *testing.T) {
 		return w
 	}
 	for name, c := range map[string]struct {
-		write func(b *beam, child io.Writer) io.Writer
+		write func(b *rimokon, child io.Writer) io.Writer
 		sig   int
 	}{
-		"a child's": {func(_ *beam, child io.Writer) io.Writer { return child }, 0},
-		"stdout":    {func(b *beam, _ io.Writer) io.Writer { return b.stdout }, int(syscall.SIGPIPE)},
-		"stderr":    {func(b *beam, _ io.Writer) io.Writer { return b.stderr }, int(syscall.SIGPIPE)},
+		"a child's": {func(_ *rimokon, child io.Writer) io.Writer { return child }, 0},
+		"stdout":    {func(b *rimokon, _ io.Writer) io.Writer { return b.stdout }, int(syscall.SIGPIPE)},
+		"stderr":    {func(b *rimokon, _ io.Writer) io.Writer { return b.stderr }, int(syscall.SIGPIPE)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			out, errs := broken(), broken()
-			b := &beam{stdout: out, stderr: errs}
+			b := &rimokon{stdout: out, stderr: errs}
 			var ended bool
 			code := b.stoppably(context.Background(), func(ctx context.Context) int {
 				w := c.write(b, broken())
@@ -160,7 +160,7 @@ func TestAPipeNobodyReads(t *testing.T) {
 						t.Fatalf("the write: %v", err)
 					}
 				}
-				time.Sleep(50 * time.Millisecond) // a SIGPIPE wrongly taken for beam's has come by now
+				time.Sleep(50 * time.Millisecond) // a SIGPIPE wrongly taken for rimokon's has come by now
 				ended = ctx.Err() != nil
 				return 7
 			})
@@ -186,7 +186,7 @@ func TestAnotherWriteErrorIsntAReaderGone(t *testing.T) {
 	}
 	defer r.Close()
 	w.Close()
-	b := &beam{stdout: w, stderr: io.Discard}
+	b := &rimokon{stdout: w, stderr: io.Discard}
 	code := b.stoppably(context.Background(), func(ctx context.Context) int {
 		if _, err := b.stdout.Write([]byte("x")); err == nil || errors.Is(err, syscall.EPIPE) {
 			t.Errorf("the write: %v", err)
@@ -230,7 +230,7 @@ func TestExplainWhereATVWorks(t *testing.T) {
 		{"-t den vol 5", 0, false},
 	} {
 		var out bytes.Buffer
-		b := &beam{stdout: &out, stderr: &bytes.Buffer{}}
+		b := &rimokon{stdout: &out, stderr: &bytes.Buffer{}}
 		if code := b.explain(strings.Fields(c.args), ""); code != c.code || strings.Contains(out.String(), "needs Linux") != c.says {
 			t.Errorf("explain %s: exit %d, %q", c.args, code, out.String())
 		}

@@ -91,7 +91,7 @@ func TestRestoreAudioAfterInputSettles(t *testing.T) {
 	}
 }
 
-// Not every LG lists its Home screen, and `beam tv app` then opens another app: its key does it.
+// Not every LG lists its Home screen, and `rimokon tv app` then opens another app: its key does it.
 func TestRestoreHomeWithItsKey(t *testing.T) {
 	muted := false
 	f := &settlingAudio{tv: TV{Reachable: true, Power: "Active", App: "com.webos.app.home", Volume: intPtr(20), Muted: &muted}, home: true}

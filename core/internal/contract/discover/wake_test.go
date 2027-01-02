@@ -36,6 +36,9 @@ const wakeMAC = "aa:bb:cc:dd:ee:0f"
 const woken = wakeMAC + " by 192.0.2.255:7\n" + wakeMAC + " by 192.0.2.255:9\n" +
 	wakeMAC + " by 255.255.255.255:7\n" + wakeMAC + " by 255.255.255.255:9\n"
 
+// silent is an address in a WakeLab where nothing answers at all.
+const silent = "192.0.2.21"
+
 const discoveryOff = "[discovery]\ndisabled = true\n"
 
 // ear hears the wake packets that are sent in a WakeLab.
@@ -121,7 +124,7 @@ func hearsWakes(args []string) int {
 // bridge has refused.
 func homeAssistant(args []string) int {
 	fail := func(what any) int { fmt.Fprintln(os.Stderr, "home-assistant:", what); return 2 }
-	beam, key, payload := args[0], args[1], args[2]
+	rimokon, key, payload := args[0], args[1], args[2]
 	wanted, _ := strconv.Atoi(args[3])
 	e, err := listen()
 	if err != nil {
@@ -137,7 +140,7 @@ func homeAssistant(args []string) int {
 	}
 	broker.Limit = time.Minute
 	go broker.Serve()
-	bridge := exec.Command(beam, "mqtt")
+	bridge := exec.Command(rimokon, "mqtt")
 	said, err := bridge.StderrPipe()
 	if err == nil {
 		err = bridge.Start()
@@ -212,7 +215,11 @@ func asleep(t *testing.T, kind, settings string) *home {
 	h := newHomeIn(t, contract.WakeLab(t))
 	h.Install("hears-wakes")
 	h.Install("home-assistant")
-	h.write("default = 'den'\n[tv.den]\nkind = '" + kind + "'\nhost = '" + contract.LabAsleep + "'\nmac = '" + wakeMAC + "'\n" + settings)
+	host := contract.LabAsleep
+	if kind == "firetv" { // one that refuses a connection is on, and its debugging is off
+		host = silent
+	}
+	h.write("default = 'den'\n[tv.den]\nkind = '" + kind + "'\nhost = '" + host + "'\nmac = '" + wakeMAC + "'\n" + settings)
 	if kind == "androidtv" { // nothing is asked of one that Rimokon isn't paired with
 		cert, key, err := remotev2.MakeIdentity("Rimokon")
 		if err != nil {
@@ -220,6 +227,7 @@ func asleep(t *testing.T, kind, settings string) *home {
 		}
 		h.settings("keys/androidtv-cert.pem", string(cert))
 		h.settings("keys/androidtv-key.pem", string(key))
+		h.settings("keys/den.androidtv-fingerprint", strings.Repeat("1f", 32)) // the TV's, which pairing saves
 	}
 	return h
 }
@@ -247,7 +255,7 @@ func (h *home) planned(action ...string) {
 	// The next minute's too, as this one may end before the worker looks
 	for _, at := range []time.Time{now, now.Add(time.Minute)} {
 		add := append([]string{"schedule", "add", "daily", at.Format("15:04"), "--zone", "UTC", "-t", "=den"}, action...)
-		if r := h.lab.Beam(h.Home, nil, add...); r.Code != 0 {
+		if r := h.lab.Rimokon(h.Home, nil, add...); r.Code != 0 {
 			h.t.Fatalf("%q: exit %d, %q", add, r.Code, r.Err)
 		}
 	}
@@ -260,17 +268,17 @@ func (h *home) planned(action ...string) {
 // worker runs what the timer runs each minute, with what its unit says of Rimokon's variables.
 func (h *home) worker(wanted int) *contract.LabResult {
 	h.t.Helper()
-	env := []string{"BEAM_NO_DISCOVERY="}
-	for _, set := range regexp.MustCompile(`Environment="((?:BEAM|RIMOKON)_\w+=\w*)"`).FindAllStringSubmatch(h.read(h.schedule("rimokon-schedule.service")), -1) {
+	env := []string{"RIMOKON_NO_DISCOVERY="}
+	for _, set := range regexp.MustCompile(`Environment="(RIMOKON_\w+=\w*)"`).FindAllStringSubmatch(h.read(h.schedule("rimokon-schedule.service")), -1) {
 		env = append(env, set[1])
 	}
-	return h.lab.Run(h.With(env...), nil, "hears-wakes", strconv.Itoa(wanted), h.Path("install/bin/beam"), "--sleep-timer", "schedule-worker")
+	return h.lab.Run(h.With(env...), nil, "hears-wakes", strconv.Itoa(wanted), h.Path("install/bin/rimokon"), "--sleep-timer", "schedule-worker")
 }
 
 // lastResults are what rimokon schedule list says became of the schedules that ran.
 func (h *home) lastResults() (all []string) {
 	h.t.Helper()
-	r := h.lab.Beam(h.Home, nil, "schedule", "list", "--json")
+	r := h.lab.Rimokon(h.Home, nil, "schedule", "list", "--json")
 	var listed []struct {
 		Last string `json:"last_result"`
 	}
@@ -289,7 +297,7 @@ func (h *home) lastResults() (all []string) {
 func (h *home) shared(export string) {
 	h.t.Helper()
 	h.settings("mqtt.json", `{"broker":"mqtt://`+brokerAt+`","local_plaintext":true,"username":"owner","password":"do-not-print","export":[`+export+`]}`)
-	if r := h.lab.Beam(h.Home, nil, "mqtt", "review"); r.Code != 0 {
+	if r := h.lab.Rimokon(h.Home, nil, "mqtt", "review"); r.Code != 0 {
 		h.t.Fatalf("mqtt review: exit %d, %q", r.Code, r.Err)
 	}
 }
@@ -297,15 +305,15 @@ func (h *home) shared(export string) {
 // uses runs rimokon mqtt and a broker, and uses one control there.
 func (h *home) uses(key, payload string, wanted int) *contract.LabResult {
 	h.t.Helper()
-	return h.lab.Run(h.on(), nil, "home-assistant", h.Path("install/bin/beam"), key, payload, strconv.Itoa(wanted))
+	return h.lab.Run(h.on(), nil, "home-assistant", h.Path("install/bin/rimokon"), key, payload, strconv.Itoa(wanted))
 }
 
 // That the lab shows a wake packet: what a person types sends one.
 func TestWake_ByHand(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
-			if r := h.lab.Run(h.on(), nil, "hears-wakes", "4", h.Path("install/bin/beam"), "on"); r.Code != 0 || !strings.HasSuffix(r.Out, "\n"+woken) {
+			if r := h.lab.Run(h.on(), nil, "hears-wakes", "4", h.Path("install/bin/rimokon"), "on"); r.Code != 0 || !strings.HasSuffix(r.Out, "\n"+woken) {
 				t.Errorf("exit %d, %q %q", r.Code, r.Out, r.Err)
 			}
 		})
@@ -319,14 +327,14 @@ func TestWake_ByHand(t *testing.T) {
 func (h *home) fromThePalette(wanted int) *contract.LabResult {
 	h.t.Helper()
 	h.settings("scenes/evening", "on\n")
-	r := h.lab.Beam(h.Home, nil, "palette", "--json")
+	r := h.lab.Rimokon(h.Home, nil, "palette", "--json")
 	var rows []struct{ ID, Kind, Name string }
 	if err := json.Unmarshal([]byte(r.Out), &rows); err != nil {
 		h.t.Fatalf("the palette: exit %d, %q %q: %v", r.Code, r.Out, r.Err, err)
 	}
 	for _, row := range rows {
 		if row.Kind == "scene" && row.Name == "evening" {
-			return h.lab.Run(h.on(), nil, "hears-wakes", strconv.Itoa(wanted), h.Path("install/bin/beam"), "palette", "--run", row.ID)
+			return h.lab.Run(h.on(), nil, "hears-wakes", strconv.Itoa(wanted), h.Path("install/bin/rimokon"), "palette", "--run", row.ID)
 		}
 	}
 	h.t.Fatalf("the palette has no such scene: %q", r.Out)
@@ -342,37 +350,44 @@ func TestWake_ASamsungOnACable(t *testing.T) {
 	if err := pair.TookAt(filepath.Join(filepath.Dir(h.Path(config)), "keys/den.samsung-token"), token, strings.ReplaceAll(cable, ":", "")); err != nil {
 		t.Fatal(err)
 	}
-	r := h.lab.Run(h.on(), nil, "hears-wakes", "8", h.Path("install/bin/beam"), "on")
+	r := h.lab.Run(h.on(), nil, "hears-wakes", "8", h.Path("install/bin/rimokon"), "on")
 	if want := "\n" + woken + strings.ReplaceAll(woken, wakeMAC, cable); r.Code != 0 || !strings.HasSuffix(r.Out, want) {
 		t.Errorf("exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }
 
 func TestWake_ATimersOn(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.planned("on")
-			h.worker(4).Want(0, woken, "")
-			if got := h.lastResults(); !slices.Equal(got, []string{"succeeded"}) {
+			r := h.worker(4)
+			got := h.lastResults()
+			if !slices.Equal(slices.Compact(slices.Clone(got)), []string{"succeeded"}) {
 				t.Errorf("the last result: %q", got)
 			}
+			// A Fire TV takes 10 s to be given up, so the minute may end, and the next one's schedule runs as well
+			heard := ""
+			for packet := range strings.Lines(woken) {
+				heard += strings.Repeat(packet, max(1, len(got)))
+			}
+			r.Want(0, heard, "")
 		})
 	}
 }
 
 func TestWake_HomeAssistantsOn(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.shared(`{"kind":"tv","name":"den"}`)
-			h.uses("power", "ON", 4).WantMatch(0, woken, `(rimokon|beam) mqtt: connected, sharing den\n`)
+			h.uses("power", "ON", 4).WantMatch(0, woken, `rimokon: mqtt: connected, sharing den\n`)
 		})
 	}
 	t.Run("in a scene", func(t *testing.T) {
 		h := asleep(t, "lg", "")
 		h.inAScene("on")
-		h.uses("activate", "PRESS", 4).WantMatch(0, woken, `(rimokon|beam) mqtt: connected, sharing den, evening\n`)
+		h.uses("activate", "PRESS", 4).WantMatch(0, woken, `rimokon: mqtt: connected, sharing den, evening\n`)
 	})
 }
 
@@ -386,10 +401,10 @@ func (h *home) inAScene(line string) {
 // Who has discovery off has no wake packet sent, whoever asks for the TV. Each says why.
 func TestWake_NoneWithDiscoveryOff(t *testing.T) {
 	const why, atOnce = "TV not woken: discovery is off", "discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY)"
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind+" by hand", func(t *testing.T) {
 			h := asleep(t, kind, discoveryOff)
-			r := h.lab.Beam(h.on(), nil, "on")
+			r := h.lab.Rimokon(h.on(), nil, "on")
 			nothingSent(t, r)
 			if r.Code != 1 || !strings.Contains(r.Err, atOnce) {
 				t.Errorf("exit %d, %q %q", r.Code, r.Out, r.Err)
@@ -401,10 +416,10 @@ func TestWake_NoneWithDiscoveryOff(t *testing.T) {
 			r := h.worker(0)
 			nothingSent(t, r)
 			r.Want(0, "", "")
-			if got := h.lastResults(); !slices.Equal(got, []string{why}) {
+			if got := h.lastResults(); !slices.Equal(slices.Compact(slices.Clone(got)), []string{why}) {
 				t.Errorf("the last result: %q", got)
 			}
-			if r := h.lab.Beam(h.Home, nil, "schedule", "list"); !strings.Contains(r.Out, why) {
+			if r := h.lab.Rimokon(h.Home, nil, "schedule", "list"); !strings.Contains(r.Out, why) {
 				t.Errorf("schedule list: %q", r.Out)
 			}
 		})
@@ -420,13 +435,13 @@ func TestWake_NoneWithDiscoveryOff(t *testing.T) {
 		h := asleep(t, "lg", discoveryOff)
 		h.shared(`{"kind":"tv","name":"den"}`)
 		h.uses("power", "ON", 0).
-			WantMatch(0, "", `(rimokon|beam) mqtt: connected, sharing den\n(rimokon|beam) mqtt: `+why+`: den power\n`)
+			WantMatch(0, "", `rimokon: mqtt: connected, sharing den\nrimokon: mqtt: `+why+`: den power\n`)
 	})
 	t.Run("from a scene of Home Assistant's", func(t *testing.T) {
 		h := asleep(t, "lg", discoveryOff)
 		h.inAScene("on")
 		h.uses("activate", "PRESS", 0).
-			WantMatch(0, "", `(rimokon|beam) mqtt: connected, sharing den, evening\n(rimokon|beam) mqtt: `+why+`: evening activate\n`)
+			WantMatch(0, "", `rimokon: mqtt: connected, sharing den, evening\nrimokon: mqtt: `+why+`: evening activate\n`)
 	})
 }
 
@@ -446,7 +461,7 @@ func TestWake_OnlyForOn(t *testing.T) {
 			h := asleep(t, kind, clip)
 			h.inAScene("show clip")
 			h.uses("activate", "PRESS", 0).
-				WantMatch(0, "", `(rimokon|beam) mqtt: connected, sharing den, evening\n(rimokon|beam) mqtt: refused command: evening activate\n`)
+				WantMatch(0, "", `rimokon: mqtt: connected, sharing den, evening\nrimokon: mqtt: refused command: evening activate\n`)
 		})
 	}
 }

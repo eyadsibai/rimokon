@@ -15,9 +15,9 @@ import (
 )
 
 func TestDemoUsesOnlyOfflineDirectMedia(t *testing.T) {
-	if os.Getenv("BEAM_CASTER_DEMO_TEST") != "1" {
+	if os.Getenv("RIMOKON_CASTER_DEMO_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoUsesOnlyOfflineDirectMedia$")
-		cmd.Env = append(os.Environ(), "BEAM_CASTER_DEMO_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_CASTER_DEMO_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo child: %v\n%s", err, out)
@@ -114,9 +114,9 @@ func TestDemoUsesOnlyOfflineDirectMedia(t *testing.T) {
 }
 
 func TestDemoCasterPinsHostAndWillNotStartAService(t *testing.T) {
-	if os.Getenv("BEAM_DEMO_CASTER_CLIENT_TEST") != "1" {
+	if os.Getenv("RIMOKON_DEMO_CASTER_CLIENT_TEST") != "1" {
 		cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestDemoCasterPinsHostAndWillNotStartAService$")
-		cmd.Env = append(os.Environ(), "BEAM_DEMO_CASTER_CLIENT_TEST=1", "BEAM_NO_DISCOVERY=1")
+		cmd.Env = append(os.Environ(), "RIMOKON_DEMO_CASTER_CLIENT_TEST=1", "RIMOKON_NO_DISCOVERY=1")
 		out, err := cmd.CombinedOutput()
 		if err != nil {
 			t.Fatalf("demo caster child: %v\n%s", err, out)
@@ -139,7 +139,7 @@ func TestDemoCasterPinsHostAndWillNotStartAService(t *testing.T) {
 	if err := demomode.Activate(policy); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("CAST_HOST", "127.0.0.2")
+	t.Setenv("RIMOKON_CAST_HOST", "127.0.0.2")
 	if host, err := tvHost(t.Context(), "demo_tv"); err != nil || host != "127.0.0.1" {
 		t.Errorf("demo used an unowned target: %q %v", host, err)
 	}

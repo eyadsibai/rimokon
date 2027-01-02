@@ -114,7 +114,7 @@ FloatingWindow {
     libProc.input = query
     libProc.stdinEnabled = query !== ""
     libProc.command = libProc.stdinEnabled ? ["rimokon", "library", "search", "--json", "--library", source, "--stdin"]
-                                           : ["rimokon", "library", "recent", "--json", "--library", source]
+                                           : ["rimokon", "library", "recent", "--json", "--begun-first", "--library", source]
     if (dlna && !libProc.stdinEnabled) {
       const parentID = folders.length ? folders[folders.length - 1].id : "0"
       libProc.command = ["rimokon", "library", "browse", "--library", source, "--container", parentID,
@@ -140,6 +140,7 @@ FloatingWindow {
   readonly property bool active: ["preparing", "starting", "playing", "paused"].indexOf(cs.state) >= 0
   // No jump in a video that only waits, paused, to start: the caster refuses it
   readonly property bool canSeek: active && cs.waiting !== true && cs.live !== true
+  readonly property bool onlyStops: active && cs.stop_only === true   // it has no pause
   function jump(by) { if (canSeek) cast(["seek", by]) }
   readonly property bool playing: cs.state === "playing"
   readonly property string query: search.text.trim()
@@ -166,22 +167,67 @@ FloatingWindow {
   onMatchesChanged: libIndex = Math.max(0, Math.min(libIndex, matches.length - 1))
 
   function cast(args) { svc.castCmd(args) }
+  function titleOf(row) { return svc ? svc.castTitle(row) : "" }
   // The TVs picked to play on at once (a broadcast: `rimokon cast play --to`/`--all`); none: the current TV.
   // A broadcast plays one video, from this computer or a link: no queue, folder or library.
   property var castTo: []
-  readonly property var castableTvs: svc ? svc.castableTvs : []
-  readonly property bool broadcasting: castTo.length > 0 && !fromLibrary
-  function castArgs() {
-    if (!broadcasting) return []
-    return ["--to", castTo.map(function(name) { return "=" + name }).join(",")]
+  readonly property var castableTvs: !svc ? [] : typedYouTube ? svc.youTubeTvs : svc.castableTvs
+  // A YouTube link can go to more TVs than a video can. What's picked follows what's typed: All TVs stays all of them,
+  // and one that can't take it isn't picked any more. One that's gone from the settings stays, for cast to say so.
+  readonly property bool typedYouTube: queryLink === "youtube"
+  onTypedYouTubeChanged: {
+    if (castTo.length === 0) return
+    var ids = function(tvs) { return tvs.map(function(t) { return t.id }) }
+    var before = ids(typedYouTube ? svc.castableTvs : svc.youTubeTvs), now = ids(typedYouTube ? svc.youTubeTvs : svc.castableTvs)
+    if (now.length < 2) castTo = []
+    else if (before.every(function(id) { return castTo.indexOf(id) >= 0 })) castTo = now
+    else castTo = castTo.filter(function(id) { return now.indexOf(id) >= 0 || before.indexOf(id) < 0 })
   }
+  readonly property bool broadcasting: castTo.length > 0 && !fromLibrary
+  // Or the speakers picked, which play only the sound, together (cast play --speakers)
+  property var castOn: []
+  property bool castOnPicked: false   // by somebody here
+  readonly property var castableSpeakers: svc ? svc.castableSpeakers : []
+  readonly property bool toSpeakers: castOn.length > 0
+  // A home without a TV that takes a cast
+  readonly property bool speakersOnly: castableSpeakers.length > 0 && castableTvs.length === 0 && !(svc.canControlTV && svc.tvCasts)
+  // Until somebody picks: no speaker, or in a home with nothing else the one that the app controls, or the only one
+  function keepSpeakers() {
+    var ids = castableSpeakers.map(function(s) { return s.id })
+    castOn = castOnPicked ? castOn.filter(function(id) { return ids.indexOf(id) >= 0 })
+        : !speakersOnly ? [] : ids.length === 1 ? ids : ids.filter(function(id) { return id === svc.pickedSpeaker })
+  }
+  onCastableSpeakersChanged: keepSpeakers()
+  onSpeakersOnlyChanged: keepSpeakers()
+  Connections {
+    target: win.svc
+    function onPickedSpeakerChanged() { win.keepSpeakers() }
+  }
+  function castArgs() {
+    if (!toSpeakers && !broadcasting) return []
+    return [toSpeakers ? "--speakers" : "--to", (toSpeakers ? castOn : castTo).map(function(name) { return "=" + name }).join(",")]
+  }
+  function toggled(list, id) { return list.indexOf(id) >= 0 ? list.filter(function(n) { return n !== id }) : list.concat([id]) }
   function toggleCastTo(id) {
-    var i = castTo.indexOf(id)
-    castTo = i >= 0 ? castTo.filter(function(n) { return n !== id }) : castTo.concat([id])
+    castOn = []
+    castTo = toggled(castTo, id)
+  }
+  function toggleCastOn(id) { castOnly(toggled(castOn, id)) }
+  function castOnly(ids) {
+    castTo = []
+    castOn = ids
+    castOnPicked = true
+  }
+  // Only speakers, and none of them picked yet
+  function nowhere() {
+    if (!speakersOnly || toSpeakers) return false
+    svc.holdError(strings.t("cast.speakers.pick"))
+    return true
   }
   // Files and links go on cast's stdin (Service.castInput), never in its arguments
   function playVideo(v, folder) {
     if (v.library && (libStale || libError)) return
+    if ((!v.container || folder) && nowhere()) return
     if (v.container) {
       if (folder && !broadcasting) svc.castInput(["play", "--folder"].concat(castArgs()), ["library:" + v.path])
       else openContainer(v)
@@ -191,13 +237,13 @@ FloatingWindow {
     svc.castInput((folder && !broadcasting ? ["play", "--folder"] : ["play"]).concat(castArgs()), [v.path])
   }
   // Whatever is remembered of it
-  function playFromStart(v) { if (v.path && !v.container && (!v.library || !libStale && !libError)) svc.castInput(["play", "--from-start"].concat(castArgs()), [v.path]) }
-  function queueVideo(v) { if (v.path && !v.container && !broadcasting && (!v.library || !libStale)) svc.castInput(["add"], [v.path]) }
+  function playFromStart(v) { if (v.path && !v.container && (!v.library || !libStale && !libError) && !nowhere()) svc.castInput(["play", "--from-start"].concat(castArgs()), [v.path]) }
+  function queueVideo(v) { if (v.path && !v.container && !broadcasting && (!v.library || !libStale) && !nowhere()) svc.castInput(["add"].concat(castArgs()), [v.path]) }
   function playLink(add) {
     if (!queryIsLink || add && broadcasting) return
-    if (!queryHasVideo) return   // the row says why
+    if (!queryHasVideo || nowhere()) return   // the row says why
     // A broadcast sends a YouTube link to each TV's own YouTube app, or casts it (cast --to/--all)
-    if (youTubeApp && !add && !broadcasting) {
+    if (youTubeApp && !add && !broadcasting && !toSpeakers) {
       if (!svc.playYouTubeLink(query)) return   // one is starting: the box keeps the link, svc says so
     } else {
       svc.castInput([add ? "add" : "play"].concat(castArgs()), [query])
@@ -210,22 +256,36 @@ FloatingWindow {
     var h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60
     return (h > 0 ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s
   }
+  // A TV that takes no jump while it's paused goes there once it plays again. of: the cast, or one TV of it
+  function jumpText(of) { return of.jump_waits && of.state === "paused" ? " · " + strings.t("cast.jumpWaits").arg(formatTime(of.position)) : "" }
   function formatSize(bytes) {
     if (bytes >= 1073741824) return I18n.formatNumber(bytes / 1073741824, 1) + " GB"
     if (bytes >= 1048576) return I18n.formatNumber(Math.round(bytes / 1048576)) + " MB"
     return I18n.formatNumber(Math.max(1, Math.round(bytes / 1024))) + " KB"
   }
+  // What a cast would change in the speakers, a sentence each, for somebody to say yes to
+  function speakersQuestion(about) {
+    var said = []
+    if (about.groups && about.rooms.length > 1) said.push(strings.t("cast.speakers.together").arg(svc.speakerNames(about.rooms)))
+    for (const l of about.leaves || [])
+      said.push(strings.tn("cast.speakers.leaves", l.rooms.length).arg(svc.speakerNames(l.rooms)).arg(svc.speakerNames(l.from)))
+    if (about.stops && about.stops.length) said.push(strings.t("cast.speakers.stops").arg(svc.speakerNames(about.stops)))
+    return said.join(" ")
+  }
   function stateText() {
+    if (cs.regrouping) return strings.t("cast.state.regrouping")
+    var rooms = cs.speakers && cs.speakers.length ? svc.speakerNames(cs.speakers) : ""
     switch (cs.state) {
     // cs.message comes from the cast service and stays as it sends it.
     case "preparing": return cs.message || strings.t("cast.state.preparing")
-    case "starting": return cs.message || strings.t("cast.state.starting")
+    case "starting": return cs.message || (rooms ? strings.t("cast.state.startingOn").arg(rooms) : strings.t("cast.state.starting"))
     // As it plays, that's a jump the TV refused, say.
-    case "playing": return strings.t("cast.state.playing") + (cs.message ? " · " + cs.message : "")
-    case "paused": return strings.t("cast.state.paused") + (cs.message ? " · " + cs.message : "")
+    case "playing": return (cs.bluetooth ? strings.t("cast.bluetooth").arg(I18n.apart(svc.bluetoothOf(cs))) : rooms ? strings.t("cast.state.playingOn").arg(rooms) : strings.t("cast.state.playing")) + (cs.message ? " · " + cs.message : "")
+    case "paused": return strings.t("cast.state.paused") + (cs.group ? "" : jumpText(cs)) + (cs.message ? " · " + cs.message : "")
     case "stopped": return cs.message || strings.t("cast.state.stopped")
     case "error": return cs.message || strings.t("cast.state.error")
-    default: return cs.message === "Finished" ? strings.t("cast.state.finished") : (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
+    // (The end has more to say when speakers didn't go back to their groups.)
+    default: return cs.message === "Finished" ? strings.t("cast.state.finished") : cs.message || (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
     }
   }
 
@@ -357,7 +417,7 @@ FloatingWindow {
       var k = event.key
       if (k === Qt.Key_Escape) { win.closeRequested(); event.accepted = true }
       else if (k === Qt.Key_Slash) { search.forceActiveFocus(); event.accepted = true }
-      else if (k === Qt.Key_Space) { win.cast(["toggle"]); event.accepted = true }
+      else if (k === Qt.Key_Space) { if (!win.onlyStops) win.cast(["toggle"]); event.accepted = true }
       else if (k === Qt.Key_Left) { win.jump("-10"); event.accepted = true }
       else if (k === Qt.Key_Right) { win.jump("+10"); event.accepted = true }
       else if (event.text === "n") { win.cast(["next"]); event.accepted = true }
@@ -404,8 +464,9 @@ FloatingWindow {
           Layout.fillWidth: true
           Text {
             textFormat: Text.PlainText
-            // The TV a new cast plays on: the one the app controls
-            text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : strings.t("cast.title")
+            // Where a new cast plays: the TV that the app controls, or the TVs or the speakers picked
+            text: win.toSpeakers ? win.svc.speakerNames(win.castOn) : win.broadcasting ? win.svc.tvNames(win.castTo)
+              : win.svc && win.svc.targetLabel ? win.svc.targetLabel : strings.t("cast.title")
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.title
@@ -414,8 +475,8 @@ FloatingWindow {
           Text {
             textFormat: Text.PlainText
             // A play or add the service refused (a file name with a line break) says why here too
-            text: strings.t("cast.subtitle").arg(win.svc && win.svc.lastError !== "" ? win.svc.lastError : win.stateText())
-            color: win.cs.state === "error" || (win.svc && win.svc.lastError !== "") ? win.urgent : win.dim
+            text: win.svc && win.svc.lastError !== "" ? win.svc.lastError : win.stateText()
+            color: (win.svc && win.svc.lastError !== "" ? !win.svc.warns : win.cs.state === "error") ? win.urgent : win.dim
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
             elide: Text.ElideRight
@@ -446,6 +507,19 @@ FloatingWindow {
         fontFamily: win.fontFamily
         onAccepted: win.svc.answerSwitch(win.svc.pendingSwitch.id, true)
         onDeclined: win.svc.answerSwitch(win.svc.pendingSwitch.id, false)
+      }
+      // ---- asked before a cast changes the speakers' groups, or stops what plays there ----
+      SwitchPrompt {
+        visible: !!(win.svc && win.svc.speakersAsk)
+        Layout.fillWidth: true
+        text: win.svc && win.svc.speakersAsk ? win.speakersQuestion(win.svc.speakersAsk.about) : ""
+        acceptText: strings.t("cast.speakers.accept")
+        declineText: strings.t("cast.speakers.decline")
+        foreground: win.foreground
+        accent: win.accent
+        fontFamily: win.fontFamily
+        onAccepted: win.svc.answerSpeakers(true)
+        onDeclined: win.svc.answerSpeakers(false)
       }
 
       RowLayout {
@@ -483,7 +557,9 @@ FloatingWindow {
 
           // Where it plays: the current TV, or several at once (a broadcast)
           RowLayout {
-            visible: !win.fromLibrary && win.castableTvs.length > 1
+            id: onTvs
+            readonly property var several: !win.fromLibrary && win.castableTvs.length > 1 ? win.castableTvs : []
+            visible: several.length > 0 || win.castableSpeakers.length > 0 && !win.speakersOnly
             Layout.fillWidth: true
             spacing: Style.space(4)
             Text {
@@ -496,14 +572,14 @@ FloatingWindow {
             Button {
               text: strings.t("cast.to.thisTv")
               iconText: "󰔂"
-              tooltipText: strings.t("cast.to.tooltip")
-              selected: win.castTo.length === 0
+              tooltipText: onTvs.several.length > 0 ? strings.t("cast.to.tooltip") : ""
+              selected: !win.broadcasting && !win.toSpeakers
               foreground: win.foreground
               fontFamily: win.fontFamily
-              onClicked: win.castTo = []
+              onClicked: { win.castTo = []; win.castOn = [] }
             }
             Repeater {
-              model: win.castableTvs
+              model: onTvs.several
               Button {
                 required property var modelData
                 text: modelData.id.replace(/_/g, " ")
@@ -515,15 +591,54 @@ FloatingWindow {
               }
             }
             Button {
+              visible: onTvs.several.length > 0
               text: strings.t("cast.to.all")
               iconText: "󰑫"
               tooltipText: strings.t("cast.to.tooltip")
               selected: win.castTo.length > 0 && win.castTo.length === win.castableTvs.length
               foreground: win.foreground
               fontFamily: win.fontFamily
-              onClicked: win.castTo = win.castableTvs.map(function(t) { return t.id })
+              onClicked: { win.castOn = []; win.castTo = win.castableTvs.map(function(t) { return t.id }) }
             }
             Item { Layout.fillWidth: true }
+          }
+          Text {
+            visible: !win.fromLibrary && win.castTo.length > 1
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            text: strings.t("cast.to.apart")
+            color: win.dim
+            font.family: win.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.Wrap
+          }
+          // Or on speakers, one or several together: the sound alone
+          Flow {
+            visible: win.castableSpeakers.length > 0
+            Layout.fillWidth: true
+            spacing: Style.space(4)
+            Repeater {
+              model: win.castableSpeakers
+              Button {
+                required property var modelData
+                text: win.svc.speakerLabel(modelData.id)
+                iconText: "󰓃"
+                tooltipText: strings.t("cast.speakers.tooltip")
+                selected: win.castOn.indexOf(modelData.id) >= 0
+                foreground: win.foreground
+                fontFamily: win.fontFamily
+                onClicked: win.toggleCastOn(modelData.id)
+              }
+            }
+            Button {
+              visible: win.castableSpeakers.length > 1
+              text: strings.t("cast.speakers.all")
+              tooltipText: strings.t("cast.speakers.tooltip")
+              selected: win.toSpeakers && win.castOn.length === win.castableSpeakers.length
+              foreground: win.foreground
+              fontFamily: win.fontFamily
+              onClicked: win.castOnly(selected ? [] : win.castableSpeakers.map(function(s) { return s.id }))
+            }
           }
 
           RowLayout {
@@ -591,9 +706,10 @@ FloatingWindow {
             spacing: Style.space(8)
             Text {
               textFormat: Text.PlainText
-              text: !win.queryHasVideo ? "󰗃  " + win.svc.youTubeNoVideoMessage(win.query)
-                  : win.youTubeApp ? "󰗃  " + strings.t(win.svc.tvCasts || win.broadcasting ? "cast.link.youtubeHint" : "remote.link.youtube")
-                  : "󰌹  " + strings.t("cast.link.hint")
+              text: !win.queryHasVideo ? I18n.marked("󰗃", win.svc.youTubeNoVideoMessage(win.query))
+                  : win.toSpeakers ? I18n.marked("󰌹", strings.t("cast.link.speakersHint"))
+                  : win.youTubeApp ? I18n.marked("󰗃", strings.t(win.svc.tvCasts || win.broadcasting ? "cast.link.youtubeHint" : "remote.link.youtube"))
+                  : I18n.marked("󰌹", strings.t("cast.link.hint"))
               color: win.queryHasVideo ? win.foreground : win.urgent
               font.family: win.fontFamily
               font.pixelSize: Style.font.bodySmall
@@ -610,7 +726,7 @@ FloatingWindow {
               onClicked: win.playLink(false)
             }
             Button {
-              visible: win.queryHasVideo && !win.broadcasting && win.svc.tvCasts
+              visible: win.queryHasVideo && !win.broadcasting && (win.svc.tvCasts || win.toSpeakers)
               text: strings.t("cast.addToQueue")
               iconText: "󰐕"
               bordered: true
@@ -624,7 +740,7 @@ FloatingWindow {
             visible: win.svc.youtubeStatus !== ""
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: "󰗃  " + win.svc.youtubeStatus
+            text: I18n.marked("󰗃", I18n.apart(win.svc.youtubeStatus))
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
@@ -801,7 +917,7 @@ FloatingWindow {
           Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            text: win.cs.title || strings.t("cast.nothingYet")
+            text: win.titleOf(win.cs) || strings.t("cast.nothingYet")
             horizontalAlignment: Text.AlignLeft
             color: win.cs.title ? win.foreground : win.dim
             font.family: win.fontFamily
@@ -889,13 +1005,13 @@ FloatingWindow {
               Layout.fillWidth: true
               // Its own YouTube may ask who's watching: only somebody at the TV can choose
               text: modelData.name.replace(/_/g, " ") + " · "
-                    + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state)
-                    + (modelData.message && ["error", "skipped", "playing", "paused"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
+                    + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state) + win.jumpText(modelData)
+                    + (modelData.message && ["error", "skipped", "playing", "paused", "stopped"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
               color: modelData.state === "error" ? win.urgent : win.dim
               font.family: win.fontFamily
               font.pixelSize: Style.font.caption
               wrapMode: Text.Wrap
-              maximumLineCount: 2
+              maximumLineCount: 3
               elide: Text.ElideRight
             }
           }
@@ -990,7 +1106,7 @@ FloatingWindow {
               fontSize: Style.font.display
               bordered: true
               foreground: win.foreground; fontFamily: win.fontFamily
-              enabled: win.cs.queue && win.cs.queue.length > 0
+              enabled: win.cs.queue && win.cs.queue.length > 0 && !win.onlyStops
               onClicked: win.cast(["toggle"])
             }
             IconButton {
@@ -1010,6 +1126,25 @@ FloatingWindow {
               foreground: win.foreground; fontFamily: win.fontFamily
               enabled: win.active
               onClicked: win.cast(["stop"])
+            }
+          }
+
+          // A cast on speakers: all of them louder or quieter (a TV has the remote for that)
+          RowLayout {
+            visible: win.active && !!win.cs.speakers && win.cs.speakers.length > 0
+            Layout.alignment: Qt.AlignHCenter
+            spacing: Style.space(6)
+            LayoutMirroring.enabled: false
+            LayoutMirroring.childrenInherit: true
+            IconButton {
+              iconText: "󰝞"; tooltipText: strings.t("remote.volumeDown")
+              foreground: win.foreground; fontFamily: win.fontFamily
+              onClicked: win.cast(["vol", "down"])
+            }
+            IconButton {
+              iconText: "󰝝"; tooltipText: strings.t("remote.volumeUp")
+              foreground: win.foreground; fontFamily: win.fontFamily
+              onClicked: win.cast(["vol", "up"])
             }
           }
 
@@ -1082,7 +1217,10 @@ FloatingWindow {
                 }
                 Text {
                   textFormat: Text.PlainText
-                  text: (qRow.modelData.kind === "url" ? "󰌹 " : qRow.modelData.kind === "library" ? "󰒋 " : "") + qRow.modelData.title + (qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : "")
+                  readonly property string sign: qRow.modelData.kind === "url" ? "󰌹" : qRow.modelData.kind === "library" ? "󰒋" : ""
+                  readonly property string artist: qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : ""
+                  readonly property string title: win.titleOf(qRow.modelData)
+                  text: sign ? I18n.marked(sign, I18n.apart(title) + artist) : title + artist
                   horizontalAlignment: Text.AlignLeft
                   color: win.foreground
                   font.family: win.fontFamily

@@ -90,7 +90,7 @@ func TestRemoteHold_WhatElseLetsGo(t *testing.T) {
 
 // Each step of the volume is a key of its own, within the limits, and mute goes once.
 func TestRemoteHold_NotTheVolume(t *testing.T) {
-	h, tm := holdingTerminal(t, "BEAM_TEST_KEY_WAIT=60")
+	h, tm := holdingTerminal(t, "RIMOKON_TEST_KEY_WAIT=60")
 	tm.Type(presses("-") + repeats("-") + repeats("-") + lets("-") + presses("m") + repeats("m") + lets("m"))
 	h.pressed("KEY_VOLDOWN", "KEY_VOLDOWN", "KEY_VOLDOWN", "KEY_MUTE")
 	tm.Type("q")
@@ -117,7 +117,7 @@ func TestRemoteHold_TheConnectionGoes(t *testing.T) {
 }
 
 func TestRemoteHold_TooLate(t *testing.T) {
-	h, tm := holdingTerminal(t, "BEAM_TEST_KEY_WAIT=0")
+	h, tm := holdingTerminal(t, "RIMOKON_TEST_KEY_WAIT=0")
 	tm.Type(presses("enter") + repeats("enter") + lets("enter") + presses("h") + lets("h") + "q")
 	tm.WantEnd(0)
 	tm.WaitFor("not sent, the TV is taking too long")
@@ -145,7 +145,7 @@ func TestRemoteHold_OnlyWhenAsked(t *testing.T) {
 func TestRemoteHold_TheHelpSaysHow(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"help", "remote"}, {"remote", "--help"}} {
-		if r := h.Beam(args...); r.Code != 0 || !strings.Contains(r.Out, "Samsung") || !strings.Contains(r.Out, "RIMOKON_REMOTE_KEY_EVENTS=1") {
+		if r := h.Rimokon(args...); r.Code != 0 || !strings.Contains(r.Out, "Samsung") || !strings.Contains(r.Out, "RIMOKON_REMOTE_KEY_EVENTS=1") {
 			t.Errorf("%q exit %d, said %q", args, r.Code, r.Out)
 		}
 	}

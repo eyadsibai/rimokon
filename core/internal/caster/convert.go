@@ -11,8 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Encoder is a graphics card's video encoder, as ffmpeg knows it.
@@ -38,10 +39,10 @@ type Encoders struct {
 	works             func(ctx context.Context, args ...string) bool
 }
 
-// Get is the encoder to use, or nil for the CPU. CAST_HWENC picks a kind, or turns them off.
+// Get is the encoder to use, or nil for the CPU. RIMOKON_CAST_HWENC picks a kind, or turns them off.
 func (e *Encoders) Get(ctx context.Context) *Encoder {
-	pref, _ := config.Setting("CAST_HWENC", "auto")
-	pref = py.Lower(py.Strip(pref))
+	pref, _ := config.Setting("RIMOKON_CAST_HWENC", "auto")
+	pref = textfmt.Lower(textfmt.Strip(pref))
 	if slices.Contains([]string{"off", "none", "cpu", "0", "false"}, pref) {
 		return nil
 	}
@@ -137,6 +138,7 @@ type Conversion struct {
 	Fallback       []string // Video on the CPU, for when the graphics card's encoder fails; nil when there's no other way
 	Audio          []string
 	length         float64 // of a WAV stream's sound, from its start; 0 when it isn't known
+	frames         int64   // of an MP3 that goes as a file (asFile); 0 for a stream
 	warnOnFallback bool    // only the CPU would have needed the missing HDR filters
 }
 
@@ -173,7 +175,7 @@ func (c *Conversion) Args(at float64, onCPU bool) []string {
 			args = append(args, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
 		}
 		if at != 0 && !c.Live {
-			args = append(args, "-ss", py.FloatRepr(at))
+			args = append(args, "-ss", jsonv.FloatRepr(at))
 		}
 		args = append(append(args, c.From...), "-i", in)
 	}

@@ -177,38 +177,10 @@ func frontendSources(t *testing.T, dir, ext string) []string {
 	return files
 }
 
-func sourceSection(t *testing.T, src, start, end string) string {
-	t.Helper()
-	_, rest, ok := strings.Cut(src, start)
-	if !ok {
-		t.Fatalf("source section %q is missing", start)
-	}
-	body, _, ok := strings.Cut(rest, end)
-	if !ok {
-		t.Fatalf("source section %q has no ending %q", start, end)
-	}
-	return body
-}
-
-func sourceHas(t *testing.T, text, want string) {
-	t.Helper()
-	if !strings.Contains(text, want) {
-		t.Errorf("source is missing %q", want)
-	}
-}
-
-func sourceOrder(t *testing.T, text, first, second string) {
-	t.Helper()
-	i, j := strings.Index(text, first), strings.Index(text, second)
-	if i < 0 || j < 0 || i >= j {
-		t.Errorf("source must contain %q before %q", first, second)
-	}
-}
-
 const (
 	qmlFrontend = "../../../.config/omarchy/plugins/eyad.rimokon"
 	appFrontend = "../../../apps/linux"
-	macFrontend = "../../../macos/Sources/Beam"
+	macFrontend = "../../../macos/Sources/Rimokon"
 )
 
 // This reads the source, as no window can be tried with every command that a later change may add. What
@@ -244,6 +216,7 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 	}
 }
 
+// The Mac app's source, for the same reason. What its commands of today are given is seen in macos/Tests/AppTests.
 func TestMacAppKeepsPastedValuesOffArgv(t *testing.T) {
 	for _, file := range frontendSources(t, macFrontend, ".swift") {
 		t.Run(filepath.Base(file), func(t *testing.T) {
@@ -251,38 +224,5 @@ func TestMacAppKeepsPastedValuesOffArgv(t *testing.T) {
 				t.Errorf("pasted values may reach command arguments: %q", bad)
 			}
 		})
-	}
-	caster := frontendSource(t, macFrontend, "Caster.swift")
-	sourceHas(t, caster, `command(args + ["--stdin"], input:`)
-	sourceHas(t, caster, `["library", "search", "--json", "--library", name, "--stdin"]`)
-	// A single pasted path must not become several targets.
-	body := sourceSection(t, caster, "func cast(_ args", "func play(")
-	sourceOrder(t, body, `$0 == "\n" || $0 == "\r"`, "command(")
-	// Why one was refused shows with a video there and without: after both
-	playing := sourceSection(t, frontendSource(t, macFrontend, "CastView.swift"), "private var nowPlaying: some View", "if !caster.group.isEmpty {")
-	sourceOrder(t, playing, "if caster.title.isEmpty {", "} else {")
-	sourceOrder(t, playing, "\n            } else {", "\n            }\n")
-	sourceOrder(t, playing, "\n            }\n", "\n            if !caster.error.isEmpty {")
-	sourceOrder(t, playing, "\n            if !caster.error.isEmpty {", "Text(caster.error)")
-}
-
-// The Mac's cast window offers no jump in a queue that only waits, paused: the caster refuses one (#819).
-// (The Linux windows run in the linuxapp contracts.)
-func TestMacAppOffersNoJumpInAQueueThatWaits(t *testing.T) {
-	caster := frontendSource(t, macFrontend, "Caster.swift")
-	sourceHas(t, caster, "var canSeek: Bool { active && !status.waiting && !status.live }") // CastStateTests reads it from a line
-	view := frontendSource(t, macFrontend, "CastView.swift")
-	slider, _, _ := strings.Cut(view, "Slider(value:")
-	if i := strings.LastIndex(slider, "if caster."); i < 0 || !strings.HasPrefix(slider[i:], "if caster.canSeek ") {
-		t.Error("the seek bar is there while the queue waits")
-	}
-	jumps := regexp.MustCompile(`(?m)^.*\["seek", "[-+]10"\].*\n(.*)$`).FindAllStringSubmatch(view, -1)
-	if len(jumps) != 2 {
-		t.Fatalf("%d jump buttons, want 2", len(jumps))
-	}
-	for _, j := range jumps {
-		if strings.TrimSpace(j[1]) != ".disabled(!caster.canSeek)" {
-			t.Errorf("a jump button stays on while the queue waits: %s", j[0])
-		}
 	}
 }

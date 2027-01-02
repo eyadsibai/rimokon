@@ -14,7 +14,7 @@ import (
 
 // Compile the existing scene grammar into a small, typed subset before
 // contacting either output. Never pass a scene line back to a shell.
-func (b *beam) selectedActivity(name string) ([]activityStep, error) {
+func (b *rimokon) selectedActivity(name string) ([]activityStep, error) {
 	if !isActivityName(name) || !isScene(name) || name == "status" || name == "stop" || name == "forget" {
 		return nil, exitcode.Wrong("activity needs a saved scene; see: rimokon scenes")
 	}
@@ -22,9 +22,9 @@ func (b *beam) selectedActivity(name string) ([]activityStep, error) {
 	if err != nil {
 		var bad sceneError
 		if errors.As(err, &bad) {
-			return nil, fmt.Errorf("activity: invalid command on line %d; nothing ran", bad.line)
+			return nil, fmt.Errorf("activity line %d: invalid command; nothing ran", bad.line)
 		}
-		return nil, errors.New("activity: cannot read that scene")
+		return nil, errors.New("can't read that scene")
 	}
 	if len(lines) == 0 || len(lines) > 128 {
 		return nil, errors.New("an activity needs 1 to 128 steps")

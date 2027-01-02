@@ -1,11 +1,11 @@
 //go:build linux || darwin
 
-// Package lg is beam's contract on an LG TV: what each command prints, its exit code, and
+// Package lg is rimokon's contract on an LG TV: what each command prints, its exit code, and
 // what the TV got. Each test has a simulated TV of its own (internal/sim/lg).
 //
-// This file is what the tests share. beam status and the sleep timer are in
+// This file is what the tests share. rimokon status and the sleep timer are in
 // status_test.go; on and off in power_test.go; the volume in sound_test.go; which TV a
-// command goes to in whichtv_test.go; beam youtube in youtube_test.go; beam tv <command>,
+// command goes to in whichtv_test.go; rimokon youtube in youtube_test.go; rimokon tv <command>,
 // and a speaker linked in tv_test.go.
 package lg
 
@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -32,11 +33,15 @@ const (
 	muted   = "power:   Active\napp:     " + liveTV + "\nvolume:  12 (muted)\n"
 	woken   = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)\n"
 	prompt  = "Accept the pairing prompt on the TV...\n"
-	noMAC   = "beam: no MAC address saved yet; run any rimokon command once while the TV is on\n"
-	noWOL   = "BEAM_TEST_NO_WOL=1" // the wake packet is made, not sent
-	nowhere = "127.0.0.9"          // a loopback address nothing answers on
-	config  = "config/beam/config.toml"
-	scenes  = "config/beam/scenes"
+	noMAC   = "rimokon: no MAC address saved yet; run any rimokon command once while the TV is on\n"
+	noWOL   = "RIMOKON_TEST_NO_WOL=1" // the wake packet is made, not sent
+	nowhere = "127.0.0.9"             // a loopback address nothing answers on
+	config  = "config/rimokon/config.toml"
+	scenes  = "config/rimokon/scenes"
+
+	baseHomeApp = "com.webos.app.home"
+	baseBrowser = "com.webos.app.browser"
+	baseYouTube = "youtube.leanback.v4"
 )
 
 // to is changes to the simulator (lg.Sim.Set says what there is).
@@ -85,7 +90,7 @@ func (h *home) newSim() *contract.Sim {
 // pair pairs the TV called name, sim, as any first command does, and clears what that did.
 func (h *home) pair(name string, sim *contract.Sim) {
 	h.t.Helper()
-	h.Home.Beam("-t", name, "vol").Want(0, "12\n", prompt)
+	h.Home.Rimokon("-t", name, "vol").Want(0, "12\n", prompt)
 	sim.Set(to{"clear": true})
 }
 
@@ -132,7 +137,7 @@ func (h *home) input(text string) *home {
 	return &with
 }
 
-// start starts beam with these arguments, its stdin closed.
+// start starts rimokon with these arguments, its stdin closed.
 func (h *home) start(args ...string) *contract.Process {
 	h.t.Helper()
 	p := h.Start(args...)
@@ -151,6 +156,22 @@ func stateOf(t *testing.T, sim *contract.Sim) (s lg.State) {
 	t.Helper()
 	sim.State(&s)
 	return s
+}
+
+// baseWantApp checks which app is on screen, and baseWantLaunches what the TV was told to open.
+func (h *home) baseWantApp(want string) {
+	h.t.Helper()
+	if got := h.state().App; got != want {
+		h.t.Errorf("app %q, want %q", got, want)
+	}
+}
+
+func (h *home) baseWantLaunches(want ...lg.Launch) {
+	h.t.Helper()
+	got := h.state().Launches
+	if len(got) != len(want) || (len(want) != 0 && !reflect.DeepEqual(got, want)) {
+		h.t.Errorf("launches %+v, want %+v", got, want)
+	}
 }
 
 // wantPower and wantVolume check the TV's.
@@ -181,14 +202,12 @@ func (h *home) untilOff() {
 	h.Until("the TV to turn off", func() bool { return h.state().Power == "off" })
 }
 
-// unreachable is what beam says when nothing answers on the TV's port, a pattern: why, in
+// unreachable is what rimokon says when nothing answers on the TV's port, a pattern: why, in
 // the parentheses, is the system's own words.
-func unreachable(host string) string {
-	return `beam: TV at ` + strings.ReplaceAll(host, ".", `\.`) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
-}
+const unreachable = `rimokon: TV not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
 
 // key is where the client key for the TV called living is kept.
-const key = "config/beam/keys/living.lg-client-key"
+const key = "config/rimokon/keys/living.lg-client-key"
 
 // read is a file of the home's.
 func (h *home) read(path string) string {
@@ -205,10 +224,10 @@ func (h *home) scene(name, text string) {
 	h.File(filepath.Join(scenes, name), text, 0o600)
 }
 
-// beamPath is the installed beam, as its readlink -f sees it.
-func (h *home) beamPath() string {
+// rimokonPath is the installed rimokon, as its readlink -f sees it.
+func (h *home) rimokonPath() string {
 	h.t.Helper()
-	p, err := filepath.EvalSymlinks(h.Path("install/bin/beam"))
+	p, err := filepath.EvalSymlinks(h.Path("install/bin/rimokon"))
 	must(h.t, err)
 	return p
 }
@@ -223,7 +242,7 @@ func must(t *testing.T, err error) {
 // name is a subtest's name for these arguments.
 func name(args []string) string { return strings.Join(args, " ") }
 
-// statusJSON is beam status --json for living, on, with each old text (there once) as new.
+// statusJSON is rimokon status --json for living, on, with each old text (there once) as new.
 func (h *home) statusJSON(oldnew ...string) string {
 	h.t.Helper()
 	return replaced(h.t, contract.StatusGolden(h.t, "status.json"), append(oldnew, "HOST", h.host)...)

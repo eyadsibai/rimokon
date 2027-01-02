@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// Only a YouTube link says where to start (the rest is in the lg driver's links test, over
-// the cases both languages share).
+// Only a YouTube link says where to start. links_test.go has which links have a video.
 func TestStart(t *testing.T) {
 	for link, want := range map[string]int{
 		"https://youtu.be/dQw4w9WgXcQ?t=1m5s":              65,

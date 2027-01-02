@@ -57,7 +57,7 @@ func TestHeard(t *testing.T) {
 
 func TestCastingPort(t *testing.T) {
 	for set, want := range map[string]int{"": 8765, "8799": 8799, "x": 8765, "0": 8765, "65536": 8765} {
-		t.Setenv("DLNA_PORT", set)
+		t.Setenv("RIMOKON_DLNA_PORT", set)
 		if got := CastingPort(); got != want {
 			t.Errorf("%q: %d", set, got)
 		}
@@ -235,7 +235,7 @@ func TestAskerGoesStraightAndGivesUp(t *testing.T) {
 	}
 }
 
-// What Python's http.client let pass, net/http doesn't.
+// Headers that net/http doesn't let pass
 func TestAskWithOddHeaders(t *testing.T) {
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
@@ -301,7 +301,7 @@ func TestNoKnockWhenOff(t *testing.T) {
 	if got := openPorts(context.Background(), []Network{away}, 1, 2); len(got) != 0 || len(tried) != 0 {
 		t.Error(got, tried)
 	}
-	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "0")
 	if openPorts(context.Background(), []Network{away}, 1, 2); len(tried) != 2*5 || tried["192.0.2.1:1"] {
 		t.Error(tried)
 	}
@@ -399,6 +399,7 @@ func TestKnocks(t *testing.T) {
 func TestDescribe(t *testing.T) {
 	const avr = "<deviceType>urn:schemas-denon-com:device:ACT-Denon:1</deviceType>"
 	const yamaha = "<yamaha:X_yxcControlURL>\n/YamahaExtendedControl/v1/ </yamaha:X_yxcControlURL>"
+	const player = "<serviceType>urn:schemas-upnp-org:service:AVTransport:1</serviceType>"
 	for _, c := range []struct {
 		xml  string
 		want description
@@ -412,10 +413,18 @@ func TestDescribe(t *testing.T) {
 		{"<friendlyName>Living\x1b]0;pwned\a Room&#27;[2J</friendlyName><manufacturer>Evil\rCo\x00\xff</manufacturer>",
 			description{name: "Living]0;pwned Room[2J", maker: "Evil Co"}},
 		{"<modelName> </modelName><modelDescription>A TV</modelDescription>", description{model: "A TV"}},
-		{"<modelName>LG TV</modelName><modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", description{model: "LG TV", beforeWebOS: true}},
-		{"<modelName>LG TV</modelName><modelDescription>UPnP Media Renderer 1.0</modelDescription>", description{model: "LG TV", beforeWebOS: true}},
-		{"<modelName>LG TV</modelName><modelDescription>LG WebOSTV DMRplus</modelDescription>", description{model: "LG TV"}},
-		{"<friendlyName>NetCast</friendlyName><modelName>LG TV</modelName>", description{name: "NetCast", model: "LG TV"}}, // its owner named it so
+		{player + "<modelName>LG TV</modelName><modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", description{model: "LG TV", plays: true, older: true}},
+		{player + "<modelName>LG TV</modelName><modelDescription>UPnP Media Renderer 1.0</modelDescription>", description{model: "LG TV", plays: true, older: true}},
+		{player + "<modelName>LG TV</modelName><modelDescription>LG WebOSTV DMRplus</modelDescription>", description{model: "LG TV", plays: true}},
+		{player + "<friendlyName>NetCast</friendlyName><modelName>LG TV</modelName>", description{name: "NetCast", model: "LG TV", plays: true}}, // its owner named it so
+		{player + "<sec:ProductCap>Y2012,WebURIPlayable,SeekTRACK_NR</sec:ProductCap>", description{plays: true, older: true}},
+		{player + "<sec:ProductCap>Tizen,Y2015,WebURIPlayable</sec:ProductCap>", description{plays: true, older: true}},
+		{player + "<sec:ProductCap>Tizen,Y2016,WebURIPlayable</sec:ProductCap>", description{plays: true}},
+		{player + "<sec:ProductCap>Y2015,ENCP,Y2016</sec:ProductCap>", description{plays: true}}, // the newest counts
+		{player + "<sec:ProductCap>XY2014,Y20140,y2014,smi</sec:ProductCap>", description{plays: true}},
+		{player + "<serialNumber>20081224DMR</serialNumber>", description{plays: true, older: true}},
+		{player + "<serialNumber>20160113DMR</serialNumber>", description{plays: true}},
+		{"<sec:ProductCap>Tizen,Y2015</sec:ProductCap>", description{}}, // its remote's, which may be a year behind
 		{avr, description{heos: true}},
 		{yamaha, description{musicCast: true}},
 		{"<yamaha:X_yxcControlURL>/Other/v1/</yamaha:X_yxcControlURL>", description{}},
@@ -434,9 +443,17 @@ func TestSamsungInfo(t *testing.T) {
 		`{"device": {"name": 5}}`: "5//true", `{}`: "//true",
 		`[]`: "//false", `"text"`: "//false", `3`: "//false", `null`: "//false", `{"device": "x"}`: "//false", `{"device": null}`: "//false",
 		strings.Repeat("[", 100000) + strings.Repeat("]", 100000): "//false", "": "//false",
+		// The model begins with the year
+		`{"device": {"model": "14_X14_BT"}}`: "//true older", `{"device": {"model": "15_HAWKM_UHD_2D"}}`: "//true older",
+		`{"device": {"model": "16_JAZZL_UHD_BASIC"}}`: "//true", `{"device": {"model": "21_NIKEM2_QTV"}}`: "//true",
+		`{"device": {"model": "15"}}`: "//true", `{"device": {"model": "1_X"}}`: "//true", `{"device": {"model": "_15"}}`: "//true", `{"device": {"model": 14}}`: "//true",
 	} {
-		name, model, ok := samsungInfo([]byte(body))
-		if got := fmt.Sprintf("%s/%s/%v", name, model, ok); got != want {
+		name, model, older, ok := samsungInfo([]byte(body))
+		got := fmt.Sprintf("%s/%s/%v", name, model, ok)
+		if older {
+			got += " older"
+		}
+		if got != want {
 			t.Errorf("%.40s: %s", body, got)
 		}
 	}
@@ -445,7 +462,7 @@ func TestSamsungInfo(t *testing.T) {
 func TestKindOf(t *testing.T) {
 	screen, sound := &Cast{Name: "TV", Video: true}, &Cast{Name: "Home"}
 	plays := func(maker string) description { return description{maker: maker, plays: true} }
-	oldLG := description{maker: "LG Electronics.", plays: true, beforeWebOS: true}
+	old := func(maker string) description { return description{maker: maker, plays: true, older: true} }
 	ports := func(p ...int) map[int]bool {
 		m := map[int]bool{}
 		for _, p := range p {
@@ -467,16 +484,18 @@ func TestKindOf(t *testing.T) {
 		{want: "lg", open: ports(3001), d: plays("LGE")},
 		{want: "lg", open: ports(3001), d: plays(""), h: heard{server: "webos/4.1.0 upnp/1.0"}},
 		{want: "lg", d: plays("LG Electronics")},
-		{want: "dlna", d: oldLG},
-		{want: "lg", d: oldLG, open: ports(3001)}, // what only a TV with webOS has goes before what its player says
-		{want: "lg", d: oldLG, h: heard{webOS: true}},
-		{want: "dlna", d: description{maker: "Panasonic", plays: true, beforeWebOS: true}},
+		{want: "dlna", d: old("LG Electronics.")},
+		{want: "lg", d: old("LG Electronics."), open: ports(3001)}, // what only a TV with webOS has goes before what its player says
+		{want: "lg", d: old("LG Electronics."), h: heard{webOS: true}},
+		{want: "dlna", d: old("Panasonic")},
 		{want: "", d: description{maker: "LG Electronics"}}, // a fridge, say
 		{want: "chromecast", open: ports(3001), d: plays("VIZIO"), c: screen},
 		{want: "dlna", open: ports(3001), d: plays("VIZIO")},
 		{want: "samsung", open: ports(8001)},
 		{want: "samsung", h: heard{samsung: true}},
 		{want: "samsung", d: description{maker: "Samsung Electronics"}},
+		{want: "dlna", d: old("Samsung Electronics")},
+		{want: "dlna", d: old("Samsung Electronics"), h: heard{samsung: true}, open: ports(8001)}, // as one of 2014 answers, and a newer one too
 		{want: "androidtv", open: ports(6466)},
 		{want: "androidtv", open: ports(6466), d: plays("Sony"), c: screen},
 		{want: "heos", h: heard{act: true}, d: plays("Denon")},

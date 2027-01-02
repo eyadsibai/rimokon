@@ -16,10 +16,10 @@ const (
 	browserApp   = "com.webos.app.browser"
 	youtubeApp   = "youtube.leanback.v4"
 	hdmiApp      = "com.webos.app.hdmi"
-	clipName     = "beam-e2e-clip.mp4"
-	longClipName = "beam-e2e-long.mp4"
+	clipName     = "rimokon-e2e-clip.mp4"
+	longClipName = "rimokon-e2e-long.mp4"
 	// secondClipName follows it in the queue journey.
-	secondClipName = "beam-e2e-long-b.mp4"
+	secondClipName = "rimokon-e2e-long-b.mp4"
 	searchText     = "nature documentary"
 )
 
@@ -97,8 +97,9 @@ func allowedArgs(r *runner, args []string) bool {
 		{"off"}, {"on"}, {"tv", "on"}, {"wait-tv", "40"}, {"tv", "off", "--cancel"},
 		{"tv", "input"}, {"tv", "apps"}, {"tv", "apps", "--json"}, {"tv", "remote"}, {"tv", "pipe"},
 		{"tv", "key", "RIGHT", "LEFT", "UP", "DOWN"}, {"tv", "key", "HOME"}, {"tv", "key", "BACK"},
-		{"tv", "notify", "beam e2e test"}, {"tv", "notify", arabicNotice},
+		{"tv", "notify", englishNotice}, {"tv", "notify", arabicNotice},
 		{"tv", "key", "RIGHT", "RIGHT"}, {"tv", "key", "LEFT", "LEFT"}, {"tv", "close", browserApp}, {"tv", "close", "youtube"},
+		{"tv", "close", "--home", browserApp}, {"tv", "close", "--home", youtubeApp},
 		{"tv", "screen", "on"}, {"tv", "screen", "off"},
 		{"youtube", "search", "--on-tv", searchText}, {"youtube", "search", "--on-tv", "--stdin"},
 		{"seek", "30"}, {"seek", "+10"}, {"seek", "-5"},

@@ -15,8 +15,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func newControlSim(t *testing.T) *Sim {
@@ -74,11 +74,11 @@ func askControlStatus(t *testing.T, c net.Conn, id int) {
 	if err != nil {
 		t.Fatalf("sender no longer answers after invalid control: %v", err)
 	}
-	data, err := py.Load([]byte(msg.Payload))
+	data, err := jsonv.Load([]byte(msg.Payload))
 	if err != nil {
 		t.Fatal(err)
 	}
-	reply := py.AsObject(data)
+	reply := jsonv.AsObject(data)
 	if reply.Get("type") != "RECEIVER_STATUS" || !numEqual(reply.Get("requestId"), id) {
 		t.Fatalf("unexpected sender reply (possibly a partial control broadcast): %s", msg.Payload)
 	}
@@ -125,12 +125,12 @@ func TestInvalidControlLeavesStateAndSenderUnchanged(t *testing.T) {
 			}
 			c := openControlSender(t, s)
 			askControlStatus(t, c, 1)
-			before := py.Dumps(s.State(), true)
+			before := jsonv.Dumps(s.State(), true)
 			code, reply := postControl(t, s, tc.body)
 			if code != http.StatusBadRequest {
 				t.Errorf("invalid control: status %d, %s", code, reply)
 			}
-			if after := py.Dumps(s.State(), true); before != after {
+			if after := jsonv.Dumps(s.State(), true); before != after {
 				t.Errorf("invalid control changed the fixture\nbefore: %s\n after: %s", before, after)
 			}
 			askControlStatus(t, c, 2)
@@ -145,7 +145,7 @@ func TestCombinedPlayingAndFinishControl(t *testing.T) {
 		t.Fatalf("combined control: status %d, %s", code, reply)
 	}
 	if state := s.State(); state.Get("app") != castv2.MediaReceiver || state.Get("media") != nil {
-		t.Fatalf("combined playing+finish did not complete: %s", py.Dumps(state, true))
+		t.Fatalf("combined playing+finish did not complete: %s", jsonv.Dumps(state, true))
 	}
 	s.mu.Lock()
 	reason := s.lastIdle.Get("idleReason")
@@ -174,12 +174,12 @@ func TestRefusalReopenFailureLeavesControlUnchanged(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer holder.Close()
-			before := py.Dumps(s.State(), true)
+			before := jsonv.Dumps(s.State(), true)
 			code, reply := postControl(t, s, tc.body)
 			if code != http.StatusBadRequest {
 				t.Errorf("occupied port: status %d, %s", code, reply)
 			}
-			if after := py.Dumps(s.State(), true); before != after {
+			if after := jsonv.Dumps(s.State(), true); before != after {
 				t.Errorf("failed reopen changed the fixture\nbefore: %s\n after: %s", before, after)
 			}
 			if err := holder.Close(); err != nil {
@@ -187,7 +187,7 @@ func TestRefusalReopenFailureLeavesControlUnchanged(t *testing.T) {
 			}
 			code, reply = postControl(t, s, tc.body)
 			state := s.State()
-			if code != http.StatusOK || py.Truthy(state.Get("refuse")) || state.Get("name") != tc.wantName || !numEqual(state.Get("volume"), tc.wantVolume) {
+			if code != http.StatusOK || jsonv.Truthy(state.Get("refuse")) || state.Get("name") != tc.wantName || !numEqual(state.Get("volume"), tc.wantVolume) {
 				t.Fatalf("retry after releasing port: status %d, %s", code, reply)
 			}
 			askControlStatus(t, openControlSender(t, s), 1)
@@ -200,14 +200,14 @@ func TestDropAfterRejectsOverflowAtomically(t *testing.T) {
 	if err := s.Set(map[string]any{"drop_after": 3}); err != nil {
 		t.Fatal(err)
 	}
-	before := py.Dumps(s.State(), true)
+	before := jsonv.Dumps(s.State(), true)
 	large := "1" + strings.Repeat("0", 309)
 	for _, value := range []string{large, "-" + large, strconv.Quote(large), strconv.Quote("-" + large), "1e20", "-1e20"} {
 		code, reply := postControl(t, s, `{"name":"changed","drop_after":`+value+`}`)
 		if code != http.StatusBadRequest {
 			t.Errorf("drop_after %s: status %d, %s", value, code, reply)
 		}
-		if after := py.Dumps(s.State(), true); before != after {
+		if after := jsonv.Dumps(s.State(), true); before != after {
 			t.Errorf("out-of-range drop_after changed state: %s", after)
 		}
 	}

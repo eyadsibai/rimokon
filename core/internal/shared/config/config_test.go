@@ -10,10 +10,10 @@ import (
 func sandbox(t *testing.T) string {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
-	t.Setenv("BEAM_NO_DISCOVERY", "1")
+	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
-	t.Setenv("BEAM_TV", "")
+	t.Setenv("RIMOKON_TV", "")
 	return dir
 }
 
@@ -40,7 +40,7 @@ func TestLearnedUnderConfigFieldByField(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Value("BEAM_TV_tv"); got != "lg 127.0.0.2 mac=aa" {
+	if got := s.Value("RIMOKON_TV_tv"); got != "lg 127.0.0.2 mac=aa" {
 		t.Errorf("merged TV = %q", got)
 	}
 	if got := s.Value("OTHER"); got != "x" {
@@ -61,8 +61,7 @@ func TestNotUTF8(t *testing.T) {
 	}
 }
 
-// The text of Python's UnicodeDecodeError for each way bytes aren't UTF-8 (checked against
-// CPython: bytes.decode()).
+// Each kind of invalid UTF-8 has its own error message and byte range.
 func TestNotUTF8Text(t *testing.T) {
 	for in, want := range map[string]string{
 		"A=\xff\n":          "'utf-8' codec can't decode byte 0xff in position 2: invalid start byte",

@@ -40,8 +40,8 @@ var (
 	nameRetry    = [2]float64{30, 600}     // first and longest wait before asking again for a name someone else holds
 	settleWait   = 1500 * time.Millisecond // after a key or a cast's end, before asking the TV
 	reapWait     = 2 * time.Second         // for a killed command's output to close
-	statusWait   = 20 * time.Second        // for beam tv status
-	commandWait  = 30 * time.Second        // for a key, a seek, beam vol
+	statusWait   = 20 * time.Second        // for TV status
+	commandWait  = 30 * time.Second        // for keys, seeks and volume
 	castLineMax  = 4 << 20
 )
 
@@ -51,7 +51,7 @@ const (
 	playerIface = "org.mpris.MediaPlayer2.Player"
 )
 
-// Run is beam mpris, until a signal or the bus ends it.
+// Run publishes the media player until a signal or the end of the bus connection.
 func Run(args []string, o Options) int {
 	if len(args) > 0 && (args[0] == "-h" || args[0] == "--help" || args[0] == "help") {
 		fmt.Fprint(o.Stdout, Help)
@@ -150,14 +150,13 @@ type bridge struct {
 	held      *hold           // what the last call here did
 }
 
-// log is a note on stderr, and in beam's log (the note redacted).
+// log writes a redacted note to stderr and the log.
 func (b *bridge) log(note string) { b.logSafe(note, "", note) }
 
-// logSafe is a note on stderr, and in beam's log: safe (Beam's own words) and detail (free
-// text, redacted).
+// logSafe combines a fixed message with redacted free text for stderr and the log.
 func (b *bridge) logSafe(note, safe, detail string) {
 	b.errMu.Lock()
-	fmt.Fprintln(b.o.Stderr, naming.Command()+" mpris: "+note)
+	fmt.Fprintln(b.o.Stderr, naming.Front("mpris")+note)
 	b.errMu.Unlock()
 	rimokonlog.LogSafe("mpris", "WARN", safe, detail)
 }
@@ -194,7 +193,7 @@ func (b *bridge) update() {
 	}
 	expected := b.position() // where the last report has it now (b.cast is already the next)
 	v := decide(b.cast, b.tv, b.o.Remote, b.assumed, b.o.Speaker)
-	b.view, b.posAt, b.moving = v, time.Now(), b.cast.state() == "playing"
+	b.view, b.posAt, b.moving = v, time.Now(), b.cast.state() == "playing" && !truthy(b.cast["jump_waits"])
 	snap := b.snapshot()
 	changed, said := map[string]dbus.Variant{}, map[string]string{}
 	for _, k := range changing {
@@ -473,12 +472,15 @@ func (b *bridge) act(action string) {
 		}
 	}
 	if v.source == "cast" {
+		if action == "Next" && !v.canNext || action == "Previous" && !v.canPrev { // MPRIS wants no effect then
+			return
+		}
 		b.press("", b.o.Cast, castCommand[action])
 		return
 	}
 	var verb string
 	verb, b.assumed = tvCommand(action, b.assumed)
-	b.press("", b.o.Beam, "tv", verb)
+	b.press("", b.o.Rimokon, "tv", verb)
 	b.update()
 	b.poke()
 }
@@ -517,7 +519,7 @@ func (b *bridge) spawn(argv ...string) {
 // onTV is spawn for a rimokon command that changes what the TV does: the TV is asked once it's done.
 func (b *bridge) onTV(words ...string) {
 	b.background(func() {
-		b.run("", append([]string{b.o.Beam}, words...)...)
+		b.run("", append([]string{b.o.Rimokon}, words...)...)
 		b.poke()
 	})
 }
@@ -556,8 +558,8 @@ func (b *bridge) run(input string, argv ...string) {
 	}
 }
 
-// command runs argv in a session of its own, and kills all of that if it runs past wait or
-// beam mpris ends first. It waits for the command's output to close only reapWait after that.
+// command starts a separate session. Stop the whole session when the wait or the player ends, then
+// allow reapWait for the output to close.
 func (b *bridge) command(wait time.Duration, stdin string, stdout, stderr io.Writer, argv ...string) (int, error) {
 	ctx, cancel := context.WithTimeout(b.ctx, wait)
 	defer cancel()
@@ -590,8 +592,7 @@ func (b *bridge) command(wait time.Duration, stdin string, stdout, stderr io.Wri
 
 var commandWord = lazy.Pattern(`^-{0,2}[a-z][a-z0-9-]{0,23}$`)
 
-// what is a command for the log: its program's name and its first word, if that's a
-// command word (as tvcommon.log_args has it).
+// what limits the log to the program name and a known command word. Other arguments may be private.
 func what(argv []string) string {
 	words := append([]string{filepath.Base(argv[0])}, argv[1:min(2, len(argv))]...)
 	for i, w := range words {
@@ -669,7 +670,7 @@ func (b *bridge) watchTV() {
 	for b.ctx.Err() == nil {
 		asked := time.Now()
 		var out strings.Builder
-		code, err := b.command(statusWait, "", &out, io.Discard, b.o.Beam, "tv", "status")
+		code, err := b.command(statusWait, "", &out, io.Discard, b.o.Rimokon, "tv", "status")
 		if b.ctx.Err() != nil {
 			return
 		}

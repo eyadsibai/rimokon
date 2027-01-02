@@ -19,10 +19,10 @@ import (
 	"time"
 )
 
-// TestMain gives every test here a scratch home: DLNA_PORT is read from the settings, and
+// TestMain gives every test here a scratch home: RIMOKON_DLNA_PORT is read from the settings, and
 // no test may read the real ones.
 func TestMain(m *testing.M) {
-	home, err := os.MkdirTemp("", "beam-dlna-test-")
+	home, err := os.MkdirTemp("", "rimokon-dlna-test-")
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_DATA_HOME": filepath.Join(home, "share"),
 		"XDG_CACHE_HOME": filepath.Join(home, "cache"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
-		"BEAM_TV": "", "BEAM_NO_DISCOVERY": "1", "DLNA_PORT": "0"} {
+		"RIMOKON_TV": "", "RIMOKON_NO_DISCOVERY": "1", "RIMOKON_DLNA_PORT": "0"} {
 		os.Setenv(k, v)
 	}
 	code := m.Run()
@@ -133,13 +133,17 @@ func (r *renderer) sent() []string {
 func TestLibraryVolumeAndMute(t *testing.T) {
 	tv := newRenderer(t)
 	ctx := context.Background()
-	tv.answer("GetVolume", "<CurrentVolume>23</CurrentVolume>")
-	if level, known, err := Volume(ctx, tv.host); err != nil || !known || level != 23 {
-		t.Errorf("Volume = %d %v %v, want 23", level, known, err)
+	tv.answer("GetVolume", "<CurrentVolume>23</CurrentVolume>") // and it refuses GetMute
+	if level, muted, err := Volume(ctx, tv.host); err != nil || level == nil || *level != 23 || muted != nil {
+		t.Errorf("Volume = %v %v %v, want 23", level, muted, err)
+	}
+	tv.answer("GetMute", "<CurrentMute>1</CurrentMute>")
+	if level, muted, err := Volume(ctx, tv.host); err != nil || level == nil || *level != 23 || muted == nil || !*muted {
+		t.Errorf("Volume = %v %v %v, want 23 and muted", level, muted, err)
 	}
 	tv.answer("GetVolume", "<CurrentVolume></CurrentVolume>")
-	if _, known, err := Volume(ctx, tv.host); err != nil || known {
-		t.Errorf("a reply with no level: known %v, err %v", known, err)
+	if level, muted, err := Volume(ctx, tv.host); err != nil || level != nil || muted == nil || !*muted {
+		t.Errorf("a reply with no level: %v %v %v", level, muted, err)
 	}
 	tv.answer("SetVolume", "<ok/>")
 	tv.answer("SetMute", "<ok/>")
@@ -159,7 +163,7 @@ func TestLibraryVolumeAndMute(t *testing.T) {
 			t.Errorf("GetMute on %s = %v %v", c.reply, muted, err)
 		}
 	}
-	want := []string{"GetVolume", "GetVolume", "SetVolume DesiredVolume=100", "SetVolume DesiredVolume=0",
+	want := []string{"GetVolume", "GetMute", "GetVolume", "GetMute", "GetVolume", "GetMute", "SetVolume DesiredVolume=100", "SetVolume DesiredVolume=0",
 		"SetMute DesiredMute=1", "SetMute DesiredMute=0", "GetMute", "GetMute", "GetMute"}
 	if got := tv.sent(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("sent %q, want %q", got, want)
@@ -183,7 +187,7 @@ func TestLibraryNoAnswer(t *testing.T) {
 	}
 	host := fmt.Sprintf("127.%d.%d.%d", 100+rand.IntN(100), rand.IntN(250), 2+rand.IntN(250))
 	_, _, err := Volume(context.Background(), host)
-	if err == nil || !strings.HasPrefix(err.Error(), host+" didn't answer DLNA discovery.") {
+	if err == nil || !strings.HasPrefix(err.Error(), "the TV didn't answer DLNA discovery.") {
 		t.Errorf("no TV: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
@@ -192,15 +196,14 @@ func TestLibraryNoAnswer(t *testing.T) {
 	if _, _, err := Volume(ctx, host); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Errorf("ctx's end: %v after %v", err, time.Since(start))
 	}
-	os.Setenv("DLNA_PORT", "x")
-	defer os.Setenv("DLNA_PORT", "0")
-	if err := SetMute(context.Background(), host, true); err == nil || err.Error() != "DLNA_PORT isn't a number: 'x'" {
-		t.Errorf("a bad DLNA_PORT: %v", err)
+	os.Setenv("RIMOKON_DLNA_PORT", "x")
+	defer os.Setenv("RIMOKON_DLNA_PORT", "0")
+	if err := SetMute(context.Background(), host, true); err == nil || err.Error() != "RIMOKON_DLNA_PORT isn't a number: 'x'" {
+		t.Errorf("a bad RIMOKON_DLNA_PORT: %v", err)
 	}
 }
 
-// A context's end is errors.Is through soap and fetch, whatever the phase; the words are
-// urllib's as before.
+// Callers can use errors.Is to detect cancellation at any stage of soap or fetch.
 func TestContextEndUnwraps(t *testing.T) {
 	hold := make(chan struct{})
 	tv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
