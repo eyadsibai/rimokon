@@ -96,6 +96,7 @@
   "service.off": "مطفأ",
   "service.oldFolder": "إعداداتك من إصدار أقدم · افتح اللوحة لنقلها",
   "service.on": "يعمل",
+  "service.on.jumpWaits": "سيُستكمل من %1",
   "service.on.paused": "متوقف مؤقتًا",
   "service.on.playing": "قيد التشغيل",
   "service.on.starting": "يبدأ…",
