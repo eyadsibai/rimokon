@@ -145,6 +145,7 @@ To add a TV or speaker driver, start from [core/DRIVERS.md](core/DRIVERS.md): th
 A few rules keep the code easy to find your way in:
 
 - A package is named for what it does. What only one package uses stays in that package, and there's no `util` package. What a second one needs goes into `core/internal/shared`.
+- Whatever goes wrong is said on the standard error in one form: `rimokon: [what it's about: ]reason`. What it's about is the name of the TV or speaker, when several are set up. A part that goes on running, such as the pipe or the page's server, says its own name after that. `naming.Front` (`core/internal/shared/naming`) makes this beginning. Leave a device's address out, unless the person typed it or needs it, as in `rimokon setup`: people copy messages into reports and pictures. [A test](core/internal/contract/refusals/which_device_test.go) asks a device of each kind.
 - The commands import a driver only to register it. An error that a command has to recognise is one of `core/internal/device`, for every kind of TV.
 - A comment says what the code does, and why. Rimokon took over from older programs in Python and bash, which are gone, so "as the old one did" explains nothing. When something odd is there only for compatibility, say for whom: "kept for scripts that read it".
 

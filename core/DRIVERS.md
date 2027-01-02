@@ -234,7 +234,7 @@ To see that a suite would catch a mistake, make one: change a line of the driver
 
 ### A new device contract
 
-Add a sealed Go contract suite under `core/internal/contract/<kind>` using a simulator or local stand-in. Test the real `rimokon` CLI, including output, exit status, device requests, pairing and refusal cases. Set `RIMOKON_BIN` to the absolute path of a packaged executable when checking an artifact; use `-count=1`. Keep historical fixture expectations stable and use Go tests for new Go behavior.
+Add a sealed Go contract suite under `core/internal/contract/<kind>` using a simulator or local stand-in. Test the real `rimokon` CLI, including output, exit status, device requests, pairing and refusal cases. Set `RIMOKON_BIN` to the absolute path of a packaged executable when checking an artifact; use `-count=1`. Give your kind a row in `internal/contract/refusals/which_device_test.go` too: what it says when it doesn't answer, when a word is wrong, and when it can't do something. Keep historical fixture expectations stable and use Go tests for new Go behavior.
 
 ## 5. Hermetic tests (strict)
 
@@ -247,7 +247,7 @@ A Go test once woke a real TV through the real config, so these rules are not op
   - `wol.Send` only reaches loopback there; set `BEAM_TEST_NO_WOL=1` to build the packet and send nothing.
   - In a test of something else, a slow computer mustn't make a key too old to send: set `BEAM_TEST_KEY_WAIT=3600` (the contract homes do). With `0`, every key is too old.
   - A real broadcast runs only inside `scripts/tv-emulator run` or the sealed network ([native lab checks](internal/contract/labcheck_test.go)).
-- **No secrets in output.** Never put a token, key, MAC, link or a TV's raw reply in an error or a log message. Build errors from your own words plus the net/TLS error. Give TV replies to `rimokonlog` only as its redacted `message`. Add a Go contract case to the relevant suite under `internal/contract` that fails if any of them shows up.
+- **No secrets in output.** Never put a token, key, MAC, link or a TV's raw reply in an error or a log message, nor the device's address in an error. Build errors from your own words plus the net/TLS error. Give TV replies to `rimokonlog` only as its redacted `message`. Add a Go contract case to the relevant suite under `internal/contract` that fails if any of them shows up.
 - **Never against a real TV.** The simulators are the target. Checks on a real TV are deliberate and done by hand, never by a test.
 - `go test -race ./...`, `gofmt -l .` (empty) and `go vet ./...` must pass.
 

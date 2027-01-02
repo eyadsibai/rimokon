@@ -762,7 +762,7 @@ Each time you should see the same answer as before, after a few seconds, and the
 | Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
 | Any of them, with a `config.toml` that Rimokon can't change (home-manager's, say) | The same command, twice | The second answer comes as quickly as before the move. `rimokon doctor` names the new address, for your config. Once it's there, `rimokon doctor` doesn't say so any more |
 | Any of them, unplugged | The same command | An error after a few seconds. The address in the settings is as it was |
-| Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at …`, or for an Android TV `a different device answers at …`. The other device's volume is as it was |
+| Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at the TV's address`, with *the Roku's*, *the speaker's* and so on for some. For an Android TV it's `a different device answers at the TV's address`. The other device's volume is as it was |
 
 ### What a device is known by (#187)
 
