@@ -2,6 +2,7 @@ package calls
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -39,6 +40,25 @@ var (
 
 func anyApp(config.Recorder) bool { return true }
 
+// Only what belongs to nobody and names nobody is the sound server's own. Anything else is an app, also one that
+// says nothing of itself.
+func TestWhatTheSoundServerRecordsForItself(t *testing.T) {
+	for said, own := range map[string]bool{
+		`{"client": null, "properties": {"media.name": "loopback input"}}`: true,
+		`{"client": "n/a", "properties": {}}`:                              true, // pactl's own words where it has no null
+		`{"client": "43", "properties": {}}`:                               false,
+		`{"client": null, "properties": {"application.name": "Phone"}}`:    false,
+	} {
+		var s stream
+		if err := json.Unmarshal([]byte(said), &s); err != nil {
+			t.Fatal(err)
+		}
+		if s.own() != own {
+			t.Errorf("%s: %t", said, s.own())
+		}
+	}
+}
+
 func TestRecording(t *testing.T) {
 	s := server(t)
 	for _, test := range []struct {
@@ -54,6 +74,8 @@ func TestRecording(t *testing.T) {
 		{"what the computer plays", []pactl.Stream{{Program: "cava", Sound: true}}, "", true},
 		{"there's no microphone", []pactl.Stream{{Program: "zoom", Nothing: true}}, "", true},
 		{"one of them has the microphone", []pactl.Stream{{Program: "cava", Sound: true}, phone}, "my-softphone", true},
+		{"a loopback of the sound server's own", []pactl.Stream{{Server: true}}, "", false},
+		{"an app, and a noise filter in front of the microphone", []pactl.Stream{{Server: true}, phone}, "my-softphone", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			s.Records(test.streams...)
@@ -256,7 +278,8 @@ func TestWatchLooksByItself(t *testing.T) {
 
 // Nothing is asked again and again while no app records, or only one that never counts.
 func TestWatchIsQuietWithNobodyRecording(t *testing.T) {
-	for name, streams := range map[string][]pactl.Stream{"nobody": nil, "dictation": {{Program: "voxtype"}}} {
+	for name, streams := range map[string][]pactl.Stream{"nobody": nil, "dictation": {{Program: "voxtype"}},
+		"dictation through a noise filter": {{Program: "voxtype"}, {Server: true}}, "a loopback, to hear oneself": {{Server: true}}} {
 		t.Run(name, func(t *testing.T) {
 			s := server(t)
 			settingsAre(t, on)

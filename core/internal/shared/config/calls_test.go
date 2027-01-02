@@ -77,7 +77,8 @@ func TestWhichAppsCountAsACall(t *testing.T) {
 // What doctor calls an app can be written into the settings as it is.
 func TestAnAppsNameInTheSettings(t *testing.T) {
 	for want, app := range map[string]Recorder{"zoom": zoomCall, "teams": teamsCall, "discord": discordCall, "firefox": firefoxCall,
-		"program:my-softphone": softphone, "program:Some App": {Name: "Some App"}, "electron": {Name: "Chromium input", Program: "electron37"}} {
+		"program:my-softphone": softphone, "program:Some App": {Name: "Some App"},
+		"program:زووم": {Name: "زووم"}, "program:My \"Phone\" [31m 2": {Name: "My\n\"Phone\" \x1b[31m\t2"}, "electron": {Name: "Chromium input", Program: "electron37"}} {
 		if got := app.Setting(); got != want {
 			t.Errorf("%+v is %q, not %q", app, got, want)
 		}

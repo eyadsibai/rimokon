@@ -34,6 +34,7 @@ type Stream struct {
 	Paused  bool   `json:"paused,omitempty"`  // it has the microphone, and takes nothing from it now
 	Sound   bool   `json:"sound,omitempty"`   // it records what the computer plays, not the microphone
 	Nothing bool   `json:"nothing,omitempty"` // there's no microphone for it
+	Server  bool   `json:"server,omitempty"`  // it's no app's: a loopback or a filter of the sound server's own, which names none
 }
 
 // The sources: what the computer plays, and a microphone.
@@ -158,7 +159,12 @@ func outputs(now State) []object {
 		if s.ID != "" {
 			about["application.id"] = s.ID
 		}
-		list = append(list, object{"index": 44 + i, "driver": "PipeWire", "owner_module": nil, "client": "43", "source": source,
+		var client, module any = "43", nil
+		if s.Server { // as pactl 17 lists pactl load-module module-loopback; pw-loopback and a filter chain have no module either
+			client, module = nil, "536870916"
+			about = object{"media.name": "loopback-12-12 input", "media.class": "Stream/Input/Audio", "node.name": "input.loopback-12-12"}
+		}
+		list = append(list, object{"index": 44 + i, "driver": "PipeWire", "owner_module": module, "client": client, "source": source,
 			"sample_specification": "s16le 2ch 44100Hz", "corked": s.Paused, "mute": false, "balance": 0, "properties": about})
 	}
 	return list

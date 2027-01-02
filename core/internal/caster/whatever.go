@@ -79,6 +79,12 @@ func (c *Casting) Tell(ctx context.Context, play bool) error {
 
 func (c *Casting) Close() error { return nil }
 
+// leftAloneOnCall is asked again when the call's command comes: somebody can mark the TV as away from home
+// after the first look, while the same film is still on.
+func (st *status) leftAloneOnCall() bool {
+	return text(st.State.Get("kind")) == computerSound || remoteReceiver(st.TV, st.Host)
+}
+
 // castSummary is the service's word on it: with no playing when it casts nothing.
 func castSummary(st *status) *py.Object {
 	out := py.NewObject().Set("ok", true)
@@ -86,7 +92,7 @@ func castSummary(st *status) *py.Object {
 	switch {
 	case !starting && !underway(st):
 		return out
-	case text(st.State.Get("kind")) == computerSound, remoteReceiver(st.TV, st.Host):
+	case st.leftAloneOnCall():
 		return out.Set("playing", forTheCall)
 	case starting:
 		return out.Set("playing", "starting")

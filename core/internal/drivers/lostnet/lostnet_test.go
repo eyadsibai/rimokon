@@ -411,7 +411,9 @@ func TestACommandsKeyIsLostForGood(t *testing.T) {
 					defer p.Done()
 					return do(p.In(t.Context()), s)
 				}
+				none := tv.did()
 				until(t, "a first key", func() bool { return press(does["key"]) == nil })
+				until(t, "the TV to have it", func() bool { return tv.did() != none }) // an LG doesn't answer a key
 				before := tv.did()
 				must(t, tv.gate.Cut())
 				back := time.AfterFunc(3*time.Second, func() { tv.gate.Hear() })
