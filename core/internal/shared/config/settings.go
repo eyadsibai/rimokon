@@ -36,7 +36,7 @@ func AddressVariable(kind string) string {
 	case "roku":
 		return "ROKUTV_HOST"
 	case "firetv":
-		return "FIRETV_HOST"
+		return "BEAM_FIRETV_HOST"
 	case "chromecast", "dlna":
 		return CastAddressVariable
 	case "cec":

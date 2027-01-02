@@ -82,7 +82,7 @@ type asking struct {
 // errOtherKey is a key that another command made for the TV meanwhile.
 var errOtherKey = errors.New("the TV has a key already")
 
-// keyFile is where this computer's key for the TV is. A TV that FIRETV_HOST names has one under no TV's name.
+// keyFile is where this computer's key for the TV is. A TV that RIMOKON_FIRETV_HOST names has one under no TV's name.
 func (d *Driver) keyFile() string {
 	if d.elsewhere() {
 		return pair.Path(kind, "", keyName)
