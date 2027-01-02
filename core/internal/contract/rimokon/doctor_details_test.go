@@ -303,9 +303,9 @@ func TestDoctor_UnitsRunningBeam(t *testing.T) {
 	root := h.Path("config/systemd/user")
 	for path, body := range map[string]string{
 		"fine.service":                "[Service]\nExecStart=rimokon tv off\nExecStop=rimokon notify 'beam is gone'\n",
-		"both.service":                "[Service]\nExecStart=sh -c 'sleep 1; %h/bin/beam off'\nExecStop=-beam off\n",
-		"bed.service.d/override.conf": "[Service]\nExecStart=\nExecStart=/usr/bin/env A=1 beam off\n",
-		"service.d/tv.conf":           "[Service]\nExecStartPre=@beam on\n",
+		"both.service":                "[Service]\nExecStart=sh -c 'sleep 1; %h/bin/beam off'\nExecStop=-%h/gone/beam off\n",
+		"bed.service.d/override.conf": "[Service]\nExecStart=\nExecStart=/usr/bin/env A=1 %h/gone/beam off\n",
+		"service.d/tv.conf":           "[Service]\nExecStartPre=@%h/gone/beam on\n",
 		"bed.service.d/notes.txt":     "ExecStart=beam off\n",
 	} {
 		full := filepath.Join(root, path)
@@ -322,7 +322,7 @@ func TestDoctor_UnitsRunningBeam(t *testing.T) {
 		t.Fatalf("checks about units: %+v", got)
 	}
 	for _, file := range []string{"bed.service.d/override.conf", "both.service", "service.d/tv.conf"} {
-		checkDoctor(t, got, "tools", file+" runs beam", doctor.Warn, "beam is now rimokon",
+		checkDoctor(t, got, "tools", file+" runs beam", doctor.Warn, "there's no beam command any more",
 			"edit "+filepath.Join(root, file)+" to run rimokon, then: systemctl --user daemon-reload")
 	}
 }

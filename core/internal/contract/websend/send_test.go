@@ -50,7 +50,7 @@ func castStub(args []string) int {
 		return 99
 	}
 	if bytes.Contains(in, []byte("fail.example")) {
-		fmt.Fprintln(os.Stderr, "cast: yt-dlp can't play this link")
+		fmt.Fprintln(os.Stderr, "rimokon: yt-dlp can't play this link")
 		return 1
 	}
 	return 0
@@ -356,7 +356,7 @@ func TestALinkInTheQueryStringIsRefused(t *testing.T) {
 func TestWhatCastSaysWhenItFails(t *testing.T) {
 	w := newWeb(t)
 	w.cast(object{"url": "https://fail.example/v"}).want(t, 200,
-		`{"ok":false,"error":"cast: yt-dlp can't play this link","data":{"tv":null,"mode":"now"}}`)
+		`{"ok":false,"error":"rimokon: yt-dlp can't play this link","data":{"tv":null,"mode":"now"}}`)
 }
 
 func TestTheTVsAndThePreflight(t *testing.T) {
