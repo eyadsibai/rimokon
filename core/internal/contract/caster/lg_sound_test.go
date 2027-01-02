@@ -4,7 +4,6 @@ package caster
 
 import (
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -66,10 +65,8 @@ func TestSoundOfAFilmOnALG(t *testing.T) {
 }
 
 func TestSoundOfThisComputerOnALG(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
-	}
 	f, sim := soundLG(t, "")
+	f.macPlays()
 	f.setPlan(object{"stream": object{"hold": true}})
 	f.ok("play", "--audio", "desktop")
 	mediaEqual(t, f.plays(sim, "This computer's sound"), []any{"playing", "stream", "audio.wav"})
@@ -79,12 +76,14 @@ func TestSoundOfThisComputerOnALG(t *testing.T) {
 // What it lists and then doesn't play is converted. If it doesn't play that either, that's said in seconds.
 func TestMusicThatAnLGRefuses(t *testing.T) {
 	t.Run("as it is", func(t *testing.T) {
+		atOnce(t)
 		f, sim := soundLG(t, "audio/flac")
 		f.setPlan(object{"stream": object{"hold": true}})
 		f.ok("play", f.video("song.flac", nil, musicProbe("flac", "flac")))
 		mediaEqual(t, f.plays(sim, "song.flac"), []any{"playing", "stream", "audio.wav"})
 	})
 	t.Run("converted", func(t *testing.T) {
+		atOnce(t)
 		f, sim := soundLG(t, "audio/wav")
 		f.ok("play", f.video("song.opus", nil, musicProbe("ogg", "opus")))
 		mediaEqual(t, f.plays(sim, "song.opus")[0], "error")

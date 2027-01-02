@@ -88,6 +88,9 @@ func (s *Sim) screen() string {
 	if g := s.onLetterGrid(); g != nil {
 		return g.draw(s.st.Shots%2 == 0)
 	}
+	if a := s.asking(); a != nil {
+		return string(a.Picture())
+	}
 	return s.more.screen
 }
 

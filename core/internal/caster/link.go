@@ -12,6 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var (
@@ -252,8 +253,8 @@ func resolveFormat(ctx context.Context, url, format, title string) (*Link, error
 // linkOf reads yt-dlp's answer, or is nil when it has no address to play.
 func linkOf(o *py.Object, page string) *Link {
 	l := &Link{Duration: "0", Live: py.Truthy(o.Get("is_live")), webFormats: true,
-		mediaID: text(o.Get("id")), extractorID: asciiLower(text(o.Get("extractor_key"))),
-		liveStatus: asciiLower(text(o.Get("live_status"))), identityValid: true, silent: true}
+		mediaID: text(o.Get("id")), extractorID: textfmt.ASCIILower(text(o.Get("extractor_key"))),
+		liveStatus: textfmt.ASCIILower(text(o.Get("live_status"))), identityValid: true, silent: true}
 	for _, key := range []string{"id", "extractor_key", "extractor", "live_status"} {
 		if value := o.Get(key); value != nil {
 			if _, ok := value.(string); !ok {
@@ -267,7 +268,7 @@ func linkOf(o *py.Object, page string) *Link {
 		}
 	}
 	if l.extractorID == "" {
-		l.extractorID = asciiLower(text(o.Get("extractor")))
+		l.extractorID = textfmt.ASCIILower(text(o.Get("extractor")))
 	}
 	if py.Truthy(o.Get("title")) {
 		l.Title = py.Str(o.Get("title"))

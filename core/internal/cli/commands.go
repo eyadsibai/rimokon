@@ -488,6 +488,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 	presses := keypress.New(func(cmd string) { fmt.Fprintf(c.stderr, "%s pipe: %s: %v\n", naming.Command(), cmd, keypress.ErrLate) })
 	out := &lines{w: c.stdout}
 	presses.AnswerTo(out)
+	c.pressedIn(presses)
 	given, stop := presses.Lines(os.Stdin)
 	defer stop()
 	connected := keypress.Opening(presses.In(ctx))
@@ -555,7 +556,8 @@ func (c *command) remote(ctx context.Context) int {
 func (c *command) runRemote(ctx context.Context, r device.Remoter) int {
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // the terminal
 	defer catching.stop()
-	err := r.Remote(ctx, os.Stdin, c.stdout)
+	tell := c.tellsKeys()
+	err := r.Remote(keypress.Telling(ctx, func(key string) { tell(key) }), os.Stdin, c.stdout)
 	catching.last()
 	if errors.Is(err, demomode.ErrInterrupted) {
 		return 130

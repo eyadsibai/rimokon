@@ -48,7 +48,7 @@ func newLab(t *testing.T, conf string) *lab {
 	for _, tool := range []string{"python3", "uv", "jq", "ffmpeg", "yt-dlp", "systemctl"} {
 		l.tools[tool] = true
 	}
-	l.write(home+"/config/beam/config.toml", conf)
+	l.write(home+"/config/rimokon/config.toml", conf)
 	l.Doctor = &Doctor{linux: true, root: home + "/root",
 		Command: func(w string) bool { return w == "web" },
 		DevMode: func(context.Context, *config.Dict) (string, bool) { t.Error("LG was asked"); return "", false },
@@ -118,14 +118,15 @@ func TestAConfigThatIsntText(t *testing.T) {
 
 // Settings that aren't plain values: the line, and what to write instead; nothing is asked.
 func TestSettingsThatArentPlain(t *testing.T) {
-	for conf, fix := range map[string]string{
-		"A=a\nBEAM_TV_a=\"lg 192.0.2.1 name=$A\"\n": `write it as BEAM_TV_a="lg 192.0.2.1 name=a"`,
-		"BEAM_TV_a=\"lg 192.0.2.1\"\nsource ~/x\n":  "make it a NAME=value line, a comment or a blank line",
+	for conf, want := range map[string][2]string{
+		"A=a\nRIMOKON_TV_a=\"lg 192.0.2.1 name=$A\"\n": {" isn't a plain value", `write it as RIMOKON_TV_a="lg 192.0.2.1 name=a"`},
+		"RIMOKON_TV_a=\"lg 192.0.2.1\"\nsource ~/x\n":  {" isn't a plain value", "make it a NAME=value line, a comment or a blank line"},
+		"A=a\nBEAM_TV_a=\"lg 192.0.2.1\"\n":            {": BEAM_TV_a is called RIMOKON_TV_a now", "rimokon settings move"},
 	} {
 		l := newLab(t, "")
 		l.write(config.LearnedFile(), conf)
 		c := l.check("config", "plain settings")
-		if c.Status != Fail || c.Detail != "line 2 of "+config.LearnedFile()+" isn't a plain value" || c.Fix != fix {
+		if c.Status != Fail || c.Detail != "line 2 of "+config.LearnedFile()+want[0] || c.Fix != want[1] {
 			t.Errorf("%q: %+v", conf, c)
 		}
 		if len(l.tried) > 0 {
@@ -148,16 +149,21 @@ func TestInvalidTOMLSettingsDiagnostic(t *testing.T) {
 	}
 }
 
-func TestLegacyUserConfigDiagnostic(t *testing.T) {
+func TestAnOldSettingsFileIsNamed(t *testing.T) {
 	l := newLab(t, "")
-	if err := os.Remove(config.ConfigFile()); err != nil {
+	conf, old := config.ConfigFile(), filepath.Join(config.ConfigDir(), "config")
+	l.write(old, "BEAM_TV_a='lg 192.0.2.1'\n")
+	if got := l.check("config", "old settings"); got != (Check{}) {
+		t.Errorf("a backup beside config.toml: %+v", got)
+	}
+	if err := os.Remove(conf); err != nil {
 		t.Fatal(err)
 	}
-	l.write(filepath.Join(config.ConfigDir(), "config"), "BEAM_TV_a='lg 192.0.2.1'\n")
-	want := Check{Group: "config", Title: "config", Status: Fail,
-		Detail: "the old settings format is no longer read; run: rimokon settings migrate (or: rimokon settings migrate --print)"}
-	if got := l.check(want.Group, want.Title); got != want {
-		t.Errorf("got %+v, want %+v", got, want)
+	want := Check{Group: "config", Title: "old settings", Status: Fail,
+		Detail: old + " is from v0.10 or older and isn't read any more", Fix: "set your TVs up again: rimokon setup"}
+	report := l.Run(context.Background())
+	if len(report.Checks) != 2 || report.Checks[1] != want { // the version, and nothing of a setup it can't know
+		t.Errorf("got %+v, want %+v", report.Checks, want)
 	}
 	if len(l.tried) != 0 {
 		t.Errorf("knocked on %v", l.tried)
@@ -260,7 +266,7 @@ host = "192.0.2.15"
 `)
 	// Bad port strings in the unchanged machine-written learned file still
 	// must not cause a probe; the TOML reader rejects these at the boundary.
-	l.write(config.LearnedFile(), "BEAM_TV_c='androidtv 192.0.2.3 api_port=70000'\nBEAM_SPEAKER_c='sonos 192.0.2.13 port=0'\n")
+	l.write(config.LearnedFile(), "RIMOKON_TV_c='androidtv 192.0.2.3 api_port=70000'\nRIMOKON_SPEAKER_c='sonos 192.0.2.13 port=0'\n")
 
 	l.open["192.0.2.1:3000"] = true // either will do
 	if c := l.check("tv a", "answers"); c.Status != OK {
@@ -278,7 +284,7 @@ host = "192.0.2.15"
 func TestEachPortFieldIsChecked(t *testing.T) {
 	for _, field := range []string{"api_port", "pair_port"} {
 		l := newLab(t, "[tv.den]\nkind = 'androidtv'\nhost = '192.0.2.3'\n")
-		l.write(config.LearnedFile(), "BEAM_TV_den='androidtv 192.0.2.3 "+field+"=70000'\n")
+		l.write(config.LearnedFile(), "RIMOKON_TV_den='androidtv 192.0.2.3 "+field+"=70000'\n")
 		if c := l.check("config", "den"); c.Status != Fail || !strings.HasPrefix(c.Detail, field+" = 70000 isn't a port number") {
 			t.Errorf("%s: %+v", field, c)
 		}
@@ -769,7 +775,7 @@ func TestUFWVerdict(t *testing.T) {
 func TestADamagedLog(t *testing.T) {
 	l := newLab(t, "")
 	now := time.Now().Format("2006-01-02T15:04:05")
-	l.write(os.Getenv("XDG_STATE_HOME")+"/beam/beam.log", "two words here, and a lot more text ERROR [1] hello\n"+
+	l.write(os.Getenv("XDG_STATE_HOME")+"/rimokon/rimokon.log", "two words here, and a lot more text ERROR [1] hello\n"+
 		"x ERROR [1] y\n"+now+".000+0000 cast ERROR [2] real\n")
 	var said []string
 	for _, c := range l.Run(context.Background()).Checks {
@@ -789,7 +795,7 @@ func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
 	l.write(config.KeysDir()+"/tv.lg-devmode-token", "secretToken1")
 	state := os.Getenv("XDG_STATE_HOME")
 	now := time.Now().Format("2006-01-02T15:04:05")
-	l.write(state+"/beam/beam.log", now+".000+0000 cast ERROR [2] real\n")
+	l.write(state+"/rimokon/rimokon.log", now+".000+0000 cast ERROR [2] real\n")
 	l.DevMode = func(context.Context, *config.Dict) (string, bool) {
 		t.Setenv("XDG_STATE_HOME", t.TempDir())
 		return "Developer Mode session: 31:12:00 remaining", true
@@ -800,7 +806,7 @@ func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
 			said = append(said, c.Title+" "+c.Detail)
 		}
 	}
-	want := []string{"log " + state + "/beam/beam.log  (rimokon logs; rimokon logs --bundle for a bug report)",
+	want := []string{"log " + state + "/rimokon/rimokon.log  (rimokon logs; rimokon logs --bundle for a bug report)",
 		"error at " + now[11:] + " cast: [2] real"}
 	if !slices.Equal(said, want) {
 		t.Errorf("%q, want %q", said, want)
@@ -810,7 +816,7 @@ func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
 // A speaker's port= is read as its driver reads it.
 func TestASpeakersPort(t *testing.T) {
 	l := newLab(t, "")
-	l.write(config.LearnedFile(), "BEAM_SPEAKER_a=\"heos 192.0.2.7 port=007000\"\nBEAM_SPEAKER_b=\"heos 192.0.2.8 port=70000\"\n")
+	l.write(config.LearnedFile(), "RIMOKON_SPEAKER_a=\"heos 192.0.2.7 port=007000\"\nRIMOKON_SPEAKER_b=\"heos 192.0.2.8 port=70000\"\n")
 	l.open["192.0.2.7:7000"] = true
 	if c := l.check("speaker a", "answers"); c.Status != OK {
 		t.Errorf("007000: %+v, knocked on %v", c, l.tried)
@@ -894,96 +900,255 @@ func TestDevMode(t *testing.T) {
 	}
 }
 
-func TestUnitsThatRunACommandThatsGone(t *testing.T) {
+// What a unit runs is read from its command lines: not one that only names beam.
+func TestUnitsThatRunBeam(t *testing.T) {
 	for line, runs := range map[string]bool{
-		"ExecStart=lgtv off":                                     true,
-		"ExecStart=/usr/bin/lgtv off":                            true,
-		`ExecStart="/home/a b/lgtv" off`:                         true,
-		"ExecStop=-+/usr/bin/lgtv off":                           true,
-		"ExecStart=/usr/bin/env LGTV_HOST=tv lgtv off":           true,
-		"ExecStart=timeout -k 1 5s lgtv off":                     true,
-		"ExecStart=/bin/true ; /usr/bin/lgtv off":                true,
-		"ExecStart=/bin/sh -c 'sleep 1; lgtv off'":               true,
-		"ExecStart=bash -lc 'ping -c1 tv && exec lgtv off'":      true,
-		"ExecStart=sh -c 'if true; then X=1 lgtv off; fi'":       true,
-		"ExecStart=sh -c 'sleep 1; \\\n  lgtv off'":              true, // a line that goes on
-		"ExecStart=sh -c 'echo a#1; lgtv off'":                   true,
-		"ExecStart=lgtv off 'tv":                                 true, // quotes that don't close
-		"ExecStart=sh -c 'lgtv \"off'":                           false,
+		"ExecStart=beam off":                                     true,
+		"ExecStart=/usr/bin/beam off":                            true,
+		`ExecStart="/home/a b/beam" off`:                         true,
+		"ExecStop=-+/usr/bin/beam off":                           true,
+		"ExecStart=/usr/bin/env LGTV_HOST=tv beam off":           true,
+		"ExecStart=timeout -k 1 5s beam off":                     true,
+		"ExecStart=/bin/true ; /usr/bin/beam off":                true,
+		"ExecStart=/bin/sh -c 'sleep 1; beam off'":               true,
+		"ExecStart=bash -lc 'ping -c1 tv && exec beam off'":      true,
+		"ExecStart=sh -c 'if true; then X=1 beam off; fi'":       true,
+		"ExecStart=sh -c 'sleep 1; \\\n  beam off'":              true, // a line that goes on
+		"ExecStart=sh -c 'echo a#1; beam off'":                   true,
+		"ExecStart=beam off 'tv":                                 true, // quotes that don't close
+		"ExecStart=sh -c 'beam \"off'":                           false,
 		"ExecStart=sh -c":                                        false,
 		"ExecStart=":                                             false,
-		`ExecStart=/usr/bin/beam notify "lgtv is gone"`:          false,
-		"ExecStart=/usr/bin/beam notify lgtv":                    false,
-		"ExecStart=/usr/bin/cat /usr/share/doc/lgtv":             false,
-		"ExecStart=/opt/bin/run-lgtv on":                         false,
-		"ExecStart=sh -c 'rimokon notify \"bye; lgtv is gone\"'": false,
-		"ExecStart=sh -c 'echo lgtv off'":                        false,
-		"ExecStart=sh /home/u/lgtv":                              false, // a script's name: no -c
-		"ExecStart=sh /home/u/run 'lgtv off'":                    false,
-		"ExecStart=sh -c 'sleep 1; %h/.local/bin/lgtv off'":      true,
-		"ExecStart=\nExecStart=/usr/bin/lgtv off":                true, // an empty one doesn't take the next line with it
-		"ExecStartPre=\nExecStart=%h/.local/bin/lgtv off":        true,
-		"ExecStart =\t-lgtv off":                                 true,
-		"ExecStart=sh -c 'command -v lgtv || beam tv off'":       false, // asking whether there's one
-		"ExecStart=sh -c 'command -V lgtv'":                      false,
-		"ExecStart=sh -c 'command -v lgtv && lgtv off'":          true,
-		"ExecStart=sh -c 'command lgtv off'":                     true,
-		"ExecStart=sh -c 'command -p lgtv off'":                  true,
-		"ExecStart=sh -c 'if lgtv status; then true; fi'":        true,
-		"ExecStart=sh -c 'if a; then b; elif lgtv on; fi'":       true,
-		"ExecStart=sh -c 'if a; then b; else lgtv off; fi'":      true,
-		"ExecStart=sh -c 'while lgtv status; do sleep 1;done'":   true,
-		"ExecStart=sh -c 'until lgtv status; do sleep 1;done'":   true,
-		"ExecStart=sh -c 'for i in 1 2; do lgtv off; done'":      true,
-		"ExecStart=sh -c '! lgtv status'":                        true,
-		"ExecStart=sh -c '{ lgtv off; }'":                        true,
-		"ExecStart=sh -c '(lgtv off)'":                           true,
-		"ExecStart=nohup lgtv off":                               true,
-		"ExecStart=setsid lgtv off":                              true,
-		"ExecStart=time -v lgtv off":                             true,
-		"ExecStart=nice -n 5 lgtv off":                           true,
-		"ExecStart=/usr/bin/sudo lgtv off":                       true,
-		"ExecCondition=lgtv off":                                 true,
-		"ExecStartPre=lgtv off":                                  true,
-		"ExecStartPost=lgtv off":                                 true,
-		"ExecReload=lgtv off":                                    true,
-		"ExecStopPost=lgtv off":                                  true,
-		"ExecStart=@lgtv off":                                    true,
-		"ExecStart=!lgtv off":                                    true,
-		"ExecStart=:lgtv off":                                    true,
-		"ExecStart=|lgtv off":                                    true,
-		"ExecStart=sh -ce 'lgtv off'":                            true, // only a -c (or -lc, -ce) has a script after it
-		"ExecStart=bash -x 'lgtv off'":                           false,
-		"ExecStart=bash --norc 'lgtv off'":                       false,
-		"ExecSearchPath=/opt/lgtv":                               false,
-		"# ExecStart=lgtv off":                                   false,
-		"Description=lgtv off":                                   false,
+		`ExecStart=/usr/bin/rimokon notify "beam is gone"`:       false,
+		"ExecStart=/usr/bin/rimokon notify beam":                 false,
+		"ExecStart=/usr/bin/cat /usr/share/doc/beam":             false,
+		"ExecStart=/opt/bin/run-beam on":                         false,
+		"ExecStart=sh -c 'rimokon notify \"bye; beam is gone\"'": false,
+		"ExecStart=sh -c 'echo beam off'":                        false,
+		"ExecStart=sh /home/u/beam":                              false, // a script's name: no -c
+		"ExecStart=sh /home/u/run 'beam off'":                    false,
+		"ExecStart=sh -c 'sleep 1; %h/.local/bin/beam off'":      true,
+		"ExecStart=\nExecStart=/usr/bin/beam off":                true, // an empty one doesn't take the next line with it
+		"ExecStartPre=\nExecStart=%h/.local/bin/beam off":        true,
+		"ExecStart =\t-beam off":                                 true,
+		"ExecStart=sh -c 'command -v beam || rimokon tv off'":    false, // asking whether there's one
+		"ExecStart=sh -c 'command -V beam'":                      false,
+		"ExecStart=sh -c 'command -v beam && beam off'":          true,
+		"ExecStart=sh -c 'command beam off'":                     true,
+		"ExecStart=sh -c 'command -p beam off'":                  true,
+		"ExecStart=sh -c 'if beam status; then true; fi'":        true,
+		"ExecStart=sh -c 'if a; then b; elif beam on; fi'":       true,
+		"ExecStart=sh -c 'if a; then b; else beam off; fi'":      true,
+		"ExecStart=sh -c 'while beam status; do sleep 1;done'":   true,
+		"ExecStart=sh -c 'until beam status; do sleep 1;done'":   true,
+		"ExecStart=sh -c 'for i in 1 2; do beam off; done'":      true,
+		"ExecStart=sh -c '! beam status'":                        true,
+		"ExecStart=sh -c '{ beam off; }'":                        true,
+		"ExecStart=sh -c '(beam off)'":                           true,
+		"ExecStart=nohup beam off":                               true,
+		"ExecStart=setsid beam off":                              true,
+		"ExecStart=time -v beam off":                             true,
+		"ExecStart=nice -n 5 beam off":                           true,
+		"ExecStart=/usr/bin/sudo beam off":                       true,
+		"ExecCondition=beam off":                                 true,
+		"ExecStartPre=beam off":                                  true,
+		"ExecStartPost=beam off":                                 true,
+		"ExecReload=beam off":                                    true,
+		"ExecStopPost=beam off":                                  true,
+		"ExecStart=@beam off":                                    true,
+		"ExecStart=!beam off":                                    true,
+		"ExecStart=:beam off":                                    true,
+		"ExecStart=|beam off":                                    true,
+		"ExecStart=sh -ce 'beam off'":                            true, // only a -c (or -lc, -ce) has a script after it
+		"ExecStart=bash -x 'beam off'":                           false,
+		"ExecStart=bash --norc 'beam off'":                       false,
+		"ExecSearchPath=/opt/beam":                               false,
+		"# ExecStart=beam off":                                   false,
+		"Description=beam off":                                   false,
+		"ExecStart=/usr/lib/beam/helper":                         false,
+		"ExecStart=/usr/bin/env BEAM_TV=living beam tv off":      true,
+		"ExecStart=/usr/bin/rimokon devmode renew":               false,
 	} {
-		want := []string{"lgtv"}
-		if !runs {
-			want = nil
+		programs := unitPrograms("[Service]\n" + line + "\n")
+		if got := slices.ContainsFunc(programs, func(p string) bool { return filepath.Base(p) == "beam" }); got != runs {
+			t.Errorf("%q: %t, want %t", line, got, runs)
 		}
-		got := slices.DeleteFunc(unitRuns("[Service]\n"+line+"\n"), func(name string) bool { return name == "beam" }) // (below)
+	}
+}
+
+// A unit that runs a command which went is named, unless another program has that name.
+func TestUnitsOfCommandsThatWent(t *testing.T) {
+	l := newLab(t, "")
+	home := os.Getenv("HOME")
+	l.exe = home + "/bin/rimokon"
+	l.write(l.exe, "")
+	l.write(home+"/foundry/cast", "")
+	l.write(home+"/other/beam", "")
+	if err := os.Symlink("rimokon", home+"/bin/tv-screen"); err != nil {
+		t.Fatal(err)
+	}
+	l.tools["dlna"] = true // another's, on the PATH
+	check := func(line string) (checks []Check, unit string) {
+		unit = home + "/config/systemd/user/tv.service"
+		l.write(unit, "[Service]\nExecStart="+line+"\n")
+		var r Report
+		l.checkOldUnits(&r)
+		return r.Checks, unit
+	}
+	for line, want := range map[string][2]string{
+		"/usr/bin/gone/beam off":                   {"beam", "rimokon"},
+		"beam off":                                 {"beam", "rimokon"},
+		"%h/.local/bin/cast stop":                  {"cast", "rimokon cast"},
+		"sh -c 'sleep 1; $HOME/bin/tv-screen off'": {"tv-screen", "rimokon screen"}, // a link to this program
+		home + "/gone/dlna stop":                   {"dlna", "rimokon"},
+		"%h/foundry/cast block":                    {},
+		home + "/other/beam up":                    {},
+		"dlna x":                                   {},
+		"%h/bin/rimokon notify beam":               {},
+		"rimokon off":                              {},
+	} {
+		got, unit := check(line)
+		var wanted []Check
+		if want[0] != "" {
+			wanted = []Check{{"tools", Warn, "tv.service runs " + want[0], "there's no " + want[0] + " command any more",
+				"edit " + unit + " to run " + want[1] + ", then: systemctl --user daemon-reload"}}
+		}
+		if !slices.Equal(got, wanted) {
+			t.Errorf("%s: %+v, want %+v", line, got, wanted)
+		}
+	}
+	// A package has had its program elsewhere
+	for _, program := range []string{"/usr/lib/gone/bin/rimokon", "%h/gone/rimokon"} {
+		got, unit := check(program + " off")
+		want := []Check{{"tools", Warn, "tv.service runs " + program, "there's no such file",
+			"edit " + unit + " to run what `command -v rimokon` says, then: systemctl --user daemon-reload"}}
 		if !slices.Equal(got, want) {
-			t.Errorf("%q: %v, not %v", line, got, want)
+			t.Errorf("%s: %+v, want %+v", program, got, want)
 		}
 	}
-	for _, text := range []string{"ExecStart=sh -c 'lgtv off; cectv off; lgtv off'", "ExecStart=lgtv off ; cectv off",
-		"ExecStart=lgtv off\r\nExecStop=cectv off\r"} {
-		if got := unitRuns(text + "\n"); !slices.Equal(got, []string{"lgtv", "cectv"}) {
-			t.Errorf("%q: %v", text, got)
+}
+
+// Rimokon's own units by the names they had: turned on from a package, whose file is gone now, or copied.
+func TestUnitsByTheirOldNames(t *testing.T) {
+	l := newLab(t, "")
+	home := os.Getenv("HOME")
+	l.exe = home + "/src/.local/bin/rimokon"
+	base := home + "/config/systemd/user"
+	checks := func() []Check {
+		var r Report
+		l.checkOldUnits(&r)
+		l.checkOwnUnits(&r)
+		return r.Checks
+	}
+	link := func(to, at string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Dir(base+"/"+at), 0o700), os.Symlink(to, base+"/"+at)); err != nil {
+			t.Fatal(err)
 		}
 	}
-	for tool := range removedTools {
-		if got := unitRuns("ExecStart=/usr/bin/" + tool + " off"); !slices.Equal(got, []string{tool}) {
-			t.Errorf("%s: %v", tool, got)
+	link("/usr/lib/systemd/user/rimokon-devmode-renew.timer", "timers.target.wants/rimokon-devmode-renew.timer")
+	l.write(base+"/my-lgtv-devmode-renew.timer", "[Timer]\nOnCalendar=weekly\n")
+	if got := checks(); got != nil {
+		t.Errorf("those of now, and one of their own: %+v", got)
+	}
+	link("/usr/lib/systemd/user/beam-mpris.service", "graphical-session.target.wants/beam-mpris.service")
+	link("../lgtv-devmode-renew.timer", "timers.target.wants/lgtv-devmode-renew.timer")
+	l.write(base+"/lgtv-devmode-renew.timer", "[Timer]\nOnCalendar=weekly\n")
+	l.write(base+"/lgtv-devmode-renew.service", "[Service]\nExecStart=%h/.local/bin/beam devmode renew --quiet\n")
+	const mpris, renew = "beam-mpris.service", "lgtv-devmode-renew.timer"
+	want := func(copied string) []Check {
+		return []Check{
+			{"old names", Warn, mpris, "the systemd unit is called rimokon-mpris.service now", "systemctl --user stop " + mpris +
+				"; rm " + base + "/graphical-session.target.wants/beam-mpris.service; " + strings.ReplaceAll(copied, "*", "rimokon-mpris.*") +
+				"systemctl --user daemon-reload; systemctl --user enable --now rimokon-mpris.service"},
+			{"old names", Warn, renew, "the systemd unit is called rimokon-devmode-renew.timer now", "systemctl --user stop " + renew +
+				"; rm " + base + "/lgtv-devmode-renew.service " + base + "/lgtv-devmode-renew.timer " + base + "/timers.target.wants/lgtv-devmode-renew.timer; " +
+				strings.ReplaceAll(copied, "*", "rimokon-devmode-renew.*") +
+				"systemctl --user daemon-reload; systemctl --user enable --now rimokon-devmode-renew.timer"},
+		}
+	}
+	if got := checks(); !slices.Equal(got, want("")) {
+		t.Errorf("from a package:\n%+v\nwant\n%+v", got, want(""))
+	}
+	// From a checkout nothing puts the new ones there
+	l.write(home+"/src/examples/systemd/rimokon-mpris.service", "")
+	l.write(home+"/src/examples/systemd/rimokon-devmode-renew.timer", "")
+	if got, want := checks(), want("cp "+home+"/src/examples/systemd/* "+base+"/; "); !slices.Equal(got, want) {
+		t.Errorf("from a checkout:\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+func TestSleepTimersOfBefore(t *testing.T) {
+	l := newLab(t, "")
+	units := os.Getenv("XDG_RUNTIME_DIR") + "/systemd/transient/"
+	const old = "beam-sleep-den-0a1b2c.timer"
+	l.write(units+"rimokon-sleep-den-0a1b2c.timer", "")
+	if c := l.check("old names", old); c != (Check{}) {
+		t.Errorf("none there: %+v", c)
+	}
+	l.write(units+old, "")
+	want := Check{"old names", Warn, old, "the sleep timer was set before the update, and won't turn the TV off",
+		"systemctl --user stop " + old + "; set it again: rimokon tv off --in 45m"}
+	if c := l.check("old names", old); c != want {
+		t.Errorf("%+v, want %+v", c, want)
+	}
+}
+
+// On a Mac the weekly renewal is a launch agent, and only its old name runs a command that's gone.
+func TestTheLaunchAgentByItsOldName(t *testing.T) {
+	l := newLab(t, "")
+	l.linux = false
+	agents := os.Getenv("HOME") + "/Library/LaunchAgents"
+	l.write(agents+"/io.github.eyadsibai.rimokon.devmode-renew.plist", "")
+	if c := l.check("old names", "tv.beam.devmode-renew"); c != (Check{}) {
+		t.Errorf("none there: %+v", c)
+	}
+	l.write(agents+"/tv.beam.devmode-renew.plist", "")
+	want := Check{"old names", Warn, "tv.beam.devmode-renew", "the launch agent is called io.github.eyadsibai.rimokon.devmode-renew now",
+		"launchctl unload " + agents + "/tv.beam.devmode-renew.plist; rm " + agents + "/tv.beam.devmode-renew.plist; " +
+			"then put the new one there, as https://github.com/eyadsibai/rimokon/blob/main/docs/wireless-screen.md#keeping-lg-developer-mode-alive says"}
+	if c := l.check("old names", "tv.beam.devmode-renew"); c != want {
+		t.Errorf("%+v, want %+v", c, want)
+	}
+}
+
+// The widget for the Omarchy bar that v0.12 and older had.
+func TestTheWidgetByItsOldName(t *testing.T) {
+	l := newLab(t, "")
+	plugins := os.Getenv("HOME") + "/.config/omarchy/plugins"
+	l.write(plugins+"/eyad.rimokon/manifest.json", "{}")
+	if c := l.check("old names", "eyad.beam"); c != (Check{}) {
+		t.Errorf("none there: %+v", c)
+	}
+	l.write(plugins+"/eyad.beam/manifest.json", "{}")
+	want := Check{"old names", Warn, "eyad.beam", "the Omarchy bar's widget is called eyad.rimokon now",
+		"omarchy plugin remove eyad.beam; rimokon omarchy install widget"}
+	if c := l.check("old names", "eyad.beam"); c != want {
+		t.Errorf("%+v, want %+v", c, want)
+	}
+}
+
+// The rows of v0.13.0 and older run beam; those of now, and somebody's own, aren't named.
+func TestMenuRowsOfBefore(t *testing.T) {
+	l := newLab(t, "")
+	menu := os.Getenv("HOME") + "/.config/omarchy/extensions/omarchy-menu.jsonc"
+	for text, old := range map[string]bool{
+		"{\n  // >>> beam-tv — managed by `beam menu`, do not edit between the markers\n  // <<< beam-tv\n}\n":    true,
+		"{\n  // >>> rimokon — managed by `rimokon menu`, do not edit between the markers\n  // <<< rimokon\n}\n": false,
+		"{\n  \"mine\": {\"action\": \"beam-tv\"}\n}\n":                                                           false,
+	} {
+		l.write(menu, text)
+		var r Report
+		checkOldMenu(&r)
+		if got := len(r.Checks) > 0; got != old || old && r.Checks[0].Fix != "rimokon menu install" {
+			t.Errorf("%q: %+v", text, r.Checks)
 		}
 	}
 }
 
 func TestDoctorReportsBeamVersion(t *testing.T) {
 	l := newLab(t, "")
-	if c := l.check("beam", "version"); c.Status != OK || c.Detail == "" {
+	if c := l.check("rimokon", "version"); c.Status != OK || c.Detail == "" {
 		t.Errorf("missing Rimokon version: %+v", c)
 	}
 }
@@ -1021,29 +1186,6 @@ quiet_hours=[{from="00:00",to="12:00",max=30}]
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("warnings: %+v, want %+v", got, want)
-	}
-}
-
-// A unit that runs beam works for now, and is said to have the old name; one that runs rimokon,
-// or only names beam, isn't.
-func TestUnitsThatRunBeam(t *testing.T) {
-	for line, runs := range map[string]bool{
-		"ExecStart=/usr/bin/beam devmode renew":                  true,
-		"ExecStart=sh -c 'command -v lgtv || beam tv off'":       true,
-		"ExecStart=/usr/bin/env BEAM_TV=living beam tv off":      true,
-		"ExecStart=/usr/bin/rimokon devmode renew":               false,
-		"ExecStart=/usr/bin/rimokon notify rimokon":              false,
-		"ExecStart=/usr/lib/beam/helper":                         false,
-		"Description=rimokon devmode renew":                      false,
-		"ExecStart=/usr/bin/notify-send 'rimokon devmode renew'": false,
-	} {
-		var want []string
-		if runs {
-			want = []string{"beam"}
-		}
-		if got := unitRuns("[Service]\n" + line + "\n"); !slices.Equal(got, want) {
-			t.Errorf("%q: %v, not %v", line, got, want)
-		}
 	}
 }
 

@@ -23,7 +23,8 @@ func newAskingLG(t *testing.T, pace string) askingLG {
 	tv := contract.NewSim(t, func() (contract.Simulator, error) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true})
 	})
-	f.Home = f.Home.Without("BEAM_SELF").With("RIMOKON_TEST_NO_WOL=1", "RIMOKON_TEST_LOUNGE_URL="+lg.LoungeURL(tv.Host()),
+	f.runsItself()
+	f.Home = f.Home.With("RIMOKON_TEST_NO_WOL=1", "RIMOKON_TEST_LOUNGE_URL="+lg.LoungeURL(tv.Host()),
 		"RIMOKON_TEST_YOUTUBE_PACE="+pace)
 	f.configure(tvConfig{"living", "lg", tv.Host()})
 	t.Cleanup(f.end)

@@ -227,7 +227,7 @@ func (s *Server) wentAround(login string) bool {
 	s.mu.Unlock()
 	var from *relay
 	for _, r := range relays {
-		if subtle.ConstantTimeCompare([]byte("Basic "+base64.StdEncoding.EncodeToString([]byte("beam:"+r.login))), []byte(login)) == 1 {
+		if subtle.ConstantTimeCompare([]byte("Basic "+base64.StdEncoding.EncodeToString([]byte("rimokon:"+r.login))), []byte(login)) == 1 {
 			from = r
 		}
 	}
@@ -251,7 +251,7 @@ func (s *Server) ffmpegEnv(c *Conversion) []string {
 	if u, err := url.Parse(c.Inputs[i]); err == nil {
 		if parts := strings.Split(u.Path, "/"); len(parts) > 2 {
 			if r := s.relay(parts[2]); r != nil {
-				login = "beam:" + r.login + "@"
+				login = "rimokon:" + r.login + "@"
 			}
 		}
 	}

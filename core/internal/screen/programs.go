@@ -18,6 +18,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 )
 
 // The programs themselves. Each run is in a process group of its own, so that a terminal's
@@ -114,6 +115,17 @@ func (h *Hyprctl) Monitors(ctx context.Context, all bool) []Monitor {
 	}
 	return mons // ([] is an empty list, not nil)
 }
+
+// Binds are the key bindings Hyprland has now; false when it doesn't answer.
+func (h *Hyprctl) Binds(ctx context.Context) ([]omarchy.Bind, bool) {
+	var binds []omarchy.Bind
+	r := h.run(ctx, "-j", "binds")
+	return binds, r.ok() && json.Unmarshal([]byte(r.out), &binds) == nil
+}
+
+// Reload has Hyprland read its settings again; false when it doesn't answer. It doesn't tell of
+// mistakes in settings written in Lua (configerrors stays empty in 0.57): Binds shows what it took.
+func (h *Hyprctl) Reload(ctx context.Context) bool { return h.run(ctx, "reload").ok() }
 
 func (h *Hyprctl) Create(ctx context.Context, name string) {
 	h.run(ctx, "output", "create", "headless", name)

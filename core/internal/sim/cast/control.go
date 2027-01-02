@@ -276,7 +276,7 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	}{
 		{"standby", &s.standby}, {"inactive_input", &s.inactiveInput}, {"silent", &s.silent}, {"no_eureka", &s.noEureka}, {"no_https_eureka", &s.noHTTPS},
 		{"eureka_403", &s.eureka403}, {"refuse_load", &s.refuseLoad}, {"refuse_volume", &s.refuseVolume},
-		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"no_cec", &s.noCEC}, {"ignore_media_status", &s.ignoreMediaStatus},
+		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"no_cec", &s.noCEC}, {"stuck_standby", &s.stuckStandby}, {"ignore_media_status", &s.ignoreMediaStatus},
 	} {
 		if p.Has(field.key) {
 			*field.value = py.Truthy(p.Get(field.key))

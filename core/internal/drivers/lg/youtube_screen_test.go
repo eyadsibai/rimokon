@@ -3,6 +3,7 @@ package lg
 import (
 	"net"
 	"reflect"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -64,6 +65,66 @@ func TestYoutubeScreenWithAnAwkwardTV(t *testing.T) {
 			}
 			if _, ok := launched["127.0.0.1"]; c.tv.noPOST && ok {
 				t.Error("a launch that failed counts as one")
+			}
+		})
+	}
+}
+
+// A TV that leaves a request without an answer while the app starts, as an LG C1 did in two starts of five.
+func TestYoutubeScreenGoesOnWithoutAnAnswer(t *testing.T) {
+	answers := func(how string, method string, which ...int) func(string, int) string {
+		return func(m string, n int) string {
+			if m == method && (len(which) == 0 || slices.Contains(which, n)) {
+				return how
+			}
+			return ""
+		}
+	}
+	for name, c := range map[string]struct {
+		tv     *fakeDIAL
+		wait   time.Duration
+		screen string
+		err    string
+		got    []string
+	}{ // GET 1 is the look before the launch
+		"a look": {tv: &fakeDIAL{quiet: answers("lost", "GET", 2)}, wait: 20 * time.Second,
+			screen: "screen1", got: []string{"POST"}},
+		"the launch, which got there": {tv: &fakeDIAL{quiet: answers("late", "POST", 1)}, wait: 20 * time.Second,
+			screen: "screen1", got: []string{"POST"}},
+		"the launch, which got lost": {tv: &fakeDIAL{quiet: answers("lost", "POST", 1)}, wait: 20 * time.Second,
+			screen: "screen2", got: []string{"POST", "POST"}},
+		"the looks in which a running app should re-attach": {tv: &fakeDIAL{running: true, reattach: true, quiet: answers("lost", "GET", 2, 3)},
+			wait: 20 * time.Second, screen: "screen1", got: []string{"POST"}},
+		"a look after the stop": {tv: &fakeDIAL{running: true, quiet: answers("lost", "GET", 3)}, wait: 20 * time.Second,
+			screen: "screen3", got: []string{"POST", "DELETE", "POST"}},
+		"any look": {tv: &fakeDIAL{quiet: func(m string, n int) string {
+			if m == "GET" && n > 1 {
+				return "lost"
+			}
+			return ""
+		}}, wait: 1500 * time.Millisecond, err: "can't reach the TV's YouTube app over DIAL (<urlopen error timed out>); is the TV on?", got: []string{"POST"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			fastYoutube(t)
+			reattach = 1
+			old := dialAnswer
+			dialAnswer = 500 * time.Millisecond
+			t.Cleanup(func() { dialAnswer = old })
+			serveDIAL(t, c.tv)
+			start := time.Now()
+			screen, err := youtubeScreen(t.Context(), "127.0.0.1", c.wait)
+			said := ""
+			if err != nil {
+				said = err.Error()
+			}
+			if screen != c.screen || said != c.err {
+				t.Errorf("%q, %v", screen, err)
+			}
+			if got := c.tv.requests(); !slices.Equal(got, c.got) {
+				t.Errorf("DIAL got %q", got)
+			}
+			if took := time.Since(start); took > c.wait+time.Second {
+				t.Errorf("took %v", took)
 			}
 		})
 	}

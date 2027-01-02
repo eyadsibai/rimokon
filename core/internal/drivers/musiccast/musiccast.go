@@ -291,7 +291,11 @@ func (s *Speaker) setVolume(ctx context.Context, change device.VolumeChange, cap
 	if err != nil {
 		return err
 	}
-	if active && r.percent(r.raw(change.To)) > cap {
+	near := r.percent(r.raw(change.To))
+	if near != change.To && device.MustBeExact(ctx) {
+		return device.Errorf(device.ErrCantDo, fmt.Sprintf("the speaker has no level of exactly %d; the nearest is %d", change.To, near))
+	}
+	if active && near > cap {
 		return device.Errorf(device.ErrCantDo, fmt.Sprintf("volume limit is %d right now; this output would round the requested level above it", cap))
 	}
 	return s.set(ctx, change.To, r)

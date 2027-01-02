@@ -44,7 +44,7 @@ kind = "plex"
 kind = "jellyfin"
 url = "http://127.0.0.3/path/"
 `)
-	l.write(l.learnedPath(), "BEAM_LIBRARY_f='plex http://127.0.0.4'\nBEAM_LIBRARY_a='plex http://127.0.0.5'\n")
+	l.write(l.learnedPath(), "RIMOKON_LIBRARY_f='plex http://127.0.0.4'\nRIMOKON_LIBRARY_a='plex http://127.0.0.5'\n")
 	var got []string
 	for _, row := range l.rows(l.h, "list") {
 		got = append(got, fmt.Sprint(row["name"], " ", row["kind"], " ", row["url"]))
@@ -140,7 +140,7 @@ func TestListAndRemove_RemoveKeepsALibraryWhoseTokenCantGo(t *testing.T) {
 func TestListAndRemove_RemoveTakesOneSavedWhileTheConfigWasReadOnly(t *testing.T) {
 	l := newLibraries(t)
 	l.putOnly("px")
-	l.write(l.learnedPath(), "BEAM_LIBRARY_px='plex "+l.px.URL+" server=px-1'\n")
+	l.write(l.learnedPath(), "RIMOKON_LIBRARY_px='plex "+l.px.URL+" server=px-1'\n")
 	l.beam(l.h, "remove", "px").Want(0, "removed the library px\n", "")
 	wantEqual(t, "config", strings.TrimSpace(l.config()), "")
 	wantEqual(t, "learned", strings.TrimSpace(l.read(l.learnedPath())), "")

@@ -188,6 +188,24 @@ func TestAllowedOnlyLoopbackWhenOff(t *testing.T) {
 	}
 }
 
+// What runs while nobody is there searches for nothing, and a wake packet still goes by the person's own choice.
+func TestNobodyThere(t *testing.T) {
+	const network = "192.0.2.255"
+	for _, own := range []string{"0", "1"} {
+		t.Setenv("BEAM_NO_DISCOVERY", own)
+		back := NobodyThere()
+		again := NobodyThere()
+		again()
+		if !Off() || Allowed(network) || !Unattended() || WakeAllowed(network) != (own == "0") || Disabled() != (own == "1") {
+			t.Errorf("BEAM_NO_DISCOVERY=%s: off %v, a search %v, unattended %v, a wake packet %v", own, Off(), Allowed(network), Unattended(), WakeAllowed(network))
+		}
+		back()
+		if Unattended() || Off() != (own == "1") {
+			t.Errorf("BEAM_NO_DISCOVERY=%s, afterwards: unattended %v, off %v", own, Unattended(), Off())
+		}
+	}
+}
+
 func TestMDNSAsksNothingWhenOff(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
 	marker := filepath.Join(t.TempDir(), "asked")

@@ -29,7 +29,7 @@ func TestTV_AMediaAppShowsThePlayer(t *testing.T) {
 	wantProps(t, d.all(playerIface), map[string]prop{
 		"PlaybackStatus": {"s", "Playing"}, "Rate": {"d", 1.0}, "MinimumRate": {"d", 1.0}, "MaximumRate": {"d", 1.0},
 		"Metadata": {"a{sv}", map[any]any{
-			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/org/beam_tv/tv")},
+			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/io/github/eyadsibai/rimokon/tv")},
 			"xesam:title":   dbus.Variant{Sig: "s", Value: "Netflix"},
 			"xesam:artist":  dbus.Variant{Sig: "as", Value: []any{simName}},
 		}},
@@ -65,13 +65,16 @@ func TestTV_ItGoesWhenNothingPlays(t *testing.T) {
 			d.start()
 			d.waitShown("Playing")
 			d.tv.Set(change)
+			d.look()
 			d.waitGone()
 			if owner := d.owner(bridgeName); owner == "" {
 				t.Error("beam mpris left the bus along with the player")
 			}
 			d.tv.Set(map[string]any{"power": "on", "app": "com.disney.disneyplus"})
-			// It asks every 10 s while the TV is on, and after 15 s, then less often, while it's off
-			d.Within(40*time.Second, "the player again", func() bool { return d.shown() && d.status() == "Playing" })
+			if name != "home screen" { // that one waits for what it sees by itself
+				d.look()
+			}
+			d.Within(60*time.Second, "the player again", func() bool { return d.shown() && d.status() == "Playing" })
 			if title := d.metadata()["xesam:title"]; title != "Disney+" {
 				t.Errorf("title %q", title)
 			}
@@ -176,26 +179,12 @@ func TestTV_Raise(t *testing.T) {
 	}
 	d.Until("the remote to open", func() bool {
 		b, _ := os.ReadFile(d.Path("omarchy-shell-runs"))
-		return string(b) == "eyad.beam remote\n"
+		return string(b) == "eyad.rimokon remote\n"
 	})
 	// Quit does nothing: the player is the TV's
 	if err := d.call(rootIface, "Quit", ""); err != nil || !d.shown() {
 		t.Errorf("Quit: %v; still shown: %v", err, d.shown())
 	}
-}
-
-func TestTV_RaiseUsesNewPlugin(t *testing.T) {
-	d := newDesk(t, showing(netflix), withRaise)
-	d.Stub("omarchy", `test "$*" = 'plugin list --json' || exit 99; echo '[{"id":"eyad.beam","enabled":true},{"id":"eyad.rimokon","enabled":true}]'`)
-	d.start()
-	d.waitShown("Playing")
-	if err := d.call(rootIface, "Raise", ""); err != nil {
-		t.Fatal(err)
-	}
-	d.Until("new plugin remote to open", func() bool {
-		b, _ := os.ReadFile(d.Path("omarchy-shell-runs"))
-		return string(b) == "eyad.rimokon remote\n"
-	})
 }
 
 // ---------- helpers ----------

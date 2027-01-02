@@ -11,8 +11,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-// brewed is the program's file when Homebrew installed it: Homebrew's folder, and the package.
-var brewed = lazy.Pattern(`^(.*)/Cellar/(rimokon|beam-tv)/`)
+// brewed is the program's file when Homebrew installed it, and Homebrew's folder.
+var brewed = lazy.Pattern(`^(.*)/Cellar/rimokon/`)
 
 // checkHomebrew is about brew upgrade leaving Rimokon out: it skips the packages of a tap that
 // isn't trusted, and doesn't say so. An install by the full name trusts that one package, but one
@@ -28,7 +28,7 @@ func (d *Doctor) checkHomebrew(ctx context.Context, r *Report) {
 	if out, err := d.run(ctx, brew, "trust", "--json=v1"); err != nil || json.Unmarshal([]byte(out), &trusted) != nil {
 		return
 	}
-	if slices.Contains(trusted.Formulae, tap+"/"+at[2]) {
+	if slices.Contains(trusted.Formulae, tap+"/rimokon") {
 		return
 	}
 	var taps []struct {
@@ -43,11 +43,11 @@ func (d *Doctor) checkHomebrew(ctx context.Context, r *Report) {
 	}
 	// A package of a tap added from another address is trusted under that address, in small letters
 	for _, name := range trusted.Formulae {
-		if strings.EqualFold(name, taps[0].Remote+"/"+at[2]) {
+		if strings.EqualFold(name, taps[0].Remote+"/rimokon") {
 			return
 		}
 	}
-	r.add("beam", Warn, "Homebrew", "brew upgrade skips Rimokon, because its tap isn't trusted", "brew trust "+tap)
+	r.add("rimokon", Warn, "Homebrew", "brew upgrade skips Rimokon, because its tap isn't trusted", "brew trust "+tap)
 }
 
 // executable is this program's own file, with links followed.

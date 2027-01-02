@@ -243,6 +243,7 @@ only its power, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "other"
 only its app
   lg roku unknown:
     app:     netflix
@@ -269,6 +270,7 @@ only its app, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "other"
 only its volume
   lg roku unknown:
     volume:  5 (muted)
@@ -295,6 +297,7 @@ only its volume, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "other"
 a status that failed at once
   lg roku unknown:
     rimokon: status failed: the TV stopped answering
@@ -303,7 +306,7 @@ a status that failed at once
     rimokon: the TV stopped answering
     exit 0
 a status that failed at once, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv roku chromecast dlna unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -319,6 +322,24 @@ a status that failed at once, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "unreachable"
+  cec:
+        "id": "box",
+        "backend": "<kind>",
+        "reachable": false,
+        "power": "",
+        "app": "",
+        "name": "",
+        "app_name": "",
+        "app_builtin": "",
+        "on": false,
+        "screen_off": false,
+        "volume": null,
+        "muted": false,
+        "sleep_at": null,
+        "sleep_in": null,
+        "playing": null,
+        "reason": "other"
 standby, said as a failure
   lg samsung androidtv roku chromecast dlna cec unknown:
     tv:      Den TV
@@ -341,6 +362,7 @@ standby, said as a failure, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "off"
 standby
   lg samsung androidtv roku chromecast dlna cec unknown:
     tv:      Den TV
@@ -491,7 +513,8 @@ not paired, but it answers, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
-        "paired": false
+        "paired": false,
+        "reason": "not_paired"
 plays
   lg samsung androidtv roku chromecast dlna cec unknown:
     tv:      Den TV
@@ -744,7 +767,7 @@ plays, with nothing else answered
     rimokon: the TV stopped answering
     exit 0
 plays, with nothing else answered, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv roku chromecast dlna unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -767,12 +790,37 @@ plays, with nothing else answered, --json
           "position": 0,
           "duration": null
         },
+        "reason": "unreachable"
+  cec:
+        "id": "box",
+        "backend": "<kind>",
+        "reachable": false,
+        "power": "",
+        "app": "",
+        "name": "",
+        "app_name": "",
+        "app_builtin": "",
+        "on": false,
+        "screen_off": false,
+        "volume": null,
+        "muted": false,
+        "sleep_at": null,
+        "sleep_in": null,
+        "playing": {
+          "app": "",
+          "title": "Film",
+          "channel": "",
+          "state": "playing",
+          "position": 0,
+          "duration": null
+        },
+        "reason": "other"
 unreachable
   lg samsung androidtv roku chromecast dlna cec unknown:
     rimokon: the TV doesn't answer
     exit 0
 unreachable, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv roku chromecast dlna unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -788,6 +836,24 @@ unreachable, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "unreachable"
+  cec:
+        "id": "box",
+        "backend": "<kind>",
+        "reachable": false,
+        "power": "",
+        "app": "",
+        "name": "",
+        "app_name": "",
+        "app_builtin": "",
+        "on": false,
+        "screen_off": false,
+        "volume": null,
+        "muted": false,
+        "sleep_at": null,
+        "sleep_in": null,
+        "playing": null,
+        "reason": "other"
 never paired
   lg samsung androidtv roku chromecast dlna cec unknown:
     rimokon: not paired
@@ -809,7 +875,8 @@ never paired, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
-        "paired": false
+        "paired": false,
+        "reason": "not_paired"
 a busy adapter
   lg samsung androidtv roku chromecast dlna unknown:
     rimokon: the adapter is busy
@@ -834,3 +901,4 @@ a busy adapter, --json
         "sleep_at": null,
         "sleep_in": null,
         "playing": null,
+        "reason": "other"

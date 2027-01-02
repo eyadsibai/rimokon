@@ -243,7 +243,7 @@ func fresh(t *testing.T, config string) {
 	for _, d := range []string{os.Getenv("XDG_CONFIG_HOME"), os.Getenv("XDG_STATE_HOME")} {
 		os.RemoveAll(d)
 	}
-	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "beam")
+	dir := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "rimokon")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

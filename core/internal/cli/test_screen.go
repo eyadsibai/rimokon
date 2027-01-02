@@ -74,7 +74,13 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 	}
 	useCast := screenUsesCast(kind, tv)
 	return c.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
-		err := screenCheck(ctx, host, useCast, device.About(kind).LatePlayer, os.Stdin, c.stdout, remember)
+		var err error
+		if !useCast && tv != nil && host == tv.Value("host") {
+			err = allOn(ctx, []device.Config{tvConfig(c.tv, tv)})
+		}
+		if err == nil {
+			err = screenCheck(ctx, host, useCast, device.About(kind).LatePlayer, os.Stdin, c.stdout, remember)
+		}
 		if err != nil && ctx.Err() == nil {
 			return c.die(err.Error())
 		}

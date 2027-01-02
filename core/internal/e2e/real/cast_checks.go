@@ -275,9 +275,9 @@ func castAdvances(ctx context.Context, tv castTV, link string, span time.Duratio
 	return stopCast(ctx, tv)
 }
 
-// castAfterWake: the TV goes off, is woken, and a cast sent at once plays
-// within 90 s of the wake (#606: the LG's DLNA renderer answers 30-40 s
-// after it).
+// castAfterWake: the TV goes off, stays off for standbyWait, is woken, and a
+// cast sent at once plays within 90 s of the wake (#606: the LG's DLNA
+// renderer answers 30-40 s after it).
 func castAfterWake(ctx context.Context, tv castTV, video string) error {
 	if _, err := tv.okWithin(ctx, 90*time.Second, "off"); err != nil {
 		return err
@@ -294,6 +294,9 @@ func castAfterWake(ctx context.Context, tv castTV, video string) error {
 		if err = tv.pause(ctx, time.Second); err != nil {
 			return err
 		}
+	}
+	if err := tv.pause(ctx, standbyWait); err != nil {
+		return err
 	}
 	if _, err := tv.okWithin(ctx, 90*time.Second, "on"); err != nil {
 		return err

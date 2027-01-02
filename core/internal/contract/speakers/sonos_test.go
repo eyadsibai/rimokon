@@ -380,7 +380,7 @@ func replaced(lines []string, old, new string) []string {
 func newLinkedInLearnedFile(t *testing.T) *home {
 	h := newLinked(t, "arc")
 	h.configured("", h.speakerLines()[1:])
-	h.File("state/beam/learned", "BEAM_TV_living='lg "+h.tvHost+" sonos=arc'\nBEAM_SONOS_arc="+loopback+"\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg "+h.tvHost+" sonos=arc'\nRIMOKON_SONOS_arc="+loopback+"\n", 0o600)
 	return h
 }
 

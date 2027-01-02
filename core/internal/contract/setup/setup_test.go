@@ -64,7 +64,7 @@ const (
 
 // deviceTools are what a TV or a speaker is reached with: setup runs none (the harness's own
 // tripwires have the old TV tools). There's no cec-client at all: no HDMI-CEC here.
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "adb", "avahi-resolve"}
+var deviceTools = []string{"cast", "sonos", "uv", "adb", "avahi-resolve"}
 
 // sim is a simulated TV, as a lab's device: sim lg|samsung|androidtv <address> [deny|timeout|shut],
 // or a device that isn't paired: sim chromecast|dlna|sonos|heos|musiccast <address> id=<its id>, and port=<its
@@ -73,7 +73,7 @@ var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "adb", "a
 // for a Samsung or an Android TV, and for an Android TV key=<file>, paired=<file> (a client's certificate
 // it knows) and heard=<file>, where it notes "certificate" for each one a client shows it and "key" for
 // each key. A Samsung has token=<one it has issued before>, and notes the tokens it's shown in its heard=<file>.
-// An LG has late=<how long it takes to answer a search>.
+// An LG has late=<how long it takes to answer a search> and knows=<a client-key it has given out before>.
 // It says "ready" once it listens, and stays until it's stopped.
 func sim(args []string) int {
 	pairing, shut, own := "accept", false, map[string]string{}
@@ -95,7 +95,7 @@ func sim(args []string) int {
 	case "lg":
 		// Join: it hears SSDP on its network, as a TV does (and a simulator may be on the lab's)
 		late, _ := time.ParseDuration(own["late"])
-		_, err = lg.Start(lg.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, Late: late})
+		_, err = lg.Start(lg.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, Late: late, Key: own["knows"]})
 	case "samsung":
 		opts := samsung.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, MAC: own["mac"], Token: own["token"]}
 		if opts.Shown, err = noted(own["heard"]); err == nil {
@@ -217,6 +217,9 @@ func (h *home) conf() string {
 }
 
 // hasConfig is whether there's a config.
+// has says whether there is such a file.
+func (h *home) has(name string) bool { _, err := os.Stat(h.Path(name)); return err == nil }
+
 func (h *home) hasConfig() bool {
 	_, err := os.Lstat(h.Path(config))
 	return err == nil

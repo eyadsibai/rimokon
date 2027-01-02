@@ -12,7 +12,6 @@ import (
 func TestSpeakerOnlyStatus(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
-	h.Stub("tv-screen", `echo '{"unexpected":true}'`)
 	status := func(args ...string) statusJSON {
 		t.Helper()
 		r := h.Beam(append(args, "status", "--json")...)
@@ -96,7 +95,7 @@ func TestSpeakerOnlyStatusRespectsLGHostOverride(t *testing.T) {
 	}
 	h.with("LGTV_HOST="+h.tvHost).ok("12\n", "vol")
 	// A user-file override takes the same precedence as it does for TV commands.
-	h.ConfigTOML(strings.Join(append(h.speakerLines(), "[environment]\nLGTV_HOST = '"+h.tvHost+"'\n"), "\n"))
+	h.ConfigTOML(strings.Join(append(h.speakerLines(), "[environment]\nRIMOKON_LG_HOST = '"+h.tvHost+"'\n"), "\n"))
 	h.ok("12\n", "vol")
 	want(t, "unlinked speaker volume", h.sonos.State().Volume, 25)
 }

@@ -62,8 +62,8 @@ const (
 )
 
 var (
-	held   = []string{"-d", "1", "-t", "p", "-o", "Beam"}       // a held cec-client: a playback device called Beam
-	single = []string{"-s", "-d", "1", "-t", "p", "-o", "Beam"} // one command, then it exits
+	held   = []string{"-d", "1", "-t", "p", "-o", "Rimokon"}       // a held cec-client: a playback device called Rimokon
+	single = []string{"-s", "-d", "1", "-t", "p", "-o", "Rimokon"} // one command, then it exits
 )
 
 // home is a home whose TV is the stand-in's.

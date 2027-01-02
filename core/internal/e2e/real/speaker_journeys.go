@@ -163,7 +163,7 @@ func speakerPick(ctx context.Context, r *runner, _ io.Writer) error {
 		}{
 			{[]string{"-s", name, "vol", strconv.Itoa(near.Volume)}, nil, near},
 			{[]string{"--speaker=" + name, "vol", strconv.Itoa(sp.Volume)}, nil, sp},
-			{[]string{"vol", strconv.Itoa(near.Volume)}, map[string]string{"BEAM_SPEAKER": name}, near},
+			{[]string{"vol", strconv.Itoa(near.Volume)}, map[string]string{"RIMOKON_SPEAKER": name}, near},
 		} {
 			result, err := r.beamResult(ctx, 30*time.Second, step.overrides, step.args...)
 			if err != nil {
@@ -270,7 +270,6 @@ func speakerOwnCommands(ctx context.Context, r *runner, _ io.Writer) error {
 
 type speakerReport struct {
 	Speaker map[string]any `json:"speaker"`
-	Sonos   map[string]any `json:"sonos"`
 	TV      struct {
 		Volume *int  `json:"volume"`
 		Muted  *bool `json:"muted"`
@@ -306,9 +305,8 @@ func (r *runner) checkSpeakerReport(ctx context.Context, sp acceptance.SpeakerSt
 			return fmt.Errorf("selected Sonos status has an unexpected %s", k)
 		}
 	}
-	if !reflect.DeepEqual(report.Speaker, report.Sonos) || report.TV.Volume == nil || report.TV.Muted == nil ||
-		*report.TV.Volume != *tv.Volume || *report.TV.Muted != *tv.Muted {
-		return errors.New("speaker status alias or the LG's own sound changed")
+	if report.TV.Volume == nil || report.TV.Muted == nil || *report.TV.Volume != *tv.Volume || *report.TV.Muted != *tv.Muted {
+		return errors.New("the LG's own sound changed")
 	}
 	var linked, current []string
 	for _, row := range report.TVs {

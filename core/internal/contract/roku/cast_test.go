@@ -35,9 +35,9 @@ func TestStandaloneCastAliasRefusesRokuBeforeStartingService(t *testing.T) {
 	h := newTV(t)
 	h.File("sample.mp4", "fixture", 0o600)
 	media := h.Path("sample.mp4")
-	h.Run("cast", "play", media).WantMatch(1, "", `cast: .*Roku can't take a video.*\n`)
+	h.Run("cast", "play", media).WantMatch(1, "", `rimokon: .*Roku can't take a video.*\n`)
 	for _, args := range [][]string{{"play", "--to", "living", media}, {"play", "--all", media}} {
-		h.Run("cast", args...).Want(1, "", "cast: skipping living: Roku can't take a video\ncast: none of those TVs can take a video\n")
+		h.Run("cast", args...).Want(1, "", "rimokon: skipping living: Roku can't take a video\nrimokon: none of those TVs can take a video\n")
 	}
 	h.Run("cast", "--help").WantMatch(0, `(?s).*cast play.*`, "")
 	h.Run("cast", "status").Want(0, "nothing queued\n", "")

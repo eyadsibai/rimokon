@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 )
 
 func TestMain(m *testing.M) { contract.Main(m, nil) }
@@ -38,14 +39,10 @@ func read(t *testing.T, path string) string {
 	return string(b)
 }
 
-type qmlFolder struct {
-	name    string
-	path    string
-	command string // what its processes run
-}
+type qmlFolder struct{ name, path string }
 
 func folders() []qmlFolder {
-	return []qmlFolder{{"bar", pluginPath(), "rimokon"}, {"app", contract.Repo("apps", "linux"), "beam"}}
+	return []qmlFolder{{"bar", pluginPath()}, {"app", contract.Repo("apps", "linux")}}
 }
 
 func (f qmlFolder) qml(t *testing.T, name string) string {
@@ -141,13 +138,6 @@ func matches(t *testing.T, text, pattern string) {
 	t.Helper()
 	if !regexp.MustCompile(pattern).MatchString(text) {
 		t.Errorf("source does not match %s", pattern)
-	}
-}
-
-func rejects(t *testing.T, text, pattern string) {
-	t.Helper()
-	if regexp.MustCompile(pattern).MatchString(text) {
-		t.Errorf("source matches forbidden pattern %s", pattern)
 	}
 }
 
@@ -290,6 +280,8 @@ func TestManifest_RequiredFields(t *testing.T) {
 			t.Errorf("manifest lacks %s", key)
 		}
 	}
+	// An older one on the bar is offered this one (rimokon omarchy)
+	equal(t, "the version that Rimokon comes with", m["version"], any(omarchy.WidgetVersion))
 }
 
 func TestManifest_EntryPointsExistAndStayInside(t *testing.T) {

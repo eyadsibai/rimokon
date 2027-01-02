@@ -208,7 +208,7 @@ func (p *queuePlayer) targets(from, to string) (moveTargets, error) {
 
 // awake opens only the player's connection. find would try waking a TV.
 func (f *finder) awake(ctx context.Context, t tv, source tv) (tv, error) {
-	if device.About(f.kind(t.name)).LatePlayer && (f.on == nil || !f.on(ctx, t.name, t.host)) {
+	if device.About(f.kind(t.name)).LatePlayer && (f.on == nil || f.on(ctx, t.name, t.host) != device.On) {
 		return t, errors.New("the second TV couldn't confirm it is on; turn it on and check pairing")
 	}
 	t.addresses = f.stands(ctx, t.host)
@@ -413,7 +413,7 @@ func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 	committed = true
 	if p.saves.behind {
 		uncertain = true
-		return errors.New("playing on the second TV, but the queue couldn't be saved; check cast status")
+		return errors.New("playing on the second TV, but the queue couldn't be saved; check rimokon cast status")
 	}
 	p.note = fmt.Sprintf("Moved from %s to %s (position difference %.1f s).", from, to, gap)
 	return nil

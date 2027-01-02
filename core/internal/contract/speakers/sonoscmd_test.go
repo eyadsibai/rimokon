@@ -212,8 +212,8 @@ func TestSonosCommand_OneWithNoAddress(t *testing.T) {
 func TestSonosCommand_NoneSetUp(t *testing.T) {
 	h := newHome(t)
 	h.configured("", nil)
-	h.fails("beam: no speaker set up (rimokon setup finds them)\n", "sonos", "volume")
-	h.fails("beam: no speaker set up (rimokon setup finds them)\n", "sonos")
+	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
+	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos")
 }
 
 func TestSonosCommand_WhichSpeaker(t *testing.T) {
@@ -281,7 +281,7 @@ func (h *home) fresh(names ...string) {
 
 func TestSonosPassthroughSignals_CtrlCStopsWhatRunsBeam(t *testing.T) {
 	h := newHome(t)
-	log := filepath.Join("state", "beam", "beam.log")
+	log := filepath.Join("state", "rimokon", "rimokon.log")
 	for _, c := range []struct{ what, script string }{
 		{"&&", `beam sonos play_file x && echo went on`},
 		{";", `beam sonos play_file x; echo went on`},

@@ -65,6 +65,8 @@ type child struct {
 	out, stderr limitedOutput
 	ended       chan struct{}
 	waitErr     error
+	began       time.Time     // just before it started
+	took        time.Duration // until it had ended
 }
 
 type childIO struct {
@@ -109,6 +111,7 @@ func (s *processSet) start(ctx context.Context, argv, env []string, streams chil
 		}
 	}
 	p.cmd = cmd
+	p.began = time.Now()
 	if err := cmd.Start(); err != nil {
 		if p.input != nil {
 			p.input.Close()
@@ -128,8 +131,9 @@ func (s *processSet) start(ctx context.Context, argv, env []string, streams chil
 	s.watcher.Started(cmd.Process.Pid, p.identity)
 	go func() {
 		err := cmd.Wait()
+		took := time.Since(p.began)
 		s.mu.Lock()
-		p.waitErr = err
+		p.waitErr, p.took = err, took
 		delete(s.active, p)
 		s.watcher.Stopped(cmd.Process.Pid)
 		close(p.ended)

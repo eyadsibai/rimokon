@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func soundQueries(t *testing.T, first ...string) func() []string {
@@ -64,7 +66,7 @@ func TestScreenOffQueryFailureKeepsRecoveryNote(t *testing.T) {
 				t.Errorf("attempted changes with failed inventory: %q", mutated)
 			}
 			ran = soundQueries(t, "pactl get-default-sink=sink-sunshine-stereo")
-			if code := again(s).Run(context.Background(), []string{"off"}); code != 0 || exists(s.sinkFile()) {
+			if code := again(s).Run(context.Background(), []string{"off"}); code != 0 || textfmt.Exists(s.sinkFile()) {
 				t.Errorf("off retry: exit %d, note %q, output %q", code, noted(s.sinkFile()), out)
 			}
 			if got := soundMutations(ran()); len(got) != 4 {
@@ -101,7 +103,7 @@ func TestScreenAudioSuccessfulEmptyInventory(t *testing.T) {
 	_, s, out := newWorld(t)
 	s.Sound = Pactl{}
 	ran := soundQueries(t, "pactl get-default-sink=", "pactl list short sinks=", "pactl list short sink-inputs=", "pactl list short modules=")
-	if code := s.Run(context.Background(), []string{"audio", "tv"}); code != 0 || !strings.Contains(out.String(), "audio default set to TV") || noted(s.audioFile()) != "tv" || exists(s.sinkFile()) || len(soundMutations(ran())) != 0 {
+	if code := s.Run(context.Background(), []string{"audio", "tv"}); code != 0 || !strings.Contains(out.String(), "audio default set to TV") || noted(s.audioFile()) != "tv" || textfmt.Exists(s.sinkFile()) || len(soundMutations(ran())) != 0 {
 		t.Errorf("empty inventory: exit %d, output %q, preference %q, sink note %q", code, out, noted(s.audioFile()), noted(s.sinkFile()))
 	}
 }

@@ -182,7 +182,6 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 	type says struct{ up, down, mute, unmute string }
 	refused := func(down, mute string) says { return says{noLevel, down, mute, noLevel} }
 	const (
-		cantStep = "can't step its volume"
 		dlnaGone = "HOST didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
 			"probably dropping the reply. Fix it once with:  rimokon firewall"
 		lgGone       = "lost the connection to the TV"
@@ -211,8 +210,8 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 		{"chromecast", "silent", chromecastTV, refused("no answer in 2s", fmt.Sprintf(castMute, "Execution of mute volume timed out after 2 s."))},
 		{"chromecast", "unreachable", chromecastTV, says{castGone, castGone, fmt.Sprintf(castMute, "the connection to it was lost"), castGone}},
 		// A silent DLNA TV and one that's off look the same: the limits hold for both
-		{"dlna", "silent", dlnaTV, says{cantStep, cantStep, dlnaGone, noLevel}},
-		{"dlna", "off", dlnaTV, says{cantStep, cantStep, dlnaGone, noLevel}},
+		{"dlna", "silent", dlnaTV, refused(dlnaGone, dlnaGone)},
+		{"dlna", "off", dlnaTV, refused(dlnaGone, dlnaGone)},
 	}
 	ops := []struct {
 		name string
@@ -240,7 +239,7 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 		if limits := strings.HasPrefix(want, "volume limit"); errors.Is(err, device.ErrVolumePolicy) != limits {
 			t.Errorf("%s: %v is the limits' refusal: %t, want %t", op, err, !limits, limits)
 		}
-		if raises := op == "up" || op == "unmute"; raises && want != noLevel && want != cantStep && !errors.Is(err, device.ErrUnreachable) {
+		if raises := op == "up" || op == "unmute"; raises && want != noLevel && !errors.Is(err, device.ErrUnreachable) {
 			t.Errorf("%s: %v isn't said to be unreachable", op, err)
 		}
 	}

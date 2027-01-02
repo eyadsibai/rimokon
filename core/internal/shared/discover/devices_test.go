@@ -412,6 +412,10 @@ func TestDescribe(t *testing.T) {
 		{"<friendlyName>Living\x1b]0;pwned\a Room&#27;[2J</friendlyName><manufacturer>Evil\rCo\x00\xff</manufacturer>",
 			description{name: "Living]0;pwned Room[2J", maker: "Evil Co"}},
 		{"<modelName> </modelName><modelDescription>A TV</modelDescription>", description{model: "A TV"}},
+		{"<modelName>LG TV</modelName><modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", description{model: "LG TV", beforeWebOS: true}},
+		{"<modelName>LG TV</modelName><modelDescription>UPnP Media Renderer 1.0</modelDescription>", description{model: "LG TV", beforeWebOS: true}},
+		{"<modelName>LG TV</modelName><modelDescription>LG WebOSTV DMRplus</modelDescription>", description{model: "LG TV"}},
+		{"<friendlyName>NetCast</friendlyName><modelName>LG TV</modelName>", description{name: "NetCast", model: "LG TV"}}, // its owner named it so
 		{avr, description{heos: true}},
 		{yamaha, description{musicCast: true}},
 		{"<yamaha:X_yxcControlURL>/Other/v1/</yamaha:X_yxcControlURL>", description{}},
@@ -441,6 +445,7 @@ func TestSamsungInfo(t *testing.T) {
 func TestKindOf(t *testing.T) {
 	screen, sound := &Cast{Name: "TV", Video: true}, &Cast{Name: "Home"}
 	plays := func(maker string) description { return description{maker: maker, plays: true} }
+	oldLG := description{maker: "LG Electronics.", plays: true, beforeWebOS: true}
 	ports := func(p ...int) map[int]bool {
 		m := map[int]bool{}
 		for _, p := range p {
@@ -462,6 +467,10 @@ func TestKindOf(t *testing.T) {
 		{want: "lg", open: ports(3001), d: plays("LGE")},
 		{want: "lg", open: ports(3001), d: plays(""), h: heard{server: "webos/4.1.0 upnp/1.0"}},
 		{want: "lg", d: plays("LG Electronics")},
+		{want: "dlna", d: oldLG},
+		{want: "lg", d: oldLG, open: ports(3001)}, // what only a TV with webOS has goes before what its player says
+		{want: "lg", d: oldLG, h: heard{webOS: true}},
+		{want: "dlna", d: description{maker: "Panasonic", plays: true, beforeWebOS: true}},
 		{want: "", d: description{maker: "LG Electronics"}}, // a fridge, say
 		{want: "chromecast", open: ports(3001), d: plays("VIZIO"), c: screen},
 		{want: "dlna", open: ports(3001), d: plays("VIZIO")},

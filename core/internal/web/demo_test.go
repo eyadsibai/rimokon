@@ -93,6 +93,9 @@ func TestDemoWebUsesOnlyItsExecutorAndCookie(t *testing.T) {
 	if status, page, headers := call("GET", "/", "", true); status != 200 || !strings.Contains(page, `data-demo="1"`) || !strings.Contains(page, "Demo · simulated devices") || !strings.Contains(page, "Play sample") || !strings.Contains(headers.Get("Content-Security-Policy"), "font-src 'self'") || strings.Contains(headers.Get("Content-Security-Policy"), "ytimg.com") {
 		t.Fatal("demo page lacks identity/controls or allows remote assets")
 	}
+	if status, page, _ := call("GET", "/simple", "", true); status != 200 || !strings.Contains(page, `data-demo="1"`) || !strings.Contains(page, `<main id="simple"`) || strings.Contains(page, `<link rel="manifest"`) {
+		t.Error("the demo's page has no simple layout, or offers a home-screen app")
+	}
 	if status, body, _ := call("POST", "/api/status", "{}", true); status != 200 || !strings.Contains(body, `"demo_state":{"cast_state":"STOPPED","speaker_volume":25,"tv_volume":12}`) {
 		t.Fatalf("actual state projection missing: %d %s", status, body)
 	}

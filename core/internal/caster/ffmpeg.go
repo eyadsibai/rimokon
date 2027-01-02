@@ -48,6 +48,9 @@ func (c *Conversion) stream(ctx context.Context, env []string, w io.Writer, at f
 	cmd.Env, cmd.WaitDelay = env, time.Second
 	said := &tail{}
 	cmd.Stderr = said
+	if c.Mac != nil {
+		cmd.Stdin = c.Mac.open(ctx, log)
+	}
 	if c.WAV {
 		w = c.wavFrom(at, w)
 	}

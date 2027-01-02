@@ -39,7 +39,7 @@ const (
 	extended   = "TV is an extra screen: TV (3840x2160, scale 2) beside your display, audio: tv\n"
 	mirrored   = "mirroring eDP-1 (2560x1600) to the TV, audio: tv\n"
 	off        = "wireless screen off\n"
-	unanswered = "tv-screen: couldn't put back what the TV showed: no answer in time (rimokon screen off tries again)\n"
+	unanswered = "beam: couldn't put back what the TV showed: no answer in time (rimokon screen off tries again)\n"
 	streaming  = "streaming to the TV\n"
 	waiting    = "waiting for the TV...\n"
 	// notConnected is what on says when Moonlight opened and didn't connect
@@ -54,7 +54,7 @@ const (
 	// signed, without the sign
 	appID = 958645192
 	// noAnswerYet is what on says when the TV didn't answer while it waited
-	noAnswerYet = "tv-screen: TV didn't answer yet; trying anyway\n"
+	noAnswerYet = "beam: TV didn't answer yet; trying anyway\n"
 )
 
 // to is changes to a simulator.
@@ -105,7 +105,7 @@ func (h *home) paired() {
 	h.File("config/sunshine/sunshine_state.json", `{"root": {"uniqueid": "`+uuid+`"}}`, 0o600)
 }
 
-// ok runs tv-screen with these arguments, and fails the test unless it exits 0 and prints
+// ok runs beam screen with these arguments, and fails the test unless it exits 0 and prints
 // exactly out and err.
 func (h *home) ok(out, err string, args ...string) {
 	h.t.Helper()
@@ -134,7 +134,7 @@ func (h *home) wantApp(app string) {
 	}
 }
 
-// screenStatus is tv-screen status --json, in its order.
+// screenStatus is beam screen status --json, in its order.
 type screenStatus struct {
 	Active    bool   `json:"active"`
 	Mode      string `json:"mode"`
@@ -145,7 +145,7 @@ type screenStatus struct {
 	Audio     string `json:"audio"`
 }
 
-// status fails the test unless tv-screen status prints line, and --json these values (the
+// status fails the test unless beam screen status prints line, and --json these values (the
 // sound "tv" unless they say).
 func (h *home) status(line string, want screenStatus) {
 	h.t.Helper()
@@ -162,7 +162,7 @@ func (h *home) status(line string, want screenStatus) {
 
 // wont is what off says when the TV won't open the app it showed.
 func wont(app string) string {
-	return "tv-screen: couldn't put back what the TV showed: it won't open " + app + ", so it's on its Home screen\n"
+	return "beam: couldn't put back what the TV showed: it won't open " + app + ", so it's on its Home screen\n"
 }
 
 // moonlight is the TV's end of the stream, until the function it gives back is called: while
@@ -248,11 +248,11 @@ func (h *home) offWithATVTurnedOff() {
 // startedUntil waits until p has printed first, and fails the test if it ends or prints else.
 func (h *home) startedUntil(first string, p *contract.Process) {
 	h.t.Helper()
-	h.Within(60*time.Second, "tv-screen to print "+strings.TrimSpace(first), func() bool {
+	h.Within(60*time.Second, "beam screen to print "+strings.TrimSpace(first), func() bool {
 		return strings.HasPrefix(p.Out(), first) || p.Ended()
 	})
 	if !strings.HasPrefix(p.Out(), first) {
-		h.t.Fatalf("tv-screen printed %q, want first %q; stderr %q", p.Out(), first, p.Err())
+		h.t.Fatalf("beam screen printed %q, want first %q; stderr %q", p.Out(), first, p.Err())
 	}
 }
 

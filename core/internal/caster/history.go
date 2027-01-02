@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // History is rimokon cast history: the places that cast keeps, on this computer alone. It needs no
@@ -59,7 +60,7 @@ func howFar(src string, p places.Place) string {
 		at += " of " + clock(p.Length)
 	}
 	if placeKind(src) == "file" {
-		if !exists(src) {
+		if !textfmt.Exists(src) {
 			at += " (the file is gone)"
 		} else if p.Stale(src) {
 			at += " (another file is there now)"

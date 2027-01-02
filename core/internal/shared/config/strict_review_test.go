@@ -11,18 +11,18 @@ func TestInlineCommentsDoNotMakeEscapes(t *testing.T) {
 	for _, tc := range []struct {
 		line, want string
 	}{
-		{`BEAM_TV=box # C:\Users\me`, "box"},
-		{`BEAM_TV="a b"#c # C:\Users\me`, "a b#c"},
-		{`BEAM_TV='a\b'#c # C:\Users\me`, `a\b#c`},
-		{"BEAM_TV=\t# C:\\Users\\me", ""},
-		{`BEAM_TV="a # b" # C:\Users\me`, "a # b"},
+		{`RIMOKON_TV=box # C:\Users\me`, "box"},
+		{`RIMOKON_TV="a b"#c # C:\Users\me`, "a b#c"},
+		{`RIMOKON_TV='a\b'#c # C:\Users\me`, `a\b#c`},
+		{"RIMOKON_TV=\t# C:\\Users\\me", ""},
+		{`RIMOKON_TV="a # b" # C:\Users\me`, "a # b"},
 	} {
 		values := map[string]string{}
-		if why := plainWhy(tc.line, values); why != "" || values["BEAM_TV"] != tc.want {
-			t.Errorf("%q read as %q with diagnostic %q, want %q without a diagnostic", tc.line, values["BEAM_TV"], why, tc.want)
+		if why := plainWhy(tc.line, values); why != "" || values["RIMOKON_TV"] != tc.want {
+			t.Errorf("%q read as %q with diagnostic %q, want %q without a diagnostic", tc.line, values["RIMOKON_TV"], why, tc.want)
 		}
 	}
-	for _, line := range []string{`BEAM_TV=a\ b # note`, `BEAM_TV="a\$b" # note`, `BEAM_TV=a#b\c`} {
+	for _, line := range []string{`RIMOKON_TV=a\ b # note`, `RIMOKON_TV="a\$b" # note`, `RIMOKON_TV=a#b\c`} {
 		if why := plainWhy(line, map[string]string{}); why == "" {
 			t.Errorf("%q accepted a backslash escape in the value", line)
 		}
@@ -39,8 +39,8 @@ func TestSuggestedValueRejectsUnsupportedLineEnds(t *testing.T) {
 				return // environment variables cannot contain NUL
 			}
 			t.Setenv("XDG_CACHE_HOME", "/path"+string(separator))
-			want := fmt.Sprintf(writeItOut, "BEAM_VIDEO_DIRS")
-			if why := plainWhy("BEAM_VIDEO_DIRS=$XDG_CACHE_HOME/films", map[string]string{}); why != want {
+			want := fmt.Sprintf(writeItOut, "RIMOKON_VIDEO_DIRS")
+			if why := plainWhy("RIMOKON_VIDEO_DIRS=$XDG_CACHE_HOME/films", map[string]string{}); why != want {
 				t.Errorf("got %q, want %q", why, want)
 			}
 		})

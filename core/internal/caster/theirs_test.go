@@ -279,7 +279,8 @@ func onDLNA(t *testing.T, starting bool, films ...string) (*table, *renderer) {
 	return k, r
 }
 
-// The ends that nobody asked for stop our video, and leave somebody else's alone (#824).
+// The ends that nobody asked for stop our video, and leave somebody else's alone (#824). Ours is stopped twice
+// when the TV hadn't answered Play yet (unlessOver).
 func TestTheQueueLeavesAnothersVideoOnADLNATVAlone(t *testing.T) {
 	for what, c := range map[string]struct {
 		starting bool
@@ -297,7 +298,7 @@ func TestTheQueueLeavesAnothersVideoOnADLNATVAlone(t *testing.T) {
 			k, r := onDLNA(t, c.starting, "a.mp4")
 			was := r.stops()
 			c.end(k)
-			if st := r.sim.State(); st.State != "STOPPED" || r.stops() != was+1 {
+			if st := r.sim.State(); st.State != "STOPPED" || r.stops() == was {
 				t.Errorf("ours stays on: %s, %q", st.State, st.Actions)
 			}
 		})
@@ -340,7 +341,7 @@ func TestHowADLNATVNamesWhatsOn(t *testing.T) {
 			r.sim.Names(c.as)
 			was := r.stops()
 			k.End()
-			if got := r.stops() == was+1; got != c.stops {
+			if got := r.stops() > was; got != c.stops {
 				t.Errorf("stopped: %v (named %q)", got, c.as(r.sim.State().URI))
 			}
 		})
