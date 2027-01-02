@@ -172,6 +172,11 @@ func TestApps_OneIDOfAKnownApp(t *testing.T) {
 func TestApps_ARawID(t *testing.T) {
 	h := newTV(t)
 	h.Beam("app", "com.example.nope").Want(1, "", doesntHave("com.example.nope"))
+	// what can't be an ID isn't made part of an address to ask the TV at
+	for _, odd := range []string{"../x", "a/b", "x?y=1", "100%", "no such app"} {
+		h.Beam("app", odd).Want(1, "", doesntHave(odd))
+	}
+	h.wantProbes()
 	h.wantLaunches()
 }
 
@@ -484,10 +489,24 @@ func TestLinks_OpenUsage(t *testing.T) {
 
 func TestLinks_TheTVOff(t *testing.T) {
 	h := newTV(t)
-	h.tv(nowhere)
+	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + nowhere + "'\n") // no MAC to wake it by
 	for _, args := range [][]string{{"youtube", video}, {"open", "https://example.com/"}, {"tv", "open", "https://example.com/"}} {
 		h.Beam(args...).WantMatch(1, "", `beam: TV didn't accept it \(.+\)\. Is it on and paired\?\n`)
 	}
+}
+
+// A video wakes the TV, as an app does (an LG's always did).
+func TestLinks_YouTubeWakesTheTV(t *testing.T) {
+	h := newTV(t)
+	h.sim.Set(to{"power": "standby"})
+	p := h.with(noWOL).Start("youtube", "https://youtu.be/"+video)
+	p.CloseInput()
+	const waking = "the TV is off: turning it on\n"
+	h.Until("the wake notice", func() bool { return p.Out() == waking || p.Ended() })
+	h.wantLaunches()
+	h.sim.Set(to{"power": "on"})
+	p.Wait().Want(0, waking, "")
+	h.wantLaunches(playsVideo)
 }
 
 // A TV that refuses this computer, or that's in standby: that's what is said, not that it can't list its
