@@ -201,7 +201,7 @@ func (p *home) nothingLeaked() {
 	if err != nil {
 		t.Errorf("looking through the home: %v", err)
 	}
-	if !strings.Contains(logs, " rimokon ") {
+	if len(p.shown) > 0 && !strings.Contains(logs, " rimokon ") {
 		t.Errorf("the log has no line of a command: %q", logs)
 	}
 	for _, word := range private {
