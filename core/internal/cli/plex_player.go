@@ -284,12 +284,8 @@ func (b *beam) plexTie(ctx context.Context, a *plex.Account, p plex.Player, tv s
 		return err
 	}
 	defer unlock()
-	now, err := plex.Load()
-	if err != nil {
+	if err := plexStill(a); err != nil {
 		return err
-	}
-	if now.Client != a.Client {
-		return errors.New("somebody signed in to Plex again meanwhile; try again")
 	}
 	if before, _ := plex.Bound(tv); before != nil && before.ID == p.ID {
 		p.Titles = before.Titles

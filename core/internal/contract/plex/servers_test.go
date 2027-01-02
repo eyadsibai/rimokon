@@ -186,3 +186,37 @@ func TestAServerOverHTTPS(t *testing.T) {
 		})
 	}
 }
+
+// The sign-in ends while a server is being set up with it: that server's key isn't saved any more.
+func TestTheSignInEndsWhileAServerIsSetUp(t *testing.T) {
+	for name, one := range map[string]struct {
+		meanwhile func(p *home)
+		says      string
+	}{
+		"signed out": {func(p *home) {
+			p.run("plex", "logout").WantMatch(0, "Signed out of Plex\\.\n.*\n", "")
+		}, notSignedIn},
+		"somebody else signed in": {func(p *home) {
+			p.cloud.LinkAtOnce(&sim.Account{ID: 2002, Name: "friend"})
+			p.run("plex", "login").WantMatch(0, "(?s).*Signed in to Plex as friend\\.\n.*", "")
+		}, program + "somebody signed in to Plex again meanwhile; try again\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newHome(t)
+			attic := p.mine("Attic")
+			p.mine("Cellar") // of two, the sign-in sets up none by itself
+			p.signIn()
+			answer := make(chan struct{})
+			attic.Say("/identity", sim.Fault{Until: answer, Times: 1})
+			use := p.Program("rimokon", "plex", "use", "attic")
+			p.Until("the server is asked", func() bool { return len(attic.Asked()) > 0 })
+			one.meanwhile(p)
+			close(answer)
+			r := use.Wait()
+			p.show(r.Out, r.Err)
+			r.Want(1, "", one.says)
+			p.absent(p.file("keys/library/attic.token"))
+			p.absent(p.file("config.toml"))
+		})
+	}
+}
