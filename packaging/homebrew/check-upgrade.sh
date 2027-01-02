@@ -149,7 +149,7 @@ from() {
   tap_as "$2"
   brew update
   install_old "$3" "$4" "$1"
-  # Installing them by their full names made Homebrew trust these two
+  # These two are trusted by now, as they were installed by their full names
   brew untrust --formula "eyadsibai/tap/$3"
   [[ ! $mac ]] || brew untrust --cask "eyadsibai/tap/$4"
   if brew trust | grep -iF "$tap"; then fail "something of the tap is still trusted"; fi
