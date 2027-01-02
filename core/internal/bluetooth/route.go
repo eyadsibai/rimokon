@@ -13,7 +13,6 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -82,6 +81,7 @@ type Route struct {
 
 	// What only the route's own goroutine uses
 	note  note
+	old   before // this computer's sound as it was last, without the device
 	letGo func() // the lock that the computer's sleep waits for
 
 	mu    sync.Mutex
@@ -198,7 +198,7 @@ func (r *Route) play(ctx context.Context) error {
 		return err
 	}
 	r.letGo = holdSleep()
-	r.note = note{Boot: bootID(), Before: old.sink}
+	r.note, r.old = note{Boot: bootID(), Before: old.sink}, old
 	name, err := r.prepare(ctx)
 	if err != nil {
 		return err
@@ -211,7 +211,7 @@ func (r *Route) play(ctx context.Context) error {
 	if err := r.link(ctx, radio, d); err != nil {
 		return err
 	}
-	now, err := r.switchTo(ctx, radio, d, old)
+	now, err := r.switchTo(ctx, radio, d)
 	if err != nil {
 		return err
 	}
@@ -257,7 +257,7 @@ func (r *Route) already(ctx context.Context, radio *radio, sink string) error {
 	if err != nil {
 		return err
 	}
-	at := slices.IndexFunc(all, func(d device) bool { return strings.Contains(digits(sink), digits(d.address)) })
+	at := slices.IndexFunc(all, func(d device) bool { return isOutput(sink, d.address) })
 	if at < 0 {
 		return nil
 	}
@@ -343,11 +343,8 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 	if r.plan.TV == nil && d.mayNot() {
 		return errNoSpeaker(d)
 	}
-	// From here on a connection may put the new output before the others. It mustn't play before its volume is right
-	if r.note.Before != "" {
-		if err := r.sound.SetDefault(ctx, r.note.Before); err != nil {
-			return errors.New("the sound server didn't keep its default output (pactl)")
-		}
+	if err := r.stay(ctx, d); err != nil {
+		return err
 	}
 	if !d.paired {
 		r.say(Pairing, "pairing with "+d.shown()+". If it asks, allow this computer there", nil)
@@ -355,6 +352,9 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 			return err
 		}
 		if err := radio.pair(ctx, d, r.pace); err != nil {
+			return err
+		}
+		if err := r.stay(ctx, d); err != nil {
 			return err
 		}
 	}
@@ -385,18 +385,44 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 	return radio.connect(ctx, d, r.pace)
 }
 
+// stay has this computer's sound stay where it goes by now. A connection may put the device's output before the
+// others, and it mustn't play before its volume is right.
+func (r *Route) stay(ctx context.Context, d device) error {
+	here, err := r.lookAgain(ctx, d)
+	if !here {
+		return err
+	}
+	if err := r.sound.SetDefault(ctx, r.old.sink); err != nil {
+		return errors.New("the sound server didn't keep its default output (pactl)")
+	}
+	return nil
+}
+
+// lookAgain is for what the person has changed since the last look: a device may take minutes to come. here is
+// false when the sound goes to that device already, or nowhere.
+func (r *Route) lookAgain(ctx context.Context, d device) (here bool, err error) {
+	now, err := soundNow(ctx, r.sound)
+	if err != nil || now.sink == "" || isOutput(now.sink, d.address) {
+		return false, err
+	}
+	r.old, r.note.Before = now, now.sink
+	return true, nil
+}
+
 // switchTo has the sound go to the connected device, no louder than it was and may be.
-func (r *Route) switchTo(ctx context.Context, radio *radio, d device, old before) (now there, err error) {
+func (r *Route) switchTo(ctx context.Context, radio *radio, d device) (now there, err error) {
 	out, err := r.awaitOutput(ctx, radio, d)
 	if err != nil {
 		return now, err
 	}
-	now.muted = old.muted
-	most := math.MaxInt
+	if _, err := r.lookAgain(ctx, d); err != nil {
+		return now, err
+	}
+	old, most := r.old, math.MaxInt
 	if old.sink != "" {
 		most = old.percent
 	}
-	most = r.loudest(most)
+	now.muted, most = old.muted, r.loudest(most)
 	if now.percent, err = r.give(ctx, out.Name, old.sink, most, old.muted); err != nil && radio.gone(ctx, d) {
 		err = errWentAway(d)
 	}
