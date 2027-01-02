@@ -58,6 +58,11 @@
 # pos = "auto-right"
 # audio = "tv"
 
+# [calls]
+# pause = true
+# only = ["zoom", "firefox"]
+# ignore = ["discord"]
+
 # [discovery]
 # disabled = false
 

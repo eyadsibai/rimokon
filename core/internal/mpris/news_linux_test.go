@@ -67,7 +67,7 @@ func watch(t *testing.T, says string) *watched {
 	tvAfter = func(d time.Duration) <-chan time.Time { w.waits <- d; return w.over }
 	settleWait = 0
 	b.wake, b.heard = make(chan struct{}, 1), make(chan Look, 8)
-	news, err := listen(w.folder, w.conf, b.heard)
+	news, err := listen(w.folder, w.conf, b.heard, b.pressedElsewhere)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,14 +174,19 @@ func TestTell_NobodyThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		heard := make(chan Look, 1)
-		c, err := listen(folder, "a", heard)
+		heard, pressed := make(chan Look, 1), make(chan Pressed, 2)
+		c, err := listen(folder, "a", heard, func(key Pressed) { pressed <- key })
 		if err != nil {
 			t.Fatal(err)
 		}
+		Tell(Look{Config: "another's", Pressed: &Pressed{TV: "den"}})
+		Tell(Look{Config: "a", Pressed: &Pressed{TV: "hall", Default: true}})
 		Tell(Look{Config: "a", Text: "power: on"})
 		if l := <-heard; l.Text != "power: on" {
 			t.Errorf("it heard %+v", l)
+		}
+		if key := <-pressed; key != (Pressed{"hall", true}) || len(pressed) != 0 {
+			t.Errorf("it heard of a key for %+v, and of %d more", key, len(pressed))
 		}
 		c.Close() // and the socket stays, as after a kill
 	}
@@ -224,7 +229,7 @@ func TestTell_APlayerThatDoesntRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_RUNTIME_DIR", long)
-	if c, err := listen(filepath.Join(long, "cast"), "a", nil); err == nil {
+	if c, err := listen(filepath.Join(long, "cast"), "a", nil, nil); err == nil {
 		c.Close()
 		t.Error("a path that long is taken: this tests nothing")
 	}

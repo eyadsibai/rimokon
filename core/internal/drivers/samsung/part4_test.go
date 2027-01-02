@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
@@ -232,6 +234,20 @@ func TestKeysFromReads(t *testing.T) {
 	}
 	if keys, _, _, _, _ := tv.state(); strings.Join(keys, " ") != "KEY_VOLUP KEY_UP KEY_DOWN" {
 		t.Errorf("keys %v", keys)
+	}
+}
+
+// Whoever follows what becomes of what plays is told of each key as it's pressed (keypress.Telling): a TV that's paused
+// already says nothing of another Pause.
+func TestTheRemoteTellsOfItsKeys(t *testing.T) {
+	fresh(t, living)
+	var told []string
+	ctx := keypress.Telling(t.Context(), func(key string) { told = append(told, key) })
+	if err := connect(t, newFakeTV(t).driver()).keysFrom(ctx, term.ReadKeys(&chunks{" ", "x", "p"}, time.Time{}), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(told, []string{"PAUSE", "PLAY"}) {
+		t.Errorf("it told of %q", told)
 	}
 }
 

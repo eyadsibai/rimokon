@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"syscall"
 	"time"
 
@@ -80,6 +81,7 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) 
 	}
 	var read term.Read
 	held := term.NewRemoteHold(func(key string) error {
+		keypress.Pressed(ctx, strings.TrimPrefix(remoteKeys[key], "KEY_"))
 		p := presses.At("key", read.At)
 		defer p.Done()
 		err := s.press(p.In(ctx), remoteKeys[key])
