@@ -136,10 +136,14 @@ func TestPlexPlayAtAPlace(t *testing.T) {
 // The place that's asked for is the first one's alone, and it's kept with a queue that waits.
 func TestPlayAtAPlaceOnlyTheFirst(t *testing.T) {
 	f := newFixture(t)
-	a, b := f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil)
+	a, b, c := f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil), f.video("c.mp4", nil, nil)
 	mediaEqual(t, f.play("--at", "90", a, b)["resumed_from"], 90)
 	f.ok("next")
 	mediaEqual(t, f.until(object{"state": "playing", "index": 1})["resumed_from"], 0)
+	f.ok("add", "--at", "2:00", c)
+	f.ok("quit")
+	f.ok("jump", "3") // in another service
+	mediaEqual(t, f.until(object{"state": "playing", "index": 2})["resumed_from"], 120)
 }
 
 func TestPlexResume(t *testing.T) {
