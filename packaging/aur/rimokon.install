@@ -4,7 +4,7 @@ package_install_message() {
                              another name: https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#coming-from-013-or-older
 ==> Optional YouTube listing and web-link extraction: sudo pacman -S yt-dlp
 ==> Set up your TV:          rimokon setup
-==> On Omarchy:              rimokon omarchy install adds the widget on the bar, the TV menu, window rules and keys.
+==> On Omarchy:              rimokon omarchy install (the widget on the bar, the TV menu, window rules and keys)
                              Run it again after an update: the widget and the menu don't come with it.
 ==> Remote and caster windows: rimokon remote --window, rimokon cast --window (needs quickshell; install ttf-jetbrains-mono-nerd for icons)
 ==> Media keys without Omarchy: systemctl --user enable --now rimokon-mpris.service
