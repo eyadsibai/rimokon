@@ -40,7 +40,7 @@ extension AppTests {
             Fake.clear()
             Fake.castFails("rimokon: a first line\nrimokon: \(why)\n")
             try check(ask(), "\(what) isn't taken")
-            try await until("why \(what) failed", in: windows) { $0.says(why) }
+            try await until("why \(what) failed", in: windows) { $0.reads(why) }
             try check(Fake.actions() == [runs], "for \(what) it ran \(Fake.actions())")
             Fake.castFails("")
             Fake.cast(ferries.merging(["state": "preparing", "title": "Boats"]) { $1 })
@@ -49,7 +49,7 @@ extension AppTests {
             try await until("the film again", in: windows) { $0.says("Ferries") }
         }
         Fake.cast(ferries.merging(["state": "error", "message": "can't read Ferries.mp4"]) { $1 })
-        try await until("why the film stopped", in: windows) { $0.says("can't read Ferries.mp4") }
+        try await until("why the film stopped", in: windows) { $0.reads("can't read Ferries.mp4") }
     }
 
     /// A TV may take no jump while it's paused. Both windows say then where the video goes on from, until it plays again. Of
@@ -78,7 +78,7 @@ extension AppTests {
         for step in steps {
             Fake.cast(step.state)
             for (window, said) in zip(windows, step.said) {
-                try await until(step.what, in: [window]) { $0.says(says) == said }
+                try await until(step.what, in: [window]) { $0.reads(says) == said }
             }
         }
     }
