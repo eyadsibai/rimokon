@@ -103,7 +103,6 @@ func TestStatus_JSONNamesTheAppOnScreen(t *testing.T) {
 		{"élan.ñu", "Ñu", ""},
 		{"?", "", ""}} { // (no app at all: TestStatus_JSONWithTheTVOff)
 		h.sim.Set(to{"app": c[0]})
-		os.Remove(h.Path("core-runs")) // the bash beam's beam-core --app-name <id>: the seal takes some IDs for names
 		h.Rimokon("status", "--json").Want(0, h.statusJSON(`"app": "`+liveTV+`"`, `"app": "`+c[0]+`"`,
 			`"app_name": "Live TV"`, `"app_name": "`+c[1]+`"`, `"app_builtin": "liveTv"`, `"app_builtin": "`+c[2]+`"`), "")
 	}
