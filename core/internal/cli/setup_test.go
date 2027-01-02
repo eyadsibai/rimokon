@@ -87,8 +87,8 @@ func TestSetup(t *testing.T) {
 		{"two TVs", box, nil, []discover.Device{tv, {IP: "192.0.2.14", Kind: "chromecast", Name: "Den TV"}}, 1, box, "  2) Den TV — 192.0.2.14  (Google Cast: casting, volume)\n", "rimokon: found 2 TVs; pick one: rimokon setup <ip>\n"},
 		{"nothing", box, nil, nil, 1, box, "", "rimokon: no TV found. "},
 		{"nothing there", box, []string{"192.0.2.8"}, []discover.Device{tv}, 1, box, "", "rimokon: 192.0.2.8 didn't answer as a TV or speaker."},
-		{"an odd address", "", []string{"\x1b[2J$(id)"}, nil, 1, "", "", "rimokon: '[2J$(id)' isn't an address"},
-		{"a name", box, []string{"tv.local"}, []discover.Device{tv}, 1, box, "", "rimokon: 'tv.local' isn't an address"},
+		{"an odd address", "", []string{"\x1b[2J$(id)"}, nil, 2, "", "", "rimokon: '[2J$(id)' isn't an address"},
+		{"a name", box, []string{"tv.local"}, []discover.Device{tv}, 2, box, "", "rimokon: 'tv.local' isn't an address"},
 		{"spaces", "", []string{" 192.0.2.9 "}, []discover.Device{tv}, 0, "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.9'\n", "", ""},
 		{"help", box, []string{"--help"}, []discover.Device{tv}, 0, box, setupHelp, ""},
 	} {
@@ -319,9 +319,9 @@ func TestFirewallWithoutUfw(t *testing.T) {
 	}{
 		{[]string{"firewall"}, 0, want, ""}, {[]string{"firewall", "remove"}, 0, want, ""},
 		{[]string{"-t", "desk", "firewall"}, 0, "desk is controlled over HDMI-CEC, with no network, so there's nothing to let through.\n", ""},
-		{[]string{"firewall", "open"}, 1, "", "rimokon: usage: rimokon firewall [remove]\n"},
-		{[]string{"wait-tv", "-1"}, 1, "", "rimokon: usage: rimokon wait-tv [seconds]\n"},
-		{[]string{"wait-tv", "1.5"}, 1, "", "rimokon: usage: rimokon wait-tv [seconds]\n"}, // the contract tests' seal reads 1.5 as 1.0.0.5
+		{[]string{"firewall", "open"}, 2, "", "rimokon: usage: rimokon firewall [remove]\n"},
+		{[]string{"wait-tv", "-1"}, 2, "", "rimokon: usage: rimokon wait-tv [seconds]\n"},
+		{[]string{"wait-tv", "1.5"}, 2, "", "rimokon: usage: rimokon wait-tv [seconds]\n"}, // the contract tests' seal reads 1.5 as 1.0.0.5
 	} {
 		if code, out, errs, _ := runBeam(t, c.args...); code != c.code || out != c.want || errs != c.says {
 			t.Errorf("%v: exit %d, %q %q", c.args, code, out, errs)

@@ -109,7 +109,7 @@ func runBeam(t *testing.T, args ...string) (code int, stdout, stderr string, b *
 }
 
 // badLevel is what every kind of speaker says to a volume that isn't one.
-const badLevel = "rimokon: the volume is a number from 0 to 100\n"
+const badLevel = "rimokon: " + volumeUsage + "\n"
 
 const speakers = "speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\nspeaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n"
 
@@ -125,16 +125,17 @@ func TestVolThroughASonos(t *testing.T) {
 		stderr       string
 	}{
 		{[]string{"vol"}, 0, "25\n", "GetVolume", ""},
-		{[]string{"volume", ""}, 0, "25\n", "GetVolume", ""},
-		{[]string{"vol", "30", "40"}, 0, "", "SetVolume 30", ""}, // only the first counts
+		{[]string{"volume", ""}, 2, "", "", badLevel},
+		{[]string{"vol", "30", "40"}, 2, "", "", badLevel},
 		{[]string{"vol", "150"}, 2, "", "", badLevel},
 		{[]string{"vol", " ٤٢ "}, 0, "", "SetVolume 42", ""},
 		{[]string{"vol", "up"}, 0, "", "SetRelativeVolume 5", ""},
 		{[]string{"vol", "down"}, 0, "", "SetRelativeVolume -5", ""},
 		{[]string{"vol", "-5"}, 2, "", "", badLevel},
-		{[]string{"vol", "+"}, 2, "", "", badLevel}, // not up, as for a TV
+		{[]string{"vol", "+"}, 0, "", "SetRelativeVolume 5", ""},
+		{[]string{"vol", "-"}, 0, "", "SetRelativeVolume -5", ""},
 		{[]string{"vol", "1.5"}, 2, "", "", badLevel},
-		{[]string{"mute", "x"}, 0, "", "SetMute 1", ""},
+		{[]string{"mute", "x"}, 2, "", "", "rimokon: usage: rimokon mute\n"},
 		{[]string{"unmute"}, 0, "", "SetMute 0", ""},
 		{[]string{"living", "mute"}, 0, "", "SetMute 1", ""},
 	} {
@@ -157,28 +158,28 @@ func TestBeamSonos(t *testing.T) {
 		stderr       string
 	}{
 		{[]string{"-s", "arc", "sonos", "volume"}, 0, "25\n", "GetVolume", ""},
-		{[]string{"-s", "arc", "sonos", "volume", "150"}, 2, "", "", badLevel},
+		{[]string{"-s", "arc", "sonos", "volume", "150"}, 2, "", "", "rimokon: " + levelUsage + "\n"},
 		{[]string{"-s", "arc", "sonos", "relative_volume", "+10"}, 0, "", "SetRelativeVolume 10", ""},
 		{[]string{"-s", "arc", "sonos", "relative_volume", " -3"}, 0, "", "SetRelativeVolume -3", ""},
 		// sent as it is: the speaker says whether it takes it
 		{[]string{"-s", "arc", "sonos", "relative_volume", "99999999999"}, 0, "", "SetRelativeVolume 99999999999", ""},
 		{[]string{"-s", "arc", "sonos", "relative_volume", "-٣"}, 0, "", "SetRelativeVolume -3", ""},
-		{[]string{"-s", "arc", "sonos", "relative_volume", "9223372036854775808"}, 2, "", "", "rimokon: usage: relative_volume <+/-N>\n"},
+		{[]string{"-s", "arc", "sonos", "relative_volume", "9223372036854775808"}, 2, "", "", "rimokon: usage: rimokon sonos relative_volume N\n"},
 		{[]string{"-s", "arc", "sonos", "mute"}, 0, "on\n", "GetMute", ""},
 		{[]string{"-s", "arc", "sonos", "mute", "off"}, 0, "", "SetMute 0", ""},
 		{[]string{"-s", "127.0.0.1", "sonos", "playback"}, 0, "PAUSED_PLAYBACK\n", "GetTransportInfo", ""},
-		{[]string{"-s", "arc", "sonos", "volume", "-5"}, 2, "", "", badLevel},
-		{[]string{"-s", "arc", "sonos", "relative_volume", "x"}, 2, "", "", "rimokon: usage: relative_volume <+/-N>\n"},
+		{[]string{"-s", "arc", "sonos", "volume", "-5"}, 2, "", "", "rimokon: " + levelUsage + "\n"},
+		{[]string{"-s", "arc", "sonos", "relative_volume", "x"}, 2, "", "", "rimokon: usage: rimokon sonos relative_volume N\n"},
 		{[]string{"-s", "arc", "sonos", "relative_volume"}, 2, "", "",
 			"rimokon: usage: rimokon sonos relative_volume N\n"},
 		{[]string{"-s", "arc", "sonos", "mute", "maybe"}, 2, "", "", "rimokon: usage: rimokon sonos mute [on|off]\n"},
 		{[]string{"-s", "arc", "sonos", "volume", "1", "2"}, 2, "", "", "rimokon: usage: rimokon sonos volume [N]\n"},
-		{[]string{"-s", "arc", "sonos"}, 1, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
-		{[]string{"-s", "arc", "sonos", ""}, 1, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
+		{[]string{"-s", "arc", "sonos"}, 2, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
+		{[]string{"-s", "arc", "sonos", ""}, 2, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
 		// which speaker
-		{[]string{"sonos", "volume"}, 1, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
-		{[]string{"-s", "den", "sonos", "play"}, 1, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
-		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 1, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"sonos", "volume"}, 2, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
+		{[]string{"-s", "den", "sonos", "play"}, 2, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 2, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
 		{[]string{"-s", "attic", "sonos", "volume"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "attic", "status"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "heos:bad..host", "vol"}, 2, "", "", "rimokon: not a host name or IP address: 'bad..host'\n"},
@@ -200,7 +201,7 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 		{"speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\n", "25\n", "", 0},
 		{"", "", "rimokon: no speaker set up (rimokon setup finds them)\n", 1},
 		// the only one, not a Sonos: said by its address, as the bash beam's require_speaker has it
-		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 1},
+		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
 	} {
 		sandbox(t, c.config)
 		code, out, errs, _ := runBeam(t, "sonos", "volume")
@@ -305,15 +306,16 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 		sent           string
 	}{
 		{[]string{"vol"}, 0, "30\n", "", "get_volume?pid=5"},
-		{[]string{"volume", ""}, 0, "30\n", "", "get_volume?pid=5"},
+		{[]string{"volume", ""}, 2, "", badLevel, ""},
 		{[]string{"-s", "alone", "vol"}, 0, "30\n", "", "get_players,get_volume?pid=5"},
-		{[]string{"vol", "40", "50"}, 0, "", "", "set_volume?pid=5&level=40"}, // only the first counts
+		{[]string{"vol", "40", "50"}, 2, "", badLevel, ""},
+		{[]string{"vol", "40"}, 0, "", "", "set_volume?pid=5&level=40"},
 		{[]string{"vol", "100"}, 0, "", "", "set_volume?pid=5&level=100"},
 		{[]string{"vol", "٤٢"}, 0, "", "", "set_volume?pid=5&level=42"},
 		{[]string{"vol", "005"}, 0, "", "", "set_volume?pid=5&level=5"},
 		{[]string{"vol", "up"}, 0, "", "", "volume_up?pid=5&step=5"},
 		{[]string{"vol", "down"}, 0, "", "", "volume_down?pid=5&step=5"},
-		{[]string{"mute", "x"}, 0, "", "", "set_mute?pid=5&state=on"},
+		{[]string{"mute", "x"}, 2, "", "rimokon: usage: rimokon mute\n", ""},
 		{[]string{"unmute"}, 0, "", "", "set_mute?pid=5&state=off"},
 		{[]string{"vol", "101"}, 2, "", badLevel, ""},
 		{[]string{"vol", "0005"}, 2, "", badLevel, ""},

@@ -78,7 +78,7 @@ func TestTOMLDiscoveryOptOutStaysSticky(t *testing.T) {
 }
 
 func TestSettingsCommandsUseOneTOMLSnapshot(t *testing.T) {
-	for _, command := range []string{"apps", "videos"} {
+	for command, args := range map[string][]string{"apps": {"apps", "--json"}, "videos": {"videos"}} { // videos says JSON as it is
 		t.Run(command, func(t *testing.T) {
 			home := sandbox(t, "")
 			dir := filepath.Join(home, "Videos")
@@ -116,7 +116,7 @@ func TestSettingsCommandsUseOneTOMLSnapshot(t *testing.T) {
 			}()
 			var out, errs bytes.Buffer
 			b := &beam{stdout: &out, stderr: &errs}
-			if code := b.run(context.Background(), []string{command, "--json"}); code != 0 {
+			if code := b.run(context.Background(), args); code != 0 {
 				t.Fatalf("%s: exit %d, stderr %q", command, code, errs.String())
 			}
 			if err := <-done; err != nil {

@@ -3,6 +3,7 @@
 package simkit
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"html"
@@ -45,6 +46,15 @@ func Response(service, action, out string) string {
 	return Envelope(`<u:` + action + `Response xmlns:u="` + service + `">` + out + `</u:` + action + `Response>`)
 }
 
+// ProtocolInfo is a ConnectionManager's answer to GetProtocolInfo, for a renderer that plays these types.
+func ProtocolInfo(types []string) string {
+	sink := make([]string, len(types))
+	for i, t := range types {
+		sink[i] = "http-get:*:" + t + ":*"
+	}
+	return Response(ConnectionManager, "GetProtocolInfo", "<Source></Source><Sink>"+EscapeXML(strings.Join(sink, ","))+"</Sink>")
+}
+
 // SOAPAction is the action a request is for: what follows the # in its SOAPAction header.
 func SOAPAction(r *http.Request) string {
 	a := strings.Trim(r.Header.Get("SOAPAction"), `"`)
@@ -73,6 +83,7 @@ type PlayerState struct {
 	ActionTimes [][2]any `json:"action_times"` // the action, and when (Monotonic)
 	Fetches     []Fetch  `json:"fetches"`
 	Refuse      bool     `json:"refuse"`
+	Soundless   bool     `json:"soundless,omitempty"` // the video it has is an MP4 without a sound track
 }
 
 // Fetch is a video the TV fetched: the HTTP status (0: no answer), the bytes read, when it
@@ -90,7 +101,7 @@ type Fetch struct {
 // address, and reads an MP4's length from it: that one stops by itself at its end.
 type Player struct {
 	// Get, set before it's used, fetches a video instead, in a way of the TV's own. It returns
-	// the HTTP status (0: no answer).
+	// the HTTP status (0: no answer; -1: it leaves this one to the player).
 	Get func(ctx context.Context, link string) int
 
 	host   string
@@ -105,6 +116,7 @@ type Player struct {
 	clockStands              bool // test control: report the base instead of the clock
 	transport, uri, duration string
 	length                   time.Duration // the video's, from the video itself (0: not known)
+	soundless                bool          // it's an MP4 without a sound track
 	playedAt                 time.Time
 	base                     time.Duration // where playback was when its clock last started
 	asked                    time.Duration // where it says it is until its clock starts (LandsOn; 0: at base)
@@ -134,7 +146,7 @@ func (p *Player) Closed() bool { return p.ctx.Err() != nil }
 func (p *Player) Clear() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.transport, p.uri, p.duration, p.length, p.base = "NO_MEDIA_PRESENT", "", "", 0, 0
+	p.transport, p.uri, p.duration, p.length, p.base, p.soundless = "NO_MEDIA_PRESENT", "", "", 0, 0, false
 	p.actions, p.times, p.fetches = nil, nil, nil
 }
 
@@ -175,6 +187,30 @@ func (p *Player) StartsLate(d time.Duration) {
 	}
 }
 
+// Lasts has what it plays from link, if that's still what it was given, stop by itself after so long. The
+// first time, it's also how long it says that is, if nothing else has.
+func (p *Player) Lasts(link string, d time.Duration) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.uri != link || d <= 0 {
+		return
+	}
+	p.length = d
+	if s := int(d / time.Second); p.duration == "" {
+		p.duration = fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
+	}
+}
+
+// Starts is for the start of what it fetched from link.
+func (p *Player) Starts(link string, head []byte) {
+	sound, known := MP4Sound(head)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.uri == link {
+		p.soundless = known && !sound
+	}
+}
+
 // GoesOnLate has the clock of the video that's playing go on from where it is d from now: as a
 // TV that has just been taken there does (LG, #645).
 func (p *Player) GoesOnLate(d time.Duration) {
@@ -211,7 +247,7 @@ func (p *Player) State() PlayerState {
 	defer p.mu.Unlock()
 	p.over()
 	st := PlayerState{State: p.transport, URI: p.uri, Position: p.position(), Actions: append([]string{}, p.actions...),
-		ActionTimes: [][2]any{}, Fetches: []Fetch{}, Refuse: p.refuse}
+		ActionTimes: [][2]any{}, Fetches: []Fetch{}, Refuse: p.refuse, Soundless: p.soundless}
 	for i, a := range p.actions {
 		st.ActionTimes = append(st.ActionTimes, [2]any{a, p.times[i]})
 	}
@@ -302,6 +338,7 @@ func (p *Player) Do(action, body string) (int, string) {
 			return 500, Fault(714, "Illegal MIME-type")
 		}
 		p.uri, p.transport, p.base, p.duration, p.length = arg("CurrentURI"), "STOPPED", 0, "", 0
+		p.soundless = false
 		if m := durationAttr.FindStringSubmatch(arg("CurrentURIMetaData")); m != nil {
 			p.duration = m[1]
 		}
@@ -369,11 +406,12 @@ func (p *Player) fetch(link string, f *Fetch) {
 		p.mu.Unlock()
 	}()
 	if p.Get != nil {
-		status := p.Get(p.ctx, link)
-		p.mu.Lock()
-		f.Status = status
-		p.mu.Unlock()
-		return
+		if status := p.Get(p.ctx, link); status >= 0 {
+			p.mu.Lock()
+			f.Status = status
+			p.mu.Unlock()
+			return
+		}
 	}
 	u, err := url.Parse(link)
 	if err != nil || u.Hostname() == "" {
@@ -407,15 +445,9 @@ func (p *Player) fetch(link string, f *Fetch) {
 		defer p.mu.Unlock()
 		f.Bytes += int64(n)
 	}}
-	length := mp4Length(body)
-	p.mu.Lock()
-	if p.uri == link && length > 0 {
-		p.length = length
-		if s := int(length / time.Second); p.duration == "" {
-			p.duration = fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
-		}
-	}
-	p.mu.Unlock()
+	head, _ := io.ReadAll(io.LimitReader(body, 64*1024))
+	p.Starts(link, head)
+	p.Lasts(link, mp4Length(io.MultiReader(bytes.NewReader(head), body)))
 	io.Copy(io.Discard, body)
 }
 

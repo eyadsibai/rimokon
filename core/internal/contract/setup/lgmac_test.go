@@ -29,7 +29,7 @@ func TestLG_SavedWithOnlyItsMAC(t *testing.T) {
 	h.Stub("arp", "exit 1")
 	named(lgIP)
 	table(denIP + `) echo "$3 dev lan0 lladdr ` + lg.DefaultMAC + ` REACHABLE" ;; ` + lgIP + `) echo "$3 dev lan0 lladdr 02:00:00:00:00:99 REACHABLE" ;;`)
-	refused := "lgtv: an LG TV answers at " + lgIP + ", but its MAC address isn't den's; if it is den, set tv.den.host in " + h.Path(config) + "\n"
+	refused := "beam: an LG TV answers at " + lgIP + ", but its MAC address isn't den's; if it is den, set tv.den.host in " + h.Path(config) + "\n"
 	want(t, beam("vol", "30"), 1, "", refused)
 	want(t, beam("tv", "host"), 1, "", refused)
 	if got, keys := h.conf(), h.keyFiles(); got != conf || len(keys) > 0 {

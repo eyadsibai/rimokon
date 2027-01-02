@@ -14,6 +14,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
 func waitForExit(h *contract.Home, pid int) {
@@ -312,6 +313,28 @@ func TestRealBeamListsTVsSetsVolumeAndCastsAFile(t *testing.T) {
 	b, err := os.ReadFile(f.Path("tool-calls"))
 	must(t, err)
 	same(t, string(b), "bedroom cast play --stdin "+f.Path("film.mkv")+"\n")
+}
+
+// A Samsung TV that's off is woken for an app, and the tool waits for it to come on (#270).
+func TestOpenAppOnASleepingTV(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	tv, err := samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
+	must(t, err)
+	t.Cleanup(func() { tv.Close() })
+	f.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + tv.Host() + "'\n")
+	f.Beam("status") // which has its MAC address saved, to wake it by
+	must(t, tv.Set(object{"power": "standby"}))
+	c := f.launch(f.Home.With("RIMOKON_TEST_NO_WOL=1")) // (the wake packet is made, not sent)
+	asked := tv.InfoAsks()
+	go func() {
+		for tv.InfoAsks() < asked+3 && t.Context().Err() == nil { // the command has found it off, and waits
+			time.Sleep(20 * time.Millisecond)
+		}
+		tv.Set(object{"power": "on"})
+	}()
+	same(t, c.ok("open_app", object{"app": "netflix"}), "the TV is off: turning it on\nlaunched Netflix")
+	same(t, len(tv.State().Launches), 1)
 }
 
 func TestGoneCurrentTVDoesNotStopANamedTVOrScene(t *testing.T) {

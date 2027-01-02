@@ -24,7 +24,9 @@ func Movie(ctx context.Context, dir string, opts Options) (string, error) {
 	if err != nil {
 		return "", errors.New("the message video needs FFmpeg")
 	}
-	cmd := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1", "-framerate", "2", "-i", "picture.png", "-vf", "format=yuv420p,loop=loop=-1:size=1", "-t", "60", "-an", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", "message.mp4")
+	cmd := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1", "-framerate", "2", "-i", "picture.png",
+		"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", // silence: an LG writes over a video without a sound track that it has none
+		"-vf", "format=yuv420p,loop=loop=-1:size=1", "-t", "60", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", "message.mp4")
 	cmd.Dir = dir
 	cmd.Env = withoutReport()
 	cmd.WaitDelay = time.Second

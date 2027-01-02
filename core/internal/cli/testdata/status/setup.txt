@@ -837,7 +837,7 @@ only a receiver, --json
     exit 0
 nothing at all
   whatever is set up:
-    lgtv: no TV is set up
+    rimokon: no TV is set up
     exit 0
 nothing at all, --json
   whatever is set up:

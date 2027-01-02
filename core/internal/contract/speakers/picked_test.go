@@ -23,7 +23,7 @@ const sonosLine = "sonos:   volume 25, PLAYING\n"
 func TestSonosPicked_WithoutALinkVolIsTheTVs(t *testing.T) {
 	// (the TV's own volume, said as lgtv said it)
 	h := newLinked(t, "")
-	h.ok("volume:  12 \n", "vol")
+	h.ok("12\n", "vol")
 	want(t, "actions", actions(h.sonos), []string{})
 }
 
@@ -233,7 +233,7 @@ func TestOtherTVs_BeamSonosWithNoTV(t *testing.T) {
 	h.ok("25\n", "sonos", "volume")
 	h.ok("", "sonos", "mute", "on")
 	want(t, "muted", h.sonos.State().Muted, true)
-	h.fails(sonosUsage, "sonos")
+	h.failsWith(2, sonosUsage, "sonos")
 	h.ConfigTOML("")
 	h.fails("beam: no speaker set up (rimokon setup finds them)\n", "sonos", "volume")
 	h.tvUntouched()

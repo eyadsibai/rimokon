@@ -1,6 +1,7 @@
 package samsung
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -42,9 +43,9 @@ func (s *session) wontList() bool {
 
 // appList is the TV's own list of apps, sorted by name, and whether it gave one. It
 // notes the answer for wontList: a list forgets the note, a TV that didn't give one (but
-// answered) sets it; a connection that failed changes nothing.
-func (s *session) appList(ctx context.Context) ([]device.App, bool) {
-	list, listed, err := s.installedApps(ctx)
+// answered) sets it; a connection that failed (err) changes nothing.
+func (s *session) appList(ctx context.Context) (list []device.App, listed bool, err error) {
+	list, listed, err = s.installedApps(ctx)
 	note := s.unlistedNote()
 	switch {
 	case listed:
@@ -59,38 +60,45 @@ func (s *session) appList(ctx context.Context) ([]device.App, bool) {
 		}
 	}
 	if !listed {
-		return nil, false
+		return nil, false, err
 	}
 	sort.SliceStable(list, func(i, j int) bool { return textfmt.Lower(list[i].Name) < textfmt.Lower(list[j].Name) })
-	return list, true
+	return list, true, nil
 }
 
-// Apps is the TV's own list of apps. A TV that won't give one (or doesn't answer) can't
-// list its apps: what FallbackApps gives is a guess, not what's installed.
+// Apps is the TV's own list of apps. One that answers and won't give it can't list its apps: what
+// FallbackApps gives is a guess, not what's installed.
 func (s *session) Apps(ctx context.Context) ([]device.App, error) {
 	h, err := s.d.where(ctx)
 	if err != nil { // no TV set up: nothing to guess for
 		return nil, err
 	}
-	if s.d.sdb && !s.d.elsewhere() {
+	if s.d.inSDB() {
 		return sdbApps(ctx, h)
 	}
-	list, listed := s.appList(ctx)
+	list, listed, err := s.appList(ctx)
+	if err != nil {
+		return nil, s.didnt("list its apps", err)
+	}
 	if !listed {
 		return nil, device.Unsupported("list its apps")
 	}
 	return list, nil
 }
 
-// FallbackApps are the apps Beam knows Samsung IDs for, each ID in turn (device.FallbackApps).
-func (s *session) FallbackApps() []device.App {
+// FallbackApps are the apps Rimokon knows Samsung IDs for, each ID in turn (device.FallbackApps).
+func (s *session) FallbackApps(err error) ([]device.App, bool) {
+	var re *remoteErr
+	if !errors.Is(err, device.ErrUnsupported) && !errors.As(err, &re) {
+		return nil, false
+	}
 	var out []device.App
 	for _, a := range apps.Known("samsung") {
 		for _, id := range a.Samsung {
 			out = append(out, device.App{ID: id, Name: a.Label})
 		}
 	}
-	return out
+	return out, true
 }
 
 // wakeAnswerWait is how long a TV that answered nothing before its wake packet gets to
@@ -167,14 +175,14 @@ func (d *Driver) setSilent(on bool) {
 func (d *Driver) isSilent() bool { return atomic.LoadInt32(&d.silent) == 1 }
 
 // Resolve finds the app the words name (device.AppResolver). Beam's own IDs for it first,
-// asked of the TV over REST (quick, and no list to wait for); then the TV's list, unless
-// it said lately it won't give one, matching an exact id or name, then a part of one; else
-// the first of Beam's IDs, or the words as an ID (the TV's 404 then says it hasn't it).
+// asked of the TV over REST (quick, and no list to wait for); then the lists there are
+// (listedApp); else the first of Beam's IDs, or the words as an ID (the TV's 404 then says
+// it hasn't it).
 // Nothing is asked of a TV that PrepareAppLaunch found silent: Launch says it's unreachable.
 func (s *session) Resolve(ctx context.Context, words []string) (device.App, error) {
 	q := strings.Join(words, " ")
 	known := apps.Find(q)
-	s.asked = q
+	s.asked, s.missing = q, ""
 	if known != nil {
 		s.asked = known.Label
 	}
@@ -197,12 +205,8 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 				return device.App{ID: id, Name: known.Label}, nil
 			}
 		}
-		if !s.wontList() {
-			if list, listed := s.appList(ctx); listed {
-				if a, ok := listMatch(q, list); ok {
-					return a, nil
-				}
-			}
+		if a, ok := s.listedApp(ctx, h, q); ok {
+			return a, nil
 		}
 	}
 	if len(ids) > 0 {
@@ -211,7 +215,31 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 	return device.App{ID: q, Name: q}, nil
 }
 
-// listMatch is the app the TV lists for q: an exact id or name, else the first with q in
+// listedApp looks for an app in sdb's list, on a TV that's set up for it, as rimokon apps --all does. Else, and when
+// sdb can't say, it looks in the TV's own, unless the TV said lately that it won't give one.
+func (s *session) listedApp(ctx context.Context, h, q string) (device.App, bool) {
+	var noList error
+	if s.d.inSDB() {
+		list, err := sdbApps(ctx, h)
+		if a, ok := listMatch(q, list); ok {
+			s.missing = "sdb lists " + a.Name + ", but the TV says that it doesn't have it; open it with the TV's own remote"
+			return a, true
+		}
+		noList = err
+	}
+	if !s.wontList() {
+		list, _, _ := s.appList(ctx) // one that gives none is asked for the app itself
+		if a, ok := listMatch(q, list); ok {
+			return a, true
+		}
+	}
+	if noList != nil {
+		s.missing = "can't find " + s.asked + " on the TV: " + noList.Error()
+	}
+	return device.App{}, false
+}
+
+// listMatch is the app that list has for q: an exact id or name, else the first with q in
 // its name or id (any case).
 func listMatch(q string, list []device.App) (device.App, bool) {
 	low := textfmt.Lower(q)
@@ -248,12 +276,24 @@ func (s *session) Launch(ctx context.Context, a device.App, params device.Params
 	if s.d.isSilent() { // as a request to it would have said, once its timeouts ran out
 		return device.Wrap(device.ErrUnreachable, "couldn't launch "+asked+": "+restUnreachable, errors.New(restUnreachable))
 	}
+	hasnt := device.Errorf(device.ErrRefused, cmp.Or(s.missing, "the TV doesn't have "+a.Name))
+	if !mayBeID(a.ID) {
+		return hasnt
+	}
 	v, err := s.d.appRequest(ctx, http.MethodPost, h, a.ID)
 	if err != nil {
 		return device.Wrap(device.ErrUnreachable, "couldn't launch "+asked+": "+err.Error(), err)
 	}
 	if notFound(v) {
-		return device.Errorf(device.ErrRefused, "the TV doesn't have "+a.Name)
+		return hasnt
 	}
 	return nil
+}
+
+// mayBeID says whether these words can be an app's ID, which goes into the address that the TV is asked
+// at: what somebody typed may be anything.
+func mayBeID(id string) bool {
+	return id != "" && id != "." && id != ".." && strings.IndexFunc(id, func(c rune) bool {
+		return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("._-", c))
+	}) < 0
 }

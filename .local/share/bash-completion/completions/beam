@@ -22,7 +22,7 @@ _beam_lgtv_cmds="status on off screen vol mute unmute play pause stop ff rew inp
   foreground open youtube ytsearch notify alert shot peek key type gridtype remote pipe cast
   devmode pair host"
 _beam_samsungtv_cmds="status on off vol mute unmute play pause stop ff rew input apps app open
-  youtube key remote pipe cast pair find host"
+  youtube key remote pipe cast pair host"
 _beam_androidtv_cmds="pair status on off vol mute unmute play pause stop ff rew next prev input
   apps app foreground open youtube ytsearch key type remote pipe cast host adb shot peek playing
   seek close moonlight"

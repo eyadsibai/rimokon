@@ -94,7 +94,7 @@ func TestTVCommands_VolumeIsTheTVsWithASpeakerLinked(t *testing.T) {
 	h := newTV(t)
 	h.speaker()
 	h.Beam("tv", "vol", "30").Want(0, "", "")
-	h.Beam("tv", "volume").Want(0, "volume:  30 \n", "")
+	h.Beam("tv", "volume").Want(0, "30\n", "")
 	h.Beam("tv", "mute").Want(0, "", "")
 	h.wantVolume(30, true)
 }
@@ -105,7 +105,7 @@ func TestTVCommands_ScreenOffAndOn(t *testing.T) {
 	h.wantPower("Screen Off")
 	h.Beam("tv", "screen", "on").Want(0, "", "")
 	h.wantPower("Active")
-	h.Beam("tv", "screen").Want(1, "", "lgtv: usage: rimokon tv screen off|on\n")
+	h.Beam("tv", "screen").Want(2, "", "beam: usage: rimokon tv screen off|on\n")
 }
 
 func TestTVCommands_HostAndForeground(t *testing.T) {
@@ -143,7 +143,7 @@ func TestTVCommands_HelpAndAnUnknownCommand(t *testing.T) {
 	if r.Code != 0 || r.Err != "" || !strings.HasPrefix(r.Out, "rimokon tv ") {
 		t.Errorf("rimokon tv --help: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
-	h.Beam("tv", "frob").Want(1, "", "lgtv: unknown command 'frob'; see: rimokon tv --help\n")
+	h.Beam("tv", "frob").Want(2, "", "beam: unknown command 'frob'; see: rimokon tv --help\n")
 }
 
 func TestTVCommands_StatusWithLinkedSpeaker(t *testing.T) {
@@ -186,5 +186,5 @@ func TestCommands_HelpAndUnknown(t *testing.T) {
 	if r.Code != 0 || r.Out == "" || r.Err != "" {
 		t.Errorf("rimokon help: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
-	h.Beam("nope", "x").Want(1, "", "beam: unknown command or scene 'nope' (rimokon --help, rimokon scenes)\n")
+	h.Beam("nope", "x").Want(2, "", "beam: unknown command or scene 'nope' (rimokon --help, rimokon scenes)\n")
 }

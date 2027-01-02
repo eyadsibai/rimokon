@@ -240,6 +240,9 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 	if keypress.IsRemote(ctx) { // it'll be open for a while: does this TV answer a Ping?
 		c.ask() // if it fails, the connection's end is noticed at the next key
 	}
+	if s.held != "" { // and the connection that it was pressed on is gone
+		s.letGo(c) // if it fails, the next connection tries again
+	}
 	return c, nil
 }
 
@@ -309,6 +312,9 @@ func dialErr(err error) error {
 	case errors.Is(err, context.DeadlineExceeded) || ws.IsTimeout(err):
 		if s, ok := textfmt.OSError(err); ok && s != "timed out" { // an errno (ETIMEDOUT) says its own
 			return &remoteErr{device.ErrNoAnswer, s}
+		}
+		if errors.Is(err, ws.ErrUnfinished) {
+			return &remoteErr{errSlow, "timed out"}
 		}
 		return &remoteErr{device.ErrNoAnswer, "timed out"}
 	case errors.Is(err, syscall.ECONNREFUSED):
@@ -494,14 +500,16 @@ func remoteKey(cmd, code string) *jsonv.Object {
 	return request("ms.remote.control", "Cmd", cmd, "DataOfCmd", code, "Option", "false", "TypeOfRemote", "SendRemoteKey")
 }
 
-// keyErr is a key that didn't go, said as samsungtv said it.
-func (s *session) keyErr(err error) error {
+// keyErr is a key that didn't go.
+func (s *session) keyErr(err error) error { return s.didnt("take the key press", err) }
+
+// didnt is err, with what the TV didn't do over its remote's connection, why, and what to do about it.
+func (s *session) didnt(what string, err error) error {
 	var re *remoteErr
 	if !errors.As(err, &re) {
 		return err // nil, or no TV set up (said as it is)
 	}
-	h := s.d.now()
-	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't take the key press (%s). Is it on and paired?", h, re.why), err)
+	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't %s (%s). %s", s.d.now(), what, re.why, s.d.toDo(err)), err)
 }
 
 // installedApps asks the TV for its list of apps (ed.installedApp.get), waiting up to

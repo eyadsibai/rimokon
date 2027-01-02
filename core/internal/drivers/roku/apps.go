@@ -91,7 +91,6 @@ func (s *session) Launch(ctx context.Context, app device.App, params device.Para
 	return s.launch(ctx, app.ID, nil)
 }
 func (s *session) NoLaunchParams()                        {}
-func (s *session) NoQuit()                                {}
 func (s *session) Quit(context.Context, device.App) error { return device.Unsupported("close apps") }
 func (s *session) Foreground(ctx context.Context) (device.App, error) {
 	var result struct {

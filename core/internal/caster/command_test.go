@@ -106,7 +106,7 @@ func TestWordsAsThePythonCast(t *testing.T) {
 `+"  cast next |", 1)
 			got = strings.Replace(got, helpNow, helpWas, 1)
 			want = strings.Replace(want, "otherwise. Links go\nthrough yt-dlp", "otherwise.\nAn HDR video keeps its HDR where it can; with --transcode, on a Cast device or on the CPU, its\ncolours are mapped to SDR (1080p at most), which needs an ffmpeg with zscale and tonemap. Links go\nthrough yt-dlp", 1)
-			want = strings.Replace(want, "\n\nFiles the TV plays", "\n\nLocal music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.\nMP3 and AAC in M4A are sent directly; other audio converts to a stereo MP3 stream.\nFolders include video and music files in natural order; subtitles are for video.\n\n`cast play --audio desktop` plays what this computer plays, live, on Linux with PipeWire or\nPulseAudio. The TV is some seconds behind. A live stream can't be jumped in, is over when its\nsource is, and leaves no place behind. Nothing is recorded to disk.\n\nVideo files the TV plays", 1)
+			want = strings.Replace(want, "\n\nFiles the TV plays", "\n\nLocal music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.\nMP3 and AAC in M4A are sent directly. So are FLAC, WAV, Ogg Vorbis, AAC and WMA to a DLNA TV\nthat says it plays them. Other audio converts to a stereo MP3 stream, or to WAV for an LG.\nFolders include video and music files in natural order; subtitles are for video.\n\n`cast play --audio desktop` plays what this computer plays, live, on Linux with PipeWire or\nPulseAudio. The TV is some seconds behind. A live stream can't be jumped in, is over when its\nsource is, and leaves no place behind. Nothing is recorded to disk.\n\nVideo files the TV plays", 1)
 			want = strings.Replace(want, "--no-subs skips subtitles.", "--no-subs skips subtitles;\n--from-start plays each of these from its start this time, whatever place is remembered;\n--audio plays only the sound of a video, link or radio station.", 1)
 			want = strings.Replace(want, "and playing it again continues from there; a YouTube", "and playing it again continues from there, unless it was in its first 30 s or its last 5 %\n(a minute at most), or another file has taken its place; a YouTube", 1)
 			want = strings.Replace(want, "or its line says cast=", "or its TV table has a cast field", 1)
@@ -114,6 +114,18 @@ func TestWordsAsThePythonCast(t *testing.T) {
 			want = strings.Replace(want, "\n\n  cast play <file|dir|url>...", "\n\n  rimokon cast --plan [--json] <file> [--to A,B | --all]\n                                  preview media playback decisions offline\n\n  cast play <file|dir|url>...", 1)
 		}
 		want = strings.Replace(want, "cast: no videos in", "cast: no videos or music in", 1)
+		if len(args) > 0 { // a mistake in the words: the command's own usage, exit 2, and a word too many is one
+			usage := map[string]string{"seek": "seek <secs|M:SS|H:MM:SS|+N|-N>", "jump": "jump <n>", "remove": "remove <n>", "move": "move <from> <to>"}[args[0]]
+			want = strings.Replace(want, "cast: usage: see cast --help", "cast: usage: cast "+usage, 1)
+			if !slices.Contains(args, "--json") && len(args) == 2 && args[1] == "x" && args[0] != "help" {
+				want = "cast: usage: cast " + map[string]string{"status": "status [--json]", "quit": "quit"}[args[0]] + "\nexit 1"
+			}
+			for _, mistake := range []string{"usage: ", "unknown ", "--to ", "no TV called ", "a broadcast plays "} {
+				if strings.HasPrefix(want, "cast: "+mistake) {
+					want = strings.Replace(want, "\nexit 1", "\nexit 2", 1)
+				}
+			}
+		}
 		if got != want {
 			t.Errorf("cast %q %q %q\nGo:     %s\nPython: %s", args, env, stdin, got, want)
 		}

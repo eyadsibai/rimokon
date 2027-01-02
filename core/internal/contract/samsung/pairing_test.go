@@ -71,6 +71,26 @@ func TestPairing_ASlowPromptThatClosesAfterTheToken(t *testing.T) {
 	h.wantPrompts(1)
 }
 
+// The first connection to a TV can take long by itself (about 8 s were measured on a 2025 one), and the prompt
+// comes only after it. So both are waited for, on one connection: another would take the prompt away.
+func TestPairing_ASlowFirstConnection(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		args []string
+		out  string
+		keys []string
+	}{{[]string{"pair"}, prompt + "paired.\n", nil}, {[]string{"key", "up"}, "", []string{"KEY_UP"}}} {
+		t.Run(name(tc.args), func(t *testing.T) {
+			h := newUnpaired(t)
+			h.sim.Set(to{"first_connect_ms": 11000, "pairing_delay_ms": 1000, "single_pairing_prompt": true, "next_token": "71830264"})
+			h.Beam(tc.args...).Want(0, tc.out, "")
+			h.wantTokens(map[string]string{"living.samsung-token": "71830264"})
+			h.wantPrompts(1)
+			h.wantKeys(tc.keys...)
+		})
+	}
+}
+
 func TestPairing_TheFirstKeyUsesTheNewTokenAfterTheSocketCloses(t *testing.T) {
 	h := newUnpaired(t)
 	h.sim.Set(to{"single_pairing_prompt": true, "close_after_pair": true, "next_token": "60492183"})
@@ -143,9 +163,29 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: "+why+"\n"+deniedHelp)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
+	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+deniedHelp)
+	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+refuses)
 	h.wantTokens(before)
+}
+
+// Every command that a TV refuses says where the TV has this computer, as it asks nobody again until that's undone (#270).
+func TestPairing_ARefusalSaysWhereToUndoIt(t *testing.T) {
+	t.Parallel()
+	for what, commands := range map[string][][]string{
+		"didn't take the key press":     {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
+		"can't open the remote control": {{"pipe"}},
+		"TV didn't accept it":           {{"youtube", video}, {"open", "https://example.com/"}},
+	} {
+		for _, args := range commands {
+			t.Run(name(args), func(t *testing.T) {
+				h := newTV(t)
+				h.sim.Set(to{"forget": true, "pairing": "deny"})
+				h.Beam(args...).WantMatch(1, "", "beam: .*"+what+".*"+regexp.QuoteMeta(refuses))
+				h.sim.Set(to{"pairing": "timeout"})
+				h.Beam(args...).WantMatch(1, "", "beam: .*"+what+".*"+regexp.QuoteMeta(unasked))
+			})
+		}
+	}
 }
 
 func TestPairing_APromptNobodyAnswers(t *testing.T) {
@@ -153,8 +193,8 @@ func TestPairing_APromptNobodyAnswers(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "timeout"})
-	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: "+why+"\n"+unansweredHelp)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
+	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+unansweredHelp)
+	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+unasked)
 	h.wantTokens(before)
 }
 
@@ -162,7 +202,7 @@ func TestPairing_ATVThatNeverAnswers(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"silent": []string{"ws"}})
-	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: Connection timed out\n"+noWordHelp)
+	h.Beam("pair").Want(1, prompt, "beam: pairing failed: Connection timed out\n"+noWordHelp)
 	h.wantTokens(before)
 }
 
@@ -236,7 +276,7 @@ func TestPairing_AnIgnoredCtrlC(t *testing.T) {
 	if p.Ended() {
 		t.Error("it ended by a signal ignored since its start")
 	}
-	p.Wait().Want(1, prompt, "samsungtv: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n"+unansweredHelp)
+	p.Wait().Want(1, prompt, "beam: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n"+unansweredHelp)
 }
 
 func TestPairing_ATVThatIssuesNoToken(t *testing.T) {
@@ -250,7 +290,7 @@ func TestPairing_ATVThatIssuesNoToken(t *testing.T) {
 }
 
 func doesntLookOn(host string) string {
-	return "samsungtv: " + host + " doesn't look like a Samsung TV that's on\n"
+	return "beam: " + host + " doesn't look like a Samsung TV that's on\n"
 }
 
 func TestPairing_NotATV(t *testing.T) {
@@ -310,7 +350,7 @@ func TestPairing_PairWithAnAddressChangesNothingWhenItFails(t *testing.T) {
 	}{
 		"in standby":   {to{"power": "standby"}, "", "standby"},
 		"not a device": {to{"garbled": "no_device"}, "", ""},
-		"refused":      {to{"pairing": "deny"}, prompt, "samsungtv: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" + deniedHelp},
+		"refused":      {to{"pairing": "deny"}, prompt, "beam: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" + deniedHelp},
 	} {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
@@ -358,7 +398,7 @@ func TestPairing_PairWithAnAddressThatCantBeSaved(t *testing.T) {
 						must(t, os.Chmod(h.Path(path), mode))
 					}
 				}()
-				h.Beam("pair", h.host).WantMatch(1, regexp.QuoteMeta(prompt), "samsungtv: can't save the TV in Rimokon's settings: .+\n")
+				h.Beam("pair", h.host).WantMatch(1, regexp.QuoteMeta(prompt), "beam: can't save the TV in Rimokon's settings: .+\n")
 			})
 		})
 	}
@@ -378,7 +418,7 @@ func TestPairing_PairWithAnAddressWhenTheConfigIsReadOnly(t *testing.T) {
 func TestPairing_PairWithAnAddressAndSamsungtvHostIsRefused(t *testing.T) {
 	h := newTV(t)
 	h.wantUnchanged(func() {
-		h.with("SAMSUNGTV_HOST="+h.host).Beam("tv", "pair", h.host).Want(1, "", "samsungtv: SAMSUNGTV_HOST and an address to pair both "+
+		h.with("SAMSUNGTV_HOST="+h.host).Beam("tv", "pair", h.host).Want(1, "", "beam: SAMSUNGTV_HOST and an address to pair both "+
 			"name a TV; unset SAMSUNGTV_HOST, or run rimokon pair without an address\n")
 	})
 	h.wantPrompts(0)
@@ -443,7 +483,7 @@ func TestLog_NothingSecretIsLogged(t *testing.T) {
 	h.sim.Set(to{"power": "on", "forget": true, "pairing": "deny"})
 	stderr.WriteString(h.Beam("key", "up").Err)
 	text := h.read(log)
-	if !strings.Contains(text, "samsungtv") { // it did log
+	if !strings.Contains(text, "samsung: connecting") { // it did log
 		t.Errorf("the log is %q", text)
 	}
 	for _, s := range []string{secret, mac, strings.ReplaceAll(mac, ":", ""), video, "example.com", "private-page"} {

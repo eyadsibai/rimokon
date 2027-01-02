@@ -53,7 +53,7 @@ const nonplain = "# echo \"* ran      lg\"; touch \"$HOME/ran\"\n"
 var (
 	tvs        = words("living_room bedroom box kitchen desk office")
 	chromecast = words("status host on vol volume mute unmute play pause stop youtube cast")
-	only       = map[string]string{"lg": "notify", "samsung": "find", "androidtv": "next", "dlna": "volume"}
+	only       = map[string]string{"lg": "notify", "samsung": "", "androidtv": "next", "dlna": "volume"}
 )
 
 type shellHome struct {

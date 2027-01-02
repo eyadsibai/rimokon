@@ -29,7 +29,8 @@ func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
 		Ports: []int{3001, 3000}, LatePlayer: true,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
-		Remote: true, MediaKeys: true, OpensApps: true, AppID: appID, ListsApps: true, SaysApp: true, TypesText: true, QuickPipe: true, PipePlays: true,
+		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
+		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
 		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
 		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}})
@@ -742,7 +743,7 @@ func (s *session) GridType(ctx context.Context, text string, replace bool) error
 func (s *session) Media(ctx context.Context, action string) error {
 	uri, ok := media[action]
 	if !ok {
-		return device.Errorf(device.ErrCantDo, "no media control called "+action)
+		return device.Unsupported(action)
 	}
 	return s.tv.link.Send(ctx, func() error {
 		_, err := s.call("ssap://media.controls/"+uri, nil)

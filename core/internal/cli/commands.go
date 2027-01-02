@@ -12,6 +12,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -19,7 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
-	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -64,17 +65,12 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 		c.noTV(w)
 		return 1
 	}
-	var te *device.ToolError
-	if errors.As(err, &te) { // another tool's failure, said in its voice (samsungtv's dlna)
-		fmt.Fprintln(w, textfmt.PrintableLines(te.Error()))
-		return 1
-	}
 	if asFailed {
 		c.voice().failed(w, cmd, err)
 	} else {
-		c.voice().say(w, err)
+		say(w, err)
 	}
-	return 1
+	return exitcode.Of(err)
 }
 
 // noTV says that no TV is set up, and that so there's none by the name asked for.
@@ -154,9 +150,8 @@ func answersOf(st device.Status) tvAnswers {
 	return a
 }
 
-// statusLines is the TV's part of beam status: what it answered, as lgtv status (and
-// samsungtv's and cectv's, with their tv: line) said it, in the kind's voice v.
-func statusLines(st device.Status, v voice) string {
+// statusLines is the TV's part of rimokon status: what it answered.
+func statusLines(st device.Status) string {
 	var b strings.Builder
 	a := answersOf(st)
 	if a.name != "" {
@@ -176,9 +171,7 @@ func statusLines(st device.Status, v voice) string {
 		fmt.Fprintln(&b, "input:  ", textfmt.OneLine(a.input))
 	}
 	if a.volume != nil {
-		fmt.Fprintln(&b, v.volumeLine(*a.volume))
-	} else if v.volumeAlways && a.power != "" {
-		fmt.Fprintln(&b, "volume:  ")
+		fmt.Fprintln(&b, volumeLine(*a.volume))
 	}
 	if p := a.playing; p != nil {
 		fmt.Fprintln(&b, "title:  ", textfmt.OneLine(p.Title))
@@ -193,12 +186,12 @@ func statusLines(st device.Status, v voice) string {
 	return b.String()
 }
 
+// volumeLine is the volume as status says it: "volume:  20 (muted)".
 func volumeLine(v device.Volume) string {
-	mark := ""
 	if v.Muted {
-		mark = "(muted)"
+		return "volume:  " + volumeLevelText(v) + " (muted)"
 	}
-	return fmt.Sprint("volume:  ", volumeLevelText(v), " ", mark)
+	return "volume:  " + volumeLevelText(v)
 }
 
 // volumeLevelText is the level, "?" when the TV didn't say.
@@ -226,9 +219,6 @@ func (c *command) tvStatus(ctx context.Context, out, stderr io.Writer) (device.S
 // tvStatusResult retains the error after reporting it so aggregate status can
 // distinguish an unavailable adapter from a TV that did not answer.
 func (c *command) tvStatusResult(ctx context.Context, out, stderr io.Writer) (device.Status, error) {
-	if c.voice().quietStatus {
-		stderr = io.Discard
-	}
 	open := func(ctx context.Context) (device.Session, error) { return c.drv.Connect(ctx, device.PairIfNeeded) }
 	if d, ok := c.drv.(device.StatusConnector); ok {
 		open = d.ConnectForStatus
@@ -243,7 +233,7 @@ func (c *command) tvStatusResult(ctx context.Context, out, stderr io.Writer) (de
 	if endpoint, ok := s.(device.EndpointReporter); ok {
 		st.Endpoint = endpoint.ConnectedEndpoint()
 	}
-	io.WriteString(out, statusLines(st, c.voice()))
+	io.WriteString(out, statusLines(st))
 	if err != nil {
 		// A TV that said its power and isn't on (Samsung's standby, cectv) has said so in
 		// its power line
@@ -281,26 +271,20 @@ func (c *command) status(ctx context.Context) int {
 	return 0
 }
 
-// on is beam on: a driver that can wake its TV does; one that can't checks that it
-// answers (a Chromecast is on while its TV is), and says so when it doesn't. A kind with no
-// words for that can't turn its TV on, and says so.
+// on is rimokon on: a driver that can wake its TV does. Nothing turns on a TV of the other kinds over the
+// network; one that answers is on already (a Chromecast is while its TV is).
 func (c *command) on(ctx context.Context) int {
 	w, ok := c.drv.(device.Waker)
 	if !ok {
-		v := c.voice()
-		if v.notOn == "" {
-			return c.cantDo("turn on")
+		err := c.isOn(ctx)
+		if err == nil {
+			return 0
 		}
-		s, code := c.connect(ctx, c.stderr)
-		if code != 0 {
-			fmt.Fprintf(c.stderr, naming.Command()+": "+v.notOn+"\n", c.drv.Info().Host)
-			return 1
+		code := c.say(err)
+		if errors.Is(err, device.ErrUnreachable) || errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrOff) {
+			say(c.stderr, "this kind of TV can't be turned on over the network; use its own remote")
 		}
-		defer s.Close()
-		if err := s.Power(ctx, true); err != nil {
-			return c.failed("on", err)
-		}
-		return 0
+		return code
 	}
 	if p, ok := c.drv.(device.Prompter); ok {
 		p.PromptTo(c.stderr)
@@ -311,6 +295,16 @@ func (c *command) on(ctx context.Context) int {
 	}
 	fmt.Fprintln(c.stdout, msg)
 	return 0
+}
+
+// isOn asks the TV whether it's on; the error says that it isn't.
+func (c *command) isOn(ctx context.Context) error {
+	s, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) { return c.drv.Connect(ctx, device.PairIfNeeded) })
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	return s.Power(ctx, true)
 }
 
 // off turns the TV off, and with it its sleep timer: it has done its job, and mustn't
@@ -346,53 +340,28 @@ func (c *command) off(ctx context.Context) int {
 	return 0
 }
 
-// vol is beam vol: the volume, or a new one (N, up or down). lgtv checked its argument
-// after connecting, so a TV that's off says so before a bad argument does; a voice with
-// argsFirst checks it first. A session that sets its volume a step at a time
-// (device.Leveler) says the level it got to.
+// vol is rimokon vol: the volume, or a new one (N, up or down). A session that sets its volume a step
+// at a time (device.Leveler) says the level it got to.
 func (c *command) vol(ctx context.Context, args []string) int {
-	v := c.voice()
-	if v.badVolume != "" && len(args) > 1 {
-		fmt.Fprintln(c.stderr, naming.Command()+": usage: rimokon vol [N|up|down]") // the tool printed its whole help
-		return 2
-	}
-	if v.toolVol && !(len(args) == 0 || len(args) == 1 && py.IsDigits(args[0])) {
-		if _, err := dlna.Port(); err != nil {
-			v.say(c.stderr, err)
-			return 1
-		}
-		fmt.Fprintln(c.stderr, naming.Command()+": DLNA volume takes a number from 0 to 100")
-		return 2
-	}
-	if len(args) > 0 && v.argsFirst && args[0] != "up" && args[0] != "+" && args[0] != "down" && args[0] != "-" {
-		if _, ok := volumeLevel(args[0]); !ok {
-			return c.usage(v.usage("vol"))
-		}
+	step, level, ok := volumeArg(args)
+	if !ok {
+		return c.usage(volumeUsage)
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
 	}
 	defer s.Close()
-	if v.badVolume != "" {
-		return c.plainVol(ctx, s, args)
-	}
 	var err error
 	switch {
 	case len(args) == 0:
 		var vol device.Volume
 		if vol, err = s.Volume(ctx); err == nil {
-			fmt.Fprintln(c.stdout, v.volume(vol))
+			fmt.Fprintln(c.stdout, volumeLevelText(vol))
 		}
-	case args[0] == "up" || args[0] == "+":
-		err = c.step(ctx, s, 1)
-	case args[0] == "down" || args[0] == "-":
-		err = c.step(ctx, s, -1)
+	case step != 0:
+		err = c.step(ctx, s, step)
 	default:
-		level, ok := volumeLevel(args[0])
-		if !ok {
-			return c.usage(c.voice().usage("vol"))
-		}
 		if l, ok := s.(device.Leveler); ok {
 			if level, err = l.SetLevel(ctx, level); err == nil {
 				fmt.Fprintln(c.stdout, level)
@@ -403,6 +372,39 @@ func (c *command) vol(ctx context.Context, args []string) int {
 	}
 	if err != nil {
 		return c.failed("vol", err)
+	}
+	return 0
+}
+
+// volumeUsage is what vol takes, for a TV as for a speaker.
+const volumeUsage = levelUsage + ", up or down"
+
+// levelUsage is what a command takes that only sets a level.
+const levelUsage = "the volume is a number from 0 to 100"
+
+// volumeArg is what vol was given: a step up (1) or down (-1), or a level. Nothing is fine too: vol
+// then says the volume.
+func volumeArg(args []string) (step, level int, ok bool) {
+	switch {
+	case len(args) == 0:
+		return 0, 0, true
+	case len(args) > 1:
+		return 0, 0, false
+	}
+	if step = volumeStep(args[0]); step != 0 {
+		return step, 0, true
+	}
+	level, ok = volumeLevel(args[0])
+	return 0, level, ok
+}
+
+// volumeStep is 1 for louder, -1 for quieter, 0 for a word that's neither.
+func volumeStep(word string) int {
+	switch word {
+	case "up", "+":
+		return 1
+	case "down", "-":
+		return -1
 	}
 	return 0
 }
@@ -425,57 +427,15 @@ func (c *command) step(ctx context.Context, s device.Session, by int) error {
 	return nil
 }
 
-// plainVol is beam vol in a voice with badVolume (chromecast.py's): N, up or down only
-// (checked once connected, as the tool did), and the level printed alone, after a
-// change too.
-func (c *command) plainVol(ctx context.Context, s device.Session, args []string) int {
-	var err error
-	if len(args) == 1 {
-		switch a := args[0]; a {
-		case "up", "down":
-			step := 1
-			if a == "down" {
-				step = -1
-			}
-			err = c.step(ctx, s, step)
-		default:
-			level, ok := volumeLevel(a)
-			if !ok {
-				c.voice().say(c.stderr, c.voice().badVolume)
-				return 2
-			}
-			err = s.SetVolume(ctx, device.VolumeChange{To: level})
-		}
-	}
-	var vol device.Volume
-	if err == nil {
-		vol, err = s.Volume(ctx)
-	}
-	if err != nil {
-		return c.failed("vol", err)
-	}
-	fmt.Fprintln(c.stdout, vol.Level)
-	return 0
-}
-
-// volumeLevel is max(0, min(100, int(s))) for a string of digits (any script's, as
-// Python's isdigit), false for anything else.
+// volumeLevel is a volume from 0 to 100, in any script's digits: -5 isn't 0, and 150 isn't as loud as
+// it goes, which is never what was meant.
 func volumeLevel(s string) (int, bool) {
-	if !py.IsDigits(s) {
+	s = py.Strip(s)
+	if !py.IsDigits(s) || utf8.RuneCountInString(s) > 3 {
 		return 0, false
 	}
-	n := 0
-	for _, r := range s {
-		d := py.DigitValue(r)
-		if d < 0 {
-			return 0, false
-		}
-		n = n*10 + d
-		if n > 100 {
-			return 100, true
-		}
-	}
-	return n, true
+	n, _ := saturated(s, 1000)
+	return n, n <= 100
 }
 
 func (c *command) mute(ctx context.Context, on bool) int {
@@ -490,11 +450,11 @@ func (c *command) mute(ctx context.Context, on bool) int {
 		name = "unmute"
 	}
 	if errors.Is(err, device.ErrUnconfirmed) { // sent: say so, as lgtv does, and exit 0
-		c.voice().say(c.stderr, name+" "+err.Error())
+		say(c.stderr, name+" "+err.Error())
 		return 0
 	}
 	if errors.Is(err, device.ErrSuperseded) { // refused, and not tried again: the later one decides
-		c.voice().say(c.stderr, name+" "+err.Error())
+		say(c.stderr, name+" "+err.Error())
 		return 1
 	}
 	if err != nil {
@@ -518,7 +478,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 		}
 	}
 	// Its commands are read from the start, so that it's known how old a key pressed while it connects is
-	presses := keypress.New(func(cmd string) { fmt.Fprintf(c.stderr, "%s pipe: %s: %v\n", c.voice().tool, cmd, keypress.ErrLate) })
+	presses := keypress.New(func(cmd string) { fmt.Fprintf(c.stderr, "%s pipe: %s: %v\n", naming.Command(), cmd, keypress.ErrLate) })
 	out := &lines{w: c.stdout}
 	presses.AnswerTo(out)
 	given, stop := presses.Lines(os.Stdin)
@@ -542,7 +502,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 		return code
 	}
 	defer s.Close()
-	ctx, catching := untilSignal(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // a key that's held
 	defer catching.stop()
 	var connectedEndpoint string
 	if endpoint, ok := s.(device.EndpointReporter); withTarget && ok {
@@ -769,6 +729,11 @@ func (c *command) cantDo(what string) int { return c.cantDoTo(c.stderr, what) }
 
 func (c *command) cantDoTo(w io.Writer, what string) int {
 	info := c.drv.Info()
-	fmt.Fprintf(w, "%s: the %s (%s) can't %s\n", naming.Command(), or(info.Name, "TV"), info.Kind, what)
-	return 2
+	return cannot(w, info.Name, info.Kind, what)
+}
+
+// cannot is cantDo for the TV called name, of this kind: the one form of what a kind of TV can't do at all.
+func cannot(w io.Writer, name, kind, what string) int {
+	fmt.Fprintf(w, "%s: the %s (%s) can't %s\n", naming.Command(), or(name, "TV"), kind, what)
+	return exitcode.Mistake
 }

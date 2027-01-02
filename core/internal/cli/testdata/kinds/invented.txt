@@ -12,8 +12,9 @@ explain on
     tv, box, <kind>, default, configured, supported
 explain off
   invented:
-    exit 0, off off, complete
-    tv, box, <kind>, default, configured, supported
+    exit 2, off off
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain vol
   invented:
     exit 0, vol vol, complete
@@ -36,34 +37,34 @@ explain apps
     this command depends on local settings or runtime state
 explain apps --all
   invented:
-    exit 0, apps apps
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, apps apps
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain app netflix
   invented:
-    exit 0, app app
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, app app
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain close netflix
   invented:
-    exit 0, close close
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, close close
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain input 1
   invented:
-    exit 0, input input
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, input input
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain key UP
   invented:
-    exit 0, key key
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, key key
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain notify hello
   invented:
-    exit 0, notify notify
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, notify notify
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain alert hello
   invented:
     exit 2, alert alert
@@ -71,73 +72,73 @@ explain alert hello
     this TV can't display an alert
 explain open https://example.invalid/
   invented:
-    exit 0, open open
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, open open
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain type hello
   invented:
-    exit 0, type type
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, type type
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain gridtype hello
   invented:
-    exit 0, gridtype gridtype
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, gridtype gridtype
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain shot
   invented:
-    exit 0, shot shot
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, shot shot
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain peek
   invented:
-    exit 0, peek peek
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, peek peek
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain play
   invented:
-    exit 0, play play
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, play play
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain pause
   invented:
-    exit 0, pause pause
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, pause pause
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain stop
   invented:
-    exit 0, stop stop
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, stop stop
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain ff
   invented:
-    exit 0, ff ff
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, ff ff
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain rew
   invented:
-    exit 0, rew rew
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, rew rew
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain seek 10
   invented:
     exit 0, seek seek
     casting targets depend on the caster's options and media capabilities
 explain pair
   invented:
-    exit 0, pair pair
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, pair pair
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain pipe
   invented:
-    exit 0, pipe pipe
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, pipe pipe
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain remote
   invented:
-    exit 0, remote remote
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, remote remote
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain cast a.mp4
   invented:
     exit 0, cast cast
@@ -153,12 +154,12 @@ explain firewall
     this command depends on local settings or runtime state
 explain devmode status
   invented:
-    exit 1, devmode devmode
+    exit 2, devmode devmode
     tv, box, <kind>, default, configured, unsupported
     Developer Mode is for LG webOS TVs
 explain devmode renew
   invented:
-    exit 1, devmode devmode
+    exit 2, devmode devmode
     tv, box, <kind>, default, configured, unsupported
     Developer Mode is for LG webOS TVs
 explain wait-tv
@@ -172,9 +173,9 @@ explain test-screen
     command capability depends on the selected TV and its runtime state
 explain youtube https://youtu.be/abcdefghijk
   invented:
-    exit 0, youtube youtube
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, youtube youtube
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain youtube search cats
   invented:
     exit 0, youtube youtube
@@ -199,9 +200,9 @@ explain tv help
     command capability depends on the selected TV and its runtime state
 explain tv find
   invented:
-    exit 0, tv find
+    exit 2, tv tv
     tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    unknown command; see: rimokon tv --help
 explain tv host
   invented:
     exit 0, tv host
@@ -217,8 +218,9 @@ explain tv on
     tv, box, <kind>, default, configured, supported
 explain tv off
   invented:
-    exit 0, tv off, complete
-    tv, box, <kind>, default, configured, supported
+    exit 2, tv off
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv vol 20
   invented:
     exit 0, tv vol, complete
@@ -229,158 +231,158 @@ explain tv mute
     tv, box, <kind>, default, configured, supported
 explain tv apps
   invented:
-    exit 1, tv apps
+    exit 2, tv apps
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv app netflix
   invented:
-    exit 0, tv app
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv app
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv launch netflix
   invented:
-    exit 1, tv launch
+    exit 2, tv launch
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv foreground
   invented:
-    exit 1, tv foreground
+    exit 2, tv foreground
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv close netflix
   invented:
-    exit 0, tv close
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv close
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv input 1
   invented:
-    exit 0, tv input
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv input
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv hdmi 1
   invented:
-    exit 0, tv hdmi
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv hdmi
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv key UP
   invented:
-    exit 0, tv key
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv key
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv notify hello
   invented:
-    exit 0, tv notify
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv notify
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv open https://example.invalid/
   invented:
-    exit 0, tv open
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv open
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv type hello
   invented:
-    exit 0, tv type
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv type
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv gridtype hello
   invented:
-    exit 0, tv gridtype
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv gridtype
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv shot
   invented:
-    exit 0, tv shot
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv shot
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv peek
   invented:
-    exit 0, tv peek
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv peek
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv playing
   invented:
-    exit 1, tv playing
+    exit 2, tv playing
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv play
   invented:
-    exit 0, tv play
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv play
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv pause
   invented:
-    exit 0, tv pause
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv pause
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv stop
   invented:
-    exit 0, tv stop
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv stop
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv next
   invented:
-    exit 0, tv next
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv next
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv prev
   invented:
-    exit 0, tv prev
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv prev
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv seek 10
   invented:
-    exit 1, tv seek
+    exit 2, tv seek
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv pair
   invented:
-    exit 0, tv pair
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv pair
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv pipe
   invented:
-    exit 0, tv pipe
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv pipe
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv remote
   invented:
-    exit 0, tv remote
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
+    exit 2, tv remote
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain tv cast a.mp4
   invented:
     exit 0, tv tv
     casting targets depend on the caster's options and media capabilities
 explain tv screen off
   invented:
-    exit 1, tv screen
+    exit 2, tv screen
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv adb status
   invented:
-    exit 1, tv adb
-    tv, box, <kind>, default, configured, unsupported
-    the selected TV kind does not support this command
+    exit 2, tv tv
+    tv, box, <kind>, default, configured, unknown
+    unknown command; see: rimokon tv --help
 explain tv moonlight
   invented:
-    exit 1, tv moonlight
-    tv, box, <kind>, default, configured, unsupported
-    the selected TV kind does not support this command
+    exit 2, tv tv
+    tv, box, <kind>, default, configured, unknown
+    unknown command; see: rimokon tv --help
 explain tv youtube https://youtu.be/abcdefghijk
   invented:
-    exit 1, tv youtube
+    exit 2, tv youtube
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv ytsearch cats
   invented:
-    exit 1, tv ytsearch
-    tv, box, <kind>, default, configured, unsupported
-    the selected TV kind does not support this command
+    exit 0, tv ytsearch
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
 explain tv dance
   invented:
-    exit 1, tv tv
-    tv, box, <kind>, default, configured, unsupported
-    the selected TV kind does not support this command
+    exit 2, tv tv
+    tv, box, <kind>, default, configured, unknown
+    unknown command; see: rimokon tv --help
 cast --plan
   invented:
     exit 0, cast cast
@@ -397,8 +399,8 @@ apps --json
     {"tv": "box", "kind": "<kind>", "checked": true, "apps": [{"name": "Netflix", "label": "Netflix", "id": "", "available": false, "icon": "󰝆", "reason": "unknown kind of TV '<kind>'"}, {"name": "YouTube", "label": "YouTube", "id": "", "available": false, "icon": "󰗃", "reason": "unknown kind of TV '<kind>'"}, {"name": "Prime Video", "label": "Prime Video", "id": "", "available": false, "icon": "", "reason": "unknown kind of TV '<kind>'"}, {"name": "Plex", "label": "Plex", "id": "", "available": false, "icon": "󰚺", "reason": "unknown kind of TV '<kind>'"}]}
 tv cast a.mp4
   invented:
-    exit 1
-    rimokon: unknown TV command (rimokon tv --help)
+    exit 3
+    the caster is run: play a.mp4
 cast a.mp4
   invented:
     exit 3
@@ -424,11 +426,11 @@ alert hello
 youtube search --on-tv cats
   invented:
     exit 2
-    rimokon: YouTube search on the TV isn't supported for <kind> TVs (LG only); without --on-tv it lists the results here
+    rimokon: the box (<kind>) can't show a YouTube search on its screen; without --on-tv it's listed here
 devmode status
   invented:
-    exit 1
-    rimokon: devmode is for LG webOS TVs only
+    exit 2
+    rimokon: the box (<kind>) can't use LG's Developer Mode
 screen pair
   invented:
     exit 1
@@ -439,16 +441,16 @@ test-screen --panel-care
     rimokon: the box (<kind>) can't open panel care settings with rimokon
 tv off --in 1h
   invented:
-    exit 1
-    rimokon: box is set up for casting only, so rimokon can't turn it off
+    exit 2
+    rimokon: the box (<kind>) can't turn off
 tv find
   invented:
     exit 2
-    rimokon: the box (<kind>) can't run its tool's command
+    rimokon: unknown command 'find'; see: rimokon tv --help
 tv dance
   invented:
-    exit 1
-    rimokon: unknown TV command (rimokon tv --help)
+    exit 2
+    rimokon: unknown command 'dance'; see: rimokon tv --help
 tv notify hello
   invented:
     exit 2
