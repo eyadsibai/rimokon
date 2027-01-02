@@ -1,10 +1,9 @@
-// Package castv2 is a Google Cast (CASTV2) sender: what Rimokon needs to drive a Chromecast,
-// a Google TV or an Android TV with Chromecast built-in, a Nest display. It speaks the
-// protocol pychromecast speaks: one TLS connection to the device's port 8009, carrying
-// CastMessages (frame.go) on a virtual connection per destination (the device itself,
-// "receiver-0", and each app's transport), with a heartbeat (conn.go); the receiver,
-// media and YouTube MDX namespaces on top (receiver.go, media.go, mdx.go); and the
-// device's name and model from its eureka_info page (eureka.go).
+// Package castv2 is a Google Cast (CASTV2) sender: what Rimokon needs to drive a Chromecast, a
+// Google TV or an Android TV with Chromecast built-in, a Nest display. The protocol is one TLS
+// connection to the device's port 8009, carrying CastMessages (frame.go) on a virtual connection
+// per destination (the device itself, "receiver-0", and each app's transport), with a heartbeat
+// (conn.go); the receiver, media and YouTube MDX namespaces on top (receiver.go, media.go,
+// mdx.go); and the device's name and model from its eureka_info page (eureka.go).
 //
 // It's the standard library only: CastMessage, the protocol's one protobuf message, is
 // written and read by hand here, held byte for byte to frames pychromecast's own encoder

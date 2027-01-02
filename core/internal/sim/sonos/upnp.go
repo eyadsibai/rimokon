@@ -130,12 +130,10 @@ func (e upnpError) Error() string { return "UPnP error " + e.code }
 
 func fault(code int) error { return upnpError{strconv.Itoa(code)} }
 
-// errNotJSON is /_sim/set's answer to a body JSON doesn't read, or that isn't an object. (The
-// Python one said what its parser said, for one it didn't read.)
+// errNotJSON is /_sim/set's answer to a body JSON doesn't read, or that isn't an object.
 var errNotJSON = errors.New("send a JSON object")
 
-// ServeHTTP is the speaker's UPnP, and the endpoints for tests, as the Python one's
-// http.server answered them.
+// ServeHTTP is the speaker's UPnP, and the endpoints for tests.
 func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.demo && r.URL.Path == "/MediaRenderer/AVTransport/Event" {
 		reply(w, 404, "", soap)
@@ -239,7 +237,7 @@ func (s *Sim) get(w http.ResponseWriter, path string) {
 	}
 }
 
-// reply answers as the Python one's reply did: always a content type.
+// reply answers, always with a content type.
 func reply(w http.ResponseWriter, status int, body, contentType string) {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
@@ -442,8 +440,8 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 	return nil, fault(401) // (every action of actions is above)
 }
 
-// intArg is an integer argument, as Python's int() reads it; one missing or not a number is
-// refused (402), as a real speaker refuses it.
+// intArg is an integer argument; one missing or not a number is refused (402), as a real speaker
+// refuses it.
 func intArg(args Args, name string) (*big.Int, error) {
 	v, ok := args.lookup(name)
 	if !ok {
@@ -558,7 +556,7 @@ func envelope(inner string) string {
 		`s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/"><s:Body>` + inner + `</s:Body></s:Envelope>`
 }
 
-// isWord is a character Python's \w matches in a str: a letter or a number of any script, or _.
+// isWord is a character of a word: a letter or a number of any script, or _.
 func isWord(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r) }
 
 func allWord(s string) bool {
@@ -580,8 +578,8 @@ func wordLen(s string) int {
 	return len(s)
 }
 
-// soapAction reads a SOAPACTION header as the Python one's '"?([^#"]+)#(\w+)"?' did, the whole
-// of it, after Python's strip().
+// soapAction reads a SOAPACTION header, '"?([^#"]+)#(\w+)"?', the whole of it but for the blanks
+// around it.
 func soapAction(h string) (urn, name string, ok bool) {
 	h = textfmt.Strip(h)
 	h = strings.TrimPrefix(h, `"`)
@@ -596,9 +594,8 @@ func soapAction(h string) (urn, name string, ok bool) {
 	return urn, name, true
 }
 
-// arguments are a SOAP body's for the action name, as the Python one found them: the text of
-// the first <[prefix:]name ...> up to the last </[prefix:]name> after it, and in it each
-// <arg>value</arg> with no tag inside.
+// arguments are a SOAP body's for the action name: the text of the first <[prefix:]name ...> up
+// to the last </[prefix:]name> after it, and in it each <arg>value</arg> with no tag inside.
 func arguments(text, name string) Args {
 	inside, ok := element(text, name)
 	if !ok {

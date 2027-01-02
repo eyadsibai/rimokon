@@ -63,11 +63,10 @@ func (c *command) pair(ctx context.Context, args []string) int {
 			address = args[0]
 			pair = func(ctx context.Context, out io.Writer) (string, error) { return a.PairAt(ctx, address, out) }
 		}
-		// Ctrl-C, a SIGTERM or a SIGHUP ends the pairing, so its own clean-up runs (the
-		// file it pairs into, which may hold the new token), then rimokon. The next signals wait
-		// for that clean-up: one Ctrl-C can come twice (from the process group, and from the
-		// bash beam's supervisor passing it on), and the second at SIGINT's default used to end
-		// rimokon before it (#391)
+		// Ctrl-C, a SIGTERM or a SIGHUP ends the pairing, so its own clean-up runs (the file it
+		// pairs into, which may hold the new token), then rimokon. The next signals wait for that
+		// clean-up: one Ctrl-C can come twice (from the process group, and from a parent that
+		// passes it on), and the second at SIGINT's default used to end rimokon before it (#391)
 		ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		defer catching.stop()
 		c.somebodyThere(address)

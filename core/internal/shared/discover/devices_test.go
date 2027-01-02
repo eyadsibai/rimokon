@@ -235,7 +235,7 @@ func TestAskerGoesStraightAndGivesUp(t *testing.T) {
 	}
 }
 
-// What Python's http.client let pass, net/http doesn't.
+// Headers that net/http doesn't let pass
 func TestAskWithOddHeaders(t *testing.T) {
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {

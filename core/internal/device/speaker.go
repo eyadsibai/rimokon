@@ -87,8 +87,8 @@ type SpeakerStatus struct {
 // SpeakerAnswered says which parts of a SpeakerStatus the speaker answered.
 type SpeakerAnswered struct{ Volume, Mute, Playback bool }
 
-// SpeakerReader is a Speaker whose mute and what plays can each be asked alone, as rimokon
-// sonos and beam-core speaker do.
+// SpeakerReader is a Speaker whose mute and what plays can each be asked alone, as rimokon sonos
+// does.
 type SpeakerReader interface {
 	Muted(ctx context.Context) (bool, error)
 	Playback(ctx context.Context) (string, error) // "" when it won't say

@@ -7,8 +7,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-// export sets what the bash beam exports to the programs it runs: every setting in the
-// learned file and then the config (set -a), the speaker picked, and the TV picked.
+// export puts into the environment what the programs that Rimokon runs need: every setting in the
+// learned file and then the config, the speaker picked, and the TV picked.
 func (b *rimokon) export(tv *config.Dict) error {
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {

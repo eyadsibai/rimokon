@@ -1,21 +1,16 @@
-// Package androidtv is the driver for Android TV and Google TV: the Go port of the
-// Python androidtv, which is gone (rimokon ran it for them before). It talks to the TV over Google's
-// TV remote protocol (remotev2): pairing on the TV's port 6467, then the remote on 6466,
-// with one client certificate (keys/androidtv-cert.pem and androidtv-key.pem) that every
-// paired TV knows, the same files the Python tool kept.
+// Package androidtv is the driver for Android TV and Google TV. It talks to the TV over Google's TV remote protocol (remotev2):
+// pairing on the TV's port 6467, then the remote on 6466, with one client certificate (keys/androidtv-cert.pem and
+// androidtv-key.pem) that every paired TV knows.
 //
 // What the remote protocol hasn't got (screenshots, the installed apps, what plays, seeking,
 // closing an app) goes over network debugging, with the adb program (adb.go), when it's set
 // up for the TV: adb=1 on its line. Those commands never open the remote connection.
 //
-// Until every driver is in Go, it says what androidtv said, byte for byte (cli's voice
-// table holds the "androidtv: " prefix and its usage lines), but for the commands its hints
-// name, which are rimokon's now; core/internal/contract/androidtv holds it to that. Its deliberate differences, each a contract
-// case: what the TV reports as an error is said with the request's field names only
-// (androidtvremote2's log line carried the link or text); a link app couldn't open isn't
-// quoted; a certificate without its key is "not paired yet"; and a different device at
-// the TV's address (another MAC address in its certificate) is refused. Nothing it says
-// or logs carries the certificate, the key, the pairing code, a link or typed text.
+// core/internal/contract/androidtv holds it to what it says and does, with a case for each of these: what the TV reports as an
+// error is said with the request's field names only, as the rest can be a link or what was typed; a link that app couldn't open
+// isn't quoted; a certificate without its key is "not paired yet"; and a different device at the TV's address (another MAC
+// address in its certificate) is refused. Nothing it says or logs carries the certificate, the key, the pairing code, a link or
+// typed text.
 package androidtv
 
 import (
@@ -60,10 +55,9 @@ const (
 	pairPort = 6467
 )
 
-// Timings, as androidtv's: how long connecting waits for the TV; the pause after it
-// (the TV makes an input device for each connection, and a key sent at once can beat it);
-// and before closing, after keys or text (the TV drops keys it hasn't handled yet with
-// the connection) and otherwise.
+// Timings: how long connecting waits for the TV; the pause after it (the TV makes an input device
+// for each connection, and a key sent at once can beat it); and before closing, after keys or
+// text (the TV drops keys it hasn't handled yet with the connection) and otherwise.
 var (
 	connectWait = 10 * time.Second
 	// status's own: a TV that's off says nothing, and the bar asks every 5 s. One in standby
@@ -267,10 +261,10 @@ func (d *Driver) openAt(ctx context.Context, h string, wait time.Duration) (*ses
 	return d.openTo(ctx, h, h, wait, 0, false)
 }
 
-// openTo connects to the TV at h, as androidtv's TV(): the certificate, the ports; then the connection
-// within wait, and which TV it is; then a moment's pause. addr is where to connect: h, or the address
-// a session found for that name. The TV has dialWait to take the connection (0: wait). voice asks the TV
-// to listen to what's said here too (Talk).
+// openTo connects to the TV at h: the certificate, the ports; then the connection within wait, and which
+// TV it is; then a moment's pause. addr is where to connect: h, or the address a session found for that
+// name. The TV has dialWait to take the connection (0: wait). voice asks the TV to listen to what's said
+// here too (Talk).
 func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time.Duration, voice bool) (*session, error) {
 	tighten()
 	c, err := d.client()
@@ -339,8 +333,8 @@ func (d *Driver) remember(h string) {
 	}
 }
 
-// osText is an OS error as Python says it ("[Errno 13] Permission denied"), without the
-// path Go's own message would name.
+// osText is an OS error with its number ("[Errno 13] Permission denied"), without the path Go's
+// own message would name.
 func osText(err error) string {
 	if s, ok := textfmt.OSError(err); ok {
 		return s

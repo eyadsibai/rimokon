@@ -148,7 +148,7 @@ func TestDial(t *testing.T) {
 	port := listen(t)
 	for _, c := range []struct {
 		host, dns string
-		want      string // Python's words, "" for a connection
+		want      string // the error's words, "" for a connection
 		getent    string // its arguments
 		asksDNS   bool
 	}{
@@ -334,8 +334,7 @@ func TestDialerPreservesLocalAddress(t *testing.T) {
 	}
 }
 
-// An address that never answers leaves time for the next, and the last error is the one
-// said, as Python's create_connection.
+// An address that never answers leaves time for the next, and the last error is the one said.
 func TestDialEach(t *testing.T) {
 	port := listen(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
@@ -613,8 +612,8 @@ func TestOwnDials(t *testing.T) {
 	}
 }
 
-// Nothing else in beam-core dials or looks up a name itself: that would work in a cgo build
-// and miss a .local name in a release.
+// Nothing else in Rimokon dials or looks up a name itself: that would work in a cgo build and miss
+// a .local name in a release.
 func TestEveryDialIsHere(t *testing.T) {
 	except := map[string]string{
 		"internal/caster/client.go":      `net.Dial("unix"`,                                            // a socket file

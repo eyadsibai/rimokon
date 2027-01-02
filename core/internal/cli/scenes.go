@@ -18,8 +18,8 @@ import (
 )
 
 // Scenes: ~/.config/rimokon/scenes/<name>, a rimokon command a line, run by rimokon <name>, and listed by
-// rimokon scenes, as the bash beam's (run_scene, scene_words, list_setup scenes), but for #260: a
-// # in quotes is part of the word, and a mistake in any line stops the scene before its first.
+// rimokon scenes. A # in quotes is part of the word (#260), and a mistake in any line stops the scene
+// before its first.
 
 // scenesDir is where they are.
 func scenesDir() string { return filepath.Join(config.ConfigDir(), "scenes") }
@@ -70,8 +70,8 @@ func (b *rimokon) sceneClash(name string) {
 }
 
 // sceneOrUnknown is rimokon <word> for a word that isn't a command (or rimokon youtube alone, with a
-// scene of that name): the scene, or the bash beam's word for neither. tv is the TV the scene's
-// lines are for, worked out before its first line as the bash beam does.
+// scene of that name): the scene, or the message for neither. tv is the TV the scene's lines are
+// for, worked out before its first line.
 func (b *rimokon) sceneOrUnknown(ctx context.Context, name string, tv *config.Dict) int {
 	if !isScene(name) {
 		return b.die(fmt.Sprintf("unknown command or scene '%s' (rimokon --help, rimokon scenes)", name))
@@ -361,11 +361,10 @@ func SceneWords(args []string) []string {
 	return args
 }
 
-// sceneLine runs a scene's line, as a run of rimokon of its own, and returns its exit code. The
-// bash beam ran the lines for the scene's TV in itself, and the others as their own runs: here
-// each is its own, and those for the scene's TV are told it (RIMOKON_TV), and which TV the scene
-// was told (RIMOKON_SCENE_TV: none for the current one), as the bash beam's own lines saw them
-// (rimokon devmode renew renews every LG TV's session when none was named).
+// sceneLine runs a scene's line, as a run of rimokon of its own, and returns its exit code. A
+// line for the scene's TV is told that TV (RIMOKON_TV) and the one that the scene itself was told
+// (RIMOKON_SCENE_TV, empty for the current one): rimokon devmode renew renews every LG TV's
+// session when none was named.
 func (b *rimokon) sceneLine(scene string, words []string, own bool, tv *config.Dict) int {
 	exe := b.rimokonNow()
 	if exe == "" {
@@ -439,11 +438,11 @@ func contains(list []string, s string) bool {
 	return false
 }
 
-// sceneWords reads a scene's line: ok is false for a comment or a blank line. A comment is
-// a # that starts the line or follows a space, outside quotes: a # inside a word (a URL's) or
-// inside quotes is the word's (#260). With a quote in what's left, its words are as a shell
-// (and Python's shlex.split) has them; without, split at spaces and tabs, a \ as itself, as the
-// bash beam's read -ra did. shown is the line as it's said, its comment cut off.
+// sceneWords reads a scene's line: ok is false for a comment or a blank line. A comment is a #
+// that starts the line or follows a space, outside quotes: a # inside a word (a URL's) or inside
+// quotes is the word's (#260). With a quote in what's left, its words are as a shell has them;
+// without, split at spaces and tabs, a \ as itself. shown is the line as it's said, its comment
+// cut off.
 func sceneWords(full string) (shown string, words []string, ok bool, err error) {
 	// Which reading it is, the command says, not its comment (a comment's quote is the
 	// comment's): first the line as it stands, where an escaped space is a space and a # after

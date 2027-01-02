@@ -245,8 +245,8 @@ func TestPipe_SeekWithADB(t *testing.T) {
 }
 
 func TestPipe_AConnectionLost(t *testing.T) {
-	// The pipe ends, said, so the bar opens another. androidtv's went on, its keys going
-	// nowhere, until its input ended
+	// The pipe ends, said, so that the bar opens another: keys sent on into this one would go
+	// nowhere
 	h := newTV(t)
 	p := h.started()
 	h.sim.Set(to{"forget_client": true})

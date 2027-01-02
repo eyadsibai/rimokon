@@ -50,7 +50,7 @@ const searchUsage = "usage: rimokon youtube search [--on-tv] <query> | --stdin"
 
 // youtubeSearch is rimokon youtube search --on-tv <query> | --stdin on an LG TV: the results on
 // the TV's own screen. (Listed here, and for every other kind, it's searchAnywhere's.) It reads
-// its arguments as the bash beam did, then the search as lgtv did, so each says what it said.
+// its arguments first, then the search.
 func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 	q, onTV, ok := c.searchArgs(args)
 	if !ok {
@@ -59,7 +59,7 @@ func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 	if !onTV {
 		return c.searchHere(ctx, strings.NewReader(q+"\n"))
 	}
-	// The bash beam handed q on on stdin (<<<"$q"), whose first line was read
+	// Only the first line of q counts, as with one that comes on stdin
 	query, err := textfmt.StdinLine(strings.NewReader(q+"\n"), false)
 	if err != nil {
 		return c.rimokon.die(err.Error())
@@ -83,9 +83,8 @@ func (b *rimokon) searchAnywhere(ctx context.Context, args []string, name, kind 
 	return b.searchHere(ctx, strings.NewReader(q+"\n"))
 }
 
-// searchArgs reads rimokon youtube search's arguments as the bash beam did: the search (from
-// stdin with --stdin), and whether it's for the TV's screen. ok is false once it has said the
-// usage.
+// searchArgs reads rimokon youtube search's arguments: the search (from stdin with --stdin), and
+// whether it's for the TV's screen. ok is false once it has said the usage.
 func (b *rimokon) searchArgs(args []string) (q string, onTV, ok bool) {
 	fromStdin := false
 	args, literal := splitAtDelimiter(args)
@@ -120,12 +119,11 @@ func (b *rimokon) searchArgs(args []string) (q string, onTV, ok bool) {
 	return q, onTV, true
 }
 
-// searchHere lists the results of the search on in's first line here, one JSON line a video
-// (no TV needed): what tvcommon's ytsearch --stdin did, and beam-core rimokon --youtube-search
-// does for the bash beam.
+// searchHere lists the results of the search on in's first line here, one JSON line a video (no
+// TV needed).
 func (b *rimokon) searchHere(ctx context.Context, in io.Reader) int {
 	query, err := textfmt.StdinLine(in, false)
-	if err != nil { // tvcommon: a ValueError, exit 2
+	if err != nil {
 		b.logErr = err.Error()
 		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 		return 2
@@ -137,7 +135,7 @@ func (b *rimokon) searchHere(ctx context.Context, in io.Reader) int {
 	if err != nil {
 		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
 		b.logErr = searchFailed
-		if errors.Is(err, youtube.ErrNotJSON) { // tvcommon: a ValueError, exit 2
+		if errors.Is(err, youtube.ErrNotJSON) {
 			return 2
 		}
 		return 1

@@ -123,8 +123,7 @@ func newCast(t *testing.T) *home {
 	return h
 }
 
-// The certificate is generated in Go. Running the full simulator no longer
-// requires the openssl executable in the sealed home's PATH.
+// The simulator makes its certificate itself: it needs no openssl on the sealed home's PATH.
 func TestSimulatorDoesNotNeedOpenssl(t *testing.T) {
 	h := newCast(t)
 	// Prove that the tripwire notices any openssl invocation. The device's

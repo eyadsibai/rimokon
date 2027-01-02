@@ -94,8 +94,8 @@ func (b *rimokon) carry(ctx context.Context, r *request) int {
 		b.exportFor(r)
 		return b.screenOn(ctx, words, r.tv)
 	}
-	// The speaker's commands need no TV of Go's kind, nor any TV: rimokon sonos, and vol, mute
-	// and unmute with a speaker (one with an address: without, they're the TV's)
+	// The speaker's commands need no TV: rimokon sonos, and vol, mute and unmute with a speaker
+	// (one with an address: without, they're the TV's)
 	if r.op == opSoundMode || r.op == opPictureMode {
 		return b.mode(ctx, r.op, r.rest, b.calledFor(r), r.kind, r.speaker.picked)
 	}

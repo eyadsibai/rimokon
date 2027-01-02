@@ -38,10 +38,8 @@
 // And for tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set), which can
 // have an action refused, never answered, or answered with something that isn't SOAP.
 //
-// This tests a client's side, after SoCo's expectations and Sonos's published UPnP service
-// descriptions; it isn't Sonos firmware. It was Python first (tests/sim/sonos_sim.py), and
-// answers as that did: testdata has the Python one's replies, and parity_test.go says where
-// this one differs on purpose.
+// This tests a client's side, after SoCo's expectations and Sonos's published UPnP service descriptions; it isn't Sonos
+// firmware. testdata has the replies that it's held to, and parity_test.go says where it differs from them on purpose.
 package sonos
 
 import (
@@ -253,8 +251,8 @@ func start(opts Options, volume int) (*Sim, error) {
 	return s, nil
 }
 
-// mac is the speaker's, made from its address as the Python one made it: 02:00:00 and the
-// first three bytes of uuid5(NAMESPACE_URL, host).
+// mac is the speaker's, made from its address: 02:00:00 and the first three bytes of
+// uuid5(NAMESPACE_URL, host).
 func (s *Sim) mac() string {
 	namespaceURL := []byte{0x6b, 0xa7, 0xb8, 0x11, 0x9d, 0xad, 0x11, 0xd1, 0x80, 0xb4, 0x00, 0xc0, 0x4f, 0xd4, 0x30, 0xc8}
 	sum := sha1.Sum(append(namespaceURL, s.host...))
@@ -308,7 +306,7 @@ func (s *Sim) playing() string {
 	return s.playback
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// stateJSON is GET /_sim/state's answer (s.mu held).
 func (s *Sim) stateJSON() string {
 	strs := func(l []string) []any {
 		out := []any{}
@@ -352,7 +350,7 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked things (s.mu held).
+// set is Set (s.mu held).
 func (s *Sim) set(changes *jsonv.Object) error {
 	if changes == nil {
 		return errNotJSON
@@ -479,7 +477,7 @@ func keys(o *jsonv.Object) []string {
 	return o.Keys
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber is v when it's a number with no fraction or exponent written.
 func wholeNumber(v any) (*big.Int, bool) {
 	n, ok := v.(jsonv.Number)
 	if !ok || n.IsFloat() {

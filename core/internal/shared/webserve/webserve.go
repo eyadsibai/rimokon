@@ -1,5 +1,5 @@
 // Package webserve is what Rimokon's own HTTP servers for a TV share: a file with Range seeking
-// and the DLNA headers, and errors as Python's http.server wrote them.
+// and the DLNA headers, and the page that says an error.
 package webserve
 
 import (
@@ -46,7 +46,7 @@ var errorText = map[int][2]string{
 	502: {"Bad Gateway", "Invalid responses from another server/proxy"},
 }
 
-// Error answers as Python's BaseHTTPRequestHandler.send_error does.
+// Error answers with code and a page that says it: message, or else what the code stands for.
 func Error(w http.ResponseWriter, r *http.Request, code int, message string) {
 	t, ok := errorText[code]
 	if !ok {
@@ -110,8 +110,8 @@ func parseByteRange(header string, size int64) (kind string, start, end int64) {
 	return "partial", start, end
 }
 
-// latin1 is a header's bytes as Python's http.server reads them (ISO-8859-1): one
-// character per byte, so a UTF-8 digit like "٣" isn't a digit there.
+// latin1 is a header's bytes as ISO-8859-1: one character per byte, so a UTF-8 digit like "٣"
+// isn't a digit there.
 func latin1(s string) string {
 	r := make([]rune, len(s))
 	for i := 0; i < len(s); i++ {

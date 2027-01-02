@@ -211,8 +211,7 @@ func (b *rimokon) changesUfw(ctx context.Context, action, who, letIn string) (co
 	if others != "" && action != "remove" {
 		fmt.Fprintf(b.stdout, "%s too, and Rimokon only changes ufw: %s.\n", others, letIn)
 	}
-	// As discover.CastingPort reads it, and the caster takes it (a number as Python's int()
-	// reads one); before sudo asks for a password
+	// As discover.CastingPort reads it, and the caster takes it; before sudo asks for a password
 	if n, ok := textfmt.Int(os.Getenv("RIMOKON_DLNA_PORT")); ok && n.Sign() == 0 {
 		return b.die("RIMOKON_DLNA_PORT=0 has the caster take any free port as it starts casting, which a firewall rule " +
 			"can't follow: set RIMOKON_DLNA_PORT to a port of its own (8765 by default) first"), false

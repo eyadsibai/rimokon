@@ -23,7 +23,7 @@ func (h *home) failsWith(code int, err string, args ...string) {
 const sonosLine = "sonos:   volume 25, PLAYING\n"
 
 func TestSonosPicked_WithoutALinkVolIsTheTVs(t *testing.T) {
-	// (the TV's own volume, said as lgtv said it)
+	// (the TV's own volume)
 	h := newLinked(t, "")
 	h.ok("12\n", "vol")
 	want(t, "actions", actions(h.sonos), []string{})
@@ -115,7 +115,7 @@ func TestSonosPicked_AStatusLineForThePickedSpeaker(t *testing.T) {
 // or RIMOKON_TEST_ONE_LOOPBACK=1) it's skipped, even under RIMOKON_CONTRACT_STRICT: there's no
 // second address to have.
 func newSecondSonos(t *testing.T) (*home, *sonos.Sim) {
-	if contract.OneLoopback() { // not a test's want: the system's (as Python's skipUnless was)
+	if contract.OneLoopback() { // not a test's want: the system's
 		t.Skip(contract.TwoSimulators)
 	}
 	h := newHome(t)
@@ -155,9 +155,8 @@ func TestSecondSonos_JSONSaysWhich(t *testing.T) {
 	h.ok(jq(t, j), "-s", "kitchen", "status", "--json")
 }
 
-// The speaker needs no TV of Go's kind, nor any TV: vol, mute and unmute through a speaker
-// linked to a Samsung TV (samsungtv mustn't run: it's gone, and the home's is a tripwire), or
-// picked with -s when no TV is set up; rimokon sonos with no TV.
+// The speaker needs no LG TV, nor any TV: vol, mute and unmute through a speaker linked to a
+// Samsung TV, or picked with -s when no TV is set up; rimokon sonos with no TV.
 
 func (h *home) heosVolume() (int, bool) {
 	s := h.heos.State()

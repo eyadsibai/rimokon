@@ -24,8 +24,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// rimokon library: media servers set up, searched and forgotten, as library.py did it but for
-// what docs/go-redesign.md lists; internal/contract/library holds Rimokon to that behavior.
+// rimokon library: media servers set up, searched and forgotten. The contracts in
+// internal/contract/library hold it to what it does.
 
 const libraryHelp = `= add: set up a Jellyfin or Plex server | zsh: set up a Jellyfin, Plex or DLNA server
   rimokon library add jellyfin URL [--name NAME] [--user USER] [--api-key]
@@ -128,7 +128,7 @@ func (b *rimokon) untilStopped(ctx context.Context, do func(context.Context) err
 }
 
 // localSettings readies the settings before anything else is read: a proxy or a certificate's
-// file set there counts, as when the bash beam ran the config.
+// file set there counts.
 func (b *rimokon) localSettings() error {
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {

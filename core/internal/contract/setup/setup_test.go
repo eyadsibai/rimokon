@@ -14,8 +14,8 @@
 // OnThisComputer and WaitTV need no lab: the LG simulator is on a loopback address, which
 // setup asks even with RIMOKON_NO_DISCOVERY=1, so they run on macOS too.
 //
-// Pairing a Samsung or an Android TV is beam-core's (../samsung and ../androidtv, and the
-// emulator tests), and HDMI-CEC's offer is in ../cec.
+// Pairing a Samsung or an Android TV is tested in ../samsung and ../androidtv and on the
+// emulators, and HDMI-CEC's offer in ../cec.
 package setup
 
 import (

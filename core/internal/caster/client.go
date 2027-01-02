@@ -22,7 +22,7 @@ import (
 )
 
 // client is cast's side of the socket: it finds the service, starts it, and replaces one from
-// another install, the Python cast's included.
+// another install.
 type client struct {
 	dir      string // of the socket
 	stateDir string

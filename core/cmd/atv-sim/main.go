@@ -8,8 +8,7 @@
 //	atv-sim --make-identity DIR
 //
 // The second makes a client's certificate and key in DIR (androidtv-cert.pem and
-// androidtv-key.pem), as androidtvremote2 made them, for --paired, and ends: no key is kept
-// in the repo.
+// androidtv-key.pem), for --paired, and ends: no key is kept in the repo.
 //
 // Once it listens it prints one JSON line, {"host", "api_port", "pair_port",
 // "control_port", "name", "mac"}, then serves until SIGINT or SIGTERM, or with --stdin

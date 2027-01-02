@@ -18,10 +18,8 @@ import (
 // rimokon's own commands that read or change its settings and its log, not a TV: tvs, speakers,
 // use, link and forget here, discover in discover.go, log and logs in logs.go, library in
 // library.go, plex in plex.go, doctor in doctor.go; and the lists the remotes ask for, apps (the favourites) in
-// favourites.go and videos in videos.go. They print what the bash beam and tvcommon.py printed,
-// and leave the same files, but for what docs/go-redesign.md lists ("The settings and the log");
-// core/internal/contract/settings and logs
-// hold both to it. Their log lines are rimokon's, as they always were.
+// favourites.go and videos in videos.go. The contracts in internal/contract/settings and logs
+// hold them to what they print and write. Their log lines are rimokon's.
 
 // ownCommands are the commands own does.
 var ownCommands = map[string]bool{"tvs": true, "speakers": true, "use": true, "link": true, "forget": true,
@@ -331,8 +329,8 @@ func (b *rimokon) settingsCommand(cmd string, args []string, snapshot config.Dis
 	return config.LinkSpeaker(tv.Value("name"), speaker)
 }
 
-// failed says why a change or a list couldn't be made. What's wrong with the word given or
-// the config is exit 2, as tvcommon's LookupError and ValueError, and other failures are 1.
+// failed says why a change or a list couldn't be made. What's wrong with the word given or the
+// config is exit 2, and other failures are 1.
 func (b *rimokon) failed(err error, about ...string) int {
 	var code stopped
 	if errors.As(err, &code) {

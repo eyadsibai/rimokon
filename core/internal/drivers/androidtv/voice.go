@@ -11,7 +11,7 @@ import (
 
 // Talking to the TV (#188), which was tried on the simulator only.
 var (
-	offerWait = 3 * time.Second        // for the TV to listen, once it's asked: androidtvremote2 gives it 2
+	offerWait = 3 * time.Second        // for the TV to listen, once it's asked
 	lastWait  = 2 * time.Second        // for the last of the sound to get to the TV
 	heardWait = 2 * time.Second        // for the TV to make out the last words, before the connection goes
 	quitWait  = 500 * time.Millisecond // for the TV to be told that it's over, when Rimokon is stopped

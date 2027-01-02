@@ -148,7 +148,7 @@ func TestDecide_CastStates(t *testing.T) {
 	odd := decide(castState{"state": "playing", "src": "rel/a b.mkv", "position": "12", "duration": 7.9, "index": -3.0},
 		tvStatus{}, true, "", false)
 	if odd.url != "" || odd.title != "a b.mkv" || odd.position != 12_000_000 || odd.length != 7_000_000 ||
-		odd.track != "/io/github/eyadsibai/rimokon/cast/0" || !odd.canNext || !odd.canPrev { // (-3+1 < 0 items: next, as Python had it)
+		odd.track != "/io/github/eyadsibai/rimokon/cast/0" || !odd.canNext || !odd.canPrev { // (-3+1 < 0 items: there's a next one all the same)
 		t.Errorf("odd: %+v", odd)
 	}
 	if v := decide(castState{"state": "preparing"}, tvStatus{}, true, "", false); v.title != "Casting" || v.track != "/io/github/eyadsibai/rimokon/cast/0" {

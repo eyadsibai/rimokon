@@ -1,8 +1,8 @@
 // Package mpris is rimokon mpris, the media keys: the TV on the session bus as a media player
-// (MPRIS, org.mpris.MediaPlayer2.rimokon) while there's something on it to control, so
-// desktop media keys, playerctl and bar widgets control it: what the caster plays, through
-// the caster, and otherwise a media app in front on the TV, through rimokon tv. It runs `rimokon`
-// and `cast` as programs, as mpris.py did; the D-Bus client is internal/shared/dbus.
+// (MPRIS, org.mpris.MediaPlayer2.rimokon) while there's something on it to control, so desktop
+// media keys, playerctl and bar widgets control it: what the caster plays, through the caster,
+// and otherwise a media app in front on the TV, through rimokon tv. It runs `rimokon` as a
+// program; the D-Bus client is internal/shared/dbus.
 //
 // This file is what the player shows, worked out from the caster's state and the TV's,
 // with nothing of D-Bus: the rest (mpris_linux.go) puts it on the bus.
@@ -170,8 +170,8 @@ func parseTVStatus(text string, code int) tvStatus {
 	return st
 }
 
-// castState is the caster's state, as its service sends it (cast watch): a JSON object, kept
-// as it came, read as mpris.py read it.
+// castState is the caster's state, as its service sends it to whoever watches: a JSON object,
+// kept as it came.
 type castState map[string]any
 
 func (c castState) state() string { s, _ := c["state"].(string); return s }
@@ -294,7 +294,7 @@ func metadataFields(v *view) []field {
 
 // clean is words from outside (a video's title, what rimokon tv status says) as the bus takes a
 // string: UTF-8, with no NUL. A message with either is refused, and the player would answer
-// nothing (the Python's errors="replace" did the first).
+// nothing.
 func clean(s string) string {
 	return strings.ReplaceAll(strings.ToValidUTF8(s, "\uFFFD"), "\x00", "")
 }
@@ -360,9 +360,9 @@ func (b *backoff) next() float64 {
 
 func (b *backoff) reset() { b.current = b.first }
 
-// ---------- values as Python had them ----------
+// ---------- values of the caster's state, whatever type they have ----------
 
-// truthy is whether a JSON value is true, as Python has it.
+// truthy is whether a JSON value says anything: null, false, 0 and what's empty don't.
 func truthy(v any) bool {
 	switch x := v.(type) {
 	case nil:
@@ -384,8 +384,8 @@ func truthy(v any) bool {
 	return true
 }
 
-// text is a JSON value as Python's str(value or "") would have it, for the values the
-// caster sends: a string, or a number.
+// text is a JSON value in words, for the values that the caster sends: a string, or a number. One
+// that says nothing (truthy) is "".
 func text(v any) string {
 	switch x := v.(type) {
 	case nil:
@@ -427,7 +427,7 @@ func number(v any) float64 {
 	return 0
 }
 
-// integer is number, as Python's int() has it: towards zero.
+// integer is number without its fraction.
 func integer(v any) int64 {
 	f := number(v)
 	switch {
@@ -455,7 +455,7 @@ func or(a, b string) string {
 	return b
 }
 
-// quote is urllib.parse.quote: what isn't a letter, a digit, _.-~ or / as %XX.
+// quote is a path as a link has it: what isn't a letter, a digit, _.-~ or / as %XX.
 func quote(s string) string {
 	var b strings.Builder
 	for i := 0; i < len(s); i++ {
@@ -469,7 +469,7 @@ func quote(s string) string {
 	return b.String()
 }
 
-// unquote is urllib.parse.unquote: %XX as the byte, what isn't one left as it is.
+// unquote undoes quote: %XX as the byte, what isn't one left as it is.
 func unquote(s string) string {
 	var b []byte
 	for i := 0; i < len(s); i++ {

@@ -6,12 +6,10 @@
 // command goes to. Each test has simulators of its own: the LG TV (internal/sim/lg) and the
 // three speakers (internal/sim/sonos, heos and musiccast).
 //
-// It was tests/contract/test_rimokon_speakers.py, and keeps every case of it. Today's
-// differences between the kinds are pinned as they are: a Sonos's errors say "sonos:" and a
-// bad volume exits 1, the others' say "speaker:" and a bad volume exits 2 before anything is
-// asked; a Sonos holds vol 150 to 100, the others refuse it; and the three status lines have
-// shapes of their own. Messages that carry the system's words (a refused connection) are
-// pinned by their shape.
+// The differences between the kinds are pinned as they are: a Sonos's errors say "sonos:" and a bad
+// volume exits 1, the others' say "speaker:" and a bad volume exits 2 before anything is asked; a
+// Sonos holds vol 150 to 100, the others refuse it; and the three status lines have shapes of their
+// own. Messages that carry the system's words (a refused connection) are pinned by their shape.
 //
 // This file is what the tests share. The Sonos's commands are in sonos_test.go; rimokon sonos
 // and its passthrough in sonoscmd_test.go; which speaker, and a TV of another kind or none, in

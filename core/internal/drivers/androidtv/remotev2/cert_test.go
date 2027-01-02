@@ -18,7 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// The identity is the one androidtvremote2's generate_selfsigned_cert makes.
+// The identity has the form that TVs are known to take, that of the library androidtvremote2.
 func TestTheIdentityIsTheLibrarys(t *testing.T) {
 	certPEM, keyPEM, err := MakeIdentity("Beam")
 	if err != nil {

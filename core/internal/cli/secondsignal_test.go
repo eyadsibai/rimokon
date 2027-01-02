@@ -13,11 +13,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 )
 
-// One Ctrl-C can arrive twice: from the terminal's process group, and from a parent that
-// passes it on (the bash beam's supervisor does, with no terminal). A command whose clean-up
-// is still running at the second one used to find SIGINT back at its default, and end before
-// it was done (#418). These tests send the second signal while the clean-up runs: it's
-// finished all the same, and rimokon still ends by the signal.
+// One Ctrl-C can arrive twice: from the terminal's process group, and from a parent that passes
+// it on. A command whose clean-up is still running at the second one used to find SIGINT back at
+// its default, and end before it was done (#418). These tests send the second signal while the
+// clean-up runs: it's finished all the same, and rimokon still ends by the signal.
 
 // slowTerminal is a remote whose terminal takes a moment to be put back once ctx ends. It says
 // so a moment after ctx ends: whatever the first signal does is done by then.

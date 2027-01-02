@@ -4,8 +4,8 @@ package status
 
 import "testing"
 
-// rimokon youtube search, listed here, is the Go rimokon's for every kind of TV: a TV set up for
-// casting only and a Google Cast device too, which Go handed back before part A5.
+// rimokon youtube search lists what it finds here for every kind of TV: for one that's set up for
+// casting only and for a Google Cast device too.
 func TestSearch_TheGoRimokonDoesItForEveryKind(t *testing.T) {
 	h := newTV(t)
 	h.config(others, "")

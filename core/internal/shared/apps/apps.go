@@ -1,7 +1,7 @@
 // Package apps is the apps Rimokon knows by name, and their IDs on each kind of TV; your
 // favourites among them (RIMOKON_APPS) and which of them a TV can open; and what to call the app
-// on a TV's screen (favourites.go). A driver resolves an app the user names with Find and the
-// IDs its kind has (Samsung's known-ID fallback, say). It was tvapps.py's, in Python, first.
+// on a TV's screen (favourites.go). A driver resolves an app the user names with Find and the IDs
+// its kind has (Samsung's known-ID fallback, say).
 package apps
 
 import (
@@ -92,9 +92,8 @@ var Catalog = []App{
 	{Label: "Internet", Aliases: []string{"Browser", "Internet (browser)"}, Samsung: []string{"org.tizen.browser"}},
 }
 
-// Norm is what's compared when matching names: the text case-folded as
-// Python's str.casefold does it (casefold.go: ß to ss, ﬁ to fi, ı kept), then only its
-// letters and digits (any script), and +.
+// Norm is what's compared when matching names: the text case-folded in full (casefold.go: ß to
+// ss, ﬁ to fi, ı kept), then only its letters and digits (any script), and +.
 func Norm(text string) string {
 	var b strings.Builder
 	keep := func(r rune) {

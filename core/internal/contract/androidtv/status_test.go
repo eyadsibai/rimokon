@@ -39,7 +39,7 @@ func TestStatus_TVStatus(t *testing.T) {
 }
 
 func TestStatus_Standby(t *testing.T) {
-	// rimokon tv status exits 1 in standby, after printing it (as androidtv did); rimokon status still exits 0
+	// rimokon tv status exits 1 in standby, after printing it; rimokon status still exits 0
 	h := newTV(t)
 	h.sim.Set(to{"power": "standby"})
 	h.Rimokon("status").Want(0, standby, "")
@@ -69,7 +69,7 @@ func TestStatus_ATVThatNeverAnswers(t *testing.T) {
 }
 
 func TestStatus_ATVThatDoesntSayItsVolume(t *testing.T) {
-	// It waits 2 s for the volume (as androidtv did), then leaves the line out
+	// It waits 2 s for the volume, then leaves the line out
 	h := newTV(t)
 	h.sim.Set(to{"volume": nil})
 	h.Rimokon("status").Want(0, strings.Replace(status, "volume:  25\n", "", 1), "")

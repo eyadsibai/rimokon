@@ -20,9 +20,8 @@ func TestTheDefaults(t *testing.T) {
 	}
 }
 
-// The TLS context is androidtvremote2's: TLS 1.2 and 1.3, OpenSSL's default TLS 1.2 suites
-// that Go has, the TV's certificate unchecked, and the client's sent whatever CAs the TV
-// names.
+// The TLS context: TLS 1.2 and 1.3, OpenSSL's default TLS 1.2 suites that Go has, the TV's
+// certificate unchecked, and the client's sent whatever CAs the TV names.
 func TestTheTLSConfig(t *testing.T) {
 	c := newClient(t)
 	cfg := c.tlsConfig()

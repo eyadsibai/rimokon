@@ -337,8 +337,7 @@ func plexWithToken(t *testing.T, expected string) *server {
 	old["viewOffset"], old["lastViewedAt"] = 5000, 1714500000
 	begun := []object{dune, next, old, {"ratingKey": "10", "type": "show", "title": "The Bear"}}
 	return newServer(t, func(a asked) (int, any) {
-		// The original HTTP stand-in read header bytes as Latin-1. Keep that behavior
-		// for the non-ASCII token case too.
+		// The header's bytes are read as Latin-1, for a token that isn't ASCII.
 		got := []byte(a.Header.Get("X-Plex-Token"))
 		latin1 := make([]rune, len(got))
 		for i, b := range got {

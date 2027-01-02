@@ -1,22 +1,19 @@
-// Package samsung is the driver for Samsung Tizen TVs (2016 and newer): the Go port of
-// the Python samsungtv, which rimokon ran for them before. It talks to the TV as
-// samsungtvws did:
+// Package samsung is the driver for Samsung Tizen TVs (2016 and newer). It talks to the TV in
+// three ways:
 //
 //   - REST on the TV's port 8001 for what it is and whether it's on (no pairing needed),
 //     and on 8002 (HTTPS) for an app's status and to open one;
 //   - the remote control WebSocket on 8002 (wss), which pairs on first use (a prompt on
 //     the TV, then a token saved in keys/<tv>.samsung-token), for keys and the app list;
-//   - DLNA's RenderingControl on 9197 for the volume and mute, as samsungtv ran dlna.
+//   - DLNA's RenderingControl on 9197 for the volume and mute.
 //
 // A session is lazy: status, volume and power need no WebSocket, so they never make the
 // pairing prompt appear; a key, the app list or a launch opens it when first needed.
 //
-// Until every driver is in Go, it says what samsungtv said, but for the commands its hints
-// name (cli's voice table holds the "samsungtv: " prefix and its usage lines);
-// core/internal/contract/samsung holds it to that. Of what the TV sends, its
-// errors repeat only an event's name in a known shape and an HTTP status code (remote.go's
-// said), and dlna's what DLNA answered; the TV's tokens are taken out of all that's said on
-// stderr or logged (rimokonlog.NoteSecret).
+// core/internal/contract/samsung holds it to what it says and does. Of what the TV sends, its
+// errors repeat only an event's name in a known shape and an HTTP status code (remote.go's said),
+// and dlna's what DLNA answered; the TV's tokens are taken out of all that's said on stderr or
+// logged (rimokonlog.NoteSecret).
 package samsung
 
 import (
@@ -273,10 +270,10 @@ func notReachable(host string) error {
 	return device.Errorf(device.ErrUnreachable, route.Lost(host, "TV not reachable. Is it on? Try: rimokon on"))
 }
 
-// Status is the TV's name and model and its power state, from REST, then its volume, from
-// DLNA. A TV in standby answers REST; its status is then those two lines and ErrOff,
-// before the volume (which DLNA wouldn't answer), as samsungtv exited 1 there. It's asked every few
-// seconds, so the TV is never looked for at another address here.
+// Status is the TV's name and model and its power state, from REST, then its volume, from DLNA. A
+// TV in standby answers REST; its status is then those two lines and ErrOff, before the volume
+// (which DLNA wouldn't answer). It's asked every few seconds, so the TV is never looked for at
+// another address here.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
 	var st device.Status
 	h, err := s.d.address()
@@ -422,7 +419,7 @@ func (s *session) Foreground(ctx context.Context) (device.App, error) {
 	return device.App{}, device.Unsupported("say which app is on screen")
 }
 
-// Quit isn't in the Go driver yet (samsungtv had no close).
+// Quit isn't there yet: Rimokon doesn't close apps on a Samsung TV.
 func (s *session) Quit(ctx context.Context, a device.App) error {
 	return device.Unsupported("close an app")
 }

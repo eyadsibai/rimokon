@@ -269,8 +269,8 @@ func (c *command) tvStatusResult(ctx context.Context, out, stderr io.Writer) (de
 	}
 	io.WriteString(out, statusLines(st))
 	if err != nil {
-		// A TV that said its power and isn't on (Samsung's standby, cectv) has said so in
-		// its power line
+		// A TV that said its power and isn't on (Samsung's standby, HDMI-CEC) has said so in its
+		// power line
 		if !errors.Is(err, device.ErrOff) || !st.Answered.Power {
 			c.report(stderr, "status", err, true)
 		}
@@ -483,7 +483,7 @@ func (c *command) mute(ctx context.Context, on bool) int {
 	if !on {
 		name = "unmute"
 	}
-	if errors.Is(err, device.ErrUnconfirmed) { // sent: say so, as lgtv does, and exit 0
+	if errors.Is(err, device.ErrUnconfirmed) { // sent: say so, and exit 0
 		say(c.stderr, name+" "+err.Error(), c.called())
 		return 0
 	}
@@ -619,13 +619,13 @@ func untilSignal(ctx context.Context, sigs ...os.Signal) (context.Context, *catc
 	return untilSignalThen(ctx, func(reset func()) { reset() }, sigs...)
 }
 
-// untilSignalWithCleanUp is untilSignal for a command that has something to put back once
-// stopped (a terminal, a window, files): the signals after the first are dropped until last,
-// so they wait for that, and rimokon then ends by the first. One Ctrl-C can come twice (from the
-// terminal's process group, and from a parent that passes it on, as the bash beam's
-// supervisor does with no terminal), and the second, at SIGINT's default, used to end rimokon
-// before its clean-up (#418). They wait cleanUpGrace at most, though: a clean-up that hangs
-// (on a TV that stopped answering, say) can still be ended by the next, as untilSignal's can.
+// untilSignalWithCleanUp is untilSignal for a command that has something to put back once stopped
+// (a terminal, a window, files): the signals after the first are dropped until last, so they wait
+// for that, and rimokon then ends by the first. One Ctrl-C can come twice (from the terminal's
+// process group, and from a parent that passes it on), and the second, at SIGINT's default, used
+// to end rimokon before its clean-up (#418). They wait cleanUpGrace at most, though: a clean-up
+// that hangs (on a TV that stopped answering, say) can still be ended by the next, as
+// untilSignal's can.
 func untilSignalWithCleanUp(ctx context.Context, sigs ...os.Signal) (context.Context, *catching) {
 	return untilSignalThen(ctx, holdForCleanUp, sigs...)
 }

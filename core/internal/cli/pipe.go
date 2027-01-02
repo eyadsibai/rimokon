@@ -17,7 +17,7 @@ import (
 )
 
 // rimokon's own pipe, for a TV whose driver has no Piper of its own (HDMI-CEC, Roku and Samsung):
-// the bar's live connection, one JSON-lines protocol whatever the TV. cectv pipe's, so far:
+// the bar's live connection, one JSON-lines protocol whatever the TV:
 //
 //	in, a command a line:  key NAME · hold NAME · release NAME · enter · wake
 //	out, a JSON object a line:  {"power": "Active"|"Standby"} each time it changes (asked
@@ -179,8 +179,7 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 		if ctx.Err() != nil { // stopped: not one more line, however many have come
 			return ctx.Err()
 		}
-		// A line that has come goes first: the poll and the idle wait are for when none
-		// has (as cectv's queue was read before it looked at the time)
+		// A line that has come goes first: the poll and the idle wait are for when none has
 		select {
 		case line, ok := <-lines:
 			if !ok {

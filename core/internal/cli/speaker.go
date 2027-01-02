@@ -160,7 +160,7 @@ func (b *command) askSpeaker(ctx context.Context) (<-chan device.SpeakerStatus, 
 	cfg, ok := speakerOf(b.spk)
 	var c *speakerCommand
 	if ok {
-		c, ok = b.openSpeaker(cfg) // a kind there's no driver for has no answer, as in bash
+		c, ok = b.openSpeaker(cfg) // a kind there's no driver for has no answer
 	}
 	if ok && c.setup != nil {
 		c.logged(c.setup, "")
@@ -375,10 +375,9 @@ func onOff(on bool) string {
 // signedPattern is a step: digits of any script, with a sign before them or not.
 var signedPattern = lazy.Pattern(`^[+-]?\p{Nd}+$`)
 
-// signedNumber is a step as sonos.py took it: digits, with + or - before them or not.
-// It's sent as it is, however large, and the speaker says whether it takes it, as with
-// sonos.py; only a number past ±9223372036854775807 (what an int holds), which sonos.py
-// would send too, is refused here, as a usage error.
+// signedNumber is a step: digits, with + or - before them or not. It's sent as it is, however
+// large, and the speaker says whether it takes it; only a number past ±9223372036854775807 (what
+// an int holds) is refused here, as a usage error.
 func signedNumber(s string) (int, bool) {
 	s = textfmt.Strip(s)
 	if !signedPattern.MatchString(s) {

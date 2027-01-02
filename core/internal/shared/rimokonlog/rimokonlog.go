@@ -1,11 +1,11 @@
-// Package rimokonlog writes Rimokon's log, ~/.local/state/rimokon/rimokon.log, in the one format the
-// bash beam (log) and the Python tools (tvcommon.log) write too:
+// Package rimokonlog writes Rimokon's log, ~/.local/state/rimokon/rimokon.log, in the one format
+// that the Mac app writes too:
 //
 //	2026-12-11T15:48:11.120+0300 rimokon INFO [4242] vol: exit 0 in 0.31s
 //
 // `rimokon logs` shows it. Links, searches, files, quoted text, keys, MACs and what came on stdin
 // are never in it: a command is named by rimokon's own words only, and free text goes through
-// Redact, which has the same rules as the bash, Python and Swift redactors.
+// Redact, which has the same rules as the Mac app's (RimokonLog.swift).
 package rimokonlog
 
 import (
@@ -29,7 +29,7 @@ import (
 )
 
 // Max is the size past which the log moves to rimokon.log.1 (one kept) and starts again. A var
-// for tests; RIMOKON_LOG_MAX overrides it too, as in the bash beam and tvcommon.
+// for tests; RIMOKON_LOG_MAX overrides it too.
 var Max int64 = 1024 * 1024
 
 const textMax = 500   // characters of a message kept
@@ -187,9 +187,9 @@ func readSecret(path string) string {
 }
 
 // storedSecrets is the pairing keys and tokens Rimokon keeps (config.KeysDir: a Samsung TV's
-// token, an LG TV's client key, a token file being paired into; a link to a file elsewhere,
-// as sops-nix and agenix make, is followed), longest first, as tvcommon._stored_secrets.
-// Library tokens (keys/library, JSON) aren't looked at: the library code scrubs them, and rule 1b.
+// token, an LG TV's client key, a token file being paired into; a link to a file elsewhere, as
+// sops-nix and agenix make, is followed), longest first. Library tokens (keys/library, JSON)
+// aren't looked at: the library code scrubs them, and rule 1b.
 func storedSecrets() []string {
 	secretsMu.Lock()
 	defer secretsMu.Unlock()
@@ -307,8 +307,8 @@ func withoutSecrets(s string) string {
 }
 
 // redactTokenFields is rule 1b': "token: …" when the value looks like a token (6+ of
-// [A-Za-z0-9_-] with a digit). A rejected value rescans from its start so a "token:" inside
-// it (token: x-token: 12345678) is still seen, as Python and Swift's lookahead does.
+// [A-Za-z0-9_-] with a digit). A rejected value rescans from its start so a "token:" inside it
+// (token: x-token: 12345678) is still seen, as with the lookahead in Swift's.
 func redactTokenFields(s string) string {
 	var out strings.Builder
 	for {
@@ -358,7 +358,7 @@ func privateLog(f *os.File, st os.FileInfo) bool {
 }
 
 // rotate moves a full log to rimokon.log.1 under the lock every writer takes, rimokon.log.lock (a
-// folder: see tvcommon._rotate), looking at the size again under it.
+// folder: only one writer can make it), looking at the size again under it.
 func rotate(path string) {
 	lock := path + ".lock"
 	// Ones set aside by a writer that died there, a minute ago or more
@@ -374,8 +374,8 @@ func rotate(path string) {
 		if err != nil || time.Since(st.ModTime()) <= 10*time.Second {
 			return
 		}
-		// A stale lock is renamed aside (one writer gets it), looked at again there (one
-		// just taken goes back) and broken (tvcommon._rotate)
+		// A stale lock is renamed aside (one writer gets it), looked at again there (one just taken
+		// goes back) and broken
 		aside := fmt.Sprintf("%s.%d", lock, os.Getpid())
 		if os.Rename(lock, aside) != nil {
 			return
@@ -410,8 +410,8 @@ var lineRe = lazy.Pattern(`^(\S+) (\S+ \S+) \[\d+\] (.*)$`)
 var tookRe = lazy.Pattern(` in \d+\.\d+s`)
 
 // sameAsLast says whether the entry (its lines) is the log's last entry again, but for time, pid and a
-// duration, written less than a minute ago (tvcommon._same_as_last). Repair the existing log
-// here too, since a repeated entry will not open it for writing.
+// duration, written less than a minute ago. Repair the existing log here too, since a repeated entry
+// will not open it for writing.
 func sameAsLast(path string, lines []string, now time.Time) bool {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -522,7 +522,7 @@ func LogSafe(component, level, safe, message string) {
 		component, level, os.Getpid(), text))
 }
 
-// commands are rimokon's own commands (the bash beam's is_command).
+// commands are rimokon's own commands.
 var commands = map[string]bool{"-h": true, "--help": true, "help": true, "version": true, "--version": true, "settings": true, "setup": true, "discover": true,
 	"tvs": true, "speakers": true, "scenes": true, "activity": true, "schedule": true, "use": true, "link": true, "forget": true, "status": true, "explain": true,
 	"tv": true, "on": true, "off": true, "apps": true, "show": true, "shows": true, "sonos": true, "speaker": true, "sound-mode": true, "picture-mode": true, "vol": true, "volume": true, "mute": true,
@@ -533,7 +533,7 @@ var commands = map[string]bool{"-h": true, "--help": true, "help": true, "versio
 	"type": true, "gridtype": true, "voice": true, "shot": true, "peek": true, "play": true, "pause": true, "stop": true, "ff": true,
 	"rew": true, "pair": true, "test-screen": true, "demo": true, "message": true, "present": true, "palette": true, "move": true}
 
-// The words after a command that its line names: the bash beam's log_name lists
+// The words after a command that its line names
 var castSubs = map[string]bool{"play": true, "add": true, "pause": true, "resume": true, "toggle": true, "seek": true, "next": true, "prev": true, "jump": true, "restart": true, "remove": true, "move": true, "clear": true, "stop": true, "status": true, "quit": true, "resync": true, "watch": true, "--stdin": true, "--library": true, "--all": true, "speakers": true, "vol": true, "--speakers": true, "--all-speakers": true}
 var tvSubs = map[string]bool{"status": true, "on": true, "off": true, "screen": true, "vol": true, "volume": true, "mute": true, "unmute": true, "play": true, "pause": true, "stop": true, "ff": true, "rew": true, "next": true, "prev": true, "input": true, "apps": true, "app": true, "close": true, "foreground": true, "open": true, "youtube": true, "ytsearch": true, "notify": true, "alert": true, "shot": true, "peek": true, "key": true, "type": true, "gridtype": true, "voice": true, "remote": true, "pipe": true, "cast": true, "devmode": true, "pair": true, "host": true, "find": true, "adb": true, "playing": true, "seek": true, "moonlight": true, "--help": true, "-h": true}
 var screenSubs = map[string]bool{"on": true, "off": true, "toggle": true, "extend": true, "mirror": true, "audio": true, "headless": true, "status": true, "setup": true, "pair": true, "--extend": true, "--mirror": true, "--audio": true, "--no-audio": true, "--mode": true, "--pos": true, "--scale": true, "--help": true, "-h": true}
@@ -546,9 +546,9 @@ var quiet = map[string]bool{"status": true, "videos": true, "apps": true, "tvs":
 	"scenes": true, "logs": true, "-h": true, "--help": true, "help": true, "cast status": true,
 	"cast watch": true, "tv status": true, "menu print": true, "library list": true}
 
-// Name is what the log line calls a command (words: past the options and a TV's name), as
-// the bash beam's log_name: rimokon's own words only. Quiet is a command the bar or rimokon mpris
-// asks every few seconds, logged only when it fails.
+// Name is what the log line calls a command (words: past the options and a TV's name): rimokon's
+// own words only. Quiet is a command the bar or rimokon mpris asks every few seconds, logged only
+// when it fails.
 func Name(words []string, isScene func(string) bool) (name string, isQuiet bool) {
 	if len(words) == 0 || words[0] == "" {
 		return "help", true

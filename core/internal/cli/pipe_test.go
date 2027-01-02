@@ -296,9 +296,9 @@ func (o *orderTV) Key(ctx context.Context, k device.Key) error {
 	return o.pollTV.Key(ctx, k)
 }
 
-// A line that has come goes before a poll that's due, as cectv's queue was read first:
-// with 20 lines waiting and the poll timer long fired, every key comes after the first
-// poll alone. (Taken in either order, at random, they'd interleave.)
+// A line that has come goes before a poll that's due: with 20 lines waiting and the poll timer
+// long fired, every key comes after the first poll alone. (Taken in either order, at random,
+// they'd interleave.)
 func TestSessionPipeLinesFirst(t *testing.T) {
 	var out, errOut bytes.Buffer
 	in := &drainedReader{r: strings.NewReader(strings.Repeat("key up\n", 20)), drained: make(chan struct{}),

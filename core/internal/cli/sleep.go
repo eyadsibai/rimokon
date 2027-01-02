@@ -86,8 +86,8 @@ func (b *rimokon) sleepOf(ctx context.Context, tv *config.Dict, args []string) i
 }
 
 // sleepHidden is rimokon --sleep-timer ..., which nobody types: fire, wait and off, which a timer
-// runs with its token and which do nothing with another, and status [--json] and cancel <tv>,
-// for what the bash beam still does itself.
+// runs with its token and which do nothing with another, and status [--json] and cancel <tv>, for
+// scripts.
 func (b *rimokon) sleepHidden(ctx context.Context, args []string) int {
 	b.logAs = "-"
 	switch {

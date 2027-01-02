@@ -16,12 +16,11 @@ import (
 var receivedSignal = func() {}
 
 // signalled runs do, a TV command, so that a Ctrl-C, a SIGTERM or a SIGHUP that it doesn't catch
-// itself still leaves its line in the log, as the bash beam's last act (tvcommon.py's supervise)
-// wrote it: exit 130, 143 or 129, "stopped by a signal". rimokon then ends by the signal at once,
-// as the tool supervise ran did, so what the command was waiting to do (its turn to mute, say)
+// itself still leaves its line in the log: exit 130, 143 or 129, "stopped by a signal". rimokon
+// then ends by the signal at once, so what the command was waiting to do (its turn to mute, say)
 // isn't done. A command that catches the signal itself (untilSignal: pipe, remote, pair, ...)
-// does as it says, and a moment a driver holds signals back for (device.HoldSignals: Android
-// TV's Info key, held down) is waited for. One ignored since rimokon started (nohup, a script's
+// does as it says, and a moment a driver holds signals back for (device.HoldSignals: Android TV's
+// Info key, held down) is waited for. One ignored since rimokon started (nohup, a script's
 // `rimokon ... &`) stays ignored.
 func (c *command) signalled(ctx context.Context, do func(context.Context) int) int {
 	ch := make(chan os.Signal, 1)

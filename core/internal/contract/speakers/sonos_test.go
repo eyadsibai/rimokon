@@ -73,7 +73,7 @@ func tvState(h *home) (s lg.State) {
 }
 
 func TestSonos_RimokonTVByLGsOtherNames(t *testing.T) {
-	// A TV kind alias in TOML goes straight to beam-core too.
+	// The settings may have any of the names of LG's kind.
 	h := newHome(t)
 	for _, kind := range []string{"lgtv", "webos", "LG"} {
 		h.ConfigTOML("default = 'living'\n[tv.living]\nkind = '" + (kind) + "'\nhost = '" + (h.tvHost) + "'\n")

@@ -21,8 +21,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/version"
 )
 
-// The log for a bug report (rimokon logs --bundle): tvcommon.log_bundle's replacements, and what it
-// missed (docs/go-redesign.md, "The settings and the log").
+// The log for a bug report (rimokon logs --bundle): what's replaced in it (docs/go-redesign.md,
+// "The settings and the log").
 
 // word is a character of a word, as re's \w for text.
 const word = `\p{L}\p{N}_`
@@ -204,7 +204,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	return names, hosts, known, nil
 }
 
-// userName is whoever runs this, as Python's getpass.getuser finds it.
+// userName is whoever runs this: by the environment, or else by the system.
 func userName() string {
 	for _, v := range []string{"LOGNAME", "USER", "LNAME", "USERNAME"} {
 		if u := os.Getenv(v); u != "" {

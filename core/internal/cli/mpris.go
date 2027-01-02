@@ -39,7 +39,7 @@ func (b *rimokon) mpris(args []string) int {
 	if b.wantSp != "" {
 		os.Setenv("RIMOKON_SPEAKER", b.wantSp)
 	}
-	kind, speaker := config.DefaultKind, false // lg with no TV set up, as tvcommon.tv_brand
+	kind, speaker := config.DefaultKind, false // lg with no TV set up
 	s := snapshot.Values
 	tv, err := config.ResolveTV(b.wantTV, s)
 	if err == nil && tv != nil && tv.Value("kind") != "" {

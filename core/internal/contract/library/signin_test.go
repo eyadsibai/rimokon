@@ -24,8 +24,8 @@ func machineDeviceID(t *testing.T) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-// The password, complete sign-in request, token file, check request and log line
-// are held here as in test_jellyfin_with_a_password in the former Python suite.
+// The password, the complete sign-in request, the token file, the check request and the log line
+// are held here.
 func TestJellyfinPasswordSignIn(t *testing.T) {
 	l := newLibraries(t)
 	conf := l.h.Path("config/rimokon/config.toml")

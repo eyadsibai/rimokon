@@ -324,8 +324,7 @@ func powerOn(power string) bool {
 	return p == "screen off" || !offWords.MatchString(p)
 }
 
-// valueOrNull is a field of a TV or speaker as jq reads it from tvcommon's JSON: null
-// when it isn't there.
+// valueOrNull is a field of a TV or speaker for JSON: null when it isn't there.
 func valueOrNull(d *config.Dict, k string) any {
 	if v, ok := d.Get(k); ok {
 		return v

@@ -23,11 +23,11 @@ import (
 // market://launch?id=<package>, which opens it; any other link as it is. The TV says
 // nothing when it opens one, and an error when it can't: so each waits a moment for that.
 
-// marketLaunch opens a package (androidtvremote2 puts it before anything with no scheme).
+// marketLaunch opens a package: it goes before whatever has no scheme.
 const marketLaunch = "market://launch?id="
 
-// refusalChecks is how many times a launch looks for the TV's refusal, pollEvery apart:
-// androidtv's second of them, and once more as it closed.
+// refusalChecks is how many times a launch looks for the TV's refusal, pollEvery apart: for a
+// second, and once more.
 const refusalChecks = 21
 
 // findApp is the app the user's words name: an exact known app, then a
@@ -107,9 +107,9 @@ func hasScheme(link string) bool {
 	return true
 }
 
-// launch opens an app (a package) or a link, and fails as androidtv did when the TV says
-// it can't: naming what, or else the link itself (a package's name). fallback, when there is
-// one, is tried first then; an adb that can't open it either leaves the remote's failure.
+// launch opens an app (a package) or a link, and fails when the TV says it can't: naming what, or
+// else the link itself (a package's name). fallback, when there is one, is tried first then; an
+// adb that can't open it either leaves the remote's failure.
 func (s *session) launch(ctx context.Context, link, what string, fallback func() error) error {
 	s.ev.mu.Lock()
 	s.ev.refused, s.ev.errs = 0, nil // what it said before this launch isn't this launch's

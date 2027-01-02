@@ -141,7 +141,7 @@ func TestPairing_NothingThere(t *testing.T) {
 }
 
 func TestPairing_ATVThatNeverAnswers(t *testing.T) {
-	// androidtvremote2 waited 10 s for each step, and so does rimokon
+	// rimokon waits 10 s for each step
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"silent": []string{"pair"}})
 		h.Rimokon(args...).Want(1, "", errf("can't reach the Android TV (No response from the Android TV within "+

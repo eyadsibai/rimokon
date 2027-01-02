@@ -12,7 +12,7 @@ import (
 	"testing"
 )
 
-// simulatorFolder is how the variable ends that told the Python tests where a job had put the simulated TVs. It was
+// simulatorFolder is how the variable ends that once told the tests where a job had put the simulated TVs. It was
 // RIMOKON_SIM_DIR. With another beginning it would be the same thing.
 const simulatorFolder = "_SIM_DIR"
 

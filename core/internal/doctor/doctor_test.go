@@ -94,7 +94,7 @@ func (l *lab) check(group, title string) Check {
 	return Check{}
 }
 
-// Nothing of Beam runs by uv now (beam mpris, the last, is Go's), so it isn't asked about.
+// Nothing of Rimokon runs by uv, so it isn't asked about.
 func TestNoUV(t *testing.T) {
 	l := newLab(t, "")
 	l.tools["uv"], l.tools["jq"] = false, false
@@ -789,7 +789,7 @@ func TestADamagedLog(t *testing.T) {
 	}
 }
 
-// The log is the one beam started with, though asking LG may set the config's XDG_STATE_HOME.
+// The log is the one rimokon started with, though asking LG may set the config's XDG_STATE_HOME.
 func TestTheLogIsTheOneRimokonStartedWith(t *testing.T) {
 	l := newLab(t, "tv.tv.kind = \"lg\"\ntv.tv.host = \"192.0.2.10\"\n")
 	l.tools["sunshine"] = true

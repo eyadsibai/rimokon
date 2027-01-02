@@ -19,8 +19,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// session is one remote connection to the TV, as androidtv's TV(): it says what the TV
-// said, presses keys and opens links.
+// session is one remote connection to the TV: it says what the TV said, presses keys and opens
+// links.
 type session struct {
 	d             *Driver
 	host          string
@@ -86,10 +86,9 @@ func (s *session) tell() {
 	s.ev.refused, s.ev.errs = 0, nil
 }
 
-// Close waits for the TV to take what was sent, closes the connection, then says what
-// else the TV reported as an error: by the refused request's fields alone, never what
-// was in it (androidtvremote2's log line, which androidtv printed, carried a link or the
-// text typed).
+// Close waits for the TV to take what was sent, closes the connection, then says what else the TV
+// reported as an error: by the refused request's fields alone, never what was in it (a link, say,
+// or the text typed).
 func (s *session) Close() error {
 	wait := closeQuiet
 	if s.pressed.Load() {
@@ -152,7 +151,7 @@ func (s *session) gone() error {
 }
 
 // settle waits for the TV's first word of something after connecting (up to settleWait, and while
-// it's connected), as androidtv's settle: true once it's said.
+// it's connected): true once it's said.
 func (s *session) settle(ctx context.Context, said func(remotev2.State) bool) bool {
 	end := time.Now().Add(settleWait)
 	for {

@@ -75,8 +75,7 @@ func lgTVHome(t *testing.T, pair bool) *contract.Home {
 	h := NewHome(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nmac = '" + (lgMAC) + "'\nkind = 'lg'\nhost = '" + (LG) + "'\n")
 	if pair {
-		// The original suite shared a home and its saved pairing key. Pair each
-		// independent home first, then reset the TV as the original setUp did.
+		// Each test has a home of its own: pair it first, then put the TV back as it was.
 		lgOK(t, lgTV(h, "status"))
 		lgReset(t)
 	}
@@ -325,8 +324,8 @@ func TestLG_OffThenWakeOnLAN(t *testing.T) {
 
 func lgPNG(t *testing.T, data []byte) (image.Point, [3]uint8) {
 	t.Helper()
-	// Retain the original 8-bit RGB/RGBA PNG header assertion as well as
-	// decoding the actual top-left pixel and dimensions.
+	// The PNG's header has to say 8-bit RGB or RGBA. Then the picture is decoded, for its
+	// size and its top-left pixel.
 	if len(data) < 33 || !bytes.Equal(data[:8], []byte("\x89PNG\r\n\x1a\n")) ||
 		string(data[12:16]) != "IHDR" || data[24] != 8 || (data[25] != 2 && data[25] != 6) {
 		t.Fatal("screenshot is not an 8-bit RGB/RGBA PNG")
@@ -389,8 +388,8 @@ func TestLG_SettingsTheSimCantTakeGetA400(t *testing.T) {
 	}
 }
 
-// lgSSAP is the bare WebSocket client of the original emulator test, independent
-// of the Rimokon driver. It requests real firmware-style read-only calls and captures
+// lgSSAP is a bare WebSocket client of these tests' own, independent of the
+// Rimokon driver. It requests real firmware-style read-only calls and captures
 // over the plain simulator port, using masked client JSON frames.
 type lgSSAP struct {
 	t    *testing.T

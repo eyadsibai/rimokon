@@ -25,7 +25,7 @@ type picked struct {
 
 const config = "./internal/shared/config"
 
-// These took the place of Python's tests of single functions.
+// These test single functions.
 var replaced = []picked{
 	{pkg: "./internal/cli", tests: []string{"TestRetiredLogCorpusCLI", "TestRetiredLogStoredSecretsCLI", "TestRetiredLogWriteThenReadCLI",
 		"TestRetiredLogBundleCLI", "TestStandaloneDebugSwitchAppliesToLogAndQuietCommands", "TestExampleScenesUseRimokonCommands"}},

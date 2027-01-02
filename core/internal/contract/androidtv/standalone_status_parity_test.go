@@ -9,8 +9,7 @@ import (
 	"testing"
 )
 
-// The original status JSON contract held a Spotify session at 1:02:03 and then
-// removed the media-session data, while the same TV and app stayed on.
+// A Spotify session at 1:02:03, and then none, while the same TV and app stay on.
 func TestStatus_JSONSpotifyAtAnHourAndThenNothing(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"app": "com.spotify.tv.android", "volume": 12})

@@ -13,8 +13,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// test_completions.py's configuration, with its original hosts on loopback
-// so no real TV, speaker or library can be reached.
+// The configuration that the completions are tried with. Its hosts are on loopback, so no real
+// TV, speaker or library can be reached.
 const plain = `default = "bedroom"
 [tv.living_room]
 kind = "lg"
@@ -102,8 +102,8 @@ func ifPresent(t *testing.T, path string) string {
 	return string(b)
 }
 
-// The original Bash test simulates COMP_WORDBREAKS: = and : are separate words,
-// and a trailing space is an empty current word.
+// Bash splits words at COMP_WORDBREAKS: = and : are words of their own, and a trailing space is
+// an empty current word.
 func bashWords(line string) []string {
 	w := strings.Fields(strings.NewReplacer("=", " = ", ":", " : ").Replace(line))
 	if strings.HasSuffix(line, " ") || strings.HasSuffix(line, ":") {

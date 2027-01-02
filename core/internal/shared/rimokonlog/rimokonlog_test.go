@@ -378,7 +378,7 @@ func TestUnwritable(t *testing.T) {
 	Log("test", "ERROR", "nowhere to go") // must not panic
 }
 
-// The one redactor's table, which the bash, Python and Swift ones run too
+// The redactor's table, which the Mac app's runs too
 func TestRedactCorpus(t *testing.T) {
 	sandbox(t) // no stored keys but the test's own
 	b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "tests", "redact_corpus.json"))
@@ -411,7 +411,7 @@ func TestLogSafe(t *testing.T) {
 	}
 }
 
-// The former Python log helper also kept an HTTP method, route and status as safe words.
+// An HTTP method, route and status are safe words too.
 func TestLogSafeWebPrefix(t *testing.T) {
 	home := sandbox(t)
 	LogSafe("web", "INFO", "GET /api/key 200", "no such file: /home/u/Secret Film.mkv")
@@ -529,7 +529,7 @@ func TestCommandsMatchTheCLI(t *testing.T) {
 	}
 }
 
-// A word after a command is named only when it's one of the command's own, as in the bash beam
+// A word after a command is named only when it's one of the command's own
 func TestNameKeepsOnlyKnownWords(t *testing.T) {
 	for words, want := range map[[2]string]string{
 		{"tv", "volume"}: "tv volume", {"tv", "movie"}: "tv", {"cast", "resync"}: "cast resync",
@@ -561,7 +561,7 @@ func write(t *testing.T, path, text string) {
 }
 
 // A pairing key or token Rimokon keeps never reaches the log, whatever it looks like; numbers
-// that aren't secrets stay readable (test_log.py's StoredSecretsStayOut, for Python)
+// that aren't secrets stay readable
 func TestStoredSamsungTokenRedacted(t *testing.T) {
 	keys := keysDir(t, sandbox(t))
 	write(t, filepath.Join(keys, "samsung.samsung-token"), samsungToken+"\n")
@@ -595,8 +595,8 @@ func TestProtocolWordsStillRedactSecrets(t *testing.T) {
 	}
 }
 
-// The file cmd_pair has samsungtvws write a new token into, and an override token, are known
-// as they change
+// The file that a new token is written into while a TV is paired, and an override token, are
+// known as they change
 func TestTokenBeingPairedIntoKnown(t *testing.T) {
 	keys := keysDir(t, sandbox(t))
 	staged := filepath.Join(keys, "samsung.samsung-token.x1.new")
@@ -642,8 +642,8 @@ func TestSamsungURLLeavesNoToken(t *testing.T) {
 	}
 }
 
-// An escape's last character (%22, %3D, a literal \n) is no neighbour; for an all-digit
-// secret only a digit is (test_log.py's test_escaped_text_around_a_stored_secret_doesnt_hide_it)
+// An escape's last character (%22, %3D, a literal \n) is no neighbour; for an all-digit secret
+// only a digit is
 func TestEscapedTextAroundStoredSecret(t *testing.T) {
 	keys := keysDir(t, sandbox(t))
 	write(t, filepath.Join(keys, "samsung.samsung-token"), samsungToken)

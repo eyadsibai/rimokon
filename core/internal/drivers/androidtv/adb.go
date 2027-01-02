@@ -20,8 +20,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// Android TV over ADB on the network: the optional extras for a TV whose network debugging
-// is set up (rimokon tv adb setup, which saves adb=1 on its line). A port of atvadb.py.
+// Android TV over ADB on the network: the optional extras for a TV whose network debugging is set
+// up (rimokon tv adb setup, which saves adb=1 on its line).
 //
 // The remote protocol has keys, text and app launches, but no screenshots, no list of the
 // installed apps and no playback position. ADB, the TV's developer interface, has all

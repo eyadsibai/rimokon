@@ -79,11 +79,10 @@ func (d *Driver) WakeTarget(endpoint string) string {
 // PromptTo says where the pairing prompt goes (device.Prompter).
 func (d *Driver) PromptTo(w io.Writer) { d.Stderr = w }
 
-// Wake sends the Wake-on-LAN packet saved for the TV: a TV that's off doesn't answer
-// SSAP, so turning it on needs no session.
-// A TV in Screen Off answers, and the packet wouldn't light its panel (#131), so Wake
-// first turns such a TV's screen on, and then sends no packet, as lgtv on does.
-// Nor does one go to a TV away from home: it's on already, or it can't be turned on from here (#191).
+// Wake sends the Wake-on-LAN packet saved for the TV: a TV that's off doesn't answer SSAP, so turning
+// it on needs no session. A TV in Screen Off answers, and the packet wouldn't light its panel (#131),
+// so Wake first turns such a TV's screen on, and then sends no packet. Nor does one go to a TV away
+// from home: it's on already, or it can't be turned on from here (#191).
 func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -248,8 +247,7 @@ type session struct {
 	sock *ws.Conn
 }
 
-// typed is a request's failure as a device error, saying what lgtv says after
-// "<command> failed: ".
+// typed is a request's failure as a device error, with the words for after "<command> failed: ".
 func typed(err error) error {
 	if why, lost := keypress.TextLostWith(err); lost {
 		return keypress.Ended(typed(why), true)
@@ -314,8 +312,8 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 // Screen turns the panel off, the sound playing on, or back on (rimokon tv screen off|on).
 func (s *session) Screen(ctx context.Context, on bool) error { return typed(setScreen(s.tv, on)) }
 
-// Power turns the TV off, or on: a TV that answers is on already, but its screen may be
-// off, so on sends the wake packet as lgtv on does.
+// Power turns the TV off, or on: a TV that answers is on already, but its screen may be off, so
+// on sends the wake packet.
 func (s *session) Power(ctx context.Context, on bool) error {
 	if err := ctx.Err(); err != nil {
 		return err

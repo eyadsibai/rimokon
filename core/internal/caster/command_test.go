@@ -214,7 +214,7 @@ func TestThumbsWithoutFFmpeg(t *testing.T) {
 	}
 }
 
-// thumbOf is where the Python cast kept a video's picture: by its path, size and time.
+// thumbOf is where a video's picture is kept: by its path, size and time.
 func thumbOf(t *testing.T, path, cache string) string {
 	st, err := os.Stat(path)
 	if err != nil {

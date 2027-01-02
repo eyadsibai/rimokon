@@ -174,7 +174,7 @@ func TestYoutubeSearchArguments(t *testing.T) {
 		{[]string{"--on-tv", "--stdin"}, "\xff\n", 1, "rimokon: what came on stdin isn't UTF-8 text\n"},
 		{[]string{"--stdin"}, "\xff\n", 2, "rimokon: what came on stdin isn't UTF-8 text\n"},
 		{[]string{"--stdin"}, strings.Repeat("a", 20000), 2, "rimokon: the line on stdin is longer than 16 KB\n"},
-		{[]string{"--on-tv", " "}, "", 1, "rimokon: nothing came on stdin\n"}, // not bash's white space in C
+		{[]string{"--on-tv", " "}, "", 1, "rimokon: nothing came on stdin\n"}, // no white space in the C locale
 	} {
 		stdinFrom(t, c.stdin)
 		var did []string

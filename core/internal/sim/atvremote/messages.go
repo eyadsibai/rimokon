@@ -48,7 +48,7 @@ const (
 	keyVolumeMute = 164
 )
 
-// Feature bits (androidtvremote2's Feature): what a TV says it supports in remote_configure.
+// Feature bits: what a TV says it supports in remote_configure.
 const (
 	featurePing    = 1 << 0
 	featureKey     = 1 << 1
@@ -59,7 +59,7 @@ const (
 	featureVolume  = 1 << 6
 	featureAppLink = 1 << 9
 
-	// What a Google TV says it has: everything androidtvremote2 knows of
+	// What a Google TV says it has: all of them
 	defaultFeatures = featurePing | featureKey | featureIME | featureVoice | featureUnknown | featurePower |
 		featureVolume | featureAppLink
 )

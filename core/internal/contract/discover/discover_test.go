@@ -9,12 +9,11 @@
 // `rimokon setup` reads what `rimokon discover --json` prints, so its fields and their order are
 // held word for word.
 //
-// It was tests/contract/test_rimokon_discover.py. What a lab can't show, as every address in it
-// is TEST-NET-1's, is in internal/shared/discover's own tests: that only private networks are
-// searched, that a network of more than 1024 addresses is narrowed to the /24 around this
-// computer, that /31 and /32 networks are left out, every name in networks.go's notLANs,
-// the packets' TTLs, and a public address asked for by itself (TestAt). A name given to
-// rimokon setup is held by internal/cli's TestWanted.
+// What a lab can't show, as every address in it is TEST-NET-1's, is in internal/shared/discover's
+// own tests: that only private networks are searched, that a network of more than 1024 addresses
+// is narrowed to the /24 around this computer, that /31 and /32 networks are left out, every name
+// in networks.go's notLANs, the packets' TTLs, and a public address asked for by itself (TestAt).
+// A name given to rimokon setup is held by internal/cli's TestWanted.
 package discover
 
 import (
@@ -295,7 +294,7 @@ var (
 	castFound   = dev("192.0.2.14", "chromecast", "Den TV", "Google", "Chromecast", castAs(castID))
 )
 
-// samsungAPI is a Samsung TV's /api/v2/ page, as Python's json.dumps writes it.
+// samsungAPI is a Samsung TV's /api/v2/ page.
 func samsungAPI(name, model string) string {
 	return fmt.Sprintf(`{"device": {"name": %q, "modelName": %q}}`, name, model)
 }

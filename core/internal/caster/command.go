@@ -50,7 +50,7 @@ type command struct {
 	ctx            context.Context
 	stdin          io.Reader
 	stdout, stderr io.Writer
-	library        Library // nil while Rimokon's media libraries aren't in Go
+	library        Library // nil when this cast can't play from a media library
 	client         *client
 	stateDir       string
 	warned         map[string]bool // the TVs whose cast field was warned about

@@ -36,7 +36,7 @@ func command(args ...string) *exec.Cmd {
 	return cmd
 }
 
-// The explicit host, options and readiness line of the original simulator remain supported.
+// A run with an address and every option: its first line, and what it serves.
 func TestAsThePythonOne(t *testing.T) {
 	simtest.Alone(t)
 	s, err := lg.Start(lg.Options{}) // for an address whose ports are free

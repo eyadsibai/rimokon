@@ -25,8 +25,7 @@ type line struct {
 	caster bool // rimokon cast, seek or gui
 	audio  bool // vol, mute or unmute: the speaker's, when there's one
 	// rimokon <scene>, or a word that's neither a command nor a scene: said once the TV and the
-	// speaker are worked out, as the bash beam does. (rimokon youtube alone, with a scene called
-	// youtube, runs it)
+	// speaker are worked out. (rimokon youtube alone, with a scene called youtube, runs it)
 	scene     bool
 	notifying bool // rimokon notify
 	private   bool // rimokon notify --stdin
@@ -157,8 +156,8 @@ func (b *rimokon) settle(ctx context.Context, words []string) (*request, int) {
 		return nil, b.casterWords(ctx, words)
 	}
 	if err != nil {
-		// A TV that isn't there (a LookupError, its only error): the bash beam says so before
-		// any command (tvcommon env), a scene's too, and before a speaker that isn't there
+		// A TV that isn't there is said before any command runs, a scene's too, and before a
+		// speaker that isn't there
 		return nil, b.notThere(err)
 	}
 	if r.private && r.tv == nil && b.wantTV != "" {
@@ -169,8 +168,8 @@ func (b *rimokon) settle(ctx context.Context, words []string) (*request, int) {
 		b.wantTV = b.sceneTV
 	}
 	if r.speaker, err = b.speakerFor(r.line, snapshot, r.tv); err != nil {
-		// A speaker that isn't there: the bash beam says so before any command (tvcommon
-		// env), whatever the command and the TV
+		// A speaker that isn't there is said before any command runs, whatever the command and the
+		// TV
 		return nil, b.notThere(err)
 	}
 	if !knownKind(r.kind) { // a kind there isn't: said before any command, a scene's too

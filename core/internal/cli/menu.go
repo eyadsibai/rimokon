@@ -101,7 +101,7 @@ func menuFile() string {
 
 // menu is rimokon menu [install|remove|print]: what follows the action is never looked at.
 func (b *rimokon) menu(args []string) int {
-	action := "install" // also for an empty word, as bash's ${1:-install}
+	action := "install" // also for an empty word
 	if len(args) > 0 && args[0] != "" {
 		action = args[0]
 	}

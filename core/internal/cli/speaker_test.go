@@ -113,8 +113,7 @@ func badLevel(speaker string) string { return "rimokon: " + speaker + ": " + vol
 
 const speakers = "speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\nspeaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n"
 
-// rimokon vol, mute and unmute go to a linked Sonos, whatever the TV (here a Samsung, whose
-// driver isn't in Go).
+// rimokon vol, mute and unmute go to a linked Sonos, whatever the TV (here a Samsung).
 func TestVolThroughASonos(t *testing.T) {
 	sandbox(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\ntv.living.speaker = \"arc\"\n"+speakers)
 	f := newSonosFake(t)
@@ -285,8 +284,8 @@ func heosFake(t *testing.T, refuse string) (port int, take func() string) {
 	}
 }
 
-// rimokon vol, mute and unmute through a HEOS speaker, as speaker.py did them: a volume past
-// 100 is refused, not held to it, and bad usage exits 2.
+// rimokon vol, mute and unmute through a HEOS speaker: a volume past 100 is refused, not held to
+// it, and bad usage exits 2.
 func TestVolThroughAHeosSpeaker(t *testing.T) {
 	port, take := heosFake(t, "")
 	sandbox(t, "default = \"living\"\ntv.living.speaker = \"den\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\n"+
@@ -387,7 +386,7 @@ func TestSpeakerCommandErrors(t *testing.T) {
 	if code, out, _, _ := runRimokon(t, "status"); code != 0 || !strings.HasSuffix(out, "sonos:   volume ?, ?\n") {
 		t.Errorf("RIMOKON_SONOS_PORT=x status: exit %d %q", code, out)
 	}
-	// a speaker with no address isn't one: vol is the TV's, as in the bash beam
+	// a speaker with no address isn't one: vol is the TV's
 	if _, ok := speakerOf(config.ParseSpeaker("sonos")); ok {
 		t.Error("a speaker without an address")
 	}

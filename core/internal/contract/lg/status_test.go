@@ -46,7 +46,7 @@ func TestStatus_Muted(t *testing.T) {
 }
 
 func TestStatus_ARefusedRequestAfterThePower(t *testing.T) {
-	// lgtv printed what it had before the refusal; rimokon status still exits 0
+	// What it had before the refusal is printed; rimokon status still exits 0
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 insufficient permissions"}})
 	h.Rimokon("status").Want(0, "power:   Active\n", "rimokon: status failed: 401 insufficient permissions\n")
@@ -72,8 +72,7 @@ func TestStatus_JSON(t *testing.T) {
 }
 
 // The app on screen by name, the same in every remote; for a webOS screen that isn't an app,
-// the key the bar translates; whatever the app's ID, the TV's own included. (These were a DLNA
-// TV's, through a stand-in dlna tool that the Go driver doesn't run.)
+// the key the bar translates; whatever the app's ID, the TV's own included.
 func TestStatus_JSONNamesTheAppOnScreen(t *testing.T) {
 	h := newTV(t)
 	for _, c := range [][3]string{{"netflix", "Netflix", ""},

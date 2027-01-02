@@ -30,8 +30,7 @@ import (
 // its socket, what the player asks of itself (Service.Post), and once a second, when there's
 // neither, a look at the TV (player.Poll).
 //
-// The socket speaks JSON, a line each way, the same as the Python cast's, so that a client and
-// a service of either kind understand each other while both are about:
+// The socket speaks JSON, a line each way:
 //
 //	{"cmd": "hello"}   who it is, and what it's doing ("ok", "script", "build", "pid", "instance", "state", "host", "tv", "via")
 //	{"cmd": "status"}  "ok" and "state"
@@ -230,9 +229,8 @@ func (s *Service) socket() string { return socketIn(s.dir) }
 
 // claim makes this the one service there is, for as long as it runs: the kernel lets go of the
 // lock when it ends, however it ends. It waits for one that's ending. One that answers on the
-// socket is there to stay (a Python service has no such lock), and so is one that's too busy to:
-// its socket is only for taking when it refuses us. (On macOS for a while: it refuses for a busy
-// one too.)
+// socket is there to stay, and so is one that's too busy to: its socket is only for taking when
+// it refuses us. (On macOS for a while: it refuses for a busy one too.)
 func (s *Service) claim(wait time.Duration) (unlock func(), err error) {
 	refused, enough := 0, 1
 	if goruntime.GOOS == "darwin" {

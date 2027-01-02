@@ -22,7 +22,7 @@ func TestAppParams(t *testing.T) {
 			t.Errorf("--params %s: %v %v", empty, params, ok)
 		}
 	}
-	// lgtv sent any JSON that wasn't empty; an app takes an object
+	// An app takes an object, so no other JSON will do
 	for _, bad := range [][]string{{"x", "--params"}, {"x", "--params", "{nope"}, {"x", "--params", "[1]"}, {"x", "--params", "5"}} {
 		if _, _, ok := appParams(bad); ok {
 			t.Errorf("%q is taken", bad)

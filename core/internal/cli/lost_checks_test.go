@@ -1,6 +1,6 @@
 package cli
 
-// Checks the Python lgtv's unit tests made (tests/test_rimokon.py), kept for the Go rimokon.
+// Checks of small things that no other test makes.
 
 import (
 	"context"

@@ -24,9 +24,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// What goes to the TV's screen and comes back from it: rimokon open, type, gridtype, shot
-// and peek. Like the commands in apps.go, each connects first and checks its arguments
-// after, as lgtv did, so a TV that's off says so before a missing argument does.
+// What goes to the TV's screen and comes back from it: rimokon open, type, gridtype, shot and
+// peek. Like the commands in apps.go, each connects first and checks its arguments after, so a TV
+// that's off says so before a missing argument does.
 
 // valueArg is the link a command takes: its one argument, or with --stdin alone,
 // stdin's first line (kept off the command line, which any program here can read).
@@ -198,7 +198,7 @@ func (c *command) gridType(ctx context.Context, args []string) int {
 	return 0
 }
 
-// oserr is how Python says an OSError about a file: "[Errno 2] No such file or directory: 'x'".
+// oserr is an error about a file, with its number: "[Errno 2] No such file or directory: 'x'".
 func oserr(err error, path string) string {
 	if s, ok := textfmt.OSError(err); ok {
 		return s + ": " + textfmt.Repr(path)
@@ -233,9 +233,8 @@ func runOutput(timeout time.Duration, name string, args ...string) (string, bool
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Args[0] = name
-	// A child left holding its stdout can't hold this up: the pipe is closed soon after
-	// the command ends (or is killed), and that counts as taking too long, as Python's
-	// run (which waits for the end of the output within the timeout) would find it.
+	// A child left holding its stdout can't hold this up: the pipe is closed soon after the
+	// command ends (or is killed), and that counts as taking too long.
 	cmd.WaitDelay = 100 * time.Millisecond
 	out, err := cmd.Output()
 	if ctx.Err() != nil || errors.Is(err, exec.ErrWaitDelay) {
@@ -493,9 +492,9 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	return code
 }
 
-// peekEvery is the time between peek's frames for secs: Python's max(0.3, secs), so a NaN
-// is 0.3 too, and at most a million seconds, so a huge or infinite secs can't overflow a
-// time.Duration (which would make it negative, and peek ask the TV as fast as it can).
+// peekEvery is the time between peek's frames for secs: at least 0.3 s, also for a NaN, and at
+// most a million seconds, so a huge or infinite secs can't overflow a time.Duration (which would
+// make it negative, and peek ask the TV as fast as it can).
 func peekEvery(secs float64) time.Duration {
 	every := 0.3
 	if secs > every {

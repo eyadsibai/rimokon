@@ -54,8 +54,8 @@ func label(s device.Session, id string, apps []device.App) string {
 	return textfmt.Printable(id)
 }
 
-// listApps is rimokon app with no name: the TV's apps by name, as lgtv apps listed them.
-// With guess, a TV that didn't list them lists the ones Rimokon knows instead (appsOrKnown).
+// listApps is rimokon app with no name: the TV's apps by name. With guess, a TV that didn't list
+// them lists the ones Rimokon knows instead (appsOrKnown).
 func (c *command) listApps(ctx context.Context, s device.Session, name string, guess bool) int {
 	var apps []device.App
 	var why, err error
@@ -189,9 +189,8 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 	return app, c.die(fmt.Sprintf("no app matching %s; see: %s apps", textfmt.Repr(q), tvCommand))
 }
 
-// appParams takes --params JSON out of args: the object to open the app with (nil when
-// it's empty), and ok false when it isn't JSON. lgtv sent any JSON that wasn't empty; an
-// app takes an object, so rimokon refuses anything else, with lgtv's own words for it.
+// appParams takes --params JSON out of args: the object to open the app with (nil when it's
+// empty), and ok false when it isn't JSON. An app takes an object, so anything else is refused.
 func appParams(args []string) (rest []string, params device.Params, ok bool) {
 	for i, a := range args {
 		if a != "--params" {
@@ -429,7 +428,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 	if err := goBack(); err != nil { // the close worked; going back is a bonus
 		why := err.Error()
 		if errors.Is(err, device.ErrNoAnswer) {
-			why = "TimeoutError" // what lgtv said
+			why = "TimeoutError"
 		} else if why == "" {
 			why = "RuntimeError"
 		}
@@ -539,8 +538,8 @@ func (c *command) input(ctx context.Context, args []string) int {
 }
 
 // inputUnlisted is rimokon input on a TV that can't list its inputs (cant says so): with no
-// argument, its own menu of them, if it has one (device.InputMenu); with a number, HDMI
-// that number, quietly, as samsungtv input did; anything else is the usage.
+// argument, its own menu of them, if it has one (device.InputMenu); with a number, HDMI that
+// number, quietly; anything else is the usage.
 func (c *command) inputUnlisted(ctx context.Context, s device.Session, args []string, cant error) int {
 	if len(args) == 0 {
 		m, ok := s.(device.InputMenu)
@@ -593,7 +592,7 @@ func (c *command) key(ctx context.Context, args []string) int {
 		if err := s.Key(ctx, device.Key(k)); err != nil {
 			return c.gone("key", err)
 		}
-		if !paced { // lgtv waited 0.15 s after each key, the last too
+		if !paced { // after each key, the last too
 			time.Sleep(150 * time.Millisecond)
 		}
 	}

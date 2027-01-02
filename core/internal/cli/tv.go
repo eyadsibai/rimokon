@@ -27,8 +27,8 @@ func tvOnOff(words []string) bool {
 	return tvForm(words) && len(words) > 1 && (words[1] == "on" || words[1] == "off")
 }
 
-// tvStatusOnly is rimokon tv status: the TV's lines only (no sleep timer), exit 1 when it
-// didn't answer them all, as lgtv status.
+// tvStatusOnly is rimokon tv status: the TV's lines only (no sleep timer), exit 1 when it didn't
+// answer them all.
 func (c *command) tvStatusOnly(ctx context.Context) int {
 	if _, err := c.tvStatusResult(ctx, c.stdout, c.stderr); err != nil {
 		return 1
@@ -36,10 +36,9 @@ func (c *command) tvStatusOnly(ctx context.Context) int {
 	return 0
 }
 
-// tvApps is rimokon tv apps [--json]: the TV's apps by name, or with --json alone as
-// [{"id", "name"}] on one line (Python's json.dumps), as lgtv apps. A TV that may not
-// list them (device.FallbackApps) gives the apps Rimokon knows IDs for instead, and as JSON
-// says which it was, {"listed", "apps"}, as samsungtv apps.
+// tvApps is rimokon tv apps [--json]: the TV's apps by name, or with --json alone as [{"id",
+// "name"}] on one line . A TV that may not list them (device.FallbackApps) gives the apps Rimokon
+// knows IDs for instead, and as JSON says which it was: {"listed", "apps"}.
 func (c *command) tvApps(ctx context.Context, args []string) int {
 	if l, ok := c.drv.(device.AppLister); ok {
 		for _, a := range args {
@@ -333,7 +332,7 @@ const chromecastHelp = `rimokon tv — a Google Cast device.
   rimokon tv cast <file|dir|url>...  play videos (see: rimokon cast --help)
 `
 
-// samsungHelp is samsungtv --help, with rimokon tv's name for each command.
+// samsungHelp is rimokon tv --help for a Samsung TV.
 const samsungHelp = `rimokon tv — the TV's own commands, whatever speaker is linked (rimokon tv vol is the
 TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
 

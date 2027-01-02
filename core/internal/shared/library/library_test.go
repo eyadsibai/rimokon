@@ -84,7 +84,7 @@ func hasSecret(r *http.Request) bool {
 	return strings.Contains(fmt.Sprint(r.Header, r.URL), secret)
 }
 
-// ---------- the corpus (tests/library_corpus.json), which library.py was held to as well ----------
+// ---------- the corpus (tests/library_corpus.json) ----------
 
 type corpus struct {
 	URL, Token string

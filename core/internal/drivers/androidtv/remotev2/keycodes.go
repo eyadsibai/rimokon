@@ -25,8 +25,7 @@ const (
 	KeyVolumeMute KeyCode = 164
 )
 
-// Key is the key a name stands for (androidkeys.Code): the protocol has Android's own keys, as
-// androidtvremote2's send_key_command reads them.
+// Key is the key a name stands for (androidkeys.Code): the protocol has Android's own keys.
 func Key(name string) (KeyCode, bool) {
 	code, ok := androidkeys.Code(name)
 	return KeyCode(code), ok

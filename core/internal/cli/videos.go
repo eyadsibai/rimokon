@@ -34,7 +34,7 @@ func (b *rimokon) videos() int {
 	if want == "" {
 		want = home + "/Videos:" + home + "/Downloads:" + home + "/Movies"
 	}
-	// As bash's IFS=: read -ra: the first line, split at each colon, the last field if empty left out
+	// The first line, split at each colon, without a last field that's empty
 	want, _, _ = strings.Cut(want, "\n")
 	fields := strings.Split(want, ":")
 	if fields[len(fields)-1] == "" {

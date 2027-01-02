@@ -201,8 +201,8 @@ func TestShot(t *testing.T) {
 	}
 }
 
-// peek's interval: at least 0.3 s as Python has it, and a huge or infinite one held to a
-// million seconds rather than overflowing into a negative wait that asks the TV nonstop.
+// peek's interval: at least 0.3 s, and a huge or infinite one held to a million seconds rather
+// than overflowing into a negative wait that asks the TV nonstop.
 func TestPeekEvery(t *testing.T) {
 	for _, c := range []struct {
 		secs float64
@@ -264,8 +264,8 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 	t.Setenv("RIMOKON_LG_DEVMODE_URL", srv.URL)
 	t.Setenv("RIMOKON_LG_DEVMODE_TOKEN", "")
 
-	// rimokon exports the settings and the TV picked, as the bash beam does for what it runs:
-	// put back after the test, and RIMOKON_TV cleared before each run, as a new process has it
+	// rimokon exports the settings and the TV pickedfor what it runs: put back after the test, and
+	// RIMOKON_TV cleared before each run, as a new process has it
 	for _, k := range []string{"RIMOKON_TV_living", "RIMOKON_TV_box", "RIMOKON_TV_den", "RIMOKON_TV_attic", "RIMOKON_TV_KIND", "RIMOKON_TV_HOST"} {
 		t.Setenv(k, "")
 	}

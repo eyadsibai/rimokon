@@ -158,7 +158,7 @@ func TestApps_ListWithADBBeforeAndroid9(t *testing.T) {
 
 // ---------- what the TV's remote service lacks ----------
 
-// What androidtvremote2 said of a TV whose remote service lacks a feature, word for word.
+// What's said of a TV whose remote service lacks a feature, word for word.
 const (
 	storage = " Try clearing the storage of the Android TV Remote Service system app. On the Android TV device, go to " +
 		"Settings > Apps > See all apps > Show system apps. Then, select Android TV Remote Service > Storage > " +

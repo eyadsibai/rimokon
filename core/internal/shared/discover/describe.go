@@ -75,10 +75,9 @@ func ask(ctx context.Context, link string, ip netip.Addr) []byte {
 // maxHead is as much as is read of an answer's headers.
 const maxHead = 64 * 1024
 
-// loose is a connection to a device whose answer's headers may be wrong in ways Python's
-// http.client let pass and net/http doesn't (a name with a space, two lengths, a length that's
-// no number): all it hands on of them is the status, how the body is sent, and its length when
-// that's a number.
+// loose is a connection to a device whose answer's headers may be wrong in ways that net/http
+// doesn't let pass (a name with a space, two lengths, a length that's no number): all it hands on
+// of them is the status, how the body is sent, and its length when that's a number.
 type loose struct {
 	net.Conn
 	in   *bufio.Reader

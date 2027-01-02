@@ -45,7 +45,7 @@ func isCommand(word string) bool {
 	return false
 }
 
-// rimokon is one run of the Go rimokon.
+// rimokon is one run of the program.
 type rimokon struct {
 	env            []string // the original environment, for independent scene commands
 	executable     string   // resolved path of the program running rimokon

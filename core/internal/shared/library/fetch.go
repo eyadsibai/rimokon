@@ -109,9 +109,9 @@ type errRedirect string
 
 func (e errRedirect) Error() string { return string(e) }
 
-// Client fetches from a library's server. It follows redirects as urllib did, but a token (and
-// any cookie) goes on only within the server's own origin (SameOrigin): once a redirect leaves
-// it, the rest of the way goes without, in the headers and in the address.
+// Client fetches from a library's server. It follows redirects, but a token (and any cookie) goes
+// on only within the server's own origin (SameOrigin): once a redirect leaves it, the rest of the
+// way goes without, in the headers and in the address.
 func Client(timeout time.Duration) *http.Client {
 	c := urlopen.Client(timeout)
 	plextv.Direct(c)

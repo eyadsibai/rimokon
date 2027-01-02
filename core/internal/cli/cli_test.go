@@ -126,7 +126,7 @@ func TestParse(t *testing.T) {
 		{[]string{"apps", "--refresh"}, opNone, nil},
 		{[]string{"apps", "--all"}, opAppsAll, []string{"--all"}},
 		{[]string{"apps", "--json", "--all"}, opAppsAll, []string{"--json", "--all"}},
-		{[]string{"apps", "--all", "--refresh"}, opNone, nil}, // the bash beam says it's wrong
+		{[]string{"apps", "--all", "--refresh"}, opNone, nil}, // a usage error
 		{[]string{"cast", "x"}, opNone, nil},
 		{[]string{"open", "https://example.com"}, opOpen, []string{"https://example.com"}},
 		{[]string{"type", "--enter", "hi"}, opType, []string{"--enter", "hi"}},
@@ -181,7 +181,7 @@ func TestVolumeLevel(t *testing.T) {
 	}
 }
 
-// Each formerly delegated command is resolved directly by the standalone dispatcher.
+// Options without their value, words that are gone, and cast as a TV's command.
 func TestStandaloneDispatch(t *testing.T) {
 	setupBox(t, "[tv.sam]\nkind = 'samsung'\nhost = '127.0.0.5'\n[tv.kit]\nkind = 'chromecast'\nhost = '127.0.0.4'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.3'\n")
 	bin := t.TempDir()

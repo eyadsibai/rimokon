@@ -94,9 +94,9 @@ func (b *rimokon) casterWords(ctx context.Context, words []string) int {
 	return b.runCast(ctx, "", args...)
 }
 
-// runCast runs the caster as a process of its own, with input on its stdin, or none for this one's own. Bash
-// waited for this foreground child before acting on its own signals. Keep the terminal attached to the child,
-// so a terminal Ctrl-C reaches both processes by itself.
+// runCast runs the caster as a process of its own, with input on its stdin, or none for this one's own. It's
+// waited for before a signal of this one's own counts. It keeps the terminal, so a Ctrl-C there reaches both
+// by itself.
 func (b *rimokon) runCast(ctx context.Context, input string, args ...string) int {
 	ctx, catching := untilSignalThen(ctx, func(func()) {}, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()

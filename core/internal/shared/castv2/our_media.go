@@ -24,9 +24,9 @@ var ErrOtherMedia = errors.New("what's on the Cast device isn't known to be ours
 // that ends gives it, so that the STOP still goes out.
 const ownAskWait = 2 * time.Second
 
-// Load has the Default Media Receiver, as Launch had it, play v, shaped as pychromecast's play_media: a
-// RefusedError when it refuses it. The links hold the caster's token, so no error or log line may have
-// them. The media session is known if the answer names it for this very link.
+// Load has the Default Media Receiver, as Launch had it, play v: a RefusedError when it refuses it. The
+// links hold the caster's token, so no error or log line may have them. The media session is known if
+// the answer names it for this very link.
 func (c *Conn) Load(ctx context.Context, app ReceiverStatus, v Video) (OurMedia, error) {
 	ours := OurMedia{Transport: app.TransportID, AppSession: app.SessionID, Content: v.URL}
 	answer, err := c.sessionRequest(ctx, app.TransportID, loadPayload(v))

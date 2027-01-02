@@ -179,7 +179,7 @@ func (b *rimokon) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Liste
 }
 
 // appsCache is where a TV's list of its apps is kept: ~/.local/state/rimokon/apps/<tv>.json, with
-// the kind and address it was asked at, and when (as tvapps.py kept it, so an update keeps it).
+// the kind and address it was asked at, and when.
 type appsCache struct{ name, kind, host string }
 
 func cacheForTV(tv *config.Dict) appsCache {

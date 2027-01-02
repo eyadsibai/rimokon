@@ -9,8 +9,8 @@ import (
 )
 
 // rimokon adapters [--json]: the HDMI-CEC adapters on this computer, one a line (its port, for
-// RIMOKON_TV_<name>="cec <port>", and its type) or as JSON, as the Python cectv's find listed
-// them. It needs no TV set up, and rimokon setup finds what to offer with it.
+// RIMOKON_TV_<name>="cec <port>", and its type) or as JSON. It needs no TV set up, and rimokon
+// setup finds what to offer with it.
 
 // adaptersForm says whether the words are rimokon adapters.
 func adaptersForm(words []string) bool { return len(words) > 0 && words[0] == "adapters" }

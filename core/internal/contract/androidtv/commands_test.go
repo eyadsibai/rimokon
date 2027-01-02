@@ -199,7 +199,7 @@ func TestVolume_UpAndDown(t *testing.T) {
 }
 
 func TestVolume_NoLevel(t *testing.T) {
-	// A TV that doesn't say its volume: ? and up/down only (it waits 2 s for it, as androidtv did)
+	// A TV that doesn't say its volume: ? and up/down only (it waits 2 s for it)
 	h := newTV(t)
 	h.sim.Set(to{"volume": nil})
 	h.Rimokon("vol").Want(0, "?\n", "")
