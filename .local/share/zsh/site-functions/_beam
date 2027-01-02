@@ -101,6 +101,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'videos:recent videos, as JSON'
       'gui:open the caster window'
       'library:a Jellyfin, Plex or DLNA library to cast from'
+      'plex:your Plex account, and its servers to cast from'
       'screen:the TV as a wireless screen'
       'headless:just the virtual TV monitor'
       'devmode:LG Developer Mode'
@@ -128,6 +129,12 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'remove:forget a library'
       'search:find movies and episodes'
       'recent:what was added last'
+    ) ;;
+    plex) cmds=(
+      'login:sign in to Plex with a code'
+      'servers:the Plex servers your account reaches'
+      'use:cast from one of your Plex servers'
+      'logout:sign out of Plex'
     ) ;;
     beam_cast) cmds=(
       'play:replace the queue with these and play'
@@ -608,6 +615,13 @@ _beam_main() {
           search:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit --stdin ;;
           recent:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit ;;
         esac
+      fi ;;
+    plex)
+      _beam_commands plex
+      if (( n == 1 )); then
+        _describe -t commands 'plex command' cmds
+      elif [[ $words[i+1] == servers ]]; then compadd -- --json
+      elif [[ $words[i+1] == use ]] && (( n > 2 )) && [[ $PREFIX == -* ]]; then compadd -- --name
       fi ;;
     screen|tv)
       local tool=tv-screen

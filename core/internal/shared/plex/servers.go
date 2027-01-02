@@ -27,7 +27,6 @@ type Server struct {
 	Owned bool
 	Owner string // who shares it, "" for one's own
 	Away  bool   // plex.tv hasn't heard from it lately
-	Home  bool   // it's in the same home, by plex.tv's list
 	Token string // the account's for this server, and no other
 	ways  []way
 }
@@ -98,7 +97,7 @@ func (a *Account) Servers(ctx context.Context) ([]Server, error) {
 				case bool(c.Relay):
 					rank = 2
 				case bool(c.Local):
-					rank, s.Home = 0, true
+					rank = 0
 				}
 				s.ways = append(s.ways, way{at, rank})
 			}
@@ -189,10 +188,11 @@ const (
 )
 
 // Reach is where the server is now: the nearest address at which it answers, and says that it is that server. Its token
-// isn't sent for that. Plex's relay is slow, so it's only for when nothing else answers.
-func (s Server) Reach(ctx context.Context) (string, error) {
+// isn't sent for that. Plex's relay is slow, so it's only for when nothing else answers. near says that the address is
+// the server's own in its home, and no way to it from outside.
+func (s Server) Reach(ctx context.Context) (address string, near bool, err error) {
 	if len(s.ways) == 0 {
-		return "", &Error{Msg: s.Name + " can be reached only without encryption, so Rimokon doesn't send it your key. Turn on secure connections there " +
+		return "", false, &Error{Msg: s.Name + " can be reached only without encryption, so Rimokon doesn't send it your key. Turn on secure connections there " +
 			"(Settings, Network), or give its address yourself: rimokon library add plex URL", Log: "the server has no encrypted address"}
 	}
 	waits, cancel := context.WithTimeout(ctx, reachWait)
@@ -220,21 +220,21 @@ func (s Server) Reach(ctx context.Context) (string, error) {
 				}
 			}
 			if best != nil && (best.rank == 0 || left[0] == 0 && (best.rank == 1 || left[1] == 0)) {
-				return best.url, nil
+				return best.url, best.rank == 0, nil
 			}
 		case <-grace:
-			return best.url, nil
+			return best.url, best.rank == 0, nil
 		}
 	}
 	switch {
 	case ctx.Err() != nil:
-		return "", ctx.Err()
+		return "", false, ctx.Err()
 	case best != nil:
-		return best.url, nil
+		return best.url, best.rank == 0, nil
 	case s.Away:
-		return "", &Error{Msg: s.Name + " doesn't answer, and plex.tv hasn't heard from it lately: is it on?", Log: "the Plex server doesn't answer"}
+		return "", false, &Error{Msg: s.Name + " doesn't answer, and plex.tv hasn't heard from it lately: is it on?", Log: "the Plex server doesn't answer"}
 	}
-	return "", &Error{Msg: s.Name + " doesn't answer at any address that plex.tv has for it", Log: "the Plex server doesn't answer"}
+	return "", false, &Error{Msg: s.Name + " doesn't answer at any address that plex.tv has for it", Log: "the Plex server doesn't answer"}
 }
 
 // identity is which server answers at an address: the page that needs no token.

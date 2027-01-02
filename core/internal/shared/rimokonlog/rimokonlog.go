@@ -526,7 +526,7 @@ func LogSafe(component, level, safe, message string) {
 var commands = map[string]bool{"-h": true, "--help": true, "help": true, "version": true, "--version": true, "settings": true, "setup": true, "discover": true,
 	"tvs": true, "speakers": true, "scenes": true, "activity": true, "schedule": true, "use": true, "link": true, "forget": true, "status": true, "explain": true,
 	"tv": true, "on": true, "off": true, "apps": true, "show": true, "shows": true, "sonos": true, "speaker": true, "vol": true, "volume": true, "mute": true,
-	"unmute": true, "cast": true, "seek": true, "videos": true, "library": true, "gui": true, "screen": true,
+	"unmute": true, "cast": true, "seek": true, "videos": true, "library": true, "plex": true, "gui": true, "screen": true,
 	"headless": true, "devmode": true, "wait-tv": true, "firewall": true, "mpris": true, "mqtt": true, "menu": true, "adapters": true,
 	"web": true, "doctor": true, "agents": true, "mcp": true, "logs": true, "log": true, "pipe": true, "remote": true,
 	"youtube": true, "app": true, "close": true, "input": true, "key": true, "notify": true, "alert": true, "open": true,
@@ -539,6 +539,7 @@ var tvSubs = map[string]bool{"status": true, "on": true, "off": true, "screen": 
 var screenSubs = map[string]bool{"on": true, "off": true, "toggle": true, "extend": true, "mirror": true, "audio": true, "headless": true, "status": true, "setup": true, "pair": true, "--extend": true, "--mirror": true, "--audio": true, "--no-audio": true, "--mode": true, "--pos": true, "--scale": true, "--help": true, "-h": true}
 var youtubeSubs = map[string]bool{"search": true, "--stdin": true, "--help": true, "-h": true}
 var otherSubs = map[string]bool{"add": true, "list": true, "remove": true, "search": true, "recent": true, "renew": true, "status": true, "fetch": true, "set": true, "gui": true, "install": true, "volume": true, "relative_volume": true, "mute": true, "playback": true, "--help": true, "-h": true}
+var plexSubs = map[string]bool{"login": true, "servers": true, "use": true, "logout": true, "--help": true, "-h": true}
 
 var quiet = map[string]bool{"status": true, "videos": true, "apps": true, "tvs": true, "speakers": true,
 	"scenes": true, "logs": true, "-h": true, "--help": true, "help": true, "cast status": true,
@@ -563,7 +564,7 @@ func Name(words []string, isScene func(string) bool) (name string, isQuiet bool)
 	}
 	name = cmd
 	subs := map[string]map[string]bool{"cast": castSubs, "tv": tvSubs, "screen": screenSubs, "headless": screenSubs,
-		"youtube": youtubeSubs, "library": otherSubs, "sonos": otherSubs, "devmode": otherSubs, "menu": otherSubs,
+		"youtube": youtubeSubs, "library": otherSubs, "plex": plexSubs, "sonos": otherSubs, "devmode": otherSubs, "menu": otherSubs,
 		"firewall": otherSubs, "log": otherSubs}[cmd]
 	if subs[sub] {
 		name += " " + sub

@@ -19,6 +19,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
@@ -26,7 +27,7 @@ import (
 const (
 	timeout  = 10 * time.Second // of each wait on a server: to connect, and for each read
 	sizeMax  = 64 << 20         // the most a reply may be
-	clientID = "Beam"
+	clientID = "Rimokon"
 	version  = "1"
 )
 
@@ -111,6 +112,7 @@ func (e errRedirect) Error() string { return string(e) }
 // it, the rest of the way goes without, in the headers and in the address.
 func Client(timeout time.Duration) *http.Client {
 	c := urlopen.Client(timeout)
+	plextv.Direct(c)
 	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		last := via[len(via)-1]
 		code := req.Response.StatusCode
@@ -195,6 +197,14 @@ func fetch(ctx context.Context, address string, headers http.Header, body []byte
 
 // unreached is the error for a request that got no reply, or not all of one.
 func unreached(err error, where, address string, wait time.Duration) error {
+	err = whyUnreached(err, where, address, wait)
+	if e := (*Error)(nil); errors.As(err, &e) {
+		e.away = true
+	}
+	return err
+}
+
+func whyUnreached(err error, where, address string, wait time.Duration) error {
 	var ue *url.Error
 	if errors.As(err, &ue) { // its text has the address
 		err = ue.Err
@@ -255,7 +265,7 @@ func ask(ctx context.Context, address string, headers http.Header, body []byte, 
 	return v, nil
 }
 
-// DeviceID is a stable, anonymous id for this computer, which a server lists as Beam's device.
+// DeviceID is a stable, anonymous id for this computer, which a server lists as Rimokon's device.
 func DeviceID() string {
 	host, _ := os.Hostname()
 	sum := sha256.Sum256([]byte("beam\x00" + host))

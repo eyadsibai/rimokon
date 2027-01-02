@@ -199,7 +199,7 @@ func (a *Account) get(ctx context.Context, path string, to any) error {
 		return err
 	}
 	if time.Since(a.Since) > fresh {
-		if err := a.renew(ctx); errors.Is(err, ErrEnded) || errors.Is(err, ErrSignedOut) || ctx.Err() != nil {
+		if err := a.renew(ctx); SignedOut(err) || ctx.Err() != nil {
 			return err // (any other time this token may still do)
 		}
 	}

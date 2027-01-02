@@ -176,3 +176,6 @@ func refused(err error) bool {
 	var e *Error
 	return errors.As(err, &e) && e.Status >= 400 && e.Status < 500 && e.Status != http.StatusTooManyRequests && e.Status != http.StatusRequestTimeout
 }
+
+// SignedOut says whether an error is the end of the sign-in itself: there is none, or Plex no longer takes it.
+func SignedOut(err error) bool { return errors.Is(err, ErrSignedOut) || errors.Is(err, ErrEnded) }

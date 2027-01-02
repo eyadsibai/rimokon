@@ -11,10 +11,10 @@ import (
 )
 
 const (
-	noneSetUp   = "beam: no library set up; add one: rimokon library add jellyfin|plex URL\n"
+	noneSetUp   = "beam: no library set up; add one: rimokon plex login, or rimokon library add jellyfin|plex URL\n"
 	addUsage    = "beam: usage: rimokon library add jellyfin|plex URL [--name NAME] [--user USER] [--api-key]\n"
 	searchUsage = "beam: usage: rimokon library search [--json] [--library NAME] [--] QUERY | --stdin\n"
-	plexAsks    = "Plex token (Plex Web: a video's ... menu, Get Info, View XML; the X-Plex-Token= part of the address).\n"
+	plexAsks    = "Plex token (Plex Web: a video's ... menu, Get Info, View XML; the X-Plex-Token= part of the address).\nOr sign in with a code, and no token: rimokon plex login\n"
 	keyAsks     = "A Jellyfin API key (Dashboard, API Keys, +).\n"
 	signIn      = user + "\n" + password + "\n"
 	paste       = token + "\n"
@@ -101,7 +101,7 @@ func TestAdd_Plex(t *testing.T) {
 		t.Error("Plex did not receive the pasted token")
 	}
 	delete(got, "X-Plex-Token")
-	wantEqual(t, "Plex headers", got, map[string]string{"X-Plex-Client-Identifier": machineDeviceID(t), "X-Plex-Product": "Beam", "X-Plex-Version": "1"})
+	wantEqual(t, "Plex headers", got, map[string]string{"X-Plex-Client-Identifier": machineDeviceID(t), "X-Plex-Product": "Rimokon", "X-Plex-Version": "1"})
 }
 
 func TestAdd_AServerUnderAPathWithNoNameOrID(t *testing.T) {

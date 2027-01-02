@@ -346,7 +346,8 @@ func TestReachingAServer(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return s.Reach(t.Context())
+		at, _, err := s.Reach(t.Context())
+		return at, err
 	}
 	for _, c := range []struct {
 		name string

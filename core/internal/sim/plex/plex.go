@@ -73,11 +73,24 @@ type front struct {
 
 func newFront() *front { return &front{faults: map[string]*Fault{}, ended: make(chan struct{})} }
 
-// Say has it answer a path so from now on, or for fault.Times times.
+// Say has it answer a path so from now on, or for fault.Times times. One that ends in a / is for all below it too.
 func (f *front) Say(path string, fault Fault) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.faults[path] = &fault
+}
+
+// fault is what to do for a path, and the path that it was said for.
+func (f *front) fault(path string) (string, *Fault) {
+	if fault := f.faults[path]; fault != nil {
+		return path, fault
+	}
+	for of, fault := range f.faults {
+		if len(of) > 1 && strings.HasSuffix(of, "/") && strings.HasPrefix(path, of) {
+			return of, fault
+		}
+	}
+	return "", nil
 }
 
 // Mend has it answer a path as it should again.
@@ -124,11 +137,11 @@ func (f *front) handler(h http.HandlerFunc) http.HandlerFunc {
 		f.mu.Lock()
 		f.asked = append(f.asked, Request{r.Method, r.URL.Path, r.URL.Query(), r.Header.Clone(), string(body)})
 		var how Fault
-		if fault := f.faults[r.URL.Path]; fault != nil {
+		if path, fault := f.fault(r.URL.Path); fault != nil {
 			how = *fault
 			if fault.Times > 0 {
 				if fault.Times--; fault.Times == 0 {
-					delete(f.faults, r.URL.Path)
+					delete(f.faults, path)
 				}
 			}
 		}

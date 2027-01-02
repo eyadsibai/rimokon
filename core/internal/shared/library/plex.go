@@ -20,7 +20,7 @@ import (
 type plex struct{}
 
 func (plex) headers(s *Server) http.Header {
-	return http.Header{"X-Plex-Token": {s.token}, "X-Plex-Client-Identifier": {DeviceID()}, "X-Plex-Product": {clientID},
+	return http.Header{"X-Plex-Token": {s.token}, "X-Plex-Client-Identifier": {cmp.Or(s.deviceID, DeviceID())}, "X-Plex-Product": {clientID},
 		"X-Plex-Version": {version}}
 }
 

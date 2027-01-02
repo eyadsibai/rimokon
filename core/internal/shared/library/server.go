@@ -25,8 +25,14 @@ const maxShows = 5 // shows a search opens up into their episodes
 type Server struct {
 	Library
 	token    string
-	deviceID string // the identity of this Jellyfin password session, or "" for the machine's
+	deviceID string // who the token was given to: this Jellyfin password session, or the Plex sign-in; "" for the machine's
 	api      api
+
+	// A Plex server that came with the account at plex.tv (account.go)
+	account string // whose
+	set     string // its address in the settings, when it's at another one now
+	near    bool   // that other one is in its home too
+	asked   bool   // plex.tv has been asked where it is now
 }
 
 // api is what differs between Jellyfin and Plex. A reply without the object or the list it should
@@ -80,7 +86,10 @@ func (l Library) withSavedToken(record *py.Object) *Server {
 		return nil
 	}
 	s := l.With(token)
-	s.deviceID = deviceID
+	s.deviceID, s.account = deviceID, l.accountIn(record)
+	if at := foundAt(record); s.account != "" && at != "" {
+		s.set, s.URL = l.URL, at
+	}
 	return s
 }
 
@@ -154,7 +163,13 @@ func (s *Server) get(ctx context.Context, path string, query urlopen.Form) (any,
 	if len(query) > 0 {
 		path += "?" + query.Encode()
 	}
-	return ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+	v, err := ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+	if err != nil && s.account != "" && !s.asked {
+		if err = s.findAgain(ctx, err); err == nil {
+			return ask(ctx, s.URL+path, s.api.headers(s), nil, timeout)
+		}
+	}
+	return v, err
 }
 
 // object is get for a reply that's an object.

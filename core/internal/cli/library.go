@@ -30,7 +30,8 @@ const libraryHelp = `= add: set up a Jellyfin or Plex server | zsh: set up a Jel
                                  sign in once (the password is asked without echo and never
                                  saved), or paste an API key; Rimokon keeps only the token
   rimokon library add plex URL [--name NAME]
-                                 paste a Plex token (asked without echo)
+                                 paste a Plex token (asked without echo); with an account of
+                                 your own, rimokon plex login needs none
 = discover: look for DLNA media servers | zsh: look for media servers
   rimokon library discover dlna [--json]
                                  ask for local media servers without saving any
@@ -83,6 +84,11 @@ func (b *beam) library(args []string) int {
 	default:
 		err = fmt.Errorf("unknown command %s (rimokon library --help)", py.Repr(cmd))
 	}
+	return b.libraryEnd(err)
+}
+
+// libraryEnd says how a command of a library ended, and gives its exit code.
+func (b *beam) libraryEnd(err error) int {
 	var code stopped
 	if errors.As(err, &code) {
 		return int(code)
@@ -250,6 +256,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 	switch {
 	case l.Kind == "plex":
 		fmt.Fprintln(b.stderr, "Plex token (Plex Web: a video's ... menu, Get Info, View XML; the X-Plex-Token= part of the address).")
+		fmt.Fprintln(b.stderr, "Or sign in with a code, and no token: rimokon plex login")
 		s, err = b.withToken(ctx, l, "Plex token: ", "no token given")
 		user = ""
 	case apiKey:
@@ -360,7 +367,7 @@ func (b *beam) libraryList(args []string) error {
 		return nil
 	}
 	if len(libs) == 0 {
-		fmt.Fprintln(b.stdout, "no library set up; add one: rimokon library add jellyfin|plex URL")
+		fmt.Fprintln(b.stdout, "no library set up; add one: rimokon plex login, or rimokon library add jellyfin|plex URL")
 	}
 	for _, l := range libs {
 		note := ""
@@ -402,7 +409,7 @@ func (b *beam) libraryRemove(ctx context.Context, args []string) error {
 		left = s.SignOutIfUnusedHeld(ctx)
 	}
 	if left != nil {
-		fmt.Fprintf(b.stderr, "%s: couldn't sign Rimokon out of %s (%v); its session, called Beam there, stays until you end it there: "+
+		fmt.Fprintf(b.stderr, "%s: couldn't sign Rimokon out of %s (%v); its session, called Rimokon there, stays until you end it there: "+
 			"Dashboard > Devices\n", naming.Command(), l.URL, left)
 	}
 	return nil

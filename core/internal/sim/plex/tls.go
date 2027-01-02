@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"net"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -52,7 +53,11 @@ func (c *CA) PEM() []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: c.cert.Raw})
 }
 
-// sign makes a certificate for a server at host: a name, or an address.
+// directPart is what follows the address in the names that Plex's own certificates are for: 192-168-1-10.<this>.plex.direct.
+// Each server has one of its own (https://words.filippo.io/how-plex-is-doing-https-for-all-its-users/).
+const directPart = "0123456789abcdef0123456789abcdef"
+
+// sign makes a certificate for a server at host: a name, or an address and the plex.direct names.
 func (c *CA) sign(host string) *tls.Certificate {
 	c.t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -63,7 +68,7 @@ func (c *CA) sign(host string) *tls.Certificate {
 	as := &x509.Certificate{SerialNumber: big.NewInt(now.UnixNano()), Subject: pkix.Name{CommonName: host}, NotBefore: now.Add(-time.Hour),
 		NotAfter: now.Add(48 * time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
 	if ip := net.ParseIP(host); ip != nil {
-		as.IPAddresses = []net.IP{ip}
+		as.IPAddresses, as.DNSNames = []net.IP{ip}, []string{"*." + directPart + ".plex.direct"}
 	} else {
 		as.DNSNames = []string{host}
 	}
@@ -87,4 +92,10 @@ func serve(t testing.TB, server *simkit.Server, host string, port int, ca *CA, h
 	}
 	server.ServeHandler(l, ca.sign(host), h)
 	return "https://" + l.Addr().String()
+}
+
+// Direct is a server's address by the name that Plex's certificate for it has.
+func (s *Server) Direct() string {
+	host, port, _ := net.SplitHostPort(strings.TrimPrefix(s.url, "https://"))
+	return "https://" + strings.ReplaceAll(host, ".", "-") + "." + directPart + ".plex.direct:" + port
 }

@@ -68,7 +68,7 @@ func TestJellyfinPasswordSignIn(t *testing.T) {
 	if err := json.Unmarshal(signIn.Body, &body); err != nil || len(body) != 2 || body["Username"] != user || body["Pw"] != password {
 		t.Error("the sign-in did not carry the given credentials in JSON")
 	}
-	who := fmt.Sprintf(`MediaBrowser Client="Beam", Device="Beam", DeviceId="%s", Version="1"`, device)
+	who := fmt.Sprintf(`MediaBrowser Client="Rimokon", Device="Rimokon", DeviceId="%s", Version="1"`, device)
 	if signIn.Method != "POST" || signIn.Path != "/Users/AuthenticateByName" ||
 		signIn.Header.Get("Content-Type") != "application/json" || signIn.Header.Get("Authorization") != who {
 		t.Error("the sign-in method, destination or headers were wrong")

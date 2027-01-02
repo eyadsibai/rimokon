@@ -13,6 +13,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -29,6 +30,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
@@ -42,6 +44,7 @@ type Error struct {
 	Status int    // the server's HTTP status, 0 when it isn't about one
 	ForLog string // what the log says instead, when Msg names what it mustn't (a title, a library)
 	Wrong  bool   // the command itself is the mistake (exitcode.Of), and nothing that was tried
+	away   bool   // the server wasn't reached
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -64,6 +67,10 @@ func LogText(err error) string {
 	var notPlain config.NotPlain
 	if errors.As(err, &notPlain) {
 		return notPlain.ForLog()
+	}
+	var account *plextv.Error
+	if errors.As(err, &account) {
+		return account.ForLog()
 	}
 	return err.Error()
 }
@@ -153,7 +160,7 @@ func Pick(want string) (Library, error) {
 // PickFrom selects from the libraries already resolved by the caller.
 func PickFrom(want string, libs []Library) (Library, error) {
 	if len(libs) == 0 {
-		return Library{}, fail("no library set up; add one: rimokon library add jellyfin|plex URL")
+		return Library{}, fail("no library set up; add one: rimokon plex login, or rimokon library add jellyfin|plex URL")
 	}
 	var names []string
 	for _, l := range libs {
@@ -249,8 +256,18 @@ func (l Library) Token() string {
 	return token
 }
 
+// Account is whose Plex account the library came with (rimokon plex use), "" for one that was set up by itself.
+func (l Library) Account() string { return l.accountIn(readToken(l.Name)) }
+
+func (l Library) accountIn(record *py.Object) string {
+	if url, _ := record.Get("url").(string); url != l.URL || l.Kind != "plex" {
+		return ""
+	}
+	return text(record.Get("account"))
+}
+
 // savedCredentials reads the identity together with its token, from the same URL-bound
-// record. Legacy sessions and user-provided API keys use the original machine identity.
+// record. User-provided API keys use this computer's own.
 func (l Library) savedCredentials(o *py.Object) (token, deviceID string) {
 	if l.Kind == DLNAKind {
 		return "", ""
@@ -260,7 +277,7 @@ func (l Library) savedCredentials(o *py.Object) (token, deviceID string) {
 	}
 	token = py.Str(o.Get("token"))
 	rimokonlog.NoteSecret(token)
-	if l.Kind == "jellyfin" && o.Get("session") == true {
+	if l.Kind == "jellyfin" && o.Get("session") == true || l.accountIn(o) != "" {
 		id, _ := o.Get("device_id").(string)
 		if decoded, err := hex.DecodeString(id); len(decoded) == 16 && err == nil {
 			deviceID = id
@@ -272,16 +289,26 @@ func (l Library) savedCredentials(o *py.Object) (token, deviceID string) {
 // SaveToken saves a token with the address it's for, in one file, so a reader never pairs one
 // server's address with another's token while a library is replaced.
 func (l Library) SaveToken(token string, session bool) error {
-	return l.saveToken(token, session, "")
+	return (&Server{Library: l, token: token}).saveToken(session)
 }
 
-func (l Library) saveToken(token string, session bool, deviceID string) error {
-	o := py.NewObject().Set("url", l.URL).Set("token", token)
+func (s *Server) saveToken(session bool) error {
+	l := s.Library
+	o := py.NewObject().Set("url", cmp.Or(s.set, l.URL)).Set("token", s.token)
 	if session {
 		o.Set("session", true)
-		if deviceID != "" {
-			o.Set("device_id", deviceID)
+	}
+	if s.account != "" {
+		o.Set("account", s.account)
+		if s.set != "" && s.set != l.URL {
+			o.Set("at", l.URL)
+			if !s.near {
+				o.Set("until", time.Now().Add(elsewhere).UTC().Format(time.RFC3339))
+			}
 		}
+	}
+	if (session || s.account != "") && s.deviceID != "" {
+		o.Set("device_id", s.deviceID)
 	}
 	return config.WritePrivate(TokenFile(l.Name), []byte(py.Dumps(o, true)+"\n"))
 }
@@ -373,7 +400,7 @@ func (s *Server) SaveHeld(session bool) (where string, replaced *Server, err err
 	if readErr != nil && !os.IsNotExist(readErr) {
 		return "", nil, unsaved("couldn't save the library: ", readErr)
 	}
-	if err := s.saveToken(s.token, session, s.deviceID); err != nil {
+	if err := s.saveToken(session); err != nil {
 		return "", nil, unsaved("couldn't save the library: ", err)
 	}
 	if where, err = config.SaveLibrary(s.Name, s.Setting()); err != nil {

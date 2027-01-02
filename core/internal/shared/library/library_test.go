@@ -238,7 +238,7 @@ func TestRedirectsLeaveTheTokenBehind(t *testing.T) {
 		}
 	})
 	headers := http.Header{"X-Plex-Token": {secret}, "Authorization": {"MediaBrowser Token=" + secret}, "Cookie": {"a=" + secret},
-		"X-Emby-Token": {secret}, "X-Mediabrowser-Token": {secret}, "X-Plex-Product": {"Beam"}}
+		"X-Emby-Token": {secret}, "X-Mediabrowser-Token": {secret}, "X-Plex-Product": {"Rimokon"}}
 	for _, path := range []string{"/away", "/round", "/here", "/within"} {
 		if _, err := fetch(context.Background(), home+path, headers, nil, timeout); err != nil {
 			t.Fatalf("%s: %v", path, err)

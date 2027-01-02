@@ -33,7 +33,7 @@ import (
 var commandWords = []string{"", "-h", "--help", "help", "version", "--version", "settings", "setup", "discover", "tvs", "speakers", "scenes", "activity", "schedule",
 	"use", "link", "forget", "status", "explain", "tv", "on", "off", "apps", "sonos", "speaker", "vol", "volume", "mute", "unmute",
 	"pipe", "remote", "app", "show", "shows", "close", "input", "key", "notify", "alert", "open", "type", "gridtype", "shot", "peek",
-	"play", "pause", "stop", "ff", "rew", "pair", "cast", "seek", "videos", "library", "palette", "gui", "screen", "headless", "devmode", "wait-tv", "firewall",
+	"play", "pause", "stop", "ff", "rew", "pair", "cast", "seek", "videos", "library", "plex", "palette", "gui", "screen", "headless", "devmode", "wait-tv", "firewall",
 	"mpris", "mqtt", "menu", "web", "doctor", "agents", "mcp", "youtube", "logs", "log", "adapters", "test-screen", "demo", "message", "present", "move"}
 
 func isCommand(word string) bool {

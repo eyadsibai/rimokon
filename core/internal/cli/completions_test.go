@@ -61,7 +61,7 @@ const (
 func completionLists() map[string][]commandlist.Command {
 	lists := map[string][]commandlist.Command{}
 	for name, help := range map[string]string{
-		"beam": helpCatalog, "library": libraryHelp,
+		"beam": helpCatalog, "library": libraryHelp, "plex": plexHelp,
 		"lgtv": tvHelpText, "samsungtv": samsungHelp, "androidtv": androidtvHelp, "rokutv": rokuHelp, "cectv": cecHelp,
 		"beam_dlna": dlnaHelp, "beam_chromecast": chromecastHelp,
 		"cast": helpFile("caster/usage.txt"), "tv-screen": helpFile("screen/help.txt"), "dlna": helpFile("dlna/usage.txt"),
@@ -75,7 +75,7 @@ func completionLists() map[string][]commandlist.Command {
 	return lists
 }
 
-var completionOrder = []string{"beam", "library", "beam_cast", "cast", "tv-screen", "dlna",
+var completionOrder = []string{"beam", "library", "plex", "beam_cast", "cast", "tv-screen", "dlna",
 	"lgtv", "samsungtv", "androidtv", "rokutv", "cectv", "beam_dlna", "beam_chromecast"}
 
 func bareNames(commands []commandlist.Command) string {
@@ -136,6 +136,7 @@ func fishCommands(lists map[string][]commandlist.Command) string {
 	var out strings.Builder
 	out.WriteString(fishLines("beam", "__beam_needs_command", lists["beam"]))
 	out.WriteString(fishLines("beam", "'__beam_at library 0'", lists["library"]))
+	out.WriteString(fishLines("beam", "'__beam_at plex 0'", lists["plex"]))
 	for _, tv := range []struct{ command, list string }{
 		{"__beam_lg", "lgtv"}, {"__beam_samsung", "samsungtv"}, {"__beam_androidtv", "androidtv"}, {"__beam_cec", "cectv"},
 	} {

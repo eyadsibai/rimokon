@@ -51,6 +51,7 @@ type Cloud struct {
 	devices map[string]device   // by the client's id: the key that it signs with
 	signed  map[string]*Account // by the client's id: who is signed in there
 	tokens  map[string]*grant   // the accounts' tokens
+	given   []string            // every one of them that it ever gave
 	nonces  map[string]time.Time
 	servers []*Server
 	players []*Player
@@ -204,7 +205,8 @@ func (c *Cloud) pin(w http.ResponseWriter, r *http.Request) {
 			p.token = c.token(p.account, p.client)
 			c.devices[p.client] = p.key
 		}
-		c.tokens[p.token], c.signed[p.client] = &grant{account: p.account, client: p.client}, p.account
+		c.signed[p.client] = p.account
+		c.gives(p.token, p.account, p.client)
 	}
 	token := any(nil)
 	if p.token != "" {
@@ -309,7 +311,7 @@ func (c *Cloud) exchange(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	fresh := c.token(c.signed[client], client)
-	c.tokens[fresh] = &grant{account: c.signed[client], client: client}
+	c.gives(fresh, c.signed[client], client)
 	reply(w, http.StatusOK, object{"auth_token": fresh})
 }
 
@@ -381,6 +383,10 @@ func (c *Cloud) token(who *Account, client string) string {
 	return text + "." + base64.RawURLEncoding.EncodeToString(ed25519.Sign(c.signs, []byte(text)))
 }
 
+func (c *Cloud) gives(token string, who *Account, client string) {
+	c.tokens[token], c.given = &grant{account: who, client: client}, append(c.given, token)
+}
+
 // TokensExpire is a week later: what was signed in must exchange its token.
 func (c *Cloud) TokensExpire() {
 	c.mu.Lock()
@@ -403,14 +409,11 @@ func (c *Cloud) Revoke() {
 	}
 }
 
-// Secrets are every token that it or its servers gave out: none may be found anywhere else.
+// Secrets are every token that it or its servers ever gave out: none may be found anywhere else.
 func (c *Cloud) Secrets() []string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	var all []string
-	for token := range c.tokens {
-		all = append(all, token)
-	}
+	all := slices.Clone(c.given)
 	for _, s := range c.servers {
 		all = append(all, s.secrets()...)
 	}
