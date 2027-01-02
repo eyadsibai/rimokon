@@ -1,8 +1,11 @@
 package bluetooth
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -118,6 +121,56 @@ func TestAnLGByAnotherName(t *testing.T) {
 	// Without the TV's name it's any device, which the person sees to
 	d.refuses(1, []string{`"Our TV" doesn't answer. Switch it on near this computer`}, over("Our TV")...)
 	d.shows("netflix")
+}
+
+// The router may give the TV another address meanwhile, which another command finds and saves. The TV is found there at
+// the end, and shows again what it showed.
+func TestAnLGThatGotAnotherAddress(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	d := newTVDesk(t, "netflix", "")
+	before := contract.Loopback(t, lg.Ports...)
+	moves := leadsTo(t, before, d.tv.Host())
+	now := living(d.tv)
+	d.ConfigTOML(strings.Replace(now, d.tv.Host(), before, 1))
+	d.plays(append([]string{"-t", "living"}, over(lg.DefaultName)...)...)
+	d.shows(soundShare)
+	moves()
+	d.ConfigTOML(now)
+	d.cast("stop").Want(0, "", "")
+	d.shows("netflix")
+	d.asItWas()
+}
+
+// leadsTo has the TV at to answer at another address too, until end is called.
+func leadsTo(t *testing.T, at, to string) (end func()) {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	for _, port := range []string{"3000", "3001"} {
+		l, err := net.Listen("tcp", net.JoinHostPort(at, port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		context.AfterFunc(ctx, func() { l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				tv, err := net.Dial("tcp", net.JoinHostPort(to, port))
+				if err != nil {
+					c.Close()
+					continue
+				}
+				context.AfterFunc(ctx, func() { c.Close(); tv.Close() })
+				go func() { io.Copy(tv, c); tv.Close() }()
+				go func() { io.Copy(c, tv); c.Close() }()
+			}
+		}()
+	}
+	return stop
 }
 
 // A TV that's off is turned on for it. In standby it may answer all the while, and is on only some seconds later.

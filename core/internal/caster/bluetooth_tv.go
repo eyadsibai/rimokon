@@ -24,13 +24,21 @@ func bluetoothTVOf(name string) bluetooth.TV {
 	return &bluetoothTV{line}
 }
 
+// now is its line in the settings by now: it may have got another address since (#187).
+func (t *bluetoothTV) now() *config.Dict {
+	if line := tvLine("=" + t.Label()); line != nil && line.Value("kind") == t.line.Value("kind") {
+		return line
+	}
+	return t.line
+}
+
 func (t *bluetoothTV) Label() string { return t.line.Value("name") }
 
 func (t *bluetoothTV) Screen() string { return device.About(t.line.Value("kind")).BluetoothScreen }
 
 // ask connects to the TV for one question. Nobody is there to take a pairing prompt, so it asks for none.
 func (t *bluetoothTV) ask(ctx context.Context, do func(device.BluetoothPlayer) error) error {
-	d, err := device.Open(driverConfig(t.line))
+	d, err := device.Open(driverConfig(t.now()))
 	if err != nil {
 		return err
 	}
@@ -60,7 +68,7 @@ func (t *bluetoothTV) why(err error) error {
 // On counts one whose picture is off as off: its screen for Bluetooth has the name to compare, and may ask to allow
 // this computer.
 func (t *bluetoothTV) On(ctx context.Context) bool {
-	return onNow(ctx, t.Label(), t.line.Value("host")) == device.On
+	return onNow(ctx, t.Label(), t.now().Value("host")) == device.On
 }
 
 func (t *bluetoothTV) TurnOn(ctx context.Context) bool {
