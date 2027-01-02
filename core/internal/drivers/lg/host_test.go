@@ -1,6 +1,7 @@
 package lg
 
 import (
+	"context"
 	"errors"
 	"io/fs"
 	"os"
@@ -12,20 +13,28 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// network stands in for the LAN in findHost: every TV asleep (nothing answers a knock),
-// mDNS's LGwebOSTV.local at found ("" for none), and each address's MAC from macs.
+// network stands in for the LAN in findHost: every TV asleep (nothing answers a knock), but
+// for an LG TV at found ("" for none), which answers the search and has mDNS's LGwebOSTV.local,
+// and each address's MAC from macs. asked is what was looked for.
 func network(t *testing.T, found string, macs map[string]string) *[]string {
 	t.Helper()
 	var asked []string
-	k, l, m := knock, lookUp, macOf
-	t.Cleanup(func() { knock, lookUp, macOf = k, l, m })
+	k, l, s, m := knock, lookUp, search, macOf
+	t.Cleanup(func() { knock, lookUp, search, macOf = k, l, s, m })
 	knock = func(string) bool { return false }
-	lookUp = func(name string) string { asked = append(asked, name); return found }
+	lookUp = func(_ context.Context, name string) string { asked = append(asked, name); return found }
+	search = func(ctx context.Context, is func(context.Context, string) bool) string {
+		asked = append(asked, "an LG TV")
+		if found == "" || !is(ctx, found) {
+			return ""
+		}
+		return found
+	}
 	macOf = func(host string) string { return macs[host] }
 	return &asked
 }
 
-func TestFindHostTakesMDNSOnlyForTheSameTV(t *testing.T) {
+func TestFindHostTakesAnAnswerOnlyOfTheSameTV(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		conf  tvConf
@@ -33,7 +42,7 @@ func TestFindHostTakesMDNSOnlyForTheSameTV(t *testing.T) {
 		macs  map[string]string
 		want  string
 	}{
-		{"another LG TV on mDNS keeps the saved one", tvConf{host: "10.0.0.2", mac: "aa:bb:cc:dd:ee:ff"},
+		{"another LG TV keeps the saved one", tvConf{host: "10.0.0.2", mac: "aa:bb:cc:dd:ee:ff"},
 			"10.0.0.9", map[string]string{"10.0.0.9": "11:22:33:44:55:66"}, "10.0.0.2"},
 		{"the same TV at a new address is followed", tvConf{host: "10.0.0.2", mac: "AA:BB:CC:DD:EE:FF"},
 			"10.0.0.7", map[string]string{"10.0.0.7": "aa:bb:cc:dd:ee:ff"}, "10.0.0.7"},
@@ -84,14 +93,22 @@ func setUp(t *testing.T, c tvConf) {
 	}
 }
 
-func TestTheSavedHostThatAnswersIsTakenWithoutMDNS(t *testing.T) {
+// Without a MAC there's nothing to know the TV by, so nothing is asked.
+func TestATVWithoutAMACIsntLookedFor(t *testing.T) {
+	asked := network(t, "10.0.0.9", nil)
+	if got, err := (tvConf{host: "10.0.0.2"}).findHost(); err != nil || got != "10.0.0.2" || len(*asked) != 0 {
+		t.Errorf("findHost = %q, %v, after looking for %q", got, err, *asked)
+	}
+}
+
+func TestTheSavedHostThatAnswersIsTakenWithoutASearch(t *testing.T) {
 	asked := network(t, "10.0.0.7", map[string]string{"10.0.0.7": "aa:bb:cc:dd:ee:ff"})
 	knock = func(host string) bool { return host == "10.0.0.2" }
 	if got, err := (tvConf{host: "10.0.0.2", mac: "aa:bb:cc:dd:ee:ff"}).findHost(); err != nil || got != "10.0.0.2" {
 		t.Errorf("findHost = %q, %v", got, err)
 	}
 	if len(*asked) != 0 {
-		t.Errorf("mDNS asked though the saved TV answered: %v", *asked)
+		t.Errorf("looked for though the saved TV answered: %v", *asked)
 	}
 }
 
@@ -103,7 +120,7 @@ func TestLGTVHostIsTakenAsGivenAndNeverSaved(t *testing.T) {
 		t.Errorf("findHost = %q, %v", got, err)
 	}
 	if len(*asked) != 0 {
-		t.Errorf("mDNS asked with LGTV_HOST set: %v", *asked)
+		t.Errorf("looked for with LGTV_HOST set: %v", *asked)
 	}
 	saved := func() string { // the config, and the learned file beam saves addresses to
 		var all []string

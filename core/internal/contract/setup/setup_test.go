@@ -32,6 +32,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
@@ -40,7 +41,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"sim": sim, "adb": adb})
+	contract.Main(m, contract.Programs{"sim": sim, "adb": adb, "asked-to-register": askedToRegister})
 }
 
 const (
@@ -71,6 +72,7 @@ var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "adb", "a
 // for a Samsung or an Android TV, and for an Android TV key=<file>, paired=<file> (a client's certificate
 // it knows) and heard=<file>, where it notes "certificate" for each one a client shows it and "key" for
 // each key. A Samsung has token=<one it has issued before>, and notes the tokens it's shown in its heard=<file>.
+// An LG has late=<how long it takes to answer a search>.
 // It says "ready" once it listens, and stays until it's stopped.
 func sim(args []string) int {
 	pairing, shut, own := "accept", false, map[string]string{}
@@ -91,9 +93,10 @@ func sim(args []string) int {
 	switch args[0] {
 	case "lg":
 		// Join: it hears SSDP on its network, as a TV does (and a simulator may be on the lab's)
-		_, err = lg.Start(lg.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut})
+		late, _ := time.ParseDuration(own["late"])
+		_, err = lg.Start(lg.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, Late: late})
 	case "samsung":
-		opts := samsung.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut, MAC: own["mac"], Token: own["token"]}
+		opts := samsung.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, MAC: own["mac"], Token: own["token"]}
 		if opts.Shown, err = noted(own["heard"]); err == nil {
 			_, err = samsung.Start(opts)
 		}

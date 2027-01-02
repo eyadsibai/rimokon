@@ -72,11 +72,11 @@ func TestMACFromExternalNeighbourRows(t *testing.T) {
 func TestMDNSThroughAvahi(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "0") // avahi-resolve is the stub below: nothing goes out
 	stub(t, "avahi-resolve", "echo 'LGwebOSTV.local\t192.168.1.20'\n")
-	if got := MDNS("LGwebOSTV.local"); got != "192.168.1.20" {
+	if got := MDNS(t.Context(), "LGwebOSTV.local"); got != "192.168.1.20" {
 		t.Errorf("found %q", got)
 	}
 	stub(t, "avahi-resolve", "exit 1\n")
-	if got := MDNS("LGwebOSTV.local"); got != "" {
+	if got := MDNS(t.Context(), "LGwebOSTV.local"); got != "" {
 		t.Errorf("found %q in nothing", got)
 	}
 }
@@ -121,7 +121,7 @@ func TestMDNSAsksNothingWhenOff(t *testing.T) {
 	marker := filepath.Join(t.TempDir(), "asked")
 	t.Setenv("MARKER", marker) // a builtin writes it: the stub's PATH has nothing else
 	stub(t, "avahi-resolve", ": > \"$MARKER\"; echo 'LGwebOSTV.local\t192.0.2.20'\n")
-	if got := MDNS("LGwebOSTV.local"); got != "" {
+	if got := MDNS(t.Context(), "LGwebOSTV.local"); got != "" {
 		t.Errorf("found %q with discovery off", got)
 	}
 	if _, err := os.Stat(marker); err == nil {
@@ -129,7 +129,7 @@ func TestMDNSAsksNothingWhenOff(t *testing.T) {
 	}
 	// The stub does leave its mark when it runs, so the check above can't pass vacuously
 	t.Setenv("BEAM_NO_DISCOVERY", "0")
-	if got := MDNS("LGwebOSTV.local"); got != "192.0.2.20" {
+	if got := MDNS(t.Context(), "LGwebOSTV.local"); got != "192.0.2.20" {
 		t.Errorf("with discovery on: %q", got)
 	}
 	if _, err := os.Stat(marker); err != nil {

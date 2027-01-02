@@ -280,7 +280,7 @@ On an LG TV that has just woken, casting retries renderer discovery within a min
 
 ### When a TV changes address
 
-**LG:** if a saved address stops answering or another device has taken it, Rimokon looks up `LGwebOSTV.local` once. When the MAC address matches, it connects to the LG and checks again before sending the pairing key. A successful command can save the new address. With discovery disabled, Rimokon skips the lookup.
+**LG:** if the saved address stops answering, or another device has taken it, Rimokon sends one search for LG TVs to the local network and looks up the name `LGwebOSTV.local`, for at most 2 seconds. Of the TVs that answer it uses only the one with the saved MAC address. So it takes the right one in a home with several LG TVs, where only one has that name. It checks the MAC address again before it sends the pairing key. A command that reaches the TV saves its new address. With discovery disabled, Rimokon doesn't look for the TV. It can't look for a TV that's saved without a MAC address either. The first command that reaches the TV saves that address.
 
 If a different device answers and Rimokon can't find a match, check the address on your TV and run `rimokon setup <ip>`. Enter its saved name and approve replacing it only if you recognise the LG. If pairing fails, Rimokon restores the previous settings and key. Tailscale and other routed networks can hide the neighbour's MAC address. In that case you can still use the configured address. Rimokon won't replace a known address based on an unknown MAC. An explicit `LGTV_HOST` still selects the address you give it.
 

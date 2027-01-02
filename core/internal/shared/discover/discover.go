@@ -21,12 +21,12 @@ import (
 
 // output runs a command for its output, as subprocess.run(capture_output=True, timeout):
 // false when it can't start or takes too long (a non-zero exit still gives its output).
-func output(timeout time.Duration, name string, args ...string) (string, bool) {
+func output(ctx context.Context, timeout time.Duration, name string, args ...string) (string, bool) {
 	path, err := exec.LookPath(name)
 	if err != nil {
 		return "", false
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Args[0] = name
@@ -72,13 +72,13 @@ func Allowed(addr string) bool {
 
 // MDNS is name's IPv4 address (LGwebOSTV.local, say), or "": avahi-resolve where it's
 // installed, else the system resolver (Bonjour answers .local names on macOS). "" without
-// asking when Off.
-func MDNS(name string) string {
+// asking when Off. It takes 5 s at most.
+func MDNS(ctx context.Context, name string) string {
 	if Off() {
 		return ""
 	}
 	if _, err := exec.LookPath("avahi-resolve"); err == nil {
-		out, ok := output(5*time.Second, "avahi-resolve", "-4", "-n", name)
+		out, ok := output(ctx, 5*time.Second, "avahi-resolve", "-4", "-n", name)
 		if !ok {
 			return ""
 		}
@@ -87,7 +87,7 @@ func MDNS(name string) string {
 		}
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	a, err := netdial.ResolveUDP4(ctx, net.JoinHostPort(name, "0"))
 	if err != nil {
@@ -149,7 +149,7 @@ func neighbour(host string, deadline time.Time) string {
 				return ""
 			}
 		}
-		out, ok := output(timeout, c.cmd[0], c.cmd[1:]...)
+		out, ok := output(context.Background(), timeout, c.cmd[0], c.cmd[1:]...)
 		if !ok {
 			continue
 		}
