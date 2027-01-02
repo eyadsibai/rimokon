@@ -227,12 +227,19 @@ host = 'HERE'
 	for n, mode := range map[string]os.FileMode{"b.lg-client-key": 0o640, "a.samsung-token": 0o604, "living.lg-client-key": 0o600} {
 		h.File("config/rimokon/keys/"+n, "k\n", mode)
 	}
+	keys := h.Path("config/rimokon/keys")
+	must(t, os.Mkdir(filepath.Join(keys, "plex"), 0o700))
+	must(t, os.Mkdir(filepath.Join(keys, "library"), 0o700))
+	h.File("config/rimokon/keys/plex/account.json", "private\n", 0o640)
+	h.File("config/rimokon/keys/library/home.token", "private\n", 0o644)
 	must(t, os.Chmod(h.Path("config/rimokon/config.toml"), 0o644))
 	must(t, os.Mkdir(h.Path("config/media"), 0o700))
 	h.File("config/media/config", "MEDIA_TV=lg\n", 0o600)
 	before := doctorFiles(t, h.Home)
 	rows := readDoctorReport(t, h.Home)
-	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail, "others can read a.samsung-token, b.lg-client-key", "chmod 600 "+h.Path("config/rimokon/keys")+"/*")
+	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail,
+		"others can read a.samsung-token, b.lg-client-key, library/home.token, plex/account.json",
+		"chmod 600 "+keys+"/a.samsung-token "+keys+"/b.lg-client-key "+keys+"/library/home.token "+keys+"/plex/account.json")
 	noDoctorCheck(t, rows, "config", "old settings")
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 	if after := doctorFiles(t, h.Home); !reflect.DeepEqual(after, before) {

@@ -140,7 +140,7 @@ func TestCast_Seek(t *testing.T) {
 	}
 }
 
-// Where it can't seek or move in the queue, it says so, and a seek does nothing.
+// Where it can't seek or move in the queue, it says so, and then those do nothing.
 func TestCast_WhatItCantDo(t *testing.T) {
 	for name, c := range map[string]struct {
 		state                cast
@@ -169,10 +169,16 @@ func TestCast_WhatItCantDo(t *testing.T) {
 			if !c.seek {
 				d.press("Seek", "x", int64(30_000_000))
 				d.press("SetPosition", "ox", d.metadata()["mpris:trackid"], int64(30_000_000))
-				quiet(2 * time.Second)
-				if sent := d.castSent(); len(sent) > 0 {
-					t.Errorf("sent %q", sent)
-				}
+			}
+			if !c.next {
+				d.press("Next", "")
+			}
+			if !c.previous {
+				d.press("Previous", "")
+			}
+			quiet(2 * time.Second)
+			if sent := d.castSent(); len(sent) > 0 {
+				t.Errorf("sent %q", sent)
 			}
 		})
 	}

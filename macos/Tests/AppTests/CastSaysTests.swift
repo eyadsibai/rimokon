@@ -39,7 +39,7 @@ extension AppTests {
         for (what, ask, runs, why) in asks {
             Fake.clear()
             Fake.castFails("rimokon: a first line\nrimokon: \(why)\n")
-            try check(ask(), "\(what) isn't taken")
+            try await until("\(what) to be taken") { ask() }
             try await until("why \(what) failed", in: windows) { $0.reads(why) }
             try check(Fake.actions() == [runs], "for \(what) it ran \(Fake.actions())")
             Fake.castFails("")
