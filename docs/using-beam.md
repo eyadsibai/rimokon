@@ -281,11 +281,11 @@ Casting files, switching inputs, messages on the screen and holding a key don't 
 
 | Rimokon says | What to do |
 |---|---|
-| `ADB debugging is off on the Fire TV at …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
+| `ADB debugging is off on the Fire TV …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
 | `the Fire TV hasn't allowed this computer yet` | Run `rimokon pair` and choose OK on the TV. |
 | `nobody allowed this computer on the Fire TV` | Nobody chose OK within 2 minutes, or somebody chose Cancel: the TV doesn't say which. Run `rimokon pair` again. |
 | `the Fire TV refused this computer` | The TV ended the connection while it asked. Run `rimokon pair` again and choose OK. |
-| `the Fire TV at … didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
+| `the Fire TV didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
 
 If the TV asks each time, *Always allow from this computer* wasn't ticked: run `rimokon pair` once more. With Fire OS 8 and 14 the TV may also ask again after 7 days in which this computer didn't connect, as Android does.
 

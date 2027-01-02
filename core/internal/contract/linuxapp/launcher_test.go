@@ -125,8 +125,8 @@ func TestWindowRejectsInvalidSettingsBeforeDispatch(t *testing.T) {
 
 func TestWindowUsage(t *testing.T) {
 	h := choicesHome(t)
-	h.Beam("remote", "--window", "--big").Want(2, "", "usage: rimokon remote --window [--toggle | --check]\n")
-	h.Beam("cast", "--window", "--toggle", "--check").Want(2, "", "usage: rimokon cast --window [--toggle | --check]\n")
+	h.Beam("remote", "--window", "--big").Want(2, "", "beam: usage: rimokon remote --window [--toggle | --check]\n")
+	h.Beam("cast", "--window", "--toggle", "--check").Want(2, "", "beam: usage: rimokon cast --window [--toggle | --check]\n")
 	h.Beam("gui", "ignored", "extra argument").Want(2, "", "beam: usage: rimokon gui   (the caster window, as rimokon cast --window)\n")
 	if _, err := os.Stat(h.Path("choices")); !os.IsNotExist(err) {
 		t.Errorf("bad options reached the app: %v", err)

@@ -393,7 +393,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 		(&Server{Beam: b, Token: token}).handle(httptest.NewRecorder(), r)
 	}()
 	said.Close()
-	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon web: error: a fault\n") {
+	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon: web: error: a fault\n") {
 		t.Errorf("it printed %.200q", got)
 	}
 }

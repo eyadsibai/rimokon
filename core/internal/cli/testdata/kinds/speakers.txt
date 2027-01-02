@@ -245,7 +245,7 @@ can play and pause, by one that hasn't
 sonos volume
   heos musiccast denon-avr toaster:
     exit 2
-    rimokon: 127.0.0.9 is a <kind> speaker, not a Sonos; rimokon vol and rimokon mute work on it
+    rimokon: this is a <kind> speaker, not a Sonos; rimokon vol and rimokon mute work on it
 linked to a TV: vol 20
   toaster:
     exit 1

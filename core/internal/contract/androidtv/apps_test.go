@@ -121,7 +121,7 @@ func TestApps_ListWithoutADB(t *testing.T) {
 	for _, a := range apps.Known("androidtv") {
 		fmt.Fprintf(&table, "%-14s %s\n", a.Label, a.AndroidTV)
 	}
-	note := "(the apps Rimokon knows by name; with network debugging it lists what's installed: rimokon -t living tv adb setup)\n"
+	note := errf("these are the apps that Rimokon knows by name; with network debugging it lists what's installed: rimokon -t living tv adb setup")
 	h.Beam("apps", "--all").Want(0, table.String(), note)
 	h.Beam("tv", "apps").Want(0, table.String(), note)
 	h.Beam("apps", "--all", "--json").Want(1, "", needsADB("listing the installed apps"))

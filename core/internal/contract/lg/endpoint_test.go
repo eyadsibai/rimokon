@@ -122,7 +122,7 @@ func TestLGTargetPipeWakesBeforeConnecting(t *testing.T) {
 	// No wake packet leaves the test, so this off TV still refuses the
 	// connection. The pipe prepared the wake itself before attempting it.
 	p.CloseInput()
-	p.Wait().WantMatch(1, `\{"power": "off"\}\n`, unreachable(h.host))
+	p.Wait().WantMatch(1, `\{"power": "off"\}\n`, unreachable)
 }
 
 func TestLGTargetPipeWakesStandbyOnce(t *testing.T) {

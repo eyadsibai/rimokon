@@ -169,7 +169,7 @@ func TestShot(t *testing.T) {
 	black.Data = []byte{0xff, 0xd8, 0xff, 0xe0, 'j', 'p', 'g'} // the TV's own JPEG, kept for a .jpg
 	tv := &screenTV{shot: black}
 	bg := context.Background()
-	note := "note: " + image.BlackNote + "\n"
+	note := "rimokon: " + image.BlackNote + "\n"
 
 	code, out, errOut := runOn(t, tv, func(c *command) int { return c.shot(bg, nil) })
 	if code != 0 || errOut != note || !regexp.MustCompile(`^`+regexp.QuoteMeta(pictures)+`/tv-\d{8}-\d{6}\.png\n$`).MatchString(out) {

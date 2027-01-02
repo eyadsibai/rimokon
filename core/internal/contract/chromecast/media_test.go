@@ -121,7 +121,7 @@ func TestMedia_Unreachable(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"refuse": true})
 	for _, verb := range []string{"play", "pause", "stop"} {
-		h.Beam(verb).Want(1, "", unreachable(h.sim.Host()))
+		h.Beam(verb).Want(1, "", unreachable)
 	}
 }
 

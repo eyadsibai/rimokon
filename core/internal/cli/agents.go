@@ -22,13 +22,11 @@ func (b *beam) agents(args []string) int {
 		return 0
 	}
 	if !slices.Contains([]string{"install", "status", "remove"}, action) || (action == "status" && len(args) != 0) {
-		fmt.Fprint(b.stderr, helpDetails("agents"))
-		return 2
+		return b.usage("usage: rimokon agents [status] | install [AGENT...] | remove [AGENT...]")
 	}
 	targets, err := agents.Targets(args)
 	if err != nil {
-		fmt.Fprintf(b.stderr, "rimokon agents: %s\n", err)
-		return 2
+		return b.usage(err.Error())
 	}
 	if len(targets) == 0 {
 		fmt.Fprintln(b.stdout, "No supported agents found. Name one with rimokon agents install AGENT.")
@@ -37,7 +35,7 @@ func (b *beam) agents(args []string) int {
 	code := 0
 	agents.Skills(targets, action, func(name, path, msg string, err error) {
 		if err != nil {
-			fmt.Fprintf(b.stderr, "%s: %s: %v\n", name, path, err)
+			say(b.stderr, fmt.Sprintf("%s: %s: %v", name, path, err))
 			code = 1
 			return
 		}
@@ -51,7 +49,7 @@ func (b *beam) agents(args []string) int {
 			if action == "install" {
 				config, err := a.MCPConfig(cmp.Or(b.startedAs, b.beamPath()))
 				if err != nil {
-					fmt.Fprintln(b.stderr, err)
+					say(b.stderr, err)
 					code = 1
 					continue
 				}

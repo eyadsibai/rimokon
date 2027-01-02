@@ -173,7 +173,7 @@ func TestPipeWithoutTheTV(t *testing.T) {
 	p = h.pipe()
 	h.set(map[string]any{"debugging": false}) // somebody turns it off
 	p.Wait().Want(1, ready+active+atHome+silent, closed+"\n")
-	h.Run("rimokon", "pipe").WantMatch(1, "", `rimokon: ADB debugging is off on the Fire TV at .*\n`)
+	h.Run("rimokon", "pipe").WantMatch(1, "", `rimokon: ADB debugging is off on the Fire TV \(or that isn't the Fire TV any more\)\. .*\n`)
 	h.set(map[string]any{"debugging": true})
 	p = h.pipe()
 	h.set(map[string]any{"hold": "answers"})

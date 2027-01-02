@@ -153,7 +153,7 @@ func TestModes_MusicCast(t *testing.T) {
 	h.Beam("-s", "upstairs", "sound-mode").Want(1, "", "beam: this zone (zone2) has no sound programs (MusicCast)\n")
 	h.programs(to{"program_code": 5})
 	r := h.Beam("sound-mode", "munich")
-	if r.Code != 1 || !strings.Contains(r.Err, "refused main/setSoundProgram (MusicCast response_code 5)") {
+	if r.Code != 1 || !strings.Contains(r.Err, "refused main/setSoundProgram (response_code 5)") {
 		t.Errorf("a refusal: exit %d, %q", r.Code, r.Err)
 	}
 	h.programs(to{"program_code": 0})

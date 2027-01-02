@@ -45,7 +45,7 @@ func TestSonosNativeGroupTransport(t *testing.T) {
 	want(t, "coordinator playback", coordinator.State().Playback, "PLAYING")
 	h.Beam("sonos", "stop").Want(0, "", "")
 	want(t, "coordinator playback", coordinator.State().Playback, "STOPPED")
-	h.Beam("sonos", "pause").Want(1, "", "Error: UPnP Error 701 received: Transition not available from 127.0.0.1\n")
+	h.Beam("sonos", "pause").Want(1, "", "beam: UPnP Error 701 received: Transition not available\n")
 	want(t, "member playback", member.State().Playback, "STOPPED")
 	for _, a := range member.State().Actions {
 		if a.Service == "AVTransport" && a.Action != "GetTransportInfo" {
@@ -155,8 +155,8 @@ func TestSonosNativeGroupRefusal(t *testing.T) {
 	t.Parallel()
 	h, member, coordinator := groupedSonos(t)
 	set(t, coordinator, to{"errors": to{"GetTransportInfo": 501}})
-	h.Beam("sonos", "state").Want(1, "", "Error: UPnP Error 501 received: Action Failed from 127.0.0.1\n")
+	h.Beam("sonos", "state").Want(1, "", "beam: UPnP Error 501 received: Action Failed\n")
 	set(t, member, to{"errors": to{"GetZoneGroupState": 501}})
-	h.Beam("sonos", "play").Want(1, "", "Error: UPnP Error 501 received: Action Failed from 127.0.0.1\n")
+	h.Beam("sonos", "play").Want(1, "", "beam: UPnP Error 501 received: Action Failed\n")
 	want(t, "coordinator playback", coordinator.State().Playback, "PLAYING")
 }

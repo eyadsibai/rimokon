@@ -87,7 +87,7 @@ func TestASilentPlayerAwayFromHome(t *testing.T) {
 	const host = "192.0.2.9"
 	route.Saved(map[string]string{host: "1"})
 	t.Cleanup(func() { route.Saved(nil) })
-	want := host + " didn't answer DLNA discovery. Is the TV on? If it is, its answer may not get through the remote route. " +
+	want := "the TV didn't answer DLNA discovery. Is it on? If it is, its answer may not get through the remote route. " +
 		"If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host."
 	if err := silent(host); !errors.Is(err, ErrDiscoveryTimeout) || err.Error() != want {
 		t.Errorf("%q", err)

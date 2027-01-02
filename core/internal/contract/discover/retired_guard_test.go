@@ -23,7 +23,7 @@ func TestNoDiscovery_OutputAndAliases(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'samsung'\nhost = '192.0.2.30'\n")
 	h.Stub("avahi-resolve", `echo called >>"$HOME/lookup"; exit 99`)
-	const notice = searching + "discover: not searching the network (BEAM_NO_DISCOVERY is set)\n"
+	const notice = searching + "beam: not searching the network (BEAM_NO_DISCOVERY is set)\n"
 	for _, tc := range []struct {
 		args []string
 		out  string

@@ -42,9 +42,16 @@ type speakerCommand struct {
 	setup error // why the speaker can't be used as it's set up (sp is nil then)
 }
 
+// thisSpeaker is what a sentence calls a speaker that was picked by its address, and has no name.
+const thisSpeaker = "this speaker"
+
 // speakerSetupError reports a configured kind with no driver.
 func (b *beam) speakerSetupError(c device.SpeakerConfig) int {
-	return b.die(fmt.Sprintf("speaker %s has an unknown kind '%s' (%s)", or(c.Name, c.Host), c.Kind, config.OneOf(config.OwnSpeakerKinds)))
+	what := thisSpeaker
+	if c.Name != "" {
+		what = "speaker " + c.Name
+	}
+	return b.die(fmt.Sprintf("%s has an unknown kind '%s' (%s)", what, c.Kind, config.OneOf(config.OwnSpeakerKinds)))
 }
 
 // openSpeaker is the configured speaker; false: no driver for its kind.
@@ -244,7 +251,7 @@ func (b *beam) sonos(ctx context.Context, args []string, spk *config.Dict) int {
 		only = choice.Value("name")
 	}
 	if kind != "sonos" {
-		return b.usage(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, host), kind))
+		return b.usage(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, "this"), kind))
 	}
 	if host == "" { // a line with no address: soco-cli would look for a speaker itself
 		return b.die("the Sonos has no address; set host in its [speaker.<name>] table")
@@ -298,11 +305,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 			out, err = c.sp.(device.SonosCommander).TransportCommand(ctx, name)
 		}
 		if err != nil {
-			f := &withoutControls{w: c.stderr}
-			fmt.Fprintln(f, "Error:", c.words(err))
-			f.flush()
-			c.logErr = c.logged(err, " (its message is on stderr)")
-			return 1
+			return c.fail(err)
 		}
 		f := &withoutControls{w: c.stdout}
 		if _, err := fmt.Fprint(f, out); err != nil || f.flush() != nil {

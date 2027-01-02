@@ -28,9 +28,9 @@ const (
 	atvElse  = "192.0.2.17"
 	atvOther = "02:00:00:00:00:41"
 	atvPrint = keys + "/den.androidtv-fingerprint"
-	atvGone  = "beam: a different device answers at " + atvOld + " than the one saved for den. " +
+	atvGone  = "beam: a different device answers at the TV's address than the one saved. " +
 		"If it's the right TV, pair it again with: rimokon -t den pair\n"
-	atvOff = "beam: TV at " + atvOld + " not reachable (Couldn't connect to " + atvOld + ":6466). Is it on? Try: rimokon on\n"
+	atvOff = "beam: TV not reachable (connection refused). Is it on? Try: rimokon on\n"
 )
 
 // androidOptions are what a simulated Android TV has of its own (sim).

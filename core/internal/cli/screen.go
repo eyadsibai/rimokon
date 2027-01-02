@@ -314,7 +314,7 @@ func (c *command) shot(ctx context.Context, args []string) int {
 		return c.gone("shot", err)
 	}
 	if image.LooksBlack(img) {
-		fmt.Fprintf(c.stderr, "note: %s\n", image.BlackNote)
+		say(c.stderr, image.BlackNote)
 	}
 	// The TV sends a JPEG: a .jpg gets that file as it came, anything else a PNG of it
 	var data []byte
@@ -358,7 +358,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 		return c.say(err)
 	}
 	if image.BlackPNG(img.Data) {
-		fmt.Fprintf(c.stderr, "note: %s\n", image.BlackNote)
+		say(c.stderr, image.BlackNote)
 	}
 	if len(args) > 0 && args[0] == "-" {
 		if _, err := c.stdout.Write(img.Data); err != nil {
@@ -689,7 +689,7 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 		io.Copy(io.Discard, conn)
 		close(drained)
 	}()
-	fmt.Fprintln(c.stderr, "watching the TV; close the window or press Ctrl+C to stop")
+	say(c.stderr, "watching the TV; close the window or press Ctrl+C to stop")
 	// wait waits d, false when mpv has gone or beam is stopped meanwhile
 	wait := func(d time.Duration) bool { return waitUnless(d, exited, drained, ctx.Done()) }
 	warned, n := false, 0
@@ -707,7 +707,7 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 			continue
 		}
 		if !warned && sh.black(img) {
-			fmt.Fprintf(c.stderr, "note: %s\n", image.BlackNote)
+			say(c.stderr, image.BlackNote)
 			warned = true
 		}
 		// Two files in turn, so mpv never reads one while the next is written

@@ -77,7 +77,7 @@ func (s *supervisor) prompt(stdin io.Reader, stdout, stderr io.Writer) error {
 			return nil
 		}
 		if errors.Is(readErr, errCommand) {
-			fmt.Fprintln(stderr, errCommand)
+			say(stderr, errCommand)
 			continue
 		}
 		if readErr != nil && !errors.Is(readErr, io.EOF) {
@@ -89,7 +89,7 @@ func (s *supervisor) prompt(stdin io.Reader, stdout, stderr io.Writer) error {
 		words, err := parseLine(line)
 		switch {
 		case err != nil:
-			fmt.Fprintln(stderr, err)
+			say(stderr, err)
 		case len(words) == 0:
 		case slices.Equal(words, []string{"exit"}):
 			return nil
@@ -104,7 +104,7 @@ func (s *supervisor) prompt(stdin io.Reader, stdout, stderr io.Writer) error {
 				return err
 			}
 			if err != nil && s.ctx.Err() == nil {
-				fmt.Fprintln(stderr, err)
+				say(stderr, err)
 			}
 		}
 		if readErr == io.EOF {
@@ -141,7 +141,7 @@ func (s *supervisor) promptAction(a action, stdin io.Reader, stdout, stderr io.W
 		return err
 	}
 	if code != 0 && s.ctx.Err() == nil {
-		fmt.Fprintf(stderr, "exit %d\n", code)
+		say(stderr, fmt.Sprintf("exit %d", code))
 	}
 	return nil
 }

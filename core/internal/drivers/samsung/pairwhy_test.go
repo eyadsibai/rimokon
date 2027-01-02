@@ -28,12 +28,12 @@ func TestWhyPairingFailed(t *testing.T) {
 		{"in standby, and its port refuses", func(tv *fakeTV, d *Driver) { tv.power, d.tlsPort = "standby", "1" }, false, device.PairStandby,
 			device.ErrUnreachable, "pairing failed: "},
 		{"in standby, by address", func(tv *fakeTV, _ *Driver) { tv.power = "standby" }, true, device.PairStandby, device.ErrUnreachable,
-			"127.0.0.1 doesn't look like a Samsung TV that's on"},
+			"no Samsung TV that's on answers at the address"},
 		// Anything else says nothing about standby
 		{"an odd power state", func(tv *fakeTV, _ *Driver) { tv.power = "rebooting" }, true, device.PairUnknown, device.ErrUnreachable,
-			"127.0.0.1 doesn't look like a Samsung TV that's on"},
+			"no Samsung TV that's on answers at the address"},
 		{"not a TV's answer", func(tv *fakeTV, _ *Driver) { tv.info = "text" }, true, device.PairUnknown, device.ErrUnreachable,
-			"127.0.0.1 doesn't look like a Samsung TV that's on"},
+			"no Samsung TV that's on answers at the address"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fresh(t, living)

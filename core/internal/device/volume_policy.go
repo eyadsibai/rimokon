@@ -94,7 +94,7 @@ func (settings *AudioPolicySettings) snapshot() (*config.Dict, error) {
 		}
 		settings.mu.Unlock()
 		if warn {
-			fmt.Fprintf(w, "%s: config.toml could not be read; using last valid volume settings\n", prefix)
+			fmt.Fprintln(w, prefix+"config.toml could not be read; using last valid volume settings")
 		}
 		return last, nil
 	}

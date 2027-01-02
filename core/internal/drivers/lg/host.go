@@ -27,7 +27,7 @@ const mdnsName = "LGwebOSTV.local"
 // debug is a timing line on stderr with LGTV_DEBUG=1.
 func debug(msg string) {
 	if v := os.Getenv("LGTV_DEBUG"); v != "" && v != "0" {
-		fmt.Fprintf(os.Stderr, "%s debug: %s\n", naming.Command(), msg)
+		fmt.Fprintln(os.Stderr, naming.Front("debug")+msg)
 	}
 }
 
@@ -165,7 +165,7 @@ func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 		case found == "":
 			return errNoTV
 		case c.anotherTV(found):
-			return device.Wrap(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't %s's; if it is %[2]s, set tv.%[2]s.host in %[3]s", found, c.name, config.ConfigFile()), device.ErrNoTV)
+			return device.Wrap(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't this TV's; if it's the same TV, set tv.%s.host in %s", found, c.name, config.ConfigFile()), device.ErrNoTV)
 		}
 		return use(found)
 	}

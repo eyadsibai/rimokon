@@ -76,7 +76,7 @@ func TestAway_AnotherAtItsAddress(t *testing.T) {
 		}
 		far.Late(3 * time.Second)
 		if away {
-			h.Beam("tv", "host").Want(1, "", strings.TrimSuffix(anotherDevice(far.Host, "living"), "\n")+
+			h.Beam("tv", "host").Want(1, "", strings.TrimSuffix(anotherDevice("living"), "\n")+
 				". If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n")
 			return
 		}

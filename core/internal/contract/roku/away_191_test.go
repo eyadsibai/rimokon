@@ -50,7 +50,7 @@ func TestAway_ALongWay(t *testing.T) {
 			return
 		}
 		contract.Within(t, late, func() {
-			h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Roku at "+far.Host+" didn't answer\n")
+			h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Roku didn't answer\n")
 		})
 	})
 	t.Run("every device", func(t *testing.T) {

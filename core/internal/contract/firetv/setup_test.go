@@ -115,7 +115,7 @@ func TestSetupWithoutAnAnswer(t *testing.T) {
 		says []string
 	}{
 		"debugging stays off": {map[string]any{"debugging": false}, []string{"Waiting for it.",
-			"ADB debugging is off on the Fire TV at ", "Likely: ADB Debugging is off on the TV.\nTry: turn it on there: Settings > My Fire TV > "}},
+			"ADB debugging is off on the Fire TV (", "Likely: ADB Debugging is off on the TV.\nTry: turn it on there: Settings > My Fire TV > "}},
 		"nobody answers, or Cancel": {nil, []string{asks, "nobody allowed this computer on the Fire TV",
 			"somebody chose Cancel: the TV doesn't say which.\n", "choose OK within 2 minutes.\n"}},
 		"the TV refuses": {map[string]any{"prompt": sim.HungUp}, []string{asks, "the Fire TV refused this computer", "choose OK on the TV.\n"}},

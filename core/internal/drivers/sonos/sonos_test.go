@@ -299,7 +299,7 @@ func TestRepliesWithoutTheAnswer(t *testing.T) {
 	}
 }
 
-var noAnswer = regexp.MustCompile(`^no answer from the Sonos at 127\.0\.0\.1 \(.+\)$`)
+var noAnswer = regexp.MustCompile(`^no answer from the Sonos \(.+\)$`)
 
 func TestNoAnswer(t *testing.T) {
 	// nothing at the address
@@ -329,7 +329,7 @@ func TestNoAnswer(t *testing.T) {
 	f.on("GetVolume", func(http.ResponseWriter) { <-done })
 	start := time.Now()
 	_, err = sp.Volume(ctx)
-	if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos at 127.0.0.1 (timed out)" ||
+	if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos (timed out)" ||
 		time.Since(start) > 3*time.Second {
 		t.Errorf("silence: %v after %v", err, time.Since(start))
 	}
@@ -343,7 +343,7 @@ func TestNoAnswer(t *testing.T) {
 			port := rawServer(t, reply)
 			t.Setenv("BEAM_SONOS_PORT", strconv.Itoa(port))
 			_, err := open(t, "127.0.0.1").Volume(ctx)
-			if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos at 127.0.0.1 "+want {
+			if !errors.Is(err, device.ErrNoAnswer) || err.Error() != "no answer from the Sonos "+want {
 				t.Errorf("%q", err)
 			}
 		})

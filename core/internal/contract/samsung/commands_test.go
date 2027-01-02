@@ -31,19 +31,19 @@ func TestStatus_ParamsAreRefusedBeforeAnythingAsksTheTV(t *testing.T) {
 func TestStatus_TheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("status").Want(0, "", notReachable(nowhere))
+	h.Beam("status").Want(0, "", notReachable)
 }
 
 func TestStatus_ATVThatNeverAnswers(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"silent": []string{"rest"}})
-	h.Beam("status").Want(0, "", notReachable(h.host))
+	h.Beam("status").Want(0, "", notReachable)
 }
 
 func TestStatus_AReplyThatIsntJSONIsNotReachable(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"garbled": "text"})
-	h.Beam("status").Want(0, "", notReachable(h.host))
+	h.Beam("status").Want(0, "", notReachable)
 }
 
 func TestStatus_AReplyWithNoDeviceIsOn(t *testing.T) {
@@ -145,7 +145,7 @@ func TestPower_OffWhenTheReplyIsntJSON(t *testing.T) {
 func TestPower_OffWhenTheReplyIsntADeviceDescription(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"garbled": "no_device"})
-	h.Beam("off").Want(1, "", "beam: the TV at "+h.host+" sent an answer that isn't a device description, so the power key wasn't sent\n")
+	h.Beam("off").Want(1, "", "beam: the TV sent an answer that isn't a device description, so the power key wasn't sent\n")
 	h.wantKeys()
 }
 
@@ -175,7 +175,7 @@ func TestPower_OnWithoutASavedMAC(t *testing.T) {
 
 func TestPower_OnForATVGivenBySamsungtvHost(t *testing.T) {
 	h := newTV(t)
-	h.with(noWOL, "SAMSUNGTV_HOST="+nowhere).Beam("on").Want(1, "", "beam: the TV at "+nowhere+" isn't on, and Wake-on-LAN needs "+
+	h.with(noWOL, "SAMSUNGTV_HOST="+nowhere).Beam("on").Want(1, "", "beam: the TV isn't on, and Wake-on-LAN needs "+
 		"its MAC address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)\n")
 }
 
@@ -243,8 +243,8 @@ func TestSound_InStandbyDLNASaysSo(t *testing.T) {
 		t.Run(name(args), func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(to{"power": "standby"})
-			h.Beam(args...).Want(1, "", "beam: "+h.host+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n"+
-				"probably dropping the reply. Fix it once with:  rimokon firewall\n")
+			h.Beam(args...).Want(1, "", "beam: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is "+
+				"probably dropping the reply. Fix it once with: rimokon firewall\n")
 		})
 	}
 }
@@ -294,14 +294,14 @@ func TestKeys_NoKeys(t *testing.T) {
 func TestKeys_TheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(nowhere, ".+"))
+	h.Beam("key", "up").WantMatch(1, "", didntTake(".+"))
 }
 
 func TestKeys_InStandby(t *testing.T) {
 	// The WebSocket isn't served in standby: the handshake's 503 is the reason
 	h := newTV(t)
 	h.sim.Set(to{"power": "standby"})
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, "Handshake status 503 Service Unavailable.*"))
+	h.Beam("key", "up").WantMatch(1, "", didntTake("Handshake status 503 Service Unavailable.*"))
 }
 
 func TestKeys_ATVThatNeverAnswers(t *testing.T) {
@@ -311,7 +311,7 @@ func TestKeys_ATVThatNeverAnswers(t *testing.T) {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(set)
-			h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press (Connection timed out). "+
+			h.Beam("key", "up").Want(1, "", "beam: the TV didn't take the key press (Connection timed out). "+
 				"Is it on and paired? If it asks whether to allow this computer, run: rimokon -t living pair\n")
 		})
 	}
@@ -331,7 +331,7 @@ func TestKeys_MediaKeys(t *testing.T) {
 func TestKeys_AMediaKeyWithTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("pause").WantMatch(1, "", didntTake(nowhere, ".+"))
+	h.Beam("pause").WantMatch(1, "", didntTake(".+"))
 }
 
 func TestInputs_NoArgumentOpensTheSourceMenu(t *testing.T) {
@@ -450,6 +450,6 @@ func TestWhichTV_TheTVNamedFirst(t *testing.T) {
 	for _, args := range [][]string{{"living", "vol"}, {"liv", "vol"}, {"-t", "living", "vol"}, {"--tv=living", "vol"}} {
 		h.Beam(args...).Want(0, "15\n", "")
 	}
-	h.Beam("bedroom", "status").Want(0, "", notReachable(nowhere))
+	h.Beam("bedroom", "status").Want(0, "", notReachable)
 	h.Beam("-t", "bed", "off").Want(0, "already off\n", "")
 }

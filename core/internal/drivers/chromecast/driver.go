@@ -135,7 +135,7 @@ func (d *Driver) dial(ctx context.Context, look bool) (c *castv2.Conn, host stri
 	}
 	if c, err = castv2.Dial(ctx, host); err != nil {
 		// chromecast.py's words, whatever went wrong (refused, silent, dropped)
-		return nil, "", device.Wrap(device.ErrUnreachable, route.Lost(host, "can't reach the Cast device at "+host), err)
+		return nil, "", device.Wrap(device.ErrUnreachable, route.Lost(host, "can't reach the Cast device"), err)
 	}
 	return c, host, nil
 }

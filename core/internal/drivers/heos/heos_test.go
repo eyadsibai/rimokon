@@ -178,8 +178,8 @@ func TestCommands(t *testing.T) {
 func TestLevel(t *testing.T) {
 	for message, want := range map[string]string{"pid=5&level=0": "0", "level= 4_2 ": "42", "level=٤٢": "42", "level=%34%32": "42",
 		"level=100": "100", "x&level=1&level=2": "2",
-		"level=101": "127.0.0.1 answered a volume out of range: 101", "level=-1": "127.0.0.1 answered a volume out of range: -1",
-		"level=1.5": "127.0.0.1 answered get_volume without a volume", "pid=5": "127.0.0.1 answered get_volume without a volume"} {
+		"level=101": "the HEOS speaker answered a volume out of range: 101", "level=-1": "the HEOS speaker answered a volume out of range: -1",
+		"level=1.5": "the HEOS speaker answered get_volume without a volume", "pid=5": "the HEOS speaker answered get_volume without a volume"} {
 		s := serve(t, map[string]string{"get_volume": reply("get_volume", message)})
 		v, err := open(t, "127.0.0.1", s.port, "pid", "5").Volume(context.Background())
 		if err != nil {
@@ -195,12 +195,12 @@ func TestPlayer(t *testing.T) {
 		`[{"pid": 1, "ip": "192.0.2.1"}, {"pid": -2, "ip": "127.0.0.1"}]`: "-2",
 		`[{"pid": "3"}]`:                    "3",
 		`[{"pid": "x"}, 5, {}, {"pid": 4}]`: "4",
-		`[{"pid": 1, "ip": "127.0.0.1"}, {"pid": 2, "ip": "127.0.0.1"}]`:                          "several HEOS players and none at 127.0.0.1:  (pid=1),  (pid=2); set pid = \"<id>\" in its [speaker.<name>] table",
-		`[{"pid": 1, "name": "A\u001b[2J\nB"}, {"pid": 2, "name": null}]`:                         "several HEOS players and none at 127.0.0.1: A[2J B (pid=1), (pid=2); set pid = \"<id>\" in its [speaker.<name>] table",
-		`[{"pid": 1, "name": "A", "ip": ["127.0.0.1"]}, {"pid": 2, "name": "B", "ip": {"a": 1}}]`: "several HEOS players and none at 127.0.0.1: A (pid=1), B (pid=2); set pid = \"<id>\" in its [speaker.<name>] table",
-		`[]`:   "127.0.0.1 has no HEOS players",
-		`null`: "127.0.0.1 answered get_players with no list of players",
-		`{}`:   "127.0.0.1 answered get_players with no list of players",
+		`[{"pid": 1, "ip": "127.0.0.1"}, {"pid": 2, "ip": "127.0.0.1"}]`:                          "several HEOS players and none at this address:  (pid=1),  (pid=2); set pid = \"<id>\" in its [speaker.<name>] table",
+		`[{"pid": 1, "name": "A\u001b[2J\nB"}, {"pid": 2, "name": null}]`:                         "several HEOS players and none at this address: A[2J B (pid=1), (pid=2); set pid = \"<id>\" in its [speaker.<name>] table",
+		`[{"pid": 1, "name": "A", "ip": ["127.0.0.1"]}, {"pid": 2, "name": "B", "ip": {"a": 1}}]`: "several HEOS players and none at this address: A (pid=1), B (pid=2); set pid = \"<id>\" in its [speaker.<name>] table",
+		`[]`:   "the HEOS speaker has no players",
+		`null`: "the HEOS speaker answered get_players with no list of players",
+		`{}`:   "the HEOS speaker answered get_players with no list of players",
 	} {
 		s := serve(t, map[string]string{"get_players": players(list)})
 		err := open(t, "127.0.0.1", s.port).Mute(context.Background(), true)
@@ -235,7 +235,7 @@ func TestPlayerByTheAddressReached(t *testing.T) {
 
 func TestReplies(t *testing.T) {
 	good := reply("get_volume", "level=33")
-	odd := "127.0.0.1 answered something that isn't HEOS"
+	odd := "the speaker answered something that isn't HEOS"
 	for before, want := range map[string]string{
 		"":             "",
 		"\r\n \t\r\n":  "",
@@ -270,7 +270,7 @@ func TestRefused(t *testing.T) {
 		"no reason": "no reason", "": "it failed", "text=\x07": "it failed", "text=" + strings.Repeat("é", 250): strings.Repeat("é", 200)} {
 		s := serve(t, map[string]string{"set_mute": refusal("set_mute", message)})
 		wantErr(t, open(t, "127.0.0.1", s.port, "pid", "5").Mute(context.Background(), true), device.ErrRefused,
-			"127.0.0.1 refused player/set_mute: "+why)
+			"the HEOS speaker refused player/set_mute: "+why)
 	}
 }
 
@@ -287,7 +287,7 @@ func TestTooLong(t *testing.T) {
 			t.Errorf("%d bytes: %v", c.size, err)
 		}
 		if !c.ok {
-			wantErr(t, err, device.ErrBadReply, "127.0.0.1 sent an answer that's too long (HEOS)")
+			wantErr(t, err, device.ErrBadReply, "the HEOS speaker sent an answer that's too long")
 		}
 	}
 }
@@ -296,12 +296,12 @@ func TestNoAnswer(t *testing.T) {
 	ctx := context.Background()
 	s := serve(t, map[string]string{"get_volume": `{"heos": <close>`})
 	_, err := open(t, "127.0.0.1", s.port, "pid", "5").Volume(ctx)
-	wantErr(t, err, device.ErrNoAnswer, "127.0.0.1 closed the connection (HEOS)")
+	wantErr(t, err, device.ErrNoAnswer, "the HEOS speaker closed the connection")
 
 	patient(t, 100*time.Millisecond)
 	s = serve(t, map[string]string{"get_volume": ""})
 	_, err = open(t, "127.0.0.1", s.port, "pid", "5").Volume(ctx)
-	wantErr(t, err, device.ErrNoAnswer, "127.0.0.1 didn't answer in time (HEOS)")
+	wantErr(t, err, device.ErrNoAnswer, "the HEOS speaker didn't answer in time")
 
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -310,7 +310,7 @@ func TestNoAnswer(t *testing.T) {
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
 	_, err = open(t, "127.0.0.1", port).Volume(ctx)
-	wantErr(t, err, device.ErrUnreachable, fmt.Sprintf("can't reach 127.0.0.1 (HEOS, port %d): Connection refused", port))
+	wantErr(t, err, device.ErrUnreachable, fmt.Sprintf("can't reach the HEOS speaker (port %d): Connection refused", port))
 }
 
 // brokenConn fails each read and write with its errors (none: it works, and reads nothing).
@@ -334,30 +334,30 @@ func TestABrokenConnection(t *testing.T) {
 		conn brokenConn
 		want string
 	}{
-		{brokenConn{read: reset}, "lost 127.0.0.1 (HEOS): Connection reset by peer"},
-		{brokenConn{write: reset, read: timedOut}, "lost 127.0.0.1 (HEOS): Connection reset by peer"},
-		{brokenConn{read: timedOut}, "127.0.0.1 didn't answer in time (HEOS)"},
-		{brokenConn{read: errors.New("some reason")}, "lost 127.0.0.1 (HEOS): some reason"},
+		{brokenConn{read: reset}, "lost the HEOS speaker: Connection reset by peer"},
+		{brokenConn{write: reset, read: timedOut}, "lost the HEOS speaker: Connection reset by peer"},
+		{brokenConn{read: timedOut}, "the HEOS speaker didn't answer in time"},
+		{brokenConn{read: errors.New("some reason")}, "lost the HEOS speaker: some reason"},
 	} {
 		dial = func(context.Context, string, string) (net.Conn, error) { return c.conn, nil }
 		wantErr(t, open(t, "127.0.0.1", 1255).Mute(context.Background(), true), device.ErrNoAnswer, c.want)
 	}
 	dial = func(context.Context, string, string) (net.Conn, error) { return nil, timedOut }
-	wantErr(t, open(t, "127.0.0.1", 1255).Mute(context.Background(), true), device.ErrNoAnswer, "127.0.0.1 didn't answer (HEOS, port 1255)")
+	wantErr(t, open(t, "127.0.0.1", 1255).Mute(context.Background(), true), device.ErrNoAnswer, "the HEOS speaker didn't answer (port 1255)")
 }
 
 // What the first of a command's requests is refused is the answer, and nothing else is sent.
 func TestRefusedOnTheWay(t *testing.T) {
 	ctx := context.Background()
 	s := serve(t, map[string]string{"get_players": refusal("get_players", "text=no"), "get_volume": refusal("get_volume", "text=no")})
-	wantErr(t, open(t, "127.0.0.1", s.port).Mute(ctx, true), device.ErrRefused, "127.0.0.1 refused player/get_players: no")
-	wantErr(t, open(t, "127.0.0.1", s.port, "pid", "5").SetVolume(ctx, device.VolumeChange{Step: 20}), device.ErrRefused, "127.0.0.1 refused player/get_volume: no")
+	wantErr(t, open(t, "127.0.0.1", s.port).Mute(ctx, true), device.ErrRefused, "the HEOS speaker refused player/get_players: no")
+	wantErr(t, open(t, "127.0.0.1", s.port, "pid", "5").SetVolume(ctx, device.VolumeChange{Step: 20}), device.ErrRefused, "the HEOS speaker refused player/get_volume: no")
 	if len(s.said()) != 2 {
 		t.Errorf("%q", s.said())
 	}
 	// and a refusal that says nothing at all
 	s = serve(t, map[string]string{"set_mute": `{"heos": {"command": "player/set_mute", "result": "fail"}}` + "\r\n"})
-	wantErr(t, open(t, "127.0.0.1", s.port, "pid", "5").Mute(ctx, true), device.ErrRefused, "127.0.0.1 refused player/set_mute: it failed")
+	wantErr(t, open(t, "127.0.0.1", s.port, "pid", "5").Mute(ctx, true), device.ErrRefused, "the HEOS speaker refused player/set_mute: it failed")
 }
 
 // An address that never answers, or a name whose lookup hangs, is "didn't answer".
@@ -368,7 +368,7 @@ func TestConnectingIsHeldToTheDeadline(t *testing.T) {
 		dial = speaker.Dial(func(ctx context.Context, _, _ string) (net.Conn, error) { <-ctx.Done(); return nil, hangs })
 		patient(t, 50*time.Millisecond)
 		_, err := open(t, "192.0.2.1", 1255).Volume(context.Background())
-		wantErr(t, err, device.ErrNoAnswer, "192.0.2.1 didn't answer (HEOS, port 1255)")
+		wantErr(t, err, device.ErrNoAnswer, "the HEOS speaker didn't answer (port 1255)")
 	}
 }
 
@@ -396,7 +396,7 @@ func TestStatus(t *testing.T) {
 	}
 	s = serve(t, map[string]string{"get_volume": reply("get_volume", "level=30"), "get_mute": refusal("get_mute", "text=no")})
 	_, err = open(t, "127.0.0.1", s.port, "pid", "5").Status(ctx)
-	wantErr(t, err, device.ErrRefused, "127.0.0.1 refused player/get_mute: no")
+	wantErr(t, err, device.ErrRefused, "the HEOS speaker refused player/get_mute: no")
 	// any part that fails fails it all
 	for name, message := range map[string]string{"get_mute": "state=maybe", "get_volume": "", "get_play_state": ""} {
 		bad := map[string]string{}

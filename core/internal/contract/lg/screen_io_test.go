@@ -178,7 +178,7 @@ func TestScreenUsageBeforeTheTVIsOff(t *testing.T) {
 	for _, args := range [][]string{
 		{"open", "https://example.com"}, {"type", "hi"}, {"gridtype", "x"}, {"shot"}, {"play"}, {"rew"},
 	} {
-		h.Beam(args...).WantMatch(1, "", unreachable(h.host))
+		h.Beam(args...).WantMatch(1, "", unreachable)
 	}
 	// A mistake in the command is said first, whether the TV is on or not
 	for _, args := range [][]string{{"open"}, {"type"}, {"gridtype"}, {"shot", "x.gif"}, {"peek", "soon"}} {
@@ -186,7 +186,7 @@ func TestScreenUsageBeforeTheTVIsOff(t *testing.T) {
 			t.Errorf("beam %q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
 		}
 	}
-	h.Beam("pair").WantMatch(1, "", strings.Replace(unreachable(h.host), ` Is it on\? Try: rimokon on`, "", 1)+regexp.QuoteMeta("The TV's address answers, but refuses the remote's port.\n"+
+	h.Beam("pair").WantMatch(1, "", strings.Replace(unreachable, ` Is it on\? Try: rimokon on`, "", 1)+regexp.QuoteMeta("The TV's address answers, but refuses the remote's port.\n"+
 		"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"))
 }
 

@@ -3,7 +3,6 @@ package androidtv
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io/fs"
 	"net"
 	"os"
@@ -172,11 +171,11 @@ func (d *Driver) theTV(h string, p remotev2.Peer, voice bool) error {
 	case p.Key == saved, h == d.host && (!voice || saved == ""): // (none saved: this one's is, once it's open)
 		return nil
 	case h == d.host:
-		return anotherTV{device.Errorf(device.ErrNotPaired, fmt.Sprintf("the TV at %s has another key than when %s was paired, so what you say doesn't go there. "+
-			"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair")))}
+		return anotherTV{device.Errorf(device.ErrNotPaired, "the TV has another key than when it was paired, so what you say doesn't go there. "+
+			"If it's the right TV, pair it again with: "+d.beam("pair"))}
 	}
-	return anotherTV{device.Errorf(device.ErrNotPaired, route.Lost(h, fmt.Sprintf("a different device answers at %s than the one saved for %s. "+
-		"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair"))))}
+	return anotherTV{device.Errorf(device.ErrNotPaired, route.Lost(h, "a different device answers at the TV's address than the one saved. "+
+		"If it's the right TV, pair it again with: "+d.beam("pair")))}
 }
 
 // otherMAC says whether the MAC address in the TV's certificate is known not to be the one saved.

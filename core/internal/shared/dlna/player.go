@@ -2,7 +2,7 @@ package dlna
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"net"
 	"strings"
 	"time"
@@ -118,7 +118,7 @@ func Facing(ctx context.Context, host string) (string, error) {
 	}
 	c, err := netdial.Dialer{Timeout: findTime}.DialContext(ctx, "udp4", net.JoinHostPort(host, "9"))
 	if err != nil {
-		return "", fmt.Errorf("can't reach %s: %s", host, reasonFor(err))
+		return "", errors.New("can't reach the TV: " + reasonFor(err))
 	}
 	defer c.Close()
 	return c.LocalAddr().(*net.UDPAddr).IP.String(), nil

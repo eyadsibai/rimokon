@@ -226,8 +226,8 @@ func TestAllInventoryEmptyAndBadFlags(t *testing.T) {
 	if len(inventoryRows(t, data, "tvs")) != 0 || len(inventoryRows(t, data, "speakers")) != 0 {
 		t.Fatalf("unexpected devices: %v", data)
 	}
-	h.Beam("status", "--all", "--wrong").Want(2, "", "usage: beam status [--all] [--json]\n")
-	h.Run("rimokon", "status", "--all", "--wrong").Want(2, "", "usage: rimokon status [--all] [--json]\n")
+	h.Beam("status", "--all", "--wrong").Want(2, "", "beam: usage: rimokon status [--all] [--json]\n")
+	h.Run("rimokon", "status", "--all", "--wrong").Want(2, "", "rimokon: usage: rimokon status [--all] [--json]\n")
 	h.write("[tv.empty]\n")
 	data = decode(t, h.Run("rimokon", "status", "--all", "--json").Out)
 	assertInventoryFields(t, inventoryRows(t, data, "tvs")["empty"], map[string]any{"kind": "", "reachable": false, "power": nil})

@@ -110,7 +110,7 @@ func (b *beam) libraryDLNABrowse(ctx context.Context, args []string) error {
 	}
 	if !asJSON {
 		if l.Server == "" {
-			fmt.Fprintln(b.stderr, "browse only: use rimokon library add dlna to verify this server before playing")
+			say(b.stderr, "browse only: use rimokon library add dlna to verify this server before playing")
 		}
 		b.printRows(page.Rows, false)
 		if page.NextOffset != nil {

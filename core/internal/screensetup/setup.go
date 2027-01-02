@@ -342,7 +342,7 @@ func (s *Setup) offerToPair(ctx context.Context) error {
 	}
 	paired, err := s.Pair(ctx)
 	if why := (*Error)(nil); errors.As(err, &why) {
-		s.say("rimokon screen pair: " + why.Message)
+		s.say("not paired: " + why.Message)
 		return nil
 	} else if err != nil || !paired {
 		return err

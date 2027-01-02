@@ -51,7 +51,7 @@ func (p *pipeState) watch(ctx context.Context, tv *TV, wakeOnOpen bool, leave <-
 			// This uses the same configuration snapshot as the connected
 			// session. A refusal to wake doesn't end an otherwise live pipe.
 			if _, err := tv.conf.wake(ctx); err != nil {
-				fmt.Fprintf(tv.stderr(), "%s pipe: wake: %s\n", naming.Command(), err)
+				fmt.Fprintln(tv.stderr(), naming.Front("pipe", "wake")+err.Error())
 			}
 		}
 	}

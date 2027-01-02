@@ -140,7 +140,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 	if what == "pair" {
 		if why := b.cantPair(tv); why != "" {
 			b.logErr = why
-			fmt.Fprintln(b.stderr, naming.Command()+" screen: "+why)
+			say(b.stderr, why)
 			return 1
 		}
 	}
@@ -190,7 +190,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 		fmt.Fprintln(b.stderr)
 		return 130
 	case err != nil:
-		fmt.Fprintf(b.stderr, "%s screen pair: %v\n", naming.Command(), err)
+		say(b.stderr, err)
 		b.logErr = screensetup.Logged(err)
 		return 1
 	case !ok:
