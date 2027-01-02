@@ -83,6 +83,18 @@ func TestRelocation187ASlowTVAtADLNATVsAddress(t *testing.T) {
 	}
 }
 
+// One that takes its time and has moved says where its description is in its answer to the search. It isn't asked for
+// that again, which would take it as long once more.
+func TestRelocation187ASlowDLNATVThatMoved(t *testing.T) {
+	k := theDLNATV()
+	h, _ := knownHome(t, k, "")
+	r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.slowAt(knownNew, k.id)}, k.says("vol", "30")...)
+	want(t, r, 0, "", "")
+	if h.conf() != k.conf(knownNew) {
+		t.Errorf("the config is %q", h.conf())
+	}
+}
+
 // A TV that takes its time is learnt by the first command all the same, and by setup.
 func TestRelocation187ASlowDLNATVIsLearnt(t *testing.T) {
 	k := theDLNATV()

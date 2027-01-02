@@ -96,6 +96,11 @@ func TestToken901ASamsungThatMovedToACable(t *testing.T) {
 	if h.conf() != after {
 		t.Errorf("on the cable again the config is %q", h.conf())
 	}
+	key("on Wi-Fi once more", samsungOld, 0, "saved-token\n")
+	r = h.setup([]contract.Device{h.den(samsungIP)}, none) // it knows the TV on the cable too now
+	if r.Code != 0 || strings.Contains(r.Out, "[y/N]") || h.conf() != after {
+		t.Errorf("setup once it's confirmed: exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
+	}
 }
 
 // What took the TV's address, and says that it's the TV, is shown no token: the TV is looked for, and gets the key

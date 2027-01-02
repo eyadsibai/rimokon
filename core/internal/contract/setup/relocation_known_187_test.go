@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -181,6 +182,9 @@ func knownHome(t *testing.T, k knownKind, more string) (h *home, before string) 
 	h.write(before)
 	h.macs(knownOld, knownMAC)
 	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, k.says("vol", "10")...), 0, "", "")
+	if known, _ := filepath.Glob(h.Path("state/*/known/*.den.json")); len(known) != 1 {
+		t.Fatalf("the command didn't learn which %s it is", k.what)
+	}
 	h.macs(knownOld, knownOther, knownNew, knownMAC, knownPose, knownOther)
 	return h, before
 }
@@ -296,12 +300,11 @@ func TestRelocation187StatusLeavesADeviceThatIsntPaired(t *testing.T) {
 		h, before := knownHome(t, k, box)
 		h.Stub("tv-screen", "exit 1")
 		devices := []contract.Device{k.device(knownOld, k.other), k.device(knownNew, k.id)}
-		for _, words := range [][]string{{"status"}, {"status", "--json"}, {"status", "--all"}} {
-			all := k.says(words...)
-			if words[len(words)-1] == "--all" {
-				all = words
-			}
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, all...)
+		for _, words := range [][]string{k.says("status"), k.says("status", "--json"), {"status", "--all"}, {"status", "--all", "--json"}} {
+			h.macs(knownOld, knownMAC)
+			its := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, words...)
+			h.macs(knownOld, knownOther, knownNew, knownMAC)
+			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)
 			for _, d := range devices {
 				if how := k.searched(r.Heard[d.IP]); len(how) != 0 {
 					t.Errorf("%q: %s heard a search by %q", words, d.IP, how)
@@ -310,13 +313,16 @@ func TestRelocation187StatusLeavesADeviceThatIsntPaired(t *testing.T) {
 			if h.conf() != before {
 				t.Fatalf("%q: the config is %q", words, h.conf())
 			}
-			for _, its := range []string{"volume 25", "volume 30", "volume 10", `"volume": 25`, `"volume": 30`, `"reachable": true`} {
-				if strings.Contains(r.Out, its) {
-					t.Errorf("%q shows another device's: %q", words, r.Out)
-				}
+			if !k.shownAnswer(its.Out) || k.shownAnswer(r.Out) {
+				t.Errorf("%q shows another device's: %q\nits own: %q", words, r.Out, its.Out)
 			}
 		}
 	})
+}
+
+// shownAnswer says whether a status shows what the device at den's address answered.
+func (k knownKind) shownAnswer(status string) bool {
+	return regexp.MustCompile("volume:? +[0-9]|\"reachable\": ?true|den +" + k.kind + ".* now\n").MatchString(status)
 }
 
 // The volume limit for the device goes with it, also when its new address can't be saved.

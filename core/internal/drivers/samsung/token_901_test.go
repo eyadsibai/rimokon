@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const cableMAC = "02:00:00:00:00:33"
@@ -185,13 +186,12 @@ func TestTheTVAtANewMACAddress(t *testing.T) {
 			d.infoPort = up
 			macs["127.0.0.1"] = tvMAC
 			key("on Wi-Fi again", nil, 3)
-			macs["127.0.0.1"] = cableMAC
 			tv.set(func() { tv.tokens = map[string]bool{}; tv.next = "87654321" }) // it has forgotten Rimokon, and asks
 			key("with a new token", nil, 5)                                        // the old one, and then the new one
-			macs["127.0.0.1"] = tvMAC
-			key("with that on Wi-Fi", nil, 6)
 			macs["127.0.0.1"] = cableMAC
-			key("and on the cable", nil, 7)
+			key("with that on the cable, where it took the old one", nil, 6)
+			macs["127.0.0.1"] = tvMAC
+			key("and on Wi-Fi", nil, 7)
 			macs["127.0.0.1"] = otherMAC
 			if info == "" {
 				key("another device that gives the TV's", errNewMAC, 7)
@@ -230,19 +230,30 @@ func TestATVSavedWithoutItsMACAddress(t *testing.T) {
 		t.Errorf("another's status: %v, the config %q", err, conf(t))
 	}
 	macs["127.0.0.1"] = tvMAC
+	tv.set(func() { tv.info = what8001Says["it gives only zeros"] }) // while its Wi-Fi is off
+	if _, err := connect(t, d).Status(ctx); err != nil || conf(t) != before {
+		t.Errorf("its status without Wi-Fi: %v, the config %q", err, conf(t))
+	}
+	tv.set(func() { tv.info = "" })
 	if _, err := connect(t, d).Status(ctx); err != nil || conf(t) != savedAt("127.0.0.1", tvMAC) {
 		t.Errorf("its own status: %v, the config %q", err, conf(t))
 	}
 }
 
-// A TV saved by a name is whatever that name leads to: what counts is where the connection goes.
+// A TV saved by a name is whatever that name leads to: what counts is where the connection goes. With remote = true,
+// that's the router in front of the TV, whose MAC address says nothing of it.
 func TestTheTokenOfATVSavedByAName(t *testing.T) {
 	fresh(t, savedAt("localhost", tvMAC))
 	lan(t, "", map[string]string{"localhost": tvMAC, "127.0.0.1": otherMAC, "::1": otherMAC})
 	tv := newFakeTV(t)
 	token(t, "12345678")
+	tv.tokens["12345678"] = true
 	if err := connect(t, tv.at("localhost", tvMAC)).Key(context.Background(), "home"); !errors.Is(err, errNewMAC) || len(tv.tokensShown()) != 0 {
 		t.Errorf("%v, %d tokens shown", err, len(tv.tokensShown()))
+	}
+	t.Setenv(route.Selected, "localhost")
+	if err := connect(t, tv.at("localhost", tvMAC)).Key(context.Background(), "home"); err != nil || len(tv.tokensShown()) != 1 {
+		t.Errorf("with a remote route: %v, %d tokens shown", err, len(tv.tokensShown()))
 	}
 }
 
