@@ -258,7 +258,21 @@ func system(ctx context.Context, speakers []device.Speaker) (device.SpeakerSyste
 	return systems[first], nil
 }
 
+// look has what the speakers say of themselves. One that was away for a while goes on saying how the groups were then, so
+// it looks again until they all say the same of those that were named.
 func (h *House) look(ctx context.Context, w Wish) (*seen, error) {
+	for end := time.Now().Add(knownBy); ; {
+		s, err := see(ctx, w)
+		if err != nil || s.agree(ctx, s.as(s.groups)) || time.Now().After(end) {
+			return s, err
+		}
+		if err := soon(ctx); err != nil {
+			return nil, err
+		}
+	}
+}
+
+func see(ctx context.Context, w Wish) (*seen, error) {
 	configs, speakers, errs := open(ctx, w.Named)
 	var there []device.Speaker
 	var which []int // of those that were named
@@ -400,13 +414,20 @@ var (
 // made, and the others know of it later still. When that takes too long, they're what the first of the named ones says.
 func (s *seen) until(ctx context.Context, right func(now groups) bool) error {
 	for end := time.Now().Add(knownBy); !s.agree(ctx, right) && time.Now().Before(end); {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(looksAgain):
+		if err := soon(ctx); err != nil {
+			return err
 		}
 	}
 	return s.again(ctx)
+}
+
+func soon(ctx context.Context) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(looksAgain):
+		return nil
+	}
 }
 
 // agree is whether no room says anything else. One that doesn't answer in time says nothing.

@@ -175,3 +175,33 @@ func TestWhatTakesTheQueuesPlaceGivesSpeakersBack(t *testing.T) {
 		t.Errorf("the queue is for %v now", s)
 	}
 }
+
+// What's said of speakers' groups that aren't back yet is what the last try found, and it's said once.
+func TestGroupsThatArentBackYet(t *testing.T) {
+	k := newTable(t)
+	k.state, k.message = "idle", "Finished"
+	tried := func(why error, words ...string) string {
+		k.returning++
+		k.gaveBack(&rooms.Back{Words: words, Err: why})
+		return k.message
+	}
+	not := func(why string) string {
+		return " The speakers' groups aren't all back yet (" + why + "). It's tried again; to try now, run: rimokon cast stop"
+	}
+	const left = "office stays as somebody put it since."
+	for _, c := range []struct {
+		why   error
+		words []string
+		want  string
+	}{
+		{errors.New("bath is off"), []string{left}, "Finished. " + left + not("bath is off")},
+		{errors.New("bath is off"), nil, "Finished. " + left + not("bath is off")},
+		{errors.New("bath doesn't answer"), nil, "Finished. " + left + not("bath doesn't answer")},
+		{nil, nil, "Finished. " + left},
+		{nil, nil, "Finished. " + left},
+	} {
+		if got := tried(c.why, c.words...); got != c.want {
+			t.Errorf("after %v, %q:\n%s\nwant\n%s", c.why, c.words, got, c.want)
+		}
+	}
+}
