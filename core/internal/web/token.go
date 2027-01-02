@@ -3,10 +3,12 @@ package web
 import (
 	"crypto/rand"
 	"encoding/base64"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -46,24 +48,32 @@ func LoadToken(renew bool) (*Token, error) {
 
 // read takes the file's key, if there's a whole one.
 func (t *Token) read() bool {
-	st, err := os.Stat(t.path)
+	f, err := os.OpenFile(t.path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return false
 	}
-	data, err := os.ReadFile(t.path)
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() {
+		return false
+	}
+	const limit = 4096
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	value := strings.TrimSpace(string(data))
-	if err != nil || len(value) < 20 {
+	if err != nil || len(data) > limit || len(value) < 20 {
 		return false
 	}
 	rimokonlog.NoteSecret(value) // it's in no log, whatever an error says
 	t.value, t.seen = value, st
 	// One kept before (0.8.0 left the folder as it found it) is made private too
-	private(t.path, 0o600)
+	if perm := st.Mode().Perm(); perm&^0o600 != 0 {
+		f.Chmod(perm & 0o600)
+	}
 	private(filepath.Dir(t.path), 0o700)
 	return true
 }
 
-// private takes from path what isn't in mode: the group's and others' permissions.
+// private takes group and other permissions from the state folder.
 func private(path string, mode os.FileMode) {
 	if st, err := os.Stat(path); err == nil && st.Mode().Perm()&^mode != 0 {
 		os.Chmod(path, st.Mode().Perm()&mode)
