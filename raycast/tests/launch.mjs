@@ -170,7 +170,13 @@ export async function launch(command) {
     // test that waits for its end.
     press: (title, item) => act(named(actions(item), title)),
     pressReturn: (item) => act(actions(item)[0]),
-    fill: (title, to) => typed.set(named(fields(), title).id, to),
+    // fill types in a field, or picks as many files as its picker lets a person
+    fill(title, to) {
+      const field = named(fields(), title);
+      if (field.allowMultipleSelection === false && to.length > 1)
+        throw new Error(`"${title}" takes one file`);
+      typed.set(field.id, to);
+    },
     search: (text) => {
       sought = text;
     },
