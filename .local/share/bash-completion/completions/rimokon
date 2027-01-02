@@ -23,6 +23,8 @@ _rimokon_samsungtv_cmds="status on off vol mute unmute play pause stop ff rew in
 _rimokon_androidtv_cmds="pair status on off vol mute unmute play pause stop ff rew next prev input
   apps app foreground open youtube ytsearch key type voice remote pipe cast host adb shot peek
   playing seek close moonlight"
+_rimokon_firetv_cmds="pair status host on off vol mute unmute play pause stop ff rew next prev
+  playing seek apps app close foreground youtube ytsearch key type shot peek remote pipe"
 _rimokon_rokutv_cmds="find status host on off vol mute unmute play pause ff rew input apps app
   youtube key type remote pipe"
 _rimokon_cectv_cmds="status on off input vol mute unmute play pause stop ff rew next prev key
