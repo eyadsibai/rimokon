@@ -82,13 +82,13 @@ func fakeLounge(t *testing.T) func() []string {
 
 func TestPlayOn(t *testing.T) {
 	told := fakeLounge(t)
-	ok, err := PlayOn("screen-1", "Beam", "dQw4w9WgXcQ", 0, time.Now().Add(5*time.Second), func() { t.Error("told twice") })
+	ok, err := PlayOn("screen-1", "dQw4w9WgXcQ", 0, time.Now().Add(5*time.Second), func() { t.Error("told twice") })
 	if got := told(); !ok || err != nil || !slices.Equal(got, []string{"dQw4w9WgXcQ"}) {
 		t.Errorf("PlayOn: %v %v, told %q", ok, err, got)
 	}
 	// a lounge that isn't there: urllib's words, never the link
 	Lounge = "http://127.0.0.1:9/api/lounge"
-	if _, err := PlayOn("screen-1", "Beam", "dQw4w9WgXcQ", 0, time.Now().Add(time.Second), func() {}); err == nil ||
+	if _, err := PlayOn("screen-1", "dQw4w9WgXcQ", 0, time.Now().Add(time.Second), func() {}); err == nil ||
 		!strings.HasPrefix(err.Error(), "<urlopen error ") || strings.Contains(err.Error(), "127.0.0.1:9") {
 		t.Errorf("no lounge: %v", err)
 	}

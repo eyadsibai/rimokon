@@ -240,7 +240,7 @@ func TestOneCommand(t *testing.T) {
 	if got, want := log.sent(t), []string{"on e", "standby e", "as"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("sent %q, want %q", got, want)
 	}
-	single := []any{"-s", "-d", "1", "-t", "p", "-o", "Beam"}
+	single := []any{"-s", "-d", "1", "-t", "p", "-o", "Rimokon"}
 	if e := log.entries(t); len(e) == 0 || !reflect.DeepEqual(e[0]["argv"], single) {
 		t.Errorf("argv: %v", e)
 	}

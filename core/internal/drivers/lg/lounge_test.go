@@ -60,6 +60,10 @@ func (f *fakeLounge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		switch q.Get("RID") {
 		case "1":
+			if q.Get("name") != "Rimokon" { // the TV shows it
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
 			fmt.Fprint(w, loungePiece(ev(0, "c", "SID1"), ev(1, "S", "GS1"), ev(2, "loungeStatus", map[string]any{})))
 		case "rpc":
 			f.mu.Lock()

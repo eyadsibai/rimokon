@@ -65,6 +65,12 @@ func TestConnectGoesFirst(t *testing.T) {
 	}
 }
 
+func TestConnectSaysWhoItIs(t *testing.T) {
+	if got := connectMessage()["userAgent"]; got != "Rimokon" {
+		t.Errorf("a Cast device is told %v", got)
+	}
+}
+
 // An app that closes right after its CONNECT is connected to again for the next message.
 func TestClosedRightAfterConnect(t *testing.T) {
 	c, theirs := piped(t)
