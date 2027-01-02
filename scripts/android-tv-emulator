@@ -19,10 +19,12 @@
 # The Google TV image (system-images;android-36;google-tv;x86) ships the Android TV Remote Service
 # (com.google.android.tv.remote.service, in /product/priv-app/AtvRemoteService), the app that
 # answers Google's phone remote and Rimokon on ports 6466 and 6467. The android-tv images carry it too
-# (RIMOKON_ATV_TAG=android-tv); Rimokon's CI tests the google-tv one.
+# (RIMOKON_ATV_TAG=android-tv); Rimokon's CI tests the google-tv one, on Linux with an Intel or AMD
+# processor. Google has no emulator for Linux on Arm. A Mac with Apple Silicon takes an Arm image of
+# Android 13 (system-images;android-33;google-tv;arm64-v8a), which nobody has tried yet.
 #
 # Settings (environment):
-#   RIMOKON_ATV_API_LEVEL=36  RIMOKON_ATV_TAG=google-tv  RIMOKON_ATV_ABI=x86 (arm64-v8a on Arm)
+#   RIMOKON_ATV_API_LEVEL=36  RIMOKON_ATV_TAG=google-tv  RIMOKON_ATV_ABI=x86 (on Apple Silicon 33 and arm64-v8a)
 #   RIMOKON_ATV_MEMORY=2048   the emulator's RAM in MB
 #   RIMOKON_ATV_CONSOLE_PORT=5584   the emulator's console port; its adb serial is emulator-<port>
 #   RIMOKON_ATV_API_PORT=6466 RIMOKON_ATV_PAIR_PORT=6467   the 127.0.0.1 ports the remote's ports appear on
@@ -35,11 +37,16 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CACHE="${RIMOKON_ATV_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/rimokon-atv-emulator}"
-API="${RIMOKON_ATV_API_LEVEL:-36}"
-TAG="${RIMOKON_ATV_TAG:-google-tv}"
 # x86, not x86_64: the remote service's APK carries 32-bit ARM code only, which the x86 image runs
 # through its ARM translation and the x86_64 image (64-bit only) refuses (it skips the app at boot).
-case "$(uname -m)" in arm64|aarch64) default_abi=arm64-v8a ;; *) default_abi=x86 ;; esac
+# A Mac with Apple Silicon runs Arm images only, and they are 64-bit only too. Up to Android 13 (API 33)
+# the service has no native code, so they can take it; from Android 14 on they refuse it (#83).
+case "$(uname -m)" in
+  arm64|aarch64) default_api=33 default_abi=arm64-v8a ;;
+  *) default_api=36 default_abi=x86 ;;
+esac
+API="${RIMOKON_ATV_API_LEVEL:-$default_api}"
+TAG="${RIMOKON_ATV_TAG:-google-tv}"
 ABI="${RIMOKON_ATV_ABI:-$default_abi}"
 MEMORY="${RIMOKON_ATV_MEMORY:-2048}"
 CONSOLE_PORT="${RIMOKON_ATV_CONSOLE_PORT:-5584}"
@@ -102,6 +109,14 @@ ensure_helper() {
   (cd "$ROOT/core" && GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off GOWORK=off GOENV=off GOFLAGS=-mod=vendor GOOS='' GOARCH='' CGO_ENABLED=0 \
     go build -o "$ATV_HELPER" ./cmd/atv-emulator-helper/main.go </dev/null) || die "couldn't build the Android TV emulator helper"
   [[ -f $ATV_HELPER && -x $ATV_HELPER ]] || die "couldn't build the Android TV emulator helper"
+}
+
+# What can't work here, said before anything is built or downloaded. Google's catalogue has no emulator for
+# Linux on Arm (read on 2 January 2027), and nixpkgs takes its emulators from there.
+check_computer() {
+  if [[ $(uname -s) == Linux && $(uname -m) != x86_64 ]]; then
+    die "Google's Android SDK has no emulator for Linux on $(uname -m), only on x86_64: use a computer with an Intel or AMD processor"
+  fi
 }
 
 # ---------- downloads ----------
@@ -189,14 +204,17 @@ ensure_tools() {
 ensure_image() {
   [[ -f $IMAGE_DIR/system.img ]] && return
   ensure_helper
-  local pick parent
+  local pick parent unpacked
   pick="$(catalogue_pick "$REPO_URL/sys-img/$TAG/sys-img2-3.xml" "system-images;android-$API;$TAG;$ABI")" || exit 1
   # shellcheck disable=SC2086 # url sha1 size
   set -- $pick
   parent="$(dirname "$IMAGE_DIR")"
   rm -rf "$IMAGE_DIR" "$parent/.unpack"
   fetch_unzip "$REPO_URL/sys-img/$TAG/$1" "$2" "$3" "$parent/.unpack" "the $TAG system image (API $API, $ABI)"
-  mv "$parent/.unpack/$ABI" "$IMAGE_DIR"
+  # one folder, named after the processor but not always as $ABI is: Android 13's arm64-v8a zip has arm64
+  unpacked=("$parent/.unpack"/*)
+  [[ -f ${unpacked[0]}/system.img ]] || die "the system image didn't unpack where expected ($parent/.unpack)"
+  mv "${unpacked[0]}" "$IMAGE_DIR"
   rmdir "$parent/.unpack"
 }
 
@@ -374,6 +392,7 @@ cmd_start() {
     esac
   done
   if ! emulator_pid >/dev/null; then
+    check_computer
     if [[ $(uname -s) == Linux && ! -w /dev/kvm ]]; then
       die "/dev/kvm isn't usable by you: the emulator needs KVM (add yourself to the kvm group)"
     fi
@@ -505,7 +524,7 @@ case "${1:-}" in
   status) cmd_status ;;
   config) config_line ;;
   pair-code) shift; cmd_pair_code "$@" ;;
-  setup) ensure_tools; ensure_image; ensure_avd; say "ready in $CACHE" ;;
+  setup) check_computer; ensure_tools; ensure_image; ensure_avd; say "ready in $CACHE" ;;
   adb) shift; adb "$@" ;;
   _sha1) sha1_of "$2" ;;  # for the tests
   -h|--help|help|"") usage ;;

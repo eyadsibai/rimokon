@@ -23,7 +23,7 @@ Good places to start. Please comment on the issue before you start, so two peopl
 | Your own TV | Easy | [Report what works on your model](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) |
 | On-screen keyboards | Easy | [Send the letter grid of an app](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml). You need an LG TV with that app |
 | Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82). You need an Android TV or Google TV |
-| Android TV emulator | Small, good first issue | [#83: try it on macOS and arm64 Linux](https://github.com/eyadsibai/rimokon/issues/83). You need one of them; [how it works](#the-android-tv-emulator) |
+| Android TV emulator | Small, good first issue | [#83: try it on a Mac](https://github.com/eyadsibai/rimokon/issues/83). You need a Mac; [how it works](#the-android-tv-emulator) |
 
 More may be open under [good first issue](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [help wanted](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Leave the ones labelled `status: in progress`: someone is already on them.
 
@@ -281,7 +281,14 @@ CI also tests HDMI-CEC on a virtual bus: the kernel's `vivid` driver and `cec-fo
 
 ## The Android TV emulator
 
-Rimokon can be tested against a real Google TV: Google's own TV system image in the Android emulator, which ships the Android TV Remote Service that Rimokon talks to. `scripts/android-tv-emulator` sets it up in `~/.cache/rimokon-atv-emulator` (nothing is installed system-wide, and your own `~/.android` isn't touched): with Nix, the emulator and adb come from nixpkgs' `androidenv`; without it, from Google's packages on dl.google.com. The image is `system-images;android-36;google-tv;x86`: the remote service carries 32-bit ARM code, which the x86 image runs through its ARM translation and the x86_64 image refuses (the service isn't installed there). The first setup downloads about 1.3 GB (the system image is about 1 GB of it) and unpacks to about 9 GB. On Linux it needs KVM (`/dev/kvm`); the emulator takes about 3.5 GB of memory. On an Arm machine (an Apple Silicon Mac, an Arm Linux box) the script takes the `arm64-v8a` image instead, which is untested: CI runs the x86 one on Linux.
+Rimokon can be tested against a real Google TV: Google's own TV system image in the Android emulator, which ships the Android TV Remote Service that Rimokon talks to. `scripts/android-tv-emulator` sets it up in `~/.cache/rimokon-atv-emulator` (nothing is installed system-wide, and your own `~/.android` isn't touched): with Nix, the emulator and adb come from nixpkgs' `androidenv`; without it, from Google's packages on dl.google.com. The image is `system-images;android-36;google-tv;x86`: the remote service carries 32-bit ARM code, which the x86 image runs through its ARM translation and the x86_64 image refuses (the service isn't installed there). The first setup downloads 1.3 to 1.5 GB (the system image is about 1 GB of it) and unpacks to about 9 GB. On Linux it needs KVM (`/dev/kvm`); the emulator takes about 3.5 GB of memory.
+
+Where it runs:
+
+- **Linux with an Intel or AMD processor**: this is what CI uses.
+- **Linux on Arm**: it can't. Google's Android SDK has no emulator for it, and the script says so before it downloads anything.
+- **A Mac with an Intel processor**: nobody has tried it yet ([#83](https://github.com/eyadsibai/rimokon/issues/83)). It gets the same image.
+- **A Mac with Apple Silicon**: nobody has tried it yet ([#83](https://github.com/eyadsibai/rimokon/issues/83)). It can only run Arm images, and those refuse 32-bit code, as the x86_64 one does. So the script takes an older image there, `system-images;android-33;google-tv;arm64-v8a`: up to Android 13 the remote service has no native code.
 
 ```sh
 # Excerpts from the verified private SDK payload in the workflow:
