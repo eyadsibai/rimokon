@@ -859,7 +859,7 @@ func TestAnAppIsOpenedInTheTimeThereIs(t *testing.T) {
 		ids = max(ids, len(a.Samsung))
 	}
 	const first = 2 * time.Second // whether it's on
-	longest := first + wakeWait + time.Duration(ids)*restWait + dialWait + connectWait + appListWait + restWait
+	longest := first + wakeWait + time.Duration(ids)*restWait + sdbWait + time.Second + dialWait + connectWait + appListWait + restWait
 	if longest > device.AppLaunchWait {
 		t.Errorf("it may take %v, and gets %v", longest, device.AppLaunchWait)
 	}

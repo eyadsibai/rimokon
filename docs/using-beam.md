@@ -530,7 +530,7 @@ On Samsung, `rimokon app NAME` wakes a TV with a saved MAC address before lookin
 
 If a Samsung pairing prompt doesn't appear, open **Settings > General > External Device Manager > Device Connect Manager > Device List**, remove **Beam**, then run `rimokon pair` again. (That's the name Samsung TVs know this computer by, from before Beam became Rimokon. It stays, so that no TV has to be paired again.) Rimokon gives you up to 45 seconds to answer after the remote connection opens.
 
-On Samsung models that provide an app inventory in Developer Mode, add `sdb = true` to the TV's table in the config to have `rimokon apps --all` read it. Put Tizen Studio's `sdb` on `PATH` and connect from that computer with `sdb connect TV_IP:26101` using the address in Rimokon's config. This uses your existing SDB connection. Some sideloaded apps have only a Tizen ID in the inventory.
+On Samsung models that provide an app inventory in Developer Mode, add `sdb = true` to the TV's table in the config to have `rimokon apps --all` read it, and `rimokon app NAME` open the apps in it by their names. Put Tizen Studio's `sdb` on `PATH` and connect from that computer with `sdb connect TV_IP:26101` using the address in Rimokon's config. This uses your existing SDB connection. Some sideloaded apps have only a Tizen ID in the inventory, and whether a TV opens an app by that one hasn't been tried. If yours says that it doesn't have the app, open it with the TV's own remote.
 
 ### A button for a film, a series or a clip
 

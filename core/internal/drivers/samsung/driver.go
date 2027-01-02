@@ -242,6 +242,7 @@ type session struct {
 	lastMade time.Time
 	held     string // the key that may be down on the TV (hold.go)
 	asked    string // what the user called the app Resolve found, for Launch's failure
+	missing  string // what Launch says when the TV hasn't that app ("": only that)
 	// pairInto is where a pairing saves the token the TV issues ("": the TV's token file)
 	pairInto string
 	// audioSettings keeps the volume limits while config.toml is being saved
