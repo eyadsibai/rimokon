@@ -188,9 +188,9 @@ FloatingWindow {
   // The TV's YouTube app, where it has one: a TV that only takes casting gets the link cast
   readonly property bool hasYouTubeApp: svc.tvYouTube
   function linkHint(kind, text) {
-    return kind === "youtubeNoVideo" ? "󰗃  " + svc.youTubeNoVideoMessage(text)
-         : kind === "youtube" && hasYouTubeApp ? "󰗃  " + strings.t("remote.link.youtube")
-         : "󰌹  " + strings.t("remote.link.other")
+    return kind === "youtubeNoVideo" ? I18n.marked("󰗃", svc.youTubeNoVideoMessage(text))
+         : kind === "youtube" && hasYouTubeApp ? I18n.marked("󰗃", strings.t("remote.link.youtube"))
+         : I18n.marked("󰌹", strings.t("remote.link.other"))
   }
 
   function run(args) { if (onTv) Quickshell.execDetached(args) }

@@ -372,6 +372,14 @@ func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
 				file = "\u200f\u2068Videos\u2069 · \u20681 MB\u2069"
 			}
 			at("cast", file) // under a video's name
+			// A link, and a song from a media server, have a sign in front in the queue
+			s.says("cast", `{"state":"playing","queue":[{"title":"Harbour","src":"https://example.com/a.mp4","kind":"url"},{"title":"Rain","artist":"Clouds","src":"library:nas:1","kind":"library"}],"index":0,"title":"Harbour","position":61,"duration":601}`)
+			link, song := "󰌹  Harbour", "󰒋  Rain · Clouds"
+			if right {
+				link, song = "\u200f\u2068󰌹\u2069  \u2068Harbour\u2069", "\u200f\u2068󰒋\u2069  \u2068Rain\u2069 · \u2068Clouds\u2069"
+			}
+			at("cast", link)
+			at("cast", song)
 			s.quit()
 		})
 	}
