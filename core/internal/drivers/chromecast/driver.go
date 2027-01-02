@@ -24,6 +24,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -132,7 +133,7 @@ func (d *Driver) dial(ctx context.Context, look bool) (c *castv2.Conn, host stri
 	}
 	if c, err = castv2.Dial(ctx, host); err != nil {
 		// chromecast.py's words, whatever went wrong (refused, silent, dropped)
-		return nil, "", device.Wrap(device.ErrUnreachable, "can't reach the Cast device at "+host, err)
+		return nil, "", device.Wrap(device.ErrUnreachable, route.Lost(host, "can't reach the Cast device at "+host), err)
 	}
 	return c, host, nil
 }

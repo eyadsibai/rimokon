@@ -23,6 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 )
 
@@ -340,6 +341,12 @@ func TestWakeATVThatDoesntAnswer(t *testing.T) {
 	delete(d.fields, "mac")
 	_, err = d.Wake(bg)
 	says(t, err, device.ErrCantDo, "the TV doesn't answer and no MAC address is saved for Wake-on-LAN")
+	// One away from home (#191) is never told to save a MAC address: none would help there
+	t.Setenv(route.Selected, h)
+	_, err = d.Wake(bg)
+	if !errors.Is(err, route.ErrWake) {
+		t.Errorf("a remote route: %v, want route.ErrWake", err)
+	}
 	t.Setenv("ANDROIDTV_HOST", "127.0.0.9")
 	_, err = d.wakePacket("127.0.0.9")
 	says(t, err, device.ErrCantDo, "the TV at 127.0.0.9 doesn't answer, and Wake-on-LAN needs its MAC address, which is only saved "+

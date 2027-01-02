@@ -34,11 +34,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func init() {
-	device.Register("androidtv", device.Kind{New: New, PairWords: pairWords, DirectedWake: true, WakeOnLAN: true,
+	device.Register("androidtv", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true,
 		Ports: []int{apiPort}, PortFields: []string{"api_port", "pair_port"}, Cast: device.ByCastField,
 		Name: "Android TV", SetupWords: "Android/Google TV: full control", SharedKeys: []string{certPEM, keyPEM}, Identity: identityFile,
 		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, OpensApps: true, AppID: packageRe, ClosesApps: true, SaysApp: true,
@@ -211,7 +212,7 @@ func unreachable(h, why string, err error) error {
 		why = "no answer"
 	}
 	return device.Wrap(device.ErrUnreachable,
-		fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why), err)
+		route.Lost(h, fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why)), err)
 }
 
 // why is what a failed connection says, in androidtvremote2's words where the Python tool
@@ -272,7 +273,7 @@ func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time
 		return nil, err
 	}
 	s := &session{d: d, host: h, audioSettings: device.KeptAudioSettings()}
-	cctx, cancel := context.WithTimeout(ctx, wait)
+	cctx, cancel := route.WithTimeout(ctx, h, wait)
 	defer cancel()
 	rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: connecting", h)
 	c.DialWait, c.Check = dialWait, func(p remotev2.Peer) error { return d.theTV(h, p) }

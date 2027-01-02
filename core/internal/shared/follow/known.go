@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Known follows a device that's never paired, as a Cast device or a speaker, so that it shows no key or
@@ -225,7 +226,7 @@ func (k *Known) ask(ctx context.Context, host string, wait time.Duration) (id st
 	if id, just := k.said.LoadAndDelete(host); just {
 		return id.(string), true
 	}
-	ctx, cancel := context.WithTimeout(ctx, wait)
+	ctx, cancel := route.WithTimeout(ctx, host, wait)
 	defer cancel()
 	id, said = k.ID(ctx, host)
 	return id, said && ctx.Err() == nil

@@ -121,8 +121,8 @@ The following table maps the former setting names to TOML keys. In the environme
 | first bare word | `kind` | string | Canonical `lg`, `samsung`, `androidtv`, `roku`, `chromecast`, `dlna`, `cec`; accept existing aliases and preserve unknown kinds for existing unsupported-kind diagnostics |
 | second bare word | `host` | string | Hostname, IPv4/IPv6 text, or CEC adapter (`auto`, device path). Keep provider-specific address syntax |
 | `mac=` | `mac` | string | MAC address as text |
-| | `remote` | boolean | `false` treats a TV as local even over a tunnel. Omit for automatic routing.  `true` selects directed control, skips LAN discovery for this TV and disables local media serving |
-| | `wake_relay` | string | Optional SSH alias of the owner’s home machine for `on` on a TV with `remote = true`. See [Away from home](using-beam.md#away-from-home). |
+| | `remote` | boolean | `true` says that this computer reaches the TV over a private route, [away from home](using-beam.md#away-from-home). Rimokon then doesn't search for it, sends it no wake packet and serves it no files. `false` treats it as a TV at home even over a tunnel. Omit it and Rimokon looks at the route itself |
+| | `wake_relay` | string | SSH alias of a computer at home, which `rimokon on` asks to turn this TV on while you're away. See [Turn a TV on from away](using-beam.md#turn-a-tv-on-from-away). |
 | `speaker=`, `sonos=` | `speaker` | string | A named speaker; the newer spelling wins when both are nonempty |
 | — | `speaker_power` | boolean | Opt in to wake and input selection on a linked Denon/Marantz IP Control receiver after TV on (default false). TV off leaves receiver power unchanged |
 | — | `speaker_input` | string | Receiver input to select on TV on, e.g. `TV`, required when enabling `speaker_power` |
@@ -150,6 +150,7 @@ A speaker table can be configured on its own. No TV table or default TV is requi
 | speaker `zone=` | `speaker.<name>.zone` | string | MusicCast `main` or `zone2`–`zone4`; default main |
 | speaker `pid=` | `speaker.<name>.pid` | string | HEOS player identifier as text, needed when the receiver hosts several players and none is at its address |
 | speaker `port=` | `speaker.<name>.port` | integer | Per-speaker port when the driver supports it |
+| | `speaker.<name>.remote` | boolean | As a TV's `remote`: `true` for a speaker that's reached over a private route, `false` for one at home |
 | other speaker words | `speaker.<name>.extra.<word>` | string | Preserve unknown words |
 | library first word | `library.<name>.kind` | string | `jellyfin` or `plex` |
 | library second word | `library.<name>.url` | string | Server URL |
@@ -257,7 +258,7 @@ Rimokon searches the network only when you run `rimokon discover` or `rimokon se
 
 - **Asking everyone:** it sends the usual searches (SSDP and mDNS), as other apps do.
 - **Asking one by one:** it also asks the addresses near this computer directly, so a firewall that drops the answers to a search doesn't hide a TV or speaker. This covers a private IPv4 network up to a /22, or the /24 around this computer when the network is larger, and up to 1,024 addresses in all. If there are more, each search starts at another place. It tries seven ports on each: 3001 (LG), 8001 (Samsung), 6466 (Android TV), 8009 (Google Cast), 1400 (Sonos), 1255 (HEOS) and 80 (MusicCast).
-- **Not asked:** networks of containers, virtual machines and VPNs, tailnets included. For a TV that a search can't reach, give its address: `rimokon setup <its address>`.
+- **Not asked:** networks of containers, virtual machines and VPNs, tailnets included. For a TV that a search can't reach, give its address: `rimokon setup <its address>`. A TV over a VPN also needs its kind: see [Away from home](using-beam.md#away-from-home).
 - **A Cast display found only by its address** is listed with casting. Its own ID isn't trusted, so setup asks you before it takes the place of a TV you saved.
 - **A speaker** is listed only when it says itself what it is: an open port isn't enough. Sonos or HEOS speakers that play as a group are listed once, with the other rooms named; `rimokon setup` names those you haven't saved too, and `rimokon setup <its address>` adds one. A speaker you saved by a host name is recognised: the name is looked up, for two seconds at most, and not with discovery off.
 - **One search at a time:** a second one says that another is running and ends with exit code 1, without a list.

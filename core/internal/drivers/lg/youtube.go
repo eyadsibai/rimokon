@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -77,7 +78,7 @@ func dialYoutube(host string) (state, screen string, err error) {
 }
 
 func dialYoutubeContext(ctx context.Context, host string, timeout time.Duration) (state, screen string, err error) {
-	xml, err := urlopen.TextContext(ctx, dialURL(host, "YouTube"), nil, ytOrigin, timeout)
+	xml, err := urlopen.TextContext(ctx, dialURL(host, "YouTube"), nil, ytOrigin, route.Wait(host, timeout))
 	if err != nil {
 		return "", "", err
 	}
@@ -94,6 +95,7 @@ func dialYoutubeContext(ctx context.Context, host string, timeout time.Duration)
 // dialStop stops an app over DIAL (DELETE its run link), all of it (the reply's body
 // too) within timeout.
 func dialStop(ctx context.Context, host, name string, timeout time.Duration) error {
+	timeout = route.Wait(host, timeout)
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	link := dialURL(host, name) + "/run"
@@ -493,6 +495,9 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 	if c.elsewhere() {
 		return wakeOverrideError(host)
 	}
+	if route.Remote(host) {
+		return route.ErrWake
+	}
 	if c.mac == "" {
 		return errNoAnswerOff
 	}
@@ -561,7 +566,7 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 	result := make(chan answer, 1)
 	var mu sync.Mutex
 	saidPower := ""
-	deadline := time.Now().Add(wait)
+	deadline := time.Now().Add(route.Wait(tv.host, wait))
 	// The goroutine owns the connection, and closes it itself: when it's done, or at its
 	// next step after the deadline (Python's asyncio.timeout cancels the whole of it)
 	go func() {

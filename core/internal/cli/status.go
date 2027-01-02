@@ -118,8 +118,8 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	about := device.About(or(c.kind, config.DefaultKind))
 	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).Set("can_type", about.TypesText).
 		Set("can_youtube", about.YouTube).Set("can_youtube_search", about.YouTubeSearch).Set("can_level", !about.NoLevel)
-	if via.Remote() {
-		t.Set("via", string(via))
+	if via.Remote() { // it fetches nothing from here, but may take a link that it can fetch by itself
+		t.Set("via", string(via)).Set("can_link", about.Casts())
 	}
 	if notPaired {
 		t.Set("paired", false)
@@ -193,7 +193,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}
 		name := d.Value("name")
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
-			Set("can_cast", device.About(d.Value("kind")).Casts() && d.Value("remote") != "1").Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
+			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
 	}
 	speakers := []any{}

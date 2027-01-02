@@ -21,6 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -66,7 +67,7 @@ func (s *Speaker) Info() device.Info { return s.info }
 // player runs do on a connection of its own, with the id of the player it's for. All of it
 // is held to timeout.
 func (s *Speaker) player(ctx context.Context, do func(c *conn, pid string) error) error {
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := route.WithTimeout(ctx, s.host, timeout)
 	defer cancel()
 	c, err := s.connect(ctx)
 	if err != nil {

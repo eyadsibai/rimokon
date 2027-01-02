@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // pinPresentationHost resolves a configured address once and refuses an
@@ -103,7 +104,10 @@ func openPresentationScreen(ctx context.Context, server *Server, tv Presentation
 	if err != nil {
 		return nil, errors.New("couldn't find a local address for the selected TV")
 	}
-	base, release, err := server.Open(facing, []string{host})
+	base, release, err := server.openFor("", tv.Host, facing, []string{host})
+	if errors.Is(err, route.ErrMedia) {
+		return nil, err // it has moved to another network since
+	}
 	if err != nil {
 		return nil, errors.New("couldn't open the private presentation media server")
 	}
@@ -276,6 +280,14 @@ func (p *presentation) turn(ctx context.Context, index int, input <-chan screenI
 // Each navigation renders a new private page and checks the receiver's current
 // ownership before changing it. EOF, stop or cancellation release all copies.
 func Present(ctx context.Context, tvs []PresentationTV, source string, in io.Reader, out io.Writer) (err error) {
+	for _, tv := range tvs {
+		if err := notServed(ctx, tv.Host); err != nil {
+			if len(tvs) > 1 {
+				err = fmt.Errorf("%s: %w", tv.Name, err)
+			}
+			return err
+		}
+	}
 	dir, unlock, err := lockForeground("the presentation")
 	if err != nil {
 		return err

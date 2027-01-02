@@ -254,7 +254,7 @@ func TestScreenStatus_WhatKeepsTheTVOut(t *testing.T) {
 	lines := strings.Split(r.Out, "\n")
 	if r.Code != 0 || len(lines) != 4 || !strings.HasPrefix(lines[0], "screen:  mirroring eDP-1, waiting for Moonlight, audio: ") ||
 		lines[1] != "no TV has connected in 1 minute. What's in the way:" ||
-		lines[2] != "  - what this computer sends to 192.0.2.9 leaves through tailscale0, not through wlan0, where the TV is: the TV gets no answer from it, "+
+		lines[2] != "  - what this computer sends to 192.0.2.9 leaves through Tailscale (tailscale0), not through wlan0, where the TV is: the TV gets no answer from it, "+
 			"so casting and the wireless screen don't work  → sudo tailscale set --accept-routes=false   (while you're at home)" {
 		t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
@@ -285,7 +285,7 @@ func TestDoctor_AVPNThatTakesTheAnswersToTheTV(t *testing.T) {
 	found := false
 	for _, c := range said.Checks {
 		if c.Group == "tv box" && c.Title == "route" {
-			found = c.Status == "fail" && strings.Contains(c.Detail, " leaves through tailscale0, not through wlan0, where the TV is: ") &&
+			found = c.Status == "fail" && strings.Contains(c.Detail, " leaves through Tailscale (tailscale0), not through wlan0, where the TV is: ") &&
 				c.Fix == "sudo tailscale set --accept-routes=false   (while you're at home)"
 		}
 	}

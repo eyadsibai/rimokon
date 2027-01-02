@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // The TV connects to this computer, to fetch what's cast and for the wireless screen. What keeps
@@ -34,36 +35,61 @@ func ScreenReach(ctx context.Context, tv *config.Dict) []Check {
 // checkRoute is about which way this computer's answers to the TV leave. Another computer may
 // offer the home network over a VPN (Tailscale's subnet routes): at home too, they'd go there.
 func (d *Doctor) checkRoute(ctx context.Context, r *Report, tv *config.Dict, answered map[address]portReply) {
-	host := tv.Value("host")
-	if !d.linux || host == "" || device.About(tv.Value("kind")).NoNetwork {
+	host, said := tv.Value("host"), tv.Value("remote")
+	if host == "" || device.About(tv.Value("kind")).NoNetwork {
 		return
 	}
 	add := func(status Status, detail, fix string) { r.add("tv "+tv.Value("name"), status, "route", detail, fix) }
 	at := addressOf(tv, answered)
-	switch {
-	case at.IsLoopback() || at.IsLinkLocalUnicast(): // on this computer, or with no way but its own network
-		return
-	case !d.which("ip"):
-		add(Skip, "not checked: ip isn't installed", "")
-		return
-	case !at.IsValid():
-		add(Skip, "not checked: the address behind its name isn't known", "")
+	if at.IsLoopback() || at.IsLinkLocalUnicast() { // on this computer, or with no way but its own network
 		return
 	}
-	way, ok := d.wayTo(ctx, at)
+	var w way
+	known := false
+	if d.linux && at.IsValid() && d.which("ip") {
+		w, known = d.wayTo(ctx, at)
+	}
+	home := known && w.dev == w.home
+	if !d.linux { // ip is Linux's; this tells less: nothing of a way through a VPN or another router
+		home = at.IsValid() && d.path(at.String(), "") == route.Direct
+	}
+	table := "[tv." + tv.Value("name") + "] in config.toml"
 	switch {
-	case !ok:
+	case said == "1" && home:
+		refused := "casting files and the wireless screen are"
+		if !d.linux {
+			refused = "casting files is"
+		}
+		add(Warn, "remote = true in config.toml, but this computer is in the TV's own network now: "+refused+" refused for nothing",
+			"take remote = true out of "+table+" while you're at home")
+	case said == "1":
+		add(OK, "away from home, as remote = true in config.toml says, so "+d.notFromHere(), "")
+	case !d.linux && home:
+		add(OK, "in the TV's own network", "")
+	case !d.linux && said == "":
+		add(Skip, "this Mac isn't in the TV's own network now, and can't tell how it gets there",
+			"if it's over a VPN such as Tailscale, set remote = true under "+table)
+	case !d.linux: // the TV reaches it, its owner says
+	case !d.which("ip"):
+		add(Skip, "not checked: ip isn't installed", "")
+	case !at.IsValid():
+		add(Skip, "not checked: the address behind its name isn't known", "")
+	case !known:
 		add(Skip, "not checked: ip didn't say which way it goes", "")
-	case way.home == "":
-		add(OK, "through "+way.dev+"; this computer isn't in the TV's network now", "")
-	case way.dev == way.home:
-		add(OK, "through "+way.dev+", in the TV's own network", "")
+	case w.home == "":
+		detail := "through " + overVPN(w.dev) + "; this computer isn't in the TV's network now"
+		if d.path(at.String(), said).Remote() {
+			detail += ", so " + d.notFromHere()
+		}
+		add(OK, detail, "")
+	case home:
+		add(OK, "through "+w.dev+", in the TV's own network", "")
 	default:
-		fix := "turn off the VPN on " + way.dev + " while you're at home, or leave " + way.net.String() + " out of its networks"
-		if strings.HasPrefix(way.dev, "tailscale") {
+		fix := "turn off the VPN on " + w.dev + " while you're at home, or leave " + w.net.String() + " out of its networks"
+		if route.Over(w.dev) == route.Tailscale {
 			fix = "sudo tailscale set --accept-routes=false   (while you're at home)"
 		}
-		add(Fail, "what this computer sends to "+at.String()+" leaves through "+way.dev+", not through "+way.home+
+		add(Fail, "what this computer sends to "+at.String()+" leaves through "+overVPN(w.dev)+", not through "+w.home+
 			", where the TV is: the TV gets no answer from it, so casting and the wireless screen don't work", fix)
 	}
 }
@@ -76,7 +102,7 @@ func WayTo(ctx context.Context, kind, address string) device.Way {
 
 func (d *Doctor) wayFor(ctx context.Context, kind, address string) device.Way {
 	at, err := netip.ParseAddr(address)
-	if err != nil || at.IsLoopback() || at.IsLinkLocalUnicast() || !d.linux || !d.which("ip") {
+	if err != nil || at.IsLoopback() || at.IsLinkLocalUnicast() || !d.linux || !d.which("ip") || route.Marked(address) {
 		return device.Way{}
 	}
 	w, ok := d.wayTo(ctx, at.Unmap())
@@ -230,7 +256,7 @@ func (d *Doctor) checkSunshinePorts(ctx context.Context, r *Report, tvs []*confi
 	}
 	for _, tv := range tvs {
 		name, host := tv.Value("name"), tv.Value("host")
-		if !canBeScreen(tv) {
+		if !canBeScreen(tv) || d.away(tv, answered) {
 			continue
 		}
 		title := "firewall lets " + name + " in"

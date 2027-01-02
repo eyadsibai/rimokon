@@ -33,6 +33,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -178,6 +179,9 @@ func (d *Driver) sendWake(h string) error {
 		return device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s isn't on, and Wake-on-LAN needs its MAC "+
 			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)", h))
 	}
+	if route.Remote(h) {
+		return route.ErrWake
+	}
 	if d.mac == "" {
 		return device.Errorf(device.ErrCantDo, "no MAC address saved yet; run rimokon status once while the TV is on")
 	}
@@ -257,7 +261,7 @@ type session struct {
 
 // notReachable is a TV none of whose ports answered.
 func notReachable(host string) error {
-	return device.Errorf(device.ErrUnreachable, fmt.Sprintf("TV at %s not reachable. Is it on? Try: rimokon on", host))
+	return device.Errorf(device.ErrUnreachable, route.Lost(host, fmt.Sprintf("TV at %s not reachable. Is it on? Try: rimokon on", host)))
 }
 
 // Status is the TV's name and model and its power state, from REST, then its volume, from

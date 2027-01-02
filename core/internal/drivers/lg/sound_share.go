@@ -11,6 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Sound Share is missing from listLaunchPoints even on TVs that can open it.
@@ -28,7 +29,7 @@ const (
 )
 
 func (s *session) screenID(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, screenWait)
+	ctx, cancel := route.WithTimeout(ctx, s.tv.host, screenWait)
 	defer cancel()
 	a, err := s.Foreground(ctx)
 	if err != nil || strings.TrimSpace(a.ID) == "" || a.ID == "?" || a.ID != strings.TrimSpace(a.ID) {
@@ -100,7 +101,7 @@ func (s *session) stillConnected(ctx context.Context, input, appID string) bool 
 }
 
 func (s *session) confirmLeft(ctx context.Context, target string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, screenWait)
+	ctx, cancel := route.WithTimeout(ctx, s.tv.host, screenWait)
 	defer cancel()
 	for {
 		id, err := s.screenID(ctx)

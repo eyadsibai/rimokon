@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -80,7 +81,11 @@ func (c *speakerCommand) find(ctx context.Context, look bool) error {
 
 // fail says err: exit 1.
 func (c *speakerCommand) fail(err error) int {
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(err.Error()))
+	said := err.Error()
+	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
+		said = route.Lost(c.cfg.Host, said)
+	}
+	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(said))
 	c.logErr = c.logged(err, " (its message is on stderr)")
 	return 1
 }

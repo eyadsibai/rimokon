@@ -7,13 +7,14 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // REST status needs no pairing WebSocket. Unlike the command session, the
 // inventory neither remembers another address nor treats a missing power field
 // as "on".
 func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inventory {
-	wait := 3 * time.Second
+	wait := route.Wait(conf.Host, 3*time.Second)
 	reader := client(conf.Host, wait)
 	reader.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	in, ok := d.readDeviceInfo(ctx, conf.Host, wait, reader)

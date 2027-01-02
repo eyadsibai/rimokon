@@ -462,3 +462,16 @@ Check `via`, no discovery, no wake broadcasts, no media or display listener,
 a refused relay login and an explicit wake via the owner’s saved SSH alias.
 Verify that receiver-to-laptop access is independently restricted even when the
 control session works. Repeat the normal home flow with the VPN disconnected.
+
+Then with the laptop away, on a phone's hotspot for example:
+
+| Do | You should see |
+|---|---|
+| `rimokon doctor` and `rimokon status --json` | The doctor names the route, and `via` is `tailscale` |
+| `rimokon vol`, ten times, and once more right after the VPN connects | The number each time. Record how long each takes, as a TV away has three seconds longer to answer than one at home |
+| `rimokon cast <link>` with a link straight to an MP4 file over `http`, then one over `https`, to a DLNA TV and to a Cast device | The TV plays it. Record what the TV does with each. If Rimokon says that the player didn't answer, its answer came from another port and the subnet router dropped it. Run `rimokon cast quit` and try it again after casting one file at home |
+| The same with a link that leads on to another address | The TV plays it, as it follows such a link by itself |
+| `rimokon cast <link to a radio station>` | It plays, and can't be jumped in |
+| `rimokon cast film.mkv`, `rimokon present photos`, `rimokon test-screen` and `rimokon message hello` | Each is refused at once, with the reason |
+| `rimokon off`, wait a minute, `rimokon on` | Without `wake_relay` it says how to set up a computer at home. With it, the TV comes on |
+| Give the TV another address in the router, then `rimokon vol` | It says that it can't look for the TV from away |

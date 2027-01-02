@@ -163,6 +163,9 @@ func notOn(err error, why string) error {
 // that's off stays off: it's asked before the rendering, after it, and before
 // what was on comes back.
 func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.Duration, out io.Writer, render func(context.Context, string) (string, error)) (err error) {
+	if err := notServed(ctx, t.Host); err != nil {
+		return err
+	}
 	dir, err := runtime.Dir("cast")
 	if err != nil {
 		return err
@@ -232,7 +235,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		}
 	}()
 	server := &Server{Port: port}
-	base, release, err := server.Open(facing, addrs)
+	base, release, err := server.openFor("", t.Host, facing, addrs)
 	if err != nil {
 		return err
 	}

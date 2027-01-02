@@ -91,7 +91,7 @@ func TestRelocation187WrongPeerGetsNoRegistration(t *testing.T) {
 					t.Error("accepted another TV's inventory")
 				}
 			case "screen":
-				if d.lightScreen(ctx) {
+				if _, lit := d.lightScreen(ctx); lit {
 					t.Error("lit another screen")
 				}
 			case "peek":

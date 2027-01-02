@@ -108,6 +108,7 @@ func (s *Server) Open(facing string, tv []string) (base string, done func(), err
 	return s.openFor("", "", facing, tv)
 }
 
+// openFor is Open for the TV of this name, set up at host; with no name, for a command of its own (notServed).
 func (s *Server) openFor(name, host, facing string, tv []string) (base string, done func(), err error) {
 	if demo := demomode.Active(); demo != nil {
 		host := demo.Endpoints().LGControl.Addr().String()
@@ -132,14 +133,15 @@ func (s *Server) letTV(name, host, facing string, tv []string) (base string, don
 	// The local override belongs to the selected owner, even if a
 	// hostname resolved to more than one listener allow-list address.
 	choice := preference(name, host)
+	if name == "" {
+		choice = route.Said(host)
+	}
 	for _, ip := range tv {
-		var blocked bool
-		if name == "" && host == "" {
-			blocked = route.Remote(ip)
-		} else {
-			blocked = route.To(ip, choice).Remote()
+		said := choice
+		if name == "" && said == "" {
+			said = route.Said(ip)
 		}
-		if blocked {
+		if route.To(ip, said).Remote() {
 			return "", nil, route.ErrMedia
 		}
 	}

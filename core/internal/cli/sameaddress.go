@@ -9,6 +9,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // The router may give a saved TV's address to another TV (#252). Which TV it is there is told by
@@ -29,7 +30,7 @@ func identityOf(ctx context.Context, c device.Config) string {
 	if !ok {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, identityTime)
+	ctx, cancel := route.WithTimeout(ctx, c.Host, identityTime)
 	defer cancel()
 	return id.Identity(ctx)
 }

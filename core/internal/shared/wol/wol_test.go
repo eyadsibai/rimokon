@@ -6,6 +6,8 @@ import (
 	"net"
 	"reflect"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Send itself isn't run here: it broadcasts on whatever network this computer is on.
@@ -79,6 +81,22 @@ func TestSendSkipsTheNetworkWhenDiscoveryIsOff(t *testing.T) {
 	}
 	if err := Send("aa:bb", "127.0.0.9"); err == nil {
 		t.Error("a bad MAC is still refused")
+	}
+}
+
+// The last gate before the socket: a TV away from home (#191) gets no packet, whichever way one is asked for.
+func TestSendRefusesARemoteRoute(t *testing.T) {
+	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("BEAM_TEST_NO_WOL", "")
+	r := record(t)
+	for _, host := range []string{"192.0.2.20", "den.example"} {
+		t.Setenv(route.Selected, host)
+		if err := Send("aa:bb:cc:dd:ee:0f", host); !errors.Is(err, route.ErrWake) {
+			t.Errorf("%s: %v, want route.ErrWake", host, err)
+		}
+	}
+	if len(r.sent) != 0 {
+		t.Errorf("sent %q", r.sent)
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Holding a key down: the TV is told when it's pressed and when it's let go, and repeats it meanwhile by
@@ -118,7 +119,7 @@ func (s *session) keyUp(ctx context.Context, c *channel) error {
 		s.held = "" // it takes no keys now, and repeats none
 		return nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, letGoWait)
+	ctx, cancel := route.WithTimeout(ctx, s.d.now(), letGoWait)
 	defer cancel()
 	if s.open(ctx); s.held != "" { // open lets go of it
 		return device.ErrStillHeld
@@ -140,7 +141,7 @@ func (s *session) letGo(c *channel) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*keypress.Wait)
+	ctx, cancel := route.WithTimeout(context.Background(), s.d.now(), 2*keypress.Wait)
 	defer cancel()
 	if err := c.link.Arrived(ctx); err != nil {
 		return err

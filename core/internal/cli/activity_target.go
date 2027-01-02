@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // One activity never re-runs scene selection. In particular neither a new
@@ -120,7 +121,7 @@ func (d *activityTarget) ops() activityIO {
 			if err != nil || config.OtherAddress(d.tv.Info().Kind) != "" {
 				return ""
 			}
-			check, stop := context.WithTimeout(context.Background(), 2*time.Second)
+			check, stop := route.WithTimeout(context.Background(), d.tv.Info().Host, 2*time.Second)
 			defer stop()
 			return d.identity(check, s)
 		},

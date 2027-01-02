@@ -18,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -160,7 +161,7 @@ func tvKeyboardOpen(tv *TV) (bool, error) {
 	if err := tv.subscribe("kbdcheck", "ssap://com.webos.service.ime/registerRemoteKeyboard"); err != nil {
 		return false, errLost{err}
 	}
-	deadline := time.Now().Add(keyboardAnswer)
+	deadline := time.Now().Add(route.Wait(tv.host, keyboardAnswer))
 	for {
 		left := time.Until(deadline)
 		if left <= 0 {

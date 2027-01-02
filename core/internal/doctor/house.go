@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // house is what's set up.
@@ -366,8 +367,12 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 		on = on || reply.open
 	}
 	mac := config.NormMAC(tv.Value("mac")) != ""
+	away := d.away(tv, answered)
 	if !on {
 		status, detail, fix := unreachableTV(name, kind, host, mac, commonFailure(replies))
+		if away {
+			status, detail, fix = unreachableAway(tv, commonFailure(replies))
+		}
 		r.add(group, status, "answers", detail, fix+d.macMayBar(replies...))
 		return
 	}
@@ -379,9 +384,13 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	if cause := d.notReady(ctx, tv, answered); cause != device.PairUnknown {
 		detail, fix, _ := portShut(kind)
+		wakes := mac
+		if away { // not with its MAC address
+			wakes, mac = tv.Value("wake_relay") != "", true
+		}
 		if cause == device.PairStandby {
 			detail, fix = "The TV is in standby.", "turn it on"
-			if mac {
+			if wakes {
 				fix = "rimokon -t " + name + " tv on"
 			}
 		}
@@ -394,7 +403,10 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	default:
 		r.add(group, OK, "answers", host+" accepts a TCP connection; device identity not checked", "")
 	}
-	if about.WakeOnLAN && !mac {
+	switch {
+	case about.WakeOnLAN && away:
+		checkWaking(r, tv)
+	case about.WakeOnLAN && !mac:
 		r.add(group, Warn, "can be woken", "no MAC address saved, so `rimokon tv on` can't wake it from standby",
 			"run rimokon setup while the TV is on")
 	}
@@ -408,7 +420,7 @@ func (d *Doctor) notReady(ctx context.Context, tv *config.Dict, answered map[add
 	if kind.InfoPort == 0 || !answered[address{host, kind.InfoPort}].open {
 		return device.PairUnknown
 	}
-	ctx, stop := context.WithTimeout(ctx, knock)
+	ctx, stop := route.WithTimeout(ctx, host, knock)
 	defer stop()
 	switch {
 	case d.InStandby != nil && d.InStandby(ctx, tv):
@@ -548,8 +560,11 @@ func (d *Doctor) checkSpeakers(r *Report, speakers []*config.Dict, answered map[
 		if reply := answered[address{host, p}]; reply.open {
 			r.add("speaker "+sp.Value("name"), OK, "answers", host+" ("+device.AboutSpeaker(sp.Value("kind")).Name(sp.Value("kind"))+")", "")
 		} else {
-			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer",
-				"check it's on this network; rimokon setup finds a new address"+d.macMayBar(reply))
+			fix := "check it's on this network; rimokon setup finds a new address"
+			if d.away(sp, answered) {
+				fix = "check the VPN. If the speaker's address has changed, put the new one in config.toml, as its host: Rimokon can't look for it away from home"
+			}
+			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer", fix+d.macMayBar(reply))
 		}
 	}
 }

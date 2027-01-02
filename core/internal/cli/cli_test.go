@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // sandbox gives the test a scratch home, and none of the user's TV settings, so nothing
@@ -46,6 +47,7 @@ func sandbox(t *testing.T, config string) string {
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { route.Saved(nil) }) // the next test has other devices at these addresses
 	return home
 }
 

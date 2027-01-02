@@ -78,50 +78,149 @@ The JSON has schema version `1`, a `command` and `verb`, `complete`, and a list 
 
 ## Away from home
 
-Use a private route you already control. For example, approve a Tailscale subnet route
-at home and allow only your own clients to reach the TV’s control ports, or use a
-receiver’s own tailnet address. Rimokon never installs a VPN, opens a firewall port
-for remote control or advertises routes. Keep the web remote on loopback behind an
-authenticated, encrypted tunnel. A subnet router can leave the final hop in plaintext.
+Rimokon can control your TVs and speakers from somewhere else, over a private network that you have set up
+yourself, such as Tailscale or WireGuard. It never installs or changes that network, and opens no port for
+it. All of this was tried with simulated TVs and routes only, not over a real private network yet.
+
+### Two ways to reach the TV
+
+**A computer at home passes you on.** This works for every TV and speaker, as nothing runs on them. Tailscale
+calls that computer a [subnet router](https://tailscale.com/docs/features/subnet-routers). It can be a small
+server or a Raspberry Pi that's always on, or an Apple TV or Android TV with Tailscale's app. On a computer with
+Linux, once IP forwarding is on, this offers a home network whose addresses start with 192.168.1:
 
 ```sh
-rimokon setup --remote den.example --kind lg --name den
-rimokon -t =den status --json
-rimokon -t =den vol 20
+sudo tailscale set --advertise-routes=192.168.1.0/24
 ```
 
-Setup asks only that address. Give the driver kind explicitly and leave host overrides
-unset. Someone at the TV may need to accept a prompt or enter a code. If the connection
-fails, check the route, access policy and TV power. The saved host stays put.
-You can also put `remote = true` under an existing `[tv.den]` in `config.toml`.
-Use this for DNS names, subnet routers and ambiguous interfaces, including macOS utun.
-If a home router carries your tunnel and the TV can fetch a file directly from
-this computer, set `remote = false` in **that TV's table**. This also allows
-normal local wake and directed discovery for that TV. It cannot make a router
-forward multicast or wake packets. Omit the setting to let Rimokon decide again.
-Set up any linked speaker by its exact address in the speaker table.
+Then approve the route on Tailscale's *Machines* page. Most laptops take the route by themselves. One with Linux
+has to be told once:
 
-Status reports `tv.via` as `tailscale` on a detected Tailscale route or `routed` for
-another known tunnel or the explicit setting. An ordinary home route or an unknown one
-keeps the existing behavior. No DNS lookup, ping or service call is needed to classify
-a literal address. Rimokon checks again on subsequent operations. Never rely on an
-address range alone to identify a VPN.
+```sh
+sudo tailscale set --accept-routes
+```
 
-Volume, keys, power off, apps and playback control use the saved address. Use the
-TV’s own apps for video. Rimokon refuses local files, converted or relayed links,
-pictures served from this machine and wireless screen sharing on a remote route
-before starting a server. A working control channel does not prove the TV can reach
-your laptop. Run Rimokon on a home machine to serve media there.
-A broadcast skips a TV reached over a remote route and continues on the others.
-A YouTube link opened by the receiver’s own Cast app needs no file server.
-If that handoff fails, Rimokon refuses the local streaming fallback.
+The TVs keep their addresses, so what you set up at home works from away as it is. Reserve those addresses in
+your router, as Rimokon can't look for a TV from away. If the place where you are uses the same addresses as
+your home, a TV's address may lead to something else there.
 
-For Wake-on-LAN, set `wake_relay = "home-box"` on this remote TV only if you
-already have a trusted SSH alias with a verified host key and noninteractive access.
-The home machine needs Rimokon on its path and a **local** TV with exactly the same
-saved name and its own wake settings. `rimokon -t =den on` asks that machine to run
-the same command. Configure a restricted SSH key for that operation. There is no
-automatic relay, password prompt, local broadcast fallback or new daemon.
+**The TV runs Tailscale itself.** An Android TV or Google TV can. It then has a name and an address of its own.
+Set it up by one of them:
+
+```sh
+rimokon setup --remote den.example.ts.net --kind androidtv --name den
+rimokon -t den vol 20
+```
+
+This asks only that address. Somebody has to be at the TV, to accept what it asks or to read its code to you.
+
+### Say that a TV is away
+
+Rimokon sees by itself when this computer reaches a TV's address through a tunnel of Tailscale, WireGuard,
+OpenVPN or ZeroTier. It sends nothing to find that out, and looks again with each command. `rimokon doctor`
+says so, and `rimokon status --json` has it as `via`, which is `tailscale` or `routed`.
+
+It can't tell for a TV saved by a name, or on a Mac. Say it there yourself, in `config.toml`. A new TV gets
+the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
+`[speaker.arc]`:
+
+```toml
+[tv.den]
+kind = "lg"
+host = "192.168.1.20"
+remote = true
+```
+
+With `remote = true` the TV counts as away wherever you are, also at home. With `remote = false` it never
+does. That's for a home router that lets the TV fetch from this computer through the tunnel. Finding the TV and
+turning it on may still fail then. Without the line, Rimokon decides.
+
+A TV or speaker that's away has three seconds longer for each answer, as the way is longer.
+
+### What works from away
+
+| | From away |
+|---|---|
+| Keys, volume, mute, apps, inputs, status, `rimokon notify`, and turning a TV off | Yes |
+| Speakers | Yes |
+| Pausing and stopping what plays on a Cast device | Yes |
+| `rimokon youtube` and `rimokon open`: a video or a web page in the TV's own app | Yes. The TV loads it over its own internet connection |
+| `rimokon cast` with a link straight to a video or music file | Yes. The TV fetches it by itself, [as it is](#cast-a-link-from-away) |
+| Turning a TV on | Only with [a computer at home](#turn-a-tv-on-from-away) that does it for you |
+| Pairing | Yes, when somebody is at the TV |
+| Casting your own files, your media library, a page with a video on it, a playlist or an HLS stream; `--transcode` and `--audio` | No. The TV would have to fetch them from this computer |
+| The second screen, presentations, test patterns and full-screen messages | No, for the same reason |
+| Finding TVs, and finding one again when its address has changed | No. A search doesn't leave the network that this computer is on |
+
+Rimokon says no before it converts or sends anything. A broadcast to several TVs leaves out those that are away.
+For what doesn't work, use Rimokon on a computer at home, for example `ssh home-box rimokon cast film.mkv`.
+
+To use the [phone page](#from-your-phone) from away, run `rimokon web` at home on that computer's own address,
+127.0.0.1, behind an encrypted tunnel that ends on the same computer and asks who you are. Don't open it through
+a subnet router. The last part of that way is plain HTTP, and the page's key would go over it.
+
+### Cast a link from away
+
+`rimokon cast <link>` gives the TV the link itself, with any key that's in it. The link has to lead straight to a
+video or music file, or to a radio station, and the TV has to be able to play that as it is. Rimokon looks at the
+link once from here, to tell what it is. If the TV refuses it, Rimokon says so. Some TVs may not take an
+`https` link.
+
+An LG, Samsung or other DLNA TV is first asked for its player, and its answer may not find its way back through
+a subnet router. Rimokon says so then. `rimokon open <link>` opens the link in the TV's browser instead. A
+Cast device needs no such question. It plays a YouTube link in its YouTube app. For the others that's
+`rimokon youtube <link>`.
+
+### Turn a TV on from away
+
+A TV that's off is turned on by a wake packet, which only works on the TV's own network. A computer at
+home that stays on can send it for you. `rimokon on` asks that computer over SSH:
+
+1. On the computer at home, install Rimokon and set up the TV there, with the same name as here. Check
+   that `rimokon -t den on` turns the TV on.
+2. Here, give that computer an alias in `~/.ssh/config`. `ssh home-box rimokon version` must print a
+   version, with no question about a password or a host key.
+3. Put the alias under the TV in `config.toml` here:
+
+```toml
+[tv.den]
+kind = "lg"
+host = "192.168.1.20"
+wake_relay = "home-box"
+```
+
+`rimokon -t den on` now runs the same command at home whenever this computer reaches the TV over a remote
+route, and sends the packet itself at home. Schedules and Home Assistant don't ask that computer. Rimokon
+never asks for a password there, and never sends a wake packet from here to a TV away from home.
+
+Use an SSH key that can do nothing else. In `~/.ssh/authorized_keys` on the computer at home, put this
+before the key:
+
+```text
+restrict,command="rimokon -t den on" ssh-ed25519 AAAA... laptop
+```
+
+A Mac may not find Homebrew's programs over SSH. Give the whole path there then, like
+`/opt/homebrew/bin/rimokon`.
+
+### Keep others out
+
+A speaker, a Roku or a Cast device obeys whoever reaches it, with no pairing. So let only your own devices reach
+them. In Tailscale the *Access controls* page decides that. A new tailnet lets every device in it reach every
+other. With this rule in place of that one, only the owner's devices reach a TV and a speaker at home, and nothing
+else there:
+
+```json
+{
+  "grants": [
+    { "src": ["autogroup:owner"], "dst": ["192.168.1.20", "192.168.1.30"], "ip": ["*"] }
+  ]
+}
+```
+
+Add a rule for whatever else you use Tailscale for, or that stops working.
+[Tailscale's page on grants](https://tailscale.com/docs/features/access-control/grants) has the rest. Nothing at home
+needs a rule to reach your laptop.
 
 ## Roku TVs and players
 

@@ -344,7 +344,7 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		return err
 	}
 	server := &Server{Port: port}
-	base, release, err := server.Open(facing, dlna.Addresses(ctx, host))
+	base, release, err := server.openFor("", host, facing, dlna.Addresses(ctx, host))
 	if err != nil {
 		return err
 	}

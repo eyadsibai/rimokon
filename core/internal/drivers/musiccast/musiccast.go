@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -68,7 +69,7 @@ func ID(ctx context.Context, c device.SpeakerConfig) (id string, said bool) {
 	if err != nil {
 		return "", false
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := route.WithTimeout(ctx, c.Host, timeout)
 	defer cancel()
 	info, err := (&Speaker{host: c.Host, port: port}).get(ctx, "system/getDeviceInfo")
 	if err != nil {
@@ -88,7 +89,7 @@ func (s *Speaker) begin(ctx context.Context) (context.Context, context.CancelFun
 		return nil, nil, speaker.Fail(device.ErrCantDo,
 			fmt.Sprintf("not a MusicCast zone: %s (main, zone2, zone3 or zone4)", textfmt.Repr(s.zone)), nil)
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := route.WithTimeout(ctx, s.host, timeout)
 	return ctx, cancel, nil
 }
 

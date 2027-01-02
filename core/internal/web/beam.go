@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -431,7 +432,7 @@ func (b *Beam) tvList() answer {
 	tvs := []object{}
 	for _, row := range rows {
 		tvs = append(tvs, object{"name": row["name"], "kind": word(row, "kind"), "current": row["current"] == true,
-			"can_cast": b.About(word(row, "kind")).Cast})
+			"can_cast": b.About(word(row, "kind")).Cast && !route.To(word(row, "host"), word(row, "remote")).Remote()})
 	}
 	return answer{ok: true, data: object{"tvs": tvs, "pinned": b.TV}}
 }

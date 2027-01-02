@@ -27,6 +27,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rokuecp"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -147,6 +148,7 @@ func (d *Driver) endpointAt(host string) (*session, error) {
 		}
 		return conn, err
 	})
+	s.client.Timeout = route.Wait(host, requestTimeout)
 	return s, nil
 }
 
@@ -175,7 +177,7 @@ func (s *session) request(ctx context.Context, method, path string, query url.Va
 		}
 		// A transport error can contain the full URL (literal text or video
 		// IDs) or part of a malformed device reply. Keep the safe failure kind.
-		return device.Wrap(device.ErrUnreachable, "the Roku at "+s.host+" didn't answer", keypress.ErrLost)
+		return device.Wrap(device.ErrUnreachable, route.Lost(s.host, "the Roku at "+s.host+" didn't answer"), keypress.ErrLost)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden {
@@ -396,6 +398,9 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	// must never turn into a broadcast to a possibly unrelated receiver.
 	if !errors.Is(err, device.ErrUnreachable) || ctx.Err() != nil || d.elsewhere() {
 		return "", err
+	}
+	if route.Remote(d.cfg.Host) {
+		return "", route.ErrWake
 	}
 	mac := rokuecp.ValidMAC(d.cfg.Field("mac"))
 	if mac == "" {
