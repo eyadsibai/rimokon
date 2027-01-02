@@ -571,6 +571,33 @@ func TestARoomThatRefusesKeepsItsGroupWaiting(t *testing.T) {
 	h.noRecord()
 }
 
+// What a speaker that didn't answer has kept of one cast isn't forgotten when the next one comes: it goes back after that one.
+func TestWhatOneCastHasLeftGoesBackAfterTheNext(t *testing.T) {
+	for _, next := range []string{"den", "kitchen", "kitchen den", "office den", "office"} {
+		t.Run(next, func(t *testing.T) {
+			h := newHome(t, "den", "kitchen", "office", "bath")
+			h.sonos.Put("Office", "Bath")
+			_, stay := h.takes("kitchen", "bath")
+			h.groups("Den, Kitchen+Bath, Office")
+			refuses := map[string]any{"SetAVTransportURI": 800, "BecomeCoordinatorOfStandaloneGroup": 800}
+			h.set("bath", "errors", refuses)
+			if back := h.house.Leave(t.Context(), stay); back.Err == nil {
+				t.Fatalf("leaving: %+v", back)
+			}
+			_, stay = h.takes(strings.Fields(next)...)
+			if got := h.house.Names(); !within([]string{"kitchen", "bath"}, got) {
+				t.Errorf("the speakers whose groups are changed are %q", got)
+			}
+			h.set("bath", "errors", map[string]any{})
+			h.leaves(stay)
+			if got := rooms(h.sonos.Groups()); got != rooms("Den, Kitchen, Office+Bath") {
+				t.Errorf("in the end: %s", got)
+			}
+			h.noRecord()
+		})
+	}
+}
+
 func TestACastThatTakesThePlaceOfAnother(t *testing.T) {
 	h := newHome(t, "den", "kitchen", "office", "bath")
 	h.sonos.Put("Den", "Kitchen")
@@ -610,6 +637,27 @@ func TestACastThatTakesThePlaceOfAnother(t *testing.T) {
 	h.leaves(third)
 	h.groups("Bath, Den+Kitchen, Office")
 	h.noRecord()
+}
+
+// A yes to what a cast changes that takes the place of another one counts, whatever the group plays that a room came from.
+func TestAYesToACastThatTakesThePlaceOfAnother(t *testing.T) {
+	h := newHome(t, "den", "kitchen", "office", "bath")
+	h.sonos.Put("Den", "Kitchen")
+	h.sonos.Queue("Den")
+	g, _ := h.takes("kitchen", "bath")
+	h.plays(g)
+	w := h.wish("kitchen", "office")
+	p, err := h.house.Preview(t.Context(), w)
+	if err != nil || p.Key == "" {
+		t.Fatalf("%+v, %v", p, err)
+	}
+	w.Yes = p.Key
+	_, stay, err := h.take(w)
+	if err != nil {
+		t.Errorf("with a yes to %q: %v", p.Lines(), err)
+	}
+	h.leaves(stay)
+	h.groups("Bath, Den+Kitchen, Office")
 }
 
 // One that's given up while it changes the groups has them put back by whoever comes next, or when it's over.

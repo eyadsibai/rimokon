@@ -66,8 +66,10 @@ func Open(file string, log func(level, line string)) *House {
 	if err == nil {
 		err = json.Unmarshal(data, rec)
 	}
-	if err == nil && (len(rec.Rooms) == 0 || len(rec.Moved) == 0 || rec.Leader == "") {
-		err = errors.New("it isn't whole")
+	for r := rec; err == nil && r != nil; r = r.Earlier {
+		if len(r.Rooms) == 0 || len(r.Moved) == 0 || r.Leader == "" {
+			err = errors.New("it isn't whole")
+		}
 	}
 	if err != nil {
 		log("WARN", "can't tell which speakers' groups an earlier cast has changed: "+file+": "+err.Error())
@@ -84,11 +86,7 @@ func Left(file string) []string {
 	if data, err := os.ReadFile(file); err != nil || json.Unmarshal(data, rec) != nil {
 		return nil
 	}
-	var names []string
-	for _, room := range rec.Rooms {
-		names = append(names, called(room.Speaker))
-	}
-	return names
+	return rec.names()
 }
 
 func called(c device.SpeakerConfig) string { return cmp.Or(c.Name, c.Host) }
@@ -137,14 +135,14 @@ func (h *House) write(rec *record) error {
 }
 
 // gives remembers how the addresses begin that a cast gives to speakers, to know its sound by. The next service has it
-// from the record.
-func (h *House) gives(base string) error {
+// from the record, when there's one of this cast to these rooms.
+func (h *House) gives(base string, named []string) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if !slices.Contains(h.bases, base) {
 		h.bases = append(h.bases, base)
 	}
-	if h.rec == nil || h.rec.Base == base {
+	if h.rec == nil || h.rec.Base == base || !same(h.rec.ids(), named) {
 		return nil
 	}
 	rec := h.rec.copy()
@@ -181,17 +179,7 @@ func (h *House) Due(now time.Time) bool {
 }
 
 // Names are the speakers whose groups are changed now.
-func (h *House) Names() []string {
-	rec := h.record()
-	if rec == nil {
-		return nil
-	}
-	var names []string
-	for _, room := range rec.Rooms {
-		names = append(names, called(room.Speaker))
-	}
-	return names
-}
+func (h *House) Names() []string { return h.record().names() }
 
 // ---------- what's there ----------
 
