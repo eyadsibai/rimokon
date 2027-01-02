@@ -74,6 +74,7 @@ The optional features are separate interfaces. Implement one only when the TV ca
   - `Waker`: turn on a TV that's off.
   - `PowerOff`: turn off without a session (`TurnOff(ctx) (msg, err)`). For a TV whose power key toggles: check it's on first, and say `already off` if it isn't. `beam off` uses it instead of `Session.Power(false)`, after `Prompter`, as for a connect.
   - `Prompter`: where pairing prompts go while connecting.
+  - `Talker`: a TV that can listen to what's said to this computer (Android TV), for `rimokon voice`. Its kind has `Listens` in `internal/device/registry.go`. `internal/shared/microphone` records, and nothing of the sound may get into an error, the log or a file. The remotes have a key for it where the pipe's `hold_keys` has `VOICE`.
   - `Knocker`, `DevModer`, `YouTubePlayer`, `AwaitOner`, `MessageWaker`.
   - `ToolCommander`: commands of the TV's kind that beam has no word of its own for (HDMI-CEC's `find` and `host`), run by `beam tv <verb>` without a session.
   - `Supporter`: whether the kind works on this computer at all (HDMI-CEC needs Linux). `beam` asks before anything else about the command, so every command but `--help` says the same.
