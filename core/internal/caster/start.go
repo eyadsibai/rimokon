@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime/debug"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
@@ -18,7 +19,7 @@ import (
 func (p *queuePlayer) forget() {
 	p.on = queueOn{}
 	p.pos.goesTo(0)
-	p.asked.pending, p.asked.jumps = 0, false
+	p.asked.pending, p.asked.jumps, p.asked.onward = 0, false, false
 	p.heard.idles, p.heard.unknowns = 0, 0
 }
 
@@ -91,6 +92,7 @@ func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *py.Object) {
 		}
 		p.tv = tv{via: "dlna"}
 	}
+	p.aims(to)
 	if host := text(to.Get("host")); host != "" {
 		via := "dlna"
 		if text(to.Get("via")) == "chromecast" {
@@ -116,10 +118,15 @@ func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *py.Object) {
 	p.index = n
 	p.history = p.recentSession(p.items[n])
 	from := -1
-	if fromStart || p.items[n].fromStart {
+	if fromStart {
 		from = 0
+	} else if p.items[n].fromStart {
+		from = p.items[n].startAt
 	} else if p.asked.waits && p.on.played {
 		from = int(p.sure()) // held by message, even within the usual resume margins
+		if p.asked.jumps {
+			from = int(p.asked.pending)
+		}
 	}
 	p.getReady("Getting ready…", p.items[n], from, unasked)
 	p.saveQueue()
@@ -137,9 +144,13 @@ func (p *queuePlayer) Note() string {
 	return said
 }
 
-// leave closes a TV's player that's no longer ours, without waiting for it.
+// leave closes a TV's player that's no longer ours, without waiting for it, or gives speakers back.
 func (p *queuePlayer) leave(s screen) {
-	if s != nil {
+	switch s := s.(type) {
+	case nil:
+	case *speakerScreen:
+		p.givesBack(s.leaves)
+	default:
 		go s.close()
 	}
 }
@@ -189,16 +200,18 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 			failed(errors.New("something went wrong in Rimokon; see: rimokon logs"))
 		}
 	}()
+	inRooms := was.speakers != nil
+	it.Audio = it.Audio || inRooms
 	if was.host == "" { // the client didn't say: it's older, or found no TV; or the queue comes from its file
 		t, err := p.finder.where(a.ctx, was.name)
 		if err != nil {
-			failed(fmt.Errorf("can't find the TV%w", err))
+			failed(cmp.Or(speakersInstead(), fmt.Errorf("can't find the TV%w", err)))
 			return
 		}
 		was = t
 	}
 	// A queued item may start hours after it was added.
-	away := remoteReceiver(was.name, was.host)
+	away := !inRooms && remoteReceiver(was.name, was.host)
 	if away {
 		if err := it.away(p.prep.kind(was.name), was.cast()); err != nil {
 			failed(err)
@@ -232,7 +245,13 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		failed(errors.New("the TV no longer answers"))
 		return
 	}
-	t, err := p.finder.find(a.ctx, was, a.unasked, note)
+	var t *tv
+	var err error
+	if inRooms {
+		t, err = p.getSpeakers(a.ctx, was, note)
+	} else {
+		t, err = p.finder.find(a.ctx, was, a.unasked, note)
+	}
 	if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
 		err = awayUnfound(p.prep.kind(was.name), err)
 	}
@@ -256,6 +275,14 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 	if err != nil {
 		failed(err)
 		return
+	}
+	if inRooms {
+		note("Getting the speakers ready…")
+		if err := t.onSpeakers().take(a.ctx); err != nil {
+			os.RemoveAll(v.dir)
+			failed(err)
+			return
+		}
 	}
 	p.finder.turns.free(a.ctx, t.host) // here, as the service's goroutine would do nothing else meanwhile
 	if c, ok := bare(t.screen).(sleeps); ok && (it.afterMessage || a.unasked && t.wasOn) && c.standby() {
@@ -287,15 +314,16 @@ func (p *queuePlayer) send(a *attempt) {
 	it.Duration, p.on.length = int(v.length), v.length
 	p.pos.goesTo(float64(v.resume))
 	p.on.resumed, p.on.subs, p.on.of, p.on.notice = v.resume, v.subs != "", v.of, v.notice
+	streams := v.convert != nil && !v.convert.isFile()
 	switch {
 	case v.app != "":
 		p.on.mode = "app"
-	case v.convert != nil:
+	case streams:
 		p.on.mode, p.on.offset = "stream", float64(v.resume)
 	default:
 		p.on.mode = "direct"
 	}
-	if v.convert == nil {
+	if !streams {
 		p.asked.pending, p.asked.jumps = float64(v.resume), v.resume > 0
 	}
 	p.saveQueue()
@@ -310,11 +338,11 @@ func (p *queuePlayer) send(a *attempt) {
 func (p *queuePlayer) begin() {
 	if p.attempt.unasked && p.tv.screen.others() {
 		p.takeBack()
-		p.set("stopped", "Something else was started on the TV")
+		p.set("stopped", "Something else was started on "+p.tv.the())
 		return
 	}
 	if p.load() {
-		p.set("starting", "Starting on the TV…")
+		p.set("starting", "Starting on "+p.tv.the()+"…")
 		p.heard.starts(p.now().Add(startWait))
 	}
 }
@@ -357,7 +385,11 @@ func (p *queuePlayer) serve(a *attempt) (err error) {
 	if v.app != "" || v.remote != "" && v.subs == "" {
 		return nil // the TV needs nothing from here
 	}
-	if a.base, a.closeDoor, err = p.server.openFor(p.tv.name, p.tv.host, p.tv.facing, p.tv.addresses); err != nil {
+	name, host := p.tv.name, p.tv.host
+	if p.tv.speakers != nil { // the settings have no TV like that
+		name, host = "", ""
+	}
+	if a.base, a.closeDoor, err = p.server.openFor(name, host, p.tv.facing, p.tv.addresses); err != nil {
 		return err
 	}
 	if v.convert != nil && v.media != nil {
@@ -394,6 +426,8 @@ func (p *queuePlayer) media() handed {
 	case v.app != "":
 	case v.remote != "":
 		h.url, h.mime, h.seekable, h.live = v.remote, v.mime, v.itself == nil || v.itself.ranges, v.live()
+	case v.convert.isFile():
+		h.url, h.mime, h.seekable = a.base+a.sent.FilePath(), v.convert.mime(), true
 	case v.convert != nil:
 		h.url, h.mime, h.live = a.base+a.sent.StreamPath(int(p.on.offset), p.now().Nanosecond()), v.convert.mime(), v.convert.Live
 	default:
@@ -411,6 +445,9 @@ func (p *queuePlayer) media() handed {
 	}
 	if p.tv.cast() && p.on.mode == "direct" { // it can start further in by itself
 		h.start, p.asked.jumps = p.asked.pending, false
+	}
+	if p.tv.speakers != nil {
+		h.length = p.on.length
 	}
 	return h
 }
@@ -441,9 +478,11 @@ func (p *queuePlayer) load() bool {
 	case p.tv.cast():
 		p.fail(p.asItIs(errors.New("The Cast device refused the video: " + err.Error())))
 	case late && p.loadAgain(err):
+	case p.tv.speakers != nil && !errors.Is(err, device.ErrRefused): // no answer: any other sound wouldn't have one
+		p.fail(p.tv.refusedBy(err))
 	case p.converts(false):
 	default:
-		p.fail(p.asItIs(err))
+		p.fail(p.asItIs(p.tv.refusedBy(err)))
 	}
 	return false
 }
@@ -456,12 +495,21 @@ func (p *queuePlayer) converts(taken bool) bool {
 	if a.video == nil || a.video.file == "" || a.video.mime == "" || c.converts || taken && !a.sent.Reached() {
 		return false
 	}
-	p.log("INFO", "the TV didn't play the music as it is; converting it")
+	p.log("INFO", p.tv.the()+" didn't play the music as it is; converting it")
 	c.converts = true
 	p.letGo()
-	p.getReady("Converting it for this TV…", *c, at, taken || a.unasked)
+	message := "Converting it for this TV…"
+	if p.tv.speakers != nil {
+		message = "Converting it for the speakers…"
+	}
+	p.getReady(message, *c, at, taken || a.unasked)
 	return true
 }
+
+const (
+	intoHD    = "Converting it to 1080p for this Cast device…"
+	takenOver = "Something else was started on the TV"
+)
 
 // inHD is for a video that went to a Cast device as it is, above 1080p, and didn't play: it's
 // converted to 1080p, now and from now on. False when that isn't why. taken: the device took it, so what
@@ -474,6 +522,6 @@ func (p *queuePlayer) inHD(taken bool) bool {
 	p.log("INFO", "the Cast device didn't play it above 1080p; converting it to 1080p")
 	c.hd = true
 	p.letGo()
-	p.getReady("Converting it to 1080p for this Cast device…", *c, at, taken || a.unasked)
+	p.getReady(intoHD, *c, at, taken || a.unasked)
 	return true
 }

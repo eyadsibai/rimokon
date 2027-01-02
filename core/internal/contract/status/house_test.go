@@ -77,7 +77,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("beam status --json: exit %d, %q", r.Code, r.Err)
 	}
-	if want := pyJSON(t, r.Out, true) + "\n"; r.Out != want {
+	if want := asPrinted(t, r.Out, true) + "\n"; r.Out != want {
 		t.Errorf("it isn't as jq writes it:\n%s\nwant\n%s", r.Out, want)
 	}
 	if got, want := keys(t, r.Out), []string{"tv", "speaker", "screen", "setup", "tvs", "speakers", "scenes"}; !slices.Equal(got, want) {
@@ -104,8 +104,8 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 		"speaker": speaker, "screen": decode(t, string(contract.InactiveScreenJSON())), "setup": map[string]any{"configured": true},
 		"tvs": []any{row("living", "lg", h.host, "arc", true), row("box", "dlna", "127.0.0.40", "", false),
 			row("kitchen", "chromecast", "127.0.0.45", "", false)},
-		"speakers": []any{map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "127.0.0.1", "current": true},
-			map[string]any{"id": "den", "kind": "heos", "kind_name": "HEOS", "host": "127.0.0.51", "current": false}},
+		"speakers": []any{map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "127.0.0.1", "can_cast": true, "current": true},
+			map[string]any{"id": "den", "kind": "heos", "kind_name": "HEOS", "host": "127.0.0.51", "can_cast": false, "current": false}},
 		"scenes": []any{map[string]any{"name": "movie", "description": "Lights down\\, sound up"},
 			map[string]any{"name": "plain", "description": ""}}}
 	if !reflect.DeepEqual(got, want) {

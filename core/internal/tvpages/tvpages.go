@@ -17,6 +17,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/roku"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
@@ -73,14 +74,14 @@ var features = []feature{
 	{"cast", "Casting", "cast", func(k device.Kind) Answer { return when(k.Casts()) },
 		say{"rimokon cast movie.mkv", "Play files, folders and web links, with subtitles. What the TV can't play is converted."}, say{Text: "Play your files or web links on it."}},
 	{"window", "Linux remote", "window", func(k device.Kind) Answer { return when(k.QuickPipe) },
-		say{"rimokon remote --window", "The remote in a window, on Linux with Quickshell."}, say{Text: "Use the remote window on Linux."}},
+		say{"rimokon remote --window", "The remote in a window, on Linux."}, say{Text: "Use the remote window on Linux."}},
 	{"shot", "Screenshots", "shot", func(k device.Kind) Answer { return when(k.Screenshots) },
 		say{"rimokon shot", "Save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."}, say{Text: "Show the TV's screen on your computer."}},
 	{"playing", "What’s playing", "playing", func(k device.Kind) Answer {
 		if k.YouTubeSearch {
 			return Partly
 		}
-		return when(k.NetworkDebugging)
+		return when(k.Seeks)
 	}, say{"rimokon tv playing", "See what plays and where it is, and jump in it with `rimokon tv seek`."}, say{Text: "Say what's playing in the TV's own apps."}},
 	{"message", "Messages", "message", func(k device.Kind) Answer { return when(k.Casts()) }, // a video of it is cast
 		say{"rimokon message 'Dinner is ready'", "Fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}, say{Text: "Show a message on the screen."}},
@@ -126,7 +127,7 @@ var pages = []page{
 		Paired: "Rimokon keeps the TV's key on your computer, so the TV asks only once.",
 		says: map[string]say{
 			"keys":    {"rimokon remote", "A remote in the terminal: arrows, OK, Back, Home, volume, and the TV's pointer."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the TV's pointer."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the TV's pointer."},
 			"playing": {"rimokon remote --window", "For YouTube only: the remote window shows where the video is, and jumps in it."},
 			"message": {"rimokon notify 'Dinner is ready'", "Show a short message over what's on. `rimokon alert` shows one with an OK button, and `rimokon message` fills the screen with it."},
 			"screen":  {"rimokon screen extend", "Use the TV as a wireless screen, from Linux with Hyprland. Moonlight goes on the TV through LG's Developer Mode. [The setup](docs:wireless-screen.md)"}},
@@ -150,7 +151,7 @@ var pages = []page{
 		Paired: "Rimokon keeps the TV's token on your computer, so the TV asks only once.",
 		says: map[string]say{
 			"apps":    {"rimokon app netflix", "Open an app by its name. Many TVs from 2020 or newer don't list their apps; there it's the apps Rimokon knows."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Use its keys: the touchpad does nothing on a Samsung TV."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Use its keys: the touchpad does nothing on a Samsung TV."},
 			"cast":    {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."},
 			"message": {"rimokon message 'Dinner is ready'", "On most models: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{{"rimokon key --hold 1s right", "Hold a key down, for up to 30 seconds."}},
@@ -163,7 +164,7 @@ var pages = []page{
 	{Kind: "androidtv", Name: "Android TV and Google TV",
 		Title:  "Android TV and Google TV: control them from Linux or a Mac",
 		About:  "What Rimokon does with an Android TV or Google TV from Linux or a Mac: which makes, how to pair it, what network debugging adds, and common fixes.",
-		Works:  "TVs and boxes with Android TV or Google TV: Sony, Philips, TCL, Hisense, Nvidia Shield and others. Fire TV isn't supported yet.",
+		Works:  "TVs and boxes with Android TV or Google TV: Sony, Philips, TCL, Hisense, Nvidia Shield and others. Amazon's have [a page of their own](page:firetv).",
 		Tested: "Tested with Google's own Google TV emulator, not yet on a real TV.",
 		Switch: []say{
 			{"Network standby, or Wake-on-LAN", "Rimokon needs it to turn the TV on."},
@@ -172,19 +173,43 @@ var pages = []page{
 		Paired: "Rimokon keeps its certificate on your computer, so the TV asks only once.",
 		says: map[string]say{
 			"power":   {"rimokon on", "Turn it on, on most models, and off with `rimokon off`. `rimokon off --in 45m` is a sleep timer."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the focus."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the focus."},
 			"cast":    {"rimokon cast movie.mkv", "On models with Chromecast built in, and on some others over DLNA: play files, folders and web links, with subtitles."},
 			"shot":    {"rimokon shot", "With network debugging: save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."},
 			"playing": {"rimokon tv playing", "With network debugging: see what plays and where it is, and jump in it with `rimokon tv seek`."},
 			"message": {"rimokon message 'Dinner is ready'", "On the models that take casts: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{
 			{"rimokon key --hold 1s enter", "Hold OK, for the menu an app shows on a long press."},
-			{"rimokon voice", "From Linux: talk to a TV that listens, through your computer's microphone. Tried on a simulator only. [How it works](docs:using-beam.md#talking-to-an-android-tv)"},
+			{"rimokon voice", "Talk to a TV that listens, through the microphone of your Linux computer or Mac. Tried on a simulator only. [How it works](docs:using-beam.md#talking-to-an-android-tv)"},
 			{"rimokon apps --all", "With network debugging: list the apps on the TV's home screen."}},
 		Problems: []say{
 			{"A cast doesn't play", "Most Google TVs take Google Cast and not DLNA. Run `rimokon setup` again with the TV on, so that Rimokon notes which. The firewall has to let the TV in too: `rimokon doctor` says whether it does."},
 			{"“the TV couldn't open …”", "Apps open through the Play Store, so it has to be on the TV and know the app. With network debugging, others open too."},
 			{"“a different device answers at …”", "Another Android TV has the address now. Turn yours on and try again, or run `rimokon setup`."}}},
+
+	{Kind: "firetv", Name: "Fire TV",
+		Title:  "Amazon Fire TV: control it from Linux or a Mac",
+		About:  "What Rimokon does with an Amazon Fire TV stick, cube or TV set from Linux or a Mac: which models can't work, how to turn on ADB debugging, and how to pair it.",
+		Works:  "Fire TV sticks, boxes, cubes and TV sets with Fire OS. The newest sticks run Vega OS instead, and can't be controlled: the Fire TV Stick 4K Select (2025), the Fire TV Stick HD (2026) and the Fire TV Stick 4K (3rd generation, 2026). On the TV, Settings > My Fire TV > About shows the version: one that starts with 1 or 2 is Vega OS.",
+		Tested: "Tested on a simulator only, not yet on a real Fire TV. [What to try on yours](docs:testing-on-a-real-tv.md#an-amazon-fire-tv)",
+		Switch: []say{
+			{"ADB Debugging", "In Settings > My Fire TV > Developer Options. Rimokon can't control a Fire TV without it."},
+			{"Developer Options, if it isn't there", "Open Settings > My Fire TV > About, and press the select button 7 times on the TV's name, the first line. Then go back one screen."}},
+		Pair:   []string{sameNetwork, runSetup, "Turn on ADB Debugging on the TV, if it's off. Setup says where, and waits for it.", "The TV asks whether to allow USB debugging. Tick “Always allow from this computer”, then choose OK.", tryIt},
+		Paired: "Rimokon keeps the key that the TV knows your computer by. ADB isn't encrypted: whoever can read your network's traffic sees what you type on the TV. Use it on a network you trust.",
+		says: map[string]say{
+			"power":   {"rimokon on", "Wake it up, and put it to sleep with `rimokon off`. `rimokon off --in 45m` is a sleep timer. Whether the TV that a stick is plugged into follows is up to HDMI-CEC."},
+			"volume":  {"rimokon vol up", "Up and down a step at a time, and mute. `rimokon vol 20` works on a TV set with Fire OS: a stick doesn't know how loud the TV is that it's plugged into."},
+			"apps":    {"rimokon app netflix", "Open an app by its name. `rimokon apps --all` lists the ones it has."},
+			"type":    {"rimokon type 'the big race'", "Type into a search box that's open on the TV: unaccented letters, digits and signs."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the focus."},
+			"cast":    {Text: "Play your files or web links on it. Rimokon casts to another TV instead."},
+			"playing": {"rimokon tv playing", "See what plays and where it is, in an app that says so, and jump in it with `rimokon tv seek`."}},
+		Problems: []say{
+			{"“ADB debugging is off on the Fire TV …”", "Turn it on, as above. If it's on, the TV may have another address now: run `rimokon setup`."},
+			{"The TV asks each time", "Tick “Always allow from this computer” before you choose OK. Run `rimokon pair` to be asked again. Fire OS 8 and 14 may also ask again after 7 days without a connection."},
+			{"“nobody allowed this computer on the Fire TV”", "Rimokon waits 2 minutes for an answer at the TV. You see this after Cancel too, as the TV doesn't say that somebody chose it. Run `rimokon pair` and choose OK."},
+			{"The TV doesn't turn on", "`rimokon on` works while the Fire TV sleeps with its network on. A stick needs its own power supply for that: one that gets its power from the TV's USB port may go off with the TV."}}},
 
 	{Kind: "roku", Name: "Roku",
 		Title:  "Roku: control it from Linux or a Mac",
@@ -231,7 +256,7 @@ var pages = []page{
 	{Kind: "dlna", Name: "Other TVs with DLNA",
 		Title:  "Other TVs with DLNA: cast from Linux or a Mac",
 		About:  "What Rimokon does with a smart TV that it has no remote for: cast files and links over DLNA, set the volume while they play, and fix a cast that won't start.",
-		Works:  "Most smart TVs that play videos from your network, which is often called DLNA. If yours is an [LG](page:lg), a [Samsung](page:samsung), an [Android TV](page:androidtv) or a [Roku](page:roku), its own page has more.",
+		Works:  "Most smart TVs that play videos from your network, which is often called DLNA. If yours is an [LG](page:lg), a [Samsung](page:samsung), an [Android TV](page:androidtv), a [Fire TV](page:firetv) or a [Roku](page:roku), its own page has more.",
 		Tested: "Tested with a DLNA player program and with a simulator. A report from a real TV helps.",
 		Switch: []say{{"Nothing special", "The TV only has to be on, and on your network."}},
 		Pair:   []string{sameNetwork, runSetup, "Try a cast: `rimokon cast movie.mkv`."},

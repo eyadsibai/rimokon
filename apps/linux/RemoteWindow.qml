@@ -51,7 +51,8 @@ FloatingWindow {
   property int speakerNeeds: 0
   readonly property int promptNeeds: switchPrompt.visible ? Math.ceil(switchPrompt.implicitHeight + card.spacing) : 0
   readonly property int groupNeeds: group.visible ? Math.ceil(group.implicitHeight + card.spacing) : 0
-  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds - groupNeeds
+  // The next to nothing that growth() gives a space is no point of its own
+  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins - 0.01) - promptNeeds - groupNeeds
   readonly property int keysNeed: helpShown ? Math.ceil(help.needs) : 0
   readonly property int speakerHeight: Math.max(Math.max(speakerNeeds, cardNeeds) + promptNeeds + groupNeeds, keysNeed)
   readonly property bool speakerSaid: svc.speakerSaid
@@ -70,6 +71,12 @@ FloatingWindow {
   function near(one, other) { return Math.abs(one - other) <= 1 }
   function isOurs() { return asked.some(function(one) { return near(one, height) }) }
   function sizeLater() { sizeDue = true; if (scope.Window.window) scope.Window.window.update() }
+  // Which of two spaces in a column grows first. Qt before 6.5 has no word for that. It goes by the height that each
+  // would like to have: one that would like next to nothing gets next to nothing until the other is full
+  function growth(space, factor) {
+    if (space.Layout.verticalStretchFactor !== undefined) space.Layout.verticalStretchFactor = factor
+    else if (factor === 0) space.Layout.preferredHeight = 0.001
+  }
   function limit(least, most) {
     if (least > maximumSize.height) maximumSize = Qt.size(noLimit, most)
     minimumSize = Qt.size(400, least)
@@ -124,15 +131,17 @@ FloatingWindow {
   // home (can_link) takes no cast from here either, but does the rest as at home.
   readonly property bool away: svc.tv.can_link === true
   readonly property bool keysOnly: !svc.tvCasts && !svc.tvTypes && !away
-  // One that takes no cast has only the first tab; it may still type (a Roku)
+  // One that takes no cast has only the first tab; it may still type (a Roku), and its touchpad may
+  // move its focus (a Fire TV)
   readonly property bool remoteOnly: !svc.tvCasts
+  readonly property bool focusPad: remoteOnly && !keysOnly && padMovesFocus
   onRemoteOnlyChanged: if (remoteOnly) { tab = "remote"; padOn = false }
   readonly property var keysOnlyHidden: ["remote.help.type", "remote.help.touchpad", "remote.help.speed", "remote.help.toCast"]
   // Only an LG TV's YouTube app takes a search to show on the TV itself (Shift+Enter in the
   // type box, which its hint line says)
   readonly property bool searchesOnTv: svc.tvSearchesYouTube
   readonly property var helpKeys: speakerMode ? speakerKeys : tab !== "remote" ? castKeys
-      : away ? remoteKeys.filter(function(k) { return k[1] !== "remote.help.toCast" })
+      : away || focusPad ? remoteKeys.filter(function(k) { return k[1] !== "remote.help.toCast" })
       : remoteOnly ? remoteKeys.filter(function(k) { return keysOnlyHidden.indexOf(k[1]) < 0 || k[1] === "remote.help.type" && !keysOnly }) : remoteKeys
 
   // [key cap, what it does] for the ? overlay
@@ -197,15 +206,11 @@ FloatingWindow {
   }
 
   function run(args) { if (onTv) Quickshell.execDetached(args) }
-  // Saves a screenshot of the TV to ~/Pictures, copies it, and says where it went
-  // (or why it failed). The title is passed as $1, never pasted into the script.
-  function takeShot() {
-    run(["sh", "-c",
-         'if out=$(rimokon ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
-         + 'wl-copy --type image/png < "$p" 2>/dev/null; notify-send -i "$p" "$1" "$p"; '
-         + 'else notify-send -u critical "$1" "$(printf "%s\\n" "$out" | tail -n1)"; fi',
-         "sh", strings.t("remote.shot"), svc.target ? "=" + svc.target : ""])
+  // Runs a shell script that is beside this file
+  function runScript(name, args) {
+    run(["sh", decodeURIComponent(String(Qt.resolvedUrl(name)).replace(/^file:\/\//, ""))].concat(args))
   }
+  function takeShot() { runScript("shot.sh", [strings.t("remote.shot"), svc.target ? "=" + svc.target : ""]) }
   function playLink(add) {
     if (!typedIsLink) return
     playLinkText(typed, add)
@@ -509,7 +514,7 @@ FloatingWindow {
           if ((k === Qt.Key_Return || k === Qt.Key_Enter) && n) { youtube.playYouTube(youtube.ytResults[youtube.ytIndex]); event.accepted = true; return }
         }
         if (k === Qt.Key_Space) { win.playPause(); event.accepted = true }
-        else if (win.remoteOnly && !win.away && event.text === "c") { event.accepted = true }
+        else if (win.remoteOnly && !win.away && !win.focusPad && event.text === "c") { event.accepted = true }
         else if (win.keysOnly && ["c", "/", "t", "[", "]"].indexOf(event.text) >= 0) { event.accepted = true }  // no pointer or typing
         else if (event.text === "c") { win.padOn = !win.padOn; event.accepted = true }
         else if (map[k] !== undefined) { win.press(map[k], k); event.accepted = true }
@@ -540,8 +545,8 @@ FloatingWindow {
         Item {
           visible: win.speakerMode
           Layout.fillHeight: true
-          Layout.verticalStretchFactor: 1
           Layout.maximumHeight: Math.max(0, (win.height - Math.max(win.speakerNeeds, win.cardNeeds)) / 2)
+          Component.onCompleted: win.growth(this, 1)
         }
 
         // ---- more than one TV or speaker: ask for another. It asks first, as a command does ----
@@ -679,6 +684,18 @@ FloatingWindow {
             fontFamily: win.fontFamily
             onClicked: win.svc.toggleGroup()
           }
+          Button {
+            visible: win.speakerMode && win.svc.castableSpeakers.some(function(s) { return s.id === win.svc.pickedSpeaker })
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: strings.t("remote.cast.caster")
+            iconText: "󰐾"
+            tooltipText: strings.t("remote.cast.casterTooltip")
+            bordered: true
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            onClicked: win.openCasterRequested()
+          }
         }
         RemoteGroup {
           id: group
@@ -687,7 +704,7 @@ FloatingWindow {
           Layout.maximumWidth: card.most
           Layout.alignment: Qt.AlignHCenter
         }
-        Item { visible: win.speakerMode; Layout.fillHeight: true; Layout.verticalStretchFactor: 0 }
+        Item { visible: win.speakerMode; Layout.fillHeight: true; Component.onCompleted: win.growth(this, 0) }
 
         // ---- scenes ----
         RowLayout {

@@ -102,8 +102,10 @@ func TestPaletteSceneConfirmsEveryRoomAndRechecksLines(t *testing.T) {
 	h.File(scenes+"/bad", "-t de mute\n", 0600)
 	const both = "-t living mute\n-s bar mute\n"
 	h.File(scenes+"/film", both, 0600)
+	must(t, os.Symlink("film", h.Path(scenes, "cinema"))) // as Home Manager has them
 	before := h.state().Registrations
 	rows := paletteRows(t, h.Home)
+	pickRow(t, rows, "scene", "cinema", "living,bar")
 	scene := pickRow(t, rows, "scene", "film", "living,bar")
 	if !scene.Confirm || strings.Join(scene.Devices, ",") != "tv,speaker" || strings.Join(scene.Capabilities, ",") != "mute" {
 		t.Fatal("no multi-room confirmation")

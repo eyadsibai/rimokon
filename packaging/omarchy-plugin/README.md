@@ -44,7 +44,7 @@ Click the name at the top of the panel for another TV or speaker. All of the pan
 
 - **Omarchy** 4.6 or newer.
 - **Rimokon** 0.14 or newer. The widget does everything through its `rimokon` command, and shows how to get it while it's missing.
-- **A TV or speaker that Rimokon knows:** LG, Samsung, Android TV and Google TV, Roku, Chromecast, most other TVs that take DLNA, and a TV on an HDMI cable with a CEC adapter. Speakers and receivers from Sonos, Denon, Marantz and Yamaha. [What works with which](https://github.com/eyadsibai/rimokon#will-it-work-with-my-tv)
+- **A TV or speaker that Rimokon knows:** LG, Samsung, Android TV and Google TV, Amazon Fire TV, Roku, Chromecast, most other TVs that take DLNA, and a TV on an HDMI cable with a CEC adapter. Speakers and receivers from Sonos, Denon, Marantz and Yamaha. [What works with which](https://github.com/eyadsibai/rimokon#will-it-work-with-my-tv)
 - **Only for the TV as a second screen:** Sunshine on this computer and Moonlight on the TV. [How to set it up](https://github.com/eyadsibai/rimokon/blob/main/docs/wireless-screen.md)
 
 ## Update

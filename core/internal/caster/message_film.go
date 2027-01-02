@@ -147,6 +147,7 @@ type heldFilm struct {
 	token             string
 	on                queueOn
 	at                float64
+	jump              queueAsked // one that waits
 	playing, resuming bool
 }
 
@@ -202,7 +203,10 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	} else {
 		s.checked = checkedFilm{token: id, attempt: p.attempt}
 	}
-	if st := p.Status(); !active(st.doing()) || p.asked.waits { // nothing of ours is on the TV
+	if b := p.blue.on; b != nil && !b.over() && b.to.tv != "" && b.to.tv == text(o.Get("name")) {
+		return refusal("message: this computer's sound plays on that TV over Bluetooth, and a message would end it. End it first: rimokon cast stop")
+	}
+	if st := p.Status(); p.blue.on != nil || !active(st.doing()) || p.asked.waits { // nothing of ours is on the TV (sound over Bluetooth is on no other)
 		// Even an idle service may get a new play command while the
 		// message has its port. Give it a way to end this message first.
 		if cmd == messageHold {
@@ -212,6 +216,9 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	}
 	if p.group != nil {
 		return refusal("message: a broadcast is playing; --over would interrupt the other TVs. End the broadcast first")
+	}
+	if p.tv.speakers != nil {
+		return refusal("message: a cast plays on the speakers; a message can't be shown until it has ended")
 	}
 	if p.tv.host != text(o.Get("host")) || p.tv.cast() != (o.Get("cast") == true) {
 		return refusal("message: a film is playing on another TV; a message can't be shown until it has ended")
@@ -244,7 +251,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	// Save the confirmed place, just as stop does. The TV is about to
 	// receive another load, so its position no longer belongs to the film.
 	p.savePosition()
-	s.film = &heldFilm{name: text(o.Get("name")), token: id, playing: playing, on: p.on, at: p.sure()}
+	s.film = &heldFilm{name: text(o.Get("name")), token: id, playing: playing, on: p.on, at: p.sure(), jump: p.asked}
 	p.takeBack()
 	p.asked.waits = true
 	p.saveQueue()
@@ -297,6 +304,7 @@ func (s *Service) filmFailed(p *queuePlayer, why error) {
 	p.set("paused", why.Error())
 	p.on = f.on
 	p.pos.goesTo(f.at)
+	p.asked.pending, p.asked.jumps = f.jump.pending, f.jump.jumps
 	p.asked.waits = true
 	p.saveQueue()
 }

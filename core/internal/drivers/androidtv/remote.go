@@ -7,11 +7,9 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"strings"
 	"sync"
 	"syscall"
 	"time"
-	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
@@ -252,32 +250,17 @@ func endOfTerminal(err error) error {
 	return device.Errorf(device.ErrCantDo, "can't read the terminal: "+osText(err))
 }
 
-// typeLine reads a line in the raw terminal and sends it as text: Enter sends, Esc cancels,
-// Ctrl-C or Ctrl-D quits the remote.
+// typeLine reads a line in the raw terminal (term.TypeLine) and sends it as text. Ctrl-C or Ctrl-D quits the remote.
 func (s *session) typeLine(ctx context.Context, next func() (string, error), out io.Writer) (quit bool, err error) {
-	io.WriteString(out, "\r\ntype (Enter sends, Esc cancels): ")
-	var text []rune
-	for {
-		k, err := next()
-		switch {
-		case err != nil:
-			return false, keypress.Ended(err, len(text) > 0 && s.gone() != nil)
-		case k == "\x03" || k == "\x04":
-			return true, nil
-		case k == "\x1b", k == "\r", k == "\n":
-			if k != "\x1b" && len(text) > 0 {
-				err = keypress.Ended(s.text(ctx, string(text)), ctx.Err() == nil)
-			}
-			io.WriteString(out, "\r\n")
-			return false, err
-		case k == "\x7f" || k == "\x08":
-			if len(text) > 0 {
-				text = text[:len(text)-1]
-				io.WriteString(out, "\b \b")
-			}
-		case !strings.ContainsFunc(k, func(r rune) bool { return !unicode.IsPrint(r) }):
-			text = append(text, []rune(k)...)
-			io.WriteString(out, k)
-		}
+	text, quit, err := term.TypeLine(next, out)
+	switch {
+	case err != nil:
+		return false, keypress.Ended(err, text != "" && s.gone() != nil)
+	case quit:
+		return true, nil
+	case text != "":
+		err = keypress.Ended(s.text(ctx, text), ctx.Err() == nil)
 	}
+	io.WriteString(out, "\r\n")
+	return false, err
 }

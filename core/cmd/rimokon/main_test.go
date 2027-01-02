@@ -31,6 +31,8 @@ func TestDispatch(t *testing.T) {
 		{[]string{"beam-core", "beam", "--help"}, 127},
 		{[]string{"/x/lgtv", "--help"}, 127},
 		{[]string{"/x/androidtv", "on"}, 127},
+		// Nor what this program is run as by itself, for the Linux windows without Quickshell
+		{[]string{"/x/rimokon-window", "-p", "."}, 127},
 	}
 	for _, c := range cases {
 		if got := run(c.argv); got != c.code {

@@ -237,7 +237,7 @@ func TestModes_OnOtherTVs(t *testing.T) {
 	tv, err := roku.Start(roku.Options{Host: loopback, Port: roku.FreePort, SSDPPort: roku.FreePort})
 	must(t, err)
 	t.Cleanup(func() { must(t, tv.Close()) })
-	for kind, name := range map[string]string{"roku": "Roku", "samsung": "Samsung", "androidtv": "Android TV", "cec": "HDMI-CEC", "lg": "LG webOS", "dlna": "DLNA", "chromecast": "Google Cast"} {
+	for kind, name := range map[string]string{"roku": "Roku", "samsung": "Samsung", "androidtv": "Android TV", "firetv": "Fire TV", "cec": "HDMI-CEC", "lg": "LG webOS", "dlna": "DLNA", "chromecast": "Google Cast"} {
 		h.ConfigTOML("default = 'box'\n[tv.box]\nkind = '" + kind + "'\nhost = '" + map[bool]string{true: "auto", false: loopback}[kind == "cec"] + "'\n")
 		for _, what := range []string{"sound", "picture"} {
 			for _, args := range [][]string{nil, {"--list"}, {"--list", "--json"}, {"movie"}} {

@@ -148,7 +148,7 @@ func TestMessageOnATVThatOnlySaysItsOff(t *testing.T) {
 	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
 	off.Store(true)
 	must(t, tv.Set(map[string]any{"power": "off"}))
-	must(t, caster.ClearMessage("den"))
+	must(t, caster.ClearMessage(t.Context(), "den"))
 	must(t, <-ended)
 }
 
@@ -179,5 +179,50 @@ func TestMessageThatACastDeviceDoesntTake(t *testing.T) {
 				t.Errorf("it ended with %v, not %q", err, unsure)
 			}
 		})
+	}
+}
+
+// A device that says nothing any more keeps the message waiting at its end. Whoever clears it waits for as long, and is
+// told the same: asked again, there's no message to clear any more, and nobody would say that it may still be on.
+func TestMessageClearWaitsForASilentCastDevice(t *testing.T) {
+	wait := castv2.RequestTimeout
+	castv2.RequestTimeout = 6500 * time.Millisecond // it's asked two things
+	t.Cleanup(func() { castv2.RequestTimeout = wait })
+	h, tv := castMessageHome(t, "chromecast")
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Cast: true})
+	h.Within(20*time.Second, "the message", func() bool { return seen(tv).Media.State == "PLAYING" })
+	tv.Set(map[string]any{"silent": true})
+	if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+		t.Errorf("the message ended with %v, not %q", err, unsure)
+	}
+}
+
+// Ctrl-C ends that wait at once. The message goes all the same.
+func TestMessageClearIsInterrupted(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	var clears, asked atomic.Bool
+	answers := make(chan struct{})
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Check: func(context.Context) error {
+		if clears.Load() {
+			asked.Store(true)
+			<-answers
+		}
+		return nil
+	}})
+	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
+	clears.Store(true)
+	p := h.Start("message", "--clear")
+	h.Within(20*time.Second, "the message's end", asked.Load)
+	p.Signal(syscall.SIGINT)
+	if r := p.Wait(); r.Code != -int(syscall.SIGINT) || r.Out != "" || r.Err != "" {
+		t.Errorf("--clear: %+v", r)
+	}
+	close(answers)
+	must(t, <-ended)
+	if state := tv.State().State; state != "STOPPED" {
+		t.Errorf("the message is %s", state)
 	}
 }

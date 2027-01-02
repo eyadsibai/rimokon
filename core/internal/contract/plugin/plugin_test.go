@@ -134,13 +134,6 @@ func excludes(t *testing.T, text string, parts ...string) {
 	}
 }
 
-func matches(t *testing.T, text, pattern string) {
-	t.Helper()
-	if !regexp.MustCompile(pattern).MatchString(text) {
-		t.Errorf("source does not match %s", pattern)
-	}
-}
-
 func equal(t *testing.T, what string, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {

@@ -18,9 +18,7 @@ import (
 const execTestRun = "-test.run=^TestDemoExecutorHelper$"
 
 func TestDemoExecutorHelper(t *testing.T) {
-	if !slices.Contains(os.Args, execTestRun) {
-		t.Skip("private child helper")
-	}
+	asChild(t, execTestRun)
 	code := RunChild(func(ctx context.Context, tool string, args []string, input string) int {
 		if demomode.Active() == nil || os.Getenv("LGTV_HOST") != "" || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
 			return 23

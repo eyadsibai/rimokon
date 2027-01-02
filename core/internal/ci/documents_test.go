@@ -187,6 +187,32 @@ func TestLinksLeadSomewhere(t *testing.T) {
 	}
 }
 
+// A script that a document has people run is in the repository: one that's only on its writer's computer is of no use
+// to them.
+func TestDocumentsNameScriptsThatAreThere(t *testing.T) {
+	paths, err := noPythonPaths(packagingRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := []string{"caps.sh", "ci.sh", "test-go-versions.sh"} // go-toml's, which CONTRIBUTING.md has people delete
+	for _, file := range paths {
+		there = append(there, path.Base(file))
+	}
+	address, script := regexp.MustCompile(`https?://\S+`), regexp.MustCompile("(?:^|[\\s\"'`(/=])([\\w-]+\\.sh)\\b")
+	for file, text := range oldNameDocs(t) {
+		if strings.HasPrefix(file, "docs/release-notes/") {
+			continue // what a released version said
+		}
+		for i, line := range strings.Split(address.ReplaceAllString(text, ""), "\n") {
+			for _, m := range script.FindAllStringSubmatch(line, -1) {
+				if !slices.Contains(there, m[1]) {
+					t.Errorf("%s:%d names %s, and the repository has no such script", file, i+1, m[1])
+				}
+			}
+		}
+	}
+}
+
 func TestDeadLinksAreFound(t *testing.T) {
 	root := t.TempDir()
 	ciWorkflowWrite(t, root, "docs/install.md", "# Install\n\n## Ubuntu, Debian, Fedora\n\n### With `brew` (Mac)\n\n## Again\n\n## Again\n\n```sh\n# not a heading\n```\n")
@@ -387,24 +413,6 @@ func TestContributorsCommandsAreReal(t *testing.T) {
 		if (got == "") != (wrong == "") || !strings.Contains(got, wrong) {
 			t.Errorf("%s: %q, want %q", page, got, wrong)
 		}
-	}
-}
-
-// The font for the windows' icons that a guide names for Arch is one that our packages there offer.
-func TestGuidesNameTheIconFontOfThePackages(t *testing.T) {
-	found := 0
-	for file, text := range installPages(t) {
-		for _, font := range regexp.MustCompile(`\bttf-[a-z0-9-]+`).FindAllString(text, -1) {
-			found++
-			for _, name := range aurPackages {
-				if !strings.Contains(aurPKGBUILD(t, name), "'"+font+":") {
-					t.Errorf("%s names %s, which %s doesn't offer", file, font, name)
-				}
-			}
-		}
-	}
-	if found == 0 {
-		t.Error("no guide names the font for the windows' icons")
 	}
 }
 

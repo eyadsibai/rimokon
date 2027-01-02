@@ -325,3 +325,19 @@ func TestWatchCast_ItOnlyListens(t *testing.T) {
 		t.Errorf("it asked %q, %v", c.line, err)
 	}
 }
+
+// The place that a jump has a paused video go on from stands still until the TV has made it (#782).
+func TestUpdate_AJumpThatWaitsStandsStill(t *testing.T) {
+	for _, waits := range []bool{false, true} {
+		b, _ := onABus(t)
+		b.mu.Lock()
+		b.cast = castState{"state": "playing", "title": "Movie", "src": "/v/a.mkv", "duration": 100.0, "position": 60.0, "jump_waits": waits}
+		b.update()
+		b.posAt = b.posAt.Add(-5 * time.Second)
+		at := b.position() / 1_000_000
+		b.mu.Unlock()
+		if want := map[bool]int64{false: 65, true: 60}[waits]; at != want {
+			t.Errorf("waits %t: 5 s later it's at %d, not %d", waits, at, want)
+		}
+	}
+}

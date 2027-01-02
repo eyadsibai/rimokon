@@ -125,7 +125,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 		}
 		name := r.tv.Value("name")
 		if clear {
-			return b.messageError(ctx, caster.ClearMessage(name))
+			return b.messageError(ctx, caster.ClearMessage(ctx, name))
 		}
 		if k := device.About(r.kind); k.ControlOnly {
 			return b.usage(k.Name + " can't receive a message video")

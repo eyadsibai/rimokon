@@ -190,7 +190,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		const unpack = `tar -xJf "$archive" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck`
 		const binary = `"$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck"`
 		proofLines(t, shellcheck, `archive="$RUNNER_TEMP/shellcheck-v0.11.0.linux.x86_64.tar.xz"`, fetch, verify, unpack,
-			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh raycast/tests/run-simulator.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh`)
+			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh raycast/tests/run-simulator.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh scripts/linux-signs apps/linux/recentre.sh apps/linux/shot.sh packaging/linux/check-windows.sh`)
 		if strings.Index(shellcheck, fetch) >= strings.Index(shellcheck, verify) || strings.Index(shellcheck, verify) >= strings.Index(shellcheck, unpack) || strings.Index(shellcheck, unpack) >= strings.Index(shellcheck, binary) {
 			t.Error("native ShellCheck must verify the pinned archive before unpacking and running it")
 		}
@@ -220,7 +220,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		ciWorkflowExcludes(t, "normal Go", w.jobs["go"], "RIMOKON_TEST_ONE_LOOPBACK")
 		ciWorkflowContains(t, "one-loopback", job, "        working-directory: core\n",
 			"sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n",
-			"sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010\n",
+			"sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000\n",
 			".github/apt-install.sh --no-install-recommends dbus-daemon\n")
 		ciWorkflowExcludes(t, "one-loopback", job, "go vet", "setup-uv", "TestParity_", "go build", "-race")
 		needs := ciNeeds.FindStringSubmatch(w.jobs["test"])

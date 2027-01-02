@@ -65,6 +65,21 @@ func TestLetterGridTyping(t *testing.T) {
 	h.wantTyped("ab 0")
 }
 
+// A TV may still have the keyboard from before: its keys are elsewhere, and the wide ones in another order.
+func TestLetterGridOlderKeyboard(t *testing.T) {
+	h := newTV(t).inPlex(to{"older": true, "typed": "old"})
+	h.Beam("gridtype", "--replace", "Ab", "0").Want(0, "", "")
+	h.wantTyped("ab 0")
+}
+
+// The TV's own remote left the highlight on the filters, above the letters.
+func TestLetterGridFromTheFilters(t *testing.T) {
+	h := newTV(t).inPlex(nil)
+	h.sim.Set(to{"remote": []string{"UP"}})
+	h.Beam("gridtype", "hill").Want(0, "", "")
+	h.wantTyped("hill")
+}
+
 // Plex's keyboard has no Arabic letters. They're left out, which the command says, and the remote's pipe: nothing
 // in the box would be the only sign of it. An accent is left off, without a word.
 func TestLetterGridLettersWithoutAKey(t *testing.T) {
@@ -75,8 +90,8 @@ func TestLetterGridLettersWithoutAKey(t *testing.T) {
 	}
 	failed(t, h.Beam("gridtype", "bob سبونج"), "", plexLacks)
 	h.wantTyped("bob ")
-	h.Beam("gridtype", "--replace", "Spider-Man, Amélie ٢").Want(0, "", "")
-	h.wantTyped("spiderman amelie 2")
+	h.Beam("gridtype", "--replace", "A-b, é ٢").Want(0, "", "")
+	h.wantTyped("ab e 2")
 
 	h.sim.Set(to{"app": "com.webos.app.livetv"})
 	p := h.pipe("tv").opened()

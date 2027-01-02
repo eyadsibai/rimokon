@@ -44,6 +44,12 @@ func cast(state string, nth, of, at int) string {
 	return fmt.Sprintf(`"cast":{"state":%q,"title":"Holiday.mp4","tv":"den","position":%d,"duration":1800,"index":%d,"count":%d,"live":false},`, state, at, nth-1, of)
 }
 
+// this computer's sound over Bluetooth, on den's own screen for it. The caster only lets it be stopped
+func overBluetooth(state string) string {
+	sound := with(cast(state, 1, 1, 0), "Holiday.mp4", "This computer's sound", `"live":false`, `"live":true,"stop_only":true`)
+	return with(home(denOn, denBedroom, sound, noSpeaker), `"app":"youtube","app_name":"YouTube","app_builtin":""`, `"app":"com.webos.app.btspeakerapp","app_builtin":"soundShare"`)
+}
+
 // What the bar and its panel show in each of these homes, one after the other in the same widget, so that nothing of
 // the one before stays. Every word fits its place, in English and in Arabic.
 func TestPanelSaysHowThingsAre(t *testing.T) {
@@ -73,15 +79,30 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"power title previous play volume display remote cast setup refresh", "next", tv, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-one", home(denOn, denOnly, cast("playing", 1, 1, 4), noSpeaker), []string{"Holiday"},
 			"power title play volume display remote cast setup refresh", "", play, true, "den · On · casting · Holiday · TV speakers 12"},
+		{"casting-waits-to-jump", home(denOn, denOnly, with(cast("paused", 1, 1, 3725), `1800`, `7200,"jump_waits":true`), noSpeaker), []string{"Paused · goes on from 1:02:05"},
+			"power title play volume display remote cast setup refresh", "", tv, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-starts", home(denOn, denOnly, cast("preparing", 1, 1, 0), noSpeaker), []string{"Holiday"},
 			"power title volume display remote cast setup refresh", "play", play, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-a-song", home(denOn, denOnly, with(cast("paused", 1, 1, 4), "Holiday.mp4", `A <b>song</b>","artist":"Some <i>people</i>`), noSpeaker), []string{"󰝚", "A <b>song</b> · Some <i>people</i>"},
 			"power title play volume display remote cast setup refresh", "", tv, true, "den · On · casting · A ‹b›song‹/b› · Some ‹i›people‹/i› · TV speakers 12"},
+		{"only-stops", overBluetooth("playing"), []string{"This computer's sound", "Playing", "󰓛"},
+			"device power title stop volume display remote cast setup refresh", "", play, true, "den · On · casting · This computer's sound · TV speakers 12"},
+		{"only-stops-yet", overBluetooth("preparing"), []string{"This computer's sound", "Starting…", "󰓛"},
+			"device power title stop volume display remote cast setup refresh", "", play, true, "den · On · casting · This computer's sound · TV speakers 12"},
 		{"casting-elsewhere", home(denOn, denOnly, with(cast("playing", 1, 3, 4), `"den"`, `"bedroom"`), noSpeaker), []string{"LG webOS · On · YouTube"},
 			"power volume display remote cast setup refresh", "", tv, true, "den · On · YouTube · TV speakers 12"},
 		{"its-app-plays", with(den, `"volume":12`, `"volume":12,"playing":{"app":"YouTube","title":"Sea <b>shells</b>","state":"paused","position":65}`),
 			[]string{"Sea <b>shells</b>", "Paused · 1:05"}, "power title play volume display remote cast setup refresh", "", tv, true,
 			"den · On · YouTube · Sea ‹b›shells‹/b› · TV speakers 12"},
+		{"plex-plays", with(den, `"app_name":"YouTube"`, `"app_name":"Plex"`, `"volume":12`, `"volume":12,"playing":{"app":"cdp-30","title":"Dune (2021)","state":"paused","position":3723,"duration":9300}`),
+			[]string{"Dune (2021)", "Paused · 1:02:03 / 2:35:00"}, "power title play volume display remote cast setup refresh", "", tv, true,
+			"den · On · Plex · Dune (2021) · TV speakers 12"},
+		{"it-loads", with(den, `"app_name":"YouTube"`, `"app_name":"Plex"`, `"volume":12`, `"volume":12,"playing":{"app":"cdp-30","title":"Dune (2021)","state":"buffering","position":3723,"duration":9300}`),
+			[]string{"Dune (2021)", "Loading… · 1:02:03 / 2:35:00"}, "power title play volume display remote cast setup refresh", "", play, true,
+			"den · On · Plex · Dune (2021) · TV speakers 12"},
+		{"an-ad", with(den, `"volume":12`, `"volume":12,"playing":{"app":"YouTube","title":"Sea shells","state":"ad","position":7,"duration":15}`),
+			[]string{"Sea shells", "An ad is playing"}, "power title play volume display remote cast setup refresh", "", play, true,
+			"den · On · YouTube · Sea shells · TV speakers 12"},
 		{"its-speaker", home(denOn, denOnly, kitchen), []string{"kitchen", "25"}, "power volume display remote cast setup refresh", "", tv, true, "den · On · YouTube · kitchen 25"},
 		{"muted", home(denOn, denOnly, with(kitchen, `"volume":25`, `"volume":25,"muted":true`)), []string{"kitchen", "Muted"},
 			"power volume display remote cast setup refresh", "", tv, true, "den · On · YouTube · kitchen Muted"},
@@ -328,6 +349,7 @@ func TestKeysDoWhatTheySay(t *testing.T) {
 		"":         with(home(denOn, denBedroom, cast("paused", 2, 3, 4), noSpeaker), `"volume":12`, `"volume":12,"sleep_in":1900`),
 		"-playing": home(denOn, denBedroom, cast("playing", 2, 3, 40), noSpeaker), "-quiet": home(denOn, denBedroom, noSpeaker),
 		"-tv-bedroom": with(home(denOn, denBedroom, noSpeaker), `"id":"den","backend"`, `"id":"bedroom","backend"`),
+		"-sound":      overBluetooth("playing"),
 	}
 	for name, c := range map[string]struct {
 		steps []string
@@ -340,6 +362,8 @@ func TestKeysDoWhatTheySay(t *testing.T) {
 		"the one before":                   {[]string{"key Down Down Left Return", "idle"}, []string{"cast prev"}},
 		"back to the start":                {[]string{"home playing", "key Down Down Left Return", "idle"}, []string{"cast restart"}},
 		"the next one":                     {[]string{"key Down Down Right Return", "idle"}, []string{"cast next"}},
+		"stop, where that's all there is":  {[]string{"home sound", "key Down Down Return", "idle"}, []string{"cast stop"}},
+		"space, where there's no pause":    {[]string{"home sound", "key Space", "idle"}, nil},
 		"louder, from nowhere":             {[]string{"key Right", "idle"}, []string{"-t =den vol 17"}},
 		"quieter, on the volume":           {[]string{"key Down Down Down Left", "idle"}, []string{"-t =den vol 7"}},
 		"mute, on the volume":              {[]string{"key Down Down Down Return", "idle"}, []string{"-t =den mute"}},
@@ -381,6 +405,36 @@ func told(calls string) []string {
 	return slices.DeleteFunc(strings.Split(calls, "\n"), func(call string) bool {
 		return !strings.HasPrefix(call, "shown: ") && !strings.HasPrefix(call, "notified: ")
 	})
+}
+
+// This computer's sound over Bluetooth is paused where it comes from, and the panel says so to who presses Space. Its one
+// button stops it, and what played is gone at once, while this computer's sound is still on its way back.
+func TestSoundOverBluetoothIsOnlyStopped(t *testing.T) {
+	for _, c := range []struct{ language, pause, stop string }{
+		{"en", "To pause this computer's sound, pause it in the app that plays it", "Stop"},
+		{"ar", "لإيقاف صوت هذا الحاسوب مؤقتًا، أوقفه مؤقتًا في التطبيق الذي يشغّله", "إيقاف"},
+	} {
+		t.Run(c.language, func(t *testing.T) {
+			t.Parallel()
+			looks, calls := useDesk(t, map[string]string{"": overBluetooth("playing"), "-language": c.language, "-long": "cast stop"},
+				[]string{"open", "see This computer's sound", "idle", "key Space", "see " + c.pause, "key Down Down", "rest", "press stop", "rest"}, "")
+			if l := looks[5]; len(l.Cut) > 0 || !l.can("stop") {
+				t.Errorf("after a Space: %+v", l)
+			}
+			if l := looks[7]; l.At != "stop" || l.can("play") || l.can("pause") {
+				t.Errorf("its button: %+v", l)
+			}
+			if l := looks[9]; l.can("stop") || l.has("This computer's sound") {
+				t.Errorf("while it's being stopped: %+v", l)
+			}
+			if got := asked(calls); !slices.Equal(got, []string{"cast stop"}) {
+				t.Errorf("rimokon was asked %q", got)
+			}
+			if got := told(calls); len(got) > 0 {
+				t.Errorf("with the panel open the desktop was given %q", got)
+			}
+		})
+	}
 }
 
 // Left and right go where the eye sees them go. In Arabic the volume grows to the left, and what's after the name is left of

@@ -16,8 +16,9 @@ The queue creates a session for each play, including a new queue item or
 a repeat. Preparation, fallback, conversion and seeks keep that session.
 A broadcast shares one session and confirms members independently.
 Only the existing playback checks in `player_follow.go` and
-`member_follow.go` can record a session. A launch acknowledgement on its
-own is insufficient. Unnamed targets and unavailable storage are skipped.
+`member_follow.go` can record a session, and the word of a TV's own
+YouTube app that it plays the video (`own_app.go`). A launch
+acknowledgement on its own is insufficient. Unnamed targets and unavailable storage are skipped.
 
 See [the user guide](../../../../docs/using-beam.md#subtitle-timing-and-recent-plays)
 for the recording controls. The command exposes no replay action. Any future

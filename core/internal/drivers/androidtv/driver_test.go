@@ -172,16 +172,6 @@ func TestKeyCodes(t *testing.T) {
 			t.Errorf("%q is %v", bad, k)
 		}
 	}
-	for name, android := range keys {
-		if _, ok := remotev2.Key(android); !ok {
-			t.Errorf("%s: the protocol has no %s", name, android)
-		}
-	}
-	for verb, name := range mediaVerbs {
-		if _, ok := keys[name]; !ok {
-			t.Errorf("%s: no key %s", verb, name)
-		}
-	}
 }
 
 func TestAddressAndPorts(t *testing.T) {

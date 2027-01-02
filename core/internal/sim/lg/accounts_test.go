@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
 // asksWho has YouTube on the screen, opened on the TV itself and asking who's watching as said.
@@ -25,6 +27,7 @@ func pressAll(t *testing.T, s *Sim, keys string) {
 
 // OK chooses what the ring is on, which LEFT and RIGHT move along the row.
 func TestAccounts_Keys(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	for _, tc := range []struct {
 		what, keys, chosen string
@@ -115,6 +118,7 @@ func TestAccounts_Picture(t *testing.T) {
 
 // DOWN takes the ring away, and makes the gear white, or the button for a guest.
 func TestAccounts_Under(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	for _, tc := range []struct {
 		keys        string
@@ -138,6 +142,7 @@ func TestAccounts_Under(t *testing.T) {
 
 // With the ring on a child's account the sign is YouTube Kids', which comes later than the ring.
 func TestAccounts_Kids(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	// signAt is where the red sign begins, 0 without one
 	signAt := func() int {
@@ -167,6 +172,7 @@ func TestAccounts_Kids(t *testing.T) {
 // The question is on the screen only while YouTube is, and once it's loaded, and a key works only then.
 // The app asks again when it's started again.
 func TestAccounts_OnlyInYouTube(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	asked := func() bool { return len(ringsAt(onScreen(t, s))) > 0 }
 	setTV(t, s, map[string]any{"youtube_accounts": map[string]any{}, "remote": []string{"RIGHT", "ENTER"}})
@@ -202,6 +208,7 @@ func TestAccounts_OnlyInYouTube(t *testing.T) {
 // One that asks only when it's opened on the TV itself names no screen over DIAL then, however often it's launched
 // there. Stopped and started over DIAL it doesn't ask, and plays what it's sent.
 func TestAccounts_Opened(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	asked := func() bool { return len(ringsAt(onScreen(t, s))) > 0 }
 	asksWho(t, s, map[string]any{"opened": true})
@@ -227,43 +234,47 @@ func TestAccounts_Opened(t *testing.T) {
 // While it asks, a video waits, or plays behind it. By itself the app says only that it's in the list. Asked what
 // plays it answers, unless it's told otherwise. Once an account is chosen the video plays, and everybody is told.
 func TestAccounts_Plays(t *testing.T) {
+	simtest.Alone(t)
 	const video = "jNQXAC9IVRw"
 	for _, behind := range []bool{false, true} {
-		s := tvOn(t)
-		setTV(t, s, map[string]any{"youtube_accounts": map[string]any{"behind": behind}})
-		r, _ := linked(t, s)
-		heard := r.listen(2)
-		wantPlays := func(video, state string) {
-			t.Helper()
-			r.tell("getNowPlaying", "", "")
-			wantHeard(t, heard, heardPiece{"nowPlaying ", video, state})
-		}
-		wantPlays("", "")
-		r.tell("setPlaylist", video, "42")
-		wantHeard(t, heard, listed(video))
-		if behind {
-			wantPlays(video, "1")
-		} else {
+		t.Run(map[bool]string{false: "the video waits", true: "it plays behind"}[behind], func(t *testing.T) {
+			s := tvOn(t)
+			setTV(t, s, map[string]any{"youtube_accounts": map[string]any{"behind": behind}})
+			r, _ := linked(t, s)
+			heard := r.listen(2)
+			wantPlays := func(video, state string) {
+				t.Helper()
+				r.tell("getNowPlaying", "", "")
+				wantHeard(t, heard, heardPiece{"nowPlaying ", video, state})
+			}
 			wantPlays("", "")
-		}
-		pressAll(t, s, "RIGHT OK")
-		wantHeard(t, heard, heardPiece{playing, video, "1"})
-		wantPlays(video, "1")
-		if start := s.State().Lounge.Start; start != 42 {
-			t.Errorf("behind %v: it plays from %d", behind, start)
-		}
-		setTV(t, s, map[string]any{"youtube_plays": map[string]any{"videoId": "dQw4w9WgXcQ", "state": "2"}})
-		wantPlays("dQw4w9WgXcQ", "2")
-		setTV(t, s, map[string]any{"youtube_plays": false})
-		r.tell("getNowPlaying", "", "")
-		wantSilence(t, heard)
-		setTV(t, s, map[string]any{"youtube_plays": nil})
-		wantPlays(video, "1")
+			r.tell("setPlaylist", video, "42")
+			wantHeard(t, heard, listed(video))
+			if behind {
+				wantPlays(video, "1")
+			} else {
+				wantPlays("", "")
+			}
+			pressAll(t, s, "RIGHT OK")
+			wantHeard(t, heard, heardPiece{playing, video, "1"})
+			wantPlays(video, "1")
+			if start := s.State().Lounge.Start; start != 42 {
+				t.Errorf("it plays from %d", start)
+			}
+			setTV(t, s, map[string]any{"youtube_plays": map[string]any{"videoId": "dQw4w9WgXcQ", "state": "2"}})
+			wantPlays("dQw4w9WgXcQ", "2")
+			setTV(t, s, map[string]any{"youtube_plays": false})
+			r.tell("getNowPlaying", "", "")
+			wantSilence(t, heard)
+			setTV(t, s, map[string]any{"youtube_plays": nil})
+			wantPlays(video, "1")
+		})
 	}
 }
 
 // An app that comes back to the lounge once an account is chosen has dropped every link, and its video.
 func TestAccounts_Relinks(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	setTV(t, s, map[string]any{"youtube_accounts": map[string]any{"relinks": true}})
 	r, _ := linked(t, s)
@@ -283,21 +294,25 @@ func TestAccounts_Relinks(t *testing.T) {
 
 // "Add account" opens a page to sign in on, and the gear an account's settings, which play nothing.
 func TestAccounts_Pages(t *testing.T) {
+	simtest.Alone(t)
 	for _, keys := range []string{"RIGHT OK", "DOWN OK"} {
-		s := tvOn(t)
-		setTV(t, s, map[string]any{"youtube_accounts": map[string]any{"accounts": 1, "behind": true}})
-		r, _ := linked(t, s)
-		heard := r.listen(2)
-		r.tell("setPlaylist", "jNQXAC9IVRw", "42")
-		wantHeard(t, heard, listed("jNQXAC9IVRw"))
-		pressAll(t, s, keys)
-		wantSilence(t, heard)
+		t.Run(keys, func(t *testing.T) {
+			s := tvOn(t)
+			setTV(t, s, map[string]any{"youtube_accounts": map[string]any{"accounts": 1, "behind": true}})
+			r, _ := linked(t, s)
+			heard := r.listen(2)
+			r.tell("setPlaylist", "jNQXAC9IVRw", "42")
+			wantHeard(t, heard, listed("jNQXAC9IVRw"))
+			pressAll(t, s, keys)
+			wantSilence(t, heard)
+		})
 	}
 }
 
 // Under the TV's screen saver nothing of it is seen, though YouTube is still the app in front. The first key ends that
 // and does nothing else.
 func TestAccounts_Saver(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	asksWho(t, s, map[string]any{"at": 1, "saver": true})
 	look := func() (power, app any, asks bool) {
@@ -320,6 +335,7 @@ func TestAccounts_Saver(t *testing.T) {
 }
 
 func TestAccounts_SlowKeys(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	asksWho(t, s, map[string]any{"slow": 0.05})
 	pressAll(t, s, "RIGHT")
@@ -330,6 +346,7 @@ func TestAccounts_SlowKeys(t *testing.T) {
 }
 
 func TestAccounts_SetRefuses(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	for _, v := range []any{"two", map[string]any{"account": 2}, map[string]any{"accounts": 10}, map[string]any{"at": 3},
 		map[string]any{"kids": 3}, map[string]any{"slow": -1}, map[string]any{"chosen": "1"}} {

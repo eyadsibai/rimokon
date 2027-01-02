@@ -25,7 +25,7 @@ class Rimokon < Formula
     fish_completion.install ".config/fish/completions/rimokon.fish"
     (share/"rimokon").install "examples"
     (share/"rimokon/skills/rimokon").install "skills/rimokon/SKILL.md"
-    # The remote app, Linux only (a Quickshell app: rimokon remote --window, rimokon cast --window).
+    # The remote app, Linux only (rimokon remote --window, rimokon cast --window). Quickshell or Qt 6 runs it.
     # rimokon finds it at ../share/rimokon/apps/linux from bin.
     return unless OS.linux?
 

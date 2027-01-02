@@ -5,6 +5,7 @@
 #   on        what's on the TV: youtube, input, or Netflix without one
 #   cast      what's cast: none, elsewhere (on the other TV), or a film on this one without it
 #   speakers  it's there in a home with three speakers and no TV
+#   listens   it's there when the living room's TV is an Android TV, which listens as soon as it's asked to
 # The jump that the app asks for is written to the file sought.
 shots=${SHOTS:-/tmp/rimokon-shots}
 word() { cat "$shots/$1" 2>/dev/null; }
@@ -65,13 +66,15 @@ case "$*" in
         app='"app":"com.webos.app.hdmi2","app_name":"HDMI 2","app_builtin":""'
         keys='"mode":"hdmi","route":"tv","controls":[{"action":"inputs","enabled":true}]' ;;
     esac
-    sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\"/$app/; s/\"KEYS\"/$keys/" <<'JSON'
-{"tv":{"id":"living_room","backend":"lg","kind_name":"LG webOS","reachable":true,"power":"Active","APP","on":true,"screen_off":false,"volume":12,"muted":false,"can_level":true,"can_cast":true,
+    kind=lg name="LG webOS"
+    [ ! -e "$shots/listens" ] || kind=androidtv name="Android TV"
+    sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\"/$app/; s/\"KEYS\"/$keys/; s/KIND NAME/$name/; s/KIND/$kind/" <<'JSON'
+{"tv":{"id":"living_room","backend":"KIND","kind_name":"KIND NAME","reachable":true,"power":"Active","APP","on":true,"screen_off":false,"volume":12,"muted":false,"can_level":true,"can_cast":true,
        "endpoint":"192.0.2.10:3001","wake_target":"","schedule":{"id":"1","at":"TODAYT23:00:00Z","command":"off"}},
  "speaker":{"id":"soundbar","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true,"can_group":false},
  "contextual":{"target":"living_room","KEYS"},
  "setup":{"configured":true},
- "tvs":[{"id":"living_room","kind":"lg","host":"192.0.2.10","can_cast":true,"speaker":"soundbar","current":true},{"id":"bedroom","kind":"samsung","host":"192.0.2.11","can_cast":true,"speaker":"","current":false}],
+ "tvs":[{"id":"living_room","kind":"KIND","host":"192.0.2.10","can_cast":true,"speaker":"soundbar","current":true},{"id":"bedroom","kind":"samsung","host":"192.0.2.11","can_cast":true,"speaker":"","current":false}],
  "speakers":[{"id":"soundbar","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","current":true}],
  "scenes":[{"name":"movie","description":"Movie night"},{"name":"music","description":"Music only"},{"name":"night","description":"Late night"}]}
 JSON
@@ -92,14 +95,16 @@ JSON
     ;;
   *"tv pipe"*)
     echo '{"target":{"id":"living_room","endpoint":"192.0.2.10:3001"}}'
-    echo '{"ready":true,"power":"Active"}'
+    holds=
+    [ ! -e "$shots/listens" ] || holds=',"pad":"dpad","hold_keys":["UP","DOWN","LEFT","RIGHT","ENTER","HOME","BACK","VOICE"]'
+    echo '{"ready":true,"power":"Active"'"$holds"'}'
     while sleep 1; do   # what YouTube plays, as long as it's on the TV
       case $(word on) in
         youtube) echo '{"playing":{"app":"YouTube","id":"a1","title":"Boats at night","channel":"Harbour Films","state":"playing","position":62,"duration":213}}' ;;
         *) echo '{"playing":null}' ;;
       esac
     done &
-    cat >/dev/null
+    while read -r line; do [ "$line" != "hold VOICE" ] || echo '{"talk":"listening"}'; done
     kill $! ;;
   *"cast seek "*) for to; do :; done; echo "$to" > "$shots/sought" ;;   # (screenshots.sh looks)
   *) exit 0 ;;

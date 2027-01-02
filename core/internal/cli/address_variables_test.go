@@ -28,6 +28,7 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 		{"lg", "LGTV_HOST", "LGTV_HOST"},
 		{"samsung", "SAMSUNGTV_HOST", "SAMSUNGTV_HOST"},
 		{"androidtv", "ANDROIDTV_HOST", "ANDROIDTV_HOST"},
+		{"firetv", "BEAM_FIRETV_HOST", "BEAM_FIRETV_HOST"},
 		{"roku", "ROKUTV_HOST", "ROKUTV_HOST"},
 		{"chromecast", "CAST_HOST", "CAST_HOST"},
 		{"dlna", "CAST_HOST", "CAST_HOST"},

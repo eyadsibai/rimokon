@@ -36,6 +36,9 @@ func TestApprovedMessagePictures(t *testing.T) {
 				t.Fatal("picture dimensions changed")
 			}
 			bg := got.RGBAAt(0, 0)
+			if chosen := want.(*image.RGBA).RGBAAt(0, 0); bg != chosen {
+				t.Errorf("the background is %v, not %v", bg, chosen)
+			}
 			var ink, changed int
 			for y := range Height {
 				for x := range Width {

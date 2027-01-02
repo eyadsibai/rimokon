@@ -192,6 +192,17 @@ func TestSessionAddress(t *testing.T) {
 	}
 }
 
+func TestSystemAddress(t *testing.T) {
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/x")
+	if a := SystemAddress(); a != "unix:path=/x" {
+		t.Errorf("got %q", a)
+	}
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "")
+	if a := SystemAddress(); !strings.HasPrefix(a, "unix:path=/run/dbus/system_bus_socket;") {
+		t.Errorf("got %q", a)
+	}
+}
+
 func TestDial_Bad(t *testing.T) {
 	for _, a := range []string{"", "tcp:host=localhost,port=1", "unix:", "unix:path=" + t.TempDir() + "/none"} {
 		if c, err := Dial(a); err == nil {
@@ -734,6 +745,28 @@ func TestBusAnswers_Malformed(t *testing.T) {
 			}
 		} else if err == nil {
 			t.Errorf("GetNameOwner's answer was %s, and NameOwner said %q", name, owner)
+		}
+	}
+}
+
+// A caller may want no answer, as BlueZ does when it tells an agent that it's over (Cancel, Release). Then it gets
+// none, also no error.
+func TestNoAnswerIsWanted(t *testing.T) {
+	c, b, err := dialFake(t, "s", ":1.7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Handle(func(m *Message) {
+		c.Reply(m, "")
+		c.ReplyError(m, "a.b.Error", "no")
+		c.Emit("/p", "a.b", "Handled", "")
+	})
+	for flags, want := range map[byte][]byte{0: {TypeReturn, TypeError, TypeSignal}, FlagNoReply: {TypeSignal}} {
+		b.send(&Message{Type: TypeCall, Flags: flags, Path: "/p", Interface: "a.b", Member: "Release", Sender: ":1.2"})
+		for _, kind := range want {
+			if m := b.next(); m == nil || m.Type != kind {
+				t.Fatalf("a call with the flags %d got %+v, and not a message of type %d", flags, m, kind)
+			}
 		}
 	}
 }

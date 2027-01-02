@@ -198,7 +198,7 @@ case "$*" in
 esac`)
 	h.Stub("screencapture", `window="the screen"
 for file; do case $file in -l*) window=${file#-l} ;; esac; done
-app=$("$HOME/.local/bin/rimokon" status --json --target | jq -r '.tv.app_name // "no TV"')
+app=$("$HOME/.local/bin/rimokon" status --json --target | jq -r '(.tv.app_name // "no TV") + (if .tv.backend == "androidtv" then " on an Android TV" else "" end)')
 on=$("$HOME/.local/bin/rimokon" cast watch | head -n 1 | jq -r '.tv // "nowhere"')
 printf '%s: %s, cast %s' "$window" "$app" "$on" >"$file"`)
 	script := "bash '" + contract.Repo("macos", "ci-stub", "screenshots.sh") + "' pictures"
@@ -218,6 +218,8 @@ printf '%s: %s, cast %s' "$window" "$app" "$on" >"$file"`)
 		"screen.png":                "the screen: Media player, cast living_room",
 		"remote-speaker.png":        "2: no TV, cast nowhere",
 		"remote-speaker-group.png":  "2: no TV, cast nowhere",
+		"remote-listens.png":        "2: Netflix on an Android TV, cast nowhere",
+		"remote-talk.png":           "2: Netflix on an Android TV, cast nowhere",
 		// By the names that the README, the guide and the website know them by
 		"assets/mac-panel.png":  "1: Media player, cast living_room",
 		"assets/mac-remote.png": "2: Netflix, cast nowhere",
@@ -227,9 +229,11 @@ printf '%s: %s, cast %s' "$window" "$app" "$on" >"$file"`)
 			t.Errorf("%s shows %q (%v), not %q", name, shown, err, want)
 		}
 	}
-	// The same picture twice: nothing opened
-	if !strings.Contains(r.Out, "remote-speaker-group.png shows no group") {
-		t.Errorf("the group that isn't there isn't missed: %s", r.Out)
+	// The same picture twice: nothing opened, and nothing was said
+	for _, missed := range []string{"remote-speaker-group.png shows no group", "remote-talk.png shows no talking"} {
+		if !strings.Contains(r.Out, missed) {
+			t.Errorf("it doesn't say that %s: %s", missed, r.Out)
+		}
 	}
 	for _, film := range []string{"last-crossing.jpg", "kites.jpg"} {
 		if _, err := os.Stat(h.Path("shots", film)); err != nil {

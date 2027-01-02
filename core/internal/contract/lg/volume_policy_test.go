@@ -695,7 +695,7 @@ func TestVolumePolicyMoveWithoutTheStartupVolume(t *testing.T) {
 	h, den := twoRooms(t)
 	h.appendConfig("[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.den]\napp_startup={\"12\"=20}")
 	h.sim.Set(to{"app": "netflix"})
-	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `beam: warning: opened .*, but couldn't set its startup volume \(20\): .*`+"\n")
+	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `beam: warning: opened Netflix, but couldn't set its startup volume \(20\): .*`+"\n")
 	if st := den.State(); st.App != "12" || len(st.Keys) != 0 {
 		t.Errorf("den shows %q after the keys %v", st.App, st.Keys)
 	}

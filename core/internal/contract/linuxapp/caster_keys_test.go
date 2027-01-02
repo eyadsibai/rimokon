@@ -15,10 +15,10 @@ import (
 const (
 	noLibraries = `"library list --json") echo '[]' ;;`
 	aLibrary    = `"library list --json") echo '[{"name":"nas","kind":"jellyfin","url":"http://nas.invalid"}]' ;;
-  "library recent --json --library nas") while [ ! -e "$HOME/recent.json" ]; do sleep 0.05; done; cat "$HOME/recent.json" ;;`
+  "library recent --json --begun-first --library nas") while [ ! -e "$HOME/recent.json" ]; do sleep 0.05; done; cat "$HOME/recent.json" ;;`
 )
 
-// recent is what was added to the library last.
+// recent is what was being watched in the library, and then what was added last.
 func (s *person) recent(films string) {
 	s.t.Helper()
 	s.write("new", "["+films+"]", 0600)
@@ -184,7 +184,7 @@ func TestNothingPlaysFromAListThatsOld(t *testing.T) {
 	s := newPerson(t, fakeStatus)
 	s.withJobs(true)
 	s.rimokonIs(noLibraries, strings.Replace(aLibrary, `"}]' ;;`, `"},{"name":"attic","kind":"plex","url":"http://attic.invalid"}]' ;;
-  "library recent --json --library attic") exec sleep 60 ;;`, 1))
+  "library recent --json --begun-first --library attic") exec sleep 60 ;;`, 1))
 	s.rimokonIs("tv=default\n", "case \"$*\" in log*) cat >> \"$HOME/logged\"; exit 0 ;; esac\ntv=default\n")
 	s.at = "cast"
 	s.opens()
@@ -207,7 +207,7 @@ func TestNothingPlaysFromAListThatsOld(t *testing.T) {
 		t.Helper()
 		asking := strings.Replace(en["cast.library.searching"].(string), "%1", library, 1)
 		s.types("↓ l")
-		s.does("l", deed{runs: "library recent --json --library " + library, shows: func(l looked) bool { return l.text(asking) && !l.text(before) }})
+		s.does("l", deed{runs: "library recent --json --begun-first --library " + library, shows: func(l looked) bool { return l.text(asking) && !l.text(before) }})
 		nothing("before the answer of " + library)
 	}
 	asks("nas", "Holiday")

@@ -307,7 +307,8 @@ func (d *mqttTarget) Observe(ctx context.Context) map[string]string {
 		if !row.Reachable && ctx.Err() == nil && mqttCanWake(rec) {
 			values["power"] = "OFF"
 		}
-		if row.On != nil && *row.On && row.Speaker == "" && (row.Volume == nil || row.Muted == nil) && device.About(row.Kind).Remote {
+		facts := device.About(row.Kind)
+		if row.On != nil && *row.On && row.Speaker == "" && (row.Volume == nil || row.Muted == nil) && facts.Remote && !facts.NoLevel {
 			d.readPairedLevel(ctx, rec, &row)
 		}
 	} else {

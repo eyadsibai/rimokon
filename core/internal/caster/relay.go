@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
@@ -285,6 +286,7 @@ func withoutTokens(address string) string {
 var relayClient = func() *http.Client {
 	c := urlopen.ClientBy(netdial.Dialer{Timeout: 30 * time.Second, ControlContext: guard})
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	plextv.Direct(c) // as a library is asked: guard is still asked about the address
 	t := c.Transport.(*http.Transport)
 	t.DisableCompression = true
 	t.DisableKeepAlives = true // guard is asked as a connection is made, not when one is used again

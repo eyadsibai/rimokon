@@ -116,7 +116,7 @@ class E { constructor() { this.children = []; this.hidden = false; this.classNam
   setAttribute(k, v) { this[k] = v; } addEventListener(k, f) { this[k] = f; }
   replaceChildren(...kids) { this.children = kids; } querySelectorAll() { return this.children; } }
 const all = {}, $ = (id) => all[id] ??= new E();
-const document = { createElement: () => new E() }, plain = (n) => n.replace(/_/g, " ");
+const document = { createElement: () => new E() };
 let state = { speaker: { id: "living_room" }, contextual: { source: "now" } }, switches = 0, calls = [], toasts = [], answer;
 const act = (...a) => { calls.push(a); return new Promise((done) => answer = (data) => done(data && { ok: true, data })); };
 const toast = (m) => toasts.push(m);
@@ -271,7 +271,7 @@ let demo=false;
 const elements={}, $=id=>elements[id]??=Object.assign(mock(),{id});
 function mock(){return {children:[],dataset:{},style:{},classList:{toggle(){}},querySelector:()=>mock(),querySelectorAll:()=>[],append(){},setAttribute(k,v){this[k]=v},toggleAttribute(){},addEventListener(k,f){this[k]=f},replaceChildren(...kids){this.children=kids},focus(){textFocused=true}}}
 const document={createElement:mock,createElementNS:mock,querySelector:mock};
-const showAbilities=()=>{},renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
+const showAbilities=()=>{},showSpeakers=()=>{},renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
 const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");

@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/cli"
+	"github.com/eyadsibai/rimokon/core/internal/qthost"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -51,6 +52,8 @@ func run(argv []string) int {
 		return cli.Main(args)
 	case name == "cast" && naming.OwnChild(): // the caster, as a process of its own
 		return caster.Main(args)
+	case name == qthost.Name && naming.OwnChild(): // the Linux windows, on a desktop without Quickshell
+		return qthost.Main(args, cli.IsScene)
 	}
 	fmt.Fprintf(os.Stderr, "%s: this is Rimokon, and its command is rimokon (see: rimokon --help)\n", name)
 	return 127

@@ -1,8 +1,17 @@
 # Broadcast to TVs and speakers (#139)
 
-**Built in part.** One video plays on several TVs: [the guide](../using-beam.md#one-video-on-several-tvs) says how. For sound on several speakers, it was decided on 2 January 2027 to begin with Sonos rooms: Rimokon groups the rooms that are named, plays, and puts the old groups back. Not for now: playing on HEOS or MusicCast speakers or on Google's speaker groups, speakers of different makes together, TVs and speakers together, `--sync`, OwnTone, and folders or films from a library on several TVs. What follows is the plan as it was written in December 2026.
+**Built** for one video on [several TVs](../using-beam.md#one-video-on-several-tvs) and for one song on [several Sonos speakers](../using-beam.md#one-song-on-several-speakers). Approved on 2 January 2027 for Sonos only. Not planned now: HEOS, MusicCast and Google groups, speakers of different makes together, TVs and speakers together, `--sync`, OwnTone, AirPlay and Sendspin, and folders or films from a library on several TVs.
 
-Inventory of main at `274a6148`. No product changes with this document.
+## How a cast on Sonos speakers works
+
+- **One player.** A group of Sonos speakers acts as one: what its coordinator is told counts for all of them. So it's a target of the ordinary queue ([speakers_screen.go](../../core/internal/caster/speakers_screen.go)), and not a broadcast. The small capability beside the Speaker interface is [`device.SpeakerCaster`](../../core/internal/device/speaker_cast.go).
+- **Plan, question, change.** [The rooms package](../../core/internal/caster/rooms) first asks the speakers how they're grouped and what they play. A change to a group, or to what plays in a named room, needs a yes to just that change. The yes is a key, and it's worth nothing once the groups are different.
+- **The record.** Before the first change, `rooms.json` in the caster's state folder gets the groups as they were. Each step is written down before it's made. The groups go back after the last song, a stop, a failed start, a crash and a restart. By then the speakers are asked again how they're grouped, and a room goes back only if it's still where Rimokon put it. A room that wasn't named is never told anything.
+- **The sound.** Files that a Sonos plays go as they are, at 48 kHz and two channels at most. Anything else with a known length becomes an MP3 whose size is known before it's made, as Sonos wants a length to jump in a file. Only a radio station, this computer's sound and a link without a length go as a station (`x-rincon-mp3radio`).
+
+All of this has been tested with [simulated speakers](../../core/internal/sim/sonos/play.go), which do what Sonos' public documents say. These documents leave some things open, and [one try on real speakers](../testing-on-a-real-tv.md#one-song-in-two-sonos-rooms-139) has to answer them: which speakers of a group ask for the file, whether a station can be paused, and whether a speaker asks again when a station ends.
+
+What follows is the plan as it was written, from main at `274a6148`.
 
 [Issue #139](https://github.com/eyadsibai/rimokon/issues/139) has three parts: one video on several TVs, audio on several speakers, and explicit mixed TV/speaker playback. This design identifies the work still needed. The issue's numerical cross-brand sync estimates require measurement.
 

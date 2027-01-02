@@ -141,6 +141,7 @@ type description struct {
 	heos, musicCast    bool
 	older              bool // by its player's words, from before the remote of its maker that Rimokon speaks (oldLG, oldSamsung)
 	roku               bool // verified ECP at the answering address
+	fireTV             bool // by DIAL's description, or an Android device of which nothing but its ADB debugging is known
 }
 
 var (
