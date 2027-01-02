@@ -20,6 +20,7 @@ import (
 type looked struct {
 	Texts, Buttons  []string
 	Rights          []string // the texts that stand at the right
+	Cut             []string // the texts that don't fit, and end in an ellipsis
 	Tips            []string // of the buttons, as many: one without words has only that
 	Switches, Boxes int
 	Bars            []float64
@@ -126,7 +127,7 @@ func (s *smoke) withLook() {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], cut: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
@@ -145,6 +146,7 @@ func (s *smoke) withLook() {
           found.texts.push(item.text)
           found.places[item.text] = shape(item, item)
           if (item.effectiveHorizontalAlignment === Text.AlignRight) found.rights.push(item.text)
+          if (item.truncated) found.cut.push(item.text)
         }
       })
       return JSON.stringify(found)

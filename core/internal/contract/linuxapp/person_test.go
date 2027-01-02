@@ -88,6 +88,10 @@ func newPerson(t *testing.T, status string) *person {
     function testTimers(): var { return Array.from(casterLoader.item.data).filter(it => it.triggered !== undefined && it.running) }
     function testWaits(): string { return testTimers().map(it => it.interval).join(" ") }
     function testPasses(): string { testTimers().forEach(it => { it.stop(); it.triggered() }); return "done" }
+    // The same of what the remote waits for while its TV answers
+    function testPipeTimers(): var { let pipe = remoteLoader.item.pipe, all = []; for (let name in pipe) all.push(pipe[name]); return all.filter(it => it && it.triggered !== undefined && it.running) }
+    function testPipeWaits(): string { return testPipeTimers().map(it => it.interval).join(" ") }
+    function testPipePasses(): string { testPipeTimers().forEach(it => { it.stop(); it.triggered() }); return "done" }
     // What the window runs has gone on for 10 s more
     function testLongAgo(): string { casterLoader.item.data.filter(it => it.startedAt !== undefined).forEach(it => it.startedAt -= 10000); return "done" }
     // Each control that has words of its own, and the words that come up with the mouse over it

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -148,5 +149,37 @@ func TestTheWindowFollowsTheCasterLessOftenWhileItCant(t *testing.T) {
 	s.done("testLongAgo")
 	s.write("no-caster", "", 0600)
 	s.until("a short wait", func() bool { out, err := s.ipc("testWaits"); return err == nil && out == "2000" })
+	s.quit()
+}
+
+// What the TV can't do is said at the remote's top, whole: why, and what to do about it, takes more than
+// a line. It stays long enough to be read, and then what's on is back.
+func TestWhatTheTVRefusesIsSaidInFull(t *testing.T) {
+	t.Parallel()
+	// The program's own words, for a TV over HDMI-CEC
+	const why = "volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps"
+	en := appWords(t, "en")
+	s := newPerson(t, onKind(t, "cec"))
+	s.beamIs(`while IFS= read -r line; do printf`, `while IFS= read -r line; do [ "$line" != "key VOLUMEUP" ] || echo "rimokon pipe: key: `+why+`" >&2; printf`)
+	s.opens()
+	tips := s.tips()
+	louder := slices.IndexFunc(tips, func(c control) bool { return c.Words == en["remote.key.volumeUp"] })
+	if louder < 0 {
+		t.Fatalf("no button turns it up: %v", tips)
+	}
+	s.clicks(tips[louder])
+	s.does("a click on the volume", deed{sends: "key VOLUMEUP"})
+	if l := s.sees("remote", "why it stays as it is", func(l looked) bool { return l.text(why) }); slices.Contains(l.Cut, why) {
+		t.Errorf("only its beginning can be read, in %+v", l.Places[why])
+	}
+	waits, err := s.ipc("testPipeWaits")
+	stays, _ := strconv.Atoi(waits)
+	if reading := len(why) * 50; err != nil || stays < reading || stays > 6*reading { // 20 letters a second is fast
+		t.Errorf("it stays for %q ms (%v), and to read it takes %d", waits, err, reading)
+	}
+	s.done("testPipePasses")
+	s.sees("remote", "what's on", func(l looked) bool {
+		return !l.text(why) && l.text(strings.Replace(en["remote.status.onApp"].(string), "%1", "Home", 1))
+	})
 	s.quit()
 }
