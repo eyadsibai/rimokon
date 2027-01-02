@@ -1,5 +1,3 @@
-//go:build linux || darwin
-
 package web
 
 import (
@@ -13,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"testing"
 	"time"
@@ -33,15 +32,25 @@ type browser struct {
 
 func startBrowser(t *testing.T) *browser {
 	t.Helper()
-	var program string
-	for _, name := range []string{"google-chrome-stable", "google-chrome", "chromium", "chromium-browser", "chrome",
-		"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/Applications/Chromium.app/Contents/MacOS/Chromium"} {
-		if found, err := exec.LookPath(name); err == nil {
-			program = found
+	if runtime.GOOS != "linux" {
+		t.Skip("a browser lays out the page in the tests on Linux only")
+	}
+	home, err := os.MkdirTemp("", "browser")
+	must(t, err)
+	// It sees only the page's own server, and nothing of this desktop
+	env := []string{"HOME=" + home, "TMPDIR=" + home, "XDG_RUNTIME_DIR=" + home, "DBUS_SESSION_BUS_ADDRESS=disabled:", "DBUS_SYSTEM_BUS_ADDRESS=disabled:",
+		"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
+	program := ""
+	for _, name := range []string{"google-chrome-stable", "google-chrome", "chromium", "chromium-browser"} {
+		version := exec.Command(name, "--version")
+		version.Env = env
+		if version.Run() == nil { // (Ubuntu's Chromium is a snap, which doesn't run with another home folder)
+			program = name
 			break
 		}
 	}
 	if program == "" {
+		os.RemoveAll(home)
 		t.Skip("needs Chrome or Chromium to lay out the page")
 	}
 	theirIn, in, err := os.Pipe()
@@ -49,15 +58,11 @@ func startBrowser(t *testing.T) *browser {
 	out, theirOut, err := os.Pipe()
 	must(t, err)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	home, err := os.MkdirTemp("", "browser")
-	must(t, err)
-	// It sees only the page's own server, and nothing of this desktop
 	cmd := exec.CommandContext(ctx, program, "--headless=new", "--remote-debugging-pipe", "--user-data-dir="+filepath.Join(home, "profile"),
 		"--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run", "--no-default-browser-check", "--disable-extensions",
 		"--disable-background-networking", "--disable-component-update", "--disable-sync", "--disable-default-apps", "--mute-audio",
-		"--password-store=basic", "--use-mock-keychain", "--force-color-profile=srgb", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "about:blank")
-	cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "XDG_RUNTIME_DIR=" + home, "DBUS_SESSION_BUS_ADDRESS=disabled:", "DBUS_SYSTEM_BUS_ADDRESS=disabled:",
-		"PATH=/usr/bin:/bin", "LANG=C.UTF-8"}
+		"--password-store=basic", "--force-color-profile=srgb", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1", "about:blank")
+	cmd.Env = env
 	b := &browser{t: t, in: in, out: bufio.NewReader(out), stderr: &bytes.Buffer{}}
 	cmd.ExtraFiles, cmd.Stderr, cmd.WaitDelay = []*os.File{theirIn, theirOut}, b.stderr, 10*time.Second
 	must(t, cmd.Start())

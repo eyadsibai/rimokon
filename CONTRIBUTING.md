@@ -136,6 +136,8 @@ go -C core test -count=1 -v ./internal/ci -run '^(TestFrozenProtocolFixtureCorpu
 
 The full native suite uses Bash with `complete` and `compgen`, fish, zsh, Node, jq, FFmpeg and ffprobe, OpenSSL and Git; Linux also uses util-linux, iproute2 and dbus-daemon for its private fixtures; where util-linux isn't on the PATH, as in the Nix check, `RIMOKON_TEST_UNSHARE` and `RIMOKON_TEST_MOUNT` name its `unshare` and `mount` for the settings' full-disk test. The native package builders declare their actual test tools in `flake.nix` and the AUR source recipe. The QML syntax check uses Qt's `qmlformat`. A deliberately scoped local run can omit tools it does not use; the required CI runs exercise their specified prerequisites. The Go test result cache can miss edits to QML, Swift, examples and workflow files outside `core/`. Use `-count=1` for those source checks, as CI does.
 
+Two tests in [core/internal/web](core/internal/web/page_simple_browser_test.go) lay out the phone page's large buttons in Chrome or Chromium, on Linux, and tap them. They are skipped where neither is installed.
+
 A failed manually run workflow must be fixed and rerun successfully for the PR's current head before merging, even when a later check with the same name passes.
 
 ### Contract tests
