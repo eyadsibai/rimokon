@@ -263,6 +263,7 @@ A remote that stays open:
 | Do | You should see | Put back |
 |---|---|---|
 | `rimokon remote`. Leave it alone for two minutes, then press the right arrow | The focus moves at once, and the TV doesn't ask again | `q` |
+| `rimokon remote`, and meanwhile `rimokon key left left` in another terminal. Then press the right arrow in the remote | The focus moves two places to the left, then one to the right, and the TV doesn't ask again. Record it if the remote stops working | `q` |
 | `RIMOKON_DEBUG=1 rimokon remote`, press the right arrow, then `q`. Then `rimokon logs -n 20 \| grep pings` | A line that ends in `the TV answers pings`. Record it if there's none: then a key that you press while the TV hangs may reach it late | Nothing |
 | Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing. Rimokon makes about one short connection a second to the TV meanwhile. Record it if a message shows, or if the TV gets slow | Close the window |
 

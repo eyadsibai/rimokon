@@ -122,6 +122,8 @@ func TestChecksForARealTV(t *testing.T) {
 		tm := g.ScriptInTerminal(g.has(command))
 		tm.WaitRaw()
 		g.types(tm, "\x1b[C", len(g.state().Keys)+1)
+		g.try("rimokon key left left", "", 0, "") // (in another terminal)
+		g.types(tm, "\x1b[C", len(g.state().Keys)+1)
 		tm.Type("q")
 		tm.WantEnd(0)
 	}
