@@ -207,18 +207,27 @@ func TestMixedTextOrdersLatinRunAtLeft(t *testing.T) {
 	latin := picture(t, Options{Text: "ABC"})
 	mixed := picture(t, Options{Text: "سلام ABC"})
 	bg := color.RGBA{0xbc, 0xdc, 0xcb, 255}
-	ink := func(p Picture, x, y int) bool {
-		r, g, b, _ := p.Image.At(x, y).RGBA()
-		a, bb, c, _ := bg.RGBA()
-		return abs(int(r)-int(a))+abs(int(g)-int(bb))+abs(int(b)-int(c)) > 8000
+	// Which pixels are ink, found once: the letters are laid on the sentence in hundreds of places.
+	inked := func(p Picture) [][]bool {
+		img := p.Image.(*image.RGBA)
+		rows := make([][]bool, img.Rect.Dy())
+		for y := range rows {
+			rows[y] = make([]bool, img.Rect.Dx())
+			for x := range rows[y] {
+				c := img.RGBAAt(x, y)
+				rows[y][x] = abs(int(c.R)-int(bg.R))+abs(int(c.G)-int(bg.G))+abs(int(c.B)-int(bg.B)) > 31
+			}
+		}
+		return rows
 	}
+	letters, sentence := inked(latin), inked(mixed)
 	sameRun := func(start int) bool {
 		for x := start - 2; x <= start+2; x++ {
 			for y := mixed.Ink.Min.Y; y <= mixed.Ink.Max.Y-latin.Ink.Dy()+2; y++ {
 				var same, total int
 				for j := 0; j < latin.Ink.Dy(); j++ {
 					for i := 0; i < latin.Ink.Dx(); i++ {
-						a, b := ink(latin, latin.Ink.Min.X+i, latin.Ink.Min.Y+j), ink(mixed, x+i, y+j)
+						a, b := letters[latin.Ink.Min.Y+j][latin.Ink.Min.X+i], sentence[y+j][x+i]
 						if a || b {
 							total++
 						}
