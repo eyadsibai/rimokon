@@ -3,8 +3,10 @@
 package rimokon
 
 import (
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -155,6 +157,36 @@ func TestMessageLeavesAnLGOff(t *testing.T) {
 			}
 			if st := tv.State(); st.Power != power || len(st.Launches) != 0 || st.DLNA.State != "STOPPED" {
 				t.Errorf("the TV is %q, asked to open %v, and the message is %q", st.Power, st.Launches, st.DLNA.State)
+			}
+		})
+	}
+}
+
+// An LG may hang over a message, and is then given it once more. Not if somebody has turned it off meanwhile, or its
+// picture, as that could turn it on again. Nobody has seen the message then, which is said.
+func TestMessageIsntGivenAgainToAnLGThatsOff(t *testing.T) {
+	for power, why := range map[string]string{
+		"Active Standby": "is off, so the message wasn't shown. To turn it on: rimokon -t living on",
+		"Screen Off":     "has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on",
+	} {
+		t.Run(power, func(t *testing.T) {
+			h, tv := screenHome(t)
+			messageRenderer(t, h)
+			tv.HangStarts(1)
+			p := h.Start("message", "Dinner")
+			h.Within(30*time.Second, "the message on its way", func() bool { return p.Ended() || slices.Contains(tv.State().DLNA.Actions, "Play") })
+			must(t, tv.Set(map[string]any{"power": power}))
+			if r := p.Wait(); r.Code != 3 || r.Out != "" || !strings.HasSuffix(r.Err, "the living TV "+why+"\n") {
+				t.Errorf("%+v", r)
+			}
+			st, loads := tv.State(), 0
+			for _, action := range st.DLNA.Actions {
+				if action == "SetAVTransportURI" {
+					loads++
+				}
+			}
+			if loads != 1 || st.Power != power || len(st.Launches) != 0 || st.DLNA.State != "STOPPED" {
+				t.Errorf("the TV is %q and %s, was given the message %d times and asked to open %v", st.Power, st.DLNA.State, loads, st.Launches)
 			}
 		})
 	}

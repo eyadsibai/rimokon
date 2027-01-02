@@ -20,6 +20,8 @@ type filmTV struct {
 	on     func() (url, state string) // what it has
 	theirs func()                     // somebody else plays a video on it
 	slow   func(yes bool)             // it takes its time over a video it's sent
+	off    func()                     // somebody turns it off, and it still answers
+	given  func() int                 // how many videos it was given
 }
 
 // filmOn has each kind of way to a TV: an LG says which app is in front, and a Cast device whose video is on.
@@ -47,6 +49,16 @@ func filmOn(t *testing.T, kind string) *filmTV {
 		tv.fixture = f
 		tv.on = func() (string, string) { st := sim.State().DLNA; return st.URI, st.State }
 		tv.theirs = func() { contract.PlaysTheirs(t, sim.Host()) }
+		tv.slow = func(yes bool) { sim.HangStarts(map[bool]int{true: 1}[yes]) }
+		tv.off = func() { must(t, sim.Set(object{"power": "Active Standby"})) }
+		tv.given = func() (n int) {
+			for _, action := range sim.State().DLNA.Actions {
+				if action == "SetAVTransportURI" {
+					n++
+				}
+			}
+			return n
+		}
 	case "chromecast":
 		f, sim := newCastFixture(t)
 		tv.fixture = f
@@ -195,6 +207,30 @@ func TestMessageOverAFilmWhoseTVGoesAway(t *testing.T) {
 	}
 	if st := tv.status(); st["state"] != "paused" || st["src"] != tv.film || !inRange(st["position"], 200, 220) {
 		t.Errorf("the film isn't paused at its place: %v", st)
+	}
+}
+
+// An LG that hangs over the message is given it once more, and the film after it. Neither turns on a TV that somebody
+// has turned off meanwhile: the film stays paused at its place.
+func TestMessageOverAFilmOnAnLGTurnedOffAsItHangs(t *testing.T) {
+	tv := filmOn(t, "lg")
+	tv.drawsMessages()
+	tv.slow(true)
+	p := tv.Start("message", "--over", "Dinner")
+	tv.Within(30*time.Second, "the message on its way", func() bool { // it plays by what the TV has, not by what it says
+		url, state := tv.on()
+		return p.Ended() || state == "PLAYING" && !strings.HasSuffix(url, "/film.mp4")
+	})
+	given := tv.given()
+	tv.off()
+	if r := p.Wait(); r.Code != 3 || r.Out != "" || !strings.HasSuffix(r.Err, "the living TV is off, so the message wasn't shown. To turn it on: rimokon -t living on\n") {
+		t.Errorf("%+v", r)
+	}
+	if st := tv.status(); st["state"] != "paused" || st["src"] != tv.film || !inRange(st["position"], 200, 220) || !strings.Contains(text(st["message"]), "turned off") {
+		t.Errorf("the film isn't paused at its place: %v", st)
+	}
+	if _, state := tv.on(); tv.given() != given || state != "STOPPED" {
+		t.Errorf("the TV was given %d videos more, and is %s", tv.given()-given, state)
 	}
 }
 
