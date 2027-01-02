@@ -287,7 +287,7 @@ func (s *Service) volume(opts *py.Object) *py.Object {
 	case st.Via == byBluetooth:
 		return py.NewObject().Set("error", "the sound goes over Bluetooth now: this computer's volume keys turn it up and down")
 	case st.speakers == nil:
-		return py.NewObject().Set("error", "this cast plays on a TV; for its volume, run: rimokon vol")
+		return py.NewObject().Set("error", "this cast isn't on speakers; for a TV's volume, run: rimokon -t NAME vol")
 	case st.rooms == nil:
 		return py.NewObject().Set("error", "the speakers don't play together yet; try again")
 	}
