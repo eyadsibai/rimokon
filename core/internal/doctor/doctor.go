@@ -151,6 +151,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	h := d.checkConfig(r)
 	d.checkTools(r)
 	if d.linux {
+		d.checkRecorder(r, h)
 		checkOldUnits(r)
 	}
 	answered := d.knockOnAll(ctx, h)
