@@ -53,7 +53,7 @@ func (p *pipe) emit(o *jsonv.Object) { io.WriteString(p.out, jsonv.Dumps(o, true
 
 // say is a line on stderr: what went wrong, the pipe going on.
 func (p *pipe) say(format string, a ...any) {
-	p.s.d.say(textfmt.PrintableLines(naming.Front("pipe") + fmt.Sprintf(format, a...)))
+	p.s.d.say(textfmt.PrintableLines(naming.Front(p.s.d.cfg.Called, "pipe") + fmt.Sprintf(format, a...)))
 }
 
 // Pipe runs the pipe (device.Piper).

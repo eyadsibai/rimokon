@@ -226,7 +226,8 @@ func TestAMessageForNoNamedDevice(t *testing.T) {
 
 // RIMOKON_LG_HOST and the like name an address for one command. At another one than the TV's it's another TV.
 func TestAnotherAddressHasNoName(t *testing.T) {
-	variables := map[string]string{"living": "LG", "sam": "SAMSUNG", "shield": "ANDROIDTV", "stick": "ROKU", "kitchen": "CAST", "box": "CAST"}
+	variables := map[string]string{"living": "LG", "sam": "SAMSUNG", "shield": "ANDROIDTV", "stick": "ROKU", "cube": "FIRETV",
+		"kitchen": "CAST", "box": "CAST"}
 	for _, d := range devices {
 		variable, has := variables[d.name]
 		if !has {
