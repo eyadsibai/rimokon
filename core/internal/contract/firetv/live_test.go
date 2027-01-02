@@ -225,6 +225,43 @@ func TestTerminalRemote(t *testing.T) {
 	h.keys(3)
 }
 
+// A key that's held down in the terminal comes faster than a slow TV takes it. It mustn't go on for seconds once it's let
+// go: what comes of it then is what one line to the TV presses, and the next key still comes.
+func TestTerminalRemoteKeyHeldDown(t *testing.T) {
+	h := newTV(t, nil)
+	tm := h.remote()
+	h.set(map[string]any{"hold": "answers"})
+	tm.Type("\x1b[C")
+	h.pressed(1)
+	tm.Type(strings.Repeat("+", 200) + "h")
+	h.set(map[string]any{"hold": ""})
+	h.Until("the key after it", func() bool { return slices.Contains(h.tv.State().Keys, 3) })
+	tm.Type("q")
+	tm.WantEnd(0)
+	up := 0
+	for _, key := range h.tv.State().Keys {
+		if key == 24 {
+			up++
+		}
+	}
+	if up < 1 || up > 50 { // (the terminal may be read in a few parts)
+		t.Errorf("the volume went up by %d steps after the key was let go", up)
+	}
+}
+
+// What was typed while the remote connected isn't such a key: all of it comes.
+func TestTerminalRemoteKeysTypedAhead(t *testing.T) {
+	h := newTV(t, nil)
+	h.set(map[string]any{"hold": "answers"})
+	tm := h.Terminal("remote")
+	tm.Type(strings.Repeat("\x1b[B", 25) + "h")
+	h.set(map[string]any{"hold": ""})
+	h.Until("the last key", func() bool { return slices.Contains(h.tv.State().Keys, 3) })
+	tm.Type("q")
+	tm.WantEnd(0)
+	h.keys(append(slices.Repeat([]int{20}, 25), 3)...)
+}
+
 func TestTerminalRemoteWithoutTheTV(t *testing.T) {
 	h := newTV(t, nil)
 	tm := h.remote()

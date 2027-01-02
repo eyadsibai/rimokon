@@ -118,9 +118,7 @@ func TestQuit(t *testing.T) {
 	d.plays(over("JBL Go 3")...)
 	d.cast("quit").Want(0, "", "")
 	d.asItWas()
-	if locks := d.sleep.Locks(); len(locks) > 0 {
-		t.Errorf("the sleep still waits: %q", locks)
-	}
+	d.Until("the sleep not to wait any more", func() bool { return len(d.sleep.Locks()) == 0 }) // the program that holds it ends a moment later
 }
 
 // Another device takes over from the one before, and the sound goes back to where it was before both.

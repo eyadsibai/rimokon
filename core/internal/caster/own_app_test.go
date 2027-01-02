@@ -264,6 +264,28 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 	}
 }
 
+// A TV that was on when it got the link, or came on for it, and doesn't answer from that moment on is lost too.
+func TestATVThatFallsSilentAsItsAppOpens(t *testing.T) {
+	for _, power := range []string{"Active", "Suspend"} {
+		t.Run(power, func(t *testing.T) {
+			w, to := newWall(t, "den lg")
+			r, beam := w.rooms("den")["den"], w.finder.beam
+			r.power, r.comesOn = power, func() { w.put(func() { r.power = "Active" }) }
+			w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+				if slices.Contains(args, "youtube") {
+					defer w.put(func() { r.gone, r.quiet = true, true })
+				}
+				return beam(ctx, name, stdin, wait, args...)
+			}
+			w.do("play", to, aYouTubeLink)
+			w.states("den error")
+			if said := w.message("den"); said != "Lost the TV" {
+				t.Errorf("it says %q", said)
+			}
+		})
+	}
+}
+
 // What looks like an end and isn't one.
 func TestWhatDoesntEndATVInItsOwnApp(t *testing.T) {
 	for what, c := range map[string]struct {

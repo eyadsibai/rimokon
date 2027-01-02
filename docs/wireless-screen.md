@@ -2,20 +2,19 @@
 
 Use an LG or Android TV as a wireless 4K monitor, or mirror your screen on it (Linux).
 
-`rimokon screen` streams your desktop to the TV over Wi-Fi with [Sunshine](https://github.com/LizardByte/Sunshine) on the laptop and Moonlight on the TV ([moonlight-tv](https://github.com/mariotaku/moonlight-tv) on LG, [Moonlight Game Streaming](https://play.google.com/store/apps/details?id=com.limelight) on Android TV). It needs Linux and an LG webOS or Android TV; it is not on macOS. There are two layouts:
+`rimokon screen` streams your desktop to the TV over Wi-Fi with [Sunshine](https://github.com/LizardByte/Sunshine) on the laptop and Moonlight on the TV ([moonlight-tv](https://github.com/mariotaku/moonlight-tv) on LG, [Moonlight Game Streaming](https://play.google.com/store/apps/details?id=com.limelight) on Android TV). It needs Linux with [Hyprland](https://hypr.land), and an LG or Android TV. A Mac can't do it. There are two layouts:
 
 | Layout | `rimokon screen extend` (default) | `rimokon screen mirror` |
 |---|---|---|
 | What the TV shows | A **separate, extra monitor** beside yours (4K, scale 2), with its own workspaces | **The same thing as your screen** |
 | Good for | Movies or a browser on the TV while you keep working | Showing people what's on your laptop |
 | Windows | Move a window or workspace to the `TV` monitor to put it on the TV | Everything on your screen appears on the TV |
-| Needs | Hyprland | Hyprland |
 
 `rimokon screen status` (and the bar) always says which one is on: `extra screen TV, streaming` or `mirroring eDP-1, streaming`. Switch at any time with `rimokon screen mirror` / `rimokon screen extend`, or the bar's screen row (`x` key); `rimokon screen off` stops streaming and puts the TV back on what it was showing. If the TV stops answering while it streams, it says so, and the next `rimokon screen off` tries again; if the TV won't open that app any more, it's left on its Home screen.
 
 `rimokon headless on` adds a virtual monitor without starting Sunshine. `rimokon headless off` also ends a wireless stream and restores the desktop, just like `rimokon screen off`.
 
-`rimokon screen audio tv` and `rimokon screen audio local` switch the sound while streaming. If Rimokon cannot read the sound outputs or playing streams, it leaves the routing alone and says so. If PipeWire refuses a routing change or you interrupt the switch, Rimokon puts back the previous routing and says if it could not finish restoring it.
+`rimokon screen audio tv` and `rimokon screen audio local` say where the sound goes while it streams: to the TV, or to this computer. If that can't be changed, or you stop it in the middle, the sound goes where it went before, and Rimokon says so.
 
 If it can't start, or you stop it (Ctrl-C) while it's starting, your desktop goes back to how it was: the monitor, the sound, your own Sunshine, and the stream from before if you were switching. It says what it's putting back. If something doesn't answer in time, it says so and gives your terminal back; `rimokon screen off` tries again.
 
@@ -70,7 +69,7 @@ What `rimokon screen setup` walks you through, step by step:
    ]
    ```
 
-   Keep the entry and key private. Rimokon checks that it can save the TV's SSH host key in `keys/lg-devmode-known-hosts` before connecting. The first connection records the key. If it changes, check whether the TV was reset or another device took its address. Verify the new key independently before removing the reported line from that file. Rimokon never removes it for you. An already installed Moonlight is left alone. If the TV drops the connection during installation, Rimokon checks its installed apps if possible. Seeing Moonlight after reconnecting confirms that it is present. It cannot establish which installation put it there. If the outcome is uncertain, check the TV's apps before trying again.
+   Keep the entry and the key private. The first connection saves the TV's own SSH key in `keys/lg-devmode-known-hosts`. If the TV has another one later, Rimokon stops and names the line in that file. Was the TV reset, or has another device taken its address? Take the line out only when you know, as Rimokon never does it for you. If Moonlight is on the TV already, it's left alone. If the TV drops the connection while it's being installed, look at the TV's apps before you try again.
 4. **Pair once.** Run `rimokon screen pair`, pick this computer in Moonlight on the TV, and type the PIN it shows. (Or by hand: run `rimokon screen on`; Moonlight shows a PIN on the TV; open <https://localhost:47990> on the laptop, accept its self-signed certificate, and enter the PIN under *PIN*.) From then on, `rimokon screen on` opens Moonlight straight into the stream, with nothing to click on the TV.
 5. **Keep Developer Mode alive** with the timer below; otherwise Moonlight disappears after 1000 hours.
 
@@ -82,11 +81,13 @@ No developer mode is needed: Moonlight is in Google Play.
 2. **Moonlight on the TV**: install *Moonlight Game Streaming* from Google Play on the TV.
 3. **Pair once.** Run `rimokon screen pair`. Rimokon opens Moonlight on the TV; pick this computer there, and type the PIN Moonlight shows. (Or by hand: open <https://localhost:47990> on the laptop, accept its self-signed certificate, and enter the PIN under *PIN*.)
 
-After that, `rimokon screen on` opens Moonlight and you pick this computer and *Desktop* on the TV. With the TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) on, it goes straight into the stream, with nothing to pick: Rimokon opens Moonlight's shortcut to this computer's Desktop over ADB. `rimokon screen off` closes Moonlight (with network debugging) and puts back the app the TV showed before, or the home screen. If network debugging fails, Rimokon can still restore the foreground using the remote. A later `rimokon screen off` retries the outstanding background close without reopening an earlier app over the one you chose. A new Rimokon stream or manually reopened Moonlight supersedes that old close.
+After that, `rimokon screen on` opens Moonlight and you pick this computer and *Desktop* on the TV. With the TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) on, it goes straight into the stream, with nothing to pick: Rimokon opens Moonlight's shortcut to this computer's Desktop over ADB. `rimokon screen off` closes Moonlight (with network debugging) and puts back the app the TV showed before, or the home screen. If Moonlight couldn't be closed, the next `rimokon screen off` tries that again, and leaves the app that you have opened since.
 
 ### Keeping LG Developer Mode alive
 
-Sideloaded apps on LG TVs stop working when the 1000-hour Developer Mode session expires. First save the TV's Developer Mode token, either with `rimokon devmode fetch` (reads it over the saved SSH connection described above) or `rimokon devmode set <token>`. When the TV's address is configured or given by `RIMOKON_LG_HOST`, fetch requires that exact address in the saved SSH entry and refuses an override that disagrees with the configured address. When `rimokon devmode status` shows the session, `rimokon setup` offers to turn on the installed weekly renewal timer for that TV. Use `rimokon setup --yes` to accept that offer noninteractively. The timer renews all saved LG sessions.
+LG ends Developer Mode after 1000 hours, and the apps that you installed with it stop working. A timer can renew it every week. For that Rimokon needs the TV's Developer Mode token. `rimokon devmode fetch` reads it over the SSH connection from above, whose entry has to have the address that the TV has in your settings. Or give it with `rimokon devmode set <token>`.
+
+`rimokon devmode status` shows how long the TV still has. Once that works, `rimokon setup` offers to turn the timer on, and `rimokon setup --yes` does it without asking. One timer renews all your LG TVs.
 
 **From the AUR, `.deb` or `.rpm` package**, which installs the timer, just enable it:
 
@@ -94,7 +95,7 @@ Sideloaded apps on LG TVs stop working when the 1000-hour Developer Mode session
 systemctl --user enable --now rimokon-devmode-renew.timer
 ```
 
-(Did you install from source before? A copy left in `~/.config/systemd/user/` would run in place of the package's. Turn it off, `systemctl --user disable --now rimokon-devmode-renew.timer`, and save any changes you made to it. Then remove it and turn on the package's: `rm -f ~/.config/systemd/user/rimokon-devmode-renew.{service,timer} && systemctl --user daemon-reload && systemctl --user enable --now rimokon-devmode-renew.timer`.)
+If you installed from source before, [take the old copy out first](install.md#ubuntu-debian-fedora), or it runs in place of the package's.
 
 **From a source checkout**, copy the units in first:
 

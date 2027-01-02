@@ -447,12 +447,12 @@ func (a *chooser) find(ctx context.Context, loading bool) (question, error) {
 	}
 	others := 0
 	for end := time.Now().Add(youtube.Paced(wait)); ; {
+		late := !time.Now().Before(end)
 		shot, err := a.shot(ctx)
 		if err != nil {
 			return question{}, err
 		}
 		q, asks := readQuestion(shot)
-		late := !time.Now().Before(end)
 		switch {
 		case asks:
 			a.asked = true
@@ -477,18 +477,18 @@ func (a *chooser) find(ctx context.Context, loading bool) (question, error) {
 }
 
 // settles waits after a key until the question stands still, other than it was, or as it was after keyShows. read is
-// what a screenshot has of it.
+// what a screenshot has of it. One that took long is from when it was asked for: it's no word of how things are later.
 func settles[T any](ctx context.Context, a *chooser, was T, read func(*image.Shot) (T, bool), same func(a, b T) bool) (T, error) {
 	for end := time.Now().Add(youtube.Paced(keyShows)); time.Since(end) < youtube.Paced(keyShows); {
 		if err := sleepCtx(ctx, youtube.Paced(askEvery)); err != nil {
 			return was, err
 		}
+		late := !time.Now().Before(end)
 		shot, err := a.shot(ctx)
 		if err != nil {
 			return was, err
 		}
 		now, asks := read(shot)
-		late := !time.Now().Before(end)
 		if asks && (late || !same(was, now)) {
 			if still, err := twice(ctx, a, now, read, same); still || err != nil {
 				return now, err

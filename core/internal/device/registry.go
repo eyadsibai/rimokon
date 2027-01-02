@@ -112,7 +112,7 @@ type Kind struct {
 	// Name is what people call it. SetupWords say what Rimokon can do with one, in setup's list: ""
 	// for casting only.
 	Name, SetupWords string
-	// ScreenLabels names built-in screens not included in the list of apps.
+	// ScreenLabels names what's on the screen and isn't in the list of apps: the TV's own screens, and the states of a player.
 	ScreenLabels map[string]string
 
 	// Key is what pair.Path calls the file with a TV's own pairing key. SharedKeys are the files in
@@ -171,6 +171,10 @@ type Kind struct {
 	// NoLevel is a TV that only takes steps, up and down, and says a level only when a soundbar or a
 	// receiver has the sound (HDMI-CEC), when it plays the sound itself (Fire TV), or never (Roku).
 	NoLevel bool
+
+	// NoInfo is a TV that isn't known to act on the INFO key, the remotes' (i) (HDMI-CEC: no TV is documented to act on
+	// DISPLAY_INFORMATION). Its pipe and its status say so, and the remotes have no such key for it. INFO is still sent when asked.
+	NoInfo bool
 
 	// InputNumbers is a TV whose inputs are numbers alone, HDMI 1 and on: it can't say which it has (Session.Inputs).
 	InputNumbers bool

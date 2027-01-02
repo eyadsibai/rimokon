@@ -22,7 +22,7 @@ import (
 //	in, a command a line:  key NAME · hold NAME · release NAME · enter · wake
 //	out, a JSON object a line:  {"power": "Active"|"Standby"} each time it changes (asked
 //	at once, then every PollEvery), and {"ready": true, "keyboard": false} once, after the
-//	first answer, with "info": false for a TV that doesn't act on INFO (device.InfoKeyer), and
+//	first answer, with "info": false for a TV that doesn't act on INFO (device.Kind.NoInfo), and
 //	"hold_keys", the names that hold takes (device.LongPresser)
 //
 // What this protocol can't drive yet (move, click, scroll, seek; text and del on a TV that can't
@@ -88,7 +88,7 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 	if err := poll(); err != nil {
 		return err
 	}
-	emit(readyLine(s))
+	emit(readyLine(s, device.About(c.kind)))
 
 	next := time.NewTimer(p.PollEvery())
 	defer next.Stop()

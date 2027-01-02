@@ -38,6 +38,8 @@ extension AppTests {
         let (shown, session) = try await remote(pipe: listens)
         defer { shown.close() }
         guard let key = shown.key("VOICE") else { throw failure("no key to talk with among \(shown.keys())") }
+        let tip = RemoteSession.Talk.help + " (v)"
+        try await until("what the key is for", in: shown) { shown.takes(tip) == true }
         let middle = key.convert(NSPoint(x: key.bounds.midX, y: key.bounds.midY), to: nil)
         let mouse = { (kind: NSEvent.EventType) -> NSEvent in
             NSEvent.mouseEvent(with: kind, location: middle, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
@@ -51,7 +53,7 @@ extension AppTests {
         let ways: [(String, () -> Void, () -> Void)] = [
             ("the key", { key.mouseDown(with: mouse(.leftMouseDown)) }, { key.mouseUp(with: mouse(.leftMouseUp)) }),
             ("v", { v(.keyDown, false); v(.keyDown, true) }, { v(.keyUp, false) }),
-            ("VoiceOver", { session.toggleTalk() }, { session.toggleTalk() }),
+            ("VoiceOver", { _ = shown.press(tip) }, { _ = shown.press(tip) }),
         ]
         for (what, begin, end) in ways {
             let before = Fake.sent().count
@@ -61,6 +63,7 @@ extension AppTests {
             }
             try pipe.says("listening")
             try await until("the TV to listen, with " + what) { session.talk == .listening }
+            try await until("that it's said, with " + what, in: shown) { shown.says(RemoteSession.Talk.listening.text) }
             end()
             try await until("the end, with " + what) { Fake.sent().dropFirst(before) == ["hold VOICE", "release VOICE"] }
             try check(session.talk == nil, "after \(what), \(shows(session))")
@@ -94,11 +97,16 @@ extension AppTests {
         try check(session.talk == .failed(why) && session.keyError.isEmpty, "\(shows(session)) and \(session.keyError)")
         session.click()
         try check(session.talk == nil, "after a click on the touchpad, \(shows(session))")
+        try pipe.refuses("voice", why)
+        try await until("the reason once more") { session.talk == .failed(why) }
+        session.move(dx: 40, dy: 0, pxPerMs: 0)
+        try await until("the swipe") { Fake.sent().last == "move 36 0" }
+        try check(session.talk == nil, "after a swipe on the touchpad, \(shows(session))")
 
         try pipe.refuses("key", "the TV refused that key")
         try await until("another key's trouble") { session.keyError == "the TV refused that key" }
         try check(session.talk == nil, "for another key's trouble, \(shows(session))")
-        let sent = ["hold VOICE", "release VOICE", "key UP", "hold VOICE", "release VOICE", "click"]
+        let sent = ["hold VOICE", "release VOICE", "key UP", "hold VOICE", "release VOICE", "click", "move 36 0"]
         try await until("all that was pressed") { Fake.sent().count >= sent.count }
         try check(Fake.sent() == sent, "it was sent \(Fake.sent())")
     }

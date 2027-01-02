@@ -169,7 +169,7 @@ func CopyRealConfig(dest, confDir, host, speaker string, includeDevmode bool, pr
 	key := filepath.Join(confDir, "keys", name+".lg-client-key")
 	data, stat, err := readRegular(key)
 	if err != nil || len(strings.TrimSpace(string(data))) == 0 {
-		return Selection{}, fmt.Errorf("%s has no pairing key (%s); pair it with beam first", name, key)
+		return Selection{}, fmt.Errorf("%s has no pairing key (%s); pair it first: rimokon -t %s pair", name, key, name)
 	}
 	text, err := selection.ConfigText("")
 	if err != nil {

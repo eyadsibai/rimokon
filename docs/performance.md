@@ -4,7 +4,7 @@ Every number here comes from a run you can repeat with the commands below it. Th
 
 ## A command, from start to finish
 
-Measured on 25 December 2026, on an AMD Ryzen 9 8945HS with Linux 7.3.10-4-omarchy. The program was built with Go 1.27.4 from the source between v0.13.0 and v0.14.0, the way a release is built. It is 18,391,200 bytes (18.4 MB), in one statically linked file. Programs some commands use, such as FFmpeg for casting, are separate.
+Measured on 25 December 2026, on an AMD Ryzen 9 8945HS with Linux 7.3.10-4-omarchy. The program was built with Go 1.27.4 from the source between v0.13.0 and v0.14.0, the way a release is built. It was one statically linked file of 18,391,200 bytes (18.4 MB). On 2 January 2027, built the same way, it was 22,270,112 bytes (22.3 MB). Programs some commands use, such as FFmpeg for casting, are separate.
 
 **These times are from before the program's start got cheaper** ([#185](design/daemon-185-measurements.md)), so most of them are too high now. On a simulated Samsung, a key press by one command went from 10.4 to 5.8 ms with that. The check below also times `rimokon status --json`, and a key through an open remote from the press until the simulated TV has it. The table doesn't have those two yet.
 

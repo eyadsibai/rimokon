@@ -15,9 +15,9 @@ import (
 var holdLimit = 30 * time.Second
 
 // readyLine is the pipe's first line once it takes commands.
-func readyLine(s device.Session) string {
+func readyLine(s device.Session, about device.Kind) string {
 	o := jsonv.NewObject().Set("ready", true).Set("keyboard", false)
-	if k, ok := s.(device.InfoKeyer); ok && !k.InfoKey() {
+	if about.NoInfo {
 		o.Set("info", false)
 	}
 	if l, ok := s.(device.LongPresser); ok {

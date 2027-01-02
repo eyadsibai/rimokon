@@ -236,6 +236,10 @@ func (f *fixture) mediaRequest(path, source, method string, port int, headers ..
 		}
 	}
 	r, err := client.Do(req)
+	// A stranger is refused before it has asked for anything. When Go's client is slow to ask, it takes that for a fault
+	for try := 0; err != nil && strings.Contains(err.Error(), "readLoopPeekFail") && try < 20; try++ {
+		r, err = client.Do(req)
+	}
 	if err != nil {
 		f.t.Fatal(err)
 	}

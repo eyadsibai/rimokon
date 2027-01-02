@@ -75,7 +75,7 @@ func playing(run func(context.Context, *runner, io.Writer) error) func(context.C
 }
 
 const (
-	portTaken = "port 8765 (the one beam firewall opens for casting) is taken, probably by your own cast service: run beam cast quit, then these tests"
+	portTaken = "port 8765 (the one rimokon firewall opens for casting) is taken, probably by your own cast service: run rimokon cast quit, then these tests"
 
 	messageEnglish = "Rimokon test 123"
 	messageArabic  = "تجربة ريموكون ١٢٣"

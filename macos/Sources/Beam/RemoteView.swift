@@ -538,6 +538,8 @@ private struct RemotePlays: View {
 
     private var elsewhere: Bool { !caster.status.elsewhere(store.tvID).isEmpty }
     private var casting: Bool { caster.active || caster.status.failed }
+    /// Where the paused video goes on from, when its TV takes no jump until then: in place of a second line of how it is
+    private var goesOnFrom: Double? { caster.error.isEmpty ? caster.status.goesOnFrom : nil }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -570,8 +572,11 @@ private struct RemotePlays: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(caster.status.name).lineLimit(1).truncationMode(.middle)
                     Text(caster.error.isEmpty ? caster.status.line(on: store.tvID) : caster.error)
-                        .font(.caption).lineLimit(2)
+                        .font(.caption).lineLimit(goesOnFrom == nil ? 2 : 1)
                         .foregroundStyle(caster.status.failed || !caster.error.isEmpty ? Color.red : Color.secondary)
+                    if let goesOnFrom {
+                        Text(Caster.goesOn(from: goesOnFrom)).font(.caption).lineLimit(1).foregroundStyle(.secondary)
+                    }
                 }
                 Spacer(minLength: 0)
                 if caster.active {

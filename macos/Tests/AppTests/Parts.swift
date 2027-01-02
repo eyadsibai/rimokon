@@ -55,6 +55,13 @@ extension Shown {
         return true
     }
 
+    /// Whether a text in the window has these words: a tip alone doesn't count.
+    func reads(_ words: String) -> Bool {
+        parts().contains { part in
+            ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].contains { (Shown.ask(part, $0) as? String)?.contains(words) == true }
+        }
+    }
+
     /// What they all say, for a test that misses one.
     func said() -> String {
         let all = parts()
@@ -71,6 +78,13 @@ extension Shown {
                                              windowNumber: number, context: nil, characters: characters,
                                              charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
         }
+    }
+
+    /// Puts this into the window's text box, as a paste does.
+    func paste(_ text: String) -> Bool {
+        guard clickInTheTextBox(), let box = all(NSTextField.self).first(where: \.isEditable)?.currentEditor() as? NSTextView else { return false }
+        box.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        return true
     }
 }
 

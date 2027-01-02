@@ -163,7 +163,7 @@ enum BeamLog {
     }
 
     /// A full log moves to rimokon.log.1 under the lock every writer takes, rimokon.log.lock (a
-    /// folder: see tvcommon._rotate), the size looked at again under it
+    /// folder: see rotate in core/internal/shared/rimokonlog), the size looked at again under it
     static func rotate(_ p: String) {
         let lockDir = p + ".lock"
         // Ones set aside by a writer that died there, a minute ago or more
@@ -179,7 +179,7 @@ enum BeamLog {
             let made = (try? FileManager.default.attributesOfItem(atPath: lockDir))?[.modificationDate] as? Date
             guard let made, Date().timeIntervalSince(made) > 10 else { return }
             // Renamed aside (one writer gets it), looked at again there (one just taken goes
-            // back) and broken (tvcommon._rotate)
+            // back) and broken
             let aside = lockDir + ".\(getpid())"
             guard rename(lockDir, aside) == 0 else { return }
             let again = (try? FileManager.default.attributesOfItem(atPath: aside))?[.modificationDate] as? Date
@@ -213,7 +213,7 @@ enum BeamLog {
         return "\(head[1]) \(head[2]) " + sub(String(line[r.upperBound...]), #" in \d+\.\d+s"#, "")
     }
 
-    /// Whether `line` is the log's last line again, less than a minute after it (tvcommon._same_as_last).
+    /// Whether `line` is the log's last line again, less than a minute after it.
     /// Repair the existing log here too, since a repeated entry will not open it for writing.
     static func sameAsLast(_ p: String, _ line: String, _ stamp: DateFormatter) -> Bool {
         let fd = open(p, O_RDONLY | O_NONBLOCK)

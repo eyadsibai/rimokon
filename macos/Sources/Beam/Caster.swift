@@ -443,6 +443,11 @@ final class Caster: ObservableObject {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
 
+    /// What's said of a TV that takes no jump while it's paused (CastState.goesOnFrom)
+    static func goesOn(from position: Double) -> String {
+        localized("Goes on from \(time(position)) when it plays again", "سيُستكمل من \(time(position)) عند متابعة التشغيل")
+    }
+
     static func size(_ bytes: Double) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
     }
