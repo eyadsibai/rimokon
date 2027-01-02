@@ -266,11 +266,10 @@ func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, 
 	read := v.server.readRelays(v.Convert)
 	wrote, err := v.Convert.run(ctx, v.server.ffmpegEnv(v.Convert), to, at, log)
 	read() // ffmpeg has ended
-	var failed *exec.ExitError
 	if v.Shared != nil {
-		v.Shared.endsAlone(from, errors.As(err, &failed)) // that TV's, and no other's
+		v.Shared.endsAlone(from, brokeOff(err)) // that TV's, and no other's
 	} else {
-		v.failed.Store(errors.As(err, &failed))
+		v.failed.Store(brokeOff(err))
 	}
 	if v.server.Debug {
 		how := "ffmpeg ended"
@@ -288,6 +287,13 @@ func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, 
 	} else if err == nil {
 		v.done.Store(true)
 	}
+}
+
+// brokeOff is whether a conversion ended by what it read or converted, and not by who read it.
+func brokeOff(err error) bool {
+	var ffmpeg *exec.ExitError
+	var sound *Error
+	return errors.As(err, &ffmpeg) || errors.As(err, &sound)
 }
 
 // ---------- a conversion on its way to a TV ----------

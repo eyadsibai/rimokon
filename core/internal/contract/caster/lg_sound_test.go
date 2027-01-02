@@ -4,7 +4,6 @@ package caster
 
 import (
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -66,10 +65,8 @@ func TestSoundOfAFilmOnALG(t *testing.T) {
 }
 
 func TestSoundOfThisComputerOnALG(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
-	}
 	f, sim := soundLG(t, "")
+	f.macPlays()
 	f.setPlan(object{"stream": object{"hold": true}})
 	f.ok("play", "--audio", "desktop")
 	mediaEqual(t, f.plays(sim, "This computer's sound"), []any{"playing", "stream", "audio.wav"})

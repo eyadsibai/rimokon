@@ -163,8 +163,12 @@ func (p *queuePlayer) Status() status {
 	if p.state == "playing" && (!p.pos.stand.IsZero() || !p.pos.midRun.IsZero() || !p.pos.goesOn.IsZero()) {
 		position = p.where() // watchers are told it as status counts on, a look at a time (#636, #664, #645)
 	}
+	message := p.message
+	if p.state == "playing" && message == "" && p.attempt != nil {
+		message = p.attempt.sent.onlySilence()
+	}
 	st := status{attempt: p.attempt, Host: p.tv.host, TV: p.tv.name, Via: p.tv.via, waits: p.asked.waits && !p.saves.behind, State: py.NewObject().
-		Set("state", p.state).Set("message", p.message).Set("waiting", p.asked.waits).Set("index", p.index).
+		Set("state", p.state).Set("message", message).Set("waiting", p.asked.waits).Set("index", p.index).
 		Set("title", cur.Title).Set("src", cur.Src).Set("kind", cur.Kind).
 		Set("position", int(position)).Set("duration", int(p.on.length)).
 		Set("mode", p.on.mode).Set("subtitles", p.on.subs).Set("resumed_from", p.on.resumed).

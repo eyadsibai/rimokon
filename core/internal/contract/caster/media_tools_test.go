@@ -132,6 +132,10 @@ func runMediaTool(dir, name string, args []string, stdin io.Reader, stdout io.Wr
 					return fmt.Errorf("the encoder said no")
 				}
 			}
+			if i := slices.Index(args, "-i"); i >= 0 && args[i+1] == "pipe:0" { // what a Mac plays goes through
+				_, err := io.Copy(stdout, stdin)
+				return err
+			}
 			n := streamBytes
 			if plan.Stream.Bytes != nil {
 				n = *plan.Stream.Bytes

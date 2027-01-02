@@ -1,6 +1,7 @@
 package caster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -353,6 +354,9 @@ func (g *broadcast) status() status {
 	subs := false
 	for _, f := range g.formats {
 		subs = subs || f.sent != nil && f.sent.Subs != ""
+		if state == "playing" {
+			message = cmp.Or(message, f.sent.onlySilence())
+		}
 	}
 	began := g.began
 	if lead.on.keeps > 0 { // it wasn't taken there

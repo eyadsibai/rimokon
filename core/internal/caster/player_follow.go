@@ -434,7 +434,7 @@ func (p *queuePlayer) fetched() Fetch {
 // fetch from. nil when that isn't why, or it went on without.
 func (p *queuePlayer) refused() *Error {
 	if a := p.attempt; a != nil && a.sent != nil && a.sent.Failed() {
-		return gaveUp(p.current().Kind, a.sent.Reached(), p.server)
+		return a.sent.gaveUp(p.current().Kind)
 	}
 	return nil
 }

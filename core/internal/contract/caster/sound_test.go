@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -158,12 +157,14 @@ func TestSoundOfAVideoFile(t *testing.T) {
 	mediaEqual(t, f.until(object{"state": "playing"})["mode"], "direct")
 }
 
-// What the computer plays, from its sound system's monitor of whichever output it uses.
+// What the computer plays, from its sound system's monitor of whichever output it uses, or from a Mac's
+// Rimokon Sound.
 func TestSoundOfThisComputer(t *testing.T) {
 	f := newFixture(t)
-	if runtime.GOOS == "darwin" {
-		f.cast("play", "--audio", "desktop").Want(1, "", "cast: "+macSound+"\n")
-		return
+	f.macPlays()
+	from := []string{"-f", "pulse", "-name", "Rimokon", "-i", "@DEFAULT_MONITOR@"}
+	if aMac {
+		from = []string{"-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0"}
 	}
 	f.setPlan(object{"stream": object{"hold": true}})
 	f.beamCast("--audio", "desktop").Want(0, "", "")
@@ -171,7 +172,7 @@ func TestSoundOfThisComputer(t *testing.T) {
 	mediaEqual(t, []any{st["title"], st["kind"], st["mode"], st["live"], st["duration"]}, []any{"This computer's sound", "desktop", "stream", true, 0})
 	run := f.conversion(0)
 	onlySound(t, run)
-	mediaEqual(t, run[:len(run)-len(mp3Out)-3], []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-f", "pulse", "-name", "Rimokon", "-i", "@DEFAULT_MONITOR@", "-flush_packets", "1"})
+	mediaEqual(t, run[:len(run)-len(mp3Out)-3], slices.Concat([]string{"-hide_banner", "-loglevel", "error", "-nostdin"}, from, []string{"-flush_packets", "1"}))
 	if !strings.Contains(f.metadata(), "object.item.audioItem") {
 		t.Errorf("the TV was told %q", f.metadata())
 	}
@@ -191,12 +192,10 @@ func TestSoundOfThisComputer(t *testing.T) {
 	mediaEqual(t, f.until(object{"state": "playing"})["kind"], "desktop")
 }
 
-const macSound = "this computer's sound can't be cast from a Mac yet; play the music's file or link instead"
-
 // It's over when the sound system goes away, and not an error; one that was never there is.
 func TestSoundOfThisComputerEnds(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
+	if aMac {
+		t.Skip("a Mac's ends in TestSoundOfAMac")
 	}
 	f := newFixture(t)
 	f.setPlan(object{"stream": object{"breaks": true}})
@@ -211,8 +210,8 @@ func TestSoundOfThisComputerEnds(t *testing.T) {
 }
 
 func TestSoundOfThisComputerNeedsFFmpegsPulse(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
+	if aMac {
+		t.Skip("what a Mac needs is in TestSoundOfAMacNeedsItsApp")
 	}
 	f := newFixture(t)
 	f.setPlan(object{"no_pulse": true})
@@ -221,10 +220,8 @@ func TestSoundOfThisComputerNeedsFFmpegsPulse(t *testing.T) {
 }
 
 func TestSoundOfThisComputerOnSeveralTVs(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
-	}
 	f := newFixture(t, "living", "bedroom")
+	f.macPlays()
 	f.setPlan(object{"stream": object{"hold": true}})
 	f.ok("play", "--audio", "desktop", "--all")
 	f.groupStates(object{"living": "playing", "bedroom": "playing"})

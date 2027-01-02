@@ -155,6 +155,8 @@ The device picker lists all speakers, including those linked to a TV. Selecting 
 
 From macOS 15 on, the Mac asks whether Rimokon may find devices on your local network. Allow it, or the app reaches no TV. You can change that later in **System Settings**, **Privacy & Security**, **Local Network**.
 
+The app is also what lets [`rimokon cast --audio desktop`](using-beam.md#cast-only-the-sound) play this Mac's sound on a TV, from macOS 14.2 on. The first time, macOS asks whether **Rimokon Sound**, a small app inside it, may record the Mac's sound. It runs only while you cast that, and records nothing to a file.
+
 ## Preview the v0.12 controls
 
 The [approved design](design/remote-controls.md) shows the planned panel and windows on Omarchy, macOS and standalone Linux. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All previews use simulated devices. The instructions above describe the current apps.

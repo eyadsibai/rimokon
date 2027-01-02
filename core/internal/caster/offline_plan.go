@@ -139,8 +139,10 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 	source, audio := inputs[0], flags["--audio"]
 	if audio && source == computerSound {
 		if runtime.GOOS == "darwin" {
-			plan.Refuse(errMacSound.Error())
-			return plan, 1
+			if _, err := macSoundHere(ctx); err != nil {
+				plan.Refuse(err.Error())
+				return plan, 1
+			}
 		}
 		convertsSound(&plan, targets, false)
 		return plan, 0

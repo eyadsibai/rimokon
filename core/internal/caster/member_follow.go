@@ -438,7 +438,7 @@ func (m *member) refused() *Error {
 		return nil
 	}
 	if sent := m.sent(); sent != nil && sent.Failed(m.device.ips...) {
-		return gaveUp(m.g.item.Kind, sent.Reached(m.device.ips...), m.g.server)
+		return sent.gaveUp(m.g.item.Kind, m.device.ips...)
 	}
 	return nil
 }

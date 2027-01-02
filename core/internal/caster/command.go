@@ -517,7 +517,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			continue
 		}
 		if audio && t == computerSound {
-			if _, err := soundTaker(context.Background()); err != nil {
+			if err := noComputerSound(context.Background()); err != nil {
 				return nil, 0, nil, err
 			}
 			srcs = append(srcs, t)

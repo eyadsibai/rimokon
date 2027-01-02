@@ -152,7 +152,7 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
 | During it, cast something to the TV from a phone, then `rimokon present next` | The phone's video stays, and the presentation says that it was replaced | Stop the phone's cast |
-| `rimokon cast --audio <a radio station's address>`, and on Linux `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
+| `rimokon cast --audio <a radio station's address>`, and `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
 | `rimokon vol up`, then `rimokon vol down` | The TV's volume bar, and the sound one step louder, then back | `rimokon vol <what it was>` |
 | `rimokon notify 'تجربة بيم ١٢٣'` | The notice reads right to left, with the digits ١٢٣, and no boxes | Nothing: it goes by itself |
 | `rimokon key right right`, on the Home screen | The focus moves two places right | `rimokon key left left` |
@@ -329,6 +329,11 @@ It prints the certificate's fingerprint, its two dates and a sum of its key. Rec
 | Power, then power again | The TV turns off, then on | Leave it as it was |
 | `open rimokon://remote` | The Remote window; the D-pad and touchpad move things on the TV | Close the window |
 | `open rimokon://cast`, play one of your videos | It plays on the TV; now playing and the queue show it | Stop it in the window, or `rimokon cast stop` |
+| With macOS 14.2 or later and music playing on the Mac, `rimokon cast --audio desktop` | macOS asks whether **Rimokon Sound** may record the Mac's sound, and the TV plays silence meanwhile. After **Allow**, the music comes by itself within half a minute. Note what macOS asks, how long it took, and how many seconds the TV is behind | Go on with the next row |
+| Then plug in headphones, or pick another output on the Mac | The music on the TV goes on, after a few seconds of silence at most | The output as it was |
+| Then `rimokon cast stop` | The Activity Monitor has no *Rimokon Sound* any more, and the menu bar no sign of a recording | Nothing |
+| Turn **Rimokon Sound** off in System Settings > Privacy & Security > Screen & System Audio Recording, and cast the sound again | The TV plays silence, and after 20 seconds `rimokon cast status` says where to allow it | Turn it on again, `rimokon cast stop` |
+| Put a newer build of the app in its place, and cast the sound again | Note whether macOS asks again, and whether the music comes | `rimokon cast stop` |
 
 ### The wireless screen
 

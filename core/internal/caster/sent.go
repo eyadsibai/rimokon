@@ -145,6 +145,14 @@ func (v *Sent) Back() {
 	}
 }
 
+// onlySilence is a Mac's sound's, "" for anything else.
+func (v *Sent) onlySilence() string {
+	if v == nil || v.Convert == nil {
+		return ""
+	}
+	return v.Convert.Mac.onlySilence()
+}
+
 // Done says whether a conversion has been sent to its end.
 func (v *Sent) Done() bool { return v.done.Load() }
 

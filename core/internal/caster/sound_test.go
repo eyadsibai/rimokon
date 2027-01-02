@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -13,9 +12,6 @@ import (
 // The computer's sound goes through the first ffmpeg on the PATH that can take it in: Rimokon's Nix
 // package puts its own first, which can't.
 func TestTheFFmpegThatTakesInThisComputersSound(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
-	}
 	dir := t.TempDir()
 	bin := func(name string) string { return filepath.Join(dir, name) }
 	for name, does := range map[string]string{"plain": "echo \"Unknown format 'pulse'.\"", "full": "echo 'Demuxer pulse [Pulse audio input]:'", "broken": "exit 1"} {
