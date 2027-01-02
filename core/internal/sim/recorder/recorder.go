@@ -48,7 +48,7 @@ type Entry struct {
 	At   time.Time `json:"at"`
 }
 
-// ReadLog is the log so far, and nothing when there's none.
+// ReadLog is the log so far, and nothing when there's none. A line still being written isn't in it yet.
 func ReadLog(file string) ([]Entry, error) {
 	b, err := os.ReadFile(file)
 	if err != nil {
@@ -57,8 +57,9 @@ func ReadLog(file string) ([]Entry, error) {
 		}
 		return nil, err
 	}
+	lines := bytes.Split(b, []byte("\n"))
 	var out []Entry
-	for _, line := range bytes.Split(bytes.TrimSpace(b), []byte("\n")) {
+	for _, line := range lines[:len(lines)-1] {
 		var e Entry
 		if err := json.Unmarshal(line, &e); err != nil {
 			return nil, err
