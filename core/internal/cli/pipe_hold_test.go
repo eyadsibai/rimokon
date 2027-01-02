@@ -70,7 +70,9 @@ func (h *holdTV) pipe(t *testing.T) *runningPipe {
 func TestSessionPipeHold(t *testing.T) {
 	tv := &holdTV{pollTV: &pollTV{answers: []error{nil}, every: time.Hour}}
 	p := tv.pipe(t)
-	io.WriteString(p, "hold UP\nrelease HOME\nrelease\nrelease up\nrelease up\nhold HOME\nhold UP\nkey BACK\nhold UP\nbogus\nhold HOME\n")
+	io.WriteString(p, "hold UP\nrelease HOME\nrelease\nrelease up\n")
+	tv.wants(t, "+UP -UP") // however it's written
+	io.WriteString(p, "release up\nhold HOME\nhold UP\nkey BACK\nhold UP\nbogus\nhold HOME\n")
 	p.Close()
 	if err := <-p.done; err != nil || p.errOut.String() != "" {
 		t.Errorf("ended with %v, said %q", err, p.errOut.String())
@@ -159,12 +161,14 @@ func TestSessionPipeHoldStaysDown(t *testing.T) {
 	tv.wants(t, "+UP -UP BACK +UP -UP +HOME -HOME")
 }
 
-// slowUp takes a moment to let go of its key, as it does over the network.
+// slowUp takes a moment to let go of its key, as it does over the network. It says so a moment later: whatever the
+// first signal does is done by then.
 type slowUp struct{ *holdTV }
 
 func (slowUp) KeyDown(context.Context, device.Key) (device.Held, error) {
 	fmt.Println("held")
 	return device.Held{Up: func() error {
+		time.Sleep(100 * time.Millisecond)
 		fmt.Println("letting go")
 		time.Sleep(300 * time.Millisecond)
 		fmt.Println("let go")
