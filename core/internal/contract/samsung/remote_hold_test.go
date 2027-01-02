@@ -65,6 +65,7 @@ func TestRemoteHold_WhatElseLetsGo(t *testing.T) {
 		{"the focus goes", func(tm *contract.Terminal) { tm.Type("\x1b[O") }, nil, 0},
 		{"another key", func(tm *contract.Terminal) { tm.Type(presses("h") + lets("h")) }, []string{"KEY_HOME"}, 0},
 		{"a key that does nothing", func(tm *contract.Terminal) { tm.Type(presses("x")) }, nil, 0},
+		{"half a minute", func(*contract.Terminal) { time.Sleep(25 * time.Second) }, nil, 0}, // (and a few seconds of waiting for it)
 		{"q", func(tm *contract.Terminal) { tm.Type(presses("q")) }, nil, 0},
 		{"Ctrl-C", func(tm *contract.Terminal) { tm.Type("\x03") }, nil, 0},
 		{"a signal", func(tm *contract.Terminal) { tm.Signal(syscall.SIGTERM) }, nil, -int(syscall.SIGTERM)},

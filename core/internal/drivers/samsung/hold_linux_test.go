@@ -3,12 +3,14 @@ package samsung
 import (
 	"context"
 	"errors"
+	"io"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 	simtv "github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
@@ -51,6 +53,16 @@ func (h holder) hold(ctx context.Context) (device.Held, error) {
 	return h.KeyDown(press.In(ctx), "RIGHT")
 }
 
+// isDown waits for the TV to have a key pressed.
+func (h holder) isDown() {
+	h.t.Helper()
+	for end := time.Now().Add(5 * time.Second); len(h.tv.State().KeyActions) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			h.t.Fatal("the key was never pressed")
+		}
+	}
+}
+
 // got waits for the TV to have had these, and no more.
 func (h holder) got(want ...string) {
 	h.t.Helper()
@@ -70,6 +82,17 @@ func (h holder) got(want ...string) {
 	if device.SignalsHeld() {
 		h.t.Error("a signal still waits for the key")
 	}
+}
+
+// A hold that waited too long isn't begun, and then no signal waits for its end.
+func TestAHoldThatIsTooLate(t *testing.T) {
+	h := aHolder(t)
+	press := h.p.At("hold", time.Now().Add(-time.Minute))
+	defer press.Done()
+	if held, err := h.KeyDown(press.In(t.Context()), "RIGHT"); !errors.Is(err, keypress.ErrLate) || held.Up != nil {
+		t.Errorf("held with %v", err)
+	}
+	h.got()
 }
 
 // The TV hangs up as it's asked whether it still answers (awake.go), and has nothing of the key: that goes on the next
@@ -160,11 +183,7 @@ func TestAStoppedHoldSaysThatTheKeyMayBeDown(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- h.d.HoldKey(ctx, "RIGHT", time.Minute) }()
-	for end := time.Now().Add(5 * time.Second); len(h.tv.State().KeyActions) == 0; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(end) {
-			t.Fatal("the key was never pressed")
-		}
-	}
+	h.isDown()
 	h.gate.Hold(simkit.Both)
 	defer h.gate.Release()
 	if err := h.gate.Deafen(); err != nil {
@@ -176,16 +195,51 @@ func TestAStoppedHoldSaysThatTheKeyMayBeDown(t *testing.T) {
 	}
 }
 
+// The same as the terminal remote ends.
+func TestARemoteThatEndsSaysThatTheKeyMayBeDown(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	h := aHolder(t)
+	t.Setenv("BEAM_REMOTE_KEY_EVENTS", "1")
+	in, terminal := io.Pipe()
+	done := make(chan error, 1)
+	go func() { done <- h.keysFrom(t.Context(), term.ReadKeys(in, time.Time{}), io.Discard) }()
+	io.WriteString(terminal, "\x1b[1;1:1C\x1b[1;1:2C") // an arrow goes down, and the keyboard repeats it
+	h.isDown()
+	h.gate.Hold(simkit.Both)
+	defer h.gate.Release()
+	if err := h.gate.Deafen(); err != nil {
+		t.Fatal(err)
+	}
+	terminal.Close()
+	if err := <-done; !errors.Is(err, device.ErrStillHeld) {
+		t.Errorf("it said %v", err)
+	}
+}
+
 // Nothing reaches the TV for a while: that's said soon, and the key is let go as soon as the TV answers again,
-// whatever asks it.
+// whatever asks it. One that was turned off meanwhile holds nothing.
 func TestAKeyIsLetGoOnceTheTVIsBack(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
+	const turnedOff = "it was turned off"
 	for name, next := range map[string]func(h holder) error{
 		"the poll":     func(h holder) error { _, err := h.PowerOn(h.p.In(t.Context())); return err },
 		"another key":  func(h holder) error { return h.Key(h.p.In(t.Context()), "LEFT") },
 		"another hold": func(h holder) error { held, err := h.hold(t.Context()); return errors.Join(err, held.Up()) },
+		turnedOff: func(h holder) error {
+			for _, power := range []string{"standby", "on"} {
+				if err := h.tv.Set(map[string]any{"power": power}); err != nil {
+					return err
+				}
+				if _, err := h.PowerOn(h.p.In(t.Context())); err != nil {
+					return err
+				}
+			}
+			return h.Key(h.p.In(t.Context()), "LEFT")
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := aHolder(t)
@@ -210,14 +264,22 @@ func TestAKeyIsLetGoOnceTheTVIsBack(t *testing.T) {
 			if err := next(h); err != nil {
 				t.Fatal(err)
 			}
-			want := []string{"Press KEY_RIGHT", "Release KEY_RIGHT"}
-			if name == "another hold" {
-				want = append(want, want...)
+			keys, want := []string{"KEY_RIGHT"}, []string{"Press KEY_RIGHT", "Release KEY_RIGHT"}
+			switch name {
+			case "another hold":
+				keys, want = append(keys, keys...), append(want, want...)
+			case "another key":
+				keys = append(keys, "KEY_LEFT")
+			case turnedOff:
+				keys, want = append(keys, "KEY_LEFT"), want[:1]
+			}
+			for end := time.Now().Add(5 * time.Second); len(h.tv.State().Keys) < len(keys) && time.Now().Before(end); {
+				time.Sleep(10 * time.Millisecond)
+			}
+			if got := h.tv.State().Keys; !slices.Equal(got, keys) {
+				t.Errorf("the TV got %q, want %q", got, keys)
 			}
 			h.got(want...)
-			if keys := h.tv.State().Keys; name == "another key" && !slices.Equal(keys, []string{"KEY_RIGHT", "KEY_LEFT"}) {
-				t.Errorf("the TV got %q", keys)
-			}
 		})
 	}
 }
