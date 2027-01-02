@@ -71,7 +71,7 @@ On LG, the remote names the [Sound Share screen](docs/using-beam.md#sound-share-
 
 Run `rimokon setup` again for each other TV. It saves the speakers it finds by itself. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
 
-- **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
+- **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast, another DLNA TV or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
 - **Setup missed your TV or speaker?** Give it the address: `rimokon setup <TV IP>`.
 - **Away from home?** [Control a TV over a trusted private route](docs/using-beam.md#away-from-home) by its exact address or DNS name.
 - **Something doesn't work?** `rimokon doctor` checks your setup, and [`rimokon logs`](docs/using-beam.md#the-log) shows what failed. `rimokon version` says which version you have.
