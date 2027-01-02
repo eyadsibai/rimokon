@@ -547,7 +547,15 @@ func (r *runner) beamResult(ctx context.Context, limit time.Duration, env map[st
 	if r.ran != nil {
 		r.ran(args)
 	}
-	return result, err
+	return result, outOfTime(ctx, args, limit, err)
+}
+
+// outOfTime names the command, when err is that its limit was up (ctx goes on).
+func outOfTime(ctx context.Context, args []string, limit time.Duration, err error) error {
+	if ctx.Err() == nil && errors.Is(err, context.DeadlineExceeded) {
+		return fmt.Errorf("beam %s hadn't ended after %v: %w", commandLabel(args), limit, err)
+	}
+	return err
 }
 
 func (r *runner) ok(ctx context.Context, args ...string) (Result, error) {
