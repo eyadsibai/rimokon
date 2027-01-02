@@ -141,9 +141,9 @@
               ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''--set-default RIMOKON_APP_DIR "$out/share/rimokon/apps/linux"''}
 
             # Tab completion, the examples and the agent skill; on Linux also the Omarchy plugin and
-            # the remote app. rimokon remote --window runs Quickshell (qs) from the PATH. It's not a
-            # dependency here: Quickshell is a whole Qt desktop toolkit, there already on Omarchy
-            # and other Quickshell desktops.
+            # the remote app. rimokon remote --window runs it with Quickshell (qs) or Qt 6's qml command
+            # from the PATH. Neither is a dependency here: each is a whole desktop toolkit. Omarchy has
+            # Quickshell already.
             bash packaging/install-shared.sh $out nix${lib.optionalString stdenvNoCC.hostPlatform.isLinux " nix-linux"}
             install -Dm644 -t $out/share/rimokon/doc README.md LICENSE
 
