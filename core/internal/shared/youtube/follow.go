@@ -141,11 +141,15 @@ func (f *Followed) Now(ctx context.Context) (*device.Playing, error) {
 	return f.until(ctx, func(p device.Playing) bool { return p.State == "ad" || p.ID != "" && p.State != "" })
 }
 
-// until is what it plays once it's as asked, nil when it isn't in time.
+// until is what it plays once it's as asked, nil when it isn't in time. An app whose link has ended says nothing of a
+// pause or an end any more, so what it said last is no answer.
 func (f *Followed) until(ctx context.Context, is func(device.Playing) bool) (*device.Playing, error) {
 	late := time.NewTimer(followWait)
 	defer late.Stop()
 	for {
+		if f.ended() {
+			return nil, errNoWord
+		}
 		f.mu.Lock()
 		p, at, changed := f.video, f.at, f.changed
 		f.mu.Unlock()
@@ -159,11 +163,21 @@ func (f *Followed) until(ctx context.Context, is func(device.Playing) bool) (*de
 		case <-changed:
 		case <-late.C:
 			return nil, nil
-		case <-f.done:
-			return nil, device.Errorf(device.ErrNoAnswer, "the TV's YouTube app didn't say what it plays")
+		case <-f.done: // as above
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+}
+
+var errNoWord = device.Errorf(device.ErrNoAnswer, "the TV's YouTube app didn't say what it plays")
+
+func (f *Followed) ended() bool {
+	select {
+	case <-f.done:
+		return true
+	default:
+		return false
 	}
 }
 
