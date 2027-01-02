@@ -85,6 +85,38 @@ func TestACallsPauseBelongsToOnePlayback(t *testing.T) {
 	}
 }
 
+// A new route can be saved between looking at the cast and giving it a command.
+func TestACallChecksAgainBeforeControllingACast(t *testing.T) {
+	for _, resume := range []bool{false, true} {
+		t.Run(map[bool]string{false: "pause", true: "resume"}[resume], func(t *testing.T) {
+			h := castHere(t, &pretend{state: "idle", index: -1})
+			save := func(away string) {
+				h.write("config/rimokon/config.toml", "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote="+away+"\n", 0o600)
+			}
+			save("false")
+			h.tell(`{"cmd":"play","args":["/a.mkv","/b.mkv"],"opts":{"tv":"den","host":"127.0.0.1"}}`)
+			c := &Casting{}
+			if resume {
+				castNow(t, c)
+				if err := c.Tell(t.Context(), false); err != nil {
+					t.Fatal(err)
+				}
+			}
+			before := castNow(t, c)
+			if before == nil || before.ID == "" {
+				t.Fatal("no cast at home")
+			}
+			save("true")
+			if err := c.Tell(t.Context(), resume); err == nil {
+				t.Error("the call still controlled a cast that was now away from home")
+			}
+			if got := castNow(t, c); got == nil || got.State != forTheCall {
+				t.Error("a fresh look did not leave the cast alone")
+			}
+		})
+	}
+}
+
 // Whoever has it pause, go on or seek has the say from then on, with what the call was about to send on its way
 // already. What doesn't touch the playback changes nothing.
 func TestSomebodysCommandEndsACallsSay(t *testing.T) {
