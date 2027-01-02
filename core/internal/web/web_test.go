@@ -669,30 +669,36 @@ func TestShowTapDoesNotWaitForASlowTVStatus(t *testing.T) {
 	}
 }
 
-// Listing guest links should never adopt or change the mode of an unrelated file.
-func TestSavedTokenLeavesLinkTargetAlone(t *testing.T) {
+// Somebody can keep the key elsewhere, with a link to it: it's read, and that file's permissions stay theirs.
+func TestALinkedKeyIsRead(t *testing.T) {
 	newFake(t)
 	if err := os.MkdirAll(config.StateDir(), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	target := filepath.Join(t.TempDir(), "unrelated")
-	if err := os.WriteFile(target, []byte("an unrelated executable file\n"), 0o700); err != nil {
+	if err := os.WriteFile(target, []byte("a-key-that-somebody-keeps-elsewhere\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Chmod(target, 0o700); err != nil {
+	if err := os.Chmod(target, 0o640); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Symlink(target, tokenPath()); err != nil {
 		t.Fatal(err)
 	}
-	if SavedToken() != "" {
-		t.Error("accepted the link as the owner key")
+	if key := SavedToken(); key != "a-key-that-somebody-keeps-elsewhere" {
+		t.Errorf("the key read through the link is %q", key)
+	}
+	if _, err := LoadToken(false); err != nil {
+		t.Fatal(err)
+	}
+	if to, err := os.Readlink(tokenPath()); err != nil || to != target {
+		t.Errorf("the link leads to %q (%v), want it as it was", to, err)
 	}
 	st, err := os.Stat(target)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Mode().Perm() != 0o700 {
-		t.Errorf("link target now has mode %o", st.Mode().Perm())
+	if st.Mode().Perm() != 0o640 {
+		t.Errorf("the file behind the link now has mode %o, want 640", st.Mode().Perm())
 	}
 }
