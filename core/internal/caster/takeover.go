@@ -1,6 +1,7 @@
 package caster
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
@@ -215,11 +216,26 @@ type addRecovery struct {
 	token, queueKey, host, via string
 }
 
+// endsMessage ends the message that a film waits for, or that's on by itself. left is how it ended, if not well: it may still
+// be on the TV. It gives up before the command has to be answered (replyWait), so that a failure is still told.
+func (f *heldFilm) endsMessage() (left, err error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	switch err = ClearMessage(ctx, f.name); {
+	case !errors.As(err, new(leftOver)):
+		return nil, err
+	case f.on.mode != "": // the message says that the film stays paused, which it doesn't now
+		return refusal("the message may still be on the TV. If it is, end it with the TV's remote"), nil
+	}
+	return err, nil
+}
+
 func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 	switch cmd {
 	case messageCheck, messageHold, messageReturn, messageTimeout:
 		return s.filmCommand(cmd, opts)
 	}
+	var left error
 	if f := s.film; f != nil {
 		switch cmd {
 		case "pause":
@@ -236,7 +252,8 @@ func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 			fallthrough
 		case "next", "prev", "jump", "play", "resume", "restart", "toggle", "stop", "clear":
 			if !f.resuming {
-				if err := ClearMessage(f.name); err != nil {
+				var err error
+				if left, err = f.endsMessage(); err != nil {
 					return err
 				}
 			}
@@ -246,7 +263,11 @@ func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 	if cmd != addAfterResume && cmd != resumeForAdd {
 		s.freshForRecovery = false
 		s.recovery = addRecovery{}
-		return s.player.Do(cmd, args, opts)
+		err := s.player.Do(cmd, args, opts)
+		if err == nil && (cmd == "stop" || cmd == "clear") { // after any other a video comes in the message's place
+			return left
+		}
+		return err
 	}
 	token := text(opts.Get("takeover"))
 	key := text(opts.Get("queue_key"))

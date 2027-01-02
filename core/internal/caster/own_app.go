@@ -235,6 +235,7 @@ func (d *drivenTV) close() {
 type appSaid struct {
 	turn  int64             // as of which command
 	state *device.Inventory // nil: it wasn't asked for that
+	off   bool              // the last thing it said of itself is that it's off, now or before it fell silent
 	can   bool              // its app says what it plays at all
 	told  bool              // it has said so now
 	plays *device.Playing   // nil for nothing
@@ -276,12 +277,17 @@ func watchApp(tv appTV, every time.Duration, now func() time.Time) *appWatch {
 	w := &appWatch{tv: tv, said: make(chan appSaid, 1), end: cancel, done: make(chan struct{}), opened: now()}
 	go func() {
 		defer close(w.done)
+		off := false
 		for n := 0; ; n++ {
 			s := appSaid{turn: w.turn.Load()}
 			if n%stateEvery == 0 || w.soon.Load() {
 				st := tv.state(ctx)
+				if st.Reachable {
+					off = device.PoweredOff(st.Power)
+				}
 				s.state = &st
 			}
+			s.off = off
 			if tv.tells() {
 				p, err := tv.plays(ctx)
 				s.told, s.plays = err == nil, p
@@ -486,7 +492,7 @@ func (m *member) hears(s appSaid) {
 		ours, why = m.finds(s)
 	}
 	if s.state != nil {
-		m.hearsState(*s.state, s.at, ours)
+		m.hearsState(s, ours)
 	}
 	if ended(m.state) {
 		return
@@ -509,10 +515,10 @@ func (m *member) hears(s appSaid) {
 
 // hearsState goes by whether the TV is on with YouTube in front, as far as it says. It takes more than one look to end its
 // part, as a TV may say odd things while it changes.
-func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
-	a := m.app
+func (m *member) hearsState(s appSaid, ours bool) {
+	a, st, now := m.app, *s.state, s.at
 	if !st.Reachable {
-		if a.off > 0 { // it said so on its way there
+		if s.off { // it said so on its way there
 			m.leftApp(appOff)
 			return
 		}
@@ -523,12 +529,11 @@ func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 		return
 	}
 	a.on, a.silent = true, 0
-	off := device.PoweredOff(st.Power)
 	youtubes := m.isYouTube(st.App)
 	a.front = a.front || youtubes
-	behind := !off && a.front && (m.instead(st.App) || !youtubes && !ours && st.App != "" && m.state == "playing")
-	a.soon.Store(off || behind)
-	if !off {
+	behind := !s.off && a.front && (m.instead(st.App) || !youtubes && !ours && st.App != "" && m.state == "playing")
+	a.soon.Store(s.off || behind)
+	if !s.off {
 		a.off = 0
 	} else if a.off++; a.off >= 2 {
 		m.leftApp(appOff)
@@ -795,6 +800,9 @@ func (m *member) steersApp(jump bool, to float64, paused bool) {
 	owes := m.asked.owes
 	if m.asked.owes = false; !owes || state == m.state {
 		return
+	}
+	if m.app != nil && (m.app.behind > 0 || m.app.odd > 0 || m.app.off > 0) {
+		return // even the first look matters: play or pause would reach something else
 	}
 	m.app.told()
 	took := ownApp{name: m.name, beam: m.g.finder.beam}.tell(word)

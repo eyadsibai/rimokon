@@ -109,6 +109,13 @@ func (t *terminal) more(fits func(key string) bool) (k struck, ok bool) {
 	return t.take(), true
 }
 
+// skip forgets how often this key still waits before any other, unless it was typed before open. Held down, it comes
+// faster than a slow TV takes it, and it mustn't go on for seconds once it's let go.
+func (t *terminal) skip(key string, open time.Time) {
+	for ok := true; ok; _, ok = t.more(func(next string) bool { return next == key && t.rest[0].at.After(open) }) {
+	}
+}
+
 func (t *terminal) add(read term.Read) {
 	for _, k := range read.Keys {
 		t.rest = append(t.rest, struck{k, read.At})
@@ -129,6 +136,7 @@ var errGone = errors.New("the TV is gone")
 // that can't go out in time is dropped, and that's said.
 func (s *session) keysFrom(ctx context.Context, t *terminal, presses *keypress.Presses, out io.Writer) error {
 	code := func(key string) int { code, _ := keyCode(remoteKeys[key]); return code } // 0 for a key that does nothing
+	open := time.Now()
 	for {
 		k, err := t.next(ctx)
 		if err != nil {
@@ -155,10 +163,15 @@ func (s *session) keysFrom(ctx context.Context, t *terminal, presses *keypress.P
 			}
 		} else {
 			var group []pressed[*keypress.Press]
+			last := k.key
 			for ok := true; ok; k, ok = t.more(func(key string) bool {
 				return len(group) < mostTogether && code(key) != 0 && !s.alone(ctx, code(key))
 			}) {
 				group = append(group, pressed[*keypress.Press]{presses.At("key", k.at), []int{code(k.key)}})
+				last = k.key
+			}
+			if len(group) == mostTogether {
+				t.skip(last, open)
 			}
 			_, _, err = together(ctx, s, group)
 			for _, k := range group {

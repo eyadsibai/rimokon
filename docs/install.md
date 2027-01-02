@@ -4,23 +4,15 @@ The quick way is in the [README](../README.md#install). This page has the detail
 
 After installing, try [`rimokon demo`](using-beam.md#try-it-without-a-tv) before setup. It starts a simulated TV and speaker on your computer. The bundled clip plays offline with no extra tools. The optional tools below are for your own devices and media.
 
-## Roku TV or streaming player
-
-The [Roku remote](using-beam.md#roku-tvs-and-players) uses the built-in local control protocol. No extra package or pairing code is needed. Enable **Control by mobile apps** on the Roku if it refuses commands. Tested on the simulator only.
-
-## Amazon Fire TV
-
-[Fire TV support](using-beam.md#amazon-fire-tv) uses the TV's own ADB debugging. Rimokon speaks to it itself, so you don't need the `adb` program. `rimokon setup` says what to turn on. Sticks with Vega OS can't be controlled. Tested on the simulator only.
-
 ## What you need
 
 Only the bar widget needs Omarchy. Pick the parts that match your setup:
 
 | You have | What works |
 |---|---|
-| Any Linux and an LG, Samsung, Android/Google or Fire TV on your network | The remote, volume, apps, YouTube, scenes |
-| A Chromecast or Nest display | Casting, volume, YouTube (Google Cast) |
-| …plus `ffmpeg`, and optional `yt-dlp` for web links | Casting files and links (most smart TVs, and Google Cast devices) |
+| Any Linux, and an LG, a Samsung, an Android or Google TV, a Fire TV or a Roku on your network | The remote, volume, apps, YouTube, scenes |
+| …or a Chromecast or Nest display | Volume, YouTube and casting (Google Cast) |
+| …plus `ffmpeg`, and `yt-dlp` for web links | Casting files and links (most smart TVs and Google Cast devices, but not a Fire TV or a Roku) |
 | …plus Hyprland, Sunshine, and Moonlight on an LG TV (needs LG Developer Mode) or an Android TV | `rimokon screen extend` and `rimokon screen mirror` ([setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
 | …plus `adb`, and network debugging on an Android TV | Screenshots, every app on the TV's home screen, what's playing and seeking ([network debugging](using-beam.md#android-tv-network-debugging-adb)) |
 | …plus any desktop with MPRIS (GNOME, KDE, Hyprland with playerctl) | Media keys and the desktop's player widget control the TV (`rimokon mpris`) |
@@ -31,8 +23,8 @@ Only the bar widget needs Omarchy. Pick the parts that match your setup:
 
 Packages:
 
-- **Required:** the standalone Go executable and FFmpeg for casting. Rimokon itself requires neither a Python interpreter nor jq.
-- **Optional web extraction:** `yt-dlp` for casting web links and listing YouTube search results. `rimokon youtube search --on-tv` searches directly in the LG TV’s YouTube app.
+- **Required:** Rimokon itself, which is one file, and FFmpeg for casting.
+- **For web links:** `yt-dlp`, to cast them and to list what a YouTube search finds.
 - **Building from source:** [Go](https://go.dev/dl/) 1.24 or newer. `install.sh` uses it to build the Go executable `rimokon`; without Go, `install.sh` stops and installs nothing. The packages (Homebrew, the AUR, Nix) build or bring it for you
 - **Optional:** `avahi` (looks up an LG TV that has no address in your settings; macOS does this with Bonjour), `sunshine` and Moonlight (for `rimokon screen`), `ufw` (only if you run a firewall; see `rimokon firewall`), `libcec` (`cec-client`, for [a TV over HDMI-CEC](#a-tv-over-hdmi-cec), Linux only), `adb` (an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb), from Android's platform-tools: `sudo pacman -S android-tools` on Arch, `brew install android-platform-tools` on a Mac, `nix profile install nixpkgs#android-tools`, `sudo apt install adb` on Debian and Ubuntu), `pw-record` or `arecord` ([talking to an Android TV](using-beam.md#talking-to-an-android-tv) from Linux: PipeWire has the first and `alsa-utils` the second. On a Mac that needs the Rimokon app instead). A Sonos, a Denon/Marantz (HEOS) or a Yamaha MusicCast speaker needs nothing extra: Rimokon speaks to it itself
 
@@ -45,7 +37,8 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | Program | Needed for | Arch (`pacman`) | Homebrew | Nix flake |
 |---|---|---|---|---|
 | `go` ≥ 1.24 | building the standalone `rimokon` executable from source; the packages build it | `go` (build only) | `go` (build only) | (build only) |
-| `bash` ≥ 4 | checkout installer only (macOS ships 3.2) | `bash` | `bash` | — |
+| `bash` ≥ 4 | `install.sh` only (macOS ships 3.2) | `bash` | `bash` | — |
+| `qs` ([Quickshell](https://quickshell.org)), or Qt 6's `qml` | the remote and Cast windows and the palette on Linux ([on Ubuntu, Debian and Fedora](#ubuntu-debian-fedora)) | `quickshell` | — | — |
 | `ffmpeg`, `ffprobe` | casting (probing, transcoding, subtitles, thumbnails) | `ffmpeg` | `ffmpeg` | `ffmpeg-headless` |
 | FFmpeg with libass | optional: [a full-screen message](using-beam.md#show-a-full-screen-message) on the TV | `ffmpeg` | `ffmpeg-full`, beside `ffmpeg` | `ffmpeg-headless` |
 | FFmpeg with `zscale`, `tonemap`, `setparams`, `format` and `sidedata` | optional: [HDR to SDR when converting video](using-beam.md#hdr-when-casting) | Check `ffmpeg -filters` | Check `ffmpeg -filters` | Check `ffmpeg -filters` |
@@ -67,7 +60,7 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `qrencode` | optional: the QR code `rimokon web` shows | `qrencode` | `qrencode` | — |
 | `sonos` (soco-cli) | optional: `rimokon sonos` commands beyond volume, relative volume, mute, playback, state, play, pause, stop and track (with [volume limits](configuration.md#volume-limits) for a Sonos, only those that read) | `soco-cli` | — | — |
 
-The AUR package lists the optional ones as optional dependencies; with Homebrew or Nix, install the ones you want alongside. FFmpeg remains a default dependency in Homebrew, AUR and Nix. Some distributions, including Arch, may bring Python through FFmpeg’s other dependencies.
+The AUR package lists the optional ones as optional dependencies; with Homebrew or Nix, install the ones you want alongside.
 
 On Arch / Omarchy:
 
@@ -279,8 +272,8 @@ Every command completes its subcommands, remote keys, and your TV, speaker and s
 Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. From v0.14.0 on there's one command, `rimokon`, and only the new names work. Your pairing keys come with you. For a [Samsung on a cable](using-beam.md#when-a-tv-changes-address), run `rimokon setup` once with the TV on and confirm that you recognise it.
 
 1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let any sleep timer finish or cancel it on the same TV with `rimokon tv off --cancel`. Finish casting and run `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) A timer that's still waiting during the update won't turn the TV off any more: set it again afterwards. If your Linux service for media keys still has the old name, stop it now with `systemctl --user disable --now beam-mpris.service`.
-   - If you still have `config` and no `config.toml`, convert it while the old command still works. On v0.13 run `rimokon settings migrate`. On v0.11 or v0.12 use `settings migrate` with the old command. With managed dotfiles, add `--print` and save the result in your dotfiles. Check `config.toml` before you put the original away.
-   - On Omarchy, if you still have the v0.12 widget and are on v0.13.0, run `rimokon --widget-migrate` now. It keeps the widget in its place with the same settings.
+   - If you still have `config` and no `config.toml`, convert it while the old command still works. On v0.11 to v0.13 that is `settings migrate`, after the command that you have now. With managed dotfiles, add `--print` and save the result in your dotfiles. Check `config.toml` before you put the original away.
+   - On Omarchy, if you still have the v0.12 widget and are on v0.13.0, run `rimokon` with `--widget-migrate` now. It keeps the widget in its place with the same settings.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
    - **Homebrew, on a Mac with an Intel processor:** the menu-bar app needs an M1 or newer now, and v0.13.0's doesn't work with the new command. If you have it, take it out before the steps below: `brew uninstall --cask beam` (or `rimokon`, if it's called that).

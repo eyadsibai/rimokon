@@ -92,15 +92,16 @@ func TestTheManifestTheIconAndTheSendPageArePublic(t *testing.T) {
 	r = w.req("GET", "/send", nil, nil)
 	equals(t, r.code, 200)
 	contains(t, string(r.body), "<title>Send to TV</title>")
-	equals(t, r.head.Get("Content-Security-Policy"), "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'")
+	equals(t, r.head.Get("Content-Security-Policy"), "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'")
 }
 
 func TestTheRemotesFontsComeFromBeamItself(t *testing.T) {
 	w := running(t)
-	body := string(w.req("GET", "/", nil, w.cookie()).body)
+	remote, send := string(w.req("GET", "/", nil, w.cookie()).body), string(w.req("GET", "/send", nil, nil).body)
 	for _, name := range []string{"latin-500", "latin-800", "arabic"} {
 		path := "/fonts/" + name
-		contains(t, body, "url("+path+")")
+		contains(t, remote, "url("+path+")")
+		contains(t, send, "url("+path+")")
 		r := w.req("GET", path, nil, nil)
 		equals(t, r.code, 200)
 		equals(t, r.head.Get("Content-Type"), "font/woff2")

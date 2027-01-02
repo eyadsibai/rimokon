@@ -62,7 +62,8 @@ type queuePlayer struct {
 	unconfirmed *queuePlayer // second load after an uncertain stop
 	keepRelays  []string     // links of the other load during a handoff
 	saves       queueSaves
-	returning   int // how many times speakers' groups are being put back right now
+	returning   int                            // how many times speakers' groups are being put back right now
+	owed        struct{ without, with string } // the message, before and since it says that they aren't back yet
 }
 
 // queueOn is how the TV has the video that's on. A video that's got ready starts it over (forget).
@@ -296,6 +297,9 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	if opts == nil {
 		opts = py.NewObject()
 	}
+	if cmd == "stop" { // whatever plays, the queue or something in its place
+		defer p.putsBack(true)
+	}
 	if saysHeldJump(p.message) {
 		p.message = ""
 		p.on.notice = ""
@@ -441,7 +445,6 @@ func (p *queuePlayer) editQueue(cmd string, args []any) error {
 		if waited { // its file says so
 			p.saveQueue()
 		}
-		p.putsBack(true)
 	}
 	return nil
 }

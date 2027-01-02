@@ -78,6 +78,7 @@ func TestRendererAppearsAfterWake(t *testing.T) {
 // without a duration, then with it and its clock running; then PLAYING, its clock well on. Its
 // replies are slow from STOPPED until a while after that. A resume isn't a load.
 func TestARendererLoadsAsARealLG(t *testing.T) {
+	simtest.Alone(t)
 	load := Load{Stale: 600 * time.Millisecond, Stopped: 600 * time.Millisecond, Unknown: time.Second,
 		Running: 1600 * time.Millisecond, Slow: 200 * time.Millisecond, Settle: 800 * time.Millisecond}
 	s, err := Start(Options{DLNA: true, LoadTransition: load})
@@ -200,6 +201,7 @@ func replyField(reply, name string) string {
 // then the clock as it is, which started Behind after the PLAYING. Its replies aren't slow. A load without Again or Still loads it as
 // the first time, and another file is loaded as the first time.
 func TestARendererLoadsAVideoItHasPlayedAgainAsARealLG(t *testing.T) {
+	simtest.Alone(t)
 	load := Load{Stale: 300 * time.Millisecond, Stopped: 300 * time.Millisecond, Unknown: 400 * time.Millisecond,
 		Running: 400 * time.Millisecond, Slow: 150 * time.Millisecond, Settle: 300 * time.Millisecond,
 		Again: 600 * time.Millisecond, Still: 2000 * time.Millisecond, Behind: 500 * time.Millisecond}
@@ -381,6 +383,7 @@ func TestDLNAFetchRecordsFailureWhenPeerCloses(t *testing.T) {
 // With Keyframes, a Seek between them has the renderer say the target for SeekBehind, then go on from
 // the keyframe before it, as a real LG did (#781).
 func TestASeekLandsOnAKeyframe(t *testing.T) {
+	simtest.Alone(t)
 	s, err := Start(Options{DLNA: true, LoadTransition: Load{SeekBehind: 700 * time.Millisecond, Keyframes: 10 * time.Second}})
 	if err != nil {
 		t.Fatal(err)
@@ -408,6 +411,7 @@ func TestASeekLandsOnAKeyframe(t *testing.T) {
 
 // Told to refuse a Seek, or while it's paused with PausedSeekRefused, the renderer stays where it is.
 func TestRefusedSeeks(t *testing.T) {
+	simtest.Alone(t)
 	s, err := Start(Options{DLNA: true, PausedSeekRefused: true})
 	if err != nil {
 		t.Fatal(err)
@@ -1578,6 +1582,7 @@ func heard(t *testing.T, c *ws.Conn, want ...string) {
 // as a real LG's did (#645): its clock, and Played, stays where it was taken for SeekBehind, then
 // goes on. Without SeekBehind it goes on at once.
 func TestARendererTakenElsewhereGoesOnLateAsARealLG(t *testing.T) {
+	simtest.Alone(t)
 	load := Load{Stopped: 100 * time.Millisecond, Unknown: 100 * time.Millisecond, Running: 100 * time.Millisecond,
 		SeekBehind: 1500 * time.Millisecond}
 	for _, tc := range []struct {
@@ -1630,6 +1635,7 @@ func TestARendererTakenElsewhereGoesOnLateAsARealLG(t *testing.T) {
 // at the paused second for Resume, though its clock goes on at once, then PLAYING. Without
 // Resume it says PLAYING at once.
 func TestARendererResumesAsARealLG(t *testing.T) {
+	simtest.Alone(t)
 	load := Load{Stopped: 100 * time.Millisecond, Unknown: 100 * time.Millisecond, Running: 100 * time.Millisecond,
 		Resume: 500 * time.Millisecond}
 	for _, tc := range []struct {

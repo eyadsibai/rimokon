@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image/jpeg"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -242,6 +243,15 @@ func TestAskedRefusesATVThatIsOff(t *testing.T) {
 	includes(t, err.Error(), "real LG mode needs the TV on, or RIMOKON_E2E_WOL=1 to wake it explicitly")
 	same(t, out.String(), "")
 	f.verify(t, before)
+}
+
+// What a person is told to run, when a check is left out, has to be there.
+func TestAskedSaysWhatToRun(t *testing.T) {
+	err := playing(nil)(context.Background(), &runner{}, io.Discard)
+	includes(t, fmt.Sprint(err), "the one rimokon firewall opens for casting")
+	includes(t, fmt.Sprint(err), "run rimokon cast quit, then")
+	err = peekThenInterrupt(context.Background(), &runner{}, io.Discard)
+	includes(t, fmt.Sprint(err), "rimokon peek")
 }
 
 func TestAskedCommandsNeedTheJourneysNamed(t *testing.T) {

@@ -186,7 +186,7 @@ func TestVolumeOfASetAndAStick(t *testing.T) {
 	}
 }
 
-// By Android version: what the sound dump has, and which command sets the level.
+// By Android version: what the sound dump has, and which command sets the level, or says that it does.
 func TestSoundByVersion(t *testing.T) {
 	const ask = `dumpsys audio | grep -A 9 STREAM_MUSIC`
 	s := newTV(t, nil)
@@ -217,7 +217,7 @@ func TestSoundByVersion(t *testing.T) {
 		for _, set := range []string{"media volume", "cmd media_session volume"} {
 			r := s.line(set + " --show --stream 3 --set 4")
 			want := 10
-			if set == c.set && c.kind == "set" {
+			if set == c.set && c.kind == "set" && c.fireOS < 14 { // Android 14 says that it will, and doesn't
 				want = 4
 			}
 			if got := s.State().Volume; got != want || (set == c.set) != strings.Contains(r.out, "will set volume to index=4") {
@@ -406,6 +406,9 @@ func TestSetRefusesAllOrNothing(t *testing.T) {
 
 // Debugging off is a closed port; on again, it's the same one, and the TV still knows its keys.
 func TestDebuggingOffClosesThePort(t *testing.T) {
+	if off := newTV(t, map[string]any{"debugging": false}); off.Port() == 0 { // a Mac doesn't refuse a connection to that
+		t.Error("nobody knows the port of a TV whose debugging was off from the start")
+	}
 	s := newTV(t, nil)
 	where := s.Addr()
 	s.test(t, map[string]any{"debugging": false})

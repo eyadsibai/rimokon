@@ -58,6 +58,11 @@ var sets = map[string][]picked{
 			"TestMoveFoldersAfterStoppingBeforeTheSwap", "TestMoveFoldersWithoutASwap", "TestMoveFoldersFollowsLinksWithin",
 			"TestMoveFoldersOverOneThatFillsUp", "TestMoveFoldersInOnePlace", "TestMoveFoldersBringsWhatsMissing", "TestMoveFoldersRenamesWhatsLearned",
 			"TestMoveFoldersLeavesKeysBehindAtADestinationLink", "TestMoveFoldersLeavesSettingsBehindAtALinkedFolder"}},
+		// What's said and what the Mac plays come from Rimokon Sound, which macOS's open starts. A stand-in for both runs on
+		// Linux too, but there a process's end, a socket's path and a folder for temporary files are others
+		{pkg: "./internal/shared/macsound", tests: []string{"TestFind", "TestStart", "TestStart_Trouble", "TestNext"}},
+		{pkg: "./internal/shared/microphone", tests: []string{"TestOnAMac", "TestOnAMac_WithoutTheApp", "TestOnAMac_Trouble",
+			"TestOnAMac_TMPDIR", "TestOnAMac_ASlowStart", "TestOnAMac_DoneBeforeItRecords", "TestOnAMac_ATap", "TestOnAMac_Stop"}},
 	},
 	"nix": slices.Concat(replaced, []picked{{pkg: "./internal/shared/youtube", tests: []string{"TestLinkCases"}}}),
 }

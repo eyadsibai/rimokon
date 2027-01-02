@@ -52,6 +52,9 @@ func BluetoothName(args []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if _, at, _ := placeAsked(rest); at >= 0 { // (playOptions has looked at it)
+		return "", exitcode.Wrong("--at doesn't go with --bluetooth; use: %s", useBluetooth)
+	}
 	if len(targets) == 0 && name == computerSound { // --audio --bluetooth desktop
 		targets, name = []string{computerSound}, ""
 	}

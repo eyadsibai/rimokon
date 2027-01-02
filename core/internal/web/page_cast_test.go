@@ -26,8 +26,8 @@ func TestPage_SaysWhyACastFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(kept)), "\n")
-	if len(lines) != 8 {
-		t.Fatalf("%d lines from the caster, want 8", len(lines))
+	if len(lines) != 10 {
+		t.Fatalf("%d lines from the caster, want 10", len(lines))
 	}
 	text := pageText(t)
 	code := pageSection(t, text, "function el(tag", "let switching")

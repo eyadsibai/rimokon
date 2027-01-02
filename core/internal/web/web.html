@@ -47,7 +47,9 @@ button:disabled{opacity:.45}
 .round{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
 .label{font-weight:800;font-size:.95rem}
 header{display:flex;align-items:center;gap:12px}
-.who{flex:1;min-width:0;position:relative}
+.who{flex:1;min-width:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
+/* On a narrow phone there's room for two lines under the name: "No answer. It's off or out of reach" moves no key */
+@media (max-width:23.4em){.who{min-height:4.43rem}}
 .who h1{margin:0;font-weight:800;font-size:1.55rem;line-height:1.2;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
 .who h1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who h1 svg{width:20px;height:20px}
@@ -59,18 +61,19 @@ header{display:flex;align-items:center;gap:12px}
 #power{width:56px;height:56px;background:var(--power);color:var(--on-power)}
 #power:active{background:var(--strong);color:var(--on-strong)}
 .now{background:var(--pad);border-radius:26px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
-.now .top{display:flex;justify-content:space-between;gap:12px}
 .now .how{font-size:.95rem}
 .now b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .now.failed{box-shadow:inset 0 0 0 2px var(--power)}
 .now .why{margin:0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .now .each{display:grid;gap:4px;text-align:start;overflow-wrap:anywhere}
-.now .time{flex:none;font-variant-numeric:tabular-nums}
-/* Ten seconds back and forward stand at the two ends of the bar */
+.now .time{font-variant-numeric:tabular-nums;font-size:.88rem;text-align:center}
+/* Ten seconds back and forward stand at the two ends of the bar, and the time under it. A cast that failed is at no place */
 .jumps{display:flex;align-items:center;gap:12px}
+.jumps:not(:has(.bar:not([hidden]),.time:not([hidden],:empty))){display:none}
+.at{flex:1;min-width:0;display:grid;gap:4px;justify-items:center}
 .jumps .round{width:48px;height:48px}
 .jumps svg{width:30px;height:30px;stroke-width:2}
-.bar{flex:1;height:10px;border-radius:5px;background:var(--key);overflow:hidden}
+.bar{width:100%;height:10px;border-radius:5px;background:var(--key);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:5px}
 .transport{display:flex;justify-content:center;gap:12px}
 .transport .round{width:48px;height:48px}
@@ -195,7 +198,7 @@ header{display:flex;align-items:center;gap:12px}
     </div>
     <div class="side">
       <button type="button" data-key="home"><i><svg aria-hidden="true"><use href="#i-home"/></svg></i>Home</button>
-      <button type="button" data-key="info"><i><svg aria-hidden="true"><use href="#i-info"/></svg></i>Info</button>
+      <button type="button" id="info" data-key="info"><i><svg aria-hidden="true"><use href="#i-info"/></svg></i>Info</button>
     </div>
   </section>
 
@@ -219,21 +222,21 @@ header{display:flex;align-items:center;gap:12px}
   <!-- What comes and goes stands after the keys: it moves none of them -->
   <section class="now" id="video" hidden aria-label="On the TV">
     <div class="how"><span class="label" id="video-state"></span><span id="video-more"> · <bdi id="video-by"></bdi></span></div>
-    <div class="top"><b id="video-title" dir="auto"></b><span class="time" id="video-time"></span></div>
-    <div class="jumps" id="video-bar-box">
+    <b id="video-title" dir="auto"></b>
+    <div class="jumps">
       <button type="button" class="round" id="video-back" data-jump="-10" hidden aria-label="Back 10 seconds"><svg aria-hidden="true"><use href="#i-backten"/></svg></button>
-      <div class="bar"><i id="video-bar"></i></div>
+      <div class="at"><div class="bar" id="video-bar-box"><i id="video-bar"></i></div><span class="time" id="video-time"></span></div>
       <button type="button" class="round" id="video-forward" data-jump="10" hidden aria-label="Forward 10 seconds"><svg aria-hidden="true"><use href="#i-forwardten"/></svg></button>
     </div>
   </section>
 
   <section class="now" id="now" hidden aria-label="Casting">
     <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
-    <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
+    <b id="now-title" dir="auto"></b>
     <p class="why" id="now-why" role="status" dir="auto" hidden></p>
     <div class="jumps">
       <button type="button" class="round" data-cast="back" hidden aria-label="Back 10 seconds"><svg aria-hidden="true"><use href="#i-backten"/></svg></button>
-      <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
+      <div class="at"><div class="bar" id="now-bar-box"><i id="now-bar"></i></div><span class="time" id="now-time"></span></div>
       <button type="button" class="round" data-cast="forward" hidden aria-label="Forward 10 seconds"><svg aria-hidden="true"><use href="#i-forwardten"/></svg></button>
     </div>
     <div class="transport">
@@ -569,6 +572,8 @@ const plain = (name) => name.replace(/_/g, " ");
 
 // Whether a cast plays on this TV. The computer's own sound on a Bluetooth speaker is on none.
 const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && (c.tv ? c.tv === tv.id : !c.bluetooth && !c.speakers?.length);
+// A TV may take no jump while it's paused. Its position is where the video goes on from, then: of a cast, or of one of its TVs
+const goesOn = (c, large) => c?.state === "paused" && c.jump_waits ? inWords("Goes on from %1 when it plays again", large).replace("%1", clock(c.position)) : "";
 
 // ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
 // Not while an input shows, nor while it's the cast itself, which has its own card.
@@ -586,7 +591,7 @@ function showVideo(s, strip) {
   $("video-time").textContent = length ? `${clock(p.position)} / ${clock(length)}` : ad || !p.position ? "" : clock(p.position);
   $("video-bar-box").hidden = !length;
   $("video-bar").style.width = length ? `${Math.min(100, 100 * p.position / length)}%` : "0";
-  for (const id of ["video-back", "video-forward"]) $(id).hidden = tv.can_jump !== true;
+  for (const id of ["video-back", "video-forward"]) $(id).hidden = !length || tv.can_jump !== true;
 }
 
 // ---- the cast
@@ -610,7 +615,7 @@ function showCast(c, here) {
   const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
   $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
   $("now-title").textContent = [c.title, c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
-  const why = c.message || "";
+  const why = [c.message, !c.group?.length && goesOn(c, false)].filter(Boolean).join(" · ");
   $("now-why").hidden = !why;
   if ($("now-why").textContent !== why) $("now-why").textContent = why;
   $("now-time").hidden = failed;
@@ -633,7 +638,8 @@ function showCast(c, here) {
       how === "next" ? !several : how === "prev" ? !several && (!jumps || group.length > 0) :
       how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
-  const lines = group.some((t) => t.message) ? group.map((t) => [`${plain(t.name)} ${t.state}`, t.message || ""]) :
+  const says = (t) => [t.message, goesOn(t, false)].filter(Boolean).join(" · ");
+  const lines = group.some(says) ? group.map((t) => [`${plain(t.name)} ${t.state}`, says(t)]) :
     [[group.map((t) => `${plain(t.name)} ${t.state}`).join(" · "), ""]];
   if (c.bluetooth) $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
   // The computer's own sound over Bluetooth is paused where it comes from: here it's only ended, or tried again
@@ -944,10 +950,11 @@ function render(s) {
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
-  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
+  const its = speaker || !here || !on ? null : c.group?.length ? c.group.find((t) => t.name === tv.id) : c;
+  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, more: () => goesOn(its, true), speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
-    noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
+    noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noLevel: !useSonos && tv.can_level === false, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
 }
 
 // Why the TV can't be controlled, by the reason in rimokon status. What to do about it is done on the computer.
@@ -1128,6 +1135,7 @@ function showAbilities(s, speaker, apps) {
   syncTextButtons();
   $("apps-card").hidden = speaker || !(apps.length || (s.shows || []).length);
   $("type-card").hidden = speaker || !playsLinks;   // it's for links too
+  $("info").hidden = tv.can_info === false;
   // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link by itself
   $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.", false) :
     tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name.replace(/ TV$/, "")} TV; a YouTube link opens in its own app.` :

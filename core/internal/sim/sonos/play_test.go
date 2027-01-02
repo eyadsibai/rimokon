@@ -3,7 +3,6 @@
 package sonos
 
 import (
-	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -60,6 +59,19 @@ func (s *shelf) take() []string {
 	asked := s.asked
 	s.asked = nil
 	return asked
+}
+
+// next waits until somebody asks for something.
+func (s *shelf) next(t *testing.T) []string {
+	t.Helper()
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		if asked := s.take(); len(asked) > 0 {
+			return asked
+		}
+		if time.Now().After(end) {
+			t.Fatal("nobody asked for anything")
+		}
+	}
 }
 
 func newHouse(t *testing.T, names ...string) (*Household, map[string]*Sim) {
@@ -219,12 +231,14 @@ func TestPlay_ThoseThatAreLeftPlayOn(t *testing.T) {
 	until(t, room["Den"], "STOPPED")
 	same(t, "what Bath plays", until(t, room["Bath"], "PLAYING")["TrackURI"], files.URL+"/song.mp3")
 	same(t, "the groups", house.Groups(), "Attic, Bath, Den")
-	for end := time.Now().Add(10 * time.Second); len(room["Bath"].State().Fetches) < 1; time.Sleep(5 * time.Millisecond) {
+	if asked := files.next(t)[0]; !strings.HasPrefix(asked, room["Bath"].Host()+" GET /song.mp3") {
+		t.Errorf("the next one asked for is %s", asked)
+	}
+	for end := time.Now().Add(10 * time.Second); !room["Bath"].State().Fetches[0].Done; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(end) {
-			t.Fatal("Bath never asked for the file")
+			t.Fatalf("Bath never got the song: %+v", room["Bath"].State().Fetches)
 		}
 	}
-	same(t, "who asked", strings.HasPrefix(fmt.Sprint(files.take()), "["+room["Bath"].Host()+" GET"), true)
 }
 
 // The two speakers of a stereo pair are one room: the second goes where the first goes.

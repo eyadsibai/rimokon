@@ -598,6 +598,49 @@ func TestWhatOneCastHasLeftGoesBackAfterTheNext(t *testing.T) {
 	}
 }
 
+// A room that doesn't go back waits for the next try, which may come half an hour later. What somebody does until then stays
+// as well, also when another cast has come in between.
+func TestWhatSomebodyDidWhileARoomWaits(t *testing.T) {
+	const join, leave = "SetAVTransportURI", "BecomeCoordinatorOfStandaloneGroup"
+	const stays = "bath stays as it is, as somebody has changed its group since."
+	for _, tc := range []struct {
+		name, before string
+		casts        []string // one in the place of the other
+		refuses      string   // the bath, from the first one's end on
+		then         string   // what somebody puts together
+		want, words  string
+	}{
+		{"takes it out", "Office Bath", []string{"kitchen bath"}, join, "Bath", "Bath, Den, Hall, Kitchen, Office", stays},
+		{"takes it out after another cast", "Office Bath", []string{"kitchen bath", "den hall"}, join, "Bath", "Bath, Den, Hall, Kitchen, Office", stays},
+		{"takes it out after one that it refused", "Office Bath", []string{"kitchen bath", "den bath"}, join, "Bath", "Bath, Den, Hall, Kitchen, Office", stays},
+		{"puts it with a room of the first cast", "", []string{"kitchen office bath", "den bath"}, leave, "Office Bath", "Den, Hall, Kitchen, Office+Bath", stays},
+		{"splits the group that waits for it", "Hall Den Bath", []string{"kitchen den bath"}, join, "Hall", "Bath, Den, Hall, Kitchen, Office",
+			"bath plays on its own now, as the group that it was in has changed."},
+	} {
+		for how, fault := range map[string]any{"errors": 800, "garbled": "hangup"} {
+			t.Run(tc.name+", "+how, func(t *testing.T) {
+				h := newHome(t, "den", "hall", "kitchen", "office", "bath")
+				if tc.before != "" {
+					h.sonos.Put(strings.Fields(tc.before)...)
+				}
+				_, stay := h.takes(strings.Fields(tc.casts[0])...)
+				h.set("bath", how, map[string]any{tc.refuses: fault})
+				for _, next := range tc.casts[1:] {
+					_, stay, _ = h.take(h.wish(strings.Fields(next)...))
+				}
+				if back := h.house.Leave(t.Context(), stay); back.Err == nil {
+					t.Fatalf("leaving: %+v", back)
+				}
+				h.set("bath", how, map[string]any{})
+				h.sonos.Put(strings.Fields(tc.then)...)
+				h.leaves(stay, tc.words)
+				h.groups(tc.want)
+				h.noRecord()
+			})
+		}
+	}
+}
+
 func TestACastThatTakesThePlaceOfAnother(t *testing.T) {
 	h := newHome(t, "den", "kitchen", "office", "bath")
 	h.sonos.Put("Den", "Kitchen")
@@ -720,6 +763,26 @@ func TestSpeakersThatKnowLater(t *testing.T) {
 	h.leaves(stay)
 	h.groups("Bath+Office, Den+Hall, Kitchen") // the bath wasn't named and is told nothing, so the office joins it
 	h.noRecord()
+}
+
+// A speaker that was away for a while goes on saying how the groups were then. The others know better, whoever was named
+// first, or alone.
+func TestASpeakerThatWasAwayKnowsLater(t *testing.T) {
+	for _, next := range [][]string{{"bath", "office"}, {"bath"}} {
+		t.Run(strings.Join(next, " and "), func(t *testing.T) {
+			h := newHome(t, "kitchen", "office", "bath")
+			h.sonos.Lag(2)
+			_, stay := h.takes("bath", "kitchen")
+			h.set("bath", "garbled", map[string]any{"GetZoneGroupState": "hangup"})
+			h.leaves(stay)
+			h.groups("Bath, Kitchen, Office")
+			h.set("bath", "garbled", map[string]any{})
+			_, stay = h.takes(next...)
+			h.leaves(stay)
+			h.groups("Bath, Kitchen, Office")
+			h.noRecord()
+		})
+	}
 }
 
 // The speakers say yes to a change before their system says that it was made. A cast that's given up, or a service that's

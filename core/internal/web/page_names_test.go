@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -77,4 +78,34 @@ assert.deepEqual(all("now-group"), ["living room playing · guest room error"]);
 await p.answer({ tv, present: { page: 1, pages: 4, tvs: ["living_room", "guest_room"] } });
 assert.deepEqual(all("now-group"), ["living room · guest room"]);
 `)
+}
+
+// What plays has a line for its title alone, and the time stands under the bar: on a narrow phone 25 letters are there in full, for a
+// cast and for a video of the TV's own app. The keys on both sides of the bar make the card no taller than it was.
+func TestTheUsualPageShowsTitlesInFull(t *testing.T) {
+	_, beam := newFake(t)
+	b := startBrowser(t)
+	b.as(phone{width: 320, text: 1})
+	b.open(serving(t, &Server{Beam: beam, keyNow: func() string { return "key" }}) + "/?t=key")
+	var said struct {
+		Cut  []string  // the titles that end in "…"
+		Rows []float64 // how high the bar's row is, of both cards
+		Time []string
+	}
+	b.run(`(async () => {
+  await document.fonts.load("800 16px Rounded", "The");
+  const tv = { id: "den", backend: "lg", on: true, reachable: true, can_jump: true, app: "youtube", app_name: "YouTube" }, at = { state: "playing", title: "The Last Crossing, part 2", position: 5025, duration: 6300 };
+  const cut = [], rows = [], time = [];
+  for (const [id, s] of [["now", { tv, cast: { ...at, tv: "den" } }], ["video", { tv: { ...tv, playing: at } }]]) {
+    render(s);
+    const title = $(id + "-title");
+    if (title.scrollWidth > title.clientWidth) cut.push(id);
+    rows.push(document.querySelector("#" + id + " .jumps").getBoundingClientRect().height);
+    time.push($(id + "-time").textContent);
+  }
+  return { cut, rows, time };
+})()`, &said)
+	if len(said.Cut) != 0 || !slices.Equal(said.Rows, []float64{48, 48}) || !slices.Equal(said.Time, []string{"1:23:45 / 1:45:00", "1:23:45 / 1:45:00"}) {
+		t.Errorf("%+v", said)
+	}
 }

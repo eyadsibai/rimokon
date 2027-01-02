@@ -609,6 +609,7 @@ const open = (path, phone, had = {}) => {` + guestPhone + `
 
   await p.poll({ answers: false, volume: null });
   assert.deepEqual([made.says.textContent, keys()], ["التلفاز لا يجيب. قد يكون مطفأً.", "s-keys s-volume s-mute s-louder"]);
+  assert(!made["s-level"].hidden, "the level's place goes with it");
   await p.poll({ status: 200, json: async () => { throw Error(); } });
   assert.match(made.says.textContent, /^تعذّر الوصول إلى ريموكون/);
   await p.poll({});
@@ -622,7 +623,7 @@ const open = (path, phone, had = {}) => {` + guestPhone + `
   assert.equal(keys(), "s-volume s-mute s-louder");
   await p.poll({ can_level: false, volume: null });
   assert.equal(keys(), "s-keys s-volume");
-  assert.equal(made["s-level"].textContent, "");
+  assert(made["s-level"].hidden, "an empty line for a level that's never said");
 
   // The link is over: nothing is left to press, and it's said in the language that's chosen
   await p.poll({ status: 403 });

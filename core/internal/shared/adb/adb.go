@@ -373,6 +373,11 @@ func (c *Conn) Close() error {
 func (c *Conn) write(m message) error {
 	c.writing.Lock()
 	defer c.writing.Unlock()
+	return c.send(m)
+}
+
+// send has the next message written, with writing held.
+func (c *Conn) send(m message) error {
 	c.conn.SetWriteDeadline(time.Now().Add(c.timeout))
 	if _, err := c.conn.Write(m.bytes()); err != nil {
 		c.conn.Close()
@@ -478,7 +483,15 @@ func (c *Conn) run(ctx context.Context, service string, limit int, hand handing)
 	id := c.last
 	c.streams[id] = s
 	c.mu.Unlock()
-	err := hand(ctx, func() error { return c.write(message{open, id, 0, []byte(service + "\x00")}) })
+	// Check a press only once the previous write has finished. Give the reader
+	// its turn again as soon as this one goes out, even if hand waits for a reply.
+	c.writing.Lock()
+	unlock := sync.OnceFunc(c.writing.Unlock)
+	err := hand(ctx, func() error {
+		defer unlock()
+		return c.send(message{open, id, 0, []byte(service + "\x00")})
+	})
+	unlock() // hand may have dropped it
 	if err == nil {
 		select {
 		case <-s.over:

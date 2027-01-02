@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -166,20 +165,29 @@ func (p *queuePlayer) givesBack(do func(ctx context.Context) *rooms.Back) {
 
 func (p *queuePlayer) gaveBack(back *rooms.Back) {
 	p.returning--
-	said := slices.Clone(back.Words)
+	if p.message == p.owed.with { // that was of the try before
+		p.message = p.owed.without
+	}
+	for _, line := range back.Words {
+		p.tells(line)
+	}
 	if back.Err != nil && !errors.Is(back.Err, context.Canceled) { // (another cast came, which sees to it)
-		said = append(said, "The speakers' groups aren't all back yet ("+back.Err.Error()+"). It's tried again; to try now, run: rimokon cast stop")
+		p.owed.without = p.message
+		p.tells("The speakers' groups aren't all back yet (" + back.Err.Error() + "). It's tried again; to try now, run: rimokon cast stop")
+		p.owed.with = p.message
 	}
-	for _, line := range said {
-		p.log("INFO", line)
+}
+
+// tells has the log, and status while nothing plays, say a sentence about them.
+func (p *queuePlayer) tells(line string) {
+	p.log("INFO", line)
+	switch {
+	case p.group != nil || active(p.state):
+	case p.message == "":
+		p.message = line
+	default:
+		p.message = strings.TrimSuffix(p.message, ".") + ". " + line
 	}
-	if len(said) == 0 || p.group != nil || active(p.state) {
-		return
-	}
-	if p.message != "" {
-		said = slices.Insert(said, 0, p.message+".")
-	}
-	p.message = strings.Join(said, " ")
 }
 
 // endSpeakers is the service's end: what isn't back by then is put back by the next one.

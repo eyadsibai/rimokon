@@ -61,6 +61,19 @@ const (
 // startedAnew says whether this answer to askRunning is from a TV that has started since markRunning.
 func startedAnew(answer string) bool { return strings.ReplaceAll(answer, "\r", "") == "1\n\n" }
 
+// restartTime is how long the emulator has for that.
+const restartTime = 3 * time.Minute
+
+// untried says that this run didn't see a restart. A test that's skipped leaves the run green, so GitHub is given it as
+// a notice, which it shows on the run's page.
+func untried(github bool) string {
+	said := fmt.Sprintf("the emulator didn't start the TV again within %s, so this run didn't check that the TV keeps its key (#187)", restartTime)
+	if github {
+		return "::notice::" + said
+	}
+	return said
+}
+
 // restart restarts the TV in the same emulator, whose ports stay redirected: whether it's up again.
 func (e *emulator) restart() bool {
 	e.t.Helper()
@@ -69,7 +82,7 @@ func (e *emulator) restart() bool {
 		e.t.Fatal("the running TV can't be told from one that has just started")
 	}
 	e.adbRun("reboot").ok(e.t)
-	return waitUntil(3*time.Minute, func() bool {
+	return waitUntil(restartTime, func() bool {
 		r := e.adbRun("shell", askRunning) // it fails while the TV is away
 		return r.code == 0 && startedAnew(r.out)
 	})
@@ -82,6 +95,7 @@ func (e *emulator) staysKnown() {
 		return
 	}
 	if !e.restart() {
+		fmt.Println(untried(os.Getenv("GITHUB_ACTIONS") == "true"))
 		e.t.Skip("the emulator didn't start the TV again in time")
 	}
 	if e.key() != key {
@@ -109,6 +123,15 @@ func TestKeyAtBothPorts(t *testing.T) {
 	other.Close()
 	if key, err := keyAt(t.Context(), tv.APIPort(), gone); err == nil || errors.Is(err, errTwoKeys) || key != "" {
 		t.Errorf("no pairing port: %q, %v", key, err)
+	}
+}
+
+func TestARestartThatWasntSeenIsSaid(t *testing.T) {
+	const said = "the emulator didn't start the TV again within 3m0s, so this run didn't check that the TV keeps its key (#187)"
+	for github, want := range map[bool]string{true: "::notice::" + said, false: said} {
+		if got := untried(github); got != want {
+			t.Errorf("on GitHub %t: %q", github, got)
+		}
 	}
 }
 
