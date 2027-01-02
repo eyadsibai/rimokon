@@ -117,6 +117,7 @@ Panel {
   property bool requestedToggle: false
   property bool checkingWindows: false
   property bool openingWindow: false
+  property string openProblem: ""        // why it didn't open, until the next press
   // Fixed text; $1 is the last stamp. Exit 10: the same rimokon, the yes stands.
   readonly property string windowCheckScript: "r=$(command -v rimokon) || exit 0;"
     + " t=$(stat -Lc %Y \"$r\" 2>/dev/null || stat -Lf %m \"$r\" 2>/dev/null) || t=;"
@@ -171,7 +172,7 @@ Panel {
     onRunningChanged: if (!running && !began && root.openingWindow) {
       root.openingWindow = false
       root.windowStamp = ""
-      root.windowProblem = strings.t("panel.windowFailed")
+      root.openProblem = strings.t("panel.windowFailed")
       root.open()
     }
     stderr: StdioCollector { id: windowOpenErr; waitForEnd: true }
@@ -179,13 +180,14 @@ Panel {
       root.openingWindow = false
       if (code === 0) return
       media.logFailure(command, code, windowOpenErr.text)
-      root.windowProblem = root.problemFor(code, windowOpenErr.text)
+      root.openProblem = root.problemFor(code, windowOpenErr.text)
       root.windowStamp = ""
       root.open()
     }
   }
   function openWindow(window, toggle) {
     if (!(window === "remote" && media.speakerMode ? media.canControlAudio : media.canControlTV) || root.openingWindow || windowOpen.running) return
+    root.openProblem = ""
     root.requestedWindow = window
     root.requestedToggle = toggle
     root.checkWindows()
@@ -675,7 +677,7 @@ Panel {
             width: parent.width
             glyph: "󰑔"
             label: strings.t("panel.remote")
-            detail: root.windowProblem || strings.t(media.speakerMode ? "panel.speakerControls"
+            detail: root.windowProblem || root.openProblem || strings.t(media.speakerMode ? "panel.speakerControls"
                 : media.tvCasts ? "panel.remoteDetail" : "panel.remoteDetailCec")
             onActivated: root.openRemote()
           }
