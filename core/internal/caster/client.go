@@ -285,6 +285,9 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 		why = "its install is gone"
 	}
 	if cmd == "add" {
+		if text(o.says.Get("via")) == byBluetooth { // the queue is stopped there, and what's added begins it again
+			o.state = "stopped"
+		}
 		if active(o.state) {
 			if err := c.checkTakeover(o); err != nil {
 				return false, o, err
@@ -424,6 +427,9 @@ func (c *client) send(cmd string, args []any, opts *py.Object, via func(tv strin
 	start := cmd != "quit" && cmd != "status" && cmd != "stop"
 	if cmd == "stop" { // a queue that waits in its file is stopped too, by a service that has it
 		start = savedQueue(c.stateDir).Get("waiting") == true
+	}
+	if _, left := soundLeft(c.stateDir); left && cmd == "stop" { // and this computer's sound is put back
+		start = true
 	}
 	conn, replaced, err := c.reach(cmd, start)
 	if err != nil {

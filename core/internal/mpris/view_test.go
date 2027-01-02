@@ -83,6 +83,8 @@ func TestDecide_NothingToControl(t *testing.T) {
 		{castState{"state": "idle"}, tvStatus{known: true, reachable: true, app: "netflix"}, true},
 		{castState{"state": "stopped"}, tvStatus{known: true, reachable: true, on: true, app: "com.limelight.webos"}, true},
 		{nil, tvNetflix, false}, // a TV with no remote shows only what's cast
+		{casting("playing", "mode", "bluetooth"), tvNetflix, true}, // a player here makes that sound, and has the keys
+		{casting("preparing", "mode", "bluetooth"), tvNetflix, true},
 	} {
 		if v := decide(c.cast, c.tv, c.remote, "Playing", false); v != nil {
 			t.Errorf("%v, %+v, a remote %v: %+v", c.cast, c.tv, c.remote, v)

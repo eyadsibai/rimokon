@@ -157,7 +157,7 @@ Item {
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
       from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
-      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused", stopOnly: casting.stop_only === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
@@ -181,12 +181,19 @@ Item {
   readonly property var trackState: !track || track.unsure ? []
       : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : "service.on.playing"),
          trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
-  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen
-  readonly property bool movable: !speakerMode && (castsHere || tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
+  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
+  // nor what is only ever stopped
+  readonly property bool movable: !speakerMode && (castsHere ? !(track && track.stopOnly) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
     var on = track, waits = busy
     if (!on) { if (canControlAudio) flash("󰝛", [strings.t("service.nothingPlays"), deviceLabel]); else notify(summary); return }
+    if (on.stopOnly) {   // stopped by this key, the sound would go on out loud from this computer
+      actionStatus = strings.t("service.pauseInApp")
+      statusClear.restart()
+      notify(actionStatus)
+      return
+    }
     if (on.from === "speaker") speakerPlay(on.paused)
     else run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"],
              strings.t(on.paused ? "service.play" : "service.pause"), "play", on.from === "cast")
@@ -197,6 +204,10 @@ Item {
     if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
     else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
     statusAt = now
+  }
+  // For a cast that can't be paused
+  function stopCast() {
+    if (run(["cast", "stop"], strings.t("service.stop"), "play", true)) casting = null
   }
   function playNext() {
     if (track && track.several && !track.last && run(["cast", "next"], strings.t("service.next"), "play", true)) flash("media-next", [deviceLabel])

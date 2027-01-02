@@ -125,7 +125,7 @@ _rimokon_tool() {
       case $sub in
         play|add)
           if [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then _rimokon_reply "$(_rimokon_tvs)"  # a name; commas between more
-          elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
+          elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
           fi ;;
         status) _rimokon_reply "--json" ;;
         history) _rimokon_reply "--clear" ;;
@@ -258,7 +258,7 @@ _rimokon() {
         _rimokon_reply "--toggle --check"
       elif ((n == 1)); then
         if [[ $_rimokon_cur == -* ]]; then
-          _rimokon_reply "--plan --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all --window"
+          _rimokon_reply "--plan --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all --window"
         else
           _rimokon_reply "$_rimokon_cast_cmds"
           local f
@@ -271,9 +271,9 @@ _rimokon() {
         _rimokon_reply "$(_rimokon_tvs)"
       elif [[ $_rimokon_cur == -* ]]; then
         if [[ ${COMP_WORDS[i+1]} == --plan ]]; then
-          _rimokon_reply "--json --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
+          _rimokon_reply "--json --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
         else
-          _rimokon_reply "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
+          _rimokon_reply "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
         fi
       fi ;;
     settings)

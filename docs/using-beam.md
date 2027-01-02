@@ -429,7 +429,7 @@ On an LG TV that has just woken, casting retries renderer discovery within a min
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then, and `rimokon cast status --json` says `"waiting": true`. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
 - **A TV that's turned off between two videos:** the queue doesn't turn it on again. It stops at the next video, and `rimokon cast status` says `The TV was turned off`, or `Lost the TV` if the TV doesn't answer any more. `rimokon cast resume` turns the TV on and starts that video. Over Google Cast this needs a device that says whether its TV is on: with one that doesn't, or that always says it's off, the next video can turn the TV on again.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
-- **For scripts:** `rimokon status --json` says what this computer casts, as `cast`: `title`, for a song `artist` too, which `tv` has it, `state` (`preparing`, `starting`, `playing` or `paused`), `position` and `duration` in seconds, and its place in the queue (`index`, from 0, of `count`). It's `null` when nothing is cast, and asking starts nothing. `rimokon cast status --json` has the whole queue.
+- **For scripts:** `rimokon status --json` says what this computer casts, as `cast`: `title`, for a song `artist` too, which `tv` has it, `state` (`preparing`, `starting`, `playing` or `paused`), `position` and `duration` in seconds, and its place in the queue (`index`, from 0, of `count`). With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. It's `null` when nothing is cast, and asking starts nothing. `rimokon cast status --json` has the whole queue.
 
 ### When a TV changes address
 
@@ -610,6 +610,33 @@ rimokon cast --audio desktop
 The TV plays it **some seconds behind** your computer, as it fills its buffer first. That's fine for music, but not for a video you watch on the computer: for that, use [a wireless screen](wireless-screen.md).
 
 Radio stations and `desktop` are live. `rimokon cast status` says `live`, there's no jumping in them, they're over when their source is, and they leave no place in [the history](#where-each-video-was-stopped). A link that says neither how long nor how big it is counts as live too. Nothing is recorded to disk.
+
+### This computer's sound over Bluetooth
+
+```sh
+rimokon cast --audio desktop --bluetooth
+rimokon cast --audio desktop --bluetooth "JBL Go 3"
+rimokon cast stop
+```
+
+On Linux, this computer can play through a TV or a speaker over Bluetooth instead of the network. Everything you hear on the computer then comes from there, notifications and calls too, and no longer from the computer. Nothing has to fill a buffer on the TV first, so the delay should be shorter than a cast's. **So far this has only been tried with simulated devices**, not with a real TV or speaker, and nobody has measured the delay yet.
+
+- **An LG TV** needs no name. It's the TV that your other commands go to, or the one you name with `rimokon -t living`. If it's off, or only its picture is, Rimokon turns it on. Then it opens the TV's [Sound Share](#sound-share-on-lg) screen, pairs this computer with the TV and connects. If the TV asks, allow the computer there. At the end the TV goes back to the app or input that was on before. If Bluetooth calls your TV something else than Rimokon looks for, give that name too: `rimokon -t living cast --audio desktop --bluetooth "Our TV"`.
+- **A speaker, or another TV** has to be in pairing mode the first time. Its manual says how: often you hold its Bluetooth button. Give the name that Bluetooth shows for it, in quotes if it has spaces. Once it's paired with this computer, it only has to be on. If two devices have the same name, Rimokon lists their addresses, and you give one of those instead. While they pair, Rimokon allows the device nothing but sound: one that also asks to be this computer's keyboard or mouse is refused that.
+
+Rimokon says what it's doing until the sound plays there. It starts no louder than this computer was, and no louder than the [volume limit](configuration.md#volume-limits) that the TV, or the speaker linked to it, has at that time. For a device that isn't in your settings, the lowest limit of all your TVs and speakers counts. Rimokon keeps it at that for the first four seconds, because a device may send a volume of its own only then. After that, this computer's volume keys turn it up and down.
+
+`rimokon cast stop` ends it, and so does Ctrl-C while it's still connecting. The sound goes where it went before, unless you have chosen another output meanwhile. A device that Rimokon connected is disconnected. One that you had connected yourself stays connected, and no other Bluetooth device is touched. To pause the sound, pause what plays on the computer: the Omarchy panel, the windows and the [phone page](#from-your-phone) only offer to stop it. The queue waits meanwhile, and `rimokon cast resume` goes on with it afterwards.
+
+| What happens | What Rimokon does |
+|---|---|
+| The device goes out of reach | The sound comes from this computer. If the device is back within 20 seconds, it plays there again, as loud as before. If not, that was the end, and `rimokon cast status` says so. `rimokon cast resume` tries it again |
+| The computer goes to sleep | It ends first. After the sleep the sound comes from this computer |
+| Rimokon itself was killed | `rimokon cast status` says where the sound may still go, and `rimokon cast stop` puts it back |
+
+This computer and the device stay paired. To undo that, find the device's address with `bluetoothctl devices Paired` and run `bluetoothctl remove ADDRESS`. Then take this computer out of the list on the TV or speaker too.
+
+It needs BlueZ, Linux's Bluetooth service, and PipeWire or PulseAudio with support for Bluetooth. `rimokon doctor` says what's missing. On a Mac, connect the speaker in System Settings, under Bluetooth.
 
 ### Present photos, a PDF or slides
 
@@ -1057,6 +1084,8 @@ In the pipe, a TV that listens has `VOICE` among the ready line's `hold_keys`. W
 Use `rimokon app "Sound Share"` to open the screen on a supported LG, even if the launcher omits it. `rimokon close "Sound Share"` (also `rimokon tv close com.webos.app.btspeakerapp`) checks the screen and asks the TV to close it.
 
 Some LGs refuse with 403. In that case Rimokon can return to HDMI only if a remote still watching that TV saw the input change directly to Sound Share in the last two minutes and the TV still lists that input as connected. With `--home` it never switches inputs. If Rimokon asks you to choose, use `rimokon input` to list the inputs, then pick the one you want. Leaving Sound Share confirms a screen change only. A phone might still be connected or reconnect later.
+
+Rimokon uses the same screen to play [this computer's sound on the TV](#this-computers-sound-over-bluetooth).
 
 ### YouTube playback on LG
 
@@ -1704,6 +1733,7 @@ claude mcp add rimokon -- rimokon mcp
 | Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux; [more](#talking-to-an-android-tv)) |
 | What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote). `rimokon plex titles` has `rimokon status`, the bar and the phone page say what Plex plays |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
+| This computer's sound | `rimokon cast --audio desktop` plays it on the TV over the network ([more](#cast-only-the-sound)). On Linux, `--bluetooth` after that sends it over Bluetooth instead: to an LG TV, or to the speaker or TV that you name ([more](#this-computers-sound-over-bluetooth)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
 | Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux). It can also [pause the TV during a call](#pause-the-tv-during-a-call) |
 | Phones | `rimokon web` serves a remote page to phones and tablets on your Wi-Fi ([more](#from-your-phone)) |

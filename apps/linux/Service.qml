@@ -115,7 +115,13 @@ Item {
   readonly property int queueLength: cs.queue ? cs.queue.length : 0
   // The TV that has the cast, when it's not the one controlled here. An older caster doesn't say.
   readonly property string castElsewhere: cs.tv && target && cs.tv !== target ? String(cs.tv) : ""
-  readonly property bool castsHere: casting && castElsewhere === ""
+  // One that's only ever stopped, such as this computer's sound over Bluetooth: its player is paused instead
+  readonly property bool castOnlyStops: casting && cs.stop_only === true
+  // Where this computer's sound goes by Bluetooth: a TV, or a speaker by its own name
+  function bluetoothOf(state) { return state.bluetooth ? tvLabel(state.tv) || String(state.bluetooth.name || "") : "" }
+  readonly property string castBluetooth: bluetoothOf(cs)
+  // Whether the cast is on the TV controlled here: on a speaker it's on none
+  readonly property bool castHere: casting && castElsewhere === "" && !(cs.bluetooth && !cs.tv)
   readonly property bool hasNext: cs.index + 1 < queueLength
 
   readonly property int refreshIntervalSec: {
@@ -469,7 +475,7 @@ Item {
     if (!run(["move", "=" + id], strings.t("service.action.move").arg(tvLabel(id)), "move")) return
     moveClear.stop()
     moveFailed = false
-    movesCast = castsHere ? tvLabel(id) : ""
+    movesCast = castHere ? tvLabel(id) : ""
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
   function moveEnded(code, said, warned) {

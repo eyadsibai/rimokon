@@ -278,7 +278,7 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
 	matches(t, c, "rimokon screen audio ", "tv local toggle")
-	const castOptions = "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
+	const castOptions = "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
 	matches(t, c, "rimokon cast play --", castOptions)
 	subset(t, "rimokon cast", c("rimokon cast "), h.subs["rimokon cast"].without(castInternal))
 	subset(t, "rimokon cast controls", c("rimokon cast "), words("recent history sub-offset"))

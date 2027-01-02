@@ -31,5 +31,8 @@ func castNow(ctx context.Context) *py.Object {
 	if by := now.Get("artist"); by != nil { // only a song has one
 		said.Set("artist", by)
 	}
+	if now.Get("stop_only") == true { // this computer's sound over Bluetooth is paused where it comes from
+		said.Set("stop_only", true)
+	}
 	return said
 }

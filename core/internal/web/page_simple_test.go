@@ -289,6 +289,9 @@ for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsun
 const dlna = box(kinds.find((k) => k.tv.backend === "dlna").tv), google = box(kinds.find((k) => k.tv.backend === "chromecast").tv);
 for (const state of ["playing", "paused", "loading"]) show("dlna, its cast is " + state, { tv: dlna, cast: { state, tv: "box" } });
 show("dlna, a cast on another TV", { tv: dlna, cast: { state: "playing", tv: "den" } });
+const sound = { state: "playing", stop_only: true, bluetooth: { name: "JBL Go 3" } };
+show("dlna, this computer's sound on a speaker", { tv: dlna, cast: sound });
+show("dlna, this computer's sound over Bluetooth", { tv: dlna, cast: { ...sound, tv: "box" } });
 show("chromecast, casting", { tv: google, cast: { state: "paused", tv: "box" } });
 show("lg, off", { tv: box({ ...kinds[0].tv, on: false, volume: null }) });
 show("chromecast, away", { tv: box({ ...google, on: false, reachable: false, volume: null }) });
@@ -326,6 +329,8 @@ console.log(JSON.stringify(out));
 		"chromecast": volume + " play pause", "dlna": volume, "invented": volume,
 		"dlna, its cast is playing": volume + " cast pause", "dlna, its cast is paused": volume + " cast resume", "dlna, its cast is loading": volume,
 		"dlna, a cast on another TV": volume, "chromecast, casting": volume + " play pause",
+		// The caster only lets it be stopped
+		"dlna, this computer's sound on a speaker": volume, "dlna, this computer's sound over Bluetooth": volume,
 		"lg, off": "power " + volume + " arrows", "chromecast, away": volume + " play pause",
 		"a speaker": volume + " pause", "a speaker that only mutes": "mute",
 	}
