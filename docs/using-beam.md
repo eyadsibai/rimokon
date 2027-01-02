@@ -119,9 +119,10 @@ Rimokon sees by itself when this computer reaches a TV's address through a tunne
 OpenVPN or ZeroTier. It sends nothing to find that out, and looks again with each command. `rimokon doctor`
 says so, and `rimokon status --json` has it as `via`, which is `tailscale` or `routed`.
 
-It also knows a name that Tailscale gives, such as `den.example.ts.net`, and Tailscale on a Mac. It can't tell
-for a TV saved by another name, or on a Mac with another VPN. Say it there yourself, in `config.toml`. A new TV
-gets the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
+On Linux it goes by the tunnel's name, such as `tailscale0`, `wg0` or `tun0`. It also knows a name that Tailscale
+gives to a device, such as `den.example.ts.net`, and Tailscale on a Mac. It can't tell for a tunnel with another
+name, for a TV saved by another name, or on a Mac with another VPN. Say it there yourself, in `config.toml`. A new
+TV gets the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
 `[speaker.arc]`:
 
 ```toml
@@ -135,7 +136,8 @@ With `remote = true` the TV counts as away wherever you are, also at home. With 
 does. That's for a home router that lets the TV fetch from this computer through the tunnel. Finding the TV and
 turning it on may still fail then. Without the line, Rimokon decides.
 
-A TV or speaker that's away has three seconds longer for each answer, as the way is longer.
+Rimokon waits three seconds longer for a TV or speaker that's away, as the way is longer. A remote's keys have no
+longer than at home: one that takes more than about a second to get there is dropped, so that it doesn't come late.
 
 ### What works from away
 
