@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -141,6 +142,40 @@ func TestKeyThatWentIsntLate(t *testing.T) {
 			}
 			if got := r.got(); !slices.Equal(got, c.want) || said() != 0 || p.Late() {
 				t.Errorf("the Roku did %q, and that it's late was said %d times", got, said())
+			}
+		})
+	}
+}
+
+// A key that's held is let go, however slow the Roku has become by then: one that stays down goes on and on.
+func TestHeldKeyOfASlowRokuIsLetGo(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		hold time.Duration
+		stop bool // with Ctrl-C
+	}{{"after its time", time.Millisecond, false}, {"Ctrl-C", 30 * time.Second, true}} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r, d, _, _, _ := openSlow(t)
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var down atomic.Bool
+			r.holds(func(path string) {
+				switch {
+				case path == "/keydown/Up":
+					down.Store(true)
+					if c.stop {
+						cancel()
+					}
+				case down.Load() && path == "/query/device-info":
+					time.Sleep(1200 * time.Millisecond)
+				}
+			})
+			if err := d.HoldKey(ctx, "up", c.hold); err != nil && !(c.stop && errors.Is(err, context.Canceled)) {
+				t.Error(err)
+			}
+			if got := r.got(); !slices.Equal(got, []string{"keydown/Up", "keyup/Up"}) {
+				t.Errorf("the Roku did %q", got)
 			}
 		})
 	}

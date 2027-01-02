@@ -590,8 +590,8 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	// The first signal ends the hold, and the next ones wait until the key is up: a key left
 	// pressed keeps repeating on the TV. One Ctrl-C can come twice (from the terminal's process
 	// group and from a parent that passes it on), and the second, at SIGINT's default, used to
-	// end beam before the release (#413). The release is one message, and closing waits a second
-	// at most; beam still ends by the signal then.
+	// end beam before the release (#413). The release is a message or two, each with its own limit,
+	// and closing waits a second at most; beam still ends by the signal then.
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
 	err = holder.HoldKey(ctx, device.Key(args[1]), duration)

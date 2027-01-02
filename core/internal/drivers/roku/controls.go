@@ -93,9 +93,8 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		case <-timer.C:
 		}
 	}
-	release, cancel := context.WithTimeout(keypress.Follows(context.WithoutCancel(ctx)), time.Second)
-	defer cancel()
-	upErr := s.checkedKey(release, "keyup", name)
+	// Not cut off: a key that stays down goes on and on. Each request has its own limit.
+	upErr := s.checkedKey(keypress.Follows(context.WithoutCancel(ctx)), "keyup", name)
 	if downErr != nil {
 		return downErr
 	}

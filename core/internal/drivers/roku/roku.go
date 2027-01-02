@@ -150,9 +150,8 @@ func (d *Driver) endpointAt(host string) (*session, error) {
 	return s, nil
 }
 
-// request asks the Roku, or has it do something (a POST). One that's for a press of a key ends as soon as that's too
-// late, and is never sent afterwards: it says keypress.ErrLate then.
 func (s *session) request(ctx context.Context, method, path string, query url.Values, target any) error {
+	// What a press of a key asks or does (a POST) ends as soon as that's too late, and never comes afterwards
 	ctx, cancel := keypress.Until(ctx)
 	defer cancel()
 	if method == http.MethodPost {
