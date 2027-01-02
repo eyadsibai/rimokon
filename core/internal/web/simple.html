@@ -25,6 +25,7 @@ body:has(#simple:not([hidden])){background:var(--simple-bg);padding-inline:14px}
 #simple .top div{min-width:0;min-height:3.65em;align-self:center;display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
 #simple h1{margin:0;font-size:1.167em;font-weight:800;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
 #simple p{margin:0;font-weight:800;overflow-wrap:anywhere}
+#simple #s-state{font-size:min(1em,(100vw - 28px)/5.2)} /* "answering" is as wide as the page at most */
 #simple #s-state:is([data-says=error],[data-says=more]){font-size:max(24px,min(1em,10vw))} /* it can be a long sentence */
 #simple #s-power{flex:none;max-width:50%;max-height:6em;padding:6px 14px;background:var(--power);color:var(--on-power)}
 #simple .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;direction:ltr}
