@@ -566,17 +566,20 @@ func TestApps(t *testing.T) {
 	if _, err := os.Stat(note); err != nil || !s.wontList() {
 		t.Errorf("the note: %v", err)
 	}
-	if f := s.FallbackApps(); len(f) == 0 || f[0] != (device.App{ID: "3201907018807", Name: "Netflix"}) {
-		t.Errorf("fallback: %v", f[:1])
+	if f, ok := s.FallbackApps(device.Unsupported("list its apps")); !ok || len(f) == 0 || f[0] != (device.App{ID: "3201907018807", Name: "Netflix"}) {
+		t.Errorf("fallback: %v, %v", ok, f)
+	}
+	if f, ok := s.FallbackApps(errors.New("no TV set up")); ok || f != nil {
+		t.Errorf("with no TV to guess for: %v, %v", ok, f)
 	}
 	tv.set(func() { tv.listApps = "yes" })
 	if _, err := connect(t, tv.driver()).Apps(ctx); err != nil || fileExists(note) {
 		t.Errorf("listed again: %v, the note there %v", err, fileExists(note))
 	}
-	// a TV that doesn't answer: unlisted, and nothing noted
+	// a TV that doesn't answer: that's why there's no list, and nothing is noted
 	d := tv.driver()
 	d.tlsPort = "1"
-	if _, err := connect(t, d).Apps(ctx); !errors.Is(err, device.ErrUnsupported) || fileExists(note) {
+	if _, err := connect(t, d).Apps(ctx); !errors.Is(err, device.ErrUnreachable) || fileExists(note) {
 		t.Errorf("unreachable: %v, note %v", err, fileExists(note))
 	}
 }

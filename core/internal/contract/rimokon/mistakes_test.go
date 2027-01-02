@@ -1,6 +1,7 @@
 package rimokon
 
 import (
+	"runtime"
 	"strings"
 	"testing"
 
@@ -339,9 +340,13 @@ func TestAMistakeInACommandEndsWithTwoAndDoesNothing(t *testing.T) {
 			h := contract.New(t)
 			h.ConfigTOML(mistakenHome)
 			for i := n; i < len(lines); i += homes {
-				r := h.Beam(strings.Fields(lines[i])...)
-				if r.Code != 2 || r.Out != "" || r.Err == "" {
-					t.Errorf("rimokon %s: exit %d, stdout %q, stderr %q; want exit 2, and only why", lines[i], r.Code, r.Out, r.Err)
+				args, code := strings.Fields(lines[i]), 2
+				if runtime.GOOS != "linux" && (args[0] == "screen" || args[0] == "headless") {
+					code = 1 // it needs Linux, and its words aren't looked at
+				}
+				r := h.Beam(args...)
+				if r.Code != code || r.Out != "" || r.Err == "" {
+					t.Errorf("rimokon %s: exit %d, stdout %q, stderr %q; want exit %d, and only why", lines[i], r.Code, r.Out, r.Err, code)
 				}
 			}
 		})

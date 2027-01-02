@@ -162,6 +162,39 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | `rimokon peek 2; echo went-on` | A window with the TV's screen, a new picture every 2 seconds. Ctrl-C closes it, and `went-on` isn't printed | Nothing |
 | Open a search box on the TV (YouTube's, say), then `echo hello \| rimokon type --stdin` | `hello` in the box; `rimokon logs -n 5` doesn't show it | `rimokon key back` |
 
+### Volume limits on an Android TV or an audio system over HDMI-CEC (#738)
+
+There, Rimokon can only press the volume keys. So its [limit](configuration.md#volume-limits) depends on how the device counts, and that has only been tried with simulated ones. Keep the device's own remote at hand, and begin with the volume low. Record the model and every number with the result, also when something isn't as written here.
+
+First without any limit in `config.toml`:
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon vol`, press Volume up once on the device's own remote, and `rimokon vol` again. Five times up, then five times down | Each press changes the number by the same amount, and by as much up as down. Over HDMI-CEC the numbers may come out one apart | The volume from before |
+| `rimokon vol up; rimokon vol` | One step louder, and the new number at once. If the old number is still there, record how many seconds it takes until the new one is. Rimokon waits 1 second for it on an Android TV and 2 over HDMI-CEC | `rimokon vol down` |
+
+Then set a limit for the whole day, about three steps above the volume it has now. `living` is the TV's name, and with a soundbar linked to it the limit goes under `[volume_limits.speaker.<its name>]`:
+
+```toml
+[volume_limits.tv.living]
+quiet_hours = [{ from = "00:00", to = "23:59", max = 20 }]
+```
+
+Watch the volume bar on the screen for the rest. It's the only thing that shows a level between two numbers:
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon vol up` | One step down, back, and one up. The sound dips for a moment | Nothing |
+| The same again, until Rimokon refuses | The bar never goes above the limit, not even for a moment. The last answer says why it stopped. That can be a step or two below the limit | Nothing |
+| `rimokon vol 100` | Refused, with the highest level allowed. The bar doesn't come up | Nothing |
+| The limit's own number: `rimokon vol 20` | It ends at 20 or below, never above, and prints the level it reached | Nothing |
+| Hold Volume up in the remote that you use, for three seconds | It stops below the limit | Nothing |
+| Turn the volume to 0 with the device's own remote, then `rimokon vol up` | Refused: at 0 a step can't be measured | One step up with the device's own remote |
+| `rimokon mute`, then `rimokon unmute` | The sound goes, and comes back at the same level | `rimokon unmute` |
+| `rimokon vol up`, and press Volume up on the device's own remote at the same moment | Rimokon stops, and says that a step wasn't what it measured, or that it couldn't confirm the level. It sends nothing more | The volume from before |
+
+Take the limit out of `config.toml` again.
+
 ### Saved shows on LG
 
 Owner approval first. This is **not tried on a real TV yet**. The launcher can confirm the app, never the title.
