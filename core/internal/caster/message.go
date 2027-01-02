@@ -28,8 +28,9 @@ var ErrMessageUnreachable = errors.New("couldn't connect to the TV's media playe
 // says. Launching an app there, or loading a video, turns the TV on.
 var ErrMessageStandby = errors.New("the TV is in standby")
 
-// MessageTarget is one selected receiver. The previous app can only be
-// restored if Remember can verify the foreground again before returning.
+// MessageTarget is one selected receiver, for a message or for the screen check's
+// patterns. The previous app can only be restored if Remember can verify the
+// foreground again before returning.
 type MessageTarget struct {
 	Name, Host string
 	Cast, LG   bool
