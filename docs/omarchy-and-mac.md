@@ -151,7 +151,7 @@ It shows what it would change and asks first. To have only some of them, name th
 |---|---|
 | `widget` | Rimokon on the bar |
 | `menu` | The **TV** submenu in the Omarchy menu (Super+Space) |
-| `windows` | The Remote opens in the bottom right corner and is there on every workspace; the caster and the palette open in the middle |
+| `windows` | The Remote opens at the right edge, halfway up, and is there on every workspace; drag it by its header to move it. The caster and the palette open in the middle |
 | `keys` | [Keys for the TV](#keys-the-menu-and-the-media-keys), but only those that do nothing else on your computer |
 
 `rimokon omarchy` says which of them are there, and whether one is out of date after an update. `rimokon omarchy install --print` shows the changes without making them, and `rimokon omarchy remove` takes all of it away again, or the parts you name.

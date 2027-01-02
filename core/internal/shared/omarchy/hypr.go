@@ -204,12 +204,13 @@ if o.cmd_missing("rimokon") then return end
 			return fmt.Sprintf(`{ class = "^%s$", title = "^(%s)$" }`, WindowClass, strings.Join(titles, "|"))
 		}
 		fmt.Fprintf(&b, `
-%sthe remote stays in the corner, on every workspace; the caster and the palette open in the middle
+%sthe remote stays at the right edge, on every workspace; the caster and the palette open in the middle
 o.window("^%s$", { float = true })
 o.window(%s, {
   pin = true,
-  size = { "window_w", "min(window_h, monitor_h-40)" },
-  move = { "monitor_w-window_w-40", "max(40, monitor_h-window_h-40)" },
+  -- Halfway up, below the bar: it grows and shrinks from its middle, and so stays on the screen
+  move = { "monitor_w-window_w-40", "(monitor_h-window_h)/2+13" },
+  tag = "-omarchy-titlebar", -- it has a header of its own, to drag and to close it
 })
 o.window(%s, { center = true })
 o.window(%s, {

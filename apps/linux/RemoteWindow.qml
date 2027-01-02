@@ -34,14 +34,17 @@ FloatingWindow {
   onVisibleChanged: if (!visible) { endHold(); padOn = false; youtube.closeYouTube(); closeRequested() }
 
   // ---- its height ----
-  // A TV's controls fill 780. A speaker's few get a window that fits them, also when the picker moves
-  // between the two. Quickshell takes implicitHeight only until the window shows; after that its
-  // limits size it (Hyprland goes by a floating window's limits, not by a size it asks for). A height
-  // that wasn't asked for here is a tile's, or the user's: it stays, with the controls in the middle.
-  readonly property int tvHeight: 780
+  // A TV's controls fill 780, or what a low screen has beside a desktop's bar and a little room round
+  // the window. A speaker's few get a window that fits them, also when the picker moves between the
+  // two. Quickshell takes implicitHeight only until the window shows; after that its limits size it
+  // (Hyprland goes by a floating window's limits, not by a size it asks for). A height that wasn't
+  // asked for here is a tile's, or the user's: it stays, with the controls in the middle.
+  readonly property int screenHeight: screen ? screen.height : 0   // in points; the first screen's until the window shows
+  readonly property int tvHeight: Math.max(tvLeast, Math.min(tvMost, screenHeight - 66))
   readonly property int tvLeast: 680
+  readonly property int tvMost: 780
   // Keep room for the touchpad and three rows of shortcuts in a short window.
-  readonly property int remoteGap: Style.space(!speakerMode && height < tvHeight ? 4 : 10)
+  readonly property int remoteGap: Style.space(!speakerMode && height < tvMost ? 4 : 10)
   readonly property int noLimit: 16777215
   // What a speaker's controls need: the most of it since the remote went to one, so a speaker that
   // stops answering, say, doesn't move the window. The question, who plays along and the keys come and go
@@ -54,10 +57,18 @@ FloatingWindow {
   readonly property bool speakerSaid: svc.speakerSaid
   property var asked: []        // the heights that are ours
   property bool sizeDue: true   // to be done after the next frame, when the controls have their places
-  property int loosen: 0        // frames until the limits go again: the desktop has them with the first
+  // Frames until the limits go again: the first may have been under way before they were set, and
+  // takes them to no desktop; the next one does
+  property int loosen: 0
   onSpeakerHeightChanged: sizeLater()
   onSpeakerSaidChanged: sizeLater()
-  onHeightChanged: if (asked.indexOf(height) >= 0) sizeLater()
+  onTvHeightChanged: sizeLater()
+  onHeightChanged: if (isOurs()) sizeLater()
+  // The picker's lines are known once it's laid out: until the window shows, it takes that height too
+  onImplicitHeightChanged: if (!backingWindowVisible) asked = [tvHeight, implicitHeight]
+  // At a scale like 1.5 a desktop rounds: a point more or less is what was asked for
+  function near(one, other) { return Math.abs(one - other) <= 1 }
+  function isOurs() { return asked.some(function(one) { return near(one, height) }) }
   function sizeLater() { sizeDue = true; if (scope.Window.window) scope.Window.window.update() }
   function limit(least, most) {
     if (least > maximumSize.height) maximumSize = Qt.size(noLimit, most)
@@ -68,21 +79,22 @@ FloatingWindow {
     if (speakerMode && !speakerSaid) return   // there's more to show once it has said what it can do
     speakerNeeds = speakerMode ? Math.max(speakerNeeds, cardNeeds) : 0
     let wanted = speakerMode ? speakerHeight : tvHeight
-    loosen = 0
-    if (asked.indexOf(height) < 0) limit(Math.min(speakerMode ? wanted : tvLeast, height), noLimit)
-    else if (speakerMode || height !== wanted) {
+    if (!isOurs()) {
+      loosen = 0
+      limit(Math.min(speakerMode ? wanted : tvLeast, height), noLimit)
+    } else if (speakerMode || !near(height, wanted)) {
       asked = [tvHeight, wanted]
+      loosen = speakerMode ? 0 : 2
       limit(wanted, wanted)
-      if (!speakerMode) { loosen = 2; scope.Window.window.update() }
-    } else limit(tvLeast, noLimit)
+    } else if (loosen === 0) limit(tvLeast, noLimit)
   }
   Connections {
     target: scope.Window.window
     enabled: win.sizeDue || win.loosen > 0
     function onFrameSwapped() {
       if (win.sizeDue) { win.sizeDue = false; win.fitHeight() }
-      else if (--win.loosen > 0) scope.Window.window.update()
-      else win.limit(win.tvLeast, win.noLimit)
+      else if (--win.loosen === 0) win.limit(win.tvLeast, win.noLimit)
+      if (win.loosen > 0) scope.Window.window.update()
     }
   }
 

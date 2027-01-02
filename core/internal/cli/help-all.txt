@@ -285,7 +285,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               add or renew all of it, or the parts you name; it shows what it
                               changes and asks first (--yes: without asking)
                               widget: Rimokon on the bar; menu: a TV submenu
-                              windows: the remote stays in the corner, on every workspace
+                              windows: the remote stays at the right edge, on every workspace
                               keys: for the remote, the volume, play; only those that are free
                               --print shows what it would change, and changes nothing
   rimokon omarchy remove [widget] [menu] [windows] [keys]

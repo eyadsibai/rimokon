@@ -1,7 +1,7 @@
 Rimokon on this Omarchy desktop:
   - widget   Rimokon on the bar: power, volume, what plays, the remote
   - menu     a TV submenu in the Omarchy menu
-  - windows  the remote stays in the corner, on every workspace; the caster and the palette open in the middle
+  - windows  the remote stays at the right edge, on every workspace; the caster and the palette open in the middle
   - keys     keys for the TV: the remote, the volume, play and pause
 
 rimokon omarchy install adds or renews a part, rimokon omarchy remove takes it away

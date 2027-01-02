@@ -32,7 +32,7 @@ var deskParts = []string{"widget", "menu", "windows", "keys"}
 const (
 	givesWidget  = "Rimokon on the bar: power, volume, what plays, the remote"
 	givesMenu    = "a TV submenu in the Omarchy menu"
-	givesWindows = "the remote stays in the corner, on every workspace; the caster and the palette open in the middle"
+	givesWindows = "the remote stays at the right edge, on every workspace; the caster and the palette open in the middle"
 )
 
 // desk is this Omarchy desktop, as far as Rimokon's parts of it go.

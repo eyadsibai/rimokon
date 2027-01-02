@@ -225,11 +225,18 @@ func newSmoke(t *testing.T) *smoke {
 	s.write("calls.log", "", 0600)
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
-		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen", "LANG=C.UTF-8",
+		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen:configfile=" + filepath.Join(home, "screen.json"), "LANG=C.UTF-8",
 		"BEAM_NO_DISCOVERY=1", "OMARCHY_PATH=" + filepath.Join(home, "no-omarchy"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "NO_COLOR=1"}
+	s.screen(1080)
 	t.Cleanup(s.stop)
 	return s
+}
+
+// screen says how high the desktop's screen is, in points.
+func (s *smoke) screen(height int) {
+	s.t.Helper()
+	s.write("screen.json", fmt.Sprintf(`{"screens":[{"name":"screen","x":0,"y":0,"width":1920,"height":%d,"logicalDpi":96,"logicalBaseDpi":96,"dpr":1}]}`, height), 0600)
 }
 
 func (s *smoke) write(name, text string, mode os.FileMode) {
