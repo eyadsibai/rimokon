@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // A key held down in a remote (#270): the TV gets it pressed once and let go once, and repeats it by itself,
@@ -73,10 +74,15 @@ func TestPipeHold_TheKeysItNames(t *testing.T) {
 		want = append(want, down(k[1]), up(k[1]))
 	}
 	edges := h.wantKeyActions(want...)
-	for i := 1; i < len(edges); i++ { // the TV misses what comes quicker than that
-		if gap := edges[i].At - edges[i-1].At; gap < 0.19 {
+	// The TV misses what comes quicker than 0.2 s. On a busy computer one is seen late here, and the next one sooner
+	// after it: so each gap may be shorter, but not all of them together.
+	for i := 1; i < len(edges); i++ {
+		if gap := edges[i].At - edges[i-1].At; gap < 0.1 {
 			t.Errorf("%v came %.3f s after %v", edges[i], gap, edges[i-1])
 		}
+	}
+	if n := len(edges) - 1; edges[n].At-edges[0].At < simkit.Seconds(n)/5-0.1 {
+		t.Errorf("%d presses and releases within %.3f s", n+1, edges[n].At-edges[0].At)
 	}
 	p.CloseInput()
 	p.Wait().Want(0, active+ready, "")

@@ -167,8 +167,8 @@ Item {
       // 0: another copy already runs it, or it was told to stop. Otherwise try again,
       // waiting longer each time, and give up after 6 failures.
       if (code === 0) return
+      root.mprisWaiting = true   // first, or the count starts it again at once
       root.mprisFailures++
-      root.mprisWaiting = true
       mprisRetry.interval = Math.min(600, 15 * Math.pow(2, root.mprisFailures)) * 1000
       mprisRetry.restart()
     }
