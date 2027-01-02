@@ -63,7 +63,7 @@ func TestAServerNamedLikeALibrary(t *testing.T) {
 	p := newHome(t)
 	attic := p.mine("Attic")
 	cellar := p.server(sim.ServerOptions{Name: "Cellar"})
-	r := p.Input(cellar.Token(p.cloud.Viewer)+"\n").Beam("library", "add", "plex", cellar.URL(), "--name", "attic")
+	r := p.Input(cellar.Token(p.cloud.Viewer)+"\n").Run("rimokon", "library", "add", "plex", cellar.URL(), "--name", "attic")
 	p.show(r.Out, r.Err)
 	if r.Code != 0 {
 		t.Fatalf("library add: exit %d, %q", r.Code, r.Err)

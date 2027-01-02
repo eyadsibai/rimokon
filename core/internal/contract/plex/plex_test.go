@@ -28,8 +28,8 @@ import (
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
 const (
-	folder  = "beam"   // the settings' and the log's, in a scratch home
-	program = "beam: " // what its errors start with
+	folder  = "rimokon"   // the settings' and the log's, in a scratch home
+	program = "rimokon: " // what its errors start with
 )
 
 // private are names and titles: none is ever in the log.
@@ -79,7 +79,7 @@ func (p *home) show(text ...string) {
 
 func (p *home) run(args ...string) *contract.Result {
 	p.t.Helper()
-	r := p.Beam(args...)
+	r := p.Run("rimokon", args...)
 	p.show(r.Out, r.Err)
 	return r
 }
@@ -179,6 +179,7 @@ func (p *home) nothingLeaked() {
 			clean("what a TV's app was told", fmt.Sprint(r.Path, r.Query, r.Header, r.Body))
 		}
 	}
+	logs := ""
 	err := filepath.WalkDir(p.Dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || !d.Type().IsRegular() {
 			return err
@@ -193,16 +194,25 @@ func (p *home) nothingLeaked() {
 			t.Errorf("%s can be read by others (%v)", path, st.Mode())
 		}
 		if strings.HasPrefix(path, p.Path("state", folder)+"/") && strings.Contains(d.Name(), ".log") {
-			for _, word := range private {
-				if strings.Contains(string(b), word) {
-					t.Errorf("%q is in the log", word)
-				}
-			}
+			logs += string(b)
 		}
 		return nil
 	})
 	if err != nil {
 		t.Errorf("looking through the home: %v", err)
+	}
+	if !strings.Contains(logs, " rimokon ") {
+		t.Errorf("the log has no line of a command: %q", logs)
+	}
+	for _, word := range private {
+		if strings.Contains(logs, word) {
+			t.Errorf("%q is in the log", word)
+		}
+	}
+	for _, code := range p.cloud.Codes() {
+		if strings.Trim(code, "0123456789") != "" && strings.Contains(logs, code) { // (one of digits alone may be there by chance)
+			t.Errorf("the code %s is in the log", code)
+		}
 	}
 }
 

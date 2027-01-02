@@ -20,7 +20,7 @@ const notSignedIn = program + "Rimokon isn't signed in to Plex; sign in with: ri
 // begin starts a sign-in, and gives the code that it shows.
 func (p *home) begin() (*contract.Process, string) {
 	p.t.Helper()
-	run := p.Start("plex", "login")
+	run := p.Program("rimokon", "plex", "login")
 	p.t.Cleanup(func() { p.show(run.Out(), run.Err()) })
 	p.Until("plex.tv gave a code", func() bool { return len(p.cloud.Codes()) == 1 })
 	code := p.cloud.Codes()[0]
@@ -60,7 +60,7 @@ func TestSigningIn(t *testing.T) {
 	}
 	p.run("library", "recent").Want(0, "attic:100                Dune (2021)  (155 min)\n", "")
 	p.run("library", "list").Want(0, fmt.Sprintf("  %-14s %-9s %s\n", "attic", "plex", p.servers[0].URL()), "")
-	log := p.read(p.Path("state", folder, "beam.log"))
+	log := p.read(p.Path("state", folder, "rimokon.log"))
 	if !strings.Contains(log, " plex login: exit 0 in ") || strings.Contains(log, code) {
 		t.Errorf("the log should name the command, and not the code:\n%s", log)
 	}
@@ -153,7 +153,7 @@ func TestSigningOut(t *testing.T) {
 	p.run("plex", "use", "attic").WantMatch(0, "Added Attic as the library attic .*\n", "")
 	p.run("plex", "use", "cellar").WantMatch(0, "Added Cellar as the library cellar .*\n", "")
 	// One with a key of its own isn't the account's
-	r := p.With("RIMOKON_TEST_PLEX_URL="+p.cloud.URL()).Input(attic.Token(p.cloud.Viewer)+"\n").Beam("library", "add", "plex", attic.URL(), "--name", "own")
+	r := p.With("RIMOKON_TEST_PLEX_URL="+p.cloud.URL()).Input(attic.Token(p.cloud.Viewer)+"\n").Run("rimokon", "library", "add", "plex", attic.URL(), "--name", "own")
 	p.show(r.Out, r.Err)
 	if r.Code != 0 {
 		t.Fatalf("library add: exit %d, %q", r.Code, r.Err)
@@ -196,7 +196,7 @@ func TestATokenThatIsOver(t *testing.T) {
 	p.signIn()
 	before := p.account()
 	p.cloud.TokensExpire()
-	one, two := p.Start("plex", "servers"), p.Start("plex", "servers")
+	one, two := p.Program("rimokon", "plex", "servers"), p.Program("rimokon", "plex", "servers")
 	for _, run := range []*contract.Process{one, two} {
 		r := run.Wait()
 		p.show(r.Out, r.Err)

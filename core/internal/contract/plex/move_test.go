@@ -90,7 +90,7 @@ const moving = "Moving playback from living to bedroom…\n"
 // starts is the same move, to do something to while it runs.
 func (p *pair) starts(more ...string) *contract.Process {
 	p.t.Helper()
-	return p.Start(append([]string{"-t", "=living", "move", "=bedroom"}, more...)...)
+	return p.Program("rimokon", append([]string{"-t", "=living", "move", "=bedroom"}, more...)...)
 }
 
 var started = regexp.MustCompile(`^playMedia 100 (\d+)$`)

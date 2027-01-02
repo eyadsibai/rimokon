@@ -84,7 +84,7 @@ func TestResumeHasNoSuchWords(t *testing.T) {
 	p.run("plex", "resume", "living", "attic:7").Want(2, "", program+"that isn't in the list of what you were watching (rimokon plex continue)\n")
 	attic.Say("/hubs/continueWatching", sim.Fault{Status: http.StatusInternalServerError})
 	p.run("plex", "resume", "living", "1").Want(1, "", program+"attic: "+attic.URL()+" answered HTTP 500\n")
-	if log := p.read(p.Path("state", folder, "beam.log")); !strings.Contains(log, " plex resume: exit 1") {
+	if log := p.read(p.Path("state", folder, "rimokon.log")); !strings.Contains(log, " plex resume: exit 1") {
 		t.Errorf("the log lacks the command:\n%s", log)
 	}
 }
