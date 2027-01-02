@@ -11,10 +11,10 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // setUpTVs lists the TVs found, asks which to set up, and does: their names, the first of them
@@ -241,7 +241,7 @@ func (b *rimokon) saveTV(d discover.Device, name string) error {
 	if serr != nil {
 		return err
 	}
-	lines := []string{config.TVPrefix + name + "=" + py.ShellQuote(config.FormatTV(device.TVSetup().NewTV(s, name, d.Kind, d.IP)))}
+	lines := []string{config.TVPrefix + name + "=" + textfmt.ShellQuote(config.FormatTV(device.TVSetup().NewTV(s, name, d.Kind, d.IP)))}
 	if s.Value("RIMOKON_TV") == "" {
 		lines = append(lines, "RIMOKON_TV="+name)
 	}

@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -124,7 +124,7 @@ func (c *command) appsAll(ctx context.Context, asJSON bool) int {
 	print := func(apps []device.App) {
 		list := []any{}
 		for _, a := range apps {
-			list = append(list, py.NewObject().Set("id", a.ID).Set("title", a.Name))
+			list = append(list, jsonv.NewObject().Set("id", a.ID).Set("title", a.Name))
 		}
 		fmt.Fprint(c.stdout, jqDump(list))
 	}
@@ -153,8 +153,8 @@ func (c *command) appsAll(ctx context.Context, asJSON bool) int {
 // the exit code when there's none (said already).
 func (c *command) findApp(ctx context.Context, s device.Session, name string, words []string, apps []device.App) (app device.App, code int) {
 	literal := strings.Join(words, " ")
-	q := py.Lower(literal)
-	if py.Strip(q) == "" {
+	q := textfmt.Lower(literal)
+	if textfmt.Strip(q) == "" {
 		return app, c.usage("no app named; see: " + tvCommand + " apps")
 	}
 	if screens, ok := s.(device.SystemScreens); ok {
@@ -169,12 +169,12 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 		}
 	}
 	for _, a := range apps {
-		if py.Lower(a.ID) == q || py.Lower(a.Name) == q {
+		if textfmt.Lower(a.ID) == q || textfmt.Lower(a.Name) == q {
 			return a, 0
 		}
 	}
 	for _, a := range apps {
-		if strings.Contains(py.Lower(a.Name), q) {
+		if strings.Contains(textfmt.Lower(a.Name), q) {
 			return a, 0
 		}
 	}
@@ -182,11 +182,11 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 		return device.App{ID: literal, Name: label(s, literal, apps)}, 0
 	}
 	for _, a := range apps {
-		if strings.Contains(py.Lower(a.ID), q) {
+		if strings.Contains(textfmt.Lower(a.ID), q) {
 			return a, 0
 		}
 	}
-	return app, c.die(fmt.Sprintf("no app matching %s; see: %s apps", py.Repr(q), tvCommand))
+	return app, c.die(fmt.Sprintf("no app matching %s; see: %s apps", textfmt.Repr(q), tvCommand))
 }
 
 // appParams takes --params JSON out of args: the object to open the app with (nil when
@@ -200,21 +200,21 @@ func appParams(args []string) (rest []string, params device.Params, ok bool) {
 		if i+1 >= len(args) {
 			return nil, nil, false
 		}
-		v, err := py.Load([]byte(args[i+1]))
+		v, err := jsonv.Load([]byte(args[i+1]))
 		if err != nil {
 			return nil, nil, false
 		}
 		rest = append(append([]string(nil), args[:i]...), args[i+2:]...)
-		if !py.Truthy(v) {
+		if !jsonv.Truthy(v) {
 			return rest, nil, true
 		}
-		o, isObject := v.(*py.Object)
+		o, isObject := v.(*jsonv.Object)
 		if !isObject {
 			return nil, nil, false
 		}
 		params = device.Params{}
 		for _, k := range o.Keys {
-			params[k] = json.RawMessage(py.Dumps(o.Vals[k], true)) // as written: 1.0 stays 1.0
+			params[k] = json.RawMessage(jsonv.Dumps(o.Vals[k], true)) // as written: 1.0 stays 1.0
 		}
 		return rest, params, true
 	}
@@ -256,7 +256,7 @@ func (c *command) launchApp(ctx context.Context, args []string, notice string) i
 	}
 	var a device.App
 	if r, ok := s.(device.AppResolver); ok { // the driver's own way of finding it
-		if py.Strip(strings.Join(args, " ")) == "" { // as findApp says it
+		if textfmt.Strip(strings.Join(args, " ")) == "" { // as findApp says it
 			return c.usage("no app named; see: " + tvCommand + " apps")
 		}
 		if code := c.wakeForApp(ctx); code != 0 {
@@ -453,7 +453,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 			return c.usage(c.wording().usage("input"))
 		}
 		args = []string{strings.Join(args, " ")} // a name may be given as it's read: HDMI 2, Living Room
-		if n, ok := py.Int(args[0]); ok && py.IsDigits(args[0]) {
+		if n, ok := textfmt.Int(args[0]); ok && textfmt.IsDigits(args[0]) {
 			args[0] = n.String() // 04 and ٤ are 4
 		}
 	}
@@ -461,7 +461,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 		if listJSON || exact {
 			return c.cantDo("list and select inputs by ID")
 		}
-		if len(args) > 0 && !py.IsDigits(args[0]) {
+		if len(args) > 0 && !textfmt.IsDigits(args[0]) {
 			return c.usage(c.wording().usage("input"))
 		}
 	}
@@ -494,7 +494,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 	if listJSON {
 		rows := []any{}
 		for _, in := range inputs {
-			rows = append(rows, py.NewObject().Set("id", in.ID).Set("label", in.Label).Set("connected", in.Connected))
+			rows = append(rows, jsonv.NewObject().Set("id", in.ID).Set("label", in.Label).Set("connected", in.Connected))
 		}
 		fmt.Fprint(c.stdout, jqDump(rows))
 		return 0
@@ -514,7 +514,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 		q = args[1]
 	}
 	want := q
-	if !exact && py.IsDigits(q) {
+	if !exact && textfmt.IsDigits(q) {
 		want = "HDMI_" + q
 	}
 	// An exact input ID wins even if an earlier input's label contains the query.
@@ -522,13 +522,13 @@ func (c *command) input(ctx context.Context, args []string) int {
 		if exact {
 			return in.ID == want
 		}
-		return py.Lower(in.ID) == py.Lower(want)
+		return textfmt.Lower(in.ID) == textfmt.Lower(want)
 	})
 	if index < 0 && !exact {
-		index = slices.IndexFunc(inputs, func(in device.Input) bool { return strings.Contains(py.Lower(in.Label), py.Lower(q)) })
+		index = slices.IndexFunc(inputs, func(in device.Input) bool { return strings.Contains(textfmt.Lower(in.Label), textfmt.Lower(q)) })
 	}
 	if index < 0 {
-		return c.die(fmt.Sprintf("no input matching %s; see: %s input", py.Repr(q), tvCommand))
+		return c.die(fmt.Sprintf("no input matching %s; see: %s input", textfmt.Repr(q), tvCommand))
 	}
 	in := inputs[index]
 	if err := s.SetInput(ctx, in); err != nil {
@@ -552,7 +552,7 @@ func (c *command) inputUnlisted(ctx context.Context, s device.Session, args []st
 		}
 		return 0
 	}
-	if !py.IsDigits(args[0]) {
+	if !textfmt.IsDigits(args[0]) {
 		return c.usage(c.wording().usage("input"))
 	}
 	if err := s.SetInput(ctx, device.Input{ID: "HDMI_" + args[0], Label: "HDMI " + args[0]}); err != nil {

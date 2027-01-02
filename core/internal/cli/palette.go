@@ -13,10 +13,10 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
 
@@ -190,7 +190,7 @@ func paletteRows(s *config.Dict) []paletteRow {
 			}
 		}
 		for _, v := range showButtons(s, config.ShowNames(s), favouritesTV(tv), listed, state == "cached") {
-			show := py.AsObject(v)
+			show := jsonv.AsObject(v)
 			r := paletteRow{Kind: "show", Name: strOf(show.Get("name")), State: state, Service: strOf(show.Get("service")), AppOnly: show.Get("app_only") == true}
 			if plan, err := compile(sel, "show", r.Name); err == nil {
 				add(r, plan, "")
@@ -270,7 +270,7 @@ func paletteApps(s, tv *config.Dict, listed []apps.Listed, state string) []palet
 	check := apps.Check(names, favouritesTV(tv), listed, state == "cached")
 	var out []paletteApp
 	for _, v := range check.Get("apps").([]any) {
-		row := py.AsObject(v)
+		row := jsonv.AsObject(v)
 		if row.Get("available") != true {
 			continue
 		}

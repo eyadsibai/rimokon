@@ -16,11 +16,12 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/proc"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // What goes to the TV's screen and comes back from it: rimokon open, type, gridtype, shot
@@ -34,7 +35,7 @@ func (c *command) valueArg(args []string, usage string) (string, int) {
 		if len(args) != 1 {
 			return "", c.usage(usage)
 		}
-		s, err := py.StdinLine(os.Stdin, false)
+		s, err := textfmt.StdinLine(os.Stdin, false)
 		if err != nil {
 			return "", c.rimokon.die(err.Error())
 		}
@@ -132,7 +133,7 @@ func (c *command) textArg(words, literal []string) (string, int) {
 	if len(words) != 1 || len(literal) != 0 {
 		return "", c.usage(c.wording().usage("type"))
 	}
-	text, err := py.StdinLine(os.Stdin, true)
+	text, err := textfmt.StdinLine(os.Stdin, true)
 	if err != nil {
 		return "", c.rimokon.die(err.Error())
 	}
@@ -199,8 +200,8 @@ func (c *command) gridType(ctx context.Context, args []string) int {
 
 // oserr is how Python says an OSError about a file: "[Errno 2] No such file or directory: 'x'".
 func oserr(err error, path string) string {
-	if s, ok := py.OSError(err); ok {
-		return s + ": " + py.Repr(path)
+	if s, ok := textfmt.OSError(err); ok {
+		return s + ": " + textfmt.Repr(path)
 	}
 	return err.Error()
 }
@@ -211,14 +212,14 @@ func picturesDir() string {
 	d := os.Getenv("XDG_PICTURES_DIR")
 	if d == "" {
 		if out, ok := runOutput(2*time.Second, "xdg-user-dir", "PICTURES"); ok {
-			d = py.Strip(out)
+			d = textfmt.Strip(out)
 		}
 	}
-	home := py.PathStr(os.Getenv("HOME"))
-	if d == "" || py.PathStr(d) == home {
+	home := textfmt.PathStr(os.Getenv("HOME"))
+	if d == "" || textfmt.PathStr(d) == home {
 		return filepath.Join(home, "Pictures")
 	}
-	return py.PathStr(d)
+	return textfmt.PathStr(d)
 }
 
 // runOutput runs a command for its output, as subprocess.run(capture_output=True,
@@ -293,8 +294,8 @@ func (c *command) shot(ctx context.Context, args []string) int {
 	toStdout := len(args) > 0 && args[0] == "-"
 	out := ""
 	if len(args) > 0 && !toStdout {
-		out = py.PathStr(py.ExpandUser(args[0]))
-		switch py.Lower(py.Suffix(out)) {
+		out = textfmt.PathStr(textfmt.ExpandUser(args[0]))
+		switch textfmt.Lower(textfmt.Suffix(out)) {
 		case ".png", ".jpg", ".jpeg":
 		default:
 			return c.usage(tvCommand + " shot saves a .png or a .jpg")
@@ -318,7 +319,7 @@ func (c *command) shot(ctx context.Context, args []string) int {
 	}
 	// The TV sends a JPEG: a .jpg gets that file as it came, anything else a PNG of it
 	var data []byte
-	if sfx := py.Lower(py.Suffix(out)); out != "" && (sfx == ".jpg" || sfx == ".jpeg") {
+	if sfx := textfmt.Lower(textfmt.Suffix(out)); out != "" && (sfx == ".jpg" || sfx == ".jpeg") {
 		if isJPEG(img.Data) {
 			data = img.Data
 		} else {
@@ -368,7 +369,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 	}
 	out := ""
 	if len(args) > 0 {
-		out = py.PathStr(py.ExpandUser(args[0]))
+		out = textfmt.PathStr(textfmt.ExpandUser(args[0]))
 	} else {
 		out = filepath.Join(picturesDir(), time.Now().Format("tv-20060102-150405.png"))
 		if err := os.MkdirAll(filepath.Dir(out), 0o777); err != nil {
@@ -379,7 +380,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 		why := err.Error()
 		var errno syscall.Errno
 		if errors.As(err, &errno) {
-			why = py.Strerror(errno)
+			why = textfmt.Strerror(errno)
 		}
 		return c.rimokon.die("can't save the screenshot to " + out + ": " + why)
 	}
@@ -407,7 +408,7 @@ func driverPeekEnds(err error) bool {
 func (c *command) driverPeek(ctx context.Context, sh device.Screenshotter, args []string) int {
 	every := time.Second
 	if len(args) > 0 {
-		f, ok := py.ParseFloat(args[0])
+		f, ok := textfmt.ParseFloat(args[0])
 		if !ok {
 			return c.usage(c.wording().usage("peek"))
 		}
@@ -458,7 +459,7 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	}
 	every := time.Second
 	if len(args) > 0 {
-		f, ok := py.ParseFloat(args[0])
+		f, ok := textfmt.ParseFloat(args[0])
 		if !ok {
 			return c.usage(c.wording().usage("peek"))
 		}
@@ -719,7 +720,7 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 		if err := os.Rename(frame+".part", frame); err != nil {
 			return 0, err
 		}
-		line := `{"command": ["loadfile", ` + py.DumpsString(frame) + `, "replace"]}` + "\n"
+		line := `{"command": ["loadfile", ` + jsonv.DumpsString(frame) + `, "replace"]}` + "\n"
 		if _, err := conn.Write([]byte(line)); err != nil {
 			break
 		}

@@ -13,8 +13,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestPeekUsesPrivateSocketWithLongTMPDIR(t *testing.T) {
@@ -49,7 +49,7 @@ func TestPeekUsesPrivateSocketWithLongTMPDIR(t *testing.T) {
 			// Allow the stand-in to bind under /tmp, while Rimokon itself still
 			// receives the selected TMPDIR. Its existing rimokon-peek- and socket
 			// basename guard still applies.
-			script := "#!/bin/sh\nexport TMPDIR=/tmp\nexec " + py.ShellQuote(mpv.exe) + ` "$@"` + "\n"
+			script := "#!/bin/sh\nexport TMPDIR=/tmp\nexec " + textfmt.ShellQuote(mpv.exe) + ` "$@"` + "\n"
 			if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}

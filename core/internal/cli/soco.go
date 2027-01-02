@@ -14,7 +14,7 @@ import (
 	"unicode/utf8"
 	"unsafe"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // inForeground is foreground (a var for tests).
@@ -47,7 +47,7 @@ func (b *rimokon) soco(host string, args []string) int {
 	}
 	if !started {
 		why := err.Error()
-		if s, ok := py.OSError(err); ok {
+		if s, ok := textfmt.OSError(err); ok {
 			why = s
 		}
 		b.logErr = ""

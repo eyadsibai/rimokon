@@ -18,13 +18,13 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/web"
 )
 
@@ -115,7 +115,7 @@ func parseWeb(args []string) (o webOptions, err error) {
 func port(s string) (int, error) {
 	n, err := strconv.Atoi(strings.TrimSpace(s))
 	if err != nil {
-		return 0, fmt.Errorf("invalid int value: %s", py.Repr(s))
+		return 0, fmt.Errorf("invalid int value: %s", textfmt.Repr(s))
 	}
 	if n < 1 || n > 65535 {
 		return 0, fmt.Errorf("must be 1 to 65535, not %d", n)

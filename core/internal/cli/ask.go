@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // errNobody is the end of the input where an answer should be.
@@ -54,7 +54,7 @@ func (b *rimokon) ask(ctx context.Context, question string) (string, error) {
 
 // choice is which of n the answer picks, from 0; -1 for none.
 func choice(answer string, n int) int {
-	if i, err := strconv.Atoi(answer); err == nil && py.IsDigits(answer) && i >= 1 && i <= n {
+	if i, err := strconv.Atoi(answer); err == nil && textfmt.IsDigits(answer) && i >= 1 && i <= n {
 		return i - 1
 	}
 	return -1

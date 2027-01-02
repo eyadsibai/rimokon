@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -129,10 +129,10 @@ func (b *rimokon) timers(ctx context.Context) []sleeptimer.Left {
 }
 
 // sleeping is the timers as rimokon status --json has them: {tv: {"sleep_at", "sleep_in"}}.
-func (b *rimokon) sleeping(ctx context.Context) *py.Object {
-	all := py.NewObject()
+func (b *rimokon) sleeping(ctx context.Context) *jsonv.Object {
+	all := jsonv.NewObject()
 	for _, t := range b.timers(ctx) {
-		all.Set(t.TV, py.NewObject().Set("sleep_at", t.At).Set("sleep_in", py.Number(fmt.Sprint(t.In))))
+		all.Set(t.TV, jsonv.NewObject().Set("sleep_at", t.At).Set("sleep_in", jsonv.Number(fmt.Sprint(t.In))))
 	}
 	return all
 }

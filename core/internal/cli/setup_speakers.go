@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // lookUpHost and speakerLookupTime, for all the names together, are changed by tests.
@@ -260,7 +260,7 @@ func (b *rimokon) saveSpeakers(ctx context.Context, found []discover.Device, dou
 		name := freshName(d.Name, d.Kind, taken)
 		if err := config.AddSpeaker(name, d.Kind, d.IP); err != nil {
 			key, value := config.SpeakerSetting(s, name, d.Kind, d.IP)
-			return b.cantSave(err, key+"="+py.ShellQuote(value))
+			return b.cantSave(err, key+"="+textfmt.ShellQuote(value))
 		}
 		follow.LearnSpeaker(ctx, device.SpeakerConfig{Name: name, Kind: d.Kind, Host: d.IP})
 	}
@@ -323,7 +323,7 @@ func (b *rimokon) offerSpeaker(ctx context.Context, tvName string) error {
 	}
 	if err := config.LinkSpeaker(tvName, pick); err != nil {
 		tv.Set("speaker", pick)
-		return b.cantSave(err, config.TVPrefix+tvName+"="+py.ShellQuote(config.FormatTV(tv)))
+		return b.cantSave(err, config.TVPrefix+tvName+"="+textfmt.ShellQuote(config.FormatTV(tv)))
 	}
 	return nil
 }

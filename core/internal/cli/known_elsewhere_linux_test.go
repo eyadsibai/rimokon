@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	simlg "github.com/eyadsibai/rimokon/core/internal/sim/lg"
@@ -60,7 +60,9 @@ func TestScheduleGivesAnotherDeviceNothing(t *testing.T) {
 			defer s.Close()
 			sleepHome(t, "[tv.den]\nkind = 'chromecast'\nhost = '"+s.Host()+"'\n")
 			anotherThere(t, "chromecast", "den", s.Host())
-			level := func() string { return py.Dumps(s.State().Get("volume"), true) + py.Dumps(s.State().Get("muted"), true) }
+			level := func() string {
+				return jsonv.Dumps(s.State().Get("volume"), true) + jsonv.Dumps(s.State().Get("muted"), true)
+			}
 			before := level()
 			if err := scheduled(t, "-t =den "+words); err == nil {
 				t.Error("the action succeeded")

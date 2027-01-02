@@ -11,7 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -39,12 +40,12 @@ func newMPVStandIn(t *testing.T, mode string) mpvStandIn {
 		t.Fatal(err)
 	}
 	script := "#!/bin/sh\n" +
-		"export " + mpvStandInMode + "=" + py.ShellQuote(mode) + "\n" +
-		"export " + mpvStandInReady + "=" + py.ShellQuote(s.ready) + "\n" +
-		"export " + mpvStandInTrace + "=" + py.ShellQuote(s.trace) + "\n" +
-		"export " + mpvStandInStop + "=" + py.ShellQuote(s.stop) + "\n" +
+		"export " + mpvStandInMode + "=" + textfmt.ShellQuote(mode) + "\n" +
+		"export " + mpvStandInReady + "=" + textfmt.ShellQuote(s.ready) + "\n" +
+		"export " + mpvStandInTrace + "=" + textfmt.ShellQuote(s.trace) + "\n" +
+		"export " + mpvStandInStop + "=" + textfmt.ShellQuote(s.stop) + "\n" +
 		"export GORACE=atexit_sleep_ms=0\n" +
-		"exec " + py.ShellQuote(exe) + ` -test.run=^TestMpvSocketStandIn$ -- "$@"` + "\n"
+		"exec " + textfmt.ShellQuote(exe) + ` -test.run=^TestMpvSocketStandIn$ -- "$@"` + "\n"
 	if err := os.WriteFile(s.exe, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +187,7 @@ func (s mpvStandIn) wantFrame(t *testing.T, n int, data []byte) {
 		t.Fatalf("mpv received %q, want exactly %d newline-framed commands", got, n)
 	}
 	frame := filepath.Join(filepath.Dir(sock), fmt.Sprintf("frame%d.png", (n-1)%2))
-	want := `{"command": ["loadfile", ` + py.DumpsString(frame) + `, "replace"]}`
+	want := `{"command": ["loadfile", ` + jsonv.DumpsString(frame) + `, "replace"]}`
 	if string(lines[n-1]) != want {
 		t.Fatalf("mpv command %q, want %q", lines[n-1], want)
 	}

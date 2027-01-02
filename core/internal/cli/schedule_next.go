@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // scheduleState is a schedule's state, as the list says it, and when it runs next: never, unless it's on
@@ -64,15 +64,15 @@ func (b *rimokon) comingUp(settings *config.Dict, now time.Time) map[schedule.Se
 }
 
 // object is it as status --json has it, with the names that schedule list --json uses.
-func (n comingUp) object() *py.Object {
-	o := py.NewObject().Set("id", n.id).Set("at", n.at.Format(time.RFC3339))
+func (n comingUp) object() *jsonv.Object {
+	o := jsonv.NewObject().Set("id", n.id).Set("at", n.at.Format(time.RFC3339))
 	if n.scene != "" {
 		return o.Set("scene", n.scene)
 	}
 	o.Set("command", n.action.Command)
 	switch n.action.Command {
 	case "vol", "wait-tv":
-		o.Set("level", py.Number(strconv.Itoa(n.action.Level)))
+		o.Set("level", jsonv.Number(strconv.Itoa(n.action.Level)))
 	case "app":
 		o.Set("app", n.action.App)
 	}

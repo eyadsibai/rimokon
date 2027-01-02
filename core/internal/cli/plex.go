@@ -10,12 +10,13 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/plex"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // rimokon plex: a person's Plex account, and the servers that it reaches (shared/plex). One that they pick is a library
@@ -81,7 +82,7 @@ func (b *rimokon) plex(args []string) int {
 		do = b.plexLogout
 	case "resume":
 	default:
-		return b.libraryEnd(exitcode.Wrong("unknown command %s (rimokon plex --help)", py.Repr(cmd)))
+		return b.libraryEnd(exitcode.Wrong("unknown command %s (rimokon plex --help)", textfmt.Repr(cmd)))
 	}
 	if err := b.localSettings(); err != nil {
 		return b.failed(err)
@@ -233,10 +234,10 @@ func (b *rimokon) plexServers(ctx context.Context, args []string) error {
 		rows := []any{}
 		for _, s := range all {
 			name, _ := plexLibrary(library.AllFrom(b.settings), s)
-			rows = append(rows, py.NewObject().Set("name", s.Alias).Set("title", s.Name).Set("owned", s.Owned).Set("owner", s.Owner).
+			rows = append(rows, jsonv.NewObject().Set("name", s.Alias).Set("title", s.Name).Set("owned", s.Owned).Set("owner", s.Owner).
 				Set("online", !s.Away).Set("library", name))
 		}
-		fmt.Fprintln(b.stdout, py.Dumps(rows, true))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(rows, true))
 		return nil
 	}
 	if len(all) == 0 {
@@ -283,7 +284,7 @@ func (b *rimokon) plexUse(ctx context.Context, args []string) error {
 		case a == "--name" && len(args) > 1:
 			name, args = args[1], args[1:]
 			if !config.IsName(name) {
-				return exitcode.Wrong("a library's name is lowercase letters, digits and _, not %s", py.Repr(name))
+				return exitcode.Wrong("a library's name is lowercase letters, digits and _, not %s", textfmt.Repr(name))
 			}
 		case strings.HasPrefix(a, "-") || want != "":
 			return exitcode.Wrong("usage: rimokon plex use SERVER [--name NAME]   (see: rimokon plex servers)")

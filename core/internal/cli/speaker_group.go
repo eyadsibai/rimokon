@@ -8,9 +8,9 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 const groupUsage = "usage: rimokon speaker group [--json] | join SPEAKER | leave"
@@ -148,13 +148,13 @@ func (c *speakerCommand) listGroup(ctx context.Context, sp device.SpeakerGrouper
 	if json {
 		rows, more := []any{}, []any{}
 		for i, m := range mates {
-			rows = append(rows, py.NewObject().Set("id", m.Name).Set("with", places[i] == device.Along).
+			rows = append(rows, jsonv.NewObject().Set("id", m.Name).Set("with", places[i] == device.Along).
 				Set("can_join", places[i] == device.Along || places[i] == device.Apart))
 		}
 		for _, name := range group.More {
 			more = append(more, name)
 		}
-		fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("speaker", c.cfg.Name).Set("kind", c.cfg.Kind).
+		fmt.Fprintln(c.stdout, jsonv.Dumps(jsonv.NewObject().Set("speaker", c.cfg.Name).Set("kind", c.cfg.Kind).
 			Set("speakers", rows).Set("others", more), true))
 		return 0
 	}

@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -62,11 +62,11 @@ func savedHost(t *testing.T) any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := py.Load(data)
+	v, err := jsonv.Load(data)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return py.AsObject(v).Get("host")
+	return jsonv.AsObject(v).Get("host")
 }
 
 // A live LG TV's list: checked, each app by the TV's id, and saved. A saved list that

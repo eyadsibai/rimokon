@@ -11,8 +11,8 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -60,7 +60,7 @@ func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 		return c.searchHere(ctx, strings.NewReader(q+"\n"))
 	}
 	// The bash beam handed q on on stdin (<<<"$q"), whose first line was read
-	query, err := py.StdinLine(strings.NewReader(q+"\n"), false)
+	query, err := textfmt.StdinLine(strings.NewReader(q+"\n"), false)
 	if err != nil {
 		return c.rimokon.die(err.Error())
 	}
@@ -124,7 +124,7 @@ func (b *rimokon) searchArgs(args []string) (q string, onTV, ok bool) {
 // (no TV needed): what tvcommon's ytsearch --stdin did, and beam-core rimokon --youtube-search
 // does for the bash beam.
 func (b *rimokon) searchHere(ctx context.Context, in io.Reader) int {
-	query, err := py.StdinLine(in, false)
+	query, err := textfmt.StdinLine(in, false)
 	if err != nil { // tvcommon: a ValueError, exit 2
 		b.logErr = err.Error()
 		fmt.Fprintf(b.stderr, "%s: %v\n", naming.New, err)
@@ -267,7 +267,7 @@ func localeSpace() func(rune) bool {
 func readFirstLine(r io.Reader) string {
 	var buf []byte
 	one := make([]byte, 1)
-	for len(buf) <= py.StdinLineMax+2 {
+	for len(buf) <= textfmt.StdinLineMax+2 {
 		n, err := r.Read(one)
 		if n == 1 {
 			if one[0] == '\n' {

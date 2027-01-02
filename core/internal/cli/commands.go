@@ -15,12 +15,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -464,8 +464,8 @@ func (c *command) step(ctx context.Context, s device.Session, by int) error {
 // volumeLevel is a volume from 0 to 100, in any script's digits: -5 isn't 0, and 150 isn't as loud as
 // it goes, which is never what was meant.
 func volumeLevel(s string) (int, bool) {
-	s = py.Strip(s)
-	if !py.IsDigits(s) || utf8.RuneCountInString(s) > 3 {
+	s = textfmt.Strip(s)
+	if !textfmt.IsDigits(s) || utf8.RuneCountInString(s) > 3 {
 		return 0, false
 	}
 	n, _ := saturated(s, 1000)
@@ -544,7 +544,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 	var connectedEndpoint string
 	if endpoint, ok := s.(device.EndpointReporter); withTarget && ok {
 		connectedEndpoint = endpoint.ConnectedEndpoint()
-		fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("target", py.NewObject().Set("id", c.tv).Set("endpoint", connectedEndpoint)), false))
+		fmt.Fprintln(c.stdout, jsonv.Dumps(jsonv.NewObject().Set("target", jsonv.NewObject().Set("id", c.tv).Set("endpoint", connectedEndpoint)), false))
 	}
 	wakeOnOpen = wakeOnOpen && connectedEndpoint != "" && expectedWake == wakeReporter.WakeTarget(connectedEndpoint)
 	var err error

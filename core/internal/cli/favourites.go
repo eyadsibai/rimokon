@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -87,7 +87,7 @@ func (b *rimokon) favourites(ctx context.Context, tv *config.Dict, args []string
 		if names := config.ShowNames(b.settings); len(names) > 0 && which != nil {
 			result.Set("shows", showButtons(b.settings, names, which, listed, checked))
 		}
-		fmt.Fprintln(b.stdout, py.Dumps(result, false))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(result, false))
 		return 0
 	}
 	name := strOf(result.Get("tv"))
@@ -103,7 +103,7 @@ func (b *rimokon) favourites(ctx context.Context, tv *config.Dict, args []string
 	}
 	fmt.Fprintln(b.stdout, head)
 	for _, r := range result.Get("apps").([]any) {
-		row := py.AsObject(r)
+		row := jsonv.AsObject(r)
 		mark, what := "--", strOf(row.Get("reason"))
 		if row.Get("available") == true {
 			mark, what = "ok", strOf(row.Get("id"))
@@ -210,15 +210,15 @@ func (a appsCache) read(maxAge time.Duration) ([]apps.Listed, bool) {
 	if err != nil {
 		return nil, false
 	}
-	v, err := py.Load(data)
-	o := py.AsObject(v)
+	v, err := jsonv.Load(data)
+	o := jsonv.AsObject(v)
 	if err != nil || o == nil || o.Get("kind") != a.kind {
 		return nil, false
 	}
 	if host := o.Get("host"); host != nil && host != a.host || host == nil && a.host != "" { // null: none
 		return nil, false
 	}
-	at, ok := o.Get("at").(py.Number)
+	at, ok := o.Get("at").(jsonv.Number)
 	if !ok {
 		return nil, false
 	}
@@ -231,7 +231,7 @@ func (a appsCache) read(maxAge time.Duration) ([]apps.Listed, bool) {
 	}
 	list := []apps.Listed{}
 	for _, x := range l {
-		e := py.AsObject(x)
+		e := jsonv.AsObject(x)
 		id, _ := e.Get("id").(string)
 		name, _ := e.Get("name").(string)
 		if id != "" {
@@ -245,14 +245,14 @@ func (a appsCache) read(maxAge time.Duration) ([]apps.Listed, bool) {
 func (a appsCache) write(list []apps.Listed) {
 	saved := []any{}
 	for _, l := range list {
-		saved = append(saved, py.NewObject().Set("id", l.ID).Set("name", l.Name))
+		saved = append(saved, jsonv.NewObject().Set("id", l.ID).Set("name", l.Name))
 	}
 	var host any
 	if a.host != "" {
 		host = a.host
 	}
-	body := py.Dumps(py.NewObject().Set("kind", a.kind).Set("host", host).
-		Set("at", py.Number(py.FloatRepr(float64(time.Now().UnixNano())/1e9))).Set("apps", saved), true)
+	body := jsonv.Dumps(jsonv.NewObject().Set("kind", a.kind).Set("host", host).
+		Set("at", jsonv.Number(jsonv.FloatRepr(float64(time.Now().UnixNano())/1e9))).Set("apps", saved), true)
 	// Caching is best effort; the private writer publishes a complete file atomically.
 	_ = config.WritePrivate(a.file(), []byte(body))
 }
@@ -271,12 +271,12 @@ func showButtons(settings *config.Dict, names []string, tv *apps.TV, listed []ap
 		if len(choices) != 1 {
 			continue
 		}
-		app, _ := choices[0].(*py.Object)
+		app, _ := choices[0].(*jsonv.Object)
 		if app == nil || app.Get("available") != true {
 			continue
 		}
 		notice := whyOnlyApp(title, tv.Kind)
-		rows = append(rows, py.NewObject().Set("name", name).Set("service", title.Service).Set("app_only", notice != ""))
+		rows = append(rows, jsonv.NewObject().Set("name", name).Set("service", title.Service).Set("app_only", notice != ""))
 	}
 	return rows
 }

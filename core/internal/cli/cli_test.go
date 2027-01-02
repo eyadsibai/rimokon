@@ -21,9 +21,9 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
@@ -326,8 +326,8 @@ func TestNoTVThatCouldDoIt(t *testing.T) {
 }
 
 func TestJQ(t *testing.T) {
-	o := py.NewObject().Set("a", "x\u0001\u007f\"\\\n\té/").Set("b", []any{}).Set("c", py.NewObject()).
-		Set("d", []any{py.Number("12"), true, nil}).Set("e", py.NewObject().Set("f", false))
+	o := jsonv.NewObject().Set("a", "x\u0001\u007f\"\\\n\té/").Set("b", []any{}).Set("c", jsonv.NewObject()).
+		Set("d", []any{jsonv.Number("12"), true, nil}).Set("e", jsonv.NewObject().Set("f", false))
 	want := "{\n  \"a\": \"x\\u0001\\u007f\\\"\\\\\\n\\té/\",\n  \"b\": [],\n  \"c\": {},\n  \"d\": [\n    12,\n    true,\n" +
 		"    null\n  ],\n  \"e\": {\n    \"f\": false\n  }\n}\n"
 	if got := jqDump(o); got != want {

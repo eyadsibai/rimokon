@@ -17,13 +17,13 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/mpris"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -40,13 +40,13 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		notPaired     bool
 		why           reason
 		onScreen, slp any
-		cast          *py.Object
+		cast          *jsonv.Object
 	)
 	snames, sall := config.Speakers(c.settings)
 	speakerOnly := tv == nil && len(snames) > 0
 	said, canPlayPause, speakerDevice := c.askSpeaker(ctx)
 	wg.Add(2)
-	onScreen = py.NewObject()
+	onScreen = jsonv.NewObject()
 	// RIMOKON_LG_HOST can explicitly select an unconfigured TV. Keep honoring it.
 	if !speakerOnly || config.OtherAddress(config.DefaultKind) != "" {
 		wg.Add(2)
@@ -86,7 +86,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	power, app := oneLine(answers.power), oneLine(answers.app)
 	appName, appBuiltin := c.screenName(app)
 	sleepOf := func(name, key string) any {
-		if o := py.AsObject(py.AsObject(slp).Get(name)); o != nil && o.Get(key) != nil && o.Get(key) != false {
+		if o := jsonv.AsObject(jsonv.AsObject(slp).Get(name)); o != nil && o.Get(key) != nil && o.Get(key) != false {
 			return o.Get(key)
 		}
 		return nil
@@ -95,7 +95,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	muted := false
 	if v := answers.volume; v != nil {
 		if v.Known && v.Level >= 0 {
-			level = py.Number(strconv.Itoa(v.Level))
+			level = jsonv.Number(strconv.Itoa(v.Level))
 		}
 		muted = v.Muted
 	}
@@ -103,16 +103,16 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	if p := answers.playing; p != nil && oneLine(p.State) != "" {
 		var position any
 		if secs := int(p.Position / time.Second); secs >= 0 {
-			position = py.Number(strconv.Itoa(secs))
+			position = jsonv.Number(strconv.Itoa(secs))
 		}
 		var duration any
 		if secs := int(p.Duration / time.Second); secs > 0 {
-			duration = py.Number(strconv.Itoa(secs))
+			duration = jsonv.Number(strconv.Itoa(secs))
 		}
-		playing = p.Actions.In(py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
+		playing = p.Actions.In(jsonv.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
 			Set("state", oneLine(p.State)).Set("position", position).Set("duration", duration))
 	}
-	t := py.NewObject().
+	t := jsonv.NewObject().
 		Set("id", c.tv).Set("backend", or(c.kind, config.DefaultKind)).Set("reachable", reachable).
 		Set("power", power).Set("app", app).Set("name", oneLine(answers.name)).
 		Set("app_name", appName).Set("app_builtin", appBuiltin).
@@ -141,7 +141,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		t.Set("reason", string(why))
 	}
 	coming := c.comingUp(c.settings, time.Now())
-	setNext := func(o *py.Object, kind, name string) *py.Object { // only when there's one, as most have none
+	setNext := func(o *jsonv.Object, kind, name string) *jsonv.Object { // only when there's one, as most have none
 		if next, there := coming[schedule.Selection{Type: kind, Name: name}]; there {
 			o.Set("schedule", next.object())
 		}
@@ -168,9 +168,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	st := <-said
 	var level100 any // the speaker's level; null when it didn't say one
 	if hasSpeaker && st.Answered.Volume && !device.AboutSpeaker(spk.Kind).NativeDB {
-		level100 = py.Number(strconv.Itoa(st.Volume.Level))
+		level100 = jsonv.Number(strconv.Itoa(st.Volume.Level))
 	}
-	speaker := py.NewObject().Set("id", speakerID).Set("kind", spk.Kind).Set("host", spk.Host).
+	speaker := jsonv.NewObject().Set("id", speakerID).Set("kind", spk.Kind).Set("host", spk.Host).
 		Set("reachable", level100 != nil).Set("volume", level100).Set("muted", st.Volume.Muted).
 		Set("playback", noSpaces(st.Playback)).Set("can_play_pause", canPlayPause)
 	if device.AboutSpeaker(spk.Kind).NativeDB {
@@ -182,7 +182,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 			if v := st.Receiver.Volume; v != nil {
 				minimum = v.Minimum
 				if !minimum {
-					db = py.Number(strconv.FormatFloat(float64(v.HalfDB)/2, 'f', -1, 64))
+					db = jsonv.Number(strconv.FormatFloat(float64(v.HalfDB)/2, 'f', -1, 64))
 				}
 			}
 		}
@@ -202,24 +202,24 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	for _, n := range names {
 		d := all[n]
 		name := d.Value("name")
-		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
+		tvs = append(tvs, setNext(jsonv.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
 			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", d.Value("speaker")).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
 		// It takes no video from here, but a link cast to several TVs opens in its own YouTube app
 		if about := device.About(d.Value("kind")); !about.Casts() && about.YouTube && !route.To(d.Value("host"), d.Value("remote")).Remote() {
-			py.AsObject(tvs[len(tvs)-1]).Set("can_cast_youtube", true)
+			jsonv.AsObject(tvs[len(tvs)-1]).Set("can_cast_youtube", true)
 		}
 	}
 	speakers := []any{}
 	for _, n := range snames {
 		d := sall[n]
 		plays := device.AboutSpeaker(d.Value("kind")).Casts != nil && d.Value("host") != "" && demomode.Active() == nil // (a demo casts to its TV)
-		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
+		speakers = append(speakers, jsonv.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
 			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("can_cast", plays).
 			Set("current", d.Value("name") == speakerID))
 	}
-	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
-		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
+	out := jsonv.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
+		Set("setup", jsonv.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes())
 	if cast != nil {
 		out.Set("cast", cast)
@@ -254,7 +254,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}
 		data, err := json.Marshal(remotecontrol.Decide(report))
 		if err == nil {
-			if controls, err := py.Load(data); err == nil {
+			if controls, err := jsonv.Load(data); err == nil {
 				out.Set("contextual", controls)
 			}
 		}
@@ -341,23 +341,23 @@ var lookAtScreen = func(ctx context.Context, s *screen.Screen) screen.Status { r
 func (c *command) screenNow(ctx context.Context) (says any) {
 	defer func() {
 		if recover() != nil {
-			says = py.NewObject()
+			says = jsonv.NewObject()
 		}
 	}()
 	if !screenHere() {
-		return py.NewObject()
+		return jsonv.NewObject()
 	}
 	dir, err := screen.RuntimeDir()
 	if err != nil {
-		return py.NewObject()
+		return jsonv.NewObject()
 	}
 	setting := func(name string) string { return or(os.Getenv(name), c.settings.Value(name)) }
 	now, err := json.Marshal(lookAtScreen(screen.OnlyLooking(ctx), newScreen(dir, setting)))
 	if err != nil {
-		return py.NewObject()
+		return jsonv.NewObject()
 	}
-	if says, err = py.Load(now); err != nil {
-		return py.NewObject()
+	if says, err = jsonv.Load(now); err != nil {
+		return jsonv.NewObject()
 	}
 	return says
 }
@@ -414,7 +414,7 @@ func scenes() []any {
 			f.Close()
 		}
 		desc, _, _ = strings.Cut(desc, "\t")
-		out = append(out, py.NewObject().Set("name", n).Set("description", desc))
+		out = append(out, jsonv.NewObject().Set("name", n).Set("description", desc))
 	}
 	return out
 }

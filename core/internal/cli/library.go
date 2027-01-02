@@ -15,12 +15,13 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // rimokon library: media servers set up, searched and forgotten, as library.py did it but for
@@ -88,7 +89,7 @@ func (b *rimokon) library(args []string) int {
 	case "browse":
 		err = b.untilStopped(ctx, func(ctx context.Context) error { return b.libraryDLNABrowse(ctx, args) })
 	default:
-		err = fmt.Errorf("unknown command %s (rimokon library --help)", py.Repr(cmd))
+		err = fmt.Errorf("unknown command %s (rimokon library --help)", textfmt.Repr(cmd))
 	}
 	return b.libraryEnd(err)
 }
@@ -229,7 +230,7 @@ func readLine(ctx context.Context, from io.Reader) (string, error) {
 	defer release()
 	var line []byte
 	one := make([]byte, 1)
-	for len(line) < py.StdinLineMax {
+	for len(line) < textfmt.StdinLineMax {
 		n, err := in.Read(one)
 		if n == 1 {
 			if one[0] == '\n' {
@@ -248,7 +249,7 @@ func readLine(ctx context.Context, from io.Reader) (string, error) {
 
 // unknownOption names an option library doesn't have.
 func unknownOption(o string) error {
-	return exitcode.Wrong("unknown option %s (rimokon library --help)", py.Repr(o))
+	return exitcode.Wrong("unknown option %s (rimokon library --help)", textfmt.Repr(o))
 }
 
 func (b *rimokon) libraryAdd(ctx context.Context, args []string) (err error) {
@@ -276,7 +277,7 @@ func (b *rimokon) libraryAdd(ctx context.Context, args []string) (err error) {
 		}
 	}
 	if !config.IsName(l.Name) {
-		return exitcode.Wrong("a library's name is lowercase letters, digits and _, not %s", py.Repr(l.Name))
+		return exitcode.Wrong("a library's name is lowercase letters, digits and _, not %s", textfmt.Repr(l.Name))
 	}
 	if err := config.LibraryEditable(l.Name); err != nil { // before asking for anything
 		return err
@@ -354,7 +355,7 @@ func (b *rimokon) withToken(ctx context.Context, l library.Library, prompt, none
 	if err != nil {
 		return nil, err
 	}
-	if token = py.Strip(token); token == "" { // a paste brings spaces
+	if token = textfmt.Strip(token); token == "" { // a paste brings spaces
 		return nil, errors.New(none)
 	}
 	return l.With(token), nil
@@ -366,7 +367,7 @@ func (b *rimokon) signIn(ctx context.Context, l library.Library, user string) (*
 		if err != nil {
 			return nil, err
 		}
-		if user = py.Strip(said); user == "" {
+		if user = textfmt.Strip(said); user == "" {
 			return nil, errors.New("no user given")
 		}
 	}
@@ -386,13 +387,13 @@ func (b *rimokon) libraryList(args []string) error {
 	if asJSON {
 		rows := []any{}
 		for _, l := range libs {
-			row := py.NewObject().Set("name", l.Name).Set("kind", l.Kind).Set("url", l.URL).Set("signed_in", l.Token() != "")
+			row := jsonv.NewObject().Set("name", l.Name).Set("kind", l.Kind).Set("url", l.URL).Set("signed_in", l.Token() != "")
 			if l.Kind == library.DLNAKind {
 				row.Set("verified", l.Server != "").Set("authentication_required", false)
 			}
 			rows = append(rows, row)
 		}
-		fmt.Fprintln(b.stdout, py.Dumps(rows, true))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(rows, true))
 		return nil
 	}
 	if len(libs) == 0 {
@@ -463,7 +464,7 @@ func (b *rimokon) libraryBrowse(ctx context.Context, cmd string, args []string) 
 		case a == "--library" && len(args) > 1:
 			want, args = args[1], args[1:]
 		case a == "--limit" && len(args) > 1:
-			n, ok := py.Int(args[1])
+			n, ok := textfmt.Int(args[1])
 			if !ok {
 				return exitcode.Wrong("--limit takes a number")
 			}
@@ -485,13 +486,13 @@ func (b *rimokon) libraryBrowse(ctx context.Context, cmd string, args []string) 
 		if len(words) > 0 {
 			return usage
 		}
-		line, err := py.StdinLine(os.Stdin, false)
+		line, err := textfmt.StdinLine(os.Stdin, false)
 		if err != nil {
 			return err
 		}
 		words = []string{line}
 	}
-	query := py.Strip(strings.Join(words, " "))
+	query := textfmt.Strip(strings.Join(words, " "))
 	if cmd == "search" && query == "" {
 		return usage
 	}
@@ -660,7 +661,7 @@ func (b *rimokon) printRows(rows []library.Row, asJSON bool) {
 		for _, r := range rows {
 			all = append(all, r.Object())
 		}
-		fmt.Fprintln(b.stdout, py.Dumps(all, false))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(all, false))
 		return
 	}
 	if len(rows) == 0 {

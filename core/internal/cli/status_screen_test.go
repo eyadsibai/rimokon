@@ -7,9 +7,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Something wrong in the screen's part costs that part alone.
@@ -22,12 +22,12 @@ func TestScreenNow_AFaultThere(t *testing.T) {
 	t.Cleanup(func() { lookAtScreen = was })
 	lookAtScreen = func(context.Context, *screen.Screen) screen.Status { panic("a fault") }
 	c := &command{rimokon: &rimokon{settings: config.NewDict(), stdout: io.Discard, stderr: io.Discard}}
-	if got := py.Dumps(c.screenNow(context.Background()), false); got != "{}" {
+	if got := jsonv.Dumps(c.screenNow(context.Background()), false); got != "{}" {
 		t.Errorf("a fault gives %s", got)
 	}
 	lookAtScreen = func(context.Context, *screen.Screen) screen.Status { return screen.Status{Audio: "local"} }
 	want := `{"active": false, "mode": "", "layout": "", "output": "", "sunshine": false, "streaming": false, "audio": "local"}`
-	if got := py.Dumps(c.screenNow(context.Background()), false); got != want {
+	if got := jsonv.Dumps(c.screenNow(context.Background()), false); got != want {
 		t.Errorf("it says %s, want %s", got, want)
 	}
 }

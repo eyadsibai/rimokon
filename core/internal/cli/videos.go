@@ -9,7 +9,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // rimokon videos: the videos in RIMOKON_VIDEO_DIRS (~/Videos, ~/Downloads and ~/Movies by default),
@@ -59,7 +60,7 @@ func (b *rimokon) videos() int {
 		for i, f := range found {
 			folder, name := splitPath(f.path)
 			field := func(k, v string, last bool) {
-				fmt.Fprintf(&out, "    %s: %s", py.DumpsUnicode(k), v)
+				fmt.Fprintf(&out, "    %s: %s", jsonv.DumpsUnicode(k), v)
 				if !last {
 					out.WriteByte(',')
 				}
@@ -69,9 +70,9 @@ func (b *rimokon) videos() int {
 			field("mtime", fmt.Sprint(int64(f.mtime)), false)
 			field("size", fmt.Sprint(f.size), false)
 			field("subtitles", fmt.Sprint(subs.has(f.path)), false)
-			field("path", py.DumpsUnicode(f.path), false)
-			field("name", py.DumpsUnicode(name), false)
-			field("folder", py.DumpsUnicode(tilde(folder, home)), true)
+			field("path", jsonv.DumpsUnicode(f.path), false)
+			field("name", jsonv.DumpsUnicode(name), false)
+			field("folder", jsonv.DumpsUnicode(tilde(folder, home)), true)
 			out.WriteString("  }")
 			if i < len(found)-1 {
 				out.WriteByte(',')
@@ -122,7 +123,7 @@ func videoTimestamp(mtime time.Time) float64 {
 }
 
 func isVideo(name string) bool {
-	low := py.Lower(name)
+	low := textfmt.Lower(name)
 	for _, end := range videoEndings {
 		if strings.HasSuffix(low, end) {
 			return true
@@ -164,7 +165,7 @@ func tilde(folder, home string) string {
 type subtitleFinder map[string][]string
 
 func (s subtitleFinder) has(video string) bool {
-	base, _ := py.Splitext(video)
+	base, _ := textfmt.Splitext(video)
 	if st, err := os.Stat(base + ".srt"); err == nil && st.Mode().IsRegular() {
 		return true
 	}

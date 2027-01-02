@@ -14,12 +14,12 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/musiccast" // registers the musiccast speaker driver
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/sonos"     // registers the sonos speaker driver
 	"github.com/eyadsibai/rimokon/core/internal/planning"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The speakers: rimokon vol, mute and unmute through the speaker linked to the TV (or picked
@@ -380,7 +380,7 @@ var signedPattern = lazy.Pattern(`^[+-]?\p{Nd}+$`)
 // sonos.py; only a number past ±9223372036854775807 (what an int holds), which sonos.py
 // would send too, is refused here, as a usage error.
 func signedNumber(s string) (int, bool) {
-	s = py.Strip(s)
+	s = textfmt.Strip(s)
 	if !signedPattern.MatchString(s) {
 		return 0, false
 	}
@@ -402,7 +402,7 @@ func signedNumber(s string) (int, bool) {
 func saturated(digits string, most int) (int, bool) {
 	n := 0
 	for _, r := range digits {
-		d := py.DigitValue(r)
+		d := textfmt.DigitValue(r)
 		if n > (most-d)/10 {
 			return most, true
 		}

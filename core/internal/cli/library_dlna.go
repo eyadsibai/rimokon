@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -126,7 +126,7 @@ func (b *rimokon) libraryDLNABrowse(ctx context.Context, args []string) error {
 	if page.NextOffset != nil {
 		next = *page.NextOffset
 	}
-	fmt.Fprintln(b.stdout, py.Dumps(py.NewObject().Set("container", page.Container).Set("items", items).Set("next_offset", next), false))
+	fmt.Fprintln(b.stdout, jsonv.Dumps(jsonv.NewObject().Set("container", page.Container).Set("items", items).Set("next_offset", next), false))
 	return nil
 }
 
@@ -157,13 +157,13 @@ func (b *rimokon) findDLNALibraries(ctx context.Context, args []string) error {
 		client.Close()
 		title := discover.Clean(client.Name)
 		if asJSON {
-			rows = append(rows, py.NewObject().Set("name", title).Set("url", candidate.Location).Set("server", client.UDN))
+			rows = append(rows, jsonv.NewObject().Set("name", title).Set("url", candidate.Location).Set("server", client.UDN))
 		} else {
 			fmt.Fprintf(b.stdout, "%s  %s\n", title, candidate.Location)
 		}
 	}
 	if asJSON {
-		fmt.Fprintln(b.stdout, py.Dumps(rows, false))
+		fmt.Fprintln(b.stdout, jsonv.Dumps(rows, false))
 	}
 	return nil
 }

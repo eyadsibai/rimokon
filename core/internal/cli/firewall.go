@@ -20,7 +20,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/doctor"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
@@ -35,7 +34,7 @@ func (b *rimokon) waitTV(ctx context.Context, name string, args []string) int {
 	secs := 40
 	if len(args) > 0 {
 		n, err := strconv.Atoi(args[0])
-		if err != nil || !py.IsDigits(args[0]) || n > 1<<20 || len(args) > 1 {
+		if err != nil || !textfmt.IsDigits(args[0]) || n > 1<<20 || len(args) > 1 {
 			return b.die("usage: rimokon wait-tv [seconds]")
 		}
 		secs = n
@@ -214,7 +213,7 @@ func (b *rimokon) changesUfw(ctx context.Context, action, who, letIn string) (co
 	}
 	// As discover.CastingPort reads it, and the caster takes it (a number as Python's int()
 	// reads one); before sudo asks for a password
-	if n, ok := py.Int(os.Getenv("RIMOKON_DLNA_PORT")); ok && n.Sign() == 0 {
+	if n, ok := textfmt.Int(os.Getenv("RIMOKON_DLNA_PORT")); ok && n.Sign() == 0 {
 		return b.die("RIMOKON_DLNA_PORT=0 has the caster take any free port as it starts casting, which a firewall rule " +
 			"can't follow: set RIMOKON_DLNA_PORT to a port of its own (8765 by default) first"), false
 	}
@@ -367,7 +366,7 @@ func letIn(tv *config.Dict) string {
 
 // forCasting is what has to be let in for a cast. free is that no rule can say it.
 func forCasting(let string) (says string, free bool) {
-	if n, ok := py.Int(os.Getenv("RIMOKON_DLNA_PORT")); ok && n.Sign() == 0 {
+	if n, ok := textfmt.Int(os.Getenv("RIMOKON_DLNA_PORT")); ok && n.Sign() == 0 {
 		return "casting picks a free port each time, which no rule can follow (set cast.dlna_port)", true
 	}
 	return let + fmt.Sprintf("TCP and UDP %d for casting", discover.CastingPort()), false
@@ -472,7 +471,7 @@ func (b *rimokon) screenPorts(ctx context.Context, name string, ip netip.Addr, r
 func (b *rimokon) sudo(ctx context.Context, out io.Writer, args ...string) bool {
 	shown := "sudo"
 	for _, a := range args {
-		shown += " " + py.ShellQuote(a)
+		shown += " " + textfmt.ShellQuote(a)
 	}
 	fmt.Fprintln(b.stderr, "running:  "+shown)
 	return soon(ctx, func() bool {

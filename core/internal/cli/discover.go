@@ -12,10 +12,10 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -215,7 +215,7 @@ func unasked(short discover.Shortfall) (says string) {
 func devicesJSON(devices []discover.Device, setUpAs func(discover.Device) string) string {
 	var objects []string
 	for _, d := range devices {
-		text := func(key, value string) string { return fmt.Sprintf("    %q: %s", key, py.DumpsUnicode(value)) }
+		text := func(key, value string) string { return fmt.Sprintf("    %q: %s", key, jsonv.DumpsUnicode(value)) }
 		fields := []string{text("ip", d.IP), text("kind", d.Kind), text("name", d.Name), text("manufacturer", d.Maker),
 			text("model", d.Model), fmt.Sprintf("    \"can_cast\": %v", d.CanCast),
 			fmt.Sprintf("    \"can_control\": %v", d.CanControl), text("cast", d.Cast)}

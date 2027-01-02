@@ -9,9 +9,9 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -51,8 +51,8 @@ func TestTheStatusSaysThatATailscaleNameIsAway(t *testing.T) {
 		there := answeringDriver{answering{info: device.Info{Kind: "lg", Name: "den"}, status: device.Status{Power: "Active", Answered: device.Answered{Power: true}}}}
 		c := &command{rimokon: &rimokon{stdout: &out, stderr: io.Discard, settings: settings}, drv: there, tv: "den", kind: "lg"}
 		code := c.statusJSON(t.Context(), tv, false, false)
-		v, err := py.Load([]byte(out.String()))
-		said := py.AsObject(py.AsObject(v).Get("tv"))
+		v, err := jsonv.Load([]byte(out.String()))
+		said := jsonv.AsObject(jsonv.AsObject(v).Get("tv"))
 		if got := fmt.Sprint(said.Get("can_cast"), " ", said.Get("via")); code != 0 || err != nil || got != want {
 			t.Errorf("with %q: exit %d, %v, %q, want %q", setting, code, err, got, want)
 		}

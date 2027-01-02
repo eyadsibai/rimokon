@@ -19,8 +19,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const peekSignalRole = "RIMOKON_TEST_PEEK_SIGNAL_ROLE"
@@ -91,7 +91,7 @@ func TestPeekTerminalSignalOrdering(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wrapper := "#!/bin/sh\nexport " + peekSignalRole + "=viewer\nexec " + py.ShellQuote(exe) + ` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"` + "\n"
+			wrapper := "#!/bin/sh\nexport " + peekSignalRole + "=viewer\nexec " + textfmt.ShellQuote(exe) + ` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"` + "\n"
 			if err := os.WriteFile(filepath.Join(dir, "mpv"), []byte(wrapper), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -368,7 +368,7 @@ func TestKilledPeekStopsViewer(t *testing.T) {
 		t.Fatal(err)
 	}
 	mpv := filepath.Join(dir, "mpv")
-	if err := os.WriteFile(mpv, []byte("#!/bin/sh\nexport "+peekSignalRole+"=viewer\nexec "+py.ShellQuote(exe)+` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"`+"\n"), 0700); err != nil {
+	if err := os.WriteFile(mpv, []byte("#!/bin/sh\nexport "+peekSignalRole+"=viewer\nexec "+textfmt.ShellQuote(exe)+` -test.run=^TestPeekTerminalSignalOrdering$ -- "$@"`+"\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 18*time.Second)
