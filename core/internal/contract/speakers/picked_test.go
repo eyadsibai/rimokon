@@ -3,6 +3,7 @@
 package speakers
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -10,7 +11,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
-// -s, --speaker, --sonos, BEAM_SPEAKER and BEAM_SONOS pick the speaker, whatever the TV's link.
+// -s, --speaker and BEAM_SPEAKER pick the speaker, whatever the TV's link. (--sonos and RIMOKON_SONOS did too, until
+// v0.14.0: they're refused, and no speaker hears of it.)
 
 // failsWith is beam <args> exiting code, printing nothing and saying err.
 func (h *home) failsWith(code int, err string, args ...string) {
@@ -29,8 +31,8 @@ func TestSonosPicked_WithoutALinkVolIsTheTVs(t *testing.T) {
 
 func TestSonosPicked_ByNamePrefixAndAddress(t *testing.T) {
 	h := newLinked(t, "")
-	for _, args := range [][]string{{"-s", "arc"}, {"-s", "ar"}, {"--speaker", "arc"}, {"--speaker=arc"}, {"--sonos", "arc"},
-		{"--sonos=arc"}, {"-s", "127.0.0.1"}, {"-s", "sonos:127.0.0.1"}} {
+	for _, args := range [][]string{{"-s", "arc"}, {"-s", "ar"}, {"--speaker", "arc"}, {"--speaker=arc"},
+		{"-s", "127.0.0.1"}, {"-s", "sonos:127.0.0.1"}} {
 		set(t, h.sonos, to{"clear": true})
 		h.ok("25\n", append(args, "vol")...)
 		want(t, name(args)+": actions", actions(h.sonos), []string{"GetVolume"})
@@ -40,18 +42,30 @@ func TestSonosPicked_ByNamePrefixAndAddress(t *testing.T) {
 
 func TestSonosPicked_FromTheEnvironment(t *testing.T) {
 	h := newLinked(t, "")
-	for _, v := range []string{"BEAM_SPEAKER", "BEAM_SONOS"} {
-		h.with(v+"=arc").ok("", "vol", "33")
-		want(t, v+": the volume", h.sonosVolume(), 33)
+	h.with("BEAM_SPEAKER=arc").ok("", "vol", "33")
+	want(t, "the volume", h.sonosVolume(), 33)
+	h.tvUntouched()
+}
+
+func TestSonosPicked_NotByTheOtherNamesItHad(t *testing.T) {
+	h := newLinked(t, "")
+	const unknown = "beam: unknown command or scene '%s' (rimokon --help, rimokon scenes)\n"
+	h.failsWith(2, fmt.Sprintf(unknown, "--sonos"), "--sonos", "arc", "vol", "33")
+	h.failsWith(2, fmt.Sprintf(unknown, "--sonos=arc"), "--sonos=arc", "vol", "33")
+	h.Person().With("RIMOKON_SONOS=arc").Run("rimokon", "vol", "33").Want(2, "",
+		"rimokon: the variable RIMOKON_SONOS is called RIMOKON_SPEAKER now; set that one instead\n")
+	h.configured("", h.speakerLines(), "[environment]\nRIMOKON_SONOS = 'arc'\n")
+	if r := h.Beam("vol", "33"); r.Code != 2 || !strings.Contains(r.Err, "RIMOKON_SONOS is called RIMOKON_SPEAKER now: write that instead") {
+		t.Errorf("in config.toml: %+v", r)
 	}
+	want(t, "what the speaker was asked", actions(h.sonos), []string{})
 	h.tvUntouched()
 }
 
 func TestSonosPicked_FromTheConfig(t *testing.T) {
 	h := newLinked(t, "")
-	h.configured("", h.speakerLines(), "[environment]\nBEAM_SPEAKER = 'arc'\n")
+	h.configured("", h.speakerLines(), "[environment]\nRIMOKON_SPEAKER = 'arc'\n")
 	h.ok("25\n", "vol")
-	h.configured("", h.speakerLines(), "[environment]\nBEAM_SONOS = 'arc'\n")
 	h.ok("", "mute")
 	want(t, "muted", h.sonos.State().Muted, true)
 }
@@ -135,8 +149,7 @@ func TestSecondSonos_StatusSaysWhich(t *testing.T) {
 func TestSecondSonos_JSONSaysWhich(t *testing.T) {
 	h, kitchen := newSecondSonos(t)
 	j := h.status(speaker("kitchen", "sonos", 40, false, "PLAYING"))
-	j.Speaker.Host, j.Sonos.Host = kitchen.Host(), kitchen.Host()
-	j.Speaker.CanGroup, j.Sonos.CanGroup = true, true // with arc
+	j.Speaker.Host, j.Speaker.CanGroup = kitchen.Host(), true // with arc
 	// Native tables retain source order. The kitchen was appended last.
 	j.Speakers = append(j.Speakers, speakerEntry{ID: "kitchen", Kind: "sonos", Name: "Sonos", Host: kitchen.Host(), CanCast: true, Current: true})
 	h.ok(jq(t, j), "-s", "kitchen", "status", "--json")
@@ -235,6 +248,6 @@ func TestOtherTVs_BeamSonosWithNoTV(t *testing.T) {
 	want(t, "muted", h.sonos.State().Muted, true)
 	h.failsWith(2, sonosUsage, "sonos")
 	h.ConfigTOML("")
-	h.fails("beam: no speaker set up (rimokon setup finds them)\n", "sonos", "volume")
+	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
 	h.tvUntouched()
 }

@@ -100,14 +100,13 @@ func TestLaunchdRunsTheWorkerEveryMinute(t *testing.T) {
 	for _, want := range []string{
 		"<string>" + LaunchdLabel + "</string>", "rimokon &lt;&amp; &#34;co&#34;&gt;</string>\n\t\t<string>--sleep-timer</string>\n\t\t<string>schedule-worker</string>",
 		"<key>StartCalendarInterval</key>\n\t<dict/>", "<key>XDG_STATE_HOME</key>\n\t\t<string>" + m.home + "/state</string>",
-		"<key>BEAM_NO_DISCOVERY</key>\n\t\t<string>1</string>",
 		"<key>AssociatedBundleIdentifiers</key>\n\t<string>tv.beam.Beam</string>", // macos/build-app.sh's
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "never-persist-me") || strings.Contains(text, "RunAtLoad") || strings.Contains(text, "KeepAlive") {
+	if strings.Contains(text, "never-persist-me") || strings.Contains(text, "DISCOVERY") || strings.Contains(text, "RunAtLoad") || strings.Contains(text, "KeepAlive") {
 		t.Errorf("the agent is\n%s", text)
 	}
 	if m.loaded() != m.plist() {
@@ -223,7 +222,7 @@ func TestLaunchdLeavesWhatIsntItsOwn(t *testing.T) {
 		"an added key":      strings.Replace(mine, "\t<key>StartCalendarInterval</key>", "\t<key>RunAtLoad</key>\n\t<true/>\n\t<key>StartCalendarInterval</key>", 1),
 		"another worker":    strings.Replace(mine, "schedule-worker", "other", 1),
 		"a second launcher": strings.Replace(mine, "\t\t<string>--sleep-timer</string>\n", "\t\t<string>x</string>\n\t\t<string>--sleep-timer</string>\n", 1),
-		"another variable":  strings.Replace(mine, "BEAM_NO_DISCOVERY", "OTHER", 1),
+		"another variable":  strings.Replace(mine, "<key>PATH<", "<key>OTHER<", 1),
 	} {
 		if text == mine {
 			t.Fatalf("%s: nothing changed", name)

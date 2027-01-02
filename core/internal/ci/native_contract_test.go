@@ -30,7 +30,7 @@ func TestMacContractShardsUseReleaseArtifact(t *testing.T) {
 	for _, want := range []string{
 		`name: macos-contract-go (${{ matrix.shard }}/3)`,
 		`shard: [1, 2, 3]`,
-		`CGO_ENABLED=0 go build -trimpath -o ../.local/bin/beam ./cmd/rimokon`,
+		`CGO_ENABLED=0 go build -trimpath -o ../.local/bin/rimokon ./cmd/rimokon`,
 	} {
 		if !strings.Contains(job, want) {
 			t.Errorf("native contract artifact job is missing %q", want)
@@ -39,7 +39,7 @@ func TestMacContractShardsUseReleaseArtifact(t *testing.T) {
 	before, step := beforeAndStep(t, job, macContractRun)
 	for _, want := range []string{
 		`working-directory: core`,
-		`RIMOKON_BIN: ${{ github.workspace }}/.local/bin/beam`,
+		`RIMOKON_BIN: ${{ github.workspace }}/.local/bin/rimokon`,
 		`RIMOKON_CONTRACT_STRICT: "1"`,
 		`go run ./cmd/contract-shards run job:${{ strategy.job-index }}/${{ strategy.job-total }}`,
 	} {
@@ -50,7 +50,7 @@ func TestMacContractShardsUseReleaseArtifact(t *testing.T) {
 	if strings.Contains(step, "if:") || strings.Contains(step, "continue-on-error:") {
 		t.Error("all planned native contract shards must run and report failure")
 	}
-	if !strings.Contains(before, "go build -trimpath -o ../.local/bin/beam") {
+	if !strings.Contains(before, "go build -trimpath -o ../.local/bin/rimokon") {
 		t.Error("release artifact must be built before the shards run")
 	}
 	if strings.Contains(job, "./internal/contract/...") {

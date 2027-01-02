@@ -50,7 +50,7 @@ func (b *beam) own(words []string) (code int, done bool) {
 	if !isOwn(words) {
 		return 0, false
 	}
-	b.words, b.logAs = words, "beam"
+	b.words = words
 	if code, done := b.commandHelp(words); done {
 		return code, true
 	}
@@ -61,10 +61,7 @@ func (b *beam) own(words []string) (code int, done bool) {
 	switch cmd { // before the config, which may be what's wrong
 	case "settings":
 		b.logAs = "-"
-		if len(args) > 0 && args[0] == "move" {
-			return b.settingsMove(args[1:]), true
-		}
-		return b.settingsMigration(args), true
+		return b.settingsCommandLine(args), true
 	case "log":
 		b.logAs = "-"
 		return b.log(args), true
@@ -121,9 +118,10 @@ func (b *beam) own(words []string) (code int, done bool) {
 	return 0, true
 }
 
-const settingsMoveUsage = "rimokon settings move\nGive the settings, state and cache folders their new name, rimokon. The old name stays as a link. A folder your dotfiles manage is left alone.\n"
+const settingsMoveUsage = "rimokon settings move\nBring the settings, pairing keys, state and cache of v0.13 or older, whose folders were called beam. " +
+	"The old name stays as a link. What your dotfiles manage stays too, and it says what to do about it.\n"
 
-// settingsMove is beam settings move (config.MoveFolders).
+// settingsMove is rimokon settings move (config.MoveFolders).
 func (b *beam) settingsMove(args []string) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(b.stdout, settingsMoveUsage)
@@ -165,20 +163,17 @@ func (b *beam) settingsMove(args []string) int {
 	return 0
 }
 
-func (b *beam) settingsMigration(args []string) int {
-	const usage = settingsMoveUsage + "rimokon settings migrate [--print]\nConvert the former plain config to config.toml once. --print writes only the conversion to stdout. The converter will be removed in a later release.\n"
-	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" || len(args) == 2 && args[0] == "migrate" && (args[1] == "--help" || args[1] == "-h") {
-		fmt.Fprint(b.stdout, usage)
+// settingsCommandLine is beam settings, which has one command.
+func (b *beam) settingsCommandLine(args []string) int {
+	switch {
+	case len(args) == 0 || args[0] == "--help" || args[0] == "-h":
+		fmt.Fprint(b.stdout, settingsMoveUsage)
 		return 0
-	}
-	if args[0] != "migrate" || len(args) > 2 || len(args) == 2 && args[1] != "--print" {
-		fmt.Fprint(b.stderr, usage)
+	case args[0] != "move":
+		fmt.Fprint(b.stderr, settingsMoveUsage)
 		return 2
 	}
-	if err := config.MigrateLegacy(len(args) == 2, b.stdout, b.stderr); err != nil {
-		return b.failed(err)
-	}
-	return 0
+	return b.settingsMove(args[1:])
 }
 
 // complete is beam --complete tvs|speakers, for the shells' completions: the same lists, from the
@@ -193,13 +188,9 @@ func (b *beam) complete(what string) int {
 		return 0
 	}
 	// A file it can't read: nothing to offer (a list from half of them
-	// would mislead). An old config gets the explicit migration instructions.
+	// would mislead).
 	s, err := config.Settings()
 	if err != nil {
-		var legacy config.LegacyConfig
-		if errors.As(err, &legacy) {
-			return b.failed(err)
-		}
 		return 1
 	}
 	os.Setenv("BEAM_TV", cmp.Or(b.wantTV, s.Value("BEAM_TV")))
@@ -242,6 +233,12 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 			b.exportSnapshot(snapshot.Environment, config.NewDict())
 			return exit(b.web(context.Background(), "", args))
 		}
+	case "videos": // this computer's, whatever the TV
+		if len(args) > 0 {
+			return errors.New("usage: rimokon videos")
+		}
+		exportEnvironment(snapshot.Environment)
+		return exit(b.videos())
 	case "tvs", "speakers": // they need no current TV: one that's gone marks none
 		if len(args) == 0 {
 			if names, _ := config.TVs(s); cmd == "tvs" && len(names) == 0 {
@@ -270,7 +267,7 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	os.Setenv("BEAM_TV", name)
 	os.Setenv("BEAM_TV_KIND", tv.Value("kind"))
 	switch cmd {
-	case "setup", "firewall", "wait-tv", "sleep", "web", "apps", "videos", "discover": // export the settings for their programs and drivers
+	case "setup", "firewall", "wait-tv", "sleep", "web", "apps", "discover": // export the settings for their programs and drivers
 		b.exportSnapshot(snapshot.Environment, tv)
 	}
 	switch cmd {
@@ -296,7 +293,7 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	if err != nil {
 		return err
 	}
-	want := cmp.Or(b.wantSp, s.Value("BEAM_SPEAKER"), s.Value("BEAM_SONOS"))
+	want := cmp.Or(b.wantSp, s.Value("BEAM_SPEAKER"))
 	if _, err := config.ResolveSpeaker(want, tv, s, false); err != nil {
 		return err
 	}
@@ -314,11 +311,6 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 		return exit(b.sleepOf(context.Background(), tv, args))
 	case "apps":
 		return exit(b.favourites(b.nobodyTyped(context.Background(), append([]string{"apps"}, args...)), tv, args))
-	case "videos":
-		if len(args) > 0 {
-			return errors.New("usage: rimokon videos")
-		}
-		return exit(b.videos())
 	case "web":
 		return exit(b.web(context.Background(), name, args))
 	case "wait-tv":
@@ -340,18 +332,11 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 }
 
 // failed says why a change or a list couldn't be made. What's wrong with the word given or
-// the config is exit 2, as tvcommon's LookupError and ValueError. Migration-required
-// is a permanent configuration error, and other failures are 1.
+// the config is exit 2, as tvcommon's LookupError and ValueError, and other failures are 1.
 func (b *beam) failed(err error) int {
 	var code stopped
 	if errors.As(err, &code) {
 		return int(code)
-	}
-	var legacy config.LegacyConfig
-	if errors.As(err, &legacy) {
-		fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
-		b.logErr = "settings migration required"
-		return config.LegacyConfigExit
 	}
 	var notPlain config.NotPlain
 	if errors.As(err, &notPlain) { // (what it says of the line, the log has none of)

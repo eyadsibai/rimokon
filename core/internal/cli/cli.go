@@ -2,7 +2,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -34,7 +33,7 @@ var commandWords = []string{"", "-h", "--help", "help", "version", "--version", 
 	"use", "link", "forget", "status", "explain", "tv", "on", "off", "apps", "sonos", "speaker", "sound-mode", "picture-mode", "vol", "volume", "mute", "unmute",
 	"pipe", "remote", "app", "show", "shows", "close", "input", "key", "notify", "alert", "open", "type", "gridtype", "voice", "shot", "peek",
 	"play", "pause", "stop", "ff", "rew", "pair", "cast", "seek", "videos", "library", "palette", "gui", "screen", "headless", "devmode", "wait-tv", "firewall",
-	"mpris", "mqtt", "menu", "web", "doctor", "agents", "mcp", "youtube", "logs", "log", "adapters", "test-screen", "demo", "message", "present", "move"}
+	"mpris", "mqtt", "menu", "omarchy", "web", "doctor", "agents", "mcp", "youtube", "logs", "log", "adapters", "test-screen", "demo", "message", "present", "move"}
 
 func isCommand(word string) bool {
 	for _, c := range commandWords {
@@ -52,6 +51,7 @@ type beam struct {
 	startedAs      string   // invocation path, which may be a symlink that survives upgrades
 	serves         bool     // it runs until it's stopped: a signal is how it ends, and no error
 	stdout, stderr io.Writer
+	warn           io.Writer // where it says that an app opened without its startup volume, when it says nothing else (nil: stderr)
 	wantTV, wantSp string
 	windowKind     string // the kind of the TV a window command names (window.go)
 	windowDefault  string // the default TV a new window app starts on, when none is named
@@ -59,7 +59,7 @@ type beam struct {
 	windowSpeaker, windowSpeakerKind string
 	explicitTV                       string // the literal TV selector passed on the command line, before prefix matching
 	explicitTVSet                    bool   // an explicit selector may be empty
-	explicitSpSet                    bool   // -s, --speaker or --sonos, even if empty
+	explicitSpSet                    bool   // -s or --speaker, even if empty
 	// A scene's line for the scene's TV (BEAM_SCENE_TV, from sceneLine): sceneTV is the TV the
 	// scene was told, none for the current one, which its commands go by once BEAM_TV's found
 	inScene bool
@@ -70,7 +70,8 @@ type beam struct {
 	words    []string       // the command, past the options and a TV's name: for the log's line
 	logErr   string         // the error for the log's line, when stderr's names what mustn't be logged
 	endBy    syscall.Signal // the signal Main ends this process by, when one stopped the command
-	logAs    string         // the component of the log's line ("": beam-core; "-": no line)
+	logAs    string         // "-": no line in the log
+	left     *config.Left   // what stops every command since an older version (run): nothing is logged then
 	undo     *undoable      // beam setup's, while a TV is half set up
 	byItself bool           // nobody typed it, so the TV doesn't ask whether to pair (nobodyTyped)
 	times    int            // how often a volume key was pressed, for beam web's vol up or down (0: once)
@@ -84,7 +85,6 @@ func Main(args []string) int { return MainContext(context.Background(), args) }
 // MainContext runs the command with an explicitly owned lifetime (the demo).
 func MainContext(ctx context.Context, args []string) int {
 	start := time.Now()
-	args = sleepFiring(args)
 	errs := &rimokonlog.LastLine{W: os.Stderr}
 	b := &beam{env: os.Environ(), executable: executablePath(), startedAs: invocationPath(), stdout: os.Stdout, stderr: errs}
 	// A scene's line has both (sceneLine); BEAM_SCENE_TV alone is ignored.
@@ -97,33 +97,22 @@ func MainContext(ctx context.Context, args []string) int {
 		os.Unsetenv("BEAM_SCENES")
 	}
 	code := b.run(ctx, args)
-	// Record the command's result with its existing log component.
 	name, quiet := rimokonlog.Name(b.words, isScene)
 	lastErr := b.logErr
 	if lastErr == "" {
 		lastErr = strings.TrimPrefix(errs.Last(), naming.Command()+": ") // redacted by rimokonlog
 	}
-	if b.serves && b.endBy != 0 {
-		rimokonlog.Stopped(b.logAs, name, code, time.Since(start))
-	} else if b.logAs != "-" {
-		rimokonlog.CommandBy(cmp.Or(b.logAs, "beam-core"), name, code, time.Since(start), lastErr, quiet)
+	switch {
+	case b.left != nil: // the log would be a file of a setup that isn't there yet
+	case b.serves && b.endBy != 0:
+		rimokonlog.Stopped(name, code, time.Since(start))
+	case b.logAs != "-":
+		rimokonlog.Command(name, code, time.Since(start), lastErr, quiet)
 	}
 	if b.endBy != 0 {
 		endBySignal(b.endBy)
 	}
 	return code
-}
-
-// sleepFiring is the command as a sleep timer of Beam 0.8.0 or older gives it, while its
-// process still waits (macOS): with BEAM_SLEEP_FIRING set, beam -t <tv> tv off is to turn off
-// the TV of exactly that name, or none, which beam --sleep-timer off <tv> does. The variable
-// goes, so that nothing beam runs takes it on.
-func sleepFiring(args []string) []string {
-	if os.Getenv("BEAM_SLEEP_FIRING") != "" && len(args) == 4 && args[0]+" "+args[2]+" "+args[3] == "-t tv off" {
-		args = []string{sleeptimer.Hidden, "off", args[1]}
-	}
-	os.Unsetenv("BEAM_SLEEP_FIRING")
-	return args
 }
 
 // executablePath resolves the binary at startup, before its versioned directory can
@@ -139,8 +128,7 @@ func executablePath() string {
 	return exe
 }
 
-// invocationPath keeps the user's stable beam entry (for example Homebrew's bin/beam).
-// The tv-screen entry uses the sibling one, by either name.
+// invocationPath keeps the user's stable entry (Homebrew's bin/rimokon, for example).
 func invocationPath() string {
 	path, err := exec.LookPath(os.Args[0])
 	if err != nil {
@@ -149,9 +137,6 @@ func invocationPath() string {
 	path, err = filepath.Abs(path)
 	if err != nil {
 		return ""
-	}
-	if filepath.Base(path) == "tv-screen" {
-		path = naming.Path(filepath.Dir(path))
 	}
 	return path
 }
@@ -180,13 +165,10 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 	b.explicitTV, b.explicitTVSet, b.explicitSpSet = "", false, false
 	b.wantTV = os.Getenv("BEAM_TV")
 	b.wantSp = os.Getenv("BEAM_SPEAKER")
-	if b.wantSp == "" {
-		b.wantSp = os.Getenv("BEAM_SONOS")
-	}
 	for len(args) > 0 {
 		a := args[0]
 		switch {
-		case a == "-t" || a == "--tv" || a == "-s" || a == "--speaker" || a == "--sonos":
+		case a == "-t" || a == "--tv" || a == "-s" || a == "--speaker":
 			if len(args) < 2 {
 				return nil, false
 			}
@@ -199,9 +181,9 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 		case strings.HasPrefix(a, "--tv="):
 			b.wantTV, args = a[len("--tv="):], args[1:]
 			b.explicitTV, b.explicitTVSet = b.wantTV, true
-		case strings.HasPrefix(a, "--speaker=") || strings.HasPrefix(a, "--sonos="):
+		case strings.HasPrefix(a, "--speaker="):
 			b.explicitSpSet = true
-			b.wantSp, args = a[strings.IndexByte(a, '=')+1:], args[1:]
+			b.wantSp, args = a[len("--speaker="):], args[1:]
 		default:
 			return args, true
 		}
@@ -209,7 +191,7 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 	return args, true
 }
 
-// isScene says whether ~/.config/beam/scenes/<word> is a scene (a file, as [[ -f ]]).
+// isScene says whether ~/.config/rimokon/scenes/<word> is a scene (a file, as [[ -f ]]).
 func isScene(word string) bool {
 	st, err := os.Stat(filepath.Join(config.ConfigDir(), "scenes", word))
 	return err == nil && st.Mode().IsRegular()
@@ -223,6 +205,15 @@ func (b *beam) run(ctx context.Context, args []string) int {
 	if !ok {
 		return 2
 	}
+	if b.left = config.LeftBehind(); b.left == nil {
+		b.left = config.OldVariables()
+	} else if slices.Equal(words, []string{"cast", "quit"}) { // settings move asks for it while a film is on
+		return b.runCast(ctx, "", "quit")
+	}
+	if b.left != nil && !worksWithout(words, b.left.Setup) {
+		b.die(b.left.What + "; " + b.left.Do)
+		return 2
+	}
 	if code, done := b.withoutSettings(ctx, words); done {
 		return code
 	}
@@ -231,6 +222,16 @@ func (b *beam) run(ctx context.Context, args []string) int {
 		return code
 	}
 	return b.carryOut(ctx, r)
+}
+
+// worksWithout says whether the words are a command that what's left of an older version (config.Left) doesn't stop:
+// help, the version, the check of everything, the move of the folders, and setup when that's the way on.
+func worksWithout(words []string, setup bool) bool {
+	if len(words) == 0 || helpFlag(words) != "" {
+		return true
+	}
+	return slices.Contains([]string{"", "help", "version", "--version", "doctor"}, words[0]) || setup && words[0] == "setup" ||
+		words[0] == "settings" && len(words) > 1 && words[1] == "move"
 }
 
 // commandLine is the command's words, past the options; false when an option has no value, which
@@ -262,6 +263,9 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	if len(words) > 0 && words[0] == "agents" {
 		return b.agents(words[1:]), true
 	}
+	if len(words) > 0 && words[0] == "omarchy" {
+		return b.omarchy(ctx, words[1:]), true
+	}
 	if len(words) > 0 && words[0] == "move" {
 		return b.movePlayback(ctx, words[1:]), true
 	}
@@ -280,6 +284,10 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 		}
 		return 0, true
 	}
+	if castForWindows(words) {
+		b.logAs = "-" // the caster has its own line
+		return caster.MainContext(ctx, words[1:]), true
+	}
 	if args, ok, err := b.alertWords(words, isScene); ok {
 		return b.alertCommand(ctx, args, err), true
 	}
@@ -296,24 +304,11 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	if code, done := b.commandHelp(words); done {
 		return code, true
 	}
-	if config.LegacyPending() != nil {
-		if code, done := b.beforeMigration(ctx, words); done {
-			return code, true
-		}
-	}
 	if code, done := b.windowForm(ctx, words); done {
 		return code, true
 	}
-	if len(words) == 1 && words[0] == "--widget-migrate" {
-		return b.widgetMigrate(ctx), true
-	}
-	if len(words) > 0 && words[0] == "--widget-status" {
-		if len(words) == 1 {
-			return b.widgetStatus(ctx, false), true
-		}
-		if len(words) == 2 && words[1] == "id" {
-			return b.widgetStatus(ctx, true), true
-		}
+	if len(words) == 1 && words[0] == "--widget-status" {
+		return b.widgetStatus(ctx), true
 	}
 	if adaptersForm(words) {
 		return b.adapters(ctx, words[1:]), true
@@ -354,37 +349,4 @@ func (b *beam) alertCommand(ctx context.Context, args []string, wrong error) int
 		return b.failed(err)
 	}
 	return b.alert(ctx, args, snapshot)
-}
-
-// beforeMigration is what works with only the former settings there: help, for no kind of TV in
-// particular, and stopping a cast.
-func (b *beam) beforeMigration(ctx context.Context, words []string) (code int, done bool) {
-	if ownCommand(words) == "help" {
-		return b.help(), true
-	}
-	if len(words) == 1 && words[0] == "cast" {
-		return b.casterWords(ctx, words), true
-	}
-	if len(words) != 2 {
-		return 0, false
-	}
-	if slices.Contains([]string{"-h", "--help", "help"}, words[1]) {
-		switch words[0] {
-		case "tv":
-			fmt.Fprint(b.stdout, lgHelp())
-			return 0, true
-		case "cast":
-			return b.casterWords(ctx, words), true
-		case "wait-tv":
-			return b.waitTV(ctx, "", words[1:]), true
-		default:
-			if !strings.HasPrefix(words[0], "-") && !isCommand(words[0]) && !isScene(words[0]) {
-				return b.help(), true
-			}
-		}
-	}
-	if words[0] == "cast" && words[1] == "quit" {
-		return b.casterWords(ctx, words), true
-	}
-	return 0, false
 }

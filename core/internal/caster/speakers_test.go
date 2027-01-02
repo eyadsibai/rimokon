@@ -41,12 +41,12 @@ func TestWhatSpeakersPlayAsItIs(t *testing.T) {
 	}
 }
 
-// part passes on what's between, however it comes.
+// piece passes on what's between, however it comes.
 func TestPartOfWhatIsWritten(t *testing.T) {
 	const all = "0123456789"
 	for size := 1; size <= len(all); size++ {
 		var got bytes.Buffer
-		p := &part{to: &got, skip: 3, left: 4}
+		p := &piece{to: &got, skip: 3, left: 4}
 		wrote := 0
 		var err error
 		for at := 0; at < len(all) && err == nil; at += size {

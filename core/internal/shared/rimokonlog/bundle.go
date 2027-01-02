@@ -43,7 +43,8 @@ var (
 		`me|co|info|app|dev|cloud|eu|us|uk|de|fr|nl|it|es|se|no|dk|fi|ch|at|be|pl|ca|au|jp|br|in)`))
 	// a MAC with spaces (Redact has the others), and the TV or speaker a setting is named after
 	spacedMAC     = lazy.Pattern(between(word, `[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2}){5}`))
-	setting       = lazy.Pattern(`BEAM_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`)
+	setting       = lazy.Pattern(`(?:RIMOKON|BEAM)_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`)               // BEAM_ in a log of v0.13 or older
+	learnedName   = lazy.Pattern(`(?:RIMOKON_MOVED|RIMOKON|BEAM)_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`) // (config/moved.go)
 	nativeComment = lazy.Pattern(`(?m)^[ \t]*#[ \t]*\[?(tv|speaker)\.["']?([a-z0-9_]+)["']?[.\]]`)
 	wholeIPv4     = lazy.Pattern(`^(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}$`)
 	// a time (12:30:45) isn't an address
@@ -53,7 +54,7 @@ var (
 	// What beam web answers: the paths its log lines may name (internal/web's routes)
 	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|group|hold|holding|inputs|key|link|log|` +
 		`media|move|power|present|release|scene|search|show|sleep|speakers|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
-		`/guest(?:/owner|/api/(?:key|media|status|volume))?|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
+		`/guest(?:/owner|/simple|/api/(?:key|media|status|volume))?|/simple|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
 )
 
 // replaceWhole replaces each match of re (made by between) in s with what by gives for it.
@@ -149,18 +150,8 @@ func settingNames(path string, pattern *lazy.Regexp) [][]string {
 func standIns() (names, hosts []stand, known *aliases, err error) {
 	known = &aliases{map[string]string{}, map[string]int{}, map[string]bool{}}
 	s, err := config.Settings()
-	var historicalNames [][]string
 	if err != nil {
-		var legacy config.LegacyConfig
-		if !errors.As(err, &legacy) {
-			return nil, nil, known, err
-		}
-		// While migration is pending (#621), users may need a bundle even
-		// when conversion fails. Scan names only, without using any old values.
-		historicalNames = settingNames(config.LegacyFile(), setting)
-		s = config.NewDict()
-	} else {
-		historicalNames = settingNames(config.ConfigFile(), nativeComment)
+		return nil, nil, known, err
 	}
 	tvNames, tvs := config.TVs(s)
 	spkNames, spks := config.Speakers(s)
@@ -170,7 +161,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	}
 	// Old log entries can still name a device now commented out. Collect
 	// only its name, never values from a commented setting.
-	for _, m := range append(settingNames(config.LearnedFile(), setting), historicalNames...) {
+	for _, m := range append(settingNames(config.LearnedFile(), learnedName), settingNames(config.ConfigFile(), nativeComment)...) {
 		if strings.EqualFold(m[1], "tv") && tvs[m[2]] == nil && !known.taken[m[2]] {
 			add(&names, m[2], "tv")
 		} else if !strings.EqualFold(m[1], "tv") && spks[m[2]] == nil && !known.taken[m[2]] {
@@ -203,7 +194,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 			return utf8.RuneCountInString(b.name) - utf8.RuneCountInString(a.name)
 		})
 	}
-	return names, hosts, known, err
+	return names, hosts, known, nil
 }
 
 // userName is whoever runs this, as Python's getpass.getuser finds it.
@@ -249,7 +240,7 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 			}
 			as = known.sub(kind)(m[2])
 		}
-		return "BEAM_" + m[1] + "_" + as
+		return strings.TrimSuffix(s, m[2]) + as
 	}
 	home := strings.TrimRight(py.PathStr(py.ExpandUser("~")), "/")
 	var me *regexp.Regexp
@@ -298,7 +289,7 @@ type BundleError string
 func (e BundleError) Error() string { return string(e) }
 
 // Bundle writes the log, both files, as BundleLines has it, to the file out (""
-// ~/beam-log-<time>.txt), which only you can read: its path.
+// ~/rimokon-log-<time>.txt), which only you can read: its path.
 func Bundle(out string, keepIPs bool) (string, error) {
 	text := ""
 	for _, p := range []string{Path() + ".1", Path()} {
@@ -316,14 +307,15 @@ func Bundle(out string, keepIPs bool) (string, error) {
 	head := fmt.Sprintf("# Rimokon log bundle, %s\n# %s %s, Go %s\n# Rimokon version: %s\n# Messages redacted again; the home folder is ~; "+
 		"your user name, %s, host names and TV and speaker names are replaced%s.\n",
 		time.Now().Format("2006-01-02T15:04:05.000-0700"), system, osRelease(), goVersion, version.Current(), addresses, kept)
-	var legacy config.LegacyConfig
-	if errors.As(unread, &legacy) {
-		head += "# The old settings have not been converted: TV and speaker names found in the old settings or learned file are replaced; other names and host names of one word may remain\n"
-	} else if unread != nil {
+	if unread != nil {
 		head += "# The settings couldn't be read: the names of TVs and speakers, and host names of one word, are NOT replaced\n"
 	}
+	if old := config.OldFile(); old != "" {
+		head += "# " + strings.ReplaceAll(old, strings.TrimRight(py.PathStr(py.ExpandUser("~")), "/"), "~") +
+			" is from v0.10 or older and isn't read: names that only it has are NOT replaced\n"
+	}
 	if out == "" {
-		out = filepath.Join(py.ExpandUser("~"), "beam-log-"+time.Now().Format("20060102-150405")+".txt")
+		out = filepath.Join(py.ExpandUser("~"), "rimokon-log-"+time.Now().Format("20060102-150405")+".txt")
 	} else {
 		out = py.PathStr(py.ExpandUser(out))
 	}

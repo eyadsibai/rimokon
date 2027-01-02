@@ -3,12 +3,15 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
 func tvStatus(id, backend string) object {
@@ -321,6 +324,7 @@ func TestAYoutubeLinkWithNoVideoSaysSoAndRunsNothing(t *testing.T) {
 			{"https://www.youtube.com/playlist?list=PLs3cret", "playlist"},
 			{"https://www.youtube.com/embed/videoseries?list=PLx", "playlist"},
 			{"https://www.youtube.com/@s3cret?dev=abcdefghijk", "channel"},
+			{"https://www.youtube.com/embed/live_stream?channel=s3cret", "channel"},
 		} {
 			j := w.api("link", object{"url": tc.url})
 			equals(t, j["ok"], false)
@@ -349,13 +353,17 @@ func TestASearchKeepsOnlyVideos(t *testing.T) {
 
 func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
 	w := running(t)
-	for _, tc := range []struct{ said, how string }{
-		{"looking\nthe results are on the TV: pick one with the arrows", "shown"},
-		{"you left YouTube on the TV, so the search wasn't sent again", "left"},
-		{"asked the TV's YouTube app to search; the TV didn't say what's on screen, so check it", "unsure"},
-	} {
-		w.answer(object{"beam youtube search --on-tv --stdin": tc.said})
-		jsonEqual(t, w.api("tvsearch", object{"q": "rain"}), successful(object{"outcome": tc.how}))
+	b, err := os.ReadFile(contract.Repo("tests", "youtube_lines.json")) // what the program says
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines map[string]string
+	if err := json.Unmarshal(b, &lines); err != nil {
+		t.Fatal(err)
+	}
+	for _, how := range []string{"shown", "left", "unsure"} {
+		w.answer(object{"beam youtube search --on-tv --stdin": lines["waking"] + "\n" + lines[how]})
+		jsonEqual(t, w.api("tvsearch", object{"q": "rain"}), successful(object{"outcome": how}))
 	}
 }
 
@@ -371,15 +379,13 @@ func TestTheEnvironmentACommandRunsIn(t *testing.T) {
 	w.api("power", object{"on": true})
 	env := w.env()
 	for _, k := range []string{
-		"BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS", "BEAM_SPEAKER", "BEAM_SPEAKER_KIND",
-		"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD", "BEAM_WEB_NO_CORE",
+		"BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SPEAKER", "BEAM_SPEAKER_KIND",
+		"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD",
 	} {
 		_, ok := env[k]
 		if ok {
 			t.Errorf("unexpected %s in command environment", k)
 		}
 	}
-	_, legacy := env["BEAM_NO_CORE"]
-	equals(t, legacy, false)
 	equals(t, slices.Contains(strings.Split(env["PATH"], ":"), w.Path("bin")), true)
 }

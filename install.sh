@@ -16,9 +16,9 @@ set -euo pipefail
 
 src=$(cd "$(dirname "$0")" && pwd -P)
 invocation_dir=$(pwd -P)
-BEAM="$src/.local/bin/beam"
-installer_dir="$src/.local/bin/.beam-installer-v1"
-INSTALLER="$installer_dir/beam"
+program="$src/.local/bin/rimokon"
+installer_dir="$src/.local/bin/.rimokon-installer"
+installer="$installer_dir/rimokon"
 
 # Help and argument errors are available even without a compiler.
 parse_options() {
@@ -42,20 +42,20 @@ secure_installer_dir() {
   [[ -z $unsafe ]]
 }
 
-# A successful native build leaves a companion hardlink. Do not probe an old
-# Beam with an unknown flag: it could read settings or run a scene. Require the
+# A successful native build leaves a companion hardlink. Do not probe a program with a
+# flag that it may not know: it could read settings or run a scene. Require the
 # generated regular executable to be the same inode as the current binary.
 native_installer() {
   local candidate=$1
   secure_installer_dir &&
   [[ -f $candidate && ! -L $candidate && -x $candidate &&
-     -f $BEAM && ! -L $BEAM && -x $BEAM && $candidate -ef $BEAM ]]
+     -f $program && ! -L $program && -x $program && $candidate -ef $program ]]
 }
 
 installer_route() {
-  if [[ $mode == uninstall ]] && native_installer "$INSTALLER"; then
+  if [[ $mode == uninstall ]] && native_installer "$installer"; then
     echo native
-  elif [[ $mode == uninstall ]] && native_installer "$INSTALLER.next"; then
+  elif [[ $mode == uninstall ]] && native_installer "$installer.next"; then
     echo native-next
   elif command -v go >/dev/null 2>&1; then
     echo build
@@ -77,7 +77,7 @@ missing_compiler() {
 build_failed() {
   if [[ $mode == uninstall ]]; then
     echo "install.sh: couldn't build the native uninstaller; it needs Go 1.24 or newer, or a verified installer from a previous native build." >&2
-  elif [[ -x $BEAM ]]; then
+  elif [[ -x $program ]]; then
     echo "install.sh: couldn't build Rimokon (go's errors are above), so this update wasn't applied: the binary and the install from before stay; Rimokon needs Go 1.24 or newer" >&2
   else
     echo "install.sh: couldn't build Rimokon (go's errors are above), so nothing was installed; Rimokon needs Go 1.24 or newer" >&2
@@ -240,7 +240,7 @@ run_child() {
 
 build_installer() {
   local status=0
-  run_child "$src/core" go build -trimpath -o "$bootstrap/beam" ./cmd/rimokon || status=$?
+  run_child "$src/core" go build -trimpath -o "$bootstrap/rimokon" ./cmd/rimokon || status=$?
   if (( status == 0 )); then return 0; fi
   build_failed
   if (( status >= 128 )); then return "$status"; fi
@@ -249,8 +249,8 @@ build_installer() {
 
 parse_options "$@"
 case "$(installer_route)" in
-  native) exec "$INSTALLER" --checkout-install "$src" "$invocation_dir" "$@" ;;
-  native-next) exec "$INSTALLER.next" --checkout-install "$src" "$invocation_dir" "$@" ;;
+  native) exec "$installer" --checkout-install "$src" "$invocation_dir" "$@" ;;
+  native-next) exec "$installer.next" --checkout-install "$src" "$invocation_dir" "$@" ;;
   missing-go) missing_compiler || exit $? ;;
 esac
 
@@ -259,12 +259,13 @@ esac
 # Stage on the checkout's executable filesystem, in the generated capability
 # directory excluded from the installation inventory. TMPDIR may be relative
 # or mounted noexec; the compiler and launcher have different directories.
-if [[ -L $src/.local || -L $src/.local/bin || ! -d $src/.local/bin || -L $installer_dir ]]; then
+if [[ -L $src/.local || -L $src/.local/bin || -L $installer_dir || ( -e $src/.local/bin && ! -d $src/.local/bin ) ]]; then
   echo "install.sh: bootstrap staging requires a real checkout installer directory" >&2
   build_failed
   exit 1
 fi
-if ! (umask 077; mkdir -p "$installer_dir") ||
+if ! mkdir -p "$src/.local/bin" ||
+   ! (umask 077; mkdir -p "$installer_dir") ||
    ! secure_installer_dir ||
    ! bootstrap=$(mktemp -d "$installer_dir/bootstrap.XXXXXX"); then
   build_failed
@@ -277,5 +278,5 @@ if [[ -n ${TMPDIR:-} && ${TMPDIR:-} != /* ]]; then
 fi
 build_installer || exit $?
 status=0
-run_child "$invocation_dir" "$bootstrap/beam" --checkout-install-built "$src" "$invocation_dir" "$@" || status=$?
+run_child "$invocation_dir" "$bootstrap/rimokon" --checkout-install-built "$src" "$invocation_dir" "$@" || status=$?
 exit "$status"

@@ -55,6 +55,14 @@ func TestTheLinesThatTheAppsRead(t *testing.T) {
 	say(k) // on speakers
 	k.tv = was
 
+	script(t, filepath.Join(k.dir, "bin"), "ffprobe", `echo '{"streams": [{"index": 0, "codec_type": "audio", "codec_name": "mp3"}], "format": {
+		"format_name": "mp3", "duration": "200", "tags": {"title": "A song", "artist": "An artist", "album": "An album"}}}'`)
+	k.do("play", on("192.0.2.1"), k.film("01.mp3"))
+	k.settle()
+	k.tvs["192.0.2.1"].say = looked{state: "PLAYING"}
+	k.after(graceLoad)
+	say(k) // a song, with what its tags say
+
 	path := filepath.Join("testdata", "watch-lines.jsonl")
 	got := strings.Join(lines, "\n") + "\n"
 	if rewrite() {

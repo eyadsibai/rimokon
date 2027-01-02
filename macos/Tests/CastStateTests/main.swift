@@ -12,7 +12,7 @@ func check<T: Equatable>(_ got: T, _ want: T, _ what: String) {
 
 let text = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
 let states = text.split(separator: "\n").map { CastState(line: String($0))! }
-check(states.count >= 7, true, "every line is read")
+check(states.count, 8, "every line is read")
 
 let preparing = states[0]
 check(preparing.line, "Getting ready…", "preparing: what the caster says")
@@ -53,6 +53,12 @@ check(radio.live, true, "a radio station: it's live")
 check(radio.line, "Playing · Live", "and says so")
 check(refused.live, false, "a video isn't")
 
+let song = states[7]
+check([song.title, song.artist, song.album], ["A song", "An artist", "An album"], "a song: what its tags say")
+check(song.name, "A song · An artist", "a song in one line")
+check(song.queue, ["A song · An artist"], "and in the queue")
+check(refused.name, "a.mp4", "a video has only its name")
+
 // In a remote: which TV has it, when it's another than the remote's
 check(refused.tv, "tv1", "playing: its TV")
 check(refused.elsewhere("tv1"), "", "a cast on the remote's TV")
@@ -66,7 +72,7 @@ check(failed.line(on: "den"), "Tv1 · can't read broken.mp4: broken: Invalid dat
 check(radio.line(on: "den"), "Casting on Tv1 · Live", "a radio station on another TV")
 
 // On speakers, which are never the remote's TV
-let rooms = states.first { !$0.speakers.isEmpty }!
+let rooms = states[6]
 check(rooms.line, "Playing on Kitchen, Guest Bath · Live", "on speakers: which")
 check(rooms.elsewhere("den"), "kitchen, guest_bath", "they aren't the remote's TV")
 check(rooms.line(on: "den"), "Casting on Kitchen, Guest Bath · Live", "and a remote says so")

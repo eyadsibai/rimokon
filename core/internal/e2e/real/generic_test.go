@@ -105,7 +105,7 @@ func TestGenericOptionalCommandsUseOnlyScratchAndExplicitTargets(t *testing.T) {
 		if strings.Contains(r.env["NO_PROXY"], "youtube.com") || strings.Contains(r.env["NO_PROXY"], "developer.lge.com") {
 			t.Fatal("an ordinary command was given public network authorization")
 		}
-		copiedToken, err := os.ReadFile(filepath.Join(r.root, "config", "beam", "keys", f.name+".lg-devmode-token"))
+		copiedToken, err := os.ReadFile(filepath.Join(r.root, "config", "rimokon", "keys", f.name+".lg-devmode-token"))
 		if err != nil {
 			return err
 		}
@@ -128,9 +128,9 @@ func TestGenericAllAlreadyOnJourneysOnFakeDevices(t *testing.T) {
 	if err := RunDirected(context.Background(), intent, f.sources, f.parent, &out, &diag); err != nil {
 		t.Fatalf("generic acceptance: %v\n%s\n%s", err, out.String(), diag.String())
 	}
-	passed, skipped := 20, 28
+	passed, skipped := 20, 29
 	if runtime.GOOS == "linux" { // without wake, no real sleep timer
-		passed, skipped = 19, 29
+		passed, skipped = 19, 30
 	}
 	same(t, strings.Count(out.String(), "PASS "), passed+1)
 	same(t, strings.Count(out.String(), "SKIP "), skipped)
@@ -144,6 +144,7 @@ func TestGenericAllAlreadyOnJourneysOnFakeDevices(t *testing.T) {
 	includes(t, out.String(), "SKIP timing_of_seeks: set RIMOKON_E2E_RUN=timing")
 	includes(t, out.String(), "SKIP timing_of_jumps_while_paused: set RIMOKON_E2E_RUN=timing")
 	includes(t, out.String(), "SKIP starts_after_on: set RIMOKON_E2E_RUN=starts_after_on")
+	includes(t, out.String(), "SKIP speed: set RIMOKON_E2E_RUN=speed")
 	includes(t, out.String(), "SKIP message_over_a_film: it runs only when RIMOKON_E2E_RUN names it")
 	includes(t, out.String(), "SKIP power_off_then_status_and_pipe_say_off: real LG power journeys require RIMOKON_E2E_WOL=1 to wake the exact saved TV")
 	includes(t, out.String(), "SKIP power_on_with_wake_on_lan: real LG power journeys require RIMOKON_E2E_WOL=1 to wake the exact saved TV")
@@ -172,7 +173,7 @@ func TestGenericDeveloperModeReadsLocalTokenOnly(t *testing.T) {
 	cases := []journey{{"devmode_status_is_read_only", func(ctx context.Context, r *runner, diagnostic io.Writer) error {
 		// The explicit test fixture is the LG simulator's read-only
 		// HTTP stand-in. No production run inherits this override.
-		r.env["LGTV_DEVMODE_URL"] = fmt.Sprintf("http://%s:%d", f.tv.Host(), f.tv.ControlPort())
+		r.env["RIMOKON_LG_DEVMODE_URL"] = fmt.Sprintf("http://%s:%d", f.tv.Host(), f.tv.ControlPort())
 		return developerModeJourney(ctx, r, diagnostic)
 	}}}
 	var out, diag bytes.Buffer
@@ -331,7 +332,7 @@ func TestGenericWithoutWakeWithholdsTheLearnedMAC(t *testing.T) {
 			var profile *config.Dict
 			refusedAt, later := -1, false
 			cases := []journey{{"learned_mac", func(ctx context.Context, r *runner, _ io.Writer) error {
-				path := filepath.Join(r.root, "config", "beam", "config.toml")
+				path := filepath.Join(r.root, "config", "rimokon", "config.toml")
 				learned := testProfile("living", f.tv.Host(), tc.learned, "")
 				if err := config.WritePrivate(path, []byte(learned)); err != nil {
 					return err
@@ -487,12 +488,12 @@ func TestKeyFocusPutsTheFocusBack(t *testing.T) {
 // foreignMAC writes the scratch profile Beam would save on learning another
 // device's MAC at the selected LG's address; cleanMAC, the one without it.
 func foreignMAC(r *runner, host string) error {
-	return config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"),
+	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
 		[]byte(testProfile("living", host, "02:00:00:00:00:99", "")))
 }
 
 func cleanMAC(r *runner, host string) error {
-	return config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"),
+	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
 		[]byte(testProfile("living", host, "", "")))
 }
 
@@ -623,7 +624,7 @@ func differentMACLearnedByTheCleanUp(t *testing.T, at int) {
 // unreadableMAC is a profile Beam saved, with another MAC, that beam tvs
 // can't read back (exit 2).
 func unreadableMAC(r *runner, host string) error {
-	return config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"),
+	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
 		[]byte(testProfile("living", host, "", "")+"mac = '02:00:00:00:00:99\n"))
 }
 

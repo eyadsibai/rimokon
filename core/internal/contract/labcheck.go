@@ -15,7 +15,7 @@ import (
 //   - every interface is loopback or a dummy (no Ethernet, Wi-Fi, bridge, tunnel or veth);
 //   - every address is loopback, in TEST-NET-1 (192.0.2.0/24, which no real network uses) or
 //     IPv6 link-local (which can't leave a dummy);
-//   - every route is to those, or to multicast, and there's no default one;
+//   - every route is to those, to multicast or to 255.255.255.255 (WakeLab's, on a dummy), and there's no default one;
 //   - none of the host's name-service sockets answers: asked a .local name, avahi, resolved or
 //     nscd would look it up on the host's own network, whatever namespace asked.
 
@@ -47,7 +47,7 @@ var hostSockets = []string{"/run/avahi-daemon/socket", "/var/run/avahi-daemon/so
 	"/var/run/mdnsd", "/run/samba/winbindd/pipe", "/var/run/samba/winbindd/pipe"}
 
 // labNets are where a route may go.
-var labNets = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), testNet, netip.MustParsePrefix("224.0.0.0/4"),
+var labNets = []netip.Prefix{netip.MustParsePrefix("127.0.0.0/8"), testNet, netip.MustParsePrefix("224.0.0.0/4"), netip.MustParsePrefix("255.255.255.255/32"),
 	netip.MustParsePrefix("::1/128"), netip.MustParsePrefix("fe80::/10"), netip.MustParsePrefix("ff00::/8")}
 
 // whyNotSealed is what lets the network reach past itself, or nil. answers is whether a Unix

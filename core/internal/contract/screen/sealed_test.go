@@ -94,9 +94,8 @@ func TestSealed_AnythingThatLeadsOutIsRefused(t *testing.T) {
 func refused(t *testing.T, h, bad *desktop.Home, says string) {
 	t.Helper()
 	for way, run := range map[string]func(h *desktop.Home){
-		"tv-screen":      func(h *desktop.Home) { h.Screen("on") },
-		"tv-screen, run": func(h *desktop.Home) { h.Program("tv-screen", "on").Wait() },
-		"beam screen":    func(h *desktop.Home) { h.Beam("screen", "on") },
+		"run":     func(h *desktop.Home) { h.Beam("screen", "on") },
+		"started": func(h *desktop.Home) { h.Program("beam", "screen", "on").Wait() },
 	} {
 		if said := bad.Failures(run); !strings.Contains(said, "wasn't run") || !strings.Contains(said, says) {
 			t.Errorf("%s said %q, want %q", way, said, says)
@@ -113,7 +112,7 @@ func TestSealed_ARunIsCheckedFirst(t *testing.T) {
 	bad := h.With("XDG_RUNTIME_DIR=/run/user/1000")
 	for way, run := range map[string]func(h *desktop.Home){
 		"run":     func(h *desktop.Home) { h.Screen("on") },
-		"started": func(h *desktop.Home) { h.Program("tv-screen", "on") },
+		"started": func(h *desktop.Home) { h.Program("beam", "screen", "on") },
 	} {
 		if said := bad.Failures(run); !strings.Contains(said, "wasn't run") {
 			t.Errorf("%s: said %q", way, said)

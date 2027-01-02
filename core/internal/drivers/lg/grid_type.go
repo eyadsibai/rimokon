@@ -112,6 +112,7 @@ type gridTyper struct {
 	sock    *ws.Conn
 	title   string // the app's name
 	layouts []layout
+	before  []layout    // the app's older keyboard
 	units   *[]unit     // what's left to type
 	last    *image.Shot // the latest screenshot, nil when it can't be trusted to be current
 	gap     float64     // seconds between arrows; longer once the app is seen dropping them
@@ -152,7 +153,7 @@ func gridType(ctx context.Context, call caller, sock *ws.Conn, appID string, uni
 	if ga == nil { // the app changed before typing began: Python's KeyError from GRID_APPS[app]
 		return "", keyError{appID}
 	}
-	t := &gridTyper{call: call, sock: sock, title: ga.title, layouts: ga.layouts, units: units, gap: gridGapLeast, known: map[string]bool{}}
+	t := &gridTyper{call: call, sock: sock, title: ga.title, layouts: ga.layouts, before: ga.before, units: units, gap: gridGapLeast, known: map[string]bool{}}
 	if msg, err := t.find(ctx, 0, nil); msg != "" || err != nil {
 		return msg, err
 	}

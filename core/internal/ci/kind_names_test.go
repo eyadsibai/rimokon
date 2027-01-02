@@ -39,7 +39,7 @@ var kindNames = []struct {
 		"caster/queue.go queuePlayer.loadQueue: chromecast chromecast",
 		"caster/queue.go savedQueue: dlna",
 		"caster/speakers_player.go tv.on: dlna",
-		"caster/start.go queuePlayer.start: dlna dlna chromecast chromecast chromecast",
+		"caster/start.go queuePlayer.goTo: dlna dlna chromecast chromecast chromecast",
 		"caster/takeover.go client.takeoverAdd: dlna chromecast chromecast",
 		"caster/takeover.go Service.do: dlna chromecast chromecast",
 		"caster/tv.go tv.cast: chromecast",
@@ -77,6 +77,9 @@ var kindNames = []struct {
 		"cli/speaker.go beam.sonos: sonos",
 		"cli/volume_policy.go beam.sonosDelegationAllowed: sonos",
 	}},
+	{"a word that isn't a kind: v0.13.0's command dlna", []string{
+		"doctor/units.go gone: dlna",
+	}},
 	{"a word that isn't a kind: the command sonos, or that tool's name", []string{
 		"cli/cli.go commandWords: sonos",
 		"cli/parse.go parse: sonos",
@@ -88,12 +91,6 @@ var kindNames = []struct {
 	}},
 	{"the demo profile names its two fixed simulators, as a saved configuration would", []string{
 		"demo/profile.go profile.writeSettings: lg sonos",
-	}},
-	{"the name of a command that's gone", []string{
-		"doctor/units.go removedTools: androidtv",
-	}},
-	{"the dlna command drives a TV by its address alone, whatever its kind", []string{
-		"dlna/main.go toolAudioTarget: dlna",
 	}},
 	{"which kinds share a volume, and so its lock and its limits", []string{
 		"device/volume_policy.go AudioTarget.policyLockNames: heos cec musiccast",
@@ -125,20 +122,12 @@ var kindNames = []struct {
 	{"the vendor in a device-info XML reply", []string{
 		"shared/rokuecp/info.go Info.Valid: roku roku",
 	}},
-	{"a TV's speaker is under sonos in older settings and in status's JSON, when a Sonos was all it could be", []string{
-		"cli/setup_speakers.go beam.offerSpeaker: sonos sonos",
-		"cli/status.go command.statusJSON: sonos sonos sonos",
-		"shared/config/cmd.go ListTVsFrom: sonos",
+	{"the learned file has a Sonos, and may have a TV's link to one, by names from when a Sonos was all a speaker could be", []string{
 		"shared/config/dict.go Dict.Record: sonos",
-		"shared/config/edit.go LinkSpeaker: sonos sonos",
-		"shared/config/legacy.go convertLegacy: sonos sonos sonos",
-		"shared/config/merge.go linkFields: sonos",
 		"shared/config/setup.go SpeakerSetting: sonos",
 		"shared/config/toml.go parseRecord: sonos",
-		"shared/config/toml_edit.go editTOMLRecord: sonos sonos sonos",
+		"shared/config/tvs.go ParseTV: sonos",
 		"shared/config/tvs.go Speakers: sonos",
-		"shared/config/tvs.go LinkedSpeaker: sonos",
-		"shared/config/write.go change.saveTV: sonos sonos sonos",
 	}},
 }
 

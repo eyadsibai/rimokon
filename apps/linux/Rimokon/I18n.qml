@@ -7,7 +7,7 @@ import Quickshell
 // Inside Omarchy it follows the language picked under Setup > Region > Language
 // (~/.config/omarchy/language), as the shell and the bar plugin do, and Omarchy's locale
 // registry for direction and digits. Anywhere else it takes the desktop's locale
-// (LANGUAGE, LC_ALL, LC_MESSAGES, LANG). Beam's own catalogs say the rest (Translations).
+// (LANGUAGE, LC_ALL, LC_MESSAGES, LANG). Rimokon's own catalogs say the rest (Translations).
 QtObject {
   id: root
 

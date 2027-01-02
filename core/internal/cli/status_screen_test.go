@@ -56,31 +56,26 @@ func TestIsThisProgram(t *testing.T) {
 		}
 		return at(name)
 	}
-	wasStore, wasRunning := nixStore, running
-	t.Cleanup(func() { nixStore, running = wasStore, wasRunning })
-	nixStore, running = at("store")+"/", at("running")
+	was := running
+	t.Cleanup(func() { running = was })
+	running = at("running")
 
 	program := file("lib/rimokon")
-	wrapped := file("store/1-core/bin/beam")
-	file("store/2-rimokon/bin/rimokon")
-	started := link(at("store/2-rimokon/bin/rimokon"), "profile/rimokon")
 	for _, c := range []struct {
-		what, path         string
-		program, startedAs string
-		want               bool
+		what, path string
+		want       bool
 	}{
-		{"a link to it", link(program, "bin/tv-screen"), program, "", true},
-		{"a link to its other name", link(at("bin/tv-screen"), "bin2/tv-screen"), program, "", true},
-		{"somebody's script beside it", file("lib/tv-screen"), program, program, false},
-		{"another release's", link(file("old/rimokon"), "bin3/tv-screen"), program, "", false},
-		{"a link to nothing", link(at("gone"), "bin4/tv-screen"), program, "", false},
-		{"a Nix package's script", link(file("store/2-rimokon/bin/tv-screen"), "profile/tv-screen"), wrapped, started, true},
-		{"another Nix package's", file("store/3-old/bin/tv-screen"), wrapped, started, false},
+		{"its file", program, true},
+		{"a link to it", link(program, "bin/rimokon"), true},
+		{"a link to that", link(at("bin/rimokon"), "bin2/rimokon"), true},
+		{"somebody's script beside it", file("lib/cast"), false},
+		{"another release's", link(file("old/rimokon"), "bin3/rimokon"), false},
+		{"a link to nothing", link(at("gone"), "bin4/rimokon"), false},
 	} {
-		if err := os.Symlink(c.program, running); err != nil {
+		if err := os.Symlink(program, running); err != nil {
 			t.Fatal(err)
 		}
-		if got := (&beam{executable: c.program, startedAs: c.startedAs}).isThisProgram(c.path); got != c.want {
+		if got := (&beam{executable: program}).isThisProgram(c.path); got != c.want {
 			t.Errorf("%s: %v, want %v", c.what, got, c.want)
 		}
 		if err := os.Remove(running); err != nil {
@@ -92,7 +87,7 @@ func TestIsThisProgram(t *testing.T) {
 		t.Fatal(err)
 	}
 	file("lib/rimokon")
-	if (&beam{executable: program}).isThisProgram(at("bin/tv-screen")) {
+	if (&beam{executable: program}).isThisProgram(at("bin/rimokon")) {
 		t.Error("the program that replaced this one is taken for it")
 	}
 }

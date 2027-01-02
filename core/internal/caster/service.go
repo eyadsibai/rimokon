@@ -57,15 +57,17 @@ type player interface {
 
 // status is what the service says of the player.
 type status struct {
-	attempt *attempt // local observation only, never encoded
+	attempt *attempt   // local observation only, never encoded
+	group   *broadcast // likewise
 	handle  string
+	told    int        // how often somebody has had it pause, go on or seek
 	State   *py.Object // what clients show, the queue in it, and whether that only waits ("waiting": a jump is refused)
 	Host    string     // the TV's address, "" before there is one
 	TV      string     // its name
 	Via     string     // dlna, chromecast or speakers
 
 	speakers *speakers    // those of the queue, when it has no TV
-	group    *rooms.Group // and while they play together
+	rooms    *rooms.Group // and while they play together
 
 	// While it plays, its clock seen running: the video was at at, then, of length (0:
 	// unknown); for a look that takes the TV seconds to answer. Up to upTo later (0: runOn)
@@ -154,6 +156,7 @@ type Service struct {
 	ending           atomic.Bool   // nothing more is done for clients
 	posts            posts
 	last             atomic.Pointer[status] // what clients are told while the player is busy
+	told             int                    // status.told, owned by the action goroutine
 
 	watching sync.Mutex // held while the watchers are sent a line
 	watchers []watcher
@@ -415,23 +418,7 @@ func (s *Service) loop() {
 			}
 			s.publish()
 			if a.reply != nil {
-				r := py.NewObject()
-				if err != nil {
-					message := err.Error()
-					if a.what == resumeForAdd || a.what == addAfterResume {
-						// The daemon may have noted secrets this client hasn't seen.
-						message = rimokonlog.HideSecrets(message)
-					}
-					r.Set("error", message)
-				} else {
-					r.Set("ok", true)
-				}
-				if p, ok := s.player.(interface{ Note() string }); ok {
-					if note := p.Note(); note != "" {
-						r.Set("note", note)
-					}
-				}
-				a.reply <- r
+				a.reply <- s.actionReply(a.what, err)
 			}
 			idleSince = time.Now()
 			continue
@@ -477,7 +464,7 @@ func (s *Service) loop() {
 		if s.self.outdated() {
 			// The next client starts the new build; a watcher, like the bar's, connects again
 			// and does that
-			s.log.line("INFO", "this install of cast is gone or was upgraded; exiting")
+			s.log.line("INFO", "this install of Rimokon is gone or was upgraded; exiting")
 			s.end()
 			return
 		}
@@ -490,6 +477,26 @@ func (s *Service) loop() {
 		s.end()
 		return
 	}
+}
+
+func (s *Service) actionReply(what string, err error) *py.Object {
+	r := py.NewObject()
+	if err != nil {
+		message := err.Error()
+		if what == resumeForAdd || what == addAfterResume {
+			// The daemon may have noted secrets this client hasn't seen.
+			message = rimokonlog.HideSecrets(message)
+		}
+		r.Set("error", message)
+	} else {
+		r.Set("ok", true)
+	}
+	if p, ok := s.player.(interface{ Note() string }); ok {
+		if note := p.Note(); note != "" {
+			r.Set("note", note)
+		}
+	}
+	return r
 }
 
 func (s *Service) end() {
@@ -536,6 +543,7 @@ func (s *Service) publish() {
 	s.checkFilm()
 	st := s.player.Status()
 	s.markPlayback(&st)
+	st.told = s.told
 	s.last.Store(&st)
 	line := py.Dumps(st.State, true) + "\n"
 	s.watching.Lock()
@@ -636,7 +644,12 @@ func (s *Service) serve(c net.Conn) {
 			return
 		}
 		s.cancelMove()
-		do := func() error { return s.do(cmd, args, opts) }
+		do := func() error {
+			if slices.Contains(takesOver, cmd) {
+				s.told++
+			}
+			return s.do(cmd, args, opts)
+		}
 		if cmd == controlCast {
 			do = func() error { return s.controlObserved(opts) }
 		}

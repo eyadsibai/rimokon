@@ -232,7 +232,7 @@ func (b *beam) sonos(ctx context.Context, args []string, spk *config.Dict) int {
 		if choice == nil {
 			names, _ := config.Speakers(b.settings)
 			if len(names) == 0 {
-				return b.die("no speaker set up (rimokon setup finds them)")
+				return b.die("no speaker set up (rimokon setup looks for them)")
 			}
 			return b.usage(fmt.Sprintf("which speaker? rimokon -s <name> ... (%s)", strings.Join(names, ", ")))
 		}

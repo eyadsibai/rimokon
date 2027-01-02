@@ -8,7 +8,7 @@ Rimokon is a remote control for the TVs and speakers in a home. It should look l
 
 On a phone: [by day](design/after-mobile.png), [at night](design/after-mobile-night.png). Before the change: [desktop](design/before-desktop.png), [phone](design/before-mobile.png), [logo](design/before-logo-sizes.png), [social card](design/before-social.png).
 
-Files: [site.css](../site/site.css), [site.js](../site/site.js), [the pictures](../assets) and [the preview of the remotes](../site/remote-study.html). The phone remote carries its own copy of the colours and fonts, in [web.html](../core/internal/web/web.html), because it is served without the site. The Linux app’s windows have a copy of the colours alone, for desktops other than Omarchy, in [Style.qml](../apps/linux/Rimokon/Style.qml).
+Files: [site.css](../site/site.css), [site.js](../site/site.js), [the pictures](../assets) and [the preview of the remotes](../site/remote-study.html). The phone remote carries its own copy of the colours and fonts, in [web.html](../core/internal/web/web.html), because it is served without the site. Its [large buttons](using-beam.md#large-buttons) have stronger colours of their own, in [simple.html](../core/internal/web/simple.html): at least 7:1 between a word and what is behind it, by day and by night. The Linux app’s windows have a copy of the colours alone, for desktops other than Omarchy, in [Style.qml](../apps/linux/Rimokon/Style.qml).
 
 ## Principles
 

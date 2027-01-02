@@ -39,7 +39,7 @@ func (p *queuePlayer) loadQueue() {
 		if src == "" {
 			continue
 		}
-		it := item{Src: src, Kind: text(i.Get("kind")), Title: text(i.Get("title")), Server: text(i.Get("server")),
+		it := item{Src: src, Kind: text(i.Get("kind")), Title: text(i.Get("title")), credits: credits{text(i.Get("artist")), text(i.Get("album"))}, Server: text(i.Get("server")),
 			Transcode: py.Truthy(i.Get("transcode")), Audio: i.Get("audio") == true, Subs: !i.Has("subs") || py.Truthy(i.Get("subs")), Duration: int(number(i.Get("duration"))),
 			fromStart: i.Get("from_start") == true}
 		if delay := number(i.Get("subtitle_offset_ms")); delay >= -float64(maxSubtitleOffset) && delay <= float64(maxSubtitleOffset) {
@@ -47,9 +47,6 @@ func (p *queuePlayer) loadQueue() {
 		}
 		if it.Kind != "url" && it.Kind != "library" && it.Kind != computerSound {
 			it.Kind = "file"
-		}
-		if isLibrary(src) { // queued by a cast from before libraries, which took them for files
-			it.Kind = "library"
 		}
 		p.items = append(p.items, it)
 	}
@@ -90,6 +87,7 @@ func (p *queuePlayer) saveQueue() {
 	for _, i := range p.items {
 		o := py.NewObject().Set("src", i.Src).Set("kind", i.Kind).Set("title", i.Title).Set("transcode", i.Transcode).
 			Set("subs", i.Subs).Set("duration", i.Duration)
+		i.tell(o)
 		if i.Audio {
 			o.Set("audio", true)
 		}
@@ -157,7 +155,7 @@ func itemNumber(s string) (int, error) {
 	if errors.Is(err, strconv.ErrRange) {
 		return 0, nil
 	} else if err != nil {
-		return 0, refusal("can't read " + py.Repr(s) + " as a video's number; cast status lists them")
+		return 0, refusal("can't read " + py.Repr(s) + " as a video's number; rimokon cast status lists them")
 	}
 	return at, nil
 }
@@ -204,7 +202,7 @@ func (p *queuePlayer) add(instead bool, args []any, opts *py.Object) error {
 		p.savePosition()
 	}
 	p.items, p.index = items, -1
-	p.asked.waits = false // that was the queue before
+	p.asked.waits, p.tv.wasOn = false, false // that was the queue before
 	p.start(start, false, opts)
 	return nil
 }
@@ -281,8 +279,7 @@ func (p *queuePlayer) finished() {
 		p.wait(p.index + 1)
 	default:
 		p.letGo()
-		p.start(p.index+1, false, nil)
-		p.attempt.unasked = true
+		p.goTo(p.index+1, false, true, nil)
 	}
 }
 

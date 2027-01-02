@@ -18,8 +18,6 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 func journeysNamed(t *testing.T, list []journey, names ...string) []journey {
@@ -103,11 +101,11 @@ func TestPrivateInputFindsTheSearchInTheLog(t *testing.T) {
 	var out, diag bytes.Buffer
 	const marker = "zqx000000001"
 	cases := []journey{{"private_input_stays_out_of_the_log", func(ctx context.Context, r *runner, _ io.Writer) error {
-		dir := naming.Path(filepath.Join(r.root, "state"))
+		dir := filepath.Join(r.root, "state", "rimokon")
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
-		if err := os.WriteFile(filepath.Join(dir, "beam.log"), []byte("fixture line with "+marker+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "rimokon.log"), []byte("fixture line with "+marker+"\n"), 0o600); err != nil {
 			return err
 		}
 		return privateInputStaysOut(ctx, r, marker)
@@ -121,7 +119,7 @@ func TestPrivateInputFindsTheSearchInTheLog(t *testing.T) {
 
 func TestLogHasNo(t *testing.T) {
 	dir := t.TempDir()
-	path := filepath.Join(dir, "beam.log")
+	path := filepath.Join(dir, "rimokon.log")
 	if err := logHasNo(path, "zqx1"); err == nil || !strings.Contains(err.Error(), "wasn't written") {
 		t.Fatalf("a missing log passed: %v", err)
 	}
@@ -130,7 +128,7 @@ func TestLogHasNo(t *testing.T) {
 		t.Fatalf("an empty log passed: %v", err)
 	}
 	check(t, os.WriteFile(path, []byte("a\nb zqx1 c\nd\n"), 0o600))
-	if err := logHasNo(path, "zqx1"); err == nil || !strings.Contains(err.Error(), "1 of beam.log's 3 lines") {
+	if err := logHasNo(path, "zqx1"); err == nil || !strings.Contains(err.Error(), "1 of rimokon.log's 3 lines") {
 		t.Fatalf("the marker wasn't found: %v", err)
 	}
 	check(t, os.WriteFile(path, []byte("a\nb\n"), 0o600))

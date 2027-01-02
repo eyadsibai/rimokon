@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The settings tests provide setup facts without linking any network drivers.
@@ -46,7 +48,7 @@ func TestAddTV(t *testing.T) {
 			t.Errorf("a speaker at %q", host)
 		}
 	}
-	if err := AddSpeaker("a b", "heos", "192.0.2.9"); err == nil || exists(ConfigFile()) {
+	if err := AddSpeaker("a b", "heos", "192.0.2.9"); err == nil || textfmt.Exists(ConfigFile()) {
 		t.Error(err)
 	}
 	if err := SetCast("den", "a b"); err == nil {
@@ -151,14 +153,14 @@ func TestRestore(t *testing.T) {
 			if err := before.Restore(); err != nil {
 				t.Fatal(err)
 			}
-			if want, there := c.after.(string); read(t, ConfigFile()) != want || exists(ConfigFile()) != there {
+			if want, there := c.after.(string); read(t, ConfigFile()) != want || textfmt.Exists(ConfigFile()) != there {
 				t.Errorf("the config:\n%s", read(t, ConfigFile()))
 			}
 			st, err := os.Stat(key)
 			if err != nil || read(t, key) != "old" || st.Mode().Perm() != 0o600 || !st.ModTime().Equal(old) {
 				t.Error("its key:", read(t, key), st, err)
 			}
-			if exists(filepath.Join(KeysDir(), "den.lg-cert")) || read(t, other) != "another TV's" {
+			if textfmt.Exists(filepath.Join(KeysDir(), "den.lg-cert")) || read(t, other) != "another TV's" {
 				t.Error("the keys")
 			}
 		})
@@ -188,7 +190,7 @@ func TestRestoreLeavesWhatItCantTell(t *testing.T) {
 		label string
 	}{
 		{"native", ConfigFile, "if true; then A=2; fi\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.9'\n", "tv.den"},
-		{"learned", LearnedFile, "if true; then A=2; fi\nBEAM_TV_den='lg 192.0.2.9'\n", "BEAM_TV_den"},
+		{"learned", LearnedFile, "if true; then A=2; fi\nRIMOKON_TV_den='lg 192.0.2.9'\n", "RIMOKON_TV_den"},
 	} {
 		t.Run(target.name, func(t *testing.T) {
 			sandbox(t)

@@ -32,13 +32,13 @@ func (c *Conversion) asFile(length float64) *Conversion {
 // isFile is whether it's that: not a stream, which the TV gets from a place on as it's converted.
 func (c *Conversion) isFile() bool { return c != nil && c.frames > 0 }
 
-// part passes on only so many bytes of what's written to it, after the first few. Then it's full (errCut).
-type part struct {
+// piece passes on only so many bytes of what's written to it, after the first few. Then it's full (errCut).
+type piece struct {
 	to         io.Writer
 	skip, left int64
 }
 
-func (p *part) Write(b []byte) (int, error) {
+func (p *piece) Write(b []byte) (int, error) {
 	drop := min(p.skip, int64(len(b)))
 	p.skip -= drop
 	b = b[drop:]
@@ -59,7 +59,7 @@ func (v *Sent) serveAsFile(w http.ResponseWriter, r *http.Request, from string) 
 	v.sends(w, r, from, func(ctx context.Context, to io.Writer, _ func()) {
 		at := float64(start/frameBytes) * frameSeconds
 		read := v.server.readRelays(v.Convert)
-		_, err := v.Convert.run(ctx, v.server.ffmpegEnv(v.Convert), &part{to: to, skip: start % frameBytes, left: length}, at, v.server.log)
+		_, err := v.Convert.run(ctx, v.server.ffmpegEnv(v.Convert), &piece{to: to, skip: start % frameBytes, left: length}, at, v.server.log)
 		read()
 		var failed *exec.ExitError
 		v.failed.Store(errors.As(err, &failed))

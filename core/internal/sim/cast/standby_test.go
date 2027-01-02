@@ -94,6 +94,23 @@ func TestNoCECSaysNothingOfTheTV(t *testing.T) {
 	}
 }
 
+// One that always says "standby" says so of a TV that's on, too, and after a launch.
+func TestStuckStandby(t *testing.T) {
+	s := newControlSim(t)
+	if err := s.Set(map[string]any{"stuck_standby": true}); err != nil {
+		t.Fatal(err)
+	}
+	c := openControlSender(t, s)
+	for _, ask := range []string{askStatus, `{"type":"LAUNCH","appId":"` + castv2.MediaReceiver + `","requestId":2}`} {
+		if st := says(t, c, castv2.NSReceiver, castv2.Platform, ask); st.Get("isStandBy") != true {
+			t.Errorf("%s: %s", ask, py.Dumps(st, true))
+		}
+	}
+	if s.State().Has("standby") {
+		t.Error("its TV is off")
+	}
+}
+
 // A device that takes its time to start an app says nothing of it until the app is up.
 func TestALaunchThatTakesItsTime(t *testing.T) {
 	s := newControlSim(t)

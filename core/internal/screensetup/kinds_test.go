@@ -26,6 +26,7 @@ func TestWhatEachKindGets(t *testing.T) {
 			s.TV.Set("adb", adb)
 			s.DevMode = func(context.Context, *config.Dict) (string, bool) { return "off", false }
 			s.Apps = func(context.Context, *config.Dict) ([]string, string, bool) { return []string{"netflix"}, "", true }
+			s.AskedWho = func(*config.Dict) bool { return false }
 			if err := s.steps(t.Context()); err != nil {
 				t.Fatal(err)
 			}

@@ -64,7 +64,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if around {
 		if !s.wentAround(r.Header.Get("Proxy-Authorization")) {
-			w.Header()["Proxy-Authenticate"] = []string{`Basic realm="beam"`} // ffmpeg waits to be asked
+			w.Header()["Proxy-Authenticate"] = []string{`Basic realm="rimokon"`} // ffmpeg waits to be asked
 			webserve.Error(w, r, 407, "")
 			return
 		}
@@ -115,6 +115,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		v.serveAsFile(w, r, from)
 	case v != nil && parts[0] == "subs" && v.Subs != "":
 		v.serveSubs(w, r, path, parts)
+	case v != nil && parts[0] == "cover" && v.Cover != "":
+		v.serveCover(w, r)
 	case v != nil && parts[0] == "stream" && v.Convert != nil && !v.Convert.isFile():
 		at, ok := 0.0, true
 		if q, _ := url.ParseQuery(query); q.Get("t") != "" {
@@ -146,6 +148,16 @@ func (v *Sent) captions(r *http.Request, at float64) string {
 	return "http://" + r.Host + v.SubsPath("srt", at)
 }
 
+// serveCover sends the picture as any web server does: what DLNA's headers say is of something that plays.
+func (v *Sent) serveCover(w http.ResponseWriter, r *http.Request) {
+	data, err := os.ReadFile(v.Cover)
+	if err != nil {
+		webserve.Error(w, r, 404, "")
+		return
+	}
+	v.serveWhole(w, r, "image/jpeg", data)
+}
+
 func (v *Sent) serveSubs(w http.ResponseWriter, r *http.Request, path string, parts []string) {
 	data, err := os.ReadFile(v.Subs)
 	if err != nil {
@@ -168,12 +180,17 @@ func (v *Sent) serveSubs(w http.ResponseWriter, r *http.Request, path string, pa
 	} else {
 		data = ShiftSubs(data, from)
 	}
-	h := w.Header()
-	h["Content-Type"] = []string{"text/srt"}
 	if strings.HasSuffix(path, ".vtt") {
-		data = ToVTT(data)
-		h["Content-Type"] = []string{"text/vtt"}
+		v.serveWhole(w, r, "text/vtt", ToVTT(data))
+		return
 	}
+	v.serveWhole(w, r, "text/srt", data)
+}
+
+// serveWhole sends something small, whatever part of it is asked for.
+func (v *Sent) serveWhole(w http.ResponseWriter, r *http.Request, mime string, data []byte) {
+	h := w.Header()
+	h["Content-Type"] = []string{mime}
 	for k, x := range v.letIn() {
 		h[k] = []string{x}
 	}
@@ -262,11 +279,10 @@ func (v *Sent) stream(ctx context.Context, to io.Writer, end func(), from string
 	read := v.server.readRelays(v.Convert)
 	wrote, err := v.Convert.run(ctx, v.server.ffmpegEnv(v.Convert), to, at, log)
 	read() // ffmpeg has ended
-	var failed *exec.ExitError
 	if v.Shared != nil {
-		v.Shared.endsAlone(from, errors.As(err, &failed)) // that TV's, and no other's
+		v.Shared.endsAlone(from, brokeOff(err)) // that TV's, and no other's
 	} else {
-		v.failed.Store(errors.As(err, &failed))
+		v.failed.Store(brokeOff(err))
 	}
 	if v.server.Debug {
 		how := "ffmpeg ended"
@@ -284,6 +300,13 @@ func (v *Sent) stream(ctx context.Context, to io.Writer, end func(), from string
 	} else if err == nil {
 		v.done.Store(true)
 	}
+}
+
+// brokeOff is whether a conversion ended by what it read or converted, and not by who read it.
+func brokeOff(err error) bool {
+	var ffmpeg *exec.ExitError
+	var sound *Error
+	return errors.As(err, &ffmpeg) || errors.As(err, &sound)
 }
 
 // ---------- a conversion on its way to a TV ----------

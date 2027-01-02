@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A setting can be changed by an editor after the CLI's initial plain-file check.
@@ -39,7 +41,7 @@ func TestMutationRefusesFilesChangedAfterPreflight(t *testing.T) {
 			if !errors.As(err, &refused) || refused.Path != tc.path() || refused.Line != line {
 				t.Errorf("UseTV error = %v, want nonplain line %d", err, line)
 			}
-			if exists(marker) {
+			if textfmt.Exists(marker) {
 				t.Error("the settings command ran")
 			}
 			if read(t, ConfigFile()) != beforeConf || read(t, LearnedFile()) != beforeLearned {
@@ -73,7 +75,7 @@ func TestMutationRejectsChangedUntouchedFile(t *testing.T) {
 	if !errors.As(err, &changed) || !strings.Contains(err.Error(), "something else changed it meanwhile") {
 		t.Errorf("change = %v, want concurrent edit refusal", err)
 	}
-	if read(t, ConfigFile()) != config || read(t, LearnedFile()) != edited || exists(marker) {
+	if read(t, ConfigFile()) != config || read(t, LearnedFile()) != edited || textfmt.Exists(marker) {
 		t.Error("late edit or original settings were changed, or settings command ran")
 	}
 }

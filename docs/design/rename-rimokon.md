@@ -1,6 +1,6 @@
 # Renaming Beam to Rimokon
 
-Status: **approved** by the owner on 2026-12-22. It ships in v0.13.0.
+Status: **done**. Approved by the owner on 2026-12-22, and shipped in v0.13.0.
 
 ## Why
 
@@ -65,6 +65,8 @@ These checks are not a legal clearance.
 - **R5: words and look.** README, docs, the site on `rimokon.dev`, help text, the logo and wordmark (per docs/design.md), and the notes. It goes in the same final pass as R1, and the CI check for stray "Beam" lands with it.
 
 **Bridge removal:** in one PR, no sooner than two releases and 60 days after the rename release. It drops `beam`, the old folder, the old variables, `beam://` and the old header. `rimokon doctor` warns about each of these through the bridge period.
+
+*Done in v0.14.0, sooner than planned here: the owner decided on 2027-01-02 to drop the old names at once. Only `rimokon settings move` still knows the old folders. [What people have to do](../install.md#coming-from-013-or-older).*
 
 ## Releases
 

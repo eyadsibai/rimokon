@@ -107,7 +107,7 @@ test("Run Scene explains which TV a line goes to, and where a cast goes", async 
 });
 
 test("Cast File explains that a saved address for casting comes first", async () => {
-  assert.ok(addressVariables.includes("CAST_HOST"));
+  assert.ok(addressVariables.includes("RIMOKON_CAST_HOST"));
   const readme = await read("README.md");
   assert.match(readme, /Cast File.*saved.*CAST_HOST.*decides/i);
 });

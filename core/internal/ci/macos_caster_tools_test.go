@@ -12,7 +12,7 @@ func macCasterDASHSetup(t *testing.T) string {
 	t.Helper()
 	workflow := packagingRead(t, "../../../.github/workflows/ci.yml")
 	job := nativeJob(t, workflow, "macos-contract-go")
-	before, caster := beforeAndStep(t, job, "go test -race ./internal/caster/")
+	before, caster := beforeAndStep(t, job, "go test -timeout 20m -race ./internal/caster/")
 	if !strings.HasPrefix(caster, "        if: strategy.job-index == 2\n") {
 		t.Fatal("missing the caster's separate Mac test shard")
 	}

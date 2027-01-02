@@ -3,6 +3,8 @@ package installhint
 import (
 	"os"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -97,6 +99,51 @@ func TestUnknownHostHyprlandKeepsTheGuide(t *testing.T) {
 	got := Hyprland.forSystem(unknown)
 	if !strings.Contains(got, " | ") || !strings.Contains(got, Hyprland.Help) {
 		t.Errorf("Hyprland fallback: %q", got)
+	}
+}
+
+// The guide has the program's own commands for the windows, word for word, and on Debian and Ubuntu they bring
+// each part of Qt that the windows use: Quickshell's package has only the first of them.
+func TestTheGuideGetsTheWindowsTheSameWay(t *testing.T) {
+	read := func(file string) string {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(text)
+	}
+	guide := read("../../../../docs/install.md")
+	windows, err := filepath.Glob("../../../../apps/linux/*.qml")
+	if err != nil || len(windows) < 5 {
+		t.Fatalf("the windows: %q, %v", windows, err)
+	}
+	var modules []string
+	for _, file := range windows {
+		for _, m := range regexp.MustCompile(`(?m)^import QtQuick\.([\w.]+)`).FindAllStringSubmatch(read(file), -1) {
+			modules = append(modules, "qml6-module-qtquick-"+strings.ToLower(strings.ReplaceAll(m[1], ".", "-")))
+		}
+	}
+	if len(modules) == 0 {
+		t.Error("the windows import nothing of Qt")
+	}
+	for name, release := range map[string]string{
+		"Fedora": "ID=fedora\nVERSION_ID=45\n", "Debian 13": "ID=debian\nVERSION_ID=\"13\"\n", "Ubuntu 26.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n",
+	} {
+		hint := quickshellHint(release)
+		commands := regexp.MustCompile(`sudo [^&(]+`).FindAllString(hint, -1)
+		if len(commands) == 0 {
+			t.Errorf("%s: no command in %q", name, hint)
+		}
+		for _, command := range commands {
+			if command = strings.TrimSpace(command); !strings.Contains(guide, command+"`") {
+				t.Errorf("%s: docs/install.md doesn't have `%s`", name, command)
+			}
+		}
+		for _, module := range modules {
+			if strings.Contains(hint, "apt install") && !slices.Contains(strings.Fields(hint), module) {
+				t.Errorf("%s: the windows need %s, and %q doesn't bring it", name, module, hint)
+			}
+		}
 	}
 }
 

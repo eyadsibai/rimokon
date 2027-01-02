@@ -125,8 +125,7 @@ None. `macos/Package.swift` declares one executable target and no dependencies. 
 
 | Input | Locked | Used for |
 |---|---|---|
-| `nixpkgs` (nixos-unstable) | `f13cc22` | every system but Intel Macs |
-| `nixpkgs-x86_64-darwin` (nixpkgs-26.05-darwin) | `a98cb21` | Intel Macs, which nixpkgs dropped after 26.05 |
+| `nixpkgs` (nixos-unstable) | `f13cc22` | every system |
 
 There are no other inputs. The package (`flake.nix` lines 17-18) takes `bash python3 uv jq ffmpeg yt-dlp coreutils findutils gnugrep gnused gawk iproute2`. Its closure is **1296 MiB** (measured with `nix path-info -rS` on a fresh `nix build .#default`). By piece: `ffmpeg` (the full build, with ffplay; its closure holds SDL, PipeWire, GTK 4, libadwaita and zenity) 984 MiB, `yt-dlp` 705 MiB (it already brings `ffmpeg-headless`, deno and its own Python packages), python3 213 MiB, uv 103 MiB, jq 38 MiB. Switching the package's `ffmpeg` to `ffmpeg-headless`, which yt-dlp already pulls in, brings the closure to **792 MiB**. The headless build still has `hevc_vaapi`, `h264_vaapi`, `hevc_nvenc`, `h264_nvenc` and `libx264` (checked with `ffmpeg -encoders`), which is everything `cast` asks for on Linux. Without ffmpeg and yt-dlp, the closure would be 311 MiB.
 

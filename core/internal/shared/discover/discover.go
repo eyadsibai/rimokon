@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -44,12 +45,12 @@ func output(ctx context.Context, timeout time.Duration, name string, args ...str
 	return string(out), true
 }
 
-// Off is BEAM_NO_DISCOVERY: Beam looks for no device it wasn't given the address of, and
-// broadcasts nothing past loopback (no mDNS, and Wake-on-LAN only to loopback). Any value
-// but empty or "0" turns it on. Every test run sets it; in a Go test binary it's on unless
-// a test sets BEAM_NO_DISCOVERY=0 itself (unset or empty keep it on), so no go test can
-// reach the network by mistake.
-func Off() bool {
+// Disabled is the person's own choice, [discovery] disabled or BEAM_NO_DISCOVERY: Rimokon looks
+// for no device it wasn't given the address of, and broadcasts nothing past loopback (no mDNS,
+// and Wake-on-LAN only to loopback). Any value but empty or "0" turns it on. Every test run
+// sets it; in a Go test binary it's on unless a test sets BEAM_NO_DISCOVERY=0 itself (unset or
+// empty keep it on), so no go test can reach the network by mistake.
+func Disabled() bool {
 	if demomode.Active() != nil {
 		return true
 	}
@@ -60,13 +61,35 @@ func Off() bool {
 	return v != "" && v != "0"
 }
 
-// Allowed says whether a packet may go to addr: always, unless Off, and then only to a
-// loopback address, which never leaves this machine.
-func Allowed(addr string) bool {
+// unattended is whether nobody is at the computer.
+var unattended atomic.Bool
+
+// NobodyThere is said by what runs while nobody is at the computer: a timer, and Home Assistant's
+// bridge. Until back is called, Rimokon searches for nothing (Off), and it wakes only a TV that
+// it's told to turn on (wol.Asked).
+func NobodyThere() (back func()) {
+	was := unattended.Swap(true)
+	return func() { unattended.Store(was) }
+}
+
+// Unattended says whether nobody is there.
+func Unattended() bool { return unattended.Load() }
+
+// Off says whether Rimokon searches for nothing: it's Disabled, or nobody is there.
+func Off() bool { return Unattended() || Disabled() }
+
+// Allowed says whether a packet of a search may go to addr: always, unless it's Off, and then
+// only to a loopback address, which never leaves this machine.
+func Allowed(addr string) bool { return allowed(addr, Off()) }
+
+// WakeAllowed is Allowed for a wake packet, which only the person's own choice holds back.
+func WakeAllowed(addr string) bool { return allowed(addr, Disabled()) }
+
+func allowed(addr string, home bool) bool {
 	if demomode.Active() != nil {
 		return false
 	}
-	if !Off() {
+	if !home {
 		return true
 	}
 	ip := net.ParseIP(addr)

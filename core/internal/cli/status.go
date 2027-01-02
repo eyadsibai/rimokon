@@ -4,12 +4,10 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"net/netip"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -28,8 +26,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
-	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // statusJSON is beam status --json, for the bar, the Mac app and the web remote: the TV,
@@ -41,6 +39,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		reachable     bool
 		tvStatus      device.Status
 		notPaired     bool
+		why           reason
 		onScreen, slp any
 		cast          *py.Object
 	)
@@ -65,11 +64,12 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 				}
 				mpris.Tell(look)
 			}
-			reachable, notPaired = err == nil, tvStatus.NotPaired || errors.Is(err, device.ErrNotPaired)
+			reachable, why = err == nil, c.whyNot(tvStatus, err)
+			notPaired = why.unpaired()
 		}()
 		go func() {
 			defer wg.Done()
-			onScreen = c.screenStatus(ctx)
+			onScreen = c.screenNow(ctx)
 		}()
 	}
 	go func() {
@@ -113,7 +113,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		Set("id", c.tv).Set("backend", or(c.kind, config.DefaultKind)).Set("reachable", reachable).
 		Set("power", power).Set("app", app).Set("name", oneLine(answers.name)).
 		Set("app_name", appName).Set("app_builtin", appBuiltin).
-		Set("on", reachable && powerOn(power)).Set("screen_off", reachable && asciiLower(power) == "screen off").
+		Set("on", reachable && powerOn(power)).Set("screen_off", reachable && textfmt.ASCIILower(power) == "screen off").
 		Set("volume", level).Set("muted", muted).
 		Set("sleep_at", sleepOf(c.tv, "sleep_at")).Set("sleep_in", sleepOf(c.tv, "sleep_in")).
 		Set("playing", playing)
@@ -122,13 +122,17 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		via = route.To(tv.Value("host"), tv.Value("remote"))
 	}
 	about := device.About(or(c.kind, config.DefaultKind))
-	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).Set("can_type", about.TypesText).
+	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).
+		Set("can_media", about.MediaKeys).Set("can_type", about.TypesText).
 		Set("can_youtube", about.YouTube).Set("can_youtube_search", about.YouTubeSearch).Set("can_level", !about.NoLevel)
 	if via.Remote() { // it fetches nothing from here, but may take a link that it can fetch by itself
 		t.Set("via", string(via)).Set("can_link", about.Casts())
 	}
 	if notPaired {
 		t.Set("paired", false)
+	}
+	if why != "" {
+		t.Set("reason", string(why))
 	}
 	coming := c.comingUp(c.settings, time.Now())
 	setNext := func(o *py.Object, kind, name string) *py.Object { // only when there's one, as most have none
@@ -191,15 +195,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	saved := c.savedTV()
 	for _, n := range names {
 		d := all[n]
-		link := ""
-		if v, ok := d.Get("speaker"); ok {
-			link = v
-		} else if v, ok := d.Get("sonos"); ok {
-			link = v
-		}
 		name := d.Value("name")
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
-			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
+			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", d.Value("speaker")).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
 	}
 	speakers := []any{}
@@ -212,7 +210,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	}
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
-		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
+		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes())
 	if cast != nil {
 		out.Set("cast", cast)
 	}
@@ -312,19 +310,8 @@ var offWords = lazy.Pattern(`standby|suspend|off$`)
 // TV in Screen Off is on, playing sound with the panel dark (#131). off$ is for "Power
 // Off"; with Quick Start+ an off LG TV says "Active Standby" (#91, and the simulator).
 func powerOn(power string) bool {
-	p := asciiLower(power)
+	p := textfmt.ASCIILower(power)
 	return p == "screen off" || !offWords.MatchString(p)
-}
-
-// asciiLower is jq's ascii_downcase.
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 32
-		}
-	}
-	return string(b)
 }
 
 // valueOrNull is a field of a TV or speaker as jq reads it from tvcommon's JSON: null
@@ -336,32 +323,11 @@ func valueOrNull(d *config.Dict, k string) any {
 	return nil
 }
 
-// screenStatus is `tv-screen status --json`, or {} when it can't say. This program says it
-// itself; only a contract test's stand-in is started.
-func (c *command) screenStatus(ctx context.Context) any {
-	path, err := exec.LookPath(ownfile.Path("tv-screen"))
-	if err != nil {
-		return py.NewObject()
-	}
-	if c.isThisProgram(path) {
-		return c.screenNow(ctx)
-	}
-	out, err := exec.Command(path, "status", "--json").Output()
-	if err != nil || strings.TrimSpace(string(out)) == "" {
-		return py.NewObject()
-	}
-	v, err := py.Load(out)
-	if err != nil {
-		return py.NewObject()
-	}
-	return v
-}
-
 // lookAtScreen is what the screen's own package says of it (a var for tests).
 var lookAtScreen = func(ctx context.Context, s *screen.Screen) screen.Status { return s.Now(ctx) }
 
-// screenNow is what tv-screen status --json says of the screen, from inside. Something wrong
-// there costs its part of the answer, as it did as a program of its own, not the rest.
+// screenNow is what rimokon screen status --json says, or {} when it can't say. Something wrong there
+// costs its part of the answer, not the rest.
 func (c *command) screenNow(ctx context.Context) (says any) {
 	defer func() {
 		if recover() != nil {
@@ -386,34 +352,23 @@ func (c *command) screenNow(ctx context.Context) (says any) {
 	return says
 }
 
-// isThisProgram says whether the program at path is this one, by any of its names, and still is:
-// a page's server runs on when Rimokon is updated, and what's new is asked as it's meant to be.
-// In a Nix package each name is a script of its own around it, in the one folder.
+// isThisProgram says whether the program at path is this one, and still is: a page's server runs on
+// when Rimokon is updated, and what's new is asked as it's meant to be.
 func (b *beam) isThisProgram(path string) bool {
-	real := func(path string) string {
-		at, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			return ""
-		}
-		return at
-	}
-	at := real(path)
-	if at == "" {
+	at, err := filepath.EvalSymlinks(path)
+	if err != nil {
 		return false
 	}
-	if at == real(b.beamPath()) {
-		there, err := os.Stat(at)
-		self, selfErr := os.Stat(running)
-		return selfErr != nil || err == nil && os.SameFile(there, self)
+	if own, err := filepath.EvalSymlinks(b.beamPath()); err != nil || at != own {
+		return false
 	}
-	return strings.HasPrefix(at, nixStore) && filepath.Dir(at) == filepath.Dir(real(b.startedAs))
+	there, err := os.Stat(at)
+	self, selfErr := os.Stat(running)
+	return selfErr != nil || err == nil && os.SameFile(there, self)
 }
 
-// (vars for tests)
-var (
-	nixStore = "/nix/store/"
-	running  = "/proc/self/exe" // Linux alone has it
-)
+// running is this program as it runs, which Linux alone has (a var for tests).
+var running = "/proc/self/exe"
 
 func (c *command) screenName(app string) (name, builtin string) { return screenName(c.kind, app) }
 
@@ -432,7 +387,7 @@ func screenName(kind, app string) (name, builtin string) {
 	return apps.ScreenName(app)
 }
 
-// scenes are ~/.config/beam/scenes/*, each with its first comment line.
+// scenes are ~/.config/rimokon/scenes/*, each with its first comment line.
 func scenes() []any {
 	out := []any{}
 	dir := filepath.Join(config.ConfigDir(), "scenes")

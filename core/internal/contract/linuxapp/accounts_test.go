@@ -21,18 +21,18 @@ func TestTheWindowsNameTheAccounts(t *testing.T) {
 			t.Parallel()
 			s := newControls(t, "LANGUAGE="+lang)
 			words := appWords(t, lang)
-			// From here on beam tv youtube says what the test has it say, until it ends
+			// From here on rimokon tv youtube says what the test has it say, until it ends
 			const takes = `  "tv youtube --stdin"|"cast play --stdin")`
-			if strings.Count(fakeBeam, takes) != 1 {
+			if strings.Count(fakeRimokon, takes) != 1 {
 				t.Fatal("the fixture's youtube is another")
 			}
-			s.write("new", strings.Replace(fakeBeam, takes, `  "tv youtube --stdin")
+			s.write("new", strings.Replace(fakeRimokon, takes, `  "tv youtube --stdin")
     cat >/dev/null; n=0
     while [ ! -e "$HOME/youtube-ends" ]; do
       if [ -e "$HOME/youtube-$n" ]; then cat "$HOME/youtube-$n"; n=$((n+1)); else sleep 0.05; fi
     done ;;
   "cast play --stdin")`, 1), 0755)
-			if err := os.Rename(filepath.Join(s.home, "new"), filepath.Join(s.home, "bin/beam")); err != nil {
+			if err := os.Rename(filepath.Join(s.home, "new"), filepath.Join(s.home, "bin/rimokon")); err != nil {
 				t.Fatal(err)
 			}
 			shows := func(surface, key string) {

@@ -184,7 +184,7 @@ func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, s
 	case err != nil:
 		return false, "can't run " + filepath.Base(argv[0]) + " (" + command.Why(err) + ")"
 	case r.Code == 0:
-		return true, py.Strip(r.Out)
+		return true, py.Strip(py.Strip(r.Out) + "\n" + warnings(r.Err))
 	case r.Code == exitcode.Unanswered && r.Out != "":
 		return false, py.Strip(r.Out)
 	}

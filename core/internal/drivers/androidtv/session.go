@@ -277,6 +277,9 @@ func (s *session) setLevel(ctx context.Context, to int, limited bool) (int, erro
 	if v == nil {
 		return 0, device.Errorf(device.ErrCantDo, "the TV didn't say its volume, so it can't be set to a number; use vol up / down")
 	}
+	if to > v.Max && device.MustBeExact(ctx) { // at its loudest it still wouldn't be there
+		return 0, device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV's volume ends at %d", v.Max))
+	}
 	level, want := v.Level, max(0, min(to, v.Max))
 	hasQuietHours, err := s.AudioDestination().HasQuietHours(ctx)
 	if err != nil {
@@ -310,6 +313,9 @@ func (s *session) setLevel(ctx context.Context, to int, limited bool) (int, erro
 	}
 	if step == 0 { // it says nothing, as a TV may whose sound comes from a receiver: no more blindly
 		return level, nil
+	}
+	if (want-level)%step != 0 && device.MustBeExact(ctx) {
+		return level, device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV's volume keys go by %d, and don't stop at %d", step, want))
 	}
 	for range rounds {
 		n := presses(level, want, step)

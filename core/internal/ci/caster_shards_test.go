@@ -40,7 +40,7 @@ func validateCasterContractMatrix(job, mode, shards string) error {
 	case "normal":
 		want = `        working-directory: core
         run: |
-          RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/beam" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
+          RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/rimokon" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
             go run ./cmd/contract-shards linux run normal "${{ matrix.shard }}"`
 	case "loopback":
 		want = `        working-directory: core

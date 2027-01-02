@@ -10,9 +10,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-// checkoutInstaller intercepts only Beam's private installer before normal
-// CLI dispatch. Its protocol probe cannot migrate settings, run scenes or
-// log a command, and the other linked tool names keep their own arguments.
+// checkoutInstaller intercepts only the private installer before normal CLI
+// dispatch. Its protocol probe can't run scenes or log a command.
 func checkoutInstaller(name string, args []string) (handled bool, code int) {
 	if !naming.IsCommand(name) || !installer.Private(args) {
 		return false, 0

@@ -6,7 +6,7 @@ QtObject {
   id: typing
 
   required property var remote   // the RemoteWindow, which sends
-  required property var child    // the `beam tv pipe` it goes through
+  required property var child    // the `rimokon tv pipe` it goes through
   required property var box      // the text box
 
   property string sentText: ""   // optimistic baseline for this pipe's edits

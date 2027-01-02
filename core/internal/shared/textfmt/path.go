@@ -92,3 +92,9 @@ func Suffix(p string) string {
 	}
 	return ""
 }
+
+// Exists reports whether path can be read by os.Stat, following links.
+func Exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}

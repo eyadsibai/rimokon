@@ -42,7 +42,7 @@ func node(t *testing.T, input string, args ...string) []byte {
 	home := t.TempDir()
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = home
-	cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + filepath.Dir(exe), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + filepath.Dir(exe), "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Stdin = bytes.NewBufferString(input)
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr

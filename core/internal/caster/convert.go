@@ -123,15 +123,16 @@ func encoderWorks(ctx context.Context, args ...string) bool {
 
 // Conversion is how ffmpeg turns media into a stream its TV plays.
 type Conversion struct {
-	Inputs         []string // a file, or a link's picture and perhaps its sound, at the relay's addresses
-	From           []string // what comes before an input that's neither
-	Program        string   // the ffmpeg that can read it, "" for the PATH's
-	Live           bool     // it can't be started further in
-	MP4            bool     // in fragments, for a Cast device; else Matroska
-	ToneMap        string   // toneMapFilter's, in Video or Fallback or both, for an HDR picture
-	Music          bool     // only the audio track, in an MP3 stream or a WAV one
-	WAV            bool     // or that in a WAV one
-	Pre            []string // the encoder's device, before the inputs
+	Inputs         []string  // a file, or a link's picture and perhaps its sound, at the relay's addresses
+	From           []string  // what comes before an input that's neither
+	Program        string    // the ffmpeg that can read it, "" for the PATH's
+	Mac            *macSound // what it reads on its stdin, nil for nothing
+	Live           bool      // it can't be started further in
+	MP4            bool      // in fragments, for a Cast device; else Matroska
+	ToneMap        string    // toneMapFilter's, in Video or Fallback or both, for an HDR picture
+	Music          bool      // only the audio track, in an MP3 stream or a WAV one
+	WAV            bool      // or that in a WAV one
+	Pre            []string  // the encoder's device, before the inputs
 	Video          []string
 	Fallback       []string // Video on the CPU, for when the graphics card's encoder fails; nil when there's no other way
 	Audio          []string

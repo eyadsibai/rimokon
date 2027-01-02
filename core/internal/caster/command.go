@@ -30,6 +30,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -40,7 +41,7 @@ import (
 //go:embed usage.txt
 var usage string
 
-// Help returns the same usage text as cast --help.
+// Help is what rimokon cast --help says.
 func Help() string { return commandlist.Text(usage) }
 
 // command is one run of cast.
@@ -55,18 +56,21 @@ type command struct {
 	linksCame      bool            // on stdin (--stdin), which is at its end since
 }
 
-// Main runs cast with its arguments (without the program name) and returns the exit code. play
-// makes the service's player.
-func Main(args []string, library Library, play func(s *Service, stateDir string) player) int {
-	return MainContext(context.Background(), args, library, play)
+// Main is the caster: what rimokon cast passes on to it, and its service (cast daemon, which it starts
+// as this program under the name cast).
+func Main(args []string) int { return MainContext(context.Background(), args) }
+
+// MainContext is Main with a lifetime of its own.
+func MainContext(ctx context.Context, args []string) int {
+	return mainWith(ctx, args, Libraries{}, NewPlayer(Libraries{}))
 }
 
-// MainContext ties a supervised demo service to its control-channel lifetime.
-func MainContext(ctx context.Context, args []string, library Library, play func(s *Service, stateDir string) player) int {
-	// The compatibility executable cannot plan; don't log, start a service,
-	// or send a command that the caller believed would be read-only.
+// mainWith is MainContext with these libraries; play makes the service's player.
+func mainWith(ctx context.Context, args []string, library Library, play func(s *Service, stateDir string) player) int {
+	// Plans are made by rimokon cast --plan alone. Here, don't log, start a service, or send a
+	// command that the caller believed would be read-only.
 	if HasPlanFlag(args) {
-		fmt.Fprintln(os.Stderr, "cast: --plan is only available as rimokon cast --plan FILE")
+		fmt.Fprintln(os.Stderr, naming.Command()+": --plan is only available as rimokon cast --plan FILE")
 		return 2
 	}
 	word := "(no arguments)"
@@ -79,14 +83,10 @@ func MainContext(ctx context.Context, args []string, library Library, play func(
 	tool := rimokonlog.StartTool("cast", word)
 	c := &command{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, library: library, stateDir: stateDir()}
 	if err := c.run(args, play); err != nil {
-		fmt.Fprintf(os.Stderr, "cast: %s\n", rimokonlog.HideSecrets(err.Error()))
+		fmt.Fprintf(os.Stderr, "%s: %s\n", naming.Command(), rimokonlog.HideSecrets(err.Error()))
 		code := exitcode.Of(err)
-		var legacy config.LegacyConfig
 		var question unanswered
-		switch {
-		case errors.As(err, &legacy):
-			code = config.LegacyConfigExit
-		case errors.As(err, &question):
+		if errors.As(err, &question) {
 			code = exitcode.Unanswered
 		}
 		tool.End(code, err.Error())
@@ -128,11 +128,6 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 	cmd, args := args[0], args[1:]
 	if cmd == "history" { // whatever state the settings are in
 		return history(c.stateDir, args, c.stdout)
-	}
-	if cmd != "quit" {
-		if err := config.LegacyPending(); err != nil {
-			return err
-		}
 	}
 	switch cmd {
 	case "recent":
@@ -223,7 +218,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		return errors.New(py.Str(e))
 	}
 	if note := text(answer.Get("note")); note != "" {
-		fmt.Fprintln(c.stderr, "cast: "+note)
+		fmt.Fprintln(c.stderr, naming.Command()+": "+note)
 	}
 	st := py.AsObject(answer.Get("state"))
 	if st == nil {
@@ -263,7 +258,7 @@ func withoutService(stateDir string) *py.Object {
 // ready. When it can't say, ok is false, and cast status is to be run. ctx has an end: a service that's
 // busy with a TV answers once it's done.
 func StatusNow(ctx context.Context) (out string, ok bool) {
-	if demomode.Active() != nil || config.LegacyPending() != nil {
+	if demomode.Active() != nil {
 		return "", false
 	}
 	dir, err := runtime.Find("cast")
@@ -373,13 +368,13 @@ var takes = map[string][]string{"seek": {"<secs|M:SS|H:MM:SS|+N|-N>"}, "sub-offs
 func checkWords(cmd string, args []string) error {
 	words, known := takes[cmd]
 	if !known {
-		return exitcode.Wrong("unknown command %s; see: cast --help", py.Repr(cmd))
+		return exitcode.Wrong("unknown command %s; see: rimokon cast --help", py.Repr(cmd))
 	}
 	if cmd == "status" && (len(args) == 0 || slices.Equal(args, []string{"--json"})) {
 		return nil
 	}
 	if cmd == "status" || len(args) != len(words) {
-		return exitcode.Wrong("usage: %s", strings.Join(append([]string{"cast", cmd}, words...), " "))
+		return exitcode.Wrong("usage: %s", strings.Join(append([]string{"rimokon", "cast", cmd}, words...), " "))
 	}
 	for _, arg := range args {
 		var err error
@@ -489,7 +484,7 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 		}
 	}
 	if len(targets) == 0 {
-		return nil, fmt.Errorf("usage: cast %s <file|dir|url>...  (or --stdin: one a line on stdin)", cmd)
+		return nil, fmt.Errorf("usage: rimokon cast %s <file|dir|url>...  (or --stdin: one a line on stdin)", cmd)
 	}
 	srcs, start, titles, err := c.expand(targets, piped, flags["--folder"], flags["--library"], flags["--audio"])
 	if err != nil {
@@ -510,7 +505,7 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	switch {
 	case cmd == "add":
-		return nil, exitcode.Wrong("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)")
+		return nil, exitcode.Wrong("a broadcast plays one video now; use: rimokon cast play <file|link> --to A,B (or --all)")
 	case len(srcs) != 1:
 		return nil, exitcode.Wrong("a broadcast plays one video at a time")
 	case isLibrary(srcs[0]):
@@ -539,7 +534,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 		if i >= piped {
 			what = fmt.Sprintf("line %d of stdin", i-piped+1)
 		}
-		if library || isLibrary(t) && !exists(t) {
+		if library || isLibrary(t) && !textfmt.Exists(t) {
 			if c.library == nil {
 				return nil, 0, nil, errors.New("this cast can't play from a media library")
 			}
@@ -555,7 +550,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			continue
 		}
 		if audio && t == computerSound {
-			if _, err := soundTaker(context.Background()); err != nil {
+			if err := noComputerSound(context.Background()); err != nil {
 				return nil, 0, nil, err
 			}
 			srcs = append(srcs, t)
@@ -596,8 +591,6 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 	}
 	return srcs, start, titles, nil
 }
-
-func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
 // noTV is why a TV's address can't be told, to say after "can't find ... TV".
 type noTV string
@@ -652,7 +645,7 @@ func tvHost(ctx context.Context, name string) (string, error) {
 			return host, nil
 		}
 	}
-	cmd := beamCommand(limited, "tv", "host")
+	cmd := ownfile.Command(limited, naming.New, "tv", "host")
 	cmd.WaitDelay = time.Second
 	cmd.Env = beamEnv(name)
 	var said bytes.Buffer
@@ -678,14 +671,14 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	var lines []string
 	for _, l := range strings.Split(said.String(), "\n") {
 		if py.Strip(l) != "" {
-			lines = append(lines, strings.TrimPrefix(strings.TrimPrefix(l, naming.New+": "), naming.Old+": "))
+			lines = append(lines, strings.TrimPrefix(l, naming.New+": "))
 		}
 	}
 	why := []rune(strings.Join(lines, "; "))
 	return "", noTV(why[:min(len(why), 800)])
 }
 
-// beamEnv is the environment for a run of beam that means this TV; nil with no name.
+// beamEnv is the environment for a run of rimokon that means this TV; nil with no name.
 func beamEnv(name string) []string {
 	if name == "" {
 		return nil
@@ -726,7 +719,7 @@ func (c *command) via(name string) string {
 		if name == "" {
 			name = "the TV"
 		}
-		fmt.Fprintf(c.stderr, "cast: ignoring the cast field on %s (%s): only androidtv takes it\n", name, kind)
+		fmt.Fprintf(c.stderr, "%s: ignoring the cast field on %s (%s): only androidtv takes it\n", naming.Command(), name, kind)
 	}
 	return "dlna"
 }
@@ -796,7 +789,7 @@ func (c *command) group(to *string) (members, skipped []any, err error) {
 		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote())
 		if why != "" {
 			skipped = append(skipped, py.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
-			fmt.Fprintf(c.stderr, "cast: skipping %s: %s\n", name, why)
+			fmt.Fprintf(c.stderr, "%s: skipping %s: %s\n", naming.Command(), name, why)
 			continue
 		}
 		members = append(members, py.NewObject().Set("name", name).Set("kind", kind).Set("host", host).Set("via", c.via(name)))
@@ -897,13 +890,18 @@ func (c *command) printStatus(st *py.Object) {
 		if float64(i) == number(st.Get("index")) {
 			mark = "▶"
 		}
-		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, text(py.AsObject(v).Get("title")))
+		row := py.AsObject(v)
+		title := text(row.Get("title"))
+		if by := text(row.Get("artist")); by != "" {
+			title += " · " + by
+		}
+		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, title)
 	}
 }
 
-// localVideos is what `beam videos` lists.
+// localVideos is what `rimokon videos` lists.
 func localVideos() ([]any, error) {
-	r, err := run(context.Background(), 30*time.Second, "", "beam", "videos")
+	r, err := run(context.Background(), 30*time.Second, "", naming.New, "videos")
 	if err != nil {
 		return nil, err
 	}
@@ -941,7 +939,7 @@ func (c *command) videos() error {
 		}
 		v.Set("position", place.ResumeAt()).Set("duration", int(place.Length))
 		thumb := thumbPath(path)
-		if !exists(thumb) {
+		if !textfmt.Exists(thumb) {
 			thumb = ""
 		}
 		v.Set("thumb", thumb)
@@ -975,7 +973,7 @@ func (c *command) thumbs() error {
 	for _, row := range rows[:min(len(rows), 500)] {
 		path := text(py.AsObject(row).Get("path"))
 		thumb := thumbPath(path)
-		if thumb == "" || !exists(thumb) && !makeThumb(path, thumb) {
+		if thumb == "" || !textfmt.Exists(thumb) && !makeThumb(path, thumb) {
 			continue
 		}
 		if _, err := fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("path", path).Set("thumb", thumb), true)); err != nil {

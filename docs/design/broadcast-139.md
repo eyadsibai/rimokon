@@ -1,6 +1,6 @@
 # Broadcast to TVs and speakers (#139)
 
-**Built** for one video on [several TVs](../using-beam.md#one-video-on-several-tvs) and for one song on [several Sonos speakers](../using-beam.md#one-song-on-several-speakers). Approved on 2 January 2027 for Sonos only. Not planned now: HEOS, MusicCast and Google groups, speakers of different makes together, TVs and speakers together, `--sync`, AirPlay and Sendspin.
+**Built** for one video on [several TVs](../using-beam.md#one-video-on-several-tvs) and for one song on [several Sonos speakers](../using-beam.md#one-song-on-several-speakers). Approved on 2 January 2027 for Sonos only. Not planned now: HEOS, MusicCast and Google groups, speakers of different makes together, TVs and speakers together, `--sync`, OwnTone, AirPlay and Sendspin, and folders or films from a library on several TVs.
 
 ## How a cast on Sonos speakers works
 

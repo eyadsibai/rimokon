@@ -1,16 +1,15 @@
 package caster
 
 import (
-	"cmp"
 	"context"
 	"errors"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 )
 
 // Error is why a video couldn't be got ready. Its message may name the video; LogMessage is
@@ -27,33 +26,8 @@ type ran struct {
 	out, err string
 }
 
-// Self is the file this program runs from, which is beam too: what the caster runs beam as.
-// Another beam may come first on the PATH, an older one that can't read these settings, say.
-// Only Beam's main sets it: in a unit test this program is the test, so there beam is the
-// PATH's.
-var Self string
-
-// beamCommand is a beam command, run by this same program. BEAM_SELF is another program to
-// run in its place: the contract tests' stand-in, which writes down what the caster asked for.
-// An upgrade can take the file away while the service runs; then it's the PATH's beam.
-func beamCommand(ctx context.Context, args ...string) *exec.Cmd {
-	cmd := exec.CommandContext(ctx, beamFile(), args...)
-	cmd.Args[0] = "beam" // the program goes by the name it's run as
-	return cmd
-}
-
-func beamFile() string {
-	name := os.Getenv("BEAM_SELF")
-	if name == "" && Self != "" {
-		if _, err := os.Stat(Self); err == nil {
-			name = Self
-		}
-	}
-	return cmp.Or(name, "beam")
-}
-
-// run runs ffmpeg, ffprobe or yt-dlp to its end, with this on its stdin. Past its time, or
-// once ctx is done, it's killed: that program only, the one started here.
+// run runs ffmpeg, ffprobe, yt-dlp or this same program (rimokon) to its end, with this on its stdin.
+// Past its time, or once ctx is done, it's killed: that program only, the one started here.
 func run(ctx context.Context, timeout time.Duration, stdin, name string, args ...string) (ran, error) {
 	return runIn(ctx, nil, timeout, stdin, name, args...)
 }
@@ -65,10 +39,7 @@ func runIn(ctx context.Context, env []string, timeout time.Duration, stdin, name
 	}
 	limited, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(limited, name, args...)
-	if name == "beam" {
-		cmd = beamCommand(limited, args...)
-	}
+	cmd := ownfile.Command(limited, append([]string{name}, args...)...)
 	cmd.Env = env
 	cmd.WaitDelay = time.Second // a child of its own holding its output doesn't hold us
 	if stdin != "" {
@@ -113,8 +84,9 @@ func Probe(ctx context.Context, path string) (Info, error) {
 		}}, nil
 	}
 	r, err := run(ctx, 60*time.Second, "", "ffprobe", "-v", "error", "-show_entries",
-		"format=duration,format_name:stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer,sample_rate,channels"+
-			":stream_tags=language,title"+
+		"format=duration,format_name:format_tags=title,artist,album,album_artist"+
+			":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer,sample_rate,channels"+
+			":stream_tags=language,title,artist,album,album_artist"+
 			":stream_disposition=default,attached_pic", "-of", "json", path)
 	if err != nil {
 		return Info{}, err

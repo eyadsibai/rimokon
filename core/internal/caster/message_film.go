@@ -188,9 +188,6 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 			s.filmFailed(p, errMessageResume)
 			return refusal("message: " + errMessageResume.Error())
 		}
-		if p.attempt != nil {
-			p.attempt.unasked = true // what somebody else has started since plays on
-		}
 		return nil
 	}
 	if cmd == messageHold {

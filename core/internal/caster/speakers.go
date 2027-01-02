@@ -284,7 +284,7 @@ func (s *Service) volume(opts *py.Object) *py.Object {
 		return py.NewObject().Set("error", "nothing is playing")
 	case st.speakers == nil:
 		return py.NewObject().Set("error", "this cast plays on a TV; for its volume, run: rimokon vol")
-	case st.group == nil:
+	case st.rooms == nil:
 		return py.NewObject().Set("error", "the speakers don't play together yet; try again")
 	}
 	var change *device.VolumeChange
@@ -293,7 +293,7 @@ func (s *Service) volume(opts *py.Object) *py.Object {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), asksWait)
 	defer cancel()
-	levels, err := st.group.Volumes(ctx, change)
+	levels, err := st.rooms.Volumes(ctx, change)
 	if err != nil {
 		return py.NewObject().Set("error", err.Error())
 	}

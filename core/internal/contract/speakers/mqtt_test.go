@@ -6,13 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/sim/mqtt"
 )
 
@@ -23,8 +21,7 @@ func TestMQTTOnlyAdvertisesTheSelectedSimulator(t *testing.T) {
 	must(t, err)
 	defer broker.Close()
 	// Review is offline. Only start listening for a connection after it returns.
-	path := naming.Path(h.Path("config"))
-	h.File(filepath.Join("config", filepath.Base(path), "mqtt.json"), fmt.Sprintf(`{"broker":"mqtt://%s","local_plaintext":true,"username":"owner","password":"do-not-print","export":[{"kind":"speaker","name":"arc"}]}`, broker.Addr()), 0600)
+	h.File("config/rimokon/mqtt.json", fmt.Sprintf(`{"broker":"mqtt://%s","local_plaintext":true,"username":"owner","password":"do-not-print","export":[{"kind":"speaker","name":"arc"}]}`, broker.Addr()), 0600)
 	h.Beam("mqtt", "review").DidMatch("(?s).*approved speaker arc.*", "")
 	go broker.Serve()
 	child := h.Start("mqtt")
@@ -77,7 +74,7 @@ func TestMQTTOnlyAdvertisesTheSelectedSimulator(t *testing.T) {
 func TestMQTTSaysWhatIsWrongWithItsFile(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
-	path := filepath.Join("config", filepath.Base(naming.Path(h.Path("config"))), "mqtt.json")
+	const path = "config/rimokon/mqtt.json"
 	h.Beam("mqtt", "review").WantMatch(2, "", "(rimokon|beam) mqtt: there's no mqtt.json beside config.toml yet.*\n")
 	file := func(export string) string {
 		return `{"broker":"mqtt://127.0.0.1:1883","local_plaintext":true,"username":"owner","password":"do-not-print","export":[` + export + `]}`

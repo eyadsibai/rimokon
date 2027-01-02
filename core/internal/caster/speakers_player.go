@@ -56,8 +56,8 @@ func (t *tv) on(s *speakers) {
 	}
 }
 
-// goTo has the queue play on speakers from now on, in place of a TV or of the speakers that it had.
-func (p *queuePlayer) goTo(s *speakers) {
+// toSpeakers has the queue play on speakers from now on, in place of a TV or of the speakers that it had.
+func (p *queuePlayer) toSpeakers(s *speakers) {
 	stay := p.house.Arrive() // before the ones that it had are given back: these may be the same
 	p.leave(p.tv.screen)
 	p.tv.on(s)
@@ -69,13 +69,13 @@ func (p *queuePlayer) goTo(s *speakers) {
 func (p *queuePlayer) aims(to *py.Object) {
 	switch s := speakersOf(to.Get("speakers")); {
 	case s != nil:
-		p.goTo(s.agreed(text(to.Get("yes"))))
+		p.toSpeakers(s.agreed(text(to.Get("yes"))))
 	case p.tv.speakers == nil:
 	case to != nil:
 		p.leave(p.tv.screen)
 		p.tv.on(nil)
 	case p.tv.screen == nil: // they were given back since
-		p.goTo(p.tv.speakers)
+		p.toSpeakers(p.tv.speakers)
 	}
 }
 

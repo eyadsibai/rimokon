@@ -25,14 +25,14 @@ func TestPage_SaysWhyACastFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(kept)), "\n")
-	if len(lines) != 7 {
-		t.Fatalf("%d lines from the caster, want 7", len(lines))
+	if len(lines) != 8 {
+		t.Fatalf("%d lines from the caster, want 8", len(lines))
 	}
 	text := pageText(t)
 	code := pageSection(t, text, "function el(tag", "let switching")
 	const setup = pageCard
 	const exercise = `
-const [preparing, refused, failed, oneOfTwo, none, radio, inRooms] = lines, out = [];
+const [preparing, refused, failed, oneOfTwo, none, radio, inRooms, song] = lines, out = [];
 const show = (c) => { showCast(c); out.push(card()); };
 show(failed); show(preparing); show(refused); show(oneOfTwo); show(none);
 show({ state: "paused", title: "a.mp4", message: refused.message, position: 60, duration: 600 });
@@ -41,7 +41,7 @@ show({ state: "error", title: "", message: "" });
 show({ state: "stopped", title: "a.mp4", message: "Lost the TV" });
 show({});
 show({ state: "error", title: "<img src=x>", message: "<img src=x onerror=alert(1)>", group: [{ name: "<b>", state: "error", message: "<i>" }] });
-show(radio); show(inRooms);
+show(radio); show(inRooms); show(song);
 show({ state: "paused", waiting: true, title: "later.mp4", duration: 60 });
 const queue = [{ title: "a" }, { title: "b" }, { title: "c" }];
 show({ state: "playing", title: "b.mkv", position: 5, duration: 60, index: 1, queue, subtitles: true });
@@ -94,6 +94,8 @@ console.log(JSON.stringify(out));
 		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
 		{"state": "Casting on kitchen, guest bath", "more": "", "title": "Radio", "why": "", "failed": false,
 		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
+		{"state": "Casting", "more": "", "title": "A song · An artist", "why": "", "failed": false,
+		 "time": "0:00 / 3:20", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop back forward", "tvs": []},
 		{"state": "Paused", "more": "", "title": "later.mp4", "why": "", "failed": false,
 		 "time": "0:00 / 1:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle next stop", "tvs": []},
 		{"state": "Casting", "more": " · 2 of 3 · subtitles", "title": "b.mkv", "why": "", "failed": false,

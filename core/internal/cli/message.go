@@ -213,15 +213,23 @@ func (c *command) checkMessage(ctx context.Context, conf device.Config, host str
 	if checker, ok := c.drv.(device.MessageChecker); ok {
 		return checker.CheckMessage(ctx, host)
 	}
-	// A media-only receiver can't report whether the display is on.
-	// For TVs with power control, use the read-only status probe.
-	_, controlsPower := c.drv.(device.Waker)
-	if reader, ok := c.drv.(device.InventoryReader); ok && controlsPower && host == conf.Host {
-		wait, cancel := route.WithTimeout(ctx, host, 3*time.Second)
-		defer cancel()
-		return device.MessagePower(conf.Name, reader.Inventory(wait, conf).Power)
+	if host == conf.Host {
+		return device.MessagePower(conf.Name, powerNow(ctx, c.drv, conf))
 	}
 	return nil
+}
+
+// powerNow is what a TV with power control says of it, from the read-only status probe. A media-only
+// receiver can't report whether the display is on.
+func powerNow(ctx context.Context, drv device.Driver, conf device.Config) string {
+	_, controlsPower := drv.(device.Waker)
+	reader, ok := drv.(device.InventoryReader)
+	if !ok || !controlsPower {
+		return ""
+	}
+	wait, cancel := route.WithTimeout(ctx, conf.Host, 3*time.Second)
+	defer cancel()
+	return reader.Inventory(wait, conf).Power
 }
 
 func (b *beam) messageError(ctx context.Context, err error) int {
