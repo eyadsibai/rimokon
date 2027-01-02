@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestStoppedWhileSettingsAreChecked(t *testing.T) {
@@ -35,7 +37,7 @@ func TestStoppedWhileSettingsAreChecked(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer cmd.Process.Kill()
-			for deadline := time.Now().Add(10 * time.Second); !exists(ready); {
+			for deadline := time.Now().Add(10 * time.Second); !textfmt.Exists(ready); {
 				if time.Now().After(deadline) {
 					t.Fatal("writer did not reach rename")
 				}
@@ -74,10 +76,10 @@ func TestStoppedWhileSettingsAreChecked(t *testing.T) {
 					t.Errorf("stale config copy: %s", filepath.Base(p))
 				}
 			}
-			if exists(tmp) {
+			if textfmt.Exists(tmp) {
 				t.Error("stale learned copy remains")
 			}
-			if read(t, ConfigFile()) != before || read(t, LearnedFile()) != "A=1\n" || read(t, unrelated) != "keep" || !exists(link) {
+			if read(t, ConfigFile()) != before || read(t, LearnedFile()) != "A=1\n" || read(t, unrelated) != "keep" || !textfmt.Exists(link) {
 				t.Error("recovery changed the original settings or unrelated files")
 			}
 		})
@@ -125,7 +127,7 @@ func TestForgetCleansInterruptedCopies(t *testing.T) {
 	if _, err := ForgetTV("b"); err != nil {
 		t.Fatal(err)
 	}
-	if exists(tmp) {
+	if textfmt.Exists(tmp) {
 		t.Error("forget left an interrupted settings copy")
 	}
 }
@@ -172,10 +174,10 @@ func TestInterruptedCleanupSkipsReadOnlySymlinkDestination(t *testing.T) {
 			if _, err := UseTV("a"); err != nil {
 				t.Fatal(err)
 			}
-			if exists(external) != readonly {
-				t.Errorf("external copy exists=%v, want %v", exists(external), readonly)
+			if textfmt.Exists(external) != readonly {
+				t.Errorf("external copy exists=%v, want %v", textfmt.Exists(external), readonly)
 			}
-			if exists(learned) {
+			if textfmt.Exists(learned) {
 				t.Error("learned-file copy remains")
 			}
 		})

@@ -51,13 +51,8 @@ func (p *Player) Position(ctx context.Context) (at int64, known bool, length int
 	return at, known, length
 }
 
-func (p *Player) Stop(ctx context.Context) error  { return p.StopWithin(ctx, 5*time.Second) }
+func (p *Player) Stop(ctx context.Context) error  { return p.do(ctx, "Stop", 5*time.Second) }
 func (p *Player) Pause(ctx context.Context) error { return p.do(ctx, "Pause", 10*time.Second) }
-
-// StopWithin is Stop with the time that the TV has for its answer.
-func (p *Player) StopWithin(ctx context.Context, wait time.Duration) error {
-	return p.do(ctx, "Stop", wait)
-}
 
 // Play may take long: LG holds it for some 30 s while its player opens, then answers 500 and
 // plays anyway.
@@ -69,10 +64,12 @@ func (p *Player) Seek(ctx context.Context, to int64) error {
 	return p.do(ctx, "Seek", 10*time.Second, arg{"Unit", "REL_TIME"}, arg{"Target", HMS(to)})
 }
 
-// Video is what a TV is told of a video. Seekable is a file, which it can fetch any part of;
-// else it's made as it goes.
+// Video is what a TV is told of a video, or a song: then who it's by, its album and the address of its cover,
+// a JPEG of 480 points at most, may be known too. Seekable is a file, which it can fetch any part of; else it's
+// made as it goes.
 type Video struct {
 	Title, URL, MIME, Subs string
+	Artist, Album, Cover   string
 	Seekable               bool
 }
 
@@ -89,15 +86,7 @@ func (p *Player) LoadIdle(ctx context.Context, v Video) error {
 	if v.Seekable {
 		op, made = "01", "0"
 	}
-	didl := didlVideo(v.Title, v.URL, "http-get:*:"+v.MIME+":DLNA.ORG_OP="+op+";DLNA.ORG_CI="+made+";DLNA.ORG_FLAGS="+webserve.DLNAFlags, v.Subs)
-	return p.set(ctx, v.URL, didl)
-}
-
-// LoadFile is Load for the dlna command, which says nothing of what the TV may do with the
-// file (v.Seekable isn't used), and gives it longer to stop.
-func (p *Player) LoadFile(ctx context.Context, v Video) error {
-	didl := didlVideo(v.Title, v.URL, "http-get:*:"+v.MIME+":*", v.Subs)
-	p.StopWithin(ctx, 10*time.Second) // clear a session an earlier run left stuck
+	didl := didlVideo(v, "http-get:*:"+v.MIME+":DLNA.ORG_OP="+op+";DLNA.ORG_CI="+made+";DLNA.ORG_FLAGS="+webserve.DLNAFlags)
 	return p.set(ctx, v.URL, didl)
 }
 

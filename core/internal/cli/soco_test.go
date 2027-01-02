@@ -233,13 +233,13 @@ func TestStatusWithASpeaker(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(config.LearnedFile()), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(config.LearnedFile(), []byte("BEAM_SPEAKER_bad='heos 127.0.0.1 port=x'\n"), 0o600); err != nil {
+	if err := os.WriteFile(config.LearnedFile(), []byte("RIMOKON_SPEAKER_bad='heos 127.0.0.1 port=x'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
 	t.Setenv("BEAM_LOG_DEBUG", "1")
 	log := func() string {
-		file := filepath.Join(home, "state", "rimokon", "beam.log")
+		file := filepath.Join(home, "state", "rimokon", "rimokon.log")
 		b, _ := os.ReadFile(file)
 		os.Remove(file)
 		return string(b)

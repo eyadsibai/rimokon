@@ -28,8 +28,8 @@ const Help = `mpris — show the living-room TV as a media player (MPRIS) on the
 Desktop media keys, playerctl, and bar media widgets (Omarchy's included) then
 control what's on the TV:
 
-  - while ` + "`cast`" + ` plays something: title, length, position, play/pause, seek,
-    next/previous, stop, all through the cast service;
+  - while ` + "`cast`" + ` plays something: title, artist and album of a song, length,
+    position, play/pause, seek, next/previous, stop, all through the cast service;
   - otherwise, while the TV is on with a media app in front (not the home
     screen, an HDMI input, or Moonlight): play/pause/stop and fast-forward /
     rewind (as next / previous) through ` + "`rimokon tv`" + `.
@@ -38,14 +38,18 @@ The player (org.mpris.MediaPlayer2.rimokon) is only on the bus while there's
 something on the TV to control, so the laptop's own players keep the media keys
 the rest of the time. A second copy exits quietly. Settings come from
 ~/.config/rimokon/config.toml: default selects the TV (dlna, chromecast: casting
-only), and the TV's speaker field links its speaker. BEAM_TV, BEAM_SPEAKER and
-BEAM_SONOS are environment overrides. When a speaker is linked, volume isn't
+only), and the TV's speaker field links its speaker. BEAM_TV and BEAM_SPEAKER
+are environment overrides. When a speaker is linked, volume isn't
 offered here, since ` + "`rimokon vol`" + ` would change the speaker.
+
+With pause = true under [calls] in config.toml, what plays pauses while this computer
+is on a call (an app uses the microphone), and plays on afterwards if nobody has changed
+it. That needs pactl. rimokon doctor says whether it works and which apps count.
 `
 
 const (
 	busName    = "org.mpris.MediaPlayer2.rimokon"
-	lockName   = "io.github.beamtv.MprisBridge" // held for life: one bridge per session
+	lockName   = "io.github.eyadsibai.rimokon.MprisBridge" // held for life: one bridge per session
 	objectPath = "/org/mpris/MediaPlayer2"
 	noTrack    = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
 )
@@ -175,6 +179,7 @@ type view struct {
 	status   string // PlaybackStatus
 	title    string
 	artist   string
+	album    string
 	track    string // an object path
 	length   int64  // µs
 	position int64  // µs, as last said
@@ -227,8 +232,8 @@ func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bo
 		}
 		position := integer(cast["position"])
 		return &view{
-			source: "cast", status: status, title: title, artist: or(tv.name, "TV"),
-			track:    fmt.Sprintf("/org/beam_tv/cast/%d", max(0, int64(index))),
+			source: "cast", status: status, title: title, artist: or(or(text(cast["artist"]), tv.name), "TV"), album: text(cast["album"]),
+			track:    fmt.Sprintf("/io/github/eyadsibai/rimokon/cast/%d", max(0, int64(index))),
 			length:   micros(integer(cast["duration"])),
 			position: micros(position),
 			url:      url,
@@ -241,7 +246,7 @@ func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bo
 		return nil
 	}
 	v := &view{source: "tv", status: assumed, title: or(prettyApp(tv.app), "TV"), artist: or(tv.name, "TV"),
-		track: "/org/beam_tv/tv", canNext: true, canPrev: true} // fast-forward and rewind
+		track: "/io/github/eyadsibai/rimokon/tv", canNext: true, canPrev: true} // fast-forward and rewind
 	if !speaker && tv.hasVolume {
 		v.volume, v.hasVol = math.Max(0, math.Min(1, float64(tv.volume)/100)), true
 	}
@@ -258,6 +263,9 @@ type field struct {
 func metadataFields(v *view) []field {
 	out := []field{{"mpris:trackid", "o", v.track}, {"xesam:title", "s", clean(v.title)},
 		{"xesam:artist", "as", []string{clean(v.artist)}}}
+	if v.album != "" {
+		out = append(out, field{"xesam:album", "s", clean(v.album)})
+	}
 	if v.length != 0 {
 		out = append(out, field{"mpris:length", "x", v.length})
 	}

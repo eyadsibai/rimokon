@@ -82,14 +82,14 @@ func TestLGPublicYouTubeSearch_ViewerLeavesOrTVRefuses(t *testing.T) {
 		h := newTV(t)
 		// Change at the simulator's foreground reply, so Beam has already seen YouTube.
 		h.sim.Set(to{"foreground_delay": 0.3, "leave_once_seen": to{baseYouTube: "netflix"}})
-		h.with("LGTV_YT_SETTLE=3").Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, "you left YouTube on the TV, so the search wasn't sent again\n", "")
+		h.with("LGTV_YT_SETTLE=3").Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, left, "")
 		h.baseWantApp("netflix")
 		h.baseWantLaunches(baseSearchLaunch("rain"))
 	})
 	t.Run("foreground refused", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 insufficient permissions"}})
-		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, "asked the TV's YouTube app to search; the TV didn't say what's on screen, so check it\n", "")
+		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, unsure, "")
 		h.baseWantLaunches(baseSearchLaunch("rain"))
 		h.sim.Set(to{"errors": to{}})
 		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\n", "")

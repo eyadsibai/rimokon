@@ -21,24 +21,64 @@ Good places to start. Please comment on the issue before you start, so two peopl
 | Area | Difficulty | What to do |
 | --- | --- | --- |
 | Your own TV | Easy | [Report what works on your model](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) |
+| A TV that Rimokon can't control yet | Easy, help wanted | [#761: ask your Vizio, Panasonic, older LG, Philips or Sony TV about itself](https://github.com/eyadsibai/rimokon/issues/761), with [one command that only reads](#a-tv-that-rimokon-cant-control-yet) |
 | On-screen keyboards | Easy | [Send the letter grid of an app](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml). You need an LG TV with that app |
 | Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82), in [about ten minutes](docs/testing-on-a-real-tv.md#android-tv-and-google-tv). You need an Android TV or Google TV |
 | Android TV emulator | Small, good first issue | [#83: try it on a Mac](https://github.com/eyadsibai/rimokon/issues/83). You need one with an M1 or newer; [how it works](#the-android-tv-emulator) |
 
 More may be open under [good first issue](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [help wanted](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Leave the ones labelled `status: in progress`: someone is already on them.
 
+### A TV that Rimokon can't control yet
+
+Do you have a Vizio, a Panasonic, an LG of 2012 or 2013, or a Philips or Sony without Android TV? An answer from it can decide which driver comes next. [More TV brands](docs/design/more-tv-brands.md) says what is known about each.
+
+1. Turn the TV on and find its address. The TV's network settings show it, and often `rimokon discover` does too. If Rimokon calls it `androidtv`, `roku` or `samsung`, Rimokon can control it already, and [a report of what works](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) helps more.
+2. Run the command for your brand, with the address in place of `ADDRESS`. It asks the TV about itself and changes nothing. It prints only the model and the versions. The TV's whole answer can also hold its name, its IDs and its serial number, so please don't post that.
+3. Read what it printed, and **take out every address, serial number, ID and name.** An error from `curl` can name the address too.
+4. Post the rest [in a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) or [in #761](https://github.com/eyadsibai/rimokon/issues/761), with the model and the year. An error, or no answer at all, is worth posting too. Say whether you would try a driver later.
+
+**Vizio**, 2016 or newer. If there's no answer, try `9000` in place of `7345`. `-k` is there because the TV's certificate carries another name.
+
+```sh
+curl -k -fsS -m 5 https://ADDRESS:7345/state/device/deviceinfo | tr -d '\n' | grep -oE '"(MODEL_NAME|API_VERSION|RESULT)" *: *"[^"]*"'
+```
+
+**LG** of 2012 or 2013, without webOS. `rimokon discover` should call it `dlna`. If it says `lg`, please tell us that too.
+
+```sh
+curl -fsS -m 5 -A UDAP/2.0 'http://ADDRESS:8080/udap/api/data?target=rootservice.xml' | grep -oE '<(modelName|tvEvent)>[^<]*'
+```
+
+**Panasonic** with Panasonic's own system. The second command shows `X_GetEncryptSessionId` if the TV wants a PIN.
+
+```sh
+curl -fsS -m 5 http://ADDRESS:55000/nrc/ddd.xml | grep -oE '<([a-z]+:)?(modelNumber|X_VERSION|X_NRCCAP)>[^<]*'
+curl -fsS -m 5 http://ADDRESS:55000/nrc/sdd_0.xml | grep -oE 'X_SendKey|X_GetEncryptSessionId' | sort -u
+```
+
+**Philips** without Android TV. If there's no answer, try `https://ADDRESS:1926/system` with `-k`, and for a set of 2011 `http://ADDRESS:1925/1/system`. Wait a few seconds between two tries.
+
+```sh
+curl -fsS -m 5 http://ADDRESS:1925/system | tr -d '\n' | grep -oE '"(model|api_version|pairing_type|os_type)" *: *("[^"]*"|\{[^}]*\})'
+```
+
+**Sony** without Android TV:
+
+```sh
+curl -fsS -m 5 -d '{"method":"getInterfaceInformation","id":1,"params":[],"version":"1.0"}' http://ADDRESS/sony/system | tr -d '\n' | grep -oE '"(modelName|interfaceVersion|error)" *: *("[^"]*"|\[[^]]*\])'
+```
+
 ## How Rimokon is put together
 
-The single Go executable `rimokon` handles every TV, speaker, caster and screen command. Compatibility names also work as links to the same executable and list their commands with `--help`:
+The single Go executable `rimokon` handles every TV, speaker, caster and screen command. `rimokon --help` and `rimokon <command> --help` list them:
 
-| Tool | What it does |
+| Part | What it does |
 |---|---|
 | `rimokon` | One command for all of it: `rimokon setup`, `status`, `tv`, `cast`, `vol`, `screen`, `firewall`, and scenes you write (`rimokon movie`). `rimokon mpris` puts the TV in your desktop's media keys and player widget |
-| `cast` | A background DLNA caster: a queue that survives restarts, resume where you stopped, subtitles from `.srt` files or the video itself, web links through `yt-dlp`, and hardware 4K 10-bit HEVC transcoding (VA-API or NVENC, VideoToolbox on a Mac, with a CPU fallback) |
-| `dlna` | A small UPnP/DLNA client and HTTP Range server, with no dependencies. Written in Go, in `rimokon` |
-| `tv-screen` | The compatibility name for `rimokon screen`. The TV as a wireless screen, with Sunshine and Moonlight: **extend** (a 4K@60 extra Hyprland monitor with its own workspaces) or **mirror** (the TV shows your screen). Opens Moonlight on the TV straight into the stream, switches layouts live, routes the audio, and puts the TV back on what it was showing when you stop. [Setup](docs/wireless-screen.md) |
+| `rimokon cast` | A background caster, over DLNA and Google Cast: a queue that survives restarts, resume where you stopped, subtitles from `.srt` files or the video itself, web links through `yt-dlp`, and hardware 4K 10-bit HEVC transcoding (VA-API or NVENC, VideoToolbox on a Mac, with a CPU fallback) |
+| `rimokon screen` | The TV as a wireless screen, with Sunshine and Moonlight: **extend** (a 4K@60 extra Hyprland monitor with its own workspaces) or **mirror** (the TV shows your screen). Opens Moonlight on the TV straight into the stream, switches layouts live, routes the audio, and puts the TV back on what it was showing when you stop. [Setup](docs/wireless-screen.md) |
 | `apps/linux` | The [remote app for Linux](docs/omarchy-and-mac.md#the-remote-and-the-caster-on-linux): the floating remote and the caster, a [Quickshell](https://quickshell.org) app that `rimokon remote --window` and `rimokon cast --window` open. Its own `Rimokon/` style and widgets follow the Omarchy theme inside Omarchy. In English and Arabic; `core/internal/contract/linuxapp` loads it offscreen |
-| `eyad.rimokon` | The [Omarchy bar widget](docs/omarchy-and-mac.md#on-the-omarchy-bar): its panel opens the remote app. Plus a **TV** submenu in the Omarchy menu. In English and Arabic |
+| `eyad.rimokon` | The [Omarchy bar widget](docs/omarchy-and-mac.md#on-the-omarchy-bar): its panel opens the remote app. Plus a **TV** submenu in the Omarchy menu, window rules and keys (`rimokon omarchy`). In English and Arabic. [Its own repository](https://github.com/eyadsibai/omarchy-rimokon-plugin), from which people install it, is filled from here with each release: the widget, and the page in `packaging/omarchy-plugin` |
 | `Rimokon.app` | The [macOS menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app): power, volume, scenes and the TV picker in the menu bar, and the same remote and caster windows |
 | `raycast` | The [Raycast extension](raycast/README.md) for a Mac: power, volume, video files, scenes, and the app's Remote window. It isn't in the Raycast Store yet. [Working on it](#the-raycast-extension) |
 
@@ -46,11 +86,11 @@ Each TV kind is a Go driver in `core/internal/drivers` and its public commands a
 
 ## Logging
 
-All of Rimokon writes one log, `~/.local/state/rimokon/beam.log`, in one line format: time, component, level, pid, message ([what users see](docs/using-beam.md#the-log)). New code logs through the helper for its language, never its own file:
+All of Rimokon writes one log, `~/.local/state/rimokon/rimokon.log`, in one line format: time, component, level, pid, message ([what users see](docs/using-beam.md#the-log)). New code logs through the helper for its language, never its own file:
 
 | Where | How |
 |---|---|
-| Go | `rimokonlog.LogSafe("beam-core", "INFO", "safe words", err.Error())` (`core/internal/shared/rimokonlog`) |
+| Go | `rimokonlog.LogSafe("rimokon", "INFO", "safe words", err.Error())` (`core/internal/shared/rimokonlog`) |
 | QML, the Mac app | `svc.log(level, message)` and `logFailure` (through `rimokon log plugin LEVEL --stdin`, which redacts it all); `BeamLog.write("mac", "WARN", safe: ..., message)` in `BeamLog.swift` |
 
 Levels: `ERROR` something failed, `WARN` something odd that Rimokon got past, `INFO` what happened (a command, a connection, a cast starting), `DEBUG` detail for a bug hunt, written only with `RIMOKON_DEBUG=1` or `RIMOKON_LOG_DEBUG=1` in the environment, or `debug = true` under `[log]` in the config. Something that runs every few seconds logs at `DEBUG`.
@@ -58,7 +98,7 @@ Levels: `ERROR` something failed, `WARN` something odd that Rimokon got past, `I
 Never log a link, a search, typed text, a file name or path, a library title, anything from stdin, a key, a token or a MAC address. Every helper takes two parts:
 
 - **safe**: words your code chose, kept as they are. Only Rimokon's own words go here: a command's verb, a state, a count, an IP address, a TV's name, a path from a fixed set. Never an argument, a file name, an error's message or anything a person typed.
-- **message**: anything else (an exception's text, a tool's stderr), which always goes through the redactor (`rimokonlog.Redact`, `BeamLog.redact`). It takes out links, quoted text, paths and file names, MACs, keys and any `token=` value (and, the TV pairing keys and tokens in `~/.config/rimokon/keys/` wherever they are; library tokens are the library code's to scrub), but it can't know a title or a search that's neither quoted nor a path: when free text may hold one, log your own words instead (as `LibraryError`'s and cast's `NamedError`'s `log_message` do).
+- **message**: anything else (an error's text, a tool's stderr), which always goes through the redactor (`rimokonlog.Redact`, `BeamLog.redact`). It takes out links, quoted text, paths and file names, MACs, keys and any `token=` value (and the TV pairing keys and tokens in `~/.config/rimokon/keys/`, wherever they are; library tokens are the library code's to scrub), but it can't know a title or a search that's neither quoted nor a path: when free text may hold one, log your own words instead (as `ForLog` of a library's error and `LogMessage` of a caster's do).
 
 The Go and Swift redactors have the same rules. Change them together, with a case in `tests/redact_corpus.json`, which both run (the Swift one in CI's macOS job). The [Go logging contracts](core/internal/contract/logs) and the log replay tests in `core/internal/cli` run flows with secrets in their input (links, searches, typed text, file names, library titles, the bundle) and fail if one reaches the log; add a flow there when you add one that takes private input. The Go contracts for [MCP](core/internal/contract/mcp) and the [web remote](core/internal/contract/web) check their logs and command lines for private input.
 
@@ -86,7 +126,7 @@ Keep the upstream license, grammar and Go source unchanged.
 
 | Path | What it is |
 |---|---|
-| `core/cmd/rimokon` | The entry point; runs the public command or a compatibility alias according to its invocation name |
+| `core/cmd/rimokon` | The program's entry point |
 | `core/internal/cli` | The Go `rimokon`: its options, which device a command goes to, the commands it has so far, and each ported kind's wording (`voice.go`) |
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |
@@ -96,35 +136,35 @@ Keep the upstream license, grammar and Go source unchanged.
 | `core/internal/doctor` | `rimokon doctor`'s checks, which only look: no check writes a file, asks a TV anything past a connection on its port, or waits without a limit. It reports the runtime tools and optional tools used by each feature |
 | `core/internal/sleeptimer` | The sleep timer: a systemd user timer, or a process that waits, and the record that says which TV it's for. Only `rimokon`'s `main` gives it the program to start (`Self`), so a test can't start itself over and over; a package whose tests could be started as `rimokon` has a `TestMain` that exits at once when they are |
 | `core/internal/mcp` | `rimokon mcp`, the MCP server for AI apps. `mcp.json` is what it says of its tools, and what it checks their arguments against. It runs `rimokon` for each, with `shared/command` |
-| `core/internal/web` | `rimokon web`, the remote for phones, and what the browser extension talks to. `web.html` and `send.html` are its pages, built into the program. `actions.go` is all that the page may have Rimokon do: each action checks its whole request and runs one `rimokon` or `cast` command |
-| `core/internal/dlna` | `dlna`, over `core/internal/shared/dlna`: the DLNA library that the drivers and the caster call (volume, mute, state, seek, the player), which returns errors instead of exiting |
+| `core/internal/web` | `rimokon web`, the remote for phones, and what the browser extension talks to. `web.html` and `send.html` are its pages, built into the program. `actions.go` is all that the page may have Rimokon do: each action checks its whole request and runs one `rimokon` command |
+| `core/internal/shared/dlna` | The DLNA library that the drivers and the caster call (volume, mute, state, seek, the player), which returns errors instead of exiting |
 | `core/internal/shared/textfmt`, `jsonv`, `weburl` | The fixed rules Rimokon's output follows, so it keeps the same bytes: `textfmt` for whitespace, lower case, quoting, decoding, digits, stdin lines and how an OS error prints; `jsonv` for JSON read and printed with its keys in order; `weburl` for splitting, joining and quoting links. They follow CPython's rules, held to a frozen transcript (`textfmt/testdata`). `core/internal/py` only forwards to them until its last importers move (#613) |
 
 To add a TV or speaker driver, start from [core/DRIVERS.md](core/DRIVERS.md): the interfaces, the wording table, the contract tests and the rules that keep tests off real devices.
 
-`install.sh` builds `.local/bin/beam` from `core/cmd/rimokon`, and `rimokon` starts the same file. `cast`, `dlna` and `tv-screen` are relative links. Rebuild a source checkout after pulling. The Go contract and package smoke tests exercise the actual binary.
+`install.sh` builds `.local/bin/rimokon` from `core/cmd/rimokon`. Rebuild a source checkout after pulling. The Go contract and package smoke tests exercise the actual binary.
 
 ## Tests
 
 From the repository root, run the native suite on Linux with working unprivileged user and network namespaces. The documented Linux `-race` commands require cgo enabled (`CGO_ENABLED=1`, or its enabled default) and a C compiler such as gcc or clang on `PATH`:
 
 ```sh
-BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 go -C core test -race -count=1 ./...
+RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 go -C core test -race -count=1 ./...
 gofmt -l core/cmd core/internal        # must print nothing
 go -C core vet ./...
 GOOS=darwin go -C core vet ./...
 ```
 
-**No test may find a device on your network.** Every test runs with `BEAM_NO_DISCOVERY=1`, which turns off each way Rimokon looks for a device it wasn't given the address of: an LG TV's mDNS lookup of `LGwebOSTV.local`, `rimokon discover` and `rimokon setup`'s search (SSDP, Cast mDNS and the port sweep, which also find Sonos, HEOS and MusicCast speakers), an Android TV's adb mDNS lookup (and `ADB_MDNS=0` for an adb server it starts), and Wake-on-LAN broadcasts past loopback (a TV on 127.x still gets its packet on loopback). With it set, those searches find nothing and fail with their usual error. Explicit addresses can still be used by commands, so a test must also use a scratch profile containing only its synthetic devices. Any value but empty or `0` turns it on. It exists because blanking a TV's address, as every test does, is exactly what sends Rimokon looking for a TV on the LAN: once, a test played a video on a real TV that way.
+**No test may find a device on your network.** Every test runs with `RIMOKON_NO_DISCOVERY=1`, which turns off each way Rimokon looks for a device it wasn't given the address of: an LG TV's mDNS lookup of `LGwebOSTV.local`, `rimokon discover` and `rimokon setup`'s search (SSDP, Cast mDNS and the port sweep, which also find Sonos, HEOS and MusicCast speakers), an Android TV's adb mDNS lookup (and `ADB_MDNS=0` for an adb server it starts), and Wake-on-LAN broadcasts past loopback (a TV on 127.x still gets its packet on loopback). With it set, those searches find nothing and fail with their usual error. Explicit addresses can still be used by commands, so a test must also use a scratch profile containing only its synthetic devices. Any value but empty or `0` turns it on. It exists because blanking a TV's address, as every test does, is exactly what sends Rimokon looking for a TV on the LAN: once, a test played a video on a real TV that way.
 
-Each Go test package sets `BEAM_NO_DISCOVERY=1` in `TestMain`, directly or through a shared harness. The CI inventory checks the Linux and macOS test packages, including newly added packages. For a package without other setup, use `testguard.Main(m)` from `core/internal/testguard`. New Go tests use [the contract harness](core/internal/contract/contract.go) for scratch homes, children and simulators. Its `Home` sets discovery off, and `discover.Off` disables discovery by default in Go test binaries even when the environment variable is absent or empty. Every scratch environment must keep the switch on. The suites that test discovery or Wake-on-LAN turn it off only after the native [lab checks](core/internal/contract/labcheck.go), [external emulator checks](core/internal/contract/emulator_network.go) or native E2E network guards verify the isolated network. Linux uses a private user/network namespace and hides the host name-service and desktop Unix sockets in a private mount namespace. A network namespace alone isn't enough: the host's Unix sockets could still send a name lookup through avahi, D-Bus, resolved, nscd or mDNSResponder. The guards verify the interfaces, routes and sockets before allowing discovery. See [Adding a driver](core/DRIVERS.md) and the [native discovery contracts](core/internal/contract/discover). `RIMOKON_TEST_OWN_NETWORK=1` makes a missing private network fail, and `RIMOKON_CONTRACT_STRICT=1` makes missing fixture prerequisites fail instead of skip. macOS runs the applicable loopback suites with discovery off; the dedicated Darwin Nix DLNA check verifies its restricted local-only sandbox. Linux's `RIMOKON_TEST_ONE_LOOPBACK=1` also exercises the single-address path used on macOS. Never work around a failed seal by running the test on the host network.
+Each Go test package sets `RIMOKON_NO_DISCOVERY=1` in `TestMain`, directly or through a shared harness. The CI inventory checks the Linux and macOS test packages, including newly added packages. For a package without other setup, use `testguard.Main(m)` from `core/internal/testguard`. New Go tests use [the contract harness](core/internal/contract/contract.go) for scratch homes, children and simulators. Its `Home` sets discovery off, and `discover.Off` disables discovery by default in Go test binaries even when the environment variable is absent or empty. Every scratch environment must keep the switch on. The suites that test discovery or Wake-on-LAN turn it off only after the native [lab checks](core/internal/contract/labcheck.go), [external emulator checks](core/internal/contract/emulator_network.go) or native E2E network guards verify the isolated network. Linux uses a private user/network namespace and hides the host name-service and desktop Unix sockets in a private mount namespace. A network namespace alone isn't enough: the host's Unix sockets could still send a name lookup through avahi, D-Bus, resolved, nscd or mDNSResponder. The guards verify the interfaces, routes and sockets before allowing discovery. See [Adding a driver](core/DRIVERS.md) and the [native discovery contracts](core/internal/contract/discover). `RIMOKON_TEST_OWN_NETWORK=1` makes a missing private network fail, and `RIMOKON_CONTRACT_STRICT=1` makes missing fixture prerequisites fail instead of skip. macOS runs the applicable loopback suites with discovery off; the dedicated Darwin Nix DLNA check verifies its restricted local-only sandbox. Linux's `RIMOKON_TEST_ONE_LOOPBACK=1` also exercises the single-address path used on macOS. Never work around a failed seal by running the test on the host network.
 
-CI also runs ShellCheck, a QML syntax check, the plugin and translation checks, native installer round trips, and the [Ubuntu, Debian and Fedora install](docs/install.md#ubuntu-debian-fedora) in fresh containers (`scripts/distro-check` runs that section's commands as written, so a change to them is tested; try it with `podman run --rm -v "$PWD:/src:ro" fedora:latest /src/scripts/distro-check`, never outside a container). The [completion contracts](core/internal/contract/completions) check every subcommand in each command's `--help` against the bash, fish and zsh completions, so a new subcommand needs adding to all three. `tests/zsh_complete.zsh` drives zsh's completion on a pty. The skill test checks that every command [the agent skill](skills/rimokon/SKILL.md) mentions is in its tool's `--help`. The [browser extension](extension/README.md) is plain JavaScript with no build step and no dependencies: the [frontend contracts](core/internal/contract/frontend) check its manifest, its permissions and, with Node installed, pairing and bookmarklet code. The web contract suites drive `rimokon web`'s `/cast` and `/tvs` over HTTP with a stand-in `cast`.
+CI also runs ShellCheck, a QML syntax check, the plugin and translation checks, native installer round trips, and the [Ubuntu, Debian and Fedora install](docs/install.md#ubuntu-debian-fedora) in fresh containers (`scripts/distro-check` runs that section's commands as written, so a change to them is tested; try it with `podman run --rm -v "$PWD:/src:ro" fedora:latest /src/scripts/distro-check`, never outside a container). The [completion contracts](core/internal/contract/completions) check every subcommand in each command's `--help` against the bash, fish and zsh completions, so a new subcommand needs adding to all three. `tests/zsh_complete.zsh` drives zsh's completion on a pty. The skill test checks that every command [the agent skill](skills/rimokon/SKILL.md) mentions is in its tool's `--help`. The [browser extension](extension/README.md) is plain JavaScript with no build step and no dependencies: the [frontend contracts](core/internal/contract/frontend) check its manifest, its permissions and, with Node installed, pairing and bookmarklet code. The web contract suites drive `rimokon web`'s `/cast` and `/tvs` over HTTP with a stand-in caster.
 
 Run the same ShellCheck 0.11.0 that [CI pins](.github/workflows/ci.yml):
 
 ```sh
-shellcheck scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh .local/share/bash-completion/completions/beam tests/own-network.sh .github/ci-plan.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh
+shellcheck scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh
 ```
 
 CI verifies the pinned ShellCheck archive before running it. It also runs the native source inventory and independently frozen protocol checks:
@@ -136,6 +176,8 @@ go -C core test -count=1 -v ./internal/ci -run '^(TestFrozenProtocolFixtureCorpu
 
 The full native suite uses Bash with `complete` and `compgen`, fish, zsh, Node, jq, FFmpeg and ffprobe, OpenSSL and Git; Linux also uses util-linux, iproute2 and dbus-daemon for its private fixtures; where util-linux isn't on the PATH, as in the Nix check, `RIMOKON_TEST_UNSHARE` and `RIMOKON_TEST_MOUNT` name its `unshare` and `mount` for the settings' full-disk test. The native package builders declare their actual test tools in `flake.nix` and the AUR source recipe. The QML syntax check uses Qt's `qmlformat`. A deliberately scoped local run can omit tools it does not use; the required CI runs exercise their specified prerequisites. The Go test result cache can miss edits to QML, Swift, examples and workflow files outside `core/`. Use `-count=1` for those source checks, as CI does.
 
+The tests in [page_simple_browser_test.go](core/internal/web/page_simple_browser_test.go) lay out the phone page's large buttons in Chrome or Chromium, on Linux, and tap them. They are skipped where neither is installed.
+
 A failed manually run workflow must be fixed and rerun successfully for the PR's current head before merging, even when a later check with the same name passes.
 
 ### Contract tests
@@ -144,65 +186,81 @@ The Go suites in [core/internal/contract](core/internal/contract/contract.go) ru
 
 ```sh
 cd core
-BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 go test -race -count=1 ./internal/contract/...
-BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMOKON_BIN=/absolute/path/to/rimokon go test -count=1 ./internal/contract/...
+RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 go test -race -count=1 ./internal/contract/...
+RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMOKON_BIN=/absolute/path/to/rimokon go test -count=1 ./internal/contract/...
 ```
 
 `RIMOKON_BIN` selects a packaged binary for the contract tests. Without it, the harness builds `core/cmd/rimokon` with the release's Go settings. `RIMOKON_TEST_ONE_LOOPBACK=1` exercises the single-address path used on macOS. These Linux commands require the namespace-backed harness for simulator commands. On macOS, use the applicable discovery-off loopback suites; never grant real network access to a routine test. See [Adding a driver](core/DRIVERS.md) for the network and process helpers.
 
 - Devices: [LG](core/internal/contract/lg), [Samsung](core/internal/contract/samsung), [Android TV](core/internal/contract/androidtv), [Cast](core/internal/contract/chromecast), [DLNA](core/internal/contract/dlna), [CEC](core/internal/contract/cec) and [speakers](core/internal/contract/speakers). Android TV uses the remote-v2 simulator and a stand-in for `adb`; its protocol golden vectors are in `tests/fixtures/atvremote`.
 - Sound over Bluetooth: [this computer's sound on an LG or a speaker](core/internal/contract/bluetooth), with stand-ins for BlueZ, the sound server and logind.
-- Settings, lifecycle, discovery and CLI: [settings](core/internal/contract/settings), [TOML configuration and explicit conversion](core/internal/contract/config), [discovery](core/internal/contract/discover), [setup](core/internal/contract/setup), [scenes](core/internal/contract/scenes), [status](core/internal/contract/status), [logs](core/internal/contract/logs), [doctor and menu](core/internal/contract/rimokon), [refusals](core/internal/contract/refusals) and [last act](core/internal/contract/lastact).
+- Settings, lifecycle, discovery and CLI: [settings](core/internal/contract/settings), [TOML configuration](core/internal/contract/config), [discovery](core/internal/contract/discover), [setup](core/internal/contract/setup), [scenes](core/internal/contract/scenes), [status](core/internal/contract/status), [logs](core/internal/contract/logs), [doctor and menu](core/internal/contract/rimokon), [refusals](core/internal/contract/refusals) and [last act](core/internal/contract/lastact).
 - Apps and private input: [apps](core/internal/contract/apps), [app buttons](core/internal/contract/appbuttons), [Info key](core/internal/contract/infokey), [MCP](core/internal/contract/mcp), [web](core/internal/contract/web) and [media libraries](core/internal/contract/library).
 - Casting and screen: [caster launcher](core/internal/contract/castlauncher), [desktop screen](core/internal/contract/screen), [screen on the TV](core/internal/contract/screentv), [screen setup](core/internal/contract/screensetup) and [MPRIS](core/internal/contract/mpris).
+- Windows: [the Linux app](core/internal/contract/linuxapp) and [the Omarchy widget](core/internal/contract/plugin) run in Quickshell, with nothing on your screen. The tests press, type and read as a person does. They are skipped without Quickshell, and the widget's also without Omarchy. `RIMOKON_LINUX_APP_QS_REQUIRED=1` and `RIMOKON_PLUGIN_QML=1` make them fail instead. The CI jobs `linux-app` and `checks` run all of them. Those have no font but DejaVu, and a text may be wider there than on your computer. To try that, name a fontconfig file with DejaVu alone in `FONTCONFIG_FILE`.
 
-The Go contracts and native unit packages contain the former standalone test cases. The required Linux `test` gate includes the full native Go race job, the build and vet on go.mod's minimum Go (`go-minimum`), the release-artifact contract job, the one-loopback job, simulator E2E, the distro matrix and the release's arm64 contract run (`release-arm64`) whenever the plan schedules them. `release-arm64` runs the release workflow's own arm64 steps on an arm64 runner: nightly and by hand, and on a pull request that changes `release.yml` or `ci.yml`. Like the macOS jobs, it stays off ordinary pull requests and pushes. A release already needs a nightly or manual CI run on the tagged commit for the macOS jobs; that run includes `release-arm64`, so check that it passed before tagging, or the tag is still the first arm64 test of what was merged since the last nightly. Packaging checks exercise the same checked native artifact. There is no separate development-language test planner. The Linux `contract-go` and `contract-one-loopback` jobs each run two independent matrix jobs: `other`, the other contract packages, and `caster`, two measured groups of the caster's top-level tests side by side. The `go` job is two as well: `contracts`, all contract packages with the caster's in its two groups, and `rest`, every other package. The planner discovers the actual Go tests, examples and fuzz seed cases, checks that every one is assigned exactly once, and gives unmeasured tests a conservative weight. All subtests run with their enclosing test. The required gate covers the whole matrix, and the tag-release gate requires each individual job. The package and release checks still run their full suites.
+Test what happens, not how the code or the guide words it. A test that looks for a phrase in a source file fails when somebody writes the same thing another way, and passes when the phrase is there and the thing is broken. Run the window, the page or the program instead. Reading the source is right only for a rule that no run can show, such as no pasted text in any command's arguments. Say so beside that test. Before you remove a test, break the code on purpose and see that another test fails ([#792](https://github.com/eyadsibai/rimokon/issues/792)).
+
+The Go contracts and native unit packages contain the former standalone test cases. The required Linux `test` gate includes the full native Go race job, the build and vet on go.mod's minimum Go (`go-minimum`), the release-artifact contract job, the one-loopback job, simulator E2E, the distro matrix and the release's arm64 contract run (`release-arm64`) whenever the plan schedules them. `release-arm64` runs the release workflow's own arm64 steps on an arm64 runner: nightly and by hand, and on a pull request that changes `release.yml` or `ci.yml`. Like the macOS jobs, it stays off ordinary pull requests and pushes. A release already needs a nightly or manual CI run on the tagged commit for the macOS jobs; that run includes `release-arm64`, so check that it passed before tagging, or the tag is still the first arm64 test of what was merged since the last nightly. Packaging checks exercise the same checked native artifact. There is no separate development-language test planner. The Linux `contract-go` and `contract-one-loopback` jobs each run two independent matrix jobs: `other`, the other contract packages, and `caster`, three measured groups of the caster's top-level tests side by side. The `go` job is two as well: `contracts`, all contract packages with the caster's in two groups, and `rest`, every other package. The planner discovers the actual Go tests, examples and fuzz seed cases, checks that every one is assigned exactly once, and counts an unmeasured test as ten seconds. All subtests run with their enclosing test. The required gate covers the whole matrix, and the tag-release gate requires each individual job. The package and release checks still run their full suites.
 
 From `core`, in the same sealed strict environment as above, use `go run ./cmd/contract-shards linux list normal caster-1` to see a caster assignment and `go run ./cmd/contract-shards linux run normal caster-1` to execute it (with the absolute packaged `RIMOKON_BIN`). Select `loopback` and set `RIMOKON_TEST_ONE_LOOPBACK=1` to use the single-address assignment. `caster` runs its three parts at once, and `other` runs every non-caster package without a test-name filter. `linux list race contracts` and `linux list race rest` show the two parts of the `go` job, which between them have every package of the module. The macOS contract planner continues to assign whole packages.
 
-CI job times vary with runner load, caches and mirrors. The following are approximate runner times from the [22 December 2026 main CI run](https://github.com/eyadsibai/rimokon/actions/runs/51038894081), its [preceding run](https://github.com/eyadsibai/rimokon/actions/runs/51037797376) and the [nightly run](https://github.com/eyadsibai/rimokon/actions/runs/50956378704), before later sharding changes, but for the `go` and contract jobs, whose times before and after they were divided anew are in [#742](https://github.com/eyadsibai/rimokon/issues/742). They exclude queue time.
+CI job times vary with runner load, caches and mirrors. The table has the jobs' own times, without the wait for a runner, in seven runs of main from 25 December 2026 to 1 January 2027 ([51750823534](https://github.com/eyadsibai/rimokon/actions/runs/51750823534), [51812576710](https://github.com/eyadsibai/rimokon/actions/runs/51812576710), [51824536350](https://github.com/eyadsibai/rimokon/actions/runs/51824536350), [51832426990](https://github.com/eyadsibai/rimokon/actions/runs/51832426990), [51840956468](https://github.com/eyadsibai/rimokon/actions/runs/51840956468), [51852884708](https://github.com/eyadsibai/rimokon/actions/runs/51852884708) and [53205963302](https://github.com/eyadsibai/rimokon/actions/runs/53205963302)). Those of the Mac, Homebrew and arm64 jobs are from the nightly runs of 28 December to 1 January ([52211433585](https://github.com/eyadsibai/rimokon/actions/runs/52211433585), [52436624973](https://github.com/eyadsibai/rimokon/actions/runs/52436624973), [52664893328](https://github.com/eyadsibai/rimokon/actions/runs/52664893328), [52888189442](https://github.com/eyadsibai/rimokon/actions/runs/52888189442) and [53077400188](https://github.com/eyadsibai/rimokon/actions/runs/53077400188)).
 
-| Job | Observed runner time |
+| Job | Time |
 |---|---|
-| `plan`, `test`, `macos` gates | Seconds |
-| `checks`, `go-minimum` | 2–3 min, about 1 min respectively |
-| `release-arm64` | 9–10 min |
-| `e2e` | 11–13 min |
-| `distros` | 1–4 min per image |
-| `nix` | About 30 min, worked out from a 64 min run on main after its slowest step went from 49 to 14 min; 1 min on the nightly |
-| `macos-unit`, `macos-contract-go` | 1–27 min and 11–18 min per shard, respectively, before rebalancing |
-| `macos-app`, `homebrew` | About 2 min each |
+| `plan`, `test`, `macos` gates, `raycast-tests` | Seconds |
+| `go-minimum` | 1 min |
+| `distros` | 1–2 min per image |
+| `checks`, `linux-app` | 3–4 min |
+| `contract-go` | `caster` 8–11 min, `other` 9–13 min |
+| `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
+| `go` | `contracts` and `rest` 12–17 min each |
+| `e2e` | 10–15 min |
+| `nix` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs |
+| `release-arm64` | 18–19 min |
+| `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
+| `macos-contract-go` | 21–27 min per shard |
+| `macos-app` | 2–3 min |
+| `homebrew` | 4–8 min |
 
-The caster package alone was measured on 23 December 2026 against main `57a69d77`, then with the two caster parts. Both runs used the same release-style executable, Go 1.27.4, FFmpeg/ffprobe n9.1, yt-dlp 2026.12.12, strict simulator-only tests and three shared CPUs at nice 19. The two parts ran concurrently in separate sealed environments with independent loopback leases, as on independent hosted runners. The measured command was `go test -json -count=1 -timeout 25m`; both parts used the planner's exact test-name assignments.
+A push to main took 34 to 44 min in these runs, and `nix` was the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
 
-| Caster mode | Unsplit package time | Part 1 | Part 2 | Elapsed wall, before → after |
-|---|---:|---:|---:|---:|
-| Normal | 575.7 s | 283.9 s | 288.1 s | 579 s → 290 s |
-| One loopback address | 556.8 s | 274.8 s | 274.9 s | 557 s → 276 s |
+The caster's tests take the longest of any package. Their three parts are divided by the times in [caster_timings.go](core/cmd/contract-shards/caster_timings.go). That list also says why a slow test is slow, and how to measure again. Add a new test's time to it: until then the test counts as ten seconds, and when more than one in twenty have no time, a check fails. In run [53277040898](https://github.com/eyadsibai/rimokon/actions/runs/53277040898) of 2 January 2027 the parts took 458, 474 and 479 s with the packaged program, where the job stops one after 15 minutes, and 325, 409 and 412 s with one loopback address.
 
-Every one of the 156 original top-level tests and all their subtests had the same outcome before and after. The new clock-observation test passed in both modes. The 11 single-address skips remained exactly the same. No production timeout was changed. The measured reduction is about half of the isolated caster package's elapsed wall time. On [main's earlier hosted run](https://github.com/eyadsibai/rimokon/actions/runs/51206844833), the caster took 548.8 s in normal contracts and 1764.0 s in one-loopback contracts, where it also waited for other packages' fixed-port leases. Since then the lease is for one network: on Linux each package's tests have a network of their own, so only tests of the same package wait for each other. On a Mac, all of a user's runs still take turns.
+Most of that time is waiting, for a TV or for the caster's own clock. So give a new test that waits `atOnce(t)`, which has it run beside the others, and load the videos that it isn't about with `quickLoad` (both are in [fixture_test.go](core/internal/contract/caster/fixture_test.go)). On a developer's computer, that took the package's tests from 1087 s in a row to 869 s ([#742](https://github.com/eyadsibai/rimokon/issues/742)).
+
+Tests that need the same port on the same address take turns. On Linux that's only tests of the same package, as each package's tests have a network of their own. On a Mac, all of a user's runs take turns.
 
 On slow mirror days the E2E apt step alone has taken 8–12 min ([#686](https://github.com/eyadsibai/rimokon/issues/686)). Its job allows 30 min, with a separate 15 min limit on the simulator tests so package preparation does not consume their time. The tests run sealed against simulators. Ubuntu package acquisition has a shared six-minute budget for list updates, downloads and retries; offline configuration has a separate three-minute limit on the disposable runner. Failed acquisition never falls through to a networked install. The media-tool steps restore complete `.deb` files from an Actions cache keyed by the Ubuntu release, architecture, sources, UTC day, job and package-version inventory. A daily key refresh allows changed repository package versions to populate the immutable cache. The restore first looks for the same source inventory, then the same distribution, release and architecture. This lets different Ubuntu mirrors share packages across jobs while each installer checks restored bytes against SHA256 values from its own fresh authenticated apt plan. Restored candidates are separated from the save path. Only verified archives from that plan are published. A job that skips installation because its media tools are already present publishes no restored archives. Partial downloads survive retries within the same step. A package that cannot be installed still fails the step by name. The Go, contract, E2E, ARM64 pre-release and emulated-TV media-tool steps allow at most 12 minutes, including subsequent offline configuration. The tag-release job uses the bounded helper as well.
 
 The CI and release workflows pin the same Go patch version. `go-minimum` builds and vets the code, tests and macOS files included, with exactly the release in `core/go.mod`'s `go` line (through `GOTOOLCHAIN`), so a call into a newer standard library fails the pull request. Raising that line on purpose means raising the job's `GOTOOLCHAIN` with it; `internal/ci` keeps the two equal. The release workflow checks Linux CI on the tag, runs the sealed contracts and package smoke checks on both native Linux binaries, and attaches those artifacts and the macOS archive with SHA256SUMS before publishing. The AUR check runs on every change because the source tests and installer read across the tree.
 
+The README and the home page say near the top which release they describe: the newest one that has notes in `docs/release-notes`. So a release begins with its notes, in `docs/release-notes/vX.Y.Z.md`, and then this command, which writes its number on both pages. Until that's done, `TestThePagesSayTheirRelease` fails:
+
+```sh
+RIMOKON_GOLDEN=write go -C core test -count=1 ./internal/ci -run TestThePagesSayTheirRelease
+```
+
 A manual new release run for an already-published tag is expected to fail by design: the macOS archive is not byte-reproducible, and older tags lack tag CI. Recover by rerunning the original release workflow's failed jobs, retaining its verified artifacts. Published assets may never be replaced with differing bytes; changes that require different artifacts need a new tag.
+
+The website tells of the newest release, so it goes out with each release: [pages.yml](.github/workflows/pages.yml) runs once the release workflow has succeeded, as the bar plugin's mirror does. A change to `site/` or `assets/` that's merged in between waits for the next release. To correct the website sooner, make a branch from the release's tag with only the correction, and bring the same correction to `main` with a pull request. Then run the [Website workflow](https://github.com/eyadsibai/rimokon/actions/workflows/pages.yml) by hand, from `main`, with that branch as its `ref`. It checks the pages in the release's own source first: if one names a command that the release doesn't have, nothing is published.
 
 On pushes to main and nightly CI, selected LG and DLNA Go simulator contracts run in two independent processes on the same runner against the packaged executable. Their required private networks keep the fixed ports isolated when runs overlap (#143).
 
-The three native macOS contract jobs split the Go packages by their measured durations and each tests the packaged executable. The planner discovers every package, including newly added ones, and accounts for the measured extra install/harness and caster race work in the jobs that run those checks. Run `go run ./cmd/contract-shards list job:0/3` from `core/` to inspect the first shard. Refresh the package durations and extra job costs from native CI logs. The verbose Chromecast contract logs include `cast-phase` timings for scratch-home setup, single-loopback lease wait, simulator startup, configuration, commands, control calls and cleanup. The separate lease timer distinguishes time waiting for another test from actual simulator startup. A separate focused test covers the harness's source-build and installation path. The [package CI](.github/workflows/ci.yml) also runs the native Nix flake checks and builds the exact checked Linux artifact (`nix build .#checks.x86_64-linux.beam-tv`). Its wrapper test commands require a private network on Linux. The separate Darwin check builds the ordinary package and exercises its exact core executable under the verified restricted sandbox with the dedicated `beam-darwin-dlna` check. The [installer workflow](.github/workflows/installer.yml) retains native hosted round trips and process-group regression receipts; ordinary local contract runs use scratch stand-ins.
+The three native macOS contract jobs split the Go packages by their measured durations and each tests the packaged executable. The planner discovers every package, including newly added ones, and accounts for the measured extra install/harness and caster race work in the jobs that run those checks. Run `go run ./cmd/contract-shards list job:0/3` from `core/` to inspect the first shard. Refresh the package durations and extra job costs from native CI logs. The verbose Chromecast contract logs include `cast-phase` timings for scratch-home setup, single-loopback lease wait, simulator startup, configuration, commands, control calls and cleanup. The separate lease timer distinguishes time waiting for another test from actual simulator startup. A separate focused test covers the harness's source-build and installation path. The [package CI](.github/workflows/ci.yml) also runs the native Nix flake checks and builds the exact checked Linux artifact (`nix build .#checks.x86_64-linux.rimokon`). Its wrapper test commands require a private network on Linux. The separate Darwin check builds the ordinary package and exercises its exact core executable under the verified restricted sandbox with the dedicated `rimokon-darwin-dlna` check. The [installer workflow](.github/workflows/installer.yml) retains native hosted round trips and process-group regression receipts; ordinary local contract runs use scratch stand-ins.
 
 ### End-to-end tests
 
 `tests/e2e/run` runs whole journeys through `rimokon` as you would at the terminal, and checks what you'd see: Rimokon's output and the simulators' state. Power off, `status` and the bar's `pipe` saying off, Wake-on-LAN back on; volume, mute and unmute; the sleep timer, set, cancelled and fired; inputs and apps, opened and closed; keys, `remote` on a pty, typing, a toast, a screenshot; casting a file and a link, and stopping; `rimokon web`'s `/tvs` and `/cast` with the token; which TV a command goes to (`rimokon <tv> ...` by name or prefix, `-t`, `RIMOKON_TV`, `rimokon use`); and `rimokon devmode status`. The native coverage is in [core/internal/contract/e2e](core/internal/contract/e2e), [core/internal/e2e](core/internal/e2e) and [core/internal/e2e/real](core/internal/e2e/real). `rimokon screen` isn't covered, as it changes your desktop.
 
-The speaker journeys link the TV to a Sonos (`speaker = "den"` in its TV settings table): `rimokon vol up`, `down` and `N`, `mute` and `unmute` change the speaker and leave the TV alone (both simulators are checked); `-s`, `--speaker`, `--sonos`, `RIMOKON_SPEAKER` and `RIMOKON_SONOS` pick another speaker, by name or prefix, with or without a link. Native coverage includes volume, mute, playback, status, and `state`, `play`, `pause`, `stop` and `track` on a grouped member, which go to its group's coordinator. The commands that still hand off to [soco-cli](https://github.com/avantrec/soco-cli) use a stand-in for its optional executable. The actual SoCo CLI 0.4.82 witness is an explicit local opt-in with a staged absolute executable path: it compares those five commands, and `track` for radio, line-in, podcast and audiobook items, byte for byte with soco-cli's own output.
+The speaker journeys link the TV to a Sonos (`speaker = "den"` in its TV settings table): `rimokon vol up`, `down` and `N`, `mute` and `unmute` change the speaker and leave the TV alone (both simulators are checked); `-s`, `--speaker` and `RIMOKON_SPEAKER` pick another speaker, by name or prefix, with or without a link. Native coverage includes volume, mute, playback, status, and `state`, `play`, `pause`, `stop` and `track` on a grouped member, which go to its group's coordinator. The commands that still hand off to [soco-cli](https://github.com/avantrec/soco-cli) use a stand-in for its optional executable. The actual SoCo CLI 0.4.82 witness is an explicit local opt-in with a staged absolute executable path: it compares those five commands, and `track` for radio, line-in, podcast and audiobook items, byte for byte with soco-cli's own output.
 
 Against native in-process LG and Sonos simulators, with the selected Rimokon artifact and a scratch configuration:
 
 ```sh
 tests/e2e/run -v
-RIMOKON_E2E_BEAM=/absolute/path/to/rimokon tests/e2e/run -k volume
+RIMOKON_E2E_BEAM=/absolute/path/to/rimokon tests/e2e/run -run Volume
 RIMOKON_E2E_SOCO_CLI=/absolute/path/to/sonos tests/e2e/run -run TestOptionalActualSocoCLI
 ```
 
@@ -252,9 +310,9 @@ This creates a separate session directory so cleanup stops only this run's emula
 
 | Device | What it is | What it checks | Address |
 |---|---|---|---|
-| `dlna` | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect), a real UPnP MediaRenderer, playing into GStreamer at real speed with no picture or sound | Discovery, setup, `dlna`, and `cast`'s queue: play, pause, seek, next, the end of a video, stop, volume and mute | 192.0.2.10 |
+| `dlna` | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect), a real UPnP MediaRenderer, playing into GStreamer at real speed with no picture or sound | Discovery, setup, and the queue of `rimokon cast`: play, pause, seek, next, the end of a video, stop, volume and mute | 192.0.2.10 |
 | `lg` | [native LG simulator](core/internal/sim/lg), a simulator of webOS's SSAP API | Pairing and the client key, volume, power, apps, inputs, keys on the pointer socket, typing, toasts, screenshots (`rimokon tv shot`, grid typing), a dropped connect handshake, `rimokon tv pipe`'s subscriptions, turning off and Wake-on-LAN, and the read-only calls a real TV answers | 192.0.2.20 |
-| `samsung` | [native Samsung simulator](core/internal/sim/samsung), a simulator of Tizen's remote WebSocket and REST API, with the DLNA volume Samsung TVs answer | Pairing and the token, keys, apps (listed or not), deep links, `rimokon tv find`, standby and Wake-on-LAN | 192.0.2.30 |
+| `samsung` | [native Samsung simulator](core/internal/sim/samsung), a simulator of Tizen's remote WebSocket and REST API, with the DLNA volume Samsung TVs answer | Pairing and the token, keys, apps (listed or not), deep links, `rimokon discover`, standby and Wake-on-LAN | 192.0.2.30 |
 | `roku` | [native Roku simulator](core/internal/sim/roku), a simulator of Roku's [External Control Protocol](https://developer.roku.com/docs/developer-program/dev-tools/external-control-api.md) (HTTP on port 8060), a Roku TV or a streaming stick | SSDP discovery (`roku:ecp`) and `rimokon tv` commands; the protocol endpoints are also checked on loopback in the ordinary native suite | 192.0.2.40 |
 
 The simulators test Rimokon's side of each protocol, not the TVs' firmware: they answer in the shapes the client libraries expect ([aiowebostv](https://github.com/home-assistant-libs/aiowebostv), [PyWebOSTV](https://github.com/supersaiyanmode/PyWebOSTV), [samsungtvws](https://github.com/xchwarze/samsung-tv-ws-api)), so a change in a real TV's behaviour still needs a real TV. LG's own emulator (a 1.3 GB VirtualBox image behind a licence click, discontinued after webOS 6) and Samsung's Tizen Studio emulator aren't documented to run the control API Rimokon uses, and webOS OSE doesn't include it.
@@ -276,10 +334,10 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 Run recorded parity through the native suite in a private network:
 
 ```sh
-BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 go -C core test -count=1 -run '^TestParity_' ./internal/sim/...
+RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 go -C core test -count=1 -run '^TestParity_' ./internal/sim/...
 ```
 
-The independent Android protocol golden bytes (`tests/fixtures/atvremote`) and CastMessage codec frames (`tests/sim/cast_frames.json`) were produced by androidtvremote2 and pychromecast. [The frozen corpus test](core/internal/ci/frozen_protocol_fixtures_test.go) contains their complete SHA-256 manifest and the historical generator paths pinned to commit `500eb9411101552a5ff96ec49e563e39b7792b39`, including their own dependencies and independent scratch-only regeneration instructions. The [Cast transcript provenance](core/internal/sim/cast/testdata/provenance.md) and [CPython MIME oracle](core/internal/dlna/testdata/mime-python314.md) likewise pin their independent historical sources. Refresh an oracle deliberately from those sources, never from Rimokon's own codec or simulator. The routine suite only reads and checks the captured bytes.
+The independent Android protocol golden bytes (`tests/fixtures/atvremote`) and CastMessage codec frames (`tests/sim/cast_frames.json`) were produced by androidtvremote2 and pychromecast. [The frozen corpus test](core/internal/ci/frozen_protocol_fixtures_test.go) contains their complete SHA-256 manifest and the historical generator paths pinned to commit `500eb9411101552a5ff96ec49e563e39b7792b39`, including their own dependencies and independent scratch-only regeneration instructions. The [Cast transcript provenance](core/internal/sim/cast/testdata/provenance.md) likewise pins its independent historical source. Refresh an oracle deliberately from those sources, never from Rimokon's own codec or simulator. The routine suite only reads and checks the captured bytes.
 
 CI also tests HDMI-CEC on a virtual bus: the kernel's `vivid` driver and `cec-follower`, through [the native vivid contract](core/internal/contract/cecvivid). Loading `vivid` needs root; the workflow verifies the virtual devices and connected bus before opening them. This runs only in CI, never through `tv-emulator` or against a real CEC adapter. Sonos, HEOS, MusicCast and Google Cast have native protocol simulators but no firmware emulator here.
 
@@ -296,7 +354,7 @@ Where it runs:
 ```sh
 # Excerpts from the verified private SDK payload in the workflow:
 cd core
-export BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1
+export RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1
 export RIMOKON_BIN=/absolute/path/to/rimokon
 export RIMOKON_ATV_CACHE=/absolute/path/to/owned-sdk-cache
 RIMOKON_ANDROID_EMULATOR_GUARD_CHECK=1 go test -count=1 -v ./internal/contract/androidemulator -run '^TestSealedLoopbackGuard$'

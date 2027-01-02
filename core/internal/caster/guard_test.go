@@ -1315,7 +1315,7 @@ func TestWhatFFmpegMayRead(t *testing.T) {
 			got = append(got, v)
 		}
 	}
-	if !slices.Equal(got, []string{"http_proxy=http://beam:" + r.login + "@127.0.0.1:4321", "no_proxy="}) || !slices.Contains(env, "PATH="+os.Getenv("PATH")) {
+	if !slices.Equal(got, []string{"http_proxy=http://rimokon:" + r.login + "@127.0.0.1:4321", "no_proxy="}) || !slices.Contains(env, "PATH="+os.Getenv("PATH")) {
 		t.Errorf("%q", got)
 	}
 	if len(r.login) < 30 || strings.Contains(args, r.login) || r.login == newRelay("a", Media{}, nil, 1).login {
@@ -1368,7 +1368,7 @@ func TestTheRelayAsAProxy(t *testing.T) {
 	}
 	r := s.relays[0]
 	login := func(secret string) string {
-		return "\r\nProxy-Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("beam:"+secret))
+		return "\r\nProxy-Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte("rimokon:"+secret))
 	}
 	for _, u := range []string{inner.URL + "/secret", "https://" + own + "/relay/" + key + "/v.mp4", "http://localhost:" + strconv.Itoa(s.port()) + "/relay/" + key + "/v.mp4", "ftp://x/y"} {
 		request := "GET " + u + " HTTP/1.1\r\nHost: " + own
@@ -1418,7 +1418,7 @@ func TestTheLoginStaysOutOfTheLog(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	secret := s.relays[0].login
-	for _, out := range []string{secret, base64.StdEncoding.EncodeToString([]byte("beam:" + secret))} {
+	for _, out := range []string{secret, base64.StdEncoding.EncodeToString([]byte("rimokon:" + secret))} {
 		if strings.Contains(log.String(), out) {
 			t.Error(log.String())
 		}
@@ -1709,7 +1709,7 @@ func TestALinkThatLeadsHomeWakesNoTV(t *testing.T) {
 		if k.state != "error" || !strings.HasPrefix(k.message, c.message) || len(k.runs) != 0 {
 			t.Errorf("%s: %s (%s), ran %q", c.found, k.state, k.message, k.runs)
 		}
-		log, _ := os.ReadFile(filepath.Join(k.dir, "state", "rimokon", "beam.log"))
+		log, _ := os.ReadFile(filepath.Join(k.dir, "state", "rimokon", "rimokon.log"))
 		if !strings.Contains(string(log), "error (url, 1 of 1): "+c.log) || strings.Contains(string(log), "127.0.0.1") || strings.Contains(string(log), "::1") {
 			t.Errorf("log: %s", log)
 		}
@@ -1925,7 +1925,7 @@ func TestABroadcastOfALinkThatLeadsHome(t *testing.T) {
 		}
 		kept, _ := os.ReadFile(rimokonlog.Path())
 		log := strings.Join(w.log, "\n")
-		if strings.Count(log, "): "+c.log+"; cast status has why") != 4 {
+		if strings.Count(log, "): "+c.log+"; rimokon cast status has why") != 4 {
 			t.Error("the log:", log)
 		}
 		if log += string(kept); strings.Contains(log, "127.0.0.1") || strings.Contains(log, "s3cret") || strings.Contains(log, out.port) {
@@ -2005,7 +2005,7 @@ func TestABroadcastOfALink(t *testing.T) {
 		ran, _ := os.ReadFile(filepath.Join(w.dir, "ffmpeg.ran"))
 		lines := strings.Split(strings.TrimSpace(string(ran)), "\n")
 		for _, line := range lines {
-			if !regexp.MustCompile(`^http://beam:[\w-]{32}@127\.0\.0\.1:`+strconv.Itoa(w.server.port())+`\|\|\|`).MatchString(line) || !strings.Contains(line, strings.Join(relayOnly, " ")+" ") {
+			if !regexp.MustCompile(`^http://rimokon:[\w-]{32}@127\.0\.0\.1:`+strconv.Itoa(w.server.port())+`\|\|\|`).MatchString(line) || !strings.Contains(line, strings.Join(relayOnly, " ")+" ") {
 				t.Errorf("ffmpeg: %s", line)
 			}
 		}

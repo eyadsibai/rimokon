@@ -418,7 +418,7 @@ func (target AudioTarget) withVolumePolicy(ctx context.Context, run func(context
 		return err
 	}
 	if !known {
-		refusal := volumePolicyError("can't identify the audio output for its volume policy lock")
+		refusal := unknownOutput("can't identify the audio output for its volume policy lock")
 		if fallback != nil {
 			return fallback(refusal)
 		}
@@ -508,8 +508,15 @@ type volumeReader func(context.Context) (Volume, error)
 // ErrVolumePolicy identifies a refusal that does not mean the device connection failed.
 var ErrVolumePolicy = errors.New("volume policy refused the operation")
 
+// ErrUnknownOutput identifies a refusal because nothing tells which audio output a volume is for.
+var ErrUnknownOutput = errors.New("the audio output isn't known")
+
 func volumePolicyError(message string) error {
 	return Wrap(ErrCantDo, message, ErrVolumePolicy)
+}
+
+func unknownOutput(message string) error {
+	return Wrap(ErrCantDo, message, errors.Join(ErrVolumePolicy, ErrUnknownOutput))
 }
 
 func capRefusal(cap int) error {
@@ -727,7 +734,7 @@ func (target AudioTarget) AppStartup(ctx context.Context, settings *config.Dict,
 		}
 		matched, known := target.matches(ctx, record)
 		if !known {
-			return 0, "", false, volumePolicyError("can't confirm the output for this app's startup volume")
+			return 0, "", false, unknownOutput("can't confirm the output for this app's startup volume")
 		}
 		if matched && (!found || start < level) {
 			level, speaker, found = start, config.LinkedSpeaker(record), true

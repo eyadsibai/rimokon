@@ -18,7 +18,7 @@ func TestAgentsFromInstalledBinary(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = [\n")
-	result := h.Beam("agents", "install", "claude", "cursor")
+	result := h.Run("rimokon", "agents", "install", "claude", "cursor")
 	if result.Code != 0 || result.Err != "" {
 		t.Fatalf("install: %+v", result)
 	}
@@ -45,7 +45,7 @@ func TestAgentsFromInstalledBinary(t *testing.T) {
 		t.Fatal(err)
 	}
 	server := config.Servers["rimokon"]
-	if server.Command != h.Path("install/bin/rimokon") || len(server.Args) != 1 || server.Args[0] != "mcp" {
+	if server.Command != h.Path("bin/rimokon") || len(server.Args) != 1 || server.Args[0] != "mcp" {
 		t.Errorf("MCP server: %+v", server)
 	}
 	if _, err := os.Lstat(h.Path(".cursor")); !os.IsNotExist(err) {

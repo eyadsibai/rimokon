@@ -63,7 +63,7 @@ func TestThePlayerUsesThePortTheServerTook(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	if _, err := p.finder.find(ctx, tv{name: "tv1", host: "192.0.2.1", via: "dlna"}, func(string) {}); err != nil || len(asked) != 1 || asked[0] != took {
+	if _, err := p.finder.find(ctx, tv{name: "tv1", host: "192.0.2.1", via: "dlna"}, false, func(string) {}); err != nil || len(asked) != 1 || asked[0] != took {
 		t.Errorf("the search went out from %v, not %d: %v", asked, took, err)
 	}
 }

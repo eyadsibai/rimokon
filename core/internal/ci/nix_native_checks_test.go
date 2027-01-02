@@ -10,7 +10,7 @@ import (
 func TestNixNativeChecks(t *testing.T) {
 	phase := ciNixCheckPhase(t)
 	const prefix = "${ownNetwork} ${go}/bin/go -C core test -count=1 -v "
-	const artifact = "export RIMOKON_BIN=${beam-core}/bin/beam"
+	const artifact = "export RIMOKON_BIN=${rimokon-core}/bin/rimokon"
 	commands := []string{prefix + "./internal/ci ./internal/installer"}
 	selections := []struct {
 		pkg, selector string
@@ -44,7 +44,7 @@ func TestNixNativeChecks(t *testing.T) {
 		t.Fatalf("Nix wrapper has %d full native contract commands, want one", len(full))
 	}
 	ciWorkflowContains(t, "Nix Linux contracts", full[0],
-		"RIMOKON_BIN=${beam-core}/bin/beam", "RIMOKON_CONTRACT_STRICT=1", "RIMOKON_TEST_OWN_NETWORK=1",
+		"RIMOKON_BIN=${rimokon-core}/bin/rimokon", "RIMOKON_CONTRACT_STRICT=1", "RIMOKON_TEST_OWN_NETWORK=1",
 		// strict, the settings' full-disk test fails without them (#610)
 		"RIMOKON_TEST_UNSHARE=${util-linux}/bin/unshare", "RIMOKON_TEST_MOUNT=${util-linux}/bin/mount",
 		"CGO_ENABLED=0", "GOPROXY=off", "GOTOOLCHAIN=local",
@@ -52,7 +52,7 @@ func TestNixNativeChecks(t *testing.T) {
 	ciWorkflowExcludes(t, "Nix checks", phase, "unittest discover", "python3 ", "|| true")
 
 	flake := ciPlanRead(t, "flake.nix")
-	_, native, found := strings.Cut(flake, "\n      beamCore = ")
+	_, native, found := strings.Cut(flake, "\n      rimokonCore = ")
 	core, wrapper, end := strings.Cut(native, "\n      package = ")
 	if !found || !end {
 		t.Fatal("missing Nix core or wrapper derivation")

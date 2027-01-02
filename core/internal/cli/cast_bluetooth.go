@@ -20,5 +20,5 @@ func (b *beam) castsOverBluetooth(ctx context.Context, args []string) int {
 	if args[0] != "play" {
 		args = append([]string{"play"}, args...)
 	}
-	return b.foregroundCommand(ctx, "cast", args...)
+	return b.runCast(ctx, "", args...)
 }

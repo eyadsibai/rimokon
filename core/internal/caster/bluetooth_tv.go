@@ -57,8 +57,10 @@ func (t *bluetoothTV) why(err error) error {
 	return fmt.Errorf("%s: %w", t.Label(), err)
 }
 
+// On counts one whose picture is off as off: its screen for Bluetooth has the name to compare, and may ask to allow
+// this computer.
 func (t *bluetoothTV) On(ctx context.Context) bool {
-	return onNow(ctx, t.Label(), t.line.Value("host"))
+	return onNow(ctx, t.Label(), t.line.Value("host")) == device.On
 }
 
 func (t *bluetoothTV) TurnOn(ctx context.Context) bool {

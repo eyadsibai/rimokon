@@ -1,5 +1,5 @@
 // Package pair keeps the keys TVs hand out when they're paired: one file per TV and kind
-// of key, in ~/.config/beam/keys, readable only by you.
+// of key, in ~/.config/rimokon/keys, readable only by you.
 package pair
 
 import (

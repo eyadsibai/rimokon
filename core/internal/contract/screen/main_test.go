@@ -6,13 +6,13 @@
 // setup and pair are in contract/screensetup. It was tests/contract/test_screen.py.
 //
 // Every program that acts on a desktop is a stand-in (contract/desktop, which says how this is
-// kept off the real one). What the bash tv-screen of 0.7 did otherwise is in
-// docs/go-redesign.md.
+// kept off the real one).
 package screen
 
 import (
 	"encoding/json"
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -35,15 +35,15 @@ const (
 	// What a failed or interrupted command puts back
 	monitors, sound, ours, earlier = "the monitors", "the sound", "your own Sunshine", "the screen from before"
 
-	died       = "tv-screen: Sunshine stopped as soon as it started (see: journalctl --user -u tv-sunshine)\n"
-	noSunshine = "tv-screen: couldn't start Sunshine: " + desktop.RunFailed + "\n"
+	died       = "beam: Sunshine stopped as soon as it started (see: journalctl --user -u tv-sunshine)\n"
+	noSunshine = "beam: couldn't start Sunshine: " + desktop.RunFailed + "\n"
 	off        = "wireless screen off\n"
 	create     = "hyprctl output create headless TV"
 	rule       = "hyprctl keyword monitor TV,3840x2160@60,auto-right,2"
 	remove     = "hyprctl output remove TV"
 	stop       = "systemctl --user stop tv-sunshine.service"
-	gone       = "tv-screen: the screen from before didn't start again: it's off now\n"
-	unknown    = "tv-screen: unknown command 'dance' (see: tv-screen --help)\n"
+	gone       = "beam: the screen from before didn't start again: it's off now\n"
+	unknown    = "beam: unknown command 'dance' (see: rimokon screen --help)\n"
 )
 
 // local is what a line says with the sound left on the computer.
@@ -54,7 +54,7 @@ func undoing(what ...string) string { return undoingAs("couldn't start the wirel
 
 // undoingAs is undoing, for a command that failed at something else.
 func undoingAs(failed string, what ...string) string {
-	said := "tv-screen: " + failed
+	said := "beam: " + failed
 	if len(what) > 0 {
 		listed := strings.Join(what[:len(what)-1], ", ")
 		if listed != "" {
@@ -83,17 +83,18 @@ func newHome(t *testing.T) *desktop.Home {
 	return desktop.NewHome(t)
 }
 
-// help is what tv-screen --help says.
+// help is what beam screen --help says.
 func help(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(contract.Repo("tests", "fixtures", "screen", "help.txt"))
+	b, err := os.ReadFile(contract.Repo("core", "internal", "screen", "help.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return string(b)
+	// the lines with an = are what the command's words are for, in a few words (rimokon help, the completions)
+	return regexp.MustCompile(`(?m)^= .*\n`).ReplaceAllString(string(b), "")
 }
 
-// screenStatus is tv-screen status --json, in its order.
+// screenStatus is beam screen status --json, in its order.
 type screenStatus struct {
 	Active    bool   `json:"active"`
 	Mode      string `json:"mode"`
@@ -111,7 +112,7 @@ var (
 	headOnly  = screenStatus{Active: true, Mode: "headless", Output: "TV"}
 )
 
-// status fails the test unless tv-screen status prints line, and --json these values (the
+// status fails the test unless beam screen status prints line, and --json these values (the
 // sound "tv" unless they say).
 func status(t *testing.T, h *desktop.Home, line string, want screenStatus) {
 	t.Helper()

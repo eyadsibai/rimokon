@@ -1,2 +1,2 @@
-BEAM_TV_living='androidtv {host} mac=02:00:00:00:00:40 adb=1 adbport=37123'
-BEAM_TV=living
+RIMOKON_TV_living='androidtv {host} mac=02:00:00:00:00:40 adb=1 adbport=37123'
+RIMOKON_TV=living

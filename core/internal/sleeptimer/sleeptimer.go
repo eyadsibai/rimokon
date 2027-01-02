@@ -89,11 +89,15 @@ func maySet() error {
 	return nil
 }
 
+// sleepName is the folder's, and what the units' names begin with. (Until v0.13.0 it was beam-sleep: a timer from
+// before the update finds no record, and turns nothing off.)
+const sleepName = "rimokon-sleep"
+
 // passed is what the timer's beam needs of the environment to run as the one that set it:
 // systemd's user manager has its own, without ~/.local/bin on PATH or the XDG folders a user
 // may have moved.
 var passed = []string{"PATH", "HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
-	"XDG_RUNTIME_DIR", "BEAM_PYTHON", "UV_PYTHON", "UV_PYTHON_DOWNLOADS", "UV_CACHE_DIR"}
+	"XDG_RUNTIME_DIR"}
 
 // record is a TV's timer, as <tv>.json in the folder has it.
 type record struct {
@@ -104,12 +108,10 @@ type record struct {
 	Via     string  `json:"via"` // "systemd" or "process"
 	Unit    string  `json:"unit,omitempty"`
 	PID     int     `json:"pid,omitempty"`
-	// Beam is the beam that turns the TV off, and Is the TV. A timer set by the Python sleep.py
-	// (Beam 0.8.0 and older) has neither.
-	Beam string `json:"beam,omitempty"`
-	Is   *TV    `json:"is,omitempty"`
+	// Program is the rimokon that turns the TV off, and Is the TV.
+	Program string `json:"program,omitempty"`
+	Is      *TV    `json:"is,omitempty"`
 	// Profile distinguishes settings profiles sharing one runtime directory.
-	// Older records omit it and can still be matched by physical TV identity.
 	Profile string `json:"profile,omitempty"`
 	// Fired is when it began to turn the TV off; 0 until then.
 	Fired float64 `json:"fired,omitempty"`
@@ -118,7 +120,7 @@ type record struct {
 // Left is a timer that's running.
 type Left struct {
 	TV string
-	Is *TV    // which TV that was; nil for a timer of the Python sleep.py's
+	Is *TV    // which TV that was
 	At string // ISO 8601, to the second, in local time
 	In int    // seconds
 }
@@ -181,15 +183,15 @@ func folder(create bool) (string, error) {
 	if !create {
 		d := os.Getenv("XDG_RUNTIME_DIR")
 		if d == "" && goruntime.GOOS != "darwin" { // a Mac's own temp folder takes working out
-			d = fmt.Sprintf("/tmp/beam-sleep-%d", os.Getuid())
+			d = fmt.Sprintf("/tmp/%s-%d", sleepName, os.Getuid())
 		}
 		if d != "" {
-			if _, err := os.Lstat(filepath.Join(d, "beam-sleep")); errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Lstat(filepath.Join(d, sleepName)); errors.Is(err, os.ErrNotExist) {
 				return "", nil
 			}
 		}
 	}
-	return runtime.Dir("beam-sleep")
+	return runtime.Dir(sleepName)
 }
 
 // held is the folder with its lock held: one change at a time, as set, cancel and a timer going
@@ -251,7 +253,7 @@ func readChecked(dir, tv string) (*record, error) {
 		return nil, err
 	}
 	var r record
-	if json.Unmarshal(data, &r) != nil || r.TV != tv || !isToken(r.Token) {
+	if json.Unmarshal(data, &r) != nil || r.TV != tv || !isToken(r.Token) || r.Program == "" || r.Is == nil {
 		return nil, errors.New("invalid sleep timer record")
 	}
 	return &r, nil
@@ -287,7 +289,7 @@ func alive(dir string, r *record) bool {
 	return errors.Is(syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB), syscall.EWOULDBLOCK)
 }
 
-var unitName = lazy.Pattern(`^beam-sleep-[a-z0-9_]+-[0-9a-f]+$`)
+var unitName = lazy.Pattern(`^` + sleepName + `-[a-z0-9_]+-[0-9a-f]+$`)
 
 func systemctl(args ...string) bool {
 	return quietly("systemctl", append([]string{"--user"}, args...)...) == nil
@@ -341,7 +343,7 @@ func (h held) start(r *record) error {
 // startSystemd starts a transient timer in the user's systemd: its unit's name, or "" when
 // there's no systemd to ask (or it said no).
 func (h held) startSystemd(r *record) string {
-	unit := "beam-sleep-" + r.TV + "-" + r.Token
+	unit := sleepName + "-" + r.TV + "-" + r.Token
 	args := []string{"--user", "--quiet", "--collect", "--unit=" + unit,
 		"--description=rimokon: turn " + r.TV + " off",
 		"--on-calendar=" + at(r.At).UTC().Format("2006-01-02 15:04:05") + " UTC",
@@ -352,7 +354,7 @@ func (h held) startSystemd(r *record) string {
 			args = append(args, "--setenv="+k+"="+v)
 		}
 	}
-	if quietly("systemd-run", append(args, "--", r.Beam, Hidden, "fire", r.TV, r.Token)...) != nil {
+	if quietly("systemd-run", append(args, "--", r.Program, Hidden, "fire", r.TV, r.Token)...) != nil {
 		return ""
 	}
 	return unit
@@ -372,8 +374,7 @@ func (h held) startProcess(r *record) error {
 	cmd := exec.Command(Self[0], append(Self[1:len(Self):len(Self)], Hidden, "wait", r.TV, r.Token)...)
 	cmd.Dir = "/"
 	for _, kv := range os.Environ() { // but what may not be so by then (the TVs, what beam offers), or is this command's own
-		if !strings.HasPrefix(kv, "BEAM_TV") && !strings.HasPrefix(kv, "BEAM_CORE_API_SEEN=") &&
-			!strings.HasPrefix(kv, "BEAM_ERRFILE=") && !strings.HasPrefix(kv, "BEAM_NO_CORE=") {
+		if !strings.HasPrefix(kv, "BEAM_TV") && !strings.HasPrefix(kv, "BEAM_ERRFILE=") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
@@ -398,13 +399,13 @@ func (h held) startProcess(r *record) error {
 // lockFD is the pidfile in the process that waits (startProcess).
 const lockFD = 3
 
-// Set starts the timer of the TV called tv, which is is, replacing any it had: beam, an absolute
-// path, turns it off in secs. It's when that is.
-func Set(ctx context.Context, tv string, is TV, secs int, beam string) (time.Time, error) {
+// Set starts the timer of the TV called tv, which is is, replacing any it had: program, the absolute
+// path of a rimokon, turns it off in secs. It's when that is.
+func Set(ctx context.Context, tv string, is TV, secs int, program string) (time.Time, error) {
 	if !config.IsTVKey(config.TVPrefix + tv) {
 		return time.Time{}, fmt.Errorf("'%s' isn't a TV name", tv)
 	}
-	if !filepath.IsAbs(beam) {
+	if !filepath.IsAbs(program) {
 		return time.Time{}, errors.New("can't tell which rimokon would turn the TV off; run rimokon")
 	}
 	if err := maySet(); err != nil { // before the one it had is stopped
@@ -414,7 +415,7 @@ func Set(ctx context.Context, tv string, is TV, secs int, beam string) (time.Tim
 	if err != nil {
 		return time.Time{}, err
 	}
-	r := &record{TV: tv, At: clock() + float64(secs), Seconds: secs, Beam: beam, Is: &is, Profile: profile}
+	r := &record{TV: tv, At: clock() + float64(secs), Seconds: secs, Program: program, Is: &is, Profile: profile}
 	err = locked(ctx, changeFor, func(h held) error {
 		if old := read(h.dir, tv); old != nil {
 			h.stop(old)
@@ -454,9 +455,6 @@ func CaptureCancellation(tv string, is TV) (Cancellation, error) {
 	if err != nil || r == nil {
 		return Cancellation{}, err
 	}
-	if r.Is == nil {
-		return Cancellation{}, errors.New("sleep timer has no receiver identity")
-	}
 	if !r.Is.Same(is) {
 		return Cancellation{}, nil
 	}
@@ -464,7 +462,7 @@ func CaptureCancellation(tv string, is TV) (Cancellation, error) {
 	if err != nil {
 		return Cancellation{}, err
 	}
-	if r.Profile != "" && r.Profile != profile {
+	if r.Profile != profile {
 		return Cancellation{}, nil
 	}
 	return Cancellation{record: r}, nil
@@ -483,7 +481,7 @@ func (c Cancellation) Cancel(ctx context.Context) error {
 		if err != nil || r == nil {
 			return err
 		}
-		if r.Token != c.record.Token || r.Profile != c.record.Profile || r.Is == nil || !r.Is.Same(*c.record.Is) {
+		if r.Token != c.record.Token || r.Profile != c.record.Profile || !r.Is.Same(*c.record.Is) {
 			return nil
 		}
 		return h.revoke(r)
@@ -532,11 +530,7 @@ func Cancel(ctx context.Context, tv string) (there bool, err error) {
 
 // List is the timers that are running, by the TVs' names. It clears the record of one that has
 // gone (its process died, or systemd lost it).
-//
-// One that the Python sleep.py set is set again, for the same time: what that would run is gone
-// with it. beam is what's to turn the TV off, and named the TV that has exactly that name now,
-// nil when none has (or it can't be told); such a timer is left as it is when either is missing.
-func List(ctx context.Context, beam string, named func(tv string) *TV) []Left {
+func List(ctx context.Context) []Left {
 	dir, err := folder(false)
 	if err != nil || dir == "" {
 		return nil
@@ -559,24 +553,6 @@ func List(ctx context.Context, beam string, named func(tv string) *TV) []Left {
 			continue
 		case r.Fired != 0:
 			continue
-		case r.Beam == "" && beam != "" && maySet() == nil && r.At > clock()+2: // not one that's just going off
-			is := named(r.TV)
-			if is == nil {
-				break
-			}
-			locked(ctx, lookFor, func(h held) error {
-				if !same(h, r) { // another command has just done it
-					return nil
-				}
-				again := *r
-				again.Beam, again.Is = beam, is
-				if err := h.start(&again); err != nil {
-					return err
-				}
-				h.stop(r)
-				h.unlinkPID(r)
-				return nil
-			})
 		}
 		list = append(list, Left{TV: r.TV, Is: r.Is, At: at(r.At).Format("2006-01-02T15:04:05-07:00"),
 			In: int(max(0, math.RoundToEven(r.At-clock())))})
@@ -608,7 +584,7 @@ func Current(tv, token string) (TV, bool) {
 		return TV{}, false
 	}
 	r := read(dir, tv)
-	if !r.goesBy(token) || r.Is == nil {
+	if !r.goesBy(token) {
 		return TV{}, false
 	}
 	return *r.Is, true
@@ -619,7 +595,7 @@ func Current(tv, token string) (TV, bool) {
 func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 	var r *record
 	err := locked(ctx, changeFor, func(h held) error {
-		if r = read(h.dir, tv); !r.goesBy(token) || r.Fired != 0 || r.Beam == "" {
+		if r = read(h.dir, tv); !r.goesBy(token) || r.Fired != 0 {
 			r = nil
 			return nil
 		}
@@ -649,7 +625,7 @@ func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 			}
 		}
 		code = turnOff(ctx, r, stderr)
-		if code == 0 || code == 2 || code == config.LegacyConfigExit { // the TV is gone or migration needs the user
+		if code == 0 || code == 2 { // off, or the TV is gone
 			break
 		}
 	}
@@ -667,7 +643,7 @@ func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(ctx, tryFor)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.Beam, Hidden, "off", r.TV, r.Token)
+	cmd := exec.CommandContext(ctx, r.Program, Hidden, "off", r.TV, r.Token)
 	cmd.Env = append(os.Environ(), inTimer+"=1")
 	cmd.Stdout, cmd.Stderr = stderr, stderr
 	cmd.WaitDelay = time.Second
@@ -687,7 +663,7 @@ func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 	default:
 		why = "couldn't run rimokon to turn the TV off"
 	}
-	fmt.Fprintf(stderr, "%s: couldn't turn %s off: %s (%s)\n", naming.Command(), r.TV, why, r.Beam)
+	fmt.Fprintf(stderr, "%s: couldn't turn %s off: %s (%s)\n", naming.Command(), r.TV, why, r.Program)
 	rimokonlog.LogSafe("sleep", "ERROR", why, "")
 	return 1
 }

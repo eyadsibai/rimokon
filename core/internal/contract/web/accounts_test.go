@@ -82,4 +82,15 @@ func TestAVideoThatWaitsForAnAccount(t *testing.T) {
 			t.Errorf("YouTube is %+v", l)
 		}
 	})
+	// The settings may say which account
+	t.Run("with youtube_account", func(t *testing.T) {
+		w.t = t
+		w.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost='" + sim.Host() + "'\nyoutube_account=2\n")
+		sim.Set(map[string]any{"clear": true})
+		sim.Set(map[string]any{"youtube_accounts": map[string]any{"accounts": 3}})
+		jsonEqual(t, w.api("youtube", object{"id": "dQw4w9WgXcQ"}), successful(nil))
+		if s := state(); s.Accounts.Chosen != "2" || s.Lounge.Video != "dQw4w9WgXcQ" {
+			t.Errorf("%q is chosen, and YouTube is %+v", s.Accounts.Chosen, *s.Lounge)
+		}
+	})
 }

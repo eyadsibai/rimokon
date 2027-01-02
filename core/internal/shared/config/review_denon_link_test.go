@@ -108,7 +108,7 @@ func TestManagedReceiverConsentPreventsReplacement(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write managed config")
 	}
-	write(t, LearnedFile(), "BEAM_SPEAKER_avr='denon-avr 127.0.0.2'\n")
+	write(t, LearnedFile(), "RIMOKON_SPEAKER_avr='denon-avr 127.0.0.2'\n")
 	managed := filepath.Join(t.TempDir(), "managed.toml")
 	write(t, managed, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nspeaker='avr'\nspeaker_power=true\nspeaker_input='TV'\n")
 	if err := os.Chmod(managed, 0o400); err != nil {
@@ -147,7 +147,7 @@ func TestReceiverIdentityChangeCannotResurrectLearnedOptIn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tomlHome(t)
-			write(t, LearnedFile(), "BEAM_TV_den='androidtv 127.0.0.1 speaker=avr speaker_power=1 speaker_input=TV api_port=6466'\n")
+			write(t, LearnedFile(), "RIMOKON_TV_den='androidtv 127.0.0.1 speaker=avr speaker_power=1 speaker_input=TV api_port=6466'\n")
 			mask := ""
 			if tc.masked {
 				mask = "speaker_power=false\n"
@@ -181,7 +181,7 @@ func TestReceiverIdentityChangeCannotResurrectLearnedOptIn(t *testing.T) {
 
 func TestReceiverReplacementRevokesLatentLearnedLink(t *testing.T) {
 	tomlHome(t)
-	write(t, LearnedFile(), "BEAM_TV_den='lg 127.0.0.1 speaker=avr speaker_power=1 speaker_input=TV'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_den='lg 127.0.0.1 speaker=avr speaker_power=1 speaker_input=TV'\n")
 	write(t, ConfigFile(), "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nspeaker='other'\nspeaker_power=true\nspeaker_input='TV'\n[speaker.avr]\nkind='denon-avr'\nhost='127.0.0.2'\n[speaker.other]\nkind='denon-avr'\nhost='127.0.0.4'\n")
 	if err := AddSpeaker("avr", "denon-avr", "127.0.0.3"); err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestManagedSpeakerOverrideCannotHideLatentReplacement(t *testing.T) {
 	if os.Getuid() == 0 {
 		t.Skip("root can write managed config")
 	}
-	write(t, LearnedFile(), "BEAM_SPEAKER_avr='denon-avr 127.0.0.3'\n")
+	write(t, LearnedFile(), "RIMOKON_SPEAKER_avr='denon-avr 127.0.0.3'\n")
 	managed := filepath.Join(t.TempDir(), "managed.toml")
 	write(t, managed, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nspeaker='avr'\nspeaker_power=true\nspeaker_input='TV'\n[speaker.avr]\nkind='denon-avr'\nhost='127.0.0.2'\n")
 	if err := os.Chmod(managed, 0o400); err != nil {

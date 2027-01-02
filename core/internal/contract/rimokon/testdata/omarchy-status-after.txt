@@ -1,0 +1,7 @@
+Rimokon on this Omarchy desktop:
+  ✓ widget   on the bar
+  ✓ menu     a TV submenu in the Omarchy menu
+  ✓ windows  the remote stays at the right edge, on every workspace; the caster and the palette open in the middle
+  ✓ keys     Super+Shift+R · Super+Alt+P · Super+Volume up · Super+Volume down · Super+Mute · Super+Play
+
+rimokon omarchy install adds or renews a part, rimokon omarchy remove takes it away

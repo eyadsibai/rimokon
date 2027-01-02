@@ -7,13 +7,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // TestForgetTVWithoutKeysDir: a keys folder that isn't there counts as empty.
 func TestForgetTVWithoutKeysDir(t *testing.T) {
 	sandbox(t)
 	write(t, ConfigFile(), "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n")
-	if exists(KeysDir()) {
+	if textfmt.Exists(KeysDir()) {
 		t.Fatal("keys dir already exists")
 	}
 	name, err := ForgetTV("den")
@@ -67,8 +69,8 @@ func TestForgetTVUnreadableKeysDir(t *testing.T) {
 		if got := read(t, ConfigFile()); got != "default = 'den_2'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n" {
 			t.Errorf("config after retry:\n%s", got)
 		}
-		if exists(denKey) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys after retry: den=%v den_2=%q", exists(denKey), read(t, otherKey))
+		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys after retry: den=%v den_2=%q", textfmt.Exists(denKey), read(t, otherKey))
 		}
 	})
 
@@ -102,7 +104,7 @@ func TestForgetTVUnreadableKeysDir(t *testing.T) {
 // back, leaves den_2's keys alone, and lets the same command finish the job later.
 func TestForgetTVUnremovableKey(t *testing.T) {
 	const conf = "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n"
-	const learned = "BEAM_TV_den='lg 192.0.2.1 mac=aa:bb:cc:dd:ee:ff'\n"
+	const learned = "RIMOKON_TV_den='lg 192.0.2.1 mac=aa:bb:cc:dd:ee:ff'\n"
 
 	t.Run("read-only keys folder", func(t *testing.T) {
 		if os.Getuid() == 0 {
@@ -152,8 +154,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if strings.Contains(read(t, LearnedFile()), "BEAM_TV_den") {
 			t.Errorf("learned after retry:\n%s", read(t, LearnedFile()))
 		}
-		if exists(denKey) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys after retry: den=%v den_2=%q", exists(denKey), read(t, otherKey))
+		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys after retry: den=%v den_2=%q", textfmt.Exists(denKey), read(t, otherKey))
 		}
 	})
 
@@ -173,8 +175,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if got := read(t, ConfigFile()); got != conf {
 			t.Errorf("config not restored:\n%s", got)
 		}
-		if !exists(stuck) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys changed: stuck=%v den_2=%q", exists(stuck), read(t, otherKey))
+		if !textfmt.Exists(stuck) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys changed: stuck=%v den_2=%q", textfmt.Exists(stuck), read(t, otherKey))
 		}
 
 		if err := os.Remove(stuck); err != nil {
@@ -186,15 +188,15 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if got := read(t, ConfigFile()); got != "default = 'den_2'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n" {
 			t.Errorf("config after retry:\n%s", got)
 		}
-		if exists(denKey) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys after retry: den=%v den_2=%q", exists(denKey), read(t, otherKey))
+		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys after retry: den=%v den_2=%q", textfmt.Exists(denKey), read(t, otherKey))
 		}
 	})
 
 	t.Run("second key fails and new config is removed on rollback", func(t *testing.T) {
 		t.Cleanup(func() { removeFile = os.Remove })
 		sandbox(t)
-		onlyLearned := "BEAM_TV=den\nBEAM_TV_den='lg 192.0.2.1'\nBEAM_TV_den_2='lg 192.0.2.2'\n"
+		onlyLearned := "RIMOKON_TV=den\nRIMOKON_TV_den='lg 192.0.2.1'\nRIMOKON_TV_den_2='lg 192.0.2.2'\n"
 		write(t, LearnedFile(), onlyLearned)
 		k1 := filepath.Join(KeysDir(), "den.lg-client-key")
 		k2 := filepath.Join(KeysDir(), "den.lg-devmode-token")
@@ -213,7 +215,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if err == nil || err.Error() != "can't remove "+k2+": busy; fix that and run rimokon forget again" {
 			t.Fatalf("err = %v", err)
 		}
-		if exists(ConfigFile()) {
+		if textfmt.Exists(ConfigFile()) {
 			t.Errorf("newly created config left behind:\n%s", read(t, ConfigFile()))
 		}
 		if got := read(t, LearnedFile()); got != onlyLearned {
@@ -227,11 +229,11 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if name, err := ForgetTV("den"); err != nil || name != "den" {
 			t.Fatalf("retry = %q, %v", name, err)
 		}
-		if read(t, ConfigFile()) != "default = 'den_2'\n" || strings.Contains(read(t, LearnedFile()), "BEAM_TV_den=") {
+		if read(t, ConfigFile()) != "default = 'den_2'\n" || strings.Contains(read(t, LearnedFile()), "RIMOKON_TV_den=") {
 			t.Errorf("after retry: config=%q learned=%q", read(t, ConfigFile()), read(t, LearnedFile()))
 		}
-		if exists(k1) || exists(k2) || read(t, other) != "other" {
-			t.Errorf("keys after retry: k1=%v k2=%v other=%q", exists(k1), exists(k2), read(t, other))
+		if textfmt.Exists(k1) || textfmt.Exists(k2) || read(t, other) != "other" {
+			t.Errorf("keys after retry: k1=%v k2=%v other=%q", textfmt.Exists(k1), textfmt.Exists(k2), read(t, other))
 		}
 	})
 
@@ -255,8 +257,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if err := os.Chmod(KeysDir(), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if name, err := ForgetTV("d"); err != nil || name != "den" || exists(denKey) {
-			t.Fatalf("retry = %q, %v; key=%v", name, err, exists(denKey))
+		if name, err := ForgetTV("d"); err != nil || name != "den" || textfmt.Exists(denKey) {
+			t.Fatalf("retry = %q, %v; key=%v", name, err, textfmt.Exists(denKey))
 		}
 	})
 
@@ -291,7 +293,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		})
 		sandbox(t)
 		write(t, ConfigFile(), conf)
-		write(t, LearnedFile(), "BEAM_TV_den='lg 192.0.2.1'\n")
+		write(t, LearnedFile(), "RIMOKON_TV_den='lg 192.0.2.1'\n")
 		denKey := filepath.Join(KeysDir(), "den.lg-client-key")
 		write(t, denKey, "den-secret")
 
@@ -317,7 +319,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 			t.Fatalf("err = %T (%v), want Unremovable", err, err)
 		}
 		if strings.Contains(err.Error(), "\n") {
-			t.Errorf("multi-line rollback error breaks beam.log LastLine: %q", err.Error())
+			t.Errorf("multi-line rollback error breaks rimokon.log LastLine: %q", err.Error())
 		}
 		want := "can't remove " + denKey + ": key busy (and couldn't put the settings back: learned disk full; config disk full; remove " + denKey + " yourself before setting up a TV with that name)"
 		if err.Error() != want {

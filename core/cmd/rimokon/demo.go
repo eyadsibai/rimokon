@@ -40,8 +40,8 @@ func demoEntry(argv []string) (int, bool) {
 }
 
 // dispatchDemo runs the same command implementations in the authenticated child
-// process. Cast is dispatched in-process: the normal rimokon cast wrapper starts a
-// compatibility executable, which would lose the authenticated policy.
+// process. So does cast: otherwise `rimokon cast` runs the caster as a process of its own,
+// which would lose the authenticated policy.
 func dispatchDemo(ctx context.Context, tool string, args []string, input string) int {
 	if input != "" {
 		file, err := os.CreateTemp("", "demo-stdin-*")
@@ -65,7 +65,7 @@ func dispatchDemo(ctx context.Context, tool string, args []string, input string)
 	case "rimokon":
 		return cli.MainContext(ctx, args)
 	case "cast":
-		return caster.MainContext(ctx, args, caster.Libraries{}, caster.NewPlayer(caster.Libraries{}))
+		return caster.MainContext(ctx, args)
 	}
 	return 2
 }

@@ -1,21 +1,13 @@
 package doctor
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
-
-// removedTools are the commands Beam no longer has, and what does their work now.
-var removedTools = map[string]string{
-	"lgtv":      "an LG TV's commands are rimokon -t <name> tv <command> (and lgtv devmode is rimokon devmode)",
-	"samsungtv": "a Samsung TV's commands are rimokon -t <name> tv <command>",
-	"androidtv": "an Android TV's commands are rimokon -t <name> tv <command>",
-	"cectv":     "an HDMI-CEC TV's commands are rimokon -t <name> tv <command> (and cectv find is rimokon adapters)",
-}
 
 var (
 	lineGoesOn = lazy.Pattern(`\\\r?\n`)
@@ -32,59 +24,73 @@ var (
 	dashC      = lazy.Pattern(`^-\w*c\w*$`)
 )
 
-// unitRuns are the commands Beam no longer has, and beam (its old name), that a unit's own run, each once, in order.
-func unitRuns(text string) (found []string) {
+// gone are the commands that Rimokon had beside its own until v0.13.0, and what each is now.
+var gone = map[string]string{"beam": "rimokon", "cast": "rimokon cast", "dlna": "rimokon", "tv-screen": "rimokon screen"}
+
+// unitPrograms are the programs that a unit's own command lines run.
+func unitPrograms(text string) (programs []string) {
 	for _, m := range unitExec.FindAllStringSubmatch(lineGoesOn.ReplaceAllString(text, " "), -1) {
 		words, closed := shellWords(m[1], "")
 		if !closed {
 			words = strings.Fields(m[1])
 		}
 		for _, command := range split(words, ";") { // systemd's own ; between commands
-			found = append(found, removedIn(command)...)
+			programs = append(programs, commandPrograms(command)...)
 		}
 	}
-	var once []string
-	for _, f := range found {
-		if !slices.Contains(once, f) {
-			once = append(once, f)
-		}
-	}
-	return once
+	return programs
 }
 
-// removedIn are the commands Beam no longer has that this one (its words) runs, in order: as
-// the program, after env and the like, or in a shell's -c script. Not as an argument.
-func removedIn(words []string) (found []string) {
+// commandPrograms are those that this command (its words) runs: its program, after env and the like, or those of
+// a shell's -c script. Not its arguments.
+func commandPrograms(words []string) (programs []string) {
 	for len(words) > 0 && (slices.Contains(beforeCommand, filepath.Base(words[0])) || notCommand.MatchString(words[0])) {
 		if words[0] == "command" && len(words) > 1 && asksFor.MatchString(words[1]) {
-			return nil // command -v lgtv only asks whether there's one
+			return nil // command -v beam only asks whether there's one
 		}
 		words = words[1:]
 	}
 	if len(words) == 0 {
 		return nil
 	}
-	name := filepath.Base(words[0])
-	if slices.Contains(shells, name) {
-		for i := 1; i < len(words)-1; i++ {
-			if !dashC.MatchString(words[i]) {
-				continue
-			}
-			script, closed := shellWords(words[i+1], ";&|()")
-			if !closed {
-				return nil // the shell would refuse it too
-			}
-			for _, command := range split(script, ";&|()") {
-				found = append(found, removedIn(command)...)
-			}
-			return found
-		}
-		return nil
+	if !slices.Contains(shells, filepath.Base(words[0])) {
+		return words[:1]
 	}
-	if removedTools[name] != "" || name == naming.Old {
-		return []string{name}
+	for i := 1; i < len(words)-1; i++ {
+		if !dashC.MatchString(words[i]) {
+			continue
+		}
+		script, closed := shellWords(words[i+1], ";&|()")
+		if !closed {
+			return nil // the shell would refuse it too
+		}
+		for _, command := range split(script, ";&|()") {
+			programs = append(programs, commandPrograms(command)...)
+		}
+		return programs
 	}
 	return nil
+}
+
+// isThere says whether a unit's program is there, and isn't this one by a name it had. (Another program may have
+// such a name: Foundry has a cast.)
+func (d *Doctor) isThere(program string) bool {
+	if !strings.Contains(program, "/") {
+		return d.which(program)
+	}
+	real, err := filepath.EvalSymlinks(inHome(program))
+	return err == nil && real != d.exe
+}
+
+// inHome is a unit's program with the home folder written out.
+func inHome(program string) string {
+	home, _ := os.UserHomeDir()
+	for _, h := range []string{"%h", "$HOME", "${HOME}", "~"} {
+		if rest, ok := strings.CutPrefix(program, h+"/"); ok {
+			return filepath.Join(home, rest)
+		}
+	}
+	return program
 }
 
 // split is words in runs, split at each word made of the characters in ends.

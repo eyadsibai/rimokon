@@ -228,7 +228,7 @@ func TestLGEndpointSurvivesOverrideChange(t *testing.T) {
 	h := newTwoTVs(t)
 	configure := func(host string) {
 		h.ConfigTOML("default = 'living'\n" + tvSettings("living", "lg", h.host) +
-			tvSettings("bedroom", "lg", h.host2) + "[environment]\nLGTV_HOST = " + contract.TOMLString(host) + "\n")
+			tvSettings("bedroom", "lg", h.host2) + "[environment]\nRIMOKON_LG_HOST = " + contract.TOMLString(host) + "\n")
 	}
 	configure(h.host)
 	pairs := func() {

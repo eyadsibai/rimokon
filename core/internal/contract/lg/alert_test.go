@@ -231,7 +231,7 @@ func TestAlertUsesTheActualConfiguredRecordName(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n")
 	// The learned record's old-format words may include a name= field.
 	// That field must not change which saved pairing belongs to this TV.
-	h.File("state/beam/learned", "BEAM_TV_living='lg "+h.host+" name=other'\n", 0600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg "+h.host+" name=other'\n", 0600)
 	saved := h.read(key)
 	h.Beam("-t", "living", "alert", "hello").Want(0, "", "")
 	if len(h.state().Alerts) != 1 || h.read(key) != saved {

@@ -25,7 +25,7 @@ import (
 // Extra arguments cover the acting forms of the commands in the live help
 // catalog, including verbs which do work without first reading their options.
 var actingHelpForms = map[string][]string{
-	"settings": {"migrate", "migrate --print", "move"},
+	"settings": {"move"},
 	"setup":    {"127.0.0.1", "--yes"},
 	"discover": {"--json"},
 	"use":      {"living"},
@@ -34,7 +34,7 @@ var actingHelpForms = map[string][]string{
 	"status":   {"--json"},
 	"explain":  {"tv off"},
 	"logs":     {"--bundle", "--debug-on", "--debug-off"},
-	"log":      {"beam INFO message"},
+	"log":      {"rimokon INFO message"},
 	"off":      {"--in 45m", "--cancel"},
 	"tv": {
 		"off", "on", "off --in 45m", "off --cancel", "screen off", "screen on", "vol 20",

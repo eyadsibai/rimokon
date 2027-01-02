@@ -13,9 +13,6 @@ import (
 // doctor is beam doctor [--json] (internal/doctor). It reads the config itself, so it can say
 // what's wrong with one that stops every other command.
 func (b *beam) doctor(ctx context.Context, args []string) int {
-	if err := config.LegacyPending(); err != nil {
-		return b.failed(err)
-	}
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 		fmt.Fprintln(b.stderr, "usage: rimokon doctor [--json]")
 		return 2
@@ -25,6 +22,8 @@ func (b *beam) doctor(ctx context.Context, args []string) int {
 	d.Command = isCommand
 	d.DevMode = b.devModeStatus
 	d.InStandby = inStandby
+	d.Desk = b.deskChecks
+	d.AskedWho = askedWho
 	r := d.Run(ctx)
 	if len(args) == 1 {
 		fmt.Fprintln(b.stdout, r.JSON())
@@ -45,6 +44,13 @@ func inStandby(ctx context.Context, tv *config.Dict) bool {
 	}
 	s, ok := drv.(device.StandbyTeller)
 	return ok && s.InStandby(ctx)
+}
+
+// askedWho says whether YouTube on this TV was seen asking who's watching.
+func askedWho(tv *config.Dict) bool {
+	drv, err := device.Open(tvConfig(tv.Value("name"), tv))
+	c, ok := drv.(device.AccountChooser)
+	return err == nil && ok && c.AskedWho()
 }
 
 // devModeStatus is what beam devmode status prints for this LG TV, and whether it went well.

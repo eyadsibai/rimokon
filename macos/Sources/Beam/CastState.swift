@@ -12,6 +12,9 @@ struct CastState {
     /// A radio station, say: there's no jumping in it
     var live = false
     var title = ""
+    /// Only for a song, when its tags say so
+    var artist = ""
+    var album = ""
     var src = ""
     var position: Double = 0
     var duration: Double = 0
@@ -24,6 +27,13 @@ struct CastState {
 
     var failed: Bool { state == "error" }
     var active: Bool { ["preparing", "starting", "playing", "paused"].contains(state) }
+
+    /// What's on, in one line: a song with who it's by
+    var name: String { Self.joined([title, artist]) }
+    /// Who a song is by, and its album
+    var credits: String { Self.joined([artist, album]) }
+
+    static func joined(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
 
     /// Another cast begins with this line, after one in state `last`
     func begins(after last: String) -> Bool { state == "preparing" && last != state }
@@ -71,7 +81,7 @@ struct GroupTV: Hashable {
 
 extension CastState: Decodable {
     enum Fields: String, CodingKey {
-        case state, message, waiting, live, title, src, position, duration, index, queue, group, name, subtitles, tv
+        case state, message, waiting, live, title, artist, album, src, position, duration, index, queue, group, name, subtitles, tv
     }
 
     /// Nil for a line that isn't the caster's
@@ -88,19 +98,24 @@ extension CastState: Decodable {
         waiting = o.read(.waiting, waiting)  // an older service doesn't say
         live = o.read(.live, live)  // only said of one that is
         title = o.read(.title, title)
+        artist = o.read(.artist, artist)  // only said of a song
+        album = o.read(.album, album)
         src = o.read(.src, src)
         position = o.read(.position, position)
         duration = o.read(.duration, duration)
         index = o.read(.index, index)
-        queue = o.read(.queue, [Queued]()).map(\.title)
+        queue = o.read(.queue, [Queued]()).map(\.name)
         group = o.read(.group, group)
         subtitles = o.read(.subtitles, subtitles)
         tv = o.read(.tv, tv)
     }
 
     private struct Queued: Decodable {
-        let title: String
-        init(from decoder: Decoder) throws { title = try decoder.container(keyedBy: Fields.self).read(.title, "") }
+        let name: String
+        init(from decoder: Decoder) throws {
+            let o = try decoder.container(keyedBy: Fields.self)
+            name = CastState.joined([o.read(.title, ""), o.read(.artist, "")])
+        }
     }
 }
 

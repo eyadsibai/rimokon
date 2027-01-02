@@ -7,7 +7,7 @@
 //
 // The browser extension (extension/ in the repo) and the bookmarklet send pages to the TV with
 // POST /cast, and list the TVs with GET /tvs. The extension posts from its own origin with the
-// key in the X-Rimokon-Token header (X-Beam-Token before): CORS lets only extensions read the
+// key in the X-Rimokon-Token header: CORS lets only extensions read the
 // answers, never with cookies, and any other site's request is refused. The bookmarklet opens /send, a page
 // served here, which uses the cookie as the remote does. A link to play travels only in a JSON
 // body, never in the address.
@@ -60,7 +60,7 @@ const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rec
 
 const (
 	// Name is how the server calls itself (the Server header).
-	Name   = "beam-web"
+	Name   = "rimokon-web"
 	cookie = "beam_web"
 
 	maxHead = 64 << 10 // the request line and the headers
@@ -344,13 +344,8 @@ func (q *request) key() string {
 	return q.theKey
 }
 
-// sentKey is the key in the request's header: by its new name, else by the one before.
-func (q *request) sentKey() string {
-	if sent, ok := q.Header["X-Rimokon-Token"]; ok {
-		return sent[0]
-	}
-	return q.Header.Get("X-Beam-Token")
-}
+// sentKey is the key in the request's header.
+func (q *request) sentKey() string { return q.Header.Get("X-Rimokon-Token") }
 
 func (q *request) cookieName() string {
 	if q.s.demo != nil {
@@ -419,7 +414,7 @@ func (q *request) preflight() {
 		return
 	}
 	headers := []string{"Access-Control-Allow-Methods", "GET, POST",
-		"Access-Control-Allow-Headers", "Content-Type, X-Rimokon-Token, X-Beam-Token", "Access-Control-Max-Age", "600"}
+		"Access-Control-Allow-Headers", "Content-Type, X-Rimokon-Token", "Access-Control-Max-Age", "600"}
 	// Chromium asks before a request reaches a private address (Private Network Access)
 	if q.Header.Get("Access-Control-Request-Private-Network") == "true" {
 		headers = append(headers, "Access-Control-Allow-Private-Network", "true")
@@ -445,8 +440,11 @@ func (q *request) get() {
 		// Only a phone that's signed in gets the link in it. A home-screen app on an iPhone keeps
 		// its own cookies, apart from Safari's, so it starts from the link itself
 		start := "/"
+		if q.URL.RawQuery == "simple" { // from the page in its simple layout
+			start = "/simple"
+		}
 		if q.authorized() {
-			start = "/?t=" + q.key()
+			start += "?t=" + q.key()
 		}
 		body, _ := json.Marshal(object{"name": "Rimokon", "short_name": "Rimokon", "start_url": start, "display": "standalone",
 			"background_color": "#bcdccb", "theme_color": "#bcdccb",
@@ -454,7 +452,7 @@ func (q *request) get() {
 		q.send(200, body, "application/manifest+json")
 	case "/icon.svg":
 		q.send(200, []byte(icon), "image/svg+xml")
-	case "/":
+	case "/", "/simple": // one page: it shows its simple layout by the address
 		q.home()
 	case "/fonts/latin-500", "/fonts/latin-800", "/fonts/arabic":
 		font, err := fonts.ReadFile(q.path[1:] + ".woff2")
@@ -474,28 +472,28 @@ func (q *request) home() {
 	if given := q.URL.Query().Get("t"); given != "" {
 		current := q.key()
 		if !same(given, current) {
-			q.text(403, "That link is out of date. Run rimokon web and open the new one.")
+			q.noPage(403, "That link is out of date. Run rimokon web and open the new one.")
 			return
 		}
 		lifetime := "; Max-Age=31536000"
 		if q.s.demo != nil {
 			lifetime = ""
 		}
-		q.send(303, nil, "text/plain; charset=utf-8", "Location", "/",
+		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path,
 			"Set-Cookie", q.cookieName()+"="+current+"; Path=/"+lifetime+"; HttpOnly; SameSite=Strict")
 		return
 	}
 	if !q.authorized() {
-		q.text(403, "Open the link that rimokon web printed (or scan its QR code).")
+		q.noPage(403, "Open the link that rimokon web printed (or scan its QR code).")
 		return
 	}
 	if q.s.demo != nil {
-		body := bytes.Replace(page, []byte("<body>"), []byte(`<body data-demo="1">`), 1)
+		body := bytes.Replace(withSimple(page), []byte("<body>"), []byte(`<body data-demo="1">`), 1)
 		body = bytes.Replace(body, []byte(`<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`), nil, 1)
 		q.send(200, body, "text/html; charset=utf-8", "Content-Security-Policy", csp+"; font-src 'self'")
 		return
 	}
-	q.send(200, page, "text/html; charset=utf-8",
+	q.send(200, withSimple(page), "text/html; charset=utf-8",
 		"Content-Security-Policy", csp+" https://i.ytimg.com; manifest-src 'self'; font-src 'self'")
 }
 

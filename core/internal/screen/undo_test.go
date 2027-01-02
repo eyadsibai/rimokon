@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // world is a desktop and a TV, all of it pretend: no program is run. Each call that may
@@ -580,17 +581,17 @@ func TestNothingAnswersInTheUndo(t *testing.T) {
 		says   string            // of what it does about it
 		tells  map[string]string // of what never answers
 	}{
-		{nil, "on", "run", "after", "tv-screen: couldn't start the wireless screen; putting back the monitors, the sound and your own Sunshine\n", map[string]string{
+		{nil, "on", "run", "after", "rimokon: couldn't start the wireless screen; putting back the monitors, the sound and your own Sunshine\n", map[string]string{
 			"stop " + unit: stuck, "gone": stuck, "remove": "the monitors", "monitors": "the monitors", "start " + usersOwn: "your own Sunshine",
 			"sound": "the sound",
 		}},
-		{[]string{"on --no-audio"}, "mirror", "run", "after", "tv-screen: couldn't start the wireless screen; putting back the screen from before and the sound\n", map[string]string{
+		{[]string{"on --no-audio"}, "mirror", "run", "after", "rimokon: couldn't start the wireless screen; putting back the screen from before and the sound\n", map[string]string{
 			"stop " + unit: "the screen from before", "gone": "the screen from before", "sound": "the sound",
 		}},
-		{nil, "headless on", "rule", "after", "tv-screen: couldn't add the virtual screen; putting back the monitors\n", map[string]string{
+		{nil, "headless on", "rule", "after", "rimokon: couldn't add the virtual screen; putting back the monitors\n", map[string]string{
 			"remove": "the monitors", "monitors": "the monitors",
 		}},
-		{[]string{"on"}, "off", "close moonlight", "after", "tv-screen: turning the wireless screen off first; putting back the sound, the monitors and your own Sunshine\n", map[string]string{
+		{[]string{"on"}, "off", "close moonlight", "after", "rimokon: turning the wireless screen off first; putting back the sound, the monitors and your own Sunshine\n", map[string]string{
 			"stop " + unit: stuck, "gone": stuck, "default": "the sound", "sound": "the sound", "remove": "the monitors", "monitors": "the monitors",
 			"start " + usersOwn: "your own Sunshine",
 		}},
@@ -728,9 +729,9 @@ func TestOnlyItsOwnMonitor(t *testing.T) {
 // What the undo can't do for want of an answer is told, and off does it later.
 func TestHyprlandGoesQuiet(t *testing.T) {
 	for _, c := range []struct{ before, args, at, says string }{
-		{"", "on", "create", "tv-screen: couldn't remove the monitor TV (rimokon screen off tries again)\n"},
-		{"", "on", "rule", "tv-screen: couldn't remove the monitor HEADLESS-2 (rimokon screen off tries again)\n"},
-		{"headless on", "on --mode 1280x720@60", "run", "tv-screen: couldn't give the monitor HEADLESS-2 its mode from before again (3840x2160@60)\n"},
+		{"", "on", "create", "rimokon: couldn't remove the monitor TV (rimokon screen off tries again)\n"},
+		{"", "on", "rule", "rimokon: couldn't remove the monitor HEADLESS-2 (rimokon screen off tries again)\n"},
+		{"headless on", "on --mode 1280x720@60", "run", "rimokon: couldn't give the monitor HEADLESS-2 its mode from before again (3840x2160@60)\n"},
 	} {
 		w, s, out := newWorld(t)
 		if c.before != "" {
@@ -767,8 +768,8 @@ func TestOneLookThatFailsInTheUndo(t *testing.T) {
 }
 
 const (
-	toldTV    = "tv-screen: couldn't put back what the TV showed: no answer in time (rimokon screen off tries again)\n"
-	toldWont  = "tv-screen: couldn't put back what the TV showed: it won't open netflix, so it's on its Home screen\n"
+	toldTV    = "rimokon: couldn't put back what the TV showed: no answer in time (rimokon screen off tries again)\n"
+	toldWont  = "rimokon: couldn't put back what the TV showed: it won't open netflix, so it's on its Home screen\n"
 	toldIsOff = "wireless screen off\n"
 )
 
@@ -805,8 +806,8 @@ func TestTheTVNeverAnswersOff(t *testing.T) {
 				t.Errorf("%s, off %d: exit %d, the TV shows %s: %s", c.name, i+1, code, w.app, out)
 			}
 			kept := c.before == "netflix" && want[0] == toldTV
-			if noted(s.appFile()) == "netflix" != kept || exists(s.closedFile()) != kept {
-				t.Errorf("%s, off %d: noted %q, closed %v", c.name, i+1, noted(s.appFile()), exists(s.closedFile()))
+			if noted(s.appFile()) == "netflix" != kept || textfmt.Exists(s.closedFile()) != kept {
+				t.Errorf("%s, off %d: noted %q, closed %v", c.name, i+1, noted(s.appFile()), textfmt.Exists(s.closedFile()))
 			}
 			w.upset, w.dead = false, nil
 		}
@@ -849,12 +850,12 @@ func TestTheTVIsSilentFromTheStart(t *testing.T) {
 			out.Reset()
 			code := again(s).Run(context.Background(), []string{"off"})
 			kept := streaming && before == "netflix"
-			if code != 0 || out.String() != says+toldIsOff || len(w.mons) != 1 || exists(s.closedFile()) != kept || exists(s.appFile()) != kept {
+			if code != 0 || out.String() != says+toldIsOff || len(w.mons) != 1 || textfmt.Exists(s.closedFile()) != kept || textfmt.Exists(s.appFile()) != kept {
 				t.Errorf("%s, streaming %v: exit %d, noted %q: %s", before, streaming, code, noted(s.appFile()), out)
 			}
 			out.Reset()
 			w.app = "home" // Moonlight ended with the stream
-			if again(s).Run(context.Background(), []string{"off"}); w.app != then || out.String() != toldIsOff || exists(s.closedFile()) {
+			if again(s).Run(context.Background(), []string{"off"}); w.app != then || out.String() != toldIsOff || textfmt.Exists(s.closedFile()) {
 				t.Errorf("%s, streaming %v, then off: the TV shows %s: %s", before, streaming, w.app, out)
 			}
 		}
@@ -874,14 +875,14 @@ func TestAnOnAfterATVThatDidntAnswer(t *testing.T) {
 			one.testTimeout = w.timeout
 			one.Run(context.Background(), []string{"off"})
 			w.upset, w.dead, w.app = false, nil, shows
-			if !exists(s.closedFile()) {
+			if !textfmt.Exists(s.closedFile()) {
 				t.Fatalf("no tv-closed: %s", out)
 			}
 			again(s).Run(context.Background(), []string{"on"})
-			if w.app != "moonlight" || noted(s.appFile()) != back || exists(s.closedFile()) {
-				t.Errorf("by hand %v, %q: noted %q, closed %v, the TV shows %s", byHand, shows, noted(s.appFile()), exists(s.closedFile()), w.app)
+			if w.app != "moonlight" || noted(s.appFile()) != back || textfmt.Exists(s.closedFile()) {
+				t.Errorf("by hand %v, %q: noted %q, closed %v, the TV shows %s", byHand, shows, noted(s.appFile()), textfmt.Exists(s.closedFile()), w.app)
 			}
-			if again(s).Run(context.Background(), []string{"off"}); w.app != back || exists(s.appFile()) {
+			if again(s).Run(context.Background(), []string{"off"}); w.app != back || textfmt.Exists(s.appFile()) {
 				t.Errorf("by hand %v, %q: in the end the TV shows %s", byHand, shows, w.app)
 			}
 		}
@@ -960,7 +961,7 @@ func TestTheTVNeverAnswersTheOthers(t *testing.T) {
 			if refuses != "" {
 				app = "home"
 			}
-			if w.app != app || strings.Contains(out.String(), toldTV) || exists(s.closedFile()) || exists(s.appFile()) {
+			if w.app != app || strings.Contains(out.String(), toldTV) || textfmt.Exists(s.closedFile()) || textfmt.Exists(s.appFile()) {
 				t.Errorf("%s, refuses %q, then off: the TV shows %s, noted %q: %s", how, refuses, w.app, noted(s.appFile()), out)
 			}
 		}
@@ -980,7 +981,7 @@ func TestTheTVStopsAnsweringWhileMoonlightOpens(t *testing.T) {
 		w.closing = func() { w.app = "" }
 	}
 	again(s).Run(context.Background(), []string{"on"})
-	if !strings.HasSuffix(out.String(), toldTV) || noted(s.appFile()) != "netflix" || !exists(s.closedFile()) {
+	if !strings.HasSuffix(out.String(), toldTV) || noted(s.appFile()) != "netflix" || !textfmt.Exists(s.closedFile()) {
 		t.Errorf("noted %q: %s", noted(s.appFile()), out)
 	}
 	w.closing, w.app = nil, "home"
@@ -1011,11 +1012,11 @@ func TestWhileMoonlightOpens(t *testing.T) {
 		says string
 		app  string
 	}{
-		{"ended", func(w *world, s *Screen) { delete(w.units, unit) }, 1, "tv-screen: Sunshine stopped by itself " +
+		{"ended", func(w *world, s *Screen) { delete(w.units, unit) }, 1, "rimokon: Sunshine stopped by itself " +
 			"(see: journalctl --user -u tv-sunshine); putting back the sound, the monitors and your own Sunshine\n", "netflix"},
-		{"starts again and again", func(w *world, s *Screen) { w.units[unit] = false }, 1, "tv-screen: Sunshine keeps stopping " +
+		{"starts again and again", func(w *world, s *Screen) { w.units[unit] = false }, 1, "rimokon: Sunshine keeps stopping " +
 			"(see: journalctl --user -u tv-sunshine); putting back the sound, the monitors and your own Sunshine\n", "netflix"},
-		{"starts again and again, for a port", func(w *world, s *Screen) { w.units[unit], w.busy = false, 1 }, 1, "tv-screen: Sunshine keeps " +
+		{"starts again and again, for a port", func(w *world, s *Screen) { w.units[unit], w.busy = false, 1 }, 1, "rimokon: Sunshine keeps " +
 			"stopping: port 47990, which Sunshine needs, is in use by a browser (see: journalctl --user -u tv-sunshine); putting back", "netflix"},
 	} {
 		for _, first := range []string{"", "mirror"} { // the same when switching
@@ -1042,7 +1043,7 @@ func TestWhileMoonlightOpens(t *testing.T) {
 // A port that's in use stops it before Sunshine starts, which would only crash; one let go
 // in time doesn't.
 func TestAPortInUse(t *testing.T) {
-	const why = "tv-screen: port 47990, which Sunshine needs, is in use by a browser; close it, or try again in a minute\n"
+	const why = "rimokon: port 47990, which Sunshine needs, is in use by a browser; close it, or try again in a minute\n"
 	w, s, out := newWorld(t)
 	before := look(w, s)
 	w.busy = 100
@@ -1240,7 +1241,7 @@ func TestSystemdNeverAnswers(t *testing.T) {
 		w.upset, w.dead = true, []string{dead}
 		one := again(s)
 		one.testTimeout = w.timeout
-		if code := one.Run(context.Background(), []string{"on"}); code != 1 || !strings.HasPrefix(out.String(), "tv-screen: "+stuck) {
+		if code := one.Run(context.Background(), []string{"on"}); code != 1 || !strings.HasPrefix(out.String(), "rimokon: "+stuck) {
 			t.Errorf("%s: exit %d, %s", dead, code, out)
 		}
 		if w.hung <= 0 || w.hung > stopLimit {
@@ -1295,14 +1296,14 @@ func TestTheTVDoesntAnswerOff(t *testing.T) {
 	if err := note(s.closedFile(), "yes"); err != nil {
 		t.Fatal(err)
 	}
-	const told = "tv-screen: couldn't put back what the TV showed: no answer in time (rimokon screen off tries again)\n"
+	const told = "rimokon: couldn't put back what the TV showed: no answer in time (rimokon screen off tries again)\n"
 	for _, c := range []struct{ shows, says, then string }{{"", told, ""}, {"home", "", "netflix"}} {
 		out.Reset()
 		w.app = c.shows
 		if code := again(s).Run(context.Background(), []string{"off"}); code != 0 || out.String() != c.says+"wireless screen off\n" || w.app != c.then {
 			t.Errorf("the TV says %q: exit %d, then it shows %q: %s", c.shows, code, w.app, out)
 		}
-		if kept := exists(s.closedFile()) && noted(s.appFile()) == "netflix"; kept != (c.says != "") || len(w.mons) != 1 {
+		if kept := textfmt.Exists(s.closedFile()) && noted(s.appFile()) == "netflix"; kept != (c.says != "") || len(w.mons) != 1 {
 			t.Errorf("the TV says %q: the notes are kept: %v; monitors %v", c.shows, kept, w.mons)
 		}
 	}
@@ -1333,7 +1334,7 @@ func TestTheStreamFromBeforeIsLostToo(t *testing.T) {
 		!strings.Contains(out.String(), "it's off now") {
 		t.Errorf("exit %d: %s", code, out)
 	}
-	if w.app != "netflix" || exists(s.appFile()) {
+	if w.app != "netflix" || textfmt.Exists(s.appFile()) {
 		t.Errorf("the TV shows %s, noted %q", w.app, noted(s.appFile()))
 	}
 }
@@ -1423,8 +1424,8 @@ func TestItsTurnNeverComes(t *testing.T) {
 	began := time.Now()
 	code := one.Run(context.Background(), []string{"off"})
 	if took := time.Since(began); code != 1 || took < 600*time.Millisecond || took > 20*time.Second ||
-		out.String() != "tv-screen: waiting for another rimokon screen command to finish\n"+
-			"tv-screen: another rimokon screen command is still at work; try again in a moment\n" {
+		out.String() != "rimokon: waiting for another rimokon screen command to finish\n"+
+			"rimokon: another rimokon screen command is still at work; try again in a moment\n" {
 		t.Errorf("exit %d after %v: %s", code, took, out)
 	}
 }
@@ -1485,7 +1486,7 @@ func TestItWaitsTwice(t *testing.T) {
 			t.Error("the second lock was never waited for")
 		}
 	}
-	if out.String() != "tv-screen: waiting for another rimokon screen command to finish\n" {
+	if out.String() != "rimokon: waiting for another rimokon screen command to finish\n" {
 		t.Errorf("it said %q", out.String())
 	}
 }
@@ -1500,7 +1501,7 @@ func TestAnotherProgramsMonitor(t *testing.T) {
 		left  []string // after an off
 	}{
 		{[]string{"HEADLESS-5", "TV"}, 0, "TV is an extra screen: TV ", []string{"eDP-1", "HEADLESS-5"}},
-		{[]string{"HEADLESS-2", "HEADLESS-5"}, 1, "tv-screen: the monitor HEADLESS-5 may be one that rimokon screen asked Hyprland for; " +
+		{[]string{"HEADLESS-2", "HEADLESS-5"}, 1, "rimokon: the monitor HEADLESS-5 may be one that rimokon screen asked Hyprland for; " +
 			"if you don't need it, remove it: hyprctl output remove HEADLESS-5\n", []string{"eDP-1", "HEADLESS-2", "HEADLESS-5"}},
 	} {
 		w, s, out := newWorld(t)
@@ -1528,7 +1529,7 @@ func TestAnotherProgramsMonitor(t *testing.T) {
 // Hyprland made the monitor and stopped answering before its name was known: the next command
 // finds TV by itself, and of one that an older Hyprland named it says what it may be.
 func TestAMonitorWhoseNameIsntKnown(t *testing.T) {
-	const stray = "tv-screen: the monitor HEADLESS-2 may be one that rimokon screen asked Hyprland for; if you don't need it, " +
+	const stray = "rimokon: the monitor HEADLESS-2 may be one that rimokon screen asked Hyprland for; if you don't need it, " +
 		"remove it: hyprctl output remove HEADLESS-2\n"
 	for _, made := range []string{"TV", "HEADLESS-2"} {
 		for _, next := range []string{"off", "on"} {
@@ -1597,7 +1598,7 @@ func TestThePrivateSettings(t *testing.T) {
 
 // Where the sound was stays noted while the sound server doesn't run, and that's said.
 func TestTheSoundServerIsGone(t *testing.T) {
-	const told = "tv-screen: couldn't put back the sound: no answer in time (rimokon screen off tries again)\n"
+	const told = "rimokon: couldn't put back the sound: no answer in time (rimokon screen off tries again)\n"
 	for _, how := range []string{"off", "a failed on"} {
 		w, s, out := newWorld(t)
 		w.def = "hdmi" // not the first, which off would take without a note
@@ -1620,7 +1621,7 @@ func TestTheSoundServerIsGone(t *testing.T) {
 			t.Errorf("%s: noted %q", how, noted(s.sinkFile()))
 		}
 		w.deaf, w.stopOn, w.at, w.def = false, "", 0, "speakers"
-		if again(s).Run(context.Background(), []string{"off"}); w.def != "hdmi" || exists(s.sinkFile()) {
+		if again(s).Run(context.Background(), []string{"off"}); w.def != "hdmi" || textfmt.Exists(s.sinkFile()) {
 			t.Errorf("%s, then off: the sound is on %s", how, w.def)
 		}
 	}

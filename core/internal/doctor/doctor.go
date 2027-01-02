@@ -4,7 +4,7 @@
 // reads the config, the pairing keys and the log, sees which programs are on PATH, whether
 // Homebrew updates this one, whether each TV and speaker takes a connection on its port, whether a
 // Samsung TV says it's in standby, the casting service, the firewall's rules, and on Linux the
-// wireless screen's pieces. Everything it asks has a time limit, so a TV that's off can't hold it up.
+// wireless screen's pieces and which apps record a call. Everything it asks has a time limit, so a TV that's off can't hold it up.
 package doctor
 
 import (
@@ -18,10 +18,10 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/agents"
+	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -52,6 +52,9 @@ type Check struct {
 	Status             Status
 	Title, Detail, Fix string
 }
+
+// Mark is the sign a status is shown with.
+func (s Status) Mark() string { return marks[s] }
 
 // Line is the check as beam doctor prints it.
 func (c Check) Line() string {
@@ -120,6 +123,10 @@ type Doctor struct {
 	// InStandby asks a Samsung TV what it is, once and only to read: whether it says it's in standby
 	InStandby func(ctx context.Context, tv *config.Dict) bool
 	Command   func(word string) bool // whether a word is one of beam's commands
+	// Desk is what Rimokon added to the desktop (rimokon omarchy), and how each of it is
+	Desk func(ctx context.Context) []Check
+	// AskedWho says whether YouTube on a TV was seen asking who's watching (device.AccountChooser)
+	AskedWho func(tv *config.Dict) bool
 
 	linux  bool
 	root   string // where /etc, /dev and /sys are: "" but in tests
@@ -130,18 +137,28 @@ type Doctor struct {
 	exe    string // this program's file, "" when that's unknown
 	canUse func(path string) bool
 	path   func(host, setting string) route.Path
+
+	mediaKeys func(ctx context.Context) (bool, error)              // whether rimokon mpris runs on this desktop
+	recording func(ctx context.Context) ([]config.Recorder, error) // the apps that record from a microphone
 }
 
 // New is a Doctor for this computer.
 func New() *Doctor {
 	return &Doctor{linux: runtime.GOOS == "linux", which: Installed, probe: probePort, mac: discover.MAC, run: run, exe: executable(), canUse: canUse,
-		path: route.To}
+		path: route.To, mediaKeys: mpris.Running, recording: recording}
 }
 
 // Run makes every check.
 func (d *Doctor) Run(ctx context.Context) *Report {
 	r := &Report{}
-	r.add("beam", OK, "version", version.Current(), "")
+	r.add("rimokon", OK, "version", version.Current(), "")
+	if left := config.LeftBehind(); left != nil { // the rest is about a setup, and there's none to read
+		if left.Setup {
+			r.add("config", Fail, "old settings", left.What, left.Do)
+		}
+		checkNames(r)
+		return r
+	}
 	d.checkHomebrew(ctx, r)
 	targets, _ := agents.Targets(nil)
 	agents.Skills(targets, "status", func(name, path, state string, err error) {
@@ -155,7 +172,13 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	d.checkTools(r)
 	if d.linux {
 		d.checkRecorder(r, h)
-		checkOldUnits(r)
+		d.checkOldUnits(r)
+		checkOldMenu(r)
+		d.checkOwnUnits(r)
+		checkOldTimers(r)
+		checkWidget(r)
+	} else {
+		checkAgent(r)
 	}
 	answered := d.knockOnAll(ctx, h)
 	for _, tv := range h.tvs {
@@ -169,9 +192,13 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)
+		d.checkCalls(ctx, r, h.settings)
+	}
+	if d.Desk != nil {
+		r.Checks = append(r.Checks, d.Desk(ctx)...)
 	}
 	checkLog(r, logPath)
-	checkNames(r, naming.StillUsed())
+	checkNames(r)
 	return r
 }
 

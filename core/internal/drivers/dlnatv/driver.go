@@ -8,6 +8,7 @@ package dlnatv
 import (
 	"cmp"
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -91,6 +92,9 @@ func (s *session) Close() error { return nil }
 // says it. A volume it didn't answer is left unanswered: still a TV that answered.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
 	state, err := dlna.State(ctx, s.host)
+	if errors.Is(err, dlna.ErrDiscoveryTimeout) {
+		return device.Status{}, device.Wrap(device.ErrUnreachable, "", err)
+	}
 	if err != nil {
 		return device.Status{}, err
 	}
@@ -121,12 +125,19 @@ func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 	return level(text), nil
 }
 
-// SetVolume sets a level, held to 0-100; the dlna tool had no steps.
+// SetVolume sets a level, held to 0-100. DLNA has no steps: one goes from the level that the TV says.
 func (s *session) SetVolume(ctx context.Context, ch device.VolumeChange) error {
-	if ch.Step != 0 {
-		return device.Unsupported("step its volume")
-	}
-	return s.audioTarget().ChangeVolume(ctx, ch, 1, s.policyVolume, func(change device.VolumeChange, _ int, _ bool) error {
+	return s.audioTarget().ChangeVolumeViaAbsolute(ctx, ch, 1, s.policyVolume, func(change device.VolumeChange, _ int, _ bool) error {
+		if change.Step != 0 {
+			now, err := s.policyVolume(ctx)
+			if err != nil {
+				return err
+			}
+			if !now.Known {
+				return device.Errorf(device.ErrCantDo, "the TV didn't say its volume, so it can't go up or down by a step; try again while it plays something, or give a number")
+			}
+			change.To = now.Level + change.Step
+		}
 		return dlna.SetVolume(ctx, s.host, change.To)
 	})
 }
