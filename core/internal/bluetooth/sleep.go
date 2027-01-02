@@ -21,6 +21,19 @@ func (r *radio) sleeps(ctx context.Context) {
 	_ = r.bus.AddMatch(ctx, "type='signal',sender='"+loginService+"',interface='"+loginService+".Manager',member='PrepareForSleep'")
 }
 
+// A message addressed directly to us can skip the match rule. Look up
+// the owner at the signal, as logind may have started or restarted since.
+func (r *radio) preparingForSleep(m *dbus.Message) bool {
+	if m.Type != dbus.TypeSignal || m.Path != loginPath || m.Interface != loginService+".Manager" ||
+		m.Member != "PrepareForSleep" || m.Sender == "" || len(m.Body) != 1 || m.Body[0] != any(true) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), callWait)
+	defer cancel()
+	owner, err := r.bus.NameOwner(ctx, loginService)
+	return err == nil && owner == m.Sender
+}
+
 // holdSleep has the computer wait, before it sleeps, until letGo: the sound is put back by then. The lock
 // is systemd-inhibit's for as long as what it runs does, here cat, which ends with its input, so also
 // when Rimokon dies. Without systemd the sound is put back once the computer is awake again.

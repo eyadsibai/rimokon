@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/screen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus/dbustest"
 	"github.com/eyadsibai/rimokon/core/internal/sim/bluez"
 	"github.com/eyadsibai/rimokon/core/internal/sim/logind"
@@ -255,4 +256,62 @@ func (w *world) sleeps() {
 	if err := l.Sleep(func() {}); err != nil {
 		w.t.Fatal(err)
 	}
+}
+
+// A directed signal reaches the connection even when it fails the match rule.
+// The service can also arrive after the sound starts or change hands meanwhile.
+func TestOnlyTheCurrentLoginManagerAnnouncesSleep(t *testing.T) {
+	w := newWorld(t, bluez.Options{})
+	connect := func() *dbus.Conn {
+		c, err := dbus.Dial(w.bus.Address)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		return c
+	}
+	bus, first, next := connect(), connect(), connect()
+	seen := make(chan bool, 1)
+	slept := false
+	r := &radio{bus: bus, slept: func() { slept = true }}
+	bus.Handle(func(m *dbus.Message) {
+		if m.Member == "PrepareForSleep" {
+			slept = false
+			r.handle(m)
+			seen <- slept
+		}
+	})
+	r.sleeps(t.Context())
+	ask := func(c *dbus.Conn, want bool) {
+		t.Helper()
+		_, err := c.Send(&dbus.Message{Type: dbus.TypeSignal, Destination: bus.Name(), Path: loginPath,
+			Interface: loginService + ".Manager", Member: "PrepareForSleep", Signature: "b", Body: []any{true}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case got := <-seen:
+			if got != want {
+				t.Errorf("sleep from %s: acted %t, want %t", c.Name(), got, want)
+			}
+		case <-time.After(callWait):
+			t.Fatal("no answer about the sleep signal")
+		}
+	}
+	own := func(c *dbus.Conn) {
+		t.Helper()
+		if _, err := c.RequestName(t.Context(), loginService, dbus.NameDoNotQueue); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask(first, false)
+	own(first)
+	ask(next, false)
+	ask(first, true)
+	if err := first.ReleaseName(t.Context(), loginService); err != nil {
+		t.Fatal(err)
+	}
+	own(next)
+	ask(first, false)
+	ask(next, true)
 }
