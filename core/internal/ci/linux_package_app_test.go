@@ -118,7 +118,7 @@ func TestInstalledPackageCheckCoversTheWindows(t *testing.T) {
 	windows := ciPlanRead(t, "packaging/linux/check-windows.sh")
 	ciWorkflowContains(t, "the windows from the packages", windows, "for image in ubuntu:24.04 debian:stable fedora:latest; do", "--network none", "Recommends",
 		"--no-install-recommends", "install_weak_deps=False", "rimokon remote --window", "rimokon cast --window", "nothing_runs")
-	ciWorkflowExcludes(t, "the windows from the packages", windows, "sudo", "--nodigest", "--nodeps", "--nogpgcheck", "beam setup", "rimokon setup")
+	ciWorkflowExcludes(t, "the windows from the packages", windows, "sudo", "--nodigest", "--nodeps", "--nogpgcheck", "rimokon setup")
 	workflow := ciWorkflowRead(t, ".github/workflows/linux-packages.yml").jobs["packages"]
 	if built, opened := strings.Index(workflow, "packaging/linux/build-and-check.sh"), strings.Index(workflow, `packaging/linux/check-windows.sh "$ARCH" "$PWD/dist"`); built < 0 || opened < built {
 		t.Error("the package workflow opens the windows once it has built the packages")

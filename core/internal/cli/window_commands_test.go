@@ -14,7 +14,7 @@ import (
 func TestTheWindowsMayRunTheirCommands(t *testing.T) {
 	// The lists of these are for cast: ["stop"]. And one that something is looked up in is no command
 	others := regexp.MustCompile(`\bcast(Input|Cmd)?\(.*|\[[^][]*\]\.(indexOf|includes)\(`)
-	first := regexp.MustCompile(`\[ *(?:"(?:beam|rimokon)", *)?"([a-z][a-z-]*)"`)
+	first := regexp.MustCompile(`\[ *(?:"rimokon", *)?"([a-z][a-z-]*)"`)
 	seen := map[string]bool{}
 	files := windowFiles(t)
 	for file, text := range files {
