@@ -373,8 +373,8 @@ func exampleProblem(words []string) string {
 }
 
 // Every command that the repository's documents write out is one the program has, with the words and
-// the options its help tells of. In a release's source that's the release's commands; between
-// releases the website is published from main, and can be ahead of them.
+// the options its help tells of. The website goes out after this check in the newest release's
+// source, also when it's corrected in between (pages.yml).
 func TestExamplesWork(t *testing.T) {
 	pages := examplePages(t)
 	for _, problem := range exampleProblems(pages) {

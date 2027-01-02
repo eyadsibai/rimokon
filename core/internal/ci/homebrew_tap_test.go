@@ -2,11 +2,15 @@ package ci
 
 import (
 	"cmp"
+	"encoding/json"
+	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -24,29 +28,66 @@ func homebrewFile(t *testing.T, parts ...string) string {
 
 func runTap(t *testing.T, script string, args ...string) packagingResult {
 	t.Helper()
-	return runPackaging(t, t.TempDir(), packagingTools(t, "bash", "dirname", "basename", "mkdir", "cp"), nil, true, append([]string{script}, args...)...)
+	return runPackaging(t, t.TempDir(), packagingTools(t, "bash", "dirname", "basename", "mkdir", "cp", "rm"), nil, true, append([]string{script}, args...)...)
 }
 
-// The tap's other files aren't this script's: the packages of the old names stay there until
-// somebody takes them out.
+// beforeTheNewName is what the tap has from the time before v0.14.0.
+var beforeTheNewName = map[string]string{
+	"README.md": "readme\n", ".github/workflows/test.yml": "name: Install\n",
+	"Formula/beam-tv.rb": "class BeamTv < Formula\nend\n", "Casks/beam.rb": "cask \"beam\" do\nend\n",
+	"Formula/rimokon.rb": "class Rimokon < Formula\n  url \"https://github.com/eyadsibai/rimokon/archive/refs/tags/v0.13.0.tar.gz\"\nend\n",
+	"Casks/rimokon.rb":   "cask \"rimokon\" do\n  version \"0.13.0\"\nend\n",
+}
+
+// tapFiles has the text of each file in the tap, by its name.
+func tapFiles(t *testing.T, tap string) map[string]string {
+	t.Helper()
+	files := map[string]string{}
+	err := fs.WalkDir(os.DirFS(tap), ".", func(name string, entry fs.DirEntry, err error) error {
+		if err == nil && !entry.IsDir() {
+			files[name] = packagingRead(t, filepath.Join(tap, name))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+// The old names' packages go, and the tap says that they're rimokon now: so an update takes whoever
+// has one of them along. The tap's other files aren't this script's.
 func TestHomebrewTapHasOnePackageOfEachKind(t *testing.T) {
 	tap := t.TempDir()
-	const old = "class BeamTv < Formula\nend\n"
-	ciWorkflowWrite(t, tap, "Formula/beam-tv.rb", old)
-	if r := runTap(t, homebrewFile(t, "tap.sh"), tap, "0.14.0", tapSourceSHA, tapAppSHA); r.code != 0 {
-		t.Fatalf("tap.sh: %+v", r)
+	for name, text := range beforeTheNewName {
+		ciWorkflowWrite(t, tap, name, text)
 	}
-	files, err := filepath.Glob(filepath.Join(tap, "*", "*"))
-	want := []string{"Casks/rimokon.rb", "Formula/beam-tv.rb", "Formula/rimokon.rb"}
-	for i := range files {
-		files[i], _ = filepath.Rel(tap, files[i])
+	release := func(version string) map[string]string {
+		t.Helper()
+		if r := runTap(t, homebrewFile(t, "tap.sh"), tap, version, tapSourceSHA, tapAppSHA); r.code != 0 {
+			t.Fatalf("tap.sh: %+v", r)
+		}
+		return tapFiles(t, tap)
 	}
-	if err != nil || !reflect.DeepEqual(files, want) {
-		t.Fatalf("the tap has %q (%v), want %q", files, err, want)
+	release("0.13.9")
+	files := release("0.14.0") // the next one, when the old names are gone already
+	if again := release("0.14.0"); !reflect.DeepEqual(again, files) {
+		t.Errorf("the same release again made the tap\n%q\nout of\n%q", again, files)
 	}
-	read := func(name string) string { return packagingRead(t, filepath.Join(tap, name)) }
-	if got := read("Formula/beam-tv.rb"); got != old {
-		t.Errorf("the old formula was changed:\n%s", got)
+	want := []string{".github/workflows/test.yml", "Casks/rimokon.rb", "Formula/rimokon.rb", "README.md", "cask_renames.json", "formula_renames.json"}
+	if names := slices.Sorted(maps.Keys(files)); !reflect.DeepEqual(names, want) {
+		t.Fatalf("the tap has %q, want %q", names, want)
+	}
+	for _, name := range []string{"README.md", ".github/workflows/test.yml"} {
+		if files[name] != beforeTheNewName[name] {
+			t.Errorf("the tap's %s was changed:\n%s", name, files[name])
+		}
+	}
+	for name, old := range map[string]string{"formula_renames.json": "beam-tv", "cask_renames.json": "beam"} {
+		var renames map[string]string
+		if err := json.Unmarshal([]byte(files[name]), &renames); err != nil || !reflect.DeepEqual(renames, map[string]string{old: "rimokon"}) {
+			t.Errorf("%s says %q (%v), want that %s is rimokon now", name, renames, err, old)
+		}
 	}
 	for name, filled := range map[string][][2]string{
 		"Formula/rimokon.rb": {{"refs/tags/v0.0.0.tar.gz", "refs/tags/v0.14.0.tar.gz"}, {strings.Repeat("0", 64), tapSourceSHA}},
@@ -57,17 +98,62 @@ func TestHomebrewTapHasOnePackageOfEachKind(t *testing.T) {
 			packagingRequireContains(t, text, f[0])
 			text = strings.Replace(text, f[0], f[1], 1)
 		}
-		if got := read(name); got != text {
-			t.Errorf("%s isn't this repository's with the release filled in:\n%s", name, got)
+		if files[name] != text {
+			t.Errorf("%s isn't this repository's with the release filled in:\n%s", name, files[name])
 		}
 	}
 }
 
-// Both install a command called rimokon. Without this, Homebrew installs the new one beside the old
-// and links half of it.
-func TestHomebrewRefusesBothNamesAtOnce(t *testing.T) {
-	packagingRequireContains(t, packagingRead(t, homebrewFile(t, "Formula/rimokon.rb")), "\n  conflicts_with \"eyadsibai/tap/beam-tv\", ")
-	packagingRequireContains(t, packagingRead(t, homebrewFile(t, "Casks/rimokon.rb")), "\n  conflicts_with cask: \"eyadsibai/tap/beam\"\n", "\n  depends_on formula: \"eyadsibai/tap/rimokon\"\n")
+// Whoever has beam-tv or beam needs rimokon to be there when they go. So a tap.sh that no longer
+// writes both of this release's packages stops, and takes nothing out of the tap.
+func TestHomebrewTapKeepsTheOldNamesWithoutTheNewPackages(t *testing.T) {
+	for name, writes := range map[string]string{"Formula/rimokon.rb": "formula", "Casks/rimokon.rb": "cask"} {
+		for _, there := range []string{"none", "the last release's"} {
+			t.Run(name+", "+there, func(t *testing.T) {
+				dir, tap := t.TempDir(), t.TempDir()
+				if err := os.CopyFS(dir, os.DirFS(homebrewFile(t))); err != nil {
+					t.Fatal(err)
+				}
+				lines := regexp.MustCompile(`(?m)^(cp|put) .*"\$` + writes + `".*\n`)
+				script := packagingRead(t, homebrewFile(t, "tap.sh"))
+				if n := len(lines.FindAllString(script, -1)); n != 3 {
+					t.Fatalf("tap.sh writes %s in %d lines, want 3", name, n)
+				}
+				testFile(t, filepath.Join(dir, "tap.sh"), lines.ReplaceAllString(script, ""), 0600)
+				before := maps.Clone(beforeTheNewName)
+				if there == "none" {
+					delete(before, name)
+				}
+				for name, text := range before {
+					ciWorkflowWrite(t, tap, name, text)
+				}
+				r := runTap(t, filepath.Join(dir, "tap.sh"), tap, "0.14.0", tapSourceSHA, tapAppSHA)
+				if r.code == 0 || !strings.Contains(r.out, name+" isn't v0.14.0's, so nothing is taken out") {
+					t.Errorf("tap.sh without %s: %+v", name, r)
+				}
+				after := tapFiles(t, tap)
+				for _, other := range []string{"Formula/rimokon.rb", "Casks/rimokon.rb"} {
+					delete(before, other)
+					delete(after, other)
+				}
+				if !reflect.DeepEqual(after, before) {
+					t.Errorf("the tap has %q, want all of %q", after, before)
+				}
+			})
+		}
+	}
+}
+
+// An old name is rimokon itself once the tap says so. If the app conflicts with its old name then,
+// Homebrew 7.0 refuses each update of it: "Cask 'rimokon' conflicts with 'rimokon'".
+func TestHomebrewPackagesDontConflictWithTheirOldNames(t *testing.T) {
+	conflict := regexp.MustCompile(`(?m)^ *conflicts_with .*\bbeam\b.*$`)
+	for _, name := range []string{"Formula/rimokon.rb", "Casks/rimokon.rb"} {
+		if said := conflict.FindString(packagingRead(t, homebrewFile(t, name))); said != "" {
+			t.Errorf("%s has %q", name, said)
+		}
+	}
+	packagingRequireContains(t, packagingRead(t, homebrewFile(t, "Casks/rimokon.rb")), "\n  depends_on formula: \"eyadsibai/tap/rimokon\"\n")
 }
 
 func TestHomebrewTapRefusesWhatItCantFillIn(t *testing.T) {
@@ -170,8 +256,8 @@ func TestOnlyThePushToTheTapHasItsKey(t *testing.T) {
 // fetch and the push: those are only written down, and nothing is sent anywhere.
 func TestReleaseUpdatesTheHomebrewTap(t *testing.T) {
 	const (
-		packages = "Casks/rimokon.rb Formula/rimokon.rb"
-		noKey    = "no HOMEBREW_TAP_DEPLOY_KEY secret; skipping the tap\n"
+		changes = "D Casks/beam.rb M Casks/rimokon.rb D Formula/beam-tv.rb M Formula/rimokon.rb A cask_renames.json A formula_renames.json"
+		noKey   = "no HOMEBREW_TAP_DEPLOY_KEY secret; skipping the tap\n"
 	)
 	for _, tc := range []struct {
 		name, tag, latest string
@@ -202,11 +288,13 @@ func TestReleaseUpdatesTheHomebrewTap(t *testing.T) {
 
 			remote := t.TempDir()
 			git(remote, "init", "-q", "-b", "main")
-			ciWorkflowWrite(t, remote, "README.md", "readme\n")
+			for name, text := range beforeTheNewName {
+				ciWorkflowWrite(t, remote, name, text)
+			}
 			git(remote, "add", "-A")
 			git(remote, "commit", "-qm", "the tap")
 
-			tools := packagingTools(t, "bash", "dirname", "basename", "mkdir", "cp", "chmod", "cut", "sed", "cat")
+			tools := packagingTools(t, "bash", "dirname", "basename", "mkdir", "cp", "rm", "chmod", "cut", "sed", "cat")
 			realGit, err := exec.LookPath("git")
 			if err != nil {
 				t.Fatal(err)
@@ -247,21 +335,25 @@ esac`, 0700)
 				releaseTapKey:                                  key,
 				"${{ secrets.HOMEBREW_TAP_DEPLOY_KEY != '' }}": strconv.FormatBool(key != ""),
 			}
-			code, out := 0, ""
-			for _, step := range releaseTapSteps(t) {
-				env := append(ciPlanEnv(home), "GITHUB_REPOSITORY=eyadsibai/rimokon", "PUSHED="+pushed, "REMOTE="+remote, "LATEST="+tc.latest, "PATH="+tools)
-				for _, v := range ciStepEnv.FindAllStringSubmatch(step.env, -1) {
-					value, ok := values[v[2]]
-					if !ok {
-						t.Fatalf("step %q has %s, which this test doesn't know", step.name, v[0])
+			release := func(remote string) (code int, out string) {
+				t.Helper()
+				for _, step := range releaseTapSteps(t) {
+					env := append(ciPlanEnv(home), "GITHUB_REPOSITORY=eyadsibai/rimokon", "PUSHED="+pushed, "REMOTE="+remote, "LATEST="+tc.latest, "PATH="+tools)
+					for _, v := range ciStepEnv.FindAllStringSubmatch(step.env, -1) {
+						value, ok := values[v[2]]
+						if !ok {
+							t.Fatalf("step %q has %s, which this test doesn't know", step.name, v[0])
+						}
+						env = append(env, v[1]+"="+value)
 					}
-					env = append(env, v[1]+"="+value)
+					r := runPackaging(t, root, tools, env, true, "-e", "-c", step.script)
+					if code, out = r.code, out+r.out; code != 0 {
+						break
+					}
 				}
-				r := runPackaging(t, root, tools, env, true, "-e", "-c", step.script)
-				if code, out = r.code, out+r.out; code != 0 {
-					break
-				}
+				return code, out
 			}
+			code, out := release(remote)
 			if code != tc.code || tc.says != "" && !strings.Contains(out, tc.says) {
 				t.Errorf("ended with %d, want %d, and said %q; want %q in it", code, tc.code, out, tc.says)
 			}
@@ -281,20 +373,36 @@ esac`, 0700)
 				t.Errorf("pushed %q", got)
 			}
 			// What was pushed is the clone's commit
-			version := strings.TrimPrefix(tc.latest, "v")
-			show := exec.Command(realGit, "-C", filepath.Join(root, "tap"), "show", "--format=%s", "--name-only", "HEAD")
-			show.Env = ciPlanEnv(home)
-			committed, err := show.Output()
-			if err != nil || strings.Join(strings.Fields(string(committed)), " ") != "rimokon "+version+" "+packages {
-				t.Errorf("committed %q (%v), want rimokon %s with %s", committed, err, version, packages)
+			version, tap := strings.TrimPrefix(tc.latest, "v"), filepath.Join(root, "tap")
+			committed := func() string {
+				t.Helper()
+				show := exec.Command(realGit, "-C", tap, "show", "--format=%H %s", "--no-renames", "--name-status", "HEAD")
+				show.Env = ciPlanEnv(home)
+				said, err := show.Output()
+				if err != nil {
+					t.Fatal(err)
+				}
+				return strings.Join(strings.Fields(string(said)), " ")
 			}
-			for _, name := range strings.Fields(packages) {
-				text := packagingRead(t, filepath.Join(root, "tap", name))
+			first := committed()
+			if _, said, _ := strings.Cut(first, " "); said != "rimokon "+version+" "+changes {
+				t.Errorf("committed %q, want rimokon %s with %s", said, version, changes)
+			}
+			for _, name := range []string{"Casks/rimokon.rb", "Formula/rimokon.rb"} {
+				text := packagingRead(t, filepath.Join(tap, name))
 				want := []string{"refs/tags/" + tc.latest + ".tar.gz", `sha256 "` + tapSourceSHA + `"`}
 				if strings.HasPrefix(name, "Casks/") {
 					want = []string{`version "` + version + `"`, `sha256 "` + tapAppSHA + `"`}
 				}
 				packagingRequireContains(t, text, want...)
+			}
+			// The same release again pushes that commit: nothing new
+			remote = filepath.Join(t.TempDir(), "the tap now")
+			if err := os.Rename(tap, remote); err != nil {
+				t.Fatal(err)
+			}
+			if code, out := release(remote); code != 0 || committed() != first {
+				t.Errorf("the same release again ended with %d at %q, want %q: %s", code, committed(), first, out)
 			}
 		})
 	}
