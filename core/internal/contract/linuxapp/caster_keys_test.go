@@ -18,7 +18,7 @@ const (
   "library recent --json --begun-first --library nas") while [ ! -e "$HOME/recent.json" ]; do sleep 0.05; done; cat "$HOME/recent.json" ;;`
 )
 
-// recent is what was added to the library last.
+// recent is what was being watched in the library, and then what was added last.
 func (s *person) recent(films string) {
 	s.t.Helper()
 	s.write("new", "["+films+"]", 0600)
