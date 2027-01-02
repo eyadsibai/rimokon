@@ -163,6 +163,9 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)
 	}
+	if d.linux {
+		checkBluetooth(ctx, r)
+	}
 	checkLog(r, logPath)
 	checkNames(r, naming.StillUsed())
 	return r

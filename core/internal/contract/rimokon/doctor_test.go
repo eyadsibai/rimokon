@@ -218,7 +218,8 @@ port = %d
 		if !regexp.MustCompile(`(?i)sunshine`).MatchString(fix) {
 			t.Fatalf("doctor did not give installation instructions for Sunshine: %q", fix)
 		}
-		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n"
+		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n" +
+			"bluetooth:\n  - this computer's sound: this computer's Bluetooth service (BlueZ) isn't running  → start it with: sudo systemctl start bluetooth\n"
 	}
 	// With nothing left that has the old name, none is mentioned
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {
