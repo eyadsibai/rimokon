@@ -20,13 +20,12 @@ func TestList(t *testing.T) {
 	must(t, os.Mkdir(h.Path("config/beam/scenes/folder"), 0o700))
 	list := "Zed\nbedtime\nfolder\nmovie\n"
 	h.Beam("scenes").Want(0, list, "")
-	h.Beam("scenes", "more").Want(0, list, "")
+	h.Beam("scenes", "more").Want(2, "", "beam: usage: rimokon scenes\n")
 	h.Beam("-t", "garage", "scenes").Want(0, list, "") // a TV that's gone
 	h.Beam("kitchen", "scenes").Want(0, list, "")
 	h.ConfigTOML("default = 'garage'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n")
 	h.Beam("scenes").Want(0, list, "")
 	wantRan(t, h)
-
 }
 
 // A scene with a command's name: beam scenes says how to rename it

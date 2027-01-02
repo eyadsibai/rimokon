@@ -25,6 +25,10 @@ import (
 // LaunchdLabel names Rimokon's one agent of a Mac user.
 const LaunchdLabel = "io.github.eyadsibai.rimokon.schedule"
 
+// macApp is the Mac app's identifier. From macOS 15 on, an agent reaches nothing on the local network without the
+// person's leave: with this, the leave they gave the app is the agent's too.
+const macApp = "tv.beam.Beam"
+
 // Launchd runs the worker once a minute on a Mac, from an agent in ~/Library/LaunchAgents: launchd loads
 // what's there at each login, so the agent is only there while a schedule is on. A minute that the Mac
 // slept through starts the worker once on waking, and the worker skips what's too late.
@@ -70,7 +74,7 @@ func agentText(launcher string, vars [][2]string) string {
 	for _, kv := range vars {
 		fmt.Fprintf(&b, "\t\t<key>%s</key>\n\t\t<string>%s</string>\n", text(kv[0]), text(kv[1]))
 	}
-	b.WriteString("\t</dict>\n\t<key>StartCalendarInterval</key>\n\t<dict/>\n</dict>\n</plist>\n")
+	fmt.Fprintf(&b, "\t</dict>\n\t<key>StartCalendarInterval</key>\n\t<dict/>\n\t<key>AssociatedBundleIdentifiers</key>\n\t<string>%s</string>\n</dict>\n</plist>\n", macApp)
 	return b.String()
 }
 
@@ -94,7 +98,7 @@ func agentFolders(agent string) (folders [2]string, ok bool) {
 			words = append(words, s)
 		}
 	}
-	const before, after = 7, 1 // the words around the variables
+	const before, after = 7, 3 // the words around the variables
 	if len(words) < before+after || (len(words)-before-after)%2 != 0 {
 		return folders, false
 	}

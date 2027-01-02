@@ -362,11 +362,13 @@ func (b *beam) isThisProgram(path string) bool {
 // running is this program as it runs, which Linux alone has (a var for tests).
 var running = "/proc/self/exe"
 
-// screenName is what to call the app on screen, the same in every remote (shared/apps).
-func (c *command) screenName(app string) (name, builtin string) {
-	if labels := device.About(c.kind).ScreenLabels; labels != nil {
-		for _, known := range apps.Known(c.kind) {
-			if slices.Contains(known.IDs(c.kind), app) {
+func (c *command) screenName(app string) (name, builtin string) { return screenName(c.kind, app) }
+
+// screenName is what to call the app on the screen of this kind of TV, the same in every remote (shared/apps).
+func screenName(kind, app string) (name, builtin string) {
+	if labels := device.About(kind).ScreenLabels; labels != nil {
+		for _, known := range apps.Known(kind) {
+			if slices.Contains(known.IDs(kind), app) {
 				return known.Label, ""
 			}
 		}

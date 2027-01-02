@@ -666,7 +666,7 @@ func TestWhatGoesWrongInThePlayer(t *testing.T) {
 	h := newHome(t)
 	h.ok("", "play", h.path("a.mp4"))
 	pid := h.pid()
-	h.ok("cast: the TV said no to /v/secret.mp4\nexit 1", "jump", "/v/secret.mp4")
+	h.ok("cast: the TV said no to 7\nexit 1", "jump", "7")
 	h.ok("cast: something went wrong in Rimokon; see: rimokon logs\nexit 1", "restart")
 	h.ok("", "pause")
 	if h.pid() != pid {
@@ -685,7 +685,7 @@ func TestWhatGoesWrongInThePlayer(t *testing.T) {
 			t.Errorf("no %q in rimokon's log:\n%s", want, data)
 		}
 	}
-	if strings.Contains(string(data), "secret") {
+	if strings.Contains(string(data), "secret") || strings.Contains(string(data), "a.mp4") {
 		t.Errorf("a name is in rimokon's log:\n%s", data)
 	}
 }

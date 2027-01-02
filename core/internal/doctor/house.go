@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -354,7 +355,7 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	mac := config.NormMAC(tv.Value("mac")) != ""
 	if !on {
 		status, detail, fix := unreachableTV(name, kind, host, mac, commonFailure(replies))
-		r.add(group, status, "answers", detail, fix)
+		r.add(group, status, "answers", detail, fix+d.macMayBar(replies...))
 		return
 	}
 	switch identity {
@@ -447,6 +448,15 @@ func tvIdentity(saved string, replies []portReply) identityEvidence {
 	return result
 }
 
+// macMayBar is what else may hold a device back on a Mac: from macOS 15 on, a program without the person's leave gets
+// "no route to host" from everything on the local network, as it does from a device that's off.
+func (d *Doctor) macMayBar(replies ...portReply) string {
+	if d.linux || !slices.ContainsFunc(replies, func(r portReply) bool { return errors.Is(r.err, syscall.EHOSTUNREACH) }) {
+		return ""
+	}
+	return "; from macOS 15 on, the app that you run rimokon in also has to be on in System Settings, Privacy & Security, Local Network"
+}
+
 type portFailure int
 
 const (
@@ -516,17 +526,17 @@ func unreachableTV(name, kind, host string, mac bool, why portFailure) (Status, 
 	return status, detail, fix
 }
 
-func checkSpeakers(r *Report, speakers []*config.Dict, answered map[address]portReply) {
+func (d *Doctor) checkSpeakers(r *Report, speakers []*config.Dict, answered map[address]portReply) {
 	for _, sp := range speakers {
 		host, p := sp.Value("host"), speakerPort(sp)
 		if host == "" || p == 0 {
 			continue // checkConfig said what's wrong
 		}
-		if answered[address{host, p}].open {
+		if reply := answered[address{host, p}]; reply.open {
 			r.add("speaker "+sp.Value("name"), OK, "answers", host+" ("+device.AboutSpeaker(sp.Value("kind")).Name(sp.Value("kind"))+")", "")
 		} else {
 			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer",
-				"check it's on this network; rimokon setup finds a new address")
+				"check it's on this network; rimokon setup finds a new address"+d.macMayBar(reply))
 		}
 	}
 }
