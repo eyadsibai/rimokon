@@ -926,7 +926,8 @@ end first.
 
 `--over` can't pause what's live (a live stream, a radio station, or this
 computer's sound), or a YouTube video that a Google Cast device plays in its
-own YouTube app. End those first with `rimokon cast stop`.
+own YouTube app. End those first with `rimokon cast stop`. A film that waits
+for `rimokon cast resume` isn't on the TV, so the message needs no `--over`.
 
 Rimokon tries to bring back the previous app or input on LG and supported
 Android TVs. You may need to press Play again or select the input yourself.

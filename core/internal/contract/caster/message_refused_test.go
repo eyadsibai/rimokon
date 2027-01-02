@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
@@ -94,4 +95,33 @@ func TestMessageOverAFilmThatsStillStarting(t *testing.T) {
 			equal(t, f.actions(), []string{"Stop", "SetAVTransportURI", "Play"})
 		})
 	}
+}
+
+// A film that waits, as one does after somebody has sent another video over the message, has nothing on the TV that
+// a message could interrupt: that's shown as on any TV, the app from before comes back, and the film waits on.
+func TestMessageWhileAFilmWaits(t *testing.T) {
+	const before = "youtube.leanback.v4"
+	tv := filmOn(t, "lg")
+	p := tv.showMessage()
+	tv.theirs()
+	tv.Beam("message", "--clear").Want(0, "", "")
+	p.Wait()
+	waits := object{"state": "paused", "waiting": true, "src": tv.film}
+	at := tv.until(waits)["position"]
+	must(t, tv.sim.Set(object{"app": before}))
+	p = tv.Start("message", "--for", "1m", "Dinner")
+	tv.Within(25*time.Second, "the message", func() bool { return p.Ended() || strings.Contains(p.Out(), "Showing message") })
+	if p.Ended() {
+		t.Fatalf("%+v", p.Wait())
+	}
+	tv.Beam("message", "--clear").Want(0, "", "")
+	if r := p.Wait(); r.Code != 0 || r.Err != "" {
+		t.Errorf("%+v", r)
+	}
+	if opened := tv.sim.State().Launches; len(opened) != 1 || opened[0].ID != before {
+		t.Errorf("the app from before wasn't opened again: %v", opened)
+	}
+	equal(t, tv.until(waits)["position"], at)
+	tv.ok("resume")
+	tv.goesOn()
 }

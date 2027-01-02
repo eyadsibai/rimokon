@@ -16,7 +16,8 @@ type messageSlot struct {
 	dir, token string
 	url        string // the message's own, once it's on its way to the TV
 	target     MessageTarget
-	over, film bool
+	over, film bool // film: it holds one, paused
+	waited     bool // a film waited before the message, so there's none of it on the TV to hold
 }
 
 const (
@@ -51,9 +52,11 @@ func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(
 		return nil, nil, errors.New("another casting session is using the TV")
 	}
 	slot.token = secret(18)
-	if _, err := slot.send(messageCheck); err != nil {
+	st, err := slot.send(messageCheck)
+	if err != nil {
 		return nil, nil, err
 	}
+	slot.waited = st.Get("waiting") == true
 	return slot, func() {}, nil
 }
 
@@ -87,7 +90,7 @@ func (m *messageSlot) begin() error {
 	if err != nil {
 		return err
 	}
-	m.film = st.Get("waiting") == true
+	m.film = st.Get("waiting") == true && !m.waited
 	return nil
 }
 
@@ -199,7 +202,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	} else {
 		s.checked = checkedFilm{token: id, attempt: p.attempt}
 	}
-	if st := p.Status(); !active(st.doing()) {
+	if st := p.Status(); !active(st.doing()) || p.asked.waits { // nothing of ours is on the TV
 		// Even an idle service may get a new play command while the
 		// message has its port. Give it a way to end this message first.
 		if cmd == messageHold {
