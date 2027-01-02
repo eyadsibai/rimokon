@@ -177,14 +177,15 @@ Item {
   }
   // The speaker a status told of. While one is picked, only word of that one counts.
   function takeSpeaker(said, known) {
-    var onTv = !!tv.id || tvReachable, was = speakerGone
+    var onTv = !!tv.id || tvReachable, was = speakerGone, before = pickedSpeaker
     speakers = known || []
     if (setup.configured === false || !speakerChosen && onTv) pickedSpeaker = ""
     else if (!pickedSpeaker && !onTv) pickedSpeaker = String(said.id || "")
     if (!pickedSpeaker) {
       speakerChosen = false
       speakerGone = false
-      sonos = said
+      sonos = before ? ({}) : said
+      if (before) _refreshAgain = true   // the TV may have another speaker: that one's word is asked for at once
       return
     }
     speakerGone = !!known && !known.some(function(s) { return s.id === pickedSpeaker })

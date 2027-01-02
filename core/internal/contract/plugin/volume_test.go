@@ -121,8 +121,8 @@ func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
 // Run the shipped functions with process/timer doubles. Missing Omarchy IPC
 // must never turn a report into a TV action or leave stale work to replay.
 func TestVolume_LinuxAppNotifiesOnlyTheMatchingBar(t *testing.T) {
-	app, bar, panel := appQML(t, "Service"), qml(t, "Service"), qml(t, "Panel")
-	contains(t, panel, "function tvVolume(name: string, level: int, muted: bool): void { media.applyTvVolume(name, level, muted) }")
+	app, bar := appQML(t, "Service"), qml(t, "Service")
+	contains(t, bar, "function tvVolume(name: string, level: int, muted: bool): void { root.applyTvVolume(name, level, muted) }")
 	var script strings.Builder
 	for _, name := range []string{"queueBarVolume", "flushBarVolume", "clearBarVolume"} {
 		script.WriteString(qmlFunction(t, app, name) + "\n}\n")

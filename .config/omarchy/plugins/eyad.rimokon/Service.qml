@@ -3,14 +3,16 @@ import Quickshell
 import Quickshell.Io
 import qs.Commons as Commons
 
-// State and actions for the living-room widget's panel. Everything goes through the
-// `rimokon` command, so the widget follows the default TV and the speaker in the
-// settings (rimokon settings) like the terminal does. The remote and the caster are
+// What the widget on the bar knows and does. Omarchy makes one of this however many monitors there are, and the
+// widget on each bar shows it (Panel.qml). Everything goes through the `rimokon` command, so it follows the default
+// TV and the speaker in the settings (rimokon settings) like the terminal does. The remote and the caster are
 // Rimokon's own app (apps/linux), which rimokon remote --window opens.
 Item {
   id: root
 
-  property var settings: ({})
+  property var shell: null          // Omarchy's, which hands itself over
+  property var settings: ({})       // the widget's on the bar, which hands them over
+  property bool unseen: false       // the screen is locked or the bar is hidden: nothing is asked for
 
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
 
@@ -26,8 +28,10 @@ Item {
   property string actionStatus: ""
   // The `rimokon` command isn't on PATH (the plugin was installed without the program).
   property bool missingCli: false
-  // Probe status at the normal backed-off interval to notice explicit conversion.
-  property bool migrationPending: false
+  // A rimokon from before this widget: its status doesn't say what a TV can do
+  property bool tooOld: false
+  // The other way round: the settings are still where an older rimokon kept them
+  property bool oldFolder: false
   // No device has been set up yet (`rimokon setup` never ran).
   readonly property bool needsSetup: loaded && setup.configured === false
   property var setup: ({})
@@ -44,7 +48,7 @@ Item {
   readonly property bool tvReachable: tv.reachable === true
   // A speaker-only home is configured, but has no target for TV commands.
   // A saved standby TV or a reachable explicit host is still a valid target.
-  readonly property bool canControlTV: loaded && !missingCli && !migrationPending && (target ? tvs.some(function(t) { return t.id === target }) : tvReachable)
+  readonly property bool canControlTV: loaded && !missingCli && (target ? tvs.some(function(t) { return t.id === target }) : tvReachable)
   readonly property bool tvOn: _tvPower === -1 ? tv.on === true : _tvPower === 1
   // An LG TV in Screen Off: on, the sound playing, the panel dark. The power switch shows
   // it on, and turns the TV off; the panel's screen row (and a button in the remote)
@@ -57,24 +61,28 @@ Item {
   readonly property bool hasSonos: !!sonos.host
   // What to call it: its kind's own name, from the status
   readonly property string speakerBrand: String(sonos.kind_name || "")
+  // An AV receiver goes on and off, and counts in dB
+  readonly property bool receiver: hasSonos && sonos.power !== undefined
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")
-  readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !migrationPending && !speakerGone : canControlTV
+  readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !speakerGone : canControlTV
   readonly property bool volumeReachable: hasSonos ? sonosReachable : tvOn
   readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)
   readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume
   readonly property int volume: _volume >= 0 ? _volume : (_reportedVolume === undefined || _reportedVolume === null ? 0 : _reportedVolume)
   readonly property bool volumeKnown: _volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null
-  // The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
-  readonly property string volumeText: !volumeReachable ? "—" : volumeKnown ? Commons.I18n.formatNumber(volume)
-      : sonos.volume_minimum === true ? strings.t("service.volumeMin")
-      : typeof sonos.volume_db === "number" ? strings.t("service.volumeDb").arg(Commons.I18n.formatNumber(sonos.volume_db, 1)) : "—"
-  // What the TV can do, as Rimokon says it. An older Rimokon says only the TV's kind: older is what that meant.
-  function tvCan(what, older) { return tv["can_" + what] === undefined ? older : tv["can_" + what] === true }
-  readonly property bool tvCasts: tvCan("cast", tv.backend !== "cec")
+  // What the TV can do, as Rimokon says it
+  function tvCan(what) { return tv["can_" + what] === true }
+  readonly property bool tvCasts: tvCan("cast")
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);
   // without one, the volume can only step up and down, as a receiver's does.
-  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
+  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tvCan("level") || (tv.volume !== undefined && tv.volume !== null)
+  // The level as it reads: a receiver says its own, in dB. "" when nobody said one, which isn't 0
+  readonly property string volumeText: !volumeReachable ? "" : volumeKnown ? Commons.I18n.formatNumber(volume)
+      : sonos.volume_minimum === true ? strings.t("service.volumeMin")
+      : typeof sonos.volume_db === "number" ? strings.t("service.volumeDb").arg(Commons.I18n.formatNumber(sonos.volume_db, 1)) : ""
+  // Whose volume it is: what is said above the slider is what it moves
+  readonly property string outputName: speakerMode ? speakerLabel(pickedSpeaker) : hasSonos ? tvLabel(sonos.id) || speakerBrand : strings.t("service.tvSpeakers")
   readonly property bool screenActive: _screenActive === -1 ? screen.active === true : _screenActive === 1
   readonly property string screenMode: String(screen.mode || "")
   readonly property string screenOutput: String(screen.output || "")
@@ -86,7 +94,7 @@ Item {
       : screenLayout === "mirror" ? strings.t(screenStreaming ? "service.screen.mirroring" : "service.screen.mirroringConnecting")
       : strings.t(screenStreaming ? "service.screen.extended" : "service.screen.extendedConnecting")
   // The sleep timer (`rimokon tv off --in 45m`): when the TV turns off, in ms since the epoch,
-  // or 0. A clock ticks while one runs, so the minutes left stay right between polls.
+  // or 0. A clock ticks while somebody looks, so the minutes left stay right between polls.
   property real sleepEnd: 0
   property real now: Date.now()
   readonly property bool sleeping: sleepEnd > now
@@ -118,12 +126,13 @@ Item {
     return strings.t("service.schedule").arg(what).arg(time)
   }
   Timer {
-    interval: 15000
+    interval: root.track && !root.track.paused && root.track.position !== null ? 1000 : 15000
     repeat: true
-    running: root.sleepEnd > 0
+    running: root.fastPolling && (root.sleepEnd > 0 || !!root.track)
     onTriggered: root.now = Date.now()
   }
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
+  readonly property bool deviceOn: speakerMode ? sonosReachable : tvOn
   // What to call the app on screen: rimokon names it (`rimokon status --json`), the same as on
   // the Mac; a webOS screen that isn't an app (Live TV, Home, ...) comes translated.
   readonly property string appName: tv.app_builtin ? strings.t("service.app." + tv.app_builtin)
@@ -131,7 +140,68 @@ Item {
   // What plays, by its title, when the TV says (an Android TV with network debugging)
   // Any app on the TV sets it, and the bar's tooltip reads markup: no angle brackets
   readonly property string nowTitle: tv.playing && tv.playing.title ? String(tv.playing.title).replace(/</g, "‹").replace(/>/g, "›") : ""
+  // What this computer casts, and to which TV (rimokon status's "cast")
+  property var casting: null
+  property real statusAt: 0   // when that was said
+  // What plays on what the panel controls, null for nothing known: a cast of this computer's, what an app on the TV
+  // says it plays, or the speaker picked. paused is how it is; first and last are a cast's place among its videos.
+  readonly property var track: {
+    if (!loaded) return null
+    if (speakerMode) return canPlayPause ? { from: "speaker", title: "", paused: !canPause, unsure: canPlay && canPause,
+      stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
+    if (!canControlTV) return null
+    if (casting && casting.tv && casting.tv === target) return {
+      from: "cast", title: titleOf(casting.title), paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
+      several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
+    if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
+      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: null, several: false }
+    return null
+  }
+  // A video is called by its name, without what kind of file it is
+  function titleOf(name) { return String(name || "").replace(/\.(mkv|mp4|m4v|mov|avi|webm|m?ts|m2ts|mpe?g|wmv|flv|ogv|mp3|flac|m4a|ogg|opus|wav|jpe?g|png|gif|webp|heic)$/i, "") }
+  // Where it is now: on from where the last status had it, unless it's paused
+  readonly property int trackAt: {
+    if (!track || track.position === null) return -1
+    var at = track.position + (track.paused || track.starting ? 0 : Math.max(0, now - statusAt) / 1000)
+    return Math.floor(track.duration > 0 ? Math.min(at, track.duration) : at)
+  }
+  function timeText(seconds) {
+    var s = Math.max(0, Math.floor(seconds)), two = function(n) { return (n < 10 ? Commons.I18n.formatNumber(0) : "") + Commons.I18n.formatNumber(n) }
+    var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
+    return (h > 0 ? Commons.I18n.formatNumber(h) + ":" + two(m) : Commons.I18n.formatNumber(m)) + ":" + two(s % 60)
+  }
+  // How it is, and how far along
+  readonly property var trackState: !track || track.unsure ? []
+      : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : "service.on.playing"),
+         trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
+  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen
+  readonly property bool movable: !speakerMode && (castsHere || tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
+  // The buttons show at once what was pressed; the next status says how it is
+  function playPause() {
+    var on = track
+    if (!on) return
+    var label = strings.t(on.paused ? "service.play" : "service.pause")
+    if (on.from === "speaker") { speakerPlay(on.paused); return }
+    if (!run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"], label, "play", on.from === "cast")) return
+    now = Date.now()
+    if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
+    else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
+    statusAt = now
+  }
+  function playNext() { if (track && track.several && !track.last) run(["cast", "next"], strings.t("service.next"), "play", true) }
+  // Back to the start once it has gone on for a while, as any player does; before that, the one before
+  readonly property bool restarts: !!track && track.several && trackAt > 10
+  function playPrevious() {
+    if (!track || !track.several || track.first && !restarts) return
+    run(["cast", restarts ? "restart" : "prev"], strings.t(restarts ? "service.restart" : "service.previous"), "play", true)
+  }
   readonly property bool busy: actionProcess.running
+  // Long enough to be worth a word: what's done at once shows as done
+  property bool slow: false
+  Timer { interval: 400; running: root.busy; onTriggered: root.slow = true }
+  onBusyChanged: if (!busy) slow = false
+  readonly property string said: busy && !slow ? "" : actionStatus
   readonly property bool playing: playback === "PLAYING"
   property string runningLabel: ""
   // What the running action is, for showing a spinner in the right place:
@@ -142,7 +212,6 @@ Item {
     var n = parseInt(String(settings && settings.refreshIntervalSec !== undefined ? settings.refreshIntervalSec : 30), 10)
     return isFinite(n) ? Math.max(10, Math.min(600, n)) : 30
   }
-  property bool fastPolling: false
 
   // `rimokon mpris`: TV playback and casting as a desktop media player, so the media keys
   // and Omarchy's player widget control them. It only shows up while something plays
@@ -153,21 +222,14 @@ Item {
   Process {
     id: mprisProcess
     command: ["rimokon", "mpris"]
-    running: root.mediaKeys && !root.missingCli && !root.migrationPending && !root.mprisWaiting && root.mprisFailures < 6
+    running: root.mediaKeys && !root.missingCli && !root.tooOld && !root.mprisWaiting && root.mprisFailures < 6
     stderr: SplitParser { onRead: function(line) { console.log("eyad.rimokon: " + line) } }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, "")
-      if (code === 78) {
-        root.migrationPending = true
-        mprisRetry.stop()
-        root.mprisWaiting = false
-        return
-      }
-      if (root.migrationPending) return
       // 0: another copy already runs it, or it was told to stop. Otherwise try again,
       // waiting longer each time, and give up after 6 failures.
       if (code === 0) return
-      root.mprisWaiting = true   // first, or the count starts it again at once
+      root.mprisWaiting = true   // first: the count alone would start it again at once
       root.mprisFailures++
       mprisRetry.interval = Math.min(600, 15 * Math.pow(2, root.mprisFailures)) * 1000
       mprisRetry.restart()
@@ -178,28 +240,52 @@ Item {
     onTriggered: root.mprisWaiting = false
   }
 
-  // "TV on · YouTube", "TV off", ...: the TV's line in the panel and the tooltip.
-  readonly property string tvSummary: !loaded ? strings.t("service.checking")
-      : tv.paired === false ? strings.t("service.notPaired")
-      : !tvReachable ? strings.t("service.tvOff")
-      : tvScreenOff ? strings.t("service.tvScreenOff")
-      : tvOn ? (nowTitle || appName ? strings.t("service.tvOnApp").arg(nowTitle || appName) : strings.t("service.tvOn"))
-      : strings.t("service.tvStandby")
+  // Several things in one line. In Arabic it's read from the right, also when it begins with a name in Latin letters,
+  // and each of them keeps its own order. The Linux app has the same row()
+  function row(bits) {
+    bits = bits.filter(Boolean)
+    return Commons.I18n.rightToLeft ? "\u200f" + bits.map(function(bit) { return "\u2068" + bit + "\u2069" }).join(" · ") : bits.join(" · ")
+  }
+  // How the TV is: On and YouTube, Off, Not paired, ...
+  readonly property bool castsHere: !!track && track.from === "cast"
+  readonly property var tvState: !loaded ? [strings.t("service.checking")]
+      : tv.paired === false && _tvPower === -1 ? [strings.t("service.notPaired")]
+      : !tvReachable && _tvPower === -1 ? [strings.t(sonosReachable || screenActive ? "service.off" : "service.offOrAway")]
+      : tvScreenOff ? [strings.t("service.screenOff")]
+      : !tvOn ? [strings.t(_tvPower === 0 ? "service.off" : "service.standby")]
+      : [strings.t("service.on"), castsHere ? strings.t("service.casting") : appName]
+  // What's under the name of what the panel controls: what it is, and how
+  readonly property var deviceState: {
+    if (missingCli) return [strings.t("panel.notInstalled")]
+    if (oldFolder) return [strings.t("panel.oldFolder")]
+    if (!loaded) return lastError ? [] : [strings.t("service.checking")]
+    if (tooOld) return [strings.t("panel.tooOld")]
+    if (needsSetup) return [strings.t("panel.noTv")]
+    if (!speakerMode) return [String(tv.kind_name || "")].concat(canControlTV ? tvState : [])
+    return [speakerBrand].concat(!sonosReachable ? [speakerState]
+      : receiver ? [strings.t(sonos.power === "on" ? "service.on" : "service.standby"), sonos.power === "on" ? String(sonos.input || "") : ""]
+      : trackState)
+  }
 
+  // All of it in one line, for the tooltip
   readonly property string summary: {
     if (missingCli) return strings.t("service.missingCli")
-    if (!loaded) return strings.t("service.checking")
+    if (oldFolder) return strings.t("service.oldFolder")
+    if (!loaded) return lastError || strings.t("service.checking")
+    if (tooOld) return strings.t("service.tooOld")
     if (needsSetup) return strings.t("service.needsSetup")
-    var parts = speakerMode ? [speakerLabel(pickedSpeaker)] : canControlTV ? [tvSummary] : []
+    var parts = speakerMode ? [speakerLabel(pickedSpeaker)] : canControlTV ? [targetLabel || strings.t("service.tv")].concat(tvState) : []
+    if (track && track.title) parts.push(track.title.replace(/</g, "‹").replace(/>/g, "›"))
     if (speakerMode && !sonosReachable) parts.push(speakerState)
-    // Only mention the speaker when one is set up.
-    else if (hasSonos) {
-      if (sonosReachable) parts.push(sonosMuted ? strings.t("service.speakerMuted").arg(speakerBrand) : volumeText === "—" ? speakerBrand : strings.t("service.speakerVolume").arg(speakerBrand).arg(volumeText))
-      else parts.push(strings.t("service.speakerNotFound").arg(speakerBrand))
+    else if (hasSonos && !sonosReachable) parts.push(strings.t("service.speakerNotFound").arg(outputName))
+    // Whose volume, and how loud: what the wheel over the icon changes
+    else if (volumeReachable && (muted || volumeText)) {
+      let level = muted ? strings.t("service.muted") : volumeText
+      parts.push(speakerMode ? level : strings.t("service.speakerVolume").arg(outputName).arg(level))
     }
     if (screenActive) parts.push(strings.t("service.screen").arg(screenSummary))
     if (sleeping) parts.push(sleepSummary)
-    return parts.join(" · ")
+    return row(parts)
   }
 
   // ---- which TV: the panel controls the TV picked in it, apart from the saved default ----
@@ -255,14 +341,15 @@ Item {
   }
   // The speaker a status told of. While one is picked, only word of that one counts.
   function takeSpeaker(said, known) {
-    var onTv = !!tv.id || tvReachable, was = speakerGone
+    var onTv = !!tv.id || tvReachable, was = speakerGone, before = pickedSpeaker
     speakers = known || []
     if (setup.configured === false || !speakerChosen && onTv) pickedSpeaker = ""
     else if (!pickedSpeaker && !onTv) pickedSpeaker = String(said.id || "")
     if (!pickedSpeaker) {
       speakerChosen = false
       speakerGone = false
-      sonos = said
+      sonos = before ? ({}) : said
+      if (before) _refreshAgain = true   // the TV may have another speaker: that one's word is asked for at once
       return
     }
     speakerGone = !!known && !known.some(function(s) { return s.id === pickedSpeaker })
@@ -349,19 +436,38 @@ Item {
     statusProcess.forSelected = selected
     statusProcess.forSpeaker = pickedSpeaker
     statusProcess.command = ["rimokon"].concat(targetedFor(selected, askedSpeaker().concat(["status", "--json"])))
+    statusProcess.exited = false
     statusProcess.running = true
   }
   property bool _refreshAgain: false
+  // A command that couldn't even start: rimokon is gone, and the next status says so
+  function notThere() {
+    actionStatus = ""
+    actionKind = ""
+    _tvPower = -1
+    _screenActive = -1
+    _volume = -1
+    _muted = -1
+    _pendingVolume = null
+    _steps = []
+    refresh()
+  }
 
-  // Migration requires user action; ordinary status errors retain the polling cadence.
-  // Display localized messages without copying private stderr.
-  function statusFailure(code) {
-    if (code === 2) loaded = false
-    if (code === 78) {
-      migrationPending = true
-      missedPolls = Math.min(missedPolls + 1, 5)
+  // Somebody looks at the icon: what it says is asked for again when it's older than this, so the wheel starts from
+  // the level there is
+  function lookedAt() {
+    now = Date.now()
+    if (!missingCli && now - statusAt > 5000) refresh()
+  }
+
+  // Said in the widget's own words: what rimokon wrote may name what nobody else should see
+  function statusFailure(code, why) {
+    if (code === 2) {
+      loaded = false
+      tooOld = false
     }
-    lastError = code === 78 ? strings.t("service.migrationRequired") : strings.t("service.statusFailed")
+    oldFolder = code === 2 && /\brimokon settings move\b/.test(String(why || ""))
+    lastError = oldFolder ? "" : strings.t(code === 2 ? "service.settingsWrong" : "service.statusFailed")
   }
 
   function applyStatus(text) {
@@ -371,8 +477,6 @@ Item {
       log("ERROR", "rimokon status --json: an answer that isn't JSON (" + e + ")")
       return
     }
-    // A successful status means the active settings are usable again.
-    migrationPending = false
     tv = parsed.tv || {}
     setup = parsed.setup || {}
     tvs = parsed.tvs || []
@@ -380,7 +484,11 @@ Item {
     screen = parsed.screen || {}
     scenes = parsed.scenes || []
     shows = parsed.shows || []
+    casting = parsed.cast || null
+    tooOld = tv.can_cast === undefined
+    oldFolder = false
     now = Date.now()
+    statusAt = now
     // sleep_at is the deadline itself; sleep_in was sampled before the TV answered
     var at = tv.sleep_at ? Date.parse(tv.sleep_at) : NaN
     sleepEnd = !isNaN(at) ? at : typeof tv.sleep_in === "number" ? now + tv.sleep_in * 1000 : 0
@@ -398,7 +506,8 @@ Item {
   // Long-running actions (power, scenes, playback): one at a time. Returns whether it
   // started, so a caller shows its result early only for an action that's really running.
   function run(args, label, kind, untargeted) {
-    if (!canControlTV && ["power", "screen", "app", "key", "sleep", "use"].indexOf(kind) >= 0) return false
+    let forTv = !untargeted || kind === "use"   // and not for a receiver, which has its own power
+    if (forTv && !canControlTV && ["power", "screen", "app", "key", "sleep", "use"].indexOf(kind) >= 0) return false
     if (actionProcess.running) {
       actionStatus = strings.t("service.stillRunning").arg(runningLabel)
       statusClear.restart()
@@ -410,6 +519,7 @@ Item {
     lastError = ""
     errorHold.stop()
     actionProcess.command = ["rimokon"].concat(untargeted ? args : targeted(args))
+    actionProcess.began = false
     actionProcess.running = true
     return true
   }
@@ -466,6 +576,11 @@ Item {
       run(targetedFor(tv.id, ["show", name]), tvLabel(name), "show", true)
   }
   function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
+  // An AV receiver goes on and off by itself
+  function setReceiverPower(on) {
+    if (speakerMode && receiver && canControlAudio)
+      run(["-s", "=" + pickedSpeaker, "speaker", "power", on ? "on" : "off"], strings.t(on ? "service.action.receiverOn" : "service.action.receiverOff").arg(speakerLabel(pickedSpeaker)), "power", true)
+  }
   // Screen Off: the picture back, the sound as it was (rimokon tv screen on, LG)
   function screenOnTv() { run(["tv", "screen", "on"], strings.t("service.action.tvScreenOn"), "power") }
   function cancelSleep() {
@@ -487,8 +602,8 @@ Item {
     if (!canControlAudio) return
     // From a level nobody said, 0 would be the start: a step then
     if (volumeLevel && volumeKnown) setVolume(volume + delta)
-    // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
-    // other: they'd go on after it stopped
+    // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait
+    // for each other: they'd go on after it stopped
     else if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
     else runVolume(["vol", delta > 0 ? "up" : "down"])
   }
@@ -499,7 +614,7 @@ Item {
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
     let next = _steps[late]
     _steps = _steps.slice(late + 1)
-    if (next) runVolume(["vol", next.up ? "up" : "down"])
+    if (next) runVolume(["vol", next.up ? "up" : "down"], undefined, undefined, next.at)
     if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
     return next !== undefined
   }
@@ -529,7 +644,8 @@ Item {
       if (!newerSlider && (!here || pending.args[0] !== "vol")) _volume = -1
     }
   }
-  function runVolume(args, forTarget, forSpeaker) {
+  // at is when the key was pressed, for a step: rimokon lets one go that would come too late
+  function runVolume(args, forTarget, forSpeaker, at) {
     if (forTarget === undefined && !canControlAudio) return
     var name = forTarget === undefined ? target : forTarget
     var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
@@ -540,6 +656,8 @@ Item {
     volumeProcess.forSpeaker = speaker
     volumeProcess.args = args
     volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.environment = args[1] === "up" || args[1] === "down" ? { RIMOKON_PRESS: String(at ? Date.now() - at : 0) } : {}
+    volumeProcess.began = false
     volumeProcess.running = true
   }
   property var _pendingVolume: null   // { args, target, speaker }
@@ -643,15 +761,15 @@ Item {
   property int missedPolls: 0
   // Every refreshIntervalSec while something answers; while nothing does (the TV is
   // unplugged, or this laptop is away from home), twice as long after each miss, up
-  // to 5 minutes. Opening the panel polls every 5s unless conversion is needed (the remote
-  // app polls on its own).
-  readonly property int pollIntervalSec: fastPolling && !migrationPending ? 5
+  // to 5 minutes. Opening the panel polls every 5s (the remote app polls on its own).
+  // Behind a lock screen or with the bar away, nothing is asked.
+  readonly property int pollIntervalSec: fastPolling ? 5
       : Math.min(Math.max(refreshIntervalSec, 300), refreshIntervalSec * Math.pow(2, missedPolls))
 
   Timer {
     interval: root.pollIntervalSec * 1000
     repeat: true
-    running: !root.missingCli
+    running: !root.missingCli && (!root.unseen || root.fastPolling)
     triggeredOnStart: true
     onTriggered: root.refresh()
   }
@@ -677,9 +795,12 @@ Item {
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }
   Timer { id: delayedRefresh; interval: 1500; onTriggered: root.refresh() }
 
+  // What a command said last, without who says it: that's plain here
+  function lastLine(text) { return String(text || "").trim().split("\n").pop().replace(/^rimokon: /, "") }
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
+    text = lastLine(text)
     lastError = text
     heldError = text
     errorHold.restart()
@@ -695,9 +816,10 @@ Item {
     stdout: StdioCollector { id: statusOut; waitForEnd: true }
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
     onRunningChanged: {
-      if (running) exited = false
+      if (running) return
+      root.asked = false
       // A command that isn't on PATH never starts, so it never emits onExited.
-      else if (!exited) Qt.callLater(function() {
+      if (!exited) Qt.callLater(function() {
         if (!statusProcess.exited) root.missingCli = true
       })
     }
@@ -728,19 +850,236 @@ Item {
         Qt.callLater(root.refresh)
         return
       }
-      else root.statusFailure(code)
+      else root.statusFailure(code, statusErr.text)
       if (root._refreshAgain) { root._refreshAgain = false; Qt.callLater(root.refresh) }
     }
   }
 
-  // Check again for the program (e.g. after installing it) when asked to.
+  // Somebody asks for it: how everything is, and whether the program is there by now. What they see says so meanwhile.
+  property bool asked: false
   function recheck() {
-    missingCli = false
+    asked = true
     refresh()
+  }
+
+  // ---- the panel: Omarchy opens the one on the screen in use, and closes it ----
+  property int panels: 0   // how many are open: one, or for a moment two
+  readonly property bool fastPolling: panels > 0
+  function panelOpened(opened) {
+    panels = Math.max(0, panels + (opened ? 1 : -1))
+    if (!opened) {
+      if (panels === 0) {
+        closeGroup()   // by the next time others may play along
+        openProblem = ""
+      }
+      return
+    }
+    refresh()
+    checkWindows()
+  }
+  function open() { if (shell) shell.summon("eyad.rimokon", "") }
+  function close() { if (shell) shell.hide("eyad.rimokon") }
+
+  // ---- installing, setting up and pairing, each in a terminal ----
+  function inTerminal(command) {
+    root.close()
+    Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", command])
+  }
+  // The widget added before Rimokon itself, or Rimokon older than it: Install Rimokon runs this in a terminal. Omarchy is
+  // Arch, so the AUR package (rimokon-bin) with yay or paru; elsewhere Nix or Homebrew when
+  // there, else the install guide. Fixed text: nothing from outside goes into it.
+  readonly property string installCommand: "if command -v pacman >/dev/null; then"
+    + " if command -v yay >/dev/null; then yay -S --needed rimokon-bin;"
+    + " elif command -v paru >/dev/null; then paru -S --needed rimokon-bin;"
+    + " else echo 'Install rimokon-bin from the AUR: https://aur.archlinux.org/packages/rimokon-bin'; false; fi;"
+    + " elif command -v nix >/dev/null; then nix profile install github:eyadsibai/rimokon;"
+    + " elif command -v brew >/dev/null; then brew install eyadsibai/tap/rimokon;"
+    + " else echo 'See https://github.com/eyadsibai/rimokon#install'; false; fi"
+  function runInstall() {
+    inTerminal(root.installCommand)
+    installDone.fastTries = 30
+    // Only while rimokon is missing: restart() would start the timer even when it's there
+    if (root.missingCli) installDone.restart()
+    else watchTerminal()
+  }
+  // While rimokon is missing, look for it on the PATH: every 20 s for 10 minutes after Install
+  // Rimokon, else every 2 minutes (installed some other way, or a slow install). A side process
+  // looks, so the panel stays on Install Rimokon until it's there.
+  Timer {
+    id: installDone
+    property int fastTries: 0
+    interval: fastTries > 0 ? 20000 : 120000
+    repeat: true
+    running: root.missingCli && !root.unseen
+    onTriggered: {
+      if (fastTries > 0) fastTries--
+      if (!installProbe.running) installProbe.running = true
+    }
+  }
+  Process {
+    id: installProbe
+    command: ["sh", "-c", "command -v rimokon >/dev/null"]
+    onExited: function(code) { if (code === 0 && root.missingCli) root.recheck() }   // 1 is "not yet": an answer, not a failure
+  }
+  // These need a terminal: setup lists what it finds and asks which one, and pairing says what to do at the TV
+  function runSetup() { inTerminal("rimokon setup"); watchTerminal() }
+  function runPair() { if (target) { inTerminal("rimokon -t =" + target + " pair"); watchTerminal() } }
+  function runMove() { inTerminal("rimokon settings move"); watchTerminal() }
+  // Look how it went once the terminal has had time to finish, for up to 5 minutes.
+  function watchTerminal() { terminalDone.tries = 0; terminalDone.restart() }
+  Timer {
+    id: terminalDone
+    property int tries: 0
+    interval: 20000; repeat: true
+    onTriggered: { root.refresh(); if (root.needs === "" || ++tries >= 15) stop() }
+  }
+
+  // ---- the windows ----
+  // The remote and the caster: Rimokon's app, which rimokon opens (or shows, when it's running).
+  // First a check that the app and Quickshell are there; without them, a line in the panel says
+  // what to do.
+  property string windowProblem: ""     // "", or what stops the windows opening
+  property string openProblem: ""       // and why one didn't come up although it could, while the panel shows it
+  // Which rimokon said yes last: its real path and mtime (a Nix store path changes with each
+  // update, where every mtime is 1). Only a yes is kept, so a no is asked again each time.
+  property string windowStamp: ""
+  // A request made while the check is pending waits for its answer
+  property string requestedWindow: ""
+  property bool requestedToggle: false
+  property bool checkingWindows: false
+  property bool openingWindow: false
+  // Fixed text; $1 is the last stamp. Exit 10: the same rimokon, the yes stands.
+  readonly property string windowCheckScript: "r=$(command -v rimokon) || exit 0;"
+    + " t=$(stat -Lc %Y \"$r\" 2>/dev/null || stat -Lf %m \"$r\" 2>/dev/null) || t=;"
+    + " t=\"$(readlink -f \"$r\" 2>/dev/null || echo \"$r\") $t\";"
+    + " echo \"stamp $t\"; [ \"$t\" = \"$1\" ] && exit 10;"
+    + " exec rimokon remote --window --check"
+  function checkWindows() {
+    if (root.missingCli || checkingWindows || windowCheck.running) return
+    checkingWindows = true
+    windowCheck.began = false
+    windowCheck.running = true
+  }
+  function problemFor(code, err) {
+    if (code === 0) return ""
+    if (code === 5) return strings.t("panel.reinstall")
+    if (code === 4) return strings.t("panel.needsQuickshell")
+    return root.lastLine(err) || strings.t("panel.windowFailed")
+  }
+  Process {
+    id: windowCheck
+    property bool began: false
+    onStarted: began = true
+    onRunningChanged: if (!running && !began && root.checkingWindows) {
+      root.checkingWindows = false
+      root.windowStamp = ""
+      root.windowProblem = strings.t("panel.windowFailed")
+      root.openCheckedWindow()
+    }
+    // While something's wrong, no stamp: asked afresh (Quickshell installed, Rimokon updated)
+    command: ["sh", "-c", root.windowCheckScript, "sh", root.windowProblem ? "" : root.windowStamp]
+    stdout: StdioCollector { id: windowCheckOut; waitForEnd: true }
+    stderr: StdioCollector { id: windowCheckErr; waitForEnd: true }
+    onExited: function(code) {
+      root.checkingWindows = false
+      if (code !== 10) {
+        if (code !== 0) root.logFailure(["rimokon", "remote", "--window", "--check"], code, windowCheckErr.text)
+        let m = /^stamp (.*)$/m.exec(windowCheckOut.text)
+        root.windowStamp = code === 0 && m ? m[1] : ""
+        root.windowProblem = root.problemFor(code, windowCheckErr.text)
+      }
+      root.openCheckedWindow()
+    }
+  }
+  // Opening: when it fails (Rimokon or Quickshell changed since the check), the panel comes
+  // back and says why, rather than nothing happening
+  Process {
+    id: windowOpen
+    property bool began: false
+    onStarted: began = true
+    onRunningChanged: if (!running && !began && root.openingWindow) {
+      root.openingWindow = false
+      root.windowStamp = ""
+      root.openProblem = strings.t("panel.windowFailed")
+      root.open()
+    }
+    stderr: StdioCollector { id: windowOpenErr; waitForEnd: true }
+    onExited: function(code) {
+      root.openingWindow = false
+      if (code === 0) return
+      root.logFailure(command, code, windowOpenErr.text)
+      root.openProblem = root.problemFor(code, windowOpenErr.text)
+      root.windowStamp = ""
+      root.open()
+    }
+  }
+  function canOpen(window) { return window === "remote" && root.speakerMode ? root.canControlAudio : root.canControlTV && (window === "remote" || root.tvCasts) }
+  function openWindow(window, toggle) {
+    if (!root.canOpen(window) || root.openingWindow || windowOpen.running) return
+    root.requestedWindow = window
+    root.requestedToggle = toggle
+    root.checkWindows()
+  }
+  function openCheckedWindow() {
+    let window = root.requestedWindow, toggle = root.requestedToggle
+    root.requestedWindow = ""
+    if (!window) return
+    if (root.windowProblem || !root.windowStamp || !root.canOpen(window)) { root.open(); return }
+    root.close()
+    root.openingWindow = true
+    windowOpen.began = false
+    // The window opens on what the panel controls, and asks before moving one that runs
+    let words = [window, "--window"].concat(toggle ? ["--toggle"] : [])
+    windowOpen.command = ["rimokon"].concat(window === "remote" && root.speakerMode ? ["-s", "=" + root.pickedSpeaker].concat(words) : root.targeted(words))
+    windowOpen.running = true
+  }
+  function openCaster() { openWindow("cast", false) }
+  function openRemote() { openWindow("remote", false) }
+  function toggleRemote() { openWindow("remote", true) }
+  // Enter in the panel: whatever is needed first, else the remote.
+  readonly property string needs: missingCli ? "install" : tooOld ? "update" : oldFolder ? "rename" : needsSetup ? "setup" : loaded && !speakerMode && tv.paired === false ? "pair" : ""
+  function primaryAction() {
+    if (root.needs === "install" || root.needs === "update") root.runInstall()
+    else if (root.needs === "rename") root.runMove()
+    else if (root.needs === "setup") root.runSetup()
+    else if (root.needs === "pair") root.runPair()
+    else root.openRemote()
+  }
+
+  // ---- what other programs and key bindings ask: omarchy-shell eyad.rimokon togglePower ----
+  Commons.ShellIpc {
+    target: "eyad.rimokon"
+    function open(): void { root.open() }
+    function close(): void { root.close() }
+    function show(): void { root.open() }
+    function hide(): void { root.close() }
+    function toggle(): void { if (root.shell) root.shell.toggle("eyad.rimokon", "") }
+    function remote(): void { root.toggleRemote() }
+    function caster(): void { root.openCaster() }
+    function refresh(): string { root.refresh(); return "ok" }
+    function status(): string { return root.summary }
+    function setup(): void { root.runSetup() }
+    function install(): void { root.runInstall() }
+    function scene(name: string): string { root.runScene(name); return "ok" }
+    function tvVolume(name: string, level: int, muted: bool): void { root.applyTvVolume(name, level, muted) }
+    function volumeUp(): void { root.nudgeVolume(5) }
+    function volumeDown(): void { root.nudgeVolume(-5) }
+    function toggleMute(): void { root.toggleMute() }
+    function playPause(): void { root.playPause() }
+    function next(): void { root.playNext() }
+    function previous(): void { root.playPrevious() }
+    function togglePower(): void { root.toggleTvPower() }
+    function toggleScreen(): void { root.toggleScreen() }
+    function toggleHeadless(): void { root.toggleHeadless() }
+    function mirrorScreen(): void { root.setScreenLayout("mirror") }
+    function extendScreen(): void { root.setScreenLayout("extend") }
   }
 
   Process {
     id: actionProcess
+    property bool began: false
+    onStarted: began = true
+    onRunningChanged: if (!running && !began) root.notThere()
     stdout: StdioCollector { id: actionOut; waitForEnd: true }
     stderr: StdioCollector { id: actionErr; waitForEnd: true }
     onExited: function(code) {
@@ -752,8 +1091,7 @@ Item {
         root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
         if (root.actionStatus) statusClear.restart()
       } else {
-        let lines = String(actionErr.text || "").trim().split("\n")
-        root.holdError(lines[lines.length - 1] || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.lastLine(actionErr.text) || strings.t("service.failed").arg(root.runningLabel))
         root.actionStatus = ""
         root._tvPower = -1
         root._screenActive = -1
@@ -786,6 +1124,9 @@ Item {
 
   Process {
     id: volumeProcess
+    property bool began: false
+    onStarted: began = true
+    onRunningChanged: if (!running && !began) root.notThere()
     property string forTarget: ""
     property string forSpeaker: ""
     property var args: []
@@ -793,8 +1134,8 @@ Item {
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, volumeErr.text)
       if (code !== 0) {
-        let lines = String(volumeErr.text || "").trim().split("\n")
-        root.holdError(lines[lines.length - 1] || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.speakerBrand) : strings.t("service.tvNoAnswer")))
+        let why = root.lastLine(volumeErr.text)
+        root.holdError(/^not sent, /.test(why) ? strings.t("service.keyLate") : why || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
         root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       }
       if (root._pendingVolume) {

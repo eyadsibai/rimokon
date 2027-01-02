@@ -205,6 +205,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
+	if now := castNow(ctx); now != nil {
+		out.Set("cast", now)
+	}
 	// The bar polls this too. Do not ask the TV for its app list on
 	// every poll. Reuse what apps --json last learnt, if available.
 	if names := config.ShowNames(c.settings); len(names) > 0 && tv != nil && c.tv != "" && about.OpensApps {

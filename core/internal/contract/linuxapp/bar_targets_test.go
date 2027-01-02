@@ -63,7 +63,7 @@ const root = { loaded: true, missingCli: false, migrationPending: false, selecte
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "setTvPower", "setVolume", "toggleMute", "runVolume", "rollbackVolume", "holdError", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "setTvPower", "setVolume", "toggleMute", "runVolume", "rollbackVolume", "lastLine", "holdError", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}
@@ -207,11 +207,10 @@ want("none", root.tvLabel(""), "");
 root.selected = "den";
 want("the heading", root.targetLabel, "den");
 `))
-	// The windows and the panel are headed with it, not with a fixed room
+	// The windows are headed with it, not with a fixed room (the bar's panel: contract/plugin)
 	for _, c := range []struct{ file, snippet string }{
 		{"apps/linux/RemoteHeader.qml", "text: remote.speakerMode ? remote.svc.speakerLabel(remote.svc.pickedSpeaker) : remote.svc.targetLabel || "},
 		{"apps/linux/CastWindow.qml", "text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
-		{".config/omarchy/plugins/eyad.rimokon/Panel.qml", "readonly property string title: media.speakerMode ? media.speakerLabel(media.pickedSpeaker) : media.targetLabel || "},
 	} {
 		if !strings.Contains(readSource(t, strings.Split(c.file, "/")...), c.snippet) {
 			t.Errorf("%s isn't headed with the TV's name (%q)", c.file, c.snippet)
@@ -335,9 +334,9 @@ root.takeSpeaker({}, []); root.setup = { configured: false }; root.takeSpeaker({
 want("nothing set up any more", root.pickedSpeaker, "");
 root.setup = { configured: true };
 root.takeSpeaker(says(kitchen), [kitchen]);
-root.tv = { id: "den" }; root.tvs = [{ id: "den" }];
-root.takeSpeaker({}, [kitchen]);
-want("a TV set up takes the place of a speaker nobody picked", root.pickedSpeaker, "");
+root.tv = { id: "den" }; root.tvs = [{ id: "den" }]; root._refreshAgain = false;
+root.takeSpeaker(says(kitchen), [kitchen]);
+want("a TV set up takes the place of a speaker nobody picked, and what that one said isn't of the TV's own", [root.pickedSpeaker, root.sonos, root._refreshAgain], ["", {}, true]);
 root.selectSpeaker("kitchen");
 root.takeSpeaker(says(kitchen), [kitchen]);
 want("and not of one somebody did", root.pickedSpeaker, "kitchen");
@@ -379,7 +378,7 @@ const timer = { restart() {}, stop() {}, running: false };
 const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idle++ } }, volumeDebounce = timer, errorHold = timer, powerSettle = timer, actionProcess = { running: false };
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
 const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _pendingVolume: null, _steps: [], lastError: "",
-  apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, setVolume() { throw Error("there's no level") },
+  apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
   holdError(text) { this.lastError = text; said.push(text) },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
 with (root) {
