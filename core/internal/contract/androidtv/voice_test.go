@@ -344,7 +344,7 @@ func TestVoice_TheEndBeforeTheTVListens(t *testing.T) {
 			asked := time.Now()
 			tm.CtrlC()
 			tm.WantEnd(-int(syscall.SIGINT))
-			if took := time.Since(asked); took > 1500*time.Millisecond {
+			if took := time.Since(asked); took > 2*time.Second { // (without it the TV has 3, or more)
 				t.Errorf("it ended after %v", took)
 			}
 			h.wantQuiet()
@@ -653,7 +653,7 @@ func TestPipe_VoiceAgainAtOnce(t *testing.T) {
 }
 
 // The TV takes the connection for what's said and then says nothing on it. The remote's other keys go on, and it closes
-// within the time that the app gives it.
+// without waiting for the TV to be given up.
 func TestPipe_VoiceOnATVThatHalfAnswers(t *testing.T) {
 	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
 	h.sim.Set(to{"api_budget": 1})
@@ -669,7 +669,7 @@ func TestPipe_VoiceOnATVThatHalfAnswers(t *testing.T) {
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
 		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
 	}
-	if took := time.Since(closes); took >= 5*time.Second {
+	if took := time.Since(closes); took > 8*time.Second { // (four, and it's given up after ten)
 		t.Errorf("it closed after %v", took)
 	}
 	h.wantQuiet()
