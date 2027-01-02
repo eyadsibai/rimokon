@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	rokusim "github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
@@ -227,4 +228,65 @@ func TestBroadcastOnASamsungThatsOff(t *testing.T) {
 	den.Set(object{"power": "standby"})
 	f.says("den", wentOff)
 	f.until(object{"state": "stopped"})
+}
+
+// ownAppTV is a TV that plays a link in its own YouTube app, for what a stop does there.
+type ownAppTV struct {
+	line    string
+	netflix func()
+	told    func() []string // the stops that it got, as its kind has them
+}
+
+func (f *fixture) ownAppTV(kind string) (tv ownAppTV) {
+	f.t.Helper()
+	stops := func(word string, all []string) []string {
+		return slices.DeleteFunc(slices.Clone(all), func(s string) bool { return s != word })
+	}
+	switch kind {
+	case "lg":
+		f.youtube()
+		den, line := f.lgTV("den")
+		tv.line, tv.netflix = line, func() { den.Set(object{"app": "netflix"}) }
+		tv.told = func() []string {
+			var st lg.State
+			den.State(&st)
+			return stops("stop", st.Media)
+		}
+	case "androidtv":
+		den, line := f.androidTV("den", atvremote.Options{})
+		tv.line, tv.netflix = line, func() { den.Set(object{"app": "com.netflix.ninja"}) }
+		tv.told = func() []string {
+			var st atvremote.State
+			den.State(&st)
+			var keys []string
+			for _, k := range st.Keys {
+				keys = append(keys, fmt.Sprint(k.Code))
+			}
+			return stops(fmt.Sprint(mediaStop), keys)
+		}
+	case "roku":
+		den := rokuTV(f.t)
+		tv.line, tv.netflix = rokuTable("den", den), func() { must(f.t, den.Set(object{"app": "12"})) }
+		tv.told = func() []string { return stops("Home", den.State().Keys) }
+	}
+	return tv
+}
+
+// A person's stop ends the video in a TV's own app.
+func TestStopInATVsOwnApp(t *testing.T) {
+	for _, kind := range []string{"lg", "androidtv", "roku"} {
+		t.Run(kind, func(t *testing.T) {
+			f := bareFixture(t)
+			f.runsItself()
+			tv := f.ownAppTV(kind)
+			f.ConfigTOML("default = 'den'\n" + tv.line)
+			t.Cleanup(f.end)
+			f.ok("play", "--all", youtubeLink)
+			f.groupStates(object{"den": "playing"})
+			f.ok("stop")
+			if told := tv.told(); len(told) != 1 {
+				t.Errorf("the TV was told %q", told)
+			}
+		})
+	}
 }

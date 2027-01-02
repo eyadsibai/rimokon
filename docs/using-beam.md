@@ -667,7 +667,7 @@ Each TV is reached its own way: LG, Samsung, Android TV and other DLNA TVs over 
 
 A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. If a Google Cast device doesn't play the video in 4K, it gets it again in 1080p, and the others keep theirs.
 
-**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. Pause, resume and stop reach all of them. The rest depends on the TV:
+**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. Pause, resume and stop reach all of them. A Roku has no stop, so it goes to its home screen, and it pauses only when its YouTube app says that it plays. The rest depends on the TV:
 
 | TV | Where the video starts | Jumps and re-sync | What Rimokon can tell |
 |---|---|---|---|

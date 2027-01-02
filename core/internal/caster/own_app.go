@@ -389,7 +389,7 @@ func (m *member) opensInApp() (opened bool, err error) {
 func (m *member) opensLink(tv appTV) bool {
 	g, about := m.g, device.About(m.kind)
 	if m.tv.screen == nil {
-		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, beam: g.finder.beam})
+		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, kind: m.kind, beam: g.finder.beam})
 	}
 	m.tv.screen.load(handed{})
 	link, late := "", ""
@@ -779,16 +779,24 @@ func (m *member) jumpsInApp(to float64) {
 
 // ownApp is a TV's own YouTube app, which rimokon's commands for that TV open and steer.
 type ownApp struct {
-	name string
-	beam func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool
+	name, kind string
+	beam       func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool
 }
 
-func (a ownApp) tell(word string) bool {
-	return a.beam(context.Background(), a.name, "", 20*time.Second, "tv", word)
+func (a ownApp) tell(words ...string) bool {
+	return a.beam(context.Background(), a.name, "", 20*time.Second, append([]string{"tv"}, words...)...)
+}
+
+// stop ends the video. A TV of a kind without a stop (a Roku) leaves the app for it.
+func (a ownApp) stop() {
+	if device.About(a.kind).Stops {
+		a.tell("stop")
+	} else {
+		a.tell("key", "home")
+	}
 }
 
 func (a ownApp) load(handed) error               { return nil }
-func (a ownApp) stop()                           { a.tell("stop") }
 func (a ownApp) stopOurs()                       { a.stop() }
 func (a ownApp) others() bool                    { return false }
 func (a ownApp) pause()                          { a.tell("pause") }
