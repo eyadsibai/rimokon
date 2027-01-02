@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Calls are the [calls] settings: whether the TV pauses while this computer is on a call, and which of the
@@ -51,8 +53,8 @@ func (r Recorder) Setting() string {
 		return app.name
 	}
 	for _, called := range []string{r.Program, r.Name, r.ID} {
-		if words(called) != nil {
-			return anyProgram + called
+		if words(called) != nil { // (an app may have put a line break or a terminal code into its name)
+			return anyProgram + textfmt.Printable(called)
 		}
 	}
 	return anyProgram + "unknown"
