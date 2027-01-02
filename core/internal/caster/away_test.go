@@ -79,6 +79,12 @@ func TestAwayWhatALinkLeadsTo(t *testing.T) {
 		"audio/flac|song":                    {"audio/flac", true, false, false},
 		"application/octet-stream|film.MKV":  {"video/x-matroska", true, false, false},
 		"text/plain|film.mp4?a=b.webm":       {"video/mp4", true, false, false},
+		"application/octet-stream|song.flac": {"audio/flac", true, false, false}, // what web servers often don't know
+		"binary/octet-stream|song.Opus":      {"audio/ogg", true, false, false},
+		"|film.mpg":                          {"video/mpeg", true, false, false},
+		"application/mp4|film":               {"video/mp4", true, false, false},
+		"application/ogg|film.ogv":           {"video/ogg", true, false, false},
+		"application/ogg|station":            {"audio/ogg", false, true, false},  // many a radio station
 		"application/octet-stream|moved":     {"video/webm", true, false, false}, // by the name it has there
 		"application/octet-stream|whole.mp4": {"video/mp4", false, false, false},
 		"audio/mpeg|station":                 {"audio/mpeg", false, true, false},
@@ -93,7 +99,7 @@ func TestAwayWhatALinkLeadsTo(t *testing.T) {
 	for path, want := range map[string]string{
 		"text/html|film.mp4": errAwayPage.Error(), "application/octet-stream|film": errAwayPage.Error(), "image/png|film": errAwayPage.Error(),
 		"video/mp4|list": errAwayList.Error(), "application/vnd.apple.mpegurl|film": errAwayList.Error(), "video/mp4|film.m3u8": errAwayList.Error(),
-		"video/mp4|manifest": errAwayList.Error(), "application/dash+xml|film": errAwayList.Error(),
+		"video/mp4|manifest": errAwayList.Error(), "application/dash+xml|film": errAwayList.Error(), "audio/x-scpls|station": errAwayList.Error(),
 		"video/mp4|gone": "couldn't fetch the link: HTTP 404",
 	} {
 		if _, err := p.lookUpFile(t.Context(), web.URL+"/"+path, "127.0.0.2"); err == nil || err.Error() != want {
@@ -168,6 +174,16 @@ func TestAwayALinkOnTheTV(t *testing.T) {
 	if got := tv.last; got.url != film || got.mime != "video/mp4" || !got.seekable || got.live || got.token != "" || k.on.mode != "direct" || k.attempt.sent != nil {
 		t.Errorf("the TV was handed %+v", got)
 	}
+	// It's called by the name that the file has there, as at home
+	for name, title := range map[string]string{"The%20Film%20(2008).mp4": "The Film (2008)", "%D9%81%D9%8A%D9%84%D9%85.mkv": "فيلم", "a%1B%5B31m%0Ab.v2": "a[31m b.v2"} {
+		if got := k.plays(on("127.0.0.2"), web.URL+"/video/mp4|/"+name); got.last.title != title || k.Status().State.Get("title") != title {
+			t.Errorf("%q is called %q on the TV, and %q here", name, got.last.title, k.Status().State.Get("title"))
+		}
+	}
+	if got := fileTitle(&url.URL{Path: "/"}); got != "" { // it's called by its address then
+		t.Errorf("a link without a name is called %q", got)
+	}
+	k.plays(on("127.0.0.2"), film)
 	// It goes on from where it was stopped, as at home
 	tv.at, tv.length = 200, 600
 	k.after(time.Second)
