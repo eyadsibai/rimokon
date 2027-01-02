@@ -52,6 +52,9 @@ type Check struct {
 	Title, Detail, Fix string
 }
 
+// Mark is the sign a status is shown with.
+func (s Status) Mark() string { return marks[s] }
+
 // Line is the check as beam doctor prints it.
 func (c Check) Line() string {
 	line := "  " + marks[c.Status] + " " + c.Title
@@ -119,6 +122,8 @@ type Doctor struct {
 	// InStandby asks a Samsung TV what it is, once and only to read: whether it says it's in standby
 	InStandby func(ctx context.Context, tv *config.Dict) bool
 	Command   func(word string) bool // whether a word is one of beam's commands
+	// Desk is what Rimokon added to the desktop (rimokon omarchy), and how each of it is
+	Desk func(ctx context.Context) []Check
 
 	linux  bool
 	root   string // where /etc, /dev and /sys are: "" but in tests
@@ -178,6 +183,9 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)
+	}
+	if d.Desk != nil {
+		r.Checks = append(r.Checks, d.Desk(ctx)...)
 	}
 	checkLog(r, logPath)
 	checkNames(r)

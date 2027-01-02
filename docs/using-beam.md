@@ -1513,6 +1513,7 @@ claude mcp add rimokon -- rimokon mcp
 | Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux) |
 | Phones | `rimokon web` serves a remote page to phones and tablets on your Wi-Fi ([more](#from-your-phone)) |
 | Browsers | The Send to TV extension and bookmarklet send the page you're on to the TV through `rimokon web` ([more](#from-the-browser)) |
+| Omarchy | `rimokon omarchy install` adds the bar's widget, a submenu, rules for Rimokon's windows and keys for the TV to an Omarchy desktop, all of it or the parts you name; `rimokon omarchy` says what's there, and `rimokon omarchy remove` takes it away again ([more](omarchy-and-mac.md#rimokon-omarchy)) |
 | AI agents | Ask Claude Code or another agent to do any of this; [the skill](#from-an-ai-agent) teaches it the commands, and `rimokon mcp` serves them to MCP apps such as Claude Desktop and Cursor |
 | Windows | The [remote and caster windows on Linux](omarchy-and-mac.md#the-remote-and-the-caster-on-linux) (`rimokon remote --window`, with Quickshell) and the [Omarchy bar widget](omarchy-and-mac.md#on-the-omarchy-bar) that opens them, in English and Arabic, and the [Mac menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app) |
 
@@ -1634,6 +1635,12 @@ rimokon palette --json        list local choices without connecting to a device
 rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets
 rimokon menu [install|remove]  add a TV submenu to the Omarchy menu (Super+Space)
+rimokon omarchy [status [widget] [menu] [windows] [keys]]
+                               what Rimokon added to an Omarchy desktop, and what's out of date
+                               (then it exits 1)
+rimokon omarchy install|remove [widget] [menu] [windows] [keys]
+                               add all of it or these parts, or take them away; it asks first
+                               (--yes: without asking; install --print: only say what it would do)
 rimokon web [--port N] [--host ADDR] [--new-token]
                                a remote for phones and tablets on your network: prints a
                                private link (and a QR code with qrencode); Ctrl+C stops it

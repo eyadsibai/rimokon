@@ -15,7 +15,8 @@ FloatingWindow {
   title: strings.t("cast.windowTitle")
   color: background
   implicitWidth: 1000
-  implicitHeight: 660
+  // On a low screen it leaves room for a desktop's bar and for a title bar
+  implicitHeight: Math.max(minimumSize.height, Math.min(660, (screen ? screen.height : 0) - 96))
   minimumSize: Qt.size(760, 480)
 
   signal closeRequested()

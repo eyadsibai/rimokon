@@ -17,8 +17,13 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 	beamruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
+
+// appID tells Quickshell what the desktop calls Rimokon's windows: by it they get their icon and
+// Hyprland its rules for them.
+const appID = "QS_APP_ID=" + omarchy.WindowClass
 
 func launchWindow(ctx context.Context, dir, window string, args []string, device windowDevice, env []string, toolBin string, stdout, stderr io.Writer) int {
 	qs, err := exec.LookPath("qs")
@@ -33,7 +38,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	// would poll the default TV even if the user immediately hit Escape.
 	if window == "palette" {
 		cmd := exec.CommandContext(ctx, qs, "-p", filepath.Join(dir, "palette.qml"))
-		cmd.Env = append(slices.Clone(env), "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd.Env = append(slices.Clone(env), appID, "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH"))
 		cmd.Stdout, cmd.Stderr = stdout, stderr
 		if err := cmd.Run(); err != nil {
 			fmt.Fprintln(stderr, naming.Command()+": couldn't open the palette; check the Quickshell installation")
@@ -115,7 +120,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	if path == "" {
 		path = "/bin:/usr/bin"
 	}
-	cmd.Env = append(slices.Clone(env), "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
+	cmd.Env = append(slices.Clone(env), appID, "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
 	// Another launcher can win --no-duplicate when the lock was unavailable.
 	// Regardless of the daemonize status, ask an existing app to open the missing
 	// window. Repeating open is safe here; repeating toggle would close it.

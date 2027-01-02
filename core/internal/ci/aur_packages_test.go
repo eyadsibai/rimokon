@@ -204,8 +204,8 @@ func TestAURMessageSaysWhatToDoNext(t *testing.T) {
 			t.Fatal(result.err)
 		}
 		packagingRequireContains(t, result.out, "https://github.com/eyadsibai/rimokon/blob/main/"+moved, "rimokon setup",
-			"rimokon menu install", "rimokon remote --window, rimokon cast --window", "ttf-jetbrains-mono-nerd",
-			"/usr/share/rimokon/omarchy-plugin/", "omarchy plugin enable eyad.rimokon", "/usr/share/rimokon/skills/rimokon/SKILL.md")
+			"rimokon omarchy install", "rimokon remote --window, rimokon cast --window", "ttf-jetbrains-mono-nerd",
+			"/usr/share/rimokon/skills/rimokon/SKILL.md")
 		said := map[string]bool{}
 		for _, line := range strings.Split(result.out, "\n") {
 			if said[line] && strings.HasPrefix(line, "==> ") {

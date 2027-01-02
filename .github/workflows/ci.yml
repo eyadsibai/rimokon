@@ -418,7 +418,8 @@ jobs:
 
   # The remote app (apps/linux), loaded by Quickshell on Arch, where it's packaged: offscreen
   # (no display), with a stand-in rimokon that answers with canned lines, so it reaches
-  # no device. Then qmllint against Quickshell's own types, and the plugin's checks.
+  # no device. Then qmllint against Quickshell's own types, and the widget for Omarchy's bar,
+  # in Omarchy's own shell.
   linux-app:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.code != 'false' }}
@@ -436,13 +437,19 @@ jobs:
           # the checkout path, as the AUR job does, keeping Go's VCS metadata.
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           CGO_ENABLED=0 go build -trimpath -o ../.local/bin/rimokon ./cmd/rimokon
-      - name: Load the app offscreen, and lint it
+      - name: Omarchy's shell, for the widget
+        run: |
+          git init -q "$RUNNER_TEMP/omarchy"
+          git -C "$RUNNER_TEMP/omarchy" fetch -q --depth 1 https://github.com/omacom/omarchy 9cf54d3968224fa84cb3e8e8c326b62a0f6f4a6c  # v4.6.1
+          git -C "$RUNNER_TEMP/omarchy" checkout -q FETCH_HEAD
+      - name: Load the app and the widget offscreen, and lint them
         working-directory: core
         env:
           RIMOKON_BIN: ${{ github.workspace }}/.local/bin/rimokon
           RIMOKON_CONTRACT_STRICT: "1"
           RIMOKON_LINUX_APP_QS_REQUIRED: "1"
-        run: go test -count=1 -v ./internal/contract/linuxapp ./internal/contract/plugin
+          RIMOKON_PLUGIN_QML: "1"  # without the shell above the widget's tests fail, and aren't skipped
+        run: OMARCHY_PATH="$RUNNER_TEMP/omarchy" go test -count=1 -v ./internal/contract/linuxapp ./internal/contract/plugin
 
   # The Go core (core/): format, vet, tests, and a build for every platform Rimokon ships on.
   # Release binaries are a later step; this only checks they build.

@@ -9,8 +9,8 @@ _rimokon_cmds="version demo setup tvs speakers use link forget discover adapters
   explain logs on off tv schedule youtube apps show shows app close input key notify alert open
   type gridtype voice play pause stop ff rew shot peek present test-screen pair sonos sound-mode
   picture-mode speaker vol mute unmute remote pipe message cast move seek videos gui library screen
-  headless devmode wait-tv firewall activity scenes mqtt mpris palette menu web agents mcp help
-  volume log settings"
+  headless devmode wait-tv firewall activity scenes mqtt mpris palette menu omarchy web agents mcp
+  help volume log settings"
 _rimokon_library_cmds="add discover browse list remove search recent"
 _rimokon_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
   restart remove move clear stop resync status quit"
@@ -230,6 +230,12 @@ _rimokon() {
     setup) _rimokon_reply "--yes" ;;
     firewall) ((n == 1)) && _rimokon_reply "remove" ;;
     menu) ((n == 1)) && _rimokon_reply "install remove" ;;
+    omarchy)
+      if ((n == 1)); then _rimokon_reply "install status remove"
+      elif [[ ${COMP_WORDS[i+1]} == install ]]; then _rimokon_reply "widget menu windows keys --yes --print"
+      elif [[ ${COMP_WORDS[i+1]} == remove ]]; then _rimokon_reply "widget menu windows keys --yes"
+      elif [[ ${COMP_WORDS[i+1]} == status ]]; then _rimokon_reply "widget menu windows keys"
+      fi ;;
     web) _rimokon_reply "--port --new-token --host --guest --tv --expires --max-vol --guest-list --guest-revoke" ;;
     mqtt) ((n == 1)) && _rimokon_reply "review install remove withdraw" ;;
     agents)

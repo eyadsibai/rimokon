@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -38,6 +39,39 @@ func TestLinuxAppWorkflowRunsNativeTests(t *testing.T) {
 			t.Errorf("QML syntax check does not include %q", want)
 		}
 	}
+}
+
+// The panel's tests need Omarchy's own shell beside Quickshell, and skip themselves where there's none. So the job gets the
+// release that the checks job has, its tests find it, and without it they fail.
+func TestLinuxAppWorkflowTestsThePanelInOmarchysShell(t *testing.T) {
+	workflow := ciPlanRead(t, ".github/workflows/ci.yml")
+	job, release := nativeJob(t, workflow, "linux-app"), regexp.MustCompile(`https://github\.com/omacom/omarchy [0-9a-f]{40}\b`)
+	temp, tools := t.TempDir(), packagingTools(t, "bash", "mkdir")
+	did := filepath.Join(temp, "did")
+	testFile(t, did, "", 0o600)
+	testFile(t, filepath.Join(tools, "git"), "#!"+filepath.Join(tools, "bash")+`
+[ "$1" = -C ] && { cd "$2"; shift 2; }
+case $1 in
+  init) mkdir -p "${@: -1}" ;;
+  fetch) echo "$*" >> "$DID" ;;
+  checkout) mkdir shell; : > shell/shell.qml ;;
+esac
+`, 0o700)
+	testFile(t, filepath.Join(tools, "go"), "#!"+filepath.Join(tools, "bash")+`
+[ -f "$OMARCHY_PATH/shell/shell.qml" ] && echo "in Omarchy: $*" >> "$DID"
+`, 0o700)
+	tests := proofStep(t, job, "./internal/contract/plugin")
+	_, command, _ := strings.Cut(tests, "        run: ")
+	command, _, _ = strings.Cut(command, "\n")
+	r := runPackaging(t, temp, tools, []string{"RUNNER_TEMP=" + temp, "DID=" + did}, false, "-euc", mirrorScript(t, job, "omacom/omarchy")+command)
+	got := packagingRead(t, did)
+	if r.code != 0 || !strings.Contains(got, "\nin Omarchy: test ") || !strings.Contains(got, " ./internal/contract/plugin") {
+		t.Errorf("the tests don't find Omarchy's shell: %+v\n%s", r, got)
+	}
+	if theirs := release.FindString(nativeJob(t, workflow, "checks")); theirs == "" || !strings.Contains(got, theirs+"\n") {
+		t.Errorf("it fetched %q, and the checks job has %q", got, theirs)
+	}
+	ciWorkflowContains(t, "the panel's tests", tests, `RIMOKON_PLUGIN_QML: "1"`)
 }
 
 // The hosted Arch container builds the trusted checkout under a different

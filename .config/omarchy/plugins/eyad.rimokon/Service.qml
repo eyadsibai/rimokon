@@ -131,6 +131,9 @@ Item {
     running: root.fastPolling && (root.sleepEnd > 0 || !!root.track)
     onTriggered: root.now = Date.now()
   }
+  // While the TV is one of this computer's displays, and for a cast when that's wanted (it goes on behind a lock screen)
+  readonly property bool staysAwake: screenActive && !(settings && settings.stayAwake === false)
+      || !!casting && casting.state === "playing" && !!settings && settings.stayAwakeCasting === true
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
   readonly property bool deviceOn: speakerMode ? sonosReachable : tvOn
   // What to call the app on screen: rimokon names it (`rimokon status --json`), the same as on
@@ -179,22 +182,27 @@ Item {
   readonly property bool movable: !speakerMode && (castsHere || tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
-    var on = track
-    if (!on) return
-    var label = strings.t(on.paused ? "service.play" : "service.pause")
-    if (on.from === "speaker") { speakerPlay(on.paused); return }
-    if (!run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"], label, "play", on.from === "cast")) return
+    var on = track, waits = busy
+    if (!on) { if (canControlAudio) flash("󰝛", [strings.t("service.nothingPlays"), deviceLabel]); else notify(summary); return }
+    if (on.from === "speaker") speakerPlay(on.paused)
+    else run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"],
+             strings.t(on.paused ? "service.play" : "service.pause"), "play", on.from === "cast")
+    if (waits) return   // something else still runs, and run() said so
+    flash(on.paused ? "media-play" : "media-pause", [titleOf(on.title) || deviceLabel])
+    if (on.from === "speaker") return
     now = Date.now()
     if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
     else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
     statusAt = now
   }
-  function playNext() { if (track && track.several && !track.last) run(["cast", "next"], strings.t("service.next"), "play", true) }
+  function playNext() {
+    if (track && track.several && !track.last && run(["cast", "next"], strings.t("service.next"), "play", true)) flash("media-next", [deviceLabel])
+  }
   // Back to the start once it has gone on for a while, as any player does; before that, the one before
   readonly property bool restarts: !!track && track.several && trackAt > 10
   function playPrevious() {
     if (!track || !track.several || track.first && !restarts) return
-    run(["cast", restarts ? "restart" : "prev"], strings.t(restarts ? "service.restart" : "service.previous"), "play", true)
+    if (run(["cast", restarts ? "restart" : "prev"], strings.t(restarts ? "service.restart" : "service.previous"), "play", true)) flash("media-previous", [deviceLabel])
   }
   readonly property bool busy: actionProcess.running
   // Long enough to be worth a word: what's done at once shows as done
@@ -507,15 +515,17 @@ Item {
   // started, so a caller shows its result early only for an action that's really running.
   function run(args, label, kind, untargeted) {
     let forTv = !untargeted || kind === "use"   // and not for a receiver, which has its own power
-    if (forTv && !canControlTV && ["power", "screen", "app", "key", "sleep", "use"].indexOf(kind) >= 0) return false
+    if (forTv && !canControlTV && ["power", "screen", "app", "key", "sleep", "use"].indexOf(kind) >= 0) { notify(summary); return false }
     if (actionProcess.running) {
       actionStatus = strings.t("service.stillRunning").arg(runningLabel)
       statusClear.restart()
+      flash("󰔟", [actionStatus])
       return false
     }
     runningLabel = label || args.join(" ")
     actionKind = kind || ""
     actionStatus = strings.t("service.running").arg(runningLabel)
+    if (kind !== "play" && kind !== "speaker") flash("󰔂", [actionStatus, untargeted ? "" : targetLabel])   // what plays is said by who asks
     lastError = ""
     errorHold.stop()
     // Play and Pause are presses of a key, on the TV or a speaker. What the caster does may take longer than a press may wait
@@ -604,12 +614,13 @@ Item {
   property string _volumeSpeakerFor: ""
   // going: one of many, from a wheel or a key held down
   function nudgeVolume(delta, going) {
-    if (!canControlAudio) return
+    if (!canControlAudio) { notify(summary); return }
     // From a level nobody said, 0 would be the start: a step then
-    if (volumeLevel && volumeKnown) setVolume(volume + delta)
+    if (volumeLevel && volumeKnown) { setVolume(volume + delta); flash(deviceIcon, [volumeText, deviceLabel]); return }
+    flash(delta > 0 ? "󰝝" : "󰝞", [deviceLabel])
     // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait
     // for each other: they'd go on after it stopped
-    else if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
+    if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
     else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
   // The next of what was asked for while a command was on its way, in that order. A step that has waited over
@@ -633,10 +644,45 @@ Item {
   property var _steps: []     // { up, at, turn }, when there's no level to set; another TV gets none of them
   property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
-    if (!canControlAudio) return
+    if (!canControlAudio) { notify(summary); return }
     var next = !muted
     _muted = next ? 1 : 0
     pressVolume([next ? "mute" : "unmute"], Date.now())
+    if (next) flash("volume-muted", [strings.t("service.muted"), deviceLabel])
+    else flash(deviceIcon, [volumeText || strings.t("service.soundOn"), deviceLabel])
+  }
+
+  // ---- what a key did, while no panel is open to show it ----
+  // On Omarchy's on-screen display, as for the computer's own keys. What was done comes first: a long name is cut at
+  // its end. A key that's held down does more than can be shown: the last of it is
+  readonly property string deviceIcon: speakerMode || hasSonos ? "󰓃" : "󰔂"
+  readonly property string deviceLabel: speakerMode ? speakerLabel(pickedSpeaker) : targetLabel
+  function flash(icon, bits) {
+    if (panels > 0) return
+    flashing.next = ["omarchy-osd", "-i", icon, "-m", row(bits)]
+    flashing.go()
+  }
+  Process {
+    id: flashing
+    property var next: null
+    function go() {
+      if (running || !next) return
+      command = next
+      next = null
+      running = true
+    }
+    onExited: function(code) { if (code !== 0) root.logFailure(command, code, "") }
+    onRunningChanged: if (!running) Qt.callLater(go)
+  }
+  // Why it couldn't takes longer to read, so that's a notification: once, however often the key is pressed. No markup
+  // in it: a name may look like some
+  property string notified: ""
+  Timer { id: notifiedFor; interval: 10000; onTriggered: root.notified = "" }
+  function notify(text) {
+    if (panels > 0 || text === notified) return
+    notified = text
+    notifiedFor.restart()
+    Quickshell.execDetached(["omarchy-notification-send", "-g", "󰔂", strings.t("panel.title"), text.replace(/</g, "‹").replace(/>/g, "›")])
   }
   // The remote sends the TV's own volume over local IPC. Never use it for
   // another picked TV or for the linked speaker's displayed level and mute.
@@ -686,9 +732,9 @@ Item {
     "--all", "--audio", "--extend", "--help", "--json", "--library", "--mirror", "--mode",
     "--no-audio", "--pos", "--scale", "--stdin", "--version", "-f", "-h", "-n", "adapters", "adb", "add", "agents", "alert", "app", "apps",
     "audio", "cast", "clear", "close", "daemon", "demo", "devmode", "discover", "doctor", "explain", "extend",
-    "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "gui", "headless",
+    "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "group", "gui", "headless",
     "help", "host", "input", "install", "jump", "key", "library", "link", "list", "log", "logs",
-    "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off",
+    "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off", "omarchy",
     "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "present", "prev",
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
@@ -815,6 +861,7 @@ Item {
     text = lastLine(text)
     lastError = heldError = text
     errorHold.restart()
+    notify(text)
   }
   // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
   function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(outputName) : strings.t("service.keyLate") }
@@ -891,6 +938,7 @@ Item {
     }
     refresh()
     checkWindows()
+    checkWidget()
   }
   function open() { if (shell) shell.summon("eyad.rimokon", "") }
   function close() { if (shell) shell.hide("eyad.rimokon") }
@@ -942,6 +990,28 @@ Item {
   function runSetup() { inTerminal("rimokon setup"); watchTerminal() }
   function runPair() { if (target) { inTerminal("rimokon -t =" + target + " pair"); watchTerminal() } }
   function runMove() { inTerminal("rimokon settings move"); watchTerminal() }
+
+  // ---- a newer widget ----
+  // A computer's updates bring a new Rimokon, but not the widget that goes with it. Rimokon knows which one that is, and
+  // is asked when the panel opens, four times a day at most. Renewing it starts Omarchy's shell anew, and this with it.
+  property bool widgetOld: false
+  property double widgetAsked: 0
+  function checkWidget() {
+    if (missingCli || tooOld || widgetCheck.running || Date.now() - widgetAsked < 21600000) return
+    widgetAsked = Date.now()
+    widgetCheck.running = true
+  }
+  Process {
+    id: widgetCheck
+    command: ["rimokon", "omarchy", "status", "widget"]
+    stdout: StdioCollector { id: widgetSays; waitForEnd: true }
+    stderr: StdioCollector { id: widgetErr; waitForEnd: true }
+    onExited: function(code) {
+      root.widgetOld = code === 1 && widgetSays.text !== ""   // a failure says nothing there
+      if (code !== 0 && !root.widgetOld) root.logFailure(command, code, widgetErr.text)
+    }
+  }
+  function renewWidget() { inTerminal("rimokon omarchy install widget") }
   // Look how it went once the terminal has had time to finish, for up to 5 minutes.
   function watchTerminal() { terminalDone.tries = 0; terminalDone.restart() }
   Timer {

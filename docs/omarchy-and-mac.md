@@ -56,7 +56,7 @@ Omarchy uses **Super+Shift+Space** for the top bar. If **Super+Alt+P** is free i
 o.bind("SUPER + ALT + P", "Rimokon palette", "rimokon palette")
 ```
 
-There is no automatic binding. What you type stays in the window, and none of it is saved. Other launchers can read `rimokon palette --json` and pass the selected row's `id` as one argument to `rimokon palette --run ID`. Show every target. For rows with `confirm: true` ask first, then add `--confirm`. A row of the kind `show` has the `service` too, and `app_only: true` if only its app opens: say so first. Discard the old list on a refusal. Never substitute search text for the ID.
+On Omarchy, [`rimokon omarchy install keys`](#keys-the-menu-and-the-media-keys) adds it, with the others, if it's free. There is no automatic binding. What you type stays in the window, and none of it is saved. Other launchers can read `rimokon palette --json` and pass the selected row's `id` as one argument to `rimokon palette --run ID`. Show every target. For rows with `confirm: true` ask first, then add `--confirm`. A row of the kind `show` has the `service` too, and `app_only: true` if only its app opens: say so first. Discard the old list on a refusal. Never substitute search text for the ID.
 
 ## On the Omarchy bar
 
@@ -93,32 +93,41 @@ While the Remote is open on LG, the TV’s own volume and mute reach the panel i
 If the remote loses its connection while typing, it keeps the draft in the text box and pauses live typing. Check and clear the search field on the TV, copy any text you want to keep, and click **Start fresh** after the remote reconnects. Typing resumes from an empty box. Text typed before the remote first connects is not lost: it waits in the box and is typed on the TV once the connection is ready.
 
 <p align="center">
-  <img src="../assets/omarchy-panel.png" width="300" alt="Rimokon's panel on the Omarchy bar: the TV is on with Netflix, a switcher for two TVs, the Sonos volume, the TV as a wireless screen, and the way into the remote">
-  <img src="../assets/omarchy-panel-ar.png" width="300" alt="The same panel in Arabic, laid out right to left">
+  <img src="../assets/omarchy-panel.png" width="250" alt="The panel under its icon on the Omarchy bar: the living room TV is on and plays a video from this computer. Below are the volume of its soundbar, Use as display, Move to, and two buttons: Remote and Cast">
+  <img src="../assets/omarchy-panel-light.png" width="250" alt="The same panel in a light theme">
+  <img src="../assets/omarchy-panel-ar.png" width="250" alt="The same panel in Arabic, laid out from right to left">
   <br>
-  <sub>The panel, in English and in Arabic</sub>
+  <sub>The panel in two themes, and in Arabic</sub>
 </p>
 
-### Install order
+### Install, update and remove
 
 Rimokon (the `rimokon` command) and the widget install separately, in either order:
 
-- **Rimokon first** (from the AUR, say: `yay -S rimokon-bin`): `rimokon setup` sets up your TV and then, on Omarchy, offers to put the widget on the bar. It asks first, and changes nothing on the bar without a yes; with no terminal to ask in, it doesn't ask or change anything.
-- **The widget first:** add it from its own repo (below). Until `rimokon` is on the `PATH`, its panel shows **Install Rimokon**, which opens a terminal running the install: `yay -S --needed rimokon-bin` (or `paru -S --needed rimokon-bin`) on Arch and Omarchy, else `nix profile install github:eyadsibai/rimokon` or `brew install eyadsibai/tap/rimokon` when you have Nix or Homebrew, else a pointer to the [install steps](../README.md#install). While `rimokon` is missing, the widget looks for it on the `PATH` (every 20 seconds for 10 minutes after **Install Rimokon**, else every 2 minutes); once it's there, the panel offers **Set up**.
+- **Rimokon first** (from the AUR, say: `yay -S rimokon-bin`): `rimokon setup` sets up your TV and then, on Omarchy, offers to add the widget and [the rest](#rimokon-omarchy) to your desktop. It shows what it would change and asks first, and changes nothing without a yes; with no terminal to ask in, it doesn't ask or change anything.
+- **The widget first:** add it from [its own repository](https://github.com/eyadsibai/omarchy-rimokon-plugin):
 
-The widget comes from its own repo, which is copied from each Rimokon release (not from every change), so it matches the `rimokon` that release ships; `omarchy plugin update eyad.rimokon` keeps it current. Update both: this widget runs the `rimokon` command, which Rimokon has had since v0.13. If the remote can't open, because the app or Quickshell is missing, the panel says why under **Remote** instead of opening nothing:
+  ```sh
+  omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable
+  ```
+
+  Until `rimokon` is on the `PATH`, its panel shows **Install Rimokon**, which opens a terminal running the install: `yay -S --needed rimokon-bin` (or `paru -S --needed rimokon-bin`) on Arch and Omarchy, else `nix profile install github:eyadsibai/rimokon` or `brew install eyadsibai/tap/rimokon` when you have Nix or Homebrew, else a pointer to the [install steps](../README.md#install). While `rimokon` is missing, the widget looks for it on the `PATH` (every 20 seconds for 10 minutes after **Install Rimokon**, else every 2 minutes); once it's there, the panel offers **Set up**.
+
+After `install.sh`, which copies the widget in, `rimokon omarchy install widget` puts it on the bar.
+
+**To update:** Rimokon comes with your system's updates, but the widget doesn't, and each release of Rimokon has a widget that goes with it. The panel says when there's a newer one: press **Update** in its last row. Or run this, which looks after the other parts too:
 
 ```sh
-omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable
+rimokon omarchy install
 ```
 
-After `install.sh`, which copied the plugin in, put the widget on the bar once instead:
+It shows what's out of date and renews it once you say yes, and offers the parts that you don't have. `rimokon omarchy` and `rimokon doctor` only look. (By hand, it's `omarchy plugin update eyad.rimokon` and then `omarchy restart shell`. Without the second one, the bar goes on with the old widget.) If Rimokon says that your settings are still in a folder with the old name, the panel's **Move my settings** [moves them](configuration.md#the-new-name-rimokon).
 
-```sh
-omarchy plugin enable eyad.rimokon
-```
+If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then `rimokon omarchy install`. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
 
-If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then the first command above. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
+**To remove:** `rimokon omarchy remove` takes the widget off the bar, and the menu, the window rules and the keys away if you had them. Rimokon itself and your settings stay.
+
+### Use the widget
 
 The widget is a single icon, so it fits a vertical bar (at the left or right) as well as one at the top or bottom. Click it for the panel, right-click it to ask the TV again. Scroll over it to change the volume, 2 for each notch, and middle-click it to mute: on the speaker picked in the panel, else the linked speaker, else the TV, as the panel's slider does. Several notches at once are sent as one change, within your [volume limits](configuration.md#volume-limits). While the TV is off or the speaker doesn't answer, scrolling and middle-clicking do nothing.
 
@@ -126,15 +135,50 @@ While a [sleep timer](using-beam.md#a-sleep-timer) runs (`rimokon tv off --in 45
 
 Until a TV is set up, the widget's panel offers **Set up**, which runs `rimokon setup` for you, and later **Set up devices** does the same. If the TV doesn't take commands from this computer, the panel offers **Pair the TV**. Opening the standalone Remote with nothing set up shows the setup command. If you have only a speaker, the panel and the Remote control it, and you can add a TV with `rimokon setup`.
 
-### <a name="keys-the-menu-and-the-media-keys"></a>Keys and the menu
+While the TV is a display of this computer, Omarchy's screensaver and lock wait, so the screen doesn't go dark in the middle of it. The widget's setting **Stay awake while the TV is a display** switches that off, and **Stay awake while casting** does the same for a video that goes from this computer to a TV.
 
-Bind the remote to a key in `~/.config/hypr/bindings.lua` (it needs no widget on the bar):
+### `rimokon omarchy`
 
-```lua
-o.bind("SUPER + SHIFT + R", "TV remote", "rimokon remote --window --toggle")
+The widget is one of four things that Rimokon can add to an Omarchy desktop. One command adds all of them:
+
+```sh
+rimokon omarchy install
 ```
 
-The shortcut above always toggles the Remote without switching a running app to another TV. The widget's `omarchy-shell eyad.rimokon remote` shortcut also closes an open Remote, even if the panel has selected another TV. Closing the Remote with either shortcut also dismisses a pending TV-switch question raised by that window. If the Remote is closed, the widget opens it for the selected TV, asking before switching a running app.
+It shows what it would change and asks first. To have only some of them, name them: `rimokon omarchy install menu keys`.
+
+| Part | What it adds |
+|---|---|
+| `widget` | Rimokon on the bar |
+| `menu` | The **TV** submenu in the Omarchy menu (Super+Space) |
+| `windows` | The Remote opens at the right edge, halfway up, and is there on every workspace; drag it by its header to move it. The caster and the palette open in the middle |
+| `keys` | [Keys for the TV](#keys-the-menu-and-the-media-keys), but only those that do nothing else on your computer |
+
+`rimokon omarchy` says which of them are there, and whether one is out of date after an update. `rimokon omarchy install --print` shows the changes without making them, and `rimokon omarchy remove` takes all of it away again, or the parts you name.
+
+The windows and the keys are in a file of Rimokon's own, `~/.config/hypr/rimokon.lua`, and one line at the end of your `hyprland.lua` reads it. Nothing else in your Hyprland settings changes. To have a key or a window otherwise, write it in `hyprland.lua` below that line; a later `rimokon omarchy install` leaves it alone. If another tool manages your settings, so that they can't be written, the command says which line to add there yourself.
+
+### <a name="keys-the-menu-and-the-media-keys"></a>Keys and the menu
+
+`rimokon omarchy install keys` adds these, but for those that already do something on your computer:
+
+| Keys | What they do |
+|---|---|
+| Super+Shift+R | Open the Remote, or close it |
+| Super+Alt+P | [Find a room, app, show or scene](#find-a-room-app-show-or-scene) |
+| Super with the volume keys or the mute key | The volume of the TV, or of its speaker |
+| Super with the play key | Pause what plays on the TV, or go on with it |
+| Super+Alt+D | The TV as [a wireless screen](wireless-screen.md), on or off (only offered with Sunshine installed) |
+
+The volume, play and screen keys ask the widget, so they need it on the bar. What a key did shows on the screen for a moment, as it does for this computer's own volume, and a notification says why it couldn't.
+
+To bind the Remote to another key, add it to `~/.config/hypr/bindings.lua` yourself (it needs no widget on the bar):
+
+```lua
+o.bind("SUPER + F10", "TV remote", "rimokon remote --window --toggle")
+```
+
+That always toggles the Remote without switching a running app to another TV. The widget's `omarchy-shell eyad.rimokon remote` shortcut also closes an open Remote, even if the panel has selected another TV. Closing the Remote with either shortcut also dismisses a pending TV-switch question raised by that window. If the Remote is closed, the widget opens it for the selected TV, asking before switching a running app.
 
 Anything the widget does can be bound the same way, with `omarchy-shell eyad.rimokon <command>`:
 

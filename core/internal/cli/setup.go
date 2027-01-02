@@ -164,7 +164,7 @@ func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
 	if err := b.adviseManaged(); err != nil {
 		return err
 	}
-	if err := b.offerWidget(ctx); err != nil {
+	if err := b.offerDesk(ctx); err != nil {
 		return err
 	}
 	return b.summary(names, asked)

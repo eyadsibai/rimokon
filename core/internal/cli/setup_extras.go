@@ -6,13 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/screensetup"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
@@ -102,33 +100,6 @@ func (b *beam) widgetStatus(ctx context.Context) int {
 	default:
 		return 2
 	}
-}
-
-// offerWidget offers to put Rimokon's widget on Omarchy's bar, where it isn't yet (Rimokon installed
-// first, from the AUR say). Only in a terminal (in and out: omarchy plugin add and enable ask
-// their own questions there) and only on a yes, so the bar's config is never changed unasked;
-// nothing at all when Omarchy's shell can't be asked.
-func (b *beam) offerWidget(ctx context.Context) error {
-	if !onTerminal(os.Stdin) || !onTerminal(os.Stdout) {
-		return nil
-	}
-	args := []string{"plugin", "add", omarchy.Repo, "--enable"}
-	question := "add Rimokon's widget to the Omarchy bar?"
-	switch omarchy.Read(ctx) {
-	case omarchy.Unknown, omarchy.Enabled:
-		return ctx.Err()
-	case omarchy.Disabled:
-		args, question = []string{"plugin", "enable", omarchy.ID}, "put Rimokon's widget on the Omarchy bar?"
-	}
-	cmd := "omarchy " + strings.Join(args, " ")
-	fmt.Fprintln(b.stdout)
-	if yes, err := b.yes(ctx, question+" ("+cmd+")", true); !yes || err != nil {
-		return err
-	}
-	if onTheTerminal(ctx, os.Stdout, "omarchy", args...) != nil && ctx.Err() == nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": that didn't work; try: "+cmd)
-	}
-	return ctx.Err()
 }
 
 // onTheTerminal runs a program that may ask the user something, what it prints to out.

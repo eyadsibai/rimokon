@@ -309,14 +309,14 @@ rimokon setup
 
 `paru -S rimokon-bin` works too.
 
-On Omarchy, Rimokon and its bar widget can come in either order. Install Rimokon first and `rimokon setup` offers to put the widget on the bar (it asks first). Or add the widget first, with `omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable`: until Rimokon is there, its panel shows **Install Rimokon**, which runs `yay -S --needed rimokon-bin` in a terminal (or `paru`, or Nix or Homebrew off Arch).
+On Omarchy, Rimokon and its bar widget can come in either order. Install Rimokon first, and `rimokon setup` offers to put the widget on the bar, with a TV menu, keys for the TV and a place for the remote's window (it asks first; `rimokon omarchy install` does the same later). Or add the widget first, with `omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable`: until Rimokon is there, its panel shows **Install Rimokon**, which runs `yay -S --needed rimokon-bin` in a terminal (or `paru`, or Nix or Homebrew off Arch).
 
 There are two packages; pick one:
 
 - [`rimokon-bin`](https://aur.archlinux.org/packages/rimokon-bin): the latest release, prebuilt. Nothing is compiled on your machine, so it installs in seconds.
 - [`rimokon`](https://aur.archlinux.org/packages/rimokon): the latest release, built from its source (needs Go to build).
 
-Each installs the command system-wide, a copy of the bar plugin and example settings under `/usr/share/rimokon`, and the systemd user units; the install message lists the optional steps (the Omarchy menu entries, media keys, LG Developer Mode). `yay -Syu` keeps it current.
+Each installs the command system-wide, a copy of the bar plugin and example settings under `/usr/share/rimokon`, and the systemd user units; the install message lists the optional steps (the Omarchy menu entries, media keys, LG Developer Mode). `yay -Syu` keeps it current; on Omarchy, `rimokon omarchy install` then renews the bar's widget too.
 
 ### With Nix
 

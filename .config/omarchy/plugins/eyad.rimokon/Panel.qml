@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -26,6 +28,8 @@ Panel {
     target: root.media; property: "unseen"; when: root.media !== null; restoreMode: Binding.RestoreNone
     value: root.bar !== null && (root.bar.sessionLocked === true || root.bar.barHidden === true)
   }
+  // Whoever watches this computer on a TV touches nothing here: no screensaver and no lock meanwhile
+  IdleInhibitor { window: root.QsWindow.window; enabled: root.media !== null && root.media.staysAwake }
   onOpenedChanged: if (media) media.panelOpened(opened)
   onMediaChanged: if (media && opened) media.panelOpened(true)
   Component.onDestruction: if (media && opened) media.panelOpened(false)

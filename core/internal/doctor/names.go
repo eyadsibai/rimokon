@@ -87,7 +87,7 @@ func checkWidget(r *Report) {
 	home, _ := os.UserHomeDir()
 	if _, err := os.Lstat(filepath.Join(home, ".config", "omarchy", "plugins", old)); err == nil {
 		r.add(oldNames, Warn, old, "the Omarchy bar's widget is called "+omarchy.ID+" now",
-			"omarchy plugin remove "+old+"; omarchy plugin add "+omarchy.Repo+" --enable")
+			"omarchy plugin remove "+old+"; rimokon omarchy install widget")
 	}
 }
 
