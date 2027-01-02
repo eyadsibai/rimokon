@@ -16,7 +16,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -34,6 +33,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
@@ -87,20 +87,13 @@ type aTV struct {
 	did  func() string // the keys and the volume
 }
 
-// oneAddress: every simulated TV is on 127.0.0.1, as on a Mac. With RIMOKON_TEST_ONE_LOOPBACK=1 on Linux too.
-var oneAddress = runtime.GOOS != "linux" || os.Getenv("RIMOKON_TEST_ONE_LOOPBACK") == "1"
-
-// turn is for an LG and a Samsung there: their ports are fixed, and both hear searches on UDP 1900.
-var turn sync.Mutex
-
 func newTV(t *testing.T, kind string) aTV {
 	t.Helper()
 	g, host := simkit.NewGate(), ""
-	if oneAddress {
+	if simtest.OneAddress() {
 		host = "127.0.0.1"
-		if kind == "lg" || kind == "samsung" {
-			turn.Lock()
-			t.Cleanup(turn.Unlock)
+		if kind == "lg" || kind == "samsung" { // their ports are fixed, and both hear searches on UDP 1900
+			simtest.Alone(t)
 			t.Cleanup(func() { g.Hear() }) // the next one's listeners have the same ports
 		}
 	}
