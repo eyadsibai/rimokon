@@ -63,7 +63,7 @@ func sameNative(t *testing.T, got, want string) bool {
 	return true
 }
 
-// Pairing by address writes the TV as tvcommon.adopt_tv wrote it: the file and the name.
+// Pairing by address saves the TV under the chosen name.
 func TestAdoptTVMatchesPython(t *testing.T) {
 	for name, config := range map[string]string{
 		"no config":             "",
@@ -131,7 +131,7 @@ func TestSaveTVMAC(t *testing.T) {
 }
 
 // Two lines at one address, a Chromecast's and an Android TV's (one box): the TV the pairing
-// was for is taken, or one of its kind, whatever the order. tvcommon.adopt_tv took the first.
+// was for wins. Otherwise prefer the same kind, regardless of line order.
 func TestAdoptTVOfTwoAtOneAddress(t *testing.T) {
 	cast, first, second := "[tv.cast]\nkind = 'chromecast'\nhost = '192.0.2.9'\nspeaker = 'den'", "[tv.first]\nkind = 'androidtv'\nhost = '192.0.2.9'", "[tv.second]\nkind = 'androidtv'\nhost = '192.0.2.9'\nmac = 'aa'"
 	for _, c := range []struct {
@@ -142,7 +142,7 @@ func TestAdoptTVOfTwoAtOneAddress(t *testing.T) {
 		{[]string{first, cast}, "", "first"},
 		{[]string{cast, first, second}, "second", "second"},
 		{[]string{second, cast, first}, "first", "first"},
-		{[]string{cast}, "", "cast"}, // as adopt_tv: the line becomes the Android TV's
+		{[]string{cast}, "", "cast"}, // The line becomes the Android TV's.
 		{[]string{cast, first}, "gone", "first"},
 	} {
 		root := t.TempDir()

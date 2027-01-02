@@ -40,7 +40,7 @@ An Android TV that listens has a microphone key too, between Home and Info. Hold
 
 The bottom row of the Remote follows what's on the TV. While YouTube is open on an LG, an Android TV or a Roku, a key between the volume and the playback keys goes to the search box. While an LG or a Roku TV shows one of its HDMI inputs, that key lists the inputs at the top of the touchpad: pick one by the name the TV gives it. When the TV doesn't say what's on, the row has its usual keys. No other key ever moves.
 
-A cast shows under the touchpad, with its place in the queue, subtitles, a bar to move through it, ten seconds back and forward, pause, next and stop. With more than one video in the queue, a button opens the queue in the Cast window. If the cast is on another TV than the Remote's, it says so (*Casting on den*), and its buttons are for that TV. Then it has no bar to move through it, and no ten seconds back or forward.
+A cast shows under the touchpad, with its place in the queue, subtitles, a bar to move through it, ten seconds back and forward, pause, next and stop. With more than one video in the queue, a button opens the queue in the Cast window. If the cast is on another TV than the Remote's, it says so (*Casting on den*), and its buttons are for that TV. Then it has no bar to move through it, and no ten seconds back or forward. [This computer's sound over Bluetooth](using-beam.md#this-computers-sound-over-bluetooth) only has stop: to pause it, pause what plays on the computer.
 
 ## Find a room, app, show or scene
 
@@ -65,7 +65,7 @@ On Omarchy, [`rimokon omarchy install keys`](#keys-the-menu-and-the-media-keys) 
 On [Omarchy](https://omarchy.org) (4.6 or newer), the `eyad.rimokon` plugin puts the TV on the bar. Click its icon for the panel, from the top:
 
 - **What it controls**, and how that is: *LG webOS · On · YouTube*. With more than one TV or speaker set up, click the name for a list of them. The round button turns the TV, or an AV receiver, on or off.
-- **What plays there**, when that's known: a cast from this computer, with its place in the video and previous, pause and next, or what the TV says it plays. A click on the title opens the caster, or the Remote.
+- **What plays there**, when that's known: a cast from this computer, with its place in the video and previous, pause and next, or what the TV says it plays. A click on the title opens the caster, or the Remote. [This computer's sound over Bluetooth](using-beam.md#this-computers-sound-over-bluetooth) has a stop button instead of those, and the key that pauses says where to pause it.
 - **The volume**, under the name of what it changes: the TV's own speakers, or the speaker linked to the TV. An AV receiver says its level in dB, and goes up and down.
 - **Use as display**: the TV as [a wireless screen](wireless-screen.md), beside this one or showing the same. With two TVs or more, **Move to…** [goes on with what's on the TV on another one](using-beam.md#move-playback-to-another-tv). The first TV goes on until the other one plays, and what the move did, or why it couldn't, is said below.
 - **Remote** and **Cast**, which open the windows above for the same TV.

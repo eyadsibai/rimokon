@@ -6,9 +6,7 @@ import (
 	"testing"
 )
 
-// The transition runner preserves its Python witnesses, and on hosted CI
-// also invokes the native suite. Keep the actual job wired to the strict
-// launcher with the media dependencies required by both implementations.
+// Hosted CI needs the strict launcher and media tools so missing dependencies fail the job.
 func TestHostedE2EGateUsesTheStrictLauncher(t *testing.T) {
 	workflow, err := os.ReadFile("../../../.github/workflows/ci.yml")
 	if err != nil {

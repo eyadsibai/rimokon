@@ -241,7 +241,7 @@ func installBeam(source *os.File, dest string) error {
 	if err = os.Chmod(dest, 0o700); err != nil {
 		return err
 	}
-	// Tripwire for the removed Python LG tool.
+	// Mark any attempt to use the retired LG helper.
 	return os.WriteFile(filepath.Join(dir, "lgtv"), []byte("#!/bin/sh\ntouch \"$HOME/legacy-lgtv-ran\"\nexit 127\n"), 0o700)
 }
 

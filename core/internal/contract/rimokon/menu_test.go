@@ -69,7 +69,7 @@ func TestMenu_InstallIntoNothing(t *testing.T) {
 	if got := menu(t, h); got != want {
 		t.Errorf("installed twice, the menu is\n%s\nwant\n%s", got, want)
 	}
-	// An empty word is install too (bash's ${1:-install})
+	// An empty argument selects install too.
 	h.Beam("menu", "").Want(0, added, "")
 	if got := menu(t, h); got != want {
 		t.Errorf("installed with an empty word, the menu is\n%s\nwant\n%s", got, want)
@@ -192,8 +192,8 @@ func TestMenu_ThroughALink(t *testing.T) {
 	}
 }
 
-// The original scene suite also checked repeated install/remove in the same file,
-// including a second closing brace at the end of a hand-written menu.
+// Installing and removing entries repeatedly must preserve even an extra
+// closing brace at the end of a hand-written menu.
 func TestMenu_InstallRemoveRoundtrip(t *testing.T) {
 	t.Parallel()
 	mine := "{\n  // mine\n  \"x\": {\"label\": \"X\"},\n}\n"

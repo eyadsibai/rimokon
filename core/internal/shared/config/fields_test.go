@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// SetTVFields writes what tvcommon.set_tv_fields did, and refuses what it refused.
+// Check which TV fields a command may change in the config and learned file.
 func TestSetTVFieldsMatchesPython(t *testing.T) {
 	const atv = "default = 'den'\n# mine\n[tv.den]\nkind = 'androidtv'\nhost = '192.0.2.5'\nmac = 'aa'\n%s\n[environment]\nX = '1'\n"
 	on := []Field{{"adb", "1"}, {"adbport", "41000"}}

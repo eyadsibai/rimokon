@@ -592,7 +592,7 @@ func TestSafeSettings(t *testing.T) {
 		`true&&BEAM_TV_HOST=127.0.0.1`:           true,
 		`true; BEAM_TV_den=dlna\ 127.0.0.1`:      true,
 		`true; BEAM_TV_den='dlna 127.0.'0.1`:     true,
-		// beam's log, saying where an address goes: an unquoted value ends where bash's word does
+		// An unquoted address in a log ends at the word boundary.
 		"... rimokon ERROR [1] vol: exit 1 in 0.1s: set BEAM_TV_HOST=<tv ip> in /h/config (or run: rimokon setup)\n": true,
 		"x BEAM_TV_HOST=>f\n": true, "x BEAM_TV_HOST=|f\n": true, "x BEAM_TV_HOST=&\n": true, "x BEAM_TV_HOST=(\n": true,
 		"x BEAM_TV_HOST=192.0.2.7<f\n": false, "x BEAM_TV_HOST=tv|f\n": false, "x BEAM_TV_HOST=tv;f\n": false,
@@ -602,8 +602,8 @@ func TestSafeSettings(t *testing.T) {
 			t.Errorf("%q: %v", line, err)
 		}
 	}
-	// What bash, sourcing the config or what beam learned, can set a host with (#369): each
-	// line sets BEAM_TV_HOST (or BEAM_TV_den) to mytv
+	// Each line can set a TV host when a shell reads the settings, even without a
+	// simple assignment. The second pass must catch those forms (#369).
 	for line, ok := range map[string]bool{
 		`BEAM_TV_HOST[0]=mytv`:                                false,
 		`BEAM_TV_den[0]="dlna mytv"`:                          false,

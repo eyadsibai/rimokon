@@ -16,9 +16,8 @@ import (
 
 var ErrYTDLPInterpreterUnavailable = errors.New("the installed yt-dlp needs a resolved regular executable python3 interpreter")
 
-// YTDLPInterpreter finds the actual interpreter only if the explicitly
-// installed yt-dlp uses an env python3 shebang. Native yt-dlp or one with
-// an absolute interpreter needs no added program in the scratch PATH.
+// YTDLPInterpreter resolves the interpreter for an env shebang. A native binary
+// or a script with an absolute interpreter path needs no extra tool on PATH.
 func YTDLPInterpreter(tool, searchPath string) (string, error) {
 	f, err := os.OpenFile(tool, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -59,7 +58,7 @@ func YTDLPInterpreter(tool, searchPath string) (string, error) {
 			}
 		}
 		// env options and assignments can replace the private PATH or
-		// remove the bytecode environment guard before Python starts.
+		// remove the bytecode guard before the interpreter starts.
 		if len(words) > 0 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
 			return "", errors.New("the installed yt-dlp uses an unsupported env shebang: options and assignments before the interpreter are unsupported")
 		}
@@ -98,8 +97,8 @@ func YTDLPInterpreter(tool, searchPath string) (string, error) {
 	return "", ErrYTDLPInterpreterUnavailable
 }
 
-// Python short flags may be grouped. Options with arguments consume the
-// remainder of their own word (or the next one); their values aren't flags.
+// Short flags can be combined. An option that takes an argument consumes
+// the rest of its word or the next word. Its value may look like a flag.
 func absolutePythonIgnoresBytecodeGuard(args []string) bool {
 	ignores, protected, consume := false, false, false
 	for _, arg := range args {
@@ -133,8 +132,8 @@ func absolutePythonIgnoresBytecodeGuard(args []string) bool {
 	return ignores && !protected
 }
 
-// PythonInterpreterCommand is the private interpreter wrapper's body.
-// -B is explicit because Python's -E and -I disregard environment vars.
+// This wrapper applies only to the interpreter in the private PATH.
+// Include -B because -E and -I ignore environment variables.
 func PythonInterpreterCommand(interpreter string) string {
 	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + py.ShellQuote(interpreter) + ` -B "$@"`
 }

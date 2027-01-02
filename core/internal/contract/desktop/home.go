@@ -17,8 +17,7 @@ import (
 )
 
 // The wireless screen's contract tests (contract/screen, screentv, screensetup) share this: a
-// scratch home with beam installed in it, on a pretend desktop. It was
-// tests/contract/screen_harness.py.
+// scratch home with the program installed on a simulated desktop.
 //
 // The tests run it as its users do, `beam screen ...`, and check what it prints, its exit code,
 // the files it leaves and what became of the desktop.

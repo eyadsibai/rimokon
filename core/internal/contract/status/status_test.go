@@ -45,8 +45,7 @@ speaker.den.host = "127.0.0.51"
 speaker.den.pid = "5"
 `
 
-// deviceTools are what a TV or a speaker is reached with: none of these commands runs one
-// (the harness's own tripwires have the old TV tools).
+// deviceTools catch any command that tries to reach a TV or speaker directly.
 var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
 // to is changes to the simulator (lg.Sim.Set says what there is).
@@ -178,8 +177,8 @@ func decode(t *testing.T, text string) (v any) {
 	return v
 }
 
-// pyJSON is JSON text again as Python's json.dumps(ensure_ascii=False) writes it, its
-// objects' keys in the order they came: with indent, indent=2.
+// pyJSON preserves key order and non-ASCII text. For multi-line output it
+// indents each level by two spaces.
 func pyJSON(t *testing.T, text string, indent bool) string {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(text))
@@ -241,7 +240,7 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 	return nil
 }
 
-// pyString is a string as Python's json.dumps(ensure_ascii=False) quotes it.
+// pyString quotes a JSON string while leaving non-ASCII characters intact.
 func pyString(s string) string {
 	var b bytes.Buffer
 	b.WriteByte('"')

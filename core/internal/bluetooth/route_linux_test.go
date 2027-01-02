@@ -333,6 +333,32 @@ func TestWhatTheAgentAnswers(t *testing.T) {
 	}
 }
 
+// Any program on this computer can ask the agent while it's there. Only BlueZ gets an answer, also about the device
+// that's named.
+func TestTheAgentAnswersOnlyBlueZ(t *testing.T) {
+	w := newWorld(t, bluez.Options{Devices: with(func(d *bluez.Device) { d.PairWaits = make(chan struct{}) })})
+	w.start(Plan{Name: "JBL Go 3"})
+	w.await("an agent", func() bool { return w.blue.Agents() == 1 })
+	another, err := dbus.System()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer another.Close()
+	named := dbus.ObjectPath("/org/bluez/hci0/dev_" + strings.ReplaceAll(speaker, ":", "_"))
+	for agent, err := range w.blue.Ask(speaker, "RequestPinCode", "") {
+		if err != nil {
+			t.Errorf("BlueZ was answered %v", err)
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		pin, err := another.Call(ctx, agent, agentPath, agentType, "RequestPinCode", "o", named)
+		cancel()
+		var no *dbus.Error
+		if !errors.As(err, &no) {
+			t.Errorf("another program was answered %q, %v", pin, err)
+		}
+	}
+}
+
 func TestConnecting(t *testing.T) {
 	for name, x := range map[string]struct {
 		change func(*bluez.Device)

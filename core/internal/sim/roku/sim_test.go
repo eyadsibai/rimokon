@@ -136,7 +136,7 @@ func info(t *testing.T, s *Sim) map[string]string {
 	return out
 }
 
-// A test of Beam would use it like this: from the test's own process, through its methods.
+// Here the test runs the simulator in the same process and calls its methods directly.
 func TestFromGo(t *testing.T) {
 	simtest.Turn(t)
 	s := rokuOn(t, Options{})
@@ -171,7 +171,7 @@ func TestFromGo(t *testing.T) {
 	}
 }
 
-// What the retired Python simulator's own tests looked at, through ECP.
+// Exercise the player through ECP, as a client would.
 func TestECP(t *testing.T) {
 	simtest.Turn(t)
 	s := rokuOn(t, Options{})
@@ -223,7 +223,7 @@ func TestECP(t *testing.T) {
 	}
 }
 
-// What this one refuses where the Python one took it, and failed later (parity_test.go).
+// Reject invalid settings before a client tries to read them.
 func TestSet_WhatTheOtherTook(t *testing.T) {
 	simtest.Turn(t)
 	s := rokuOn(t, Options{})
@@ -244,7 +244,7 @@ func TestSet_WhatTheOtherTook(t *testing.T) {
 	}
 }
 
-// A method http.server had no handler for gets its 501, and the connection ends.
+// An unsupported method returns 501 and closes the connection.
 func TestUnsupportedMethod(t *testing.T) {
 	simtest.Turn(t)
 	s := rokuOn(t, Options{})
@@ -270,8 +270,7 @@ func TestUnsupportedMethod(t *testing.T) {
 	}
 }
 
-// With free ports it runs on 127.0.0.1 beside anything, as the Python suites run it, and says
-// where.
+// With automatic port selection, each instance reports its own ports.
 func TestFreePorts(t *testing.T) {
 	s := rokuOn(t, Options{Host: "127.0.0.1", Port: FreePort, SSDPPort: FreePort, Kind: "stick", Control: "limited"})
 	if s.Port() == 0 || s.Port() == DefaultPort || s.SSDPPort() == 0 || s.SSDPPort() == DefaultSSDPPort {

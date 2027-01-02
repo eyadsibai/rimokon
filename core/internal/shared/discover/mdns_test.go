@@ -31,8 +31,7 @@ func (a corpusAnswer) data(t testing.TB) []byte {
 	return b
 }
 
-// corpus are answers with what discover.py says of them, which tests/test_chromecast.py
-// holds it to.
+// corpus pairs recorded replies with the devices they describe.
 func corpus(t testing.TB) []corpusAnswer {
 	data, err := os.ReadFile("testdata/cast_answers.json")
 	if err != nil {

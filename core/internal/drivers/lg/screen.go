@@ -43,7 +43,7 @@ func tvScreenshot(call caller) (*image.Shot, error) {
 	}
 }
 
-// oserr is how Python prints an OSError about a file: "[Errno 2] No such file or directory: 'x'".
+// oserr includes the error number, reason and quoted file name.
 func oserr(err error, path string) string {
 	if s, ok := py.OSError(err); ok {
 		return s + ": " + py.Repr(path)
@@ -51,5 +51,5 @@ func oserr(err error, path string) string {
 	return err.Error()
 }
 
-// pyFloat is float(s) for a command-line argument (py.ParseFloat).
+// pyFloat parses a command line number, including underscores between digits.
 func pyFloat(s string) (float64, bool) { return py.ParseFloat(s) }

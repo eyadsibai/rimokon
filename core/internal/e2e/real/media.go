@@ -27,9 +27,8 @@ func (r *runner) tool(name string) bool {
 	return err == nil
 }
 
-// Some distributions install yt-dlp with an env python3 shebang. Make
-// only its resolved interpreter available in the scratch PATH while a
-// local link journey runs. Standalone yt-dlp needs no interpreter.
+// For yt-dlp with an env shebang, put its interpreter on the private PATH
+// for this journey only. A standalone binary needs no interpreter.
 func (r *runner) linkInterpreter() (func() error, error) {
 	nothing := func() error { return nil }
 	path, err := acceptance.YTDLPInterpreter(filepath.Join(r.root, "tools", "yt-dlp"), os.Getenv("PATH"))
@@ -52,9 +51,8 @@ func (r *runner) linkInterpreter() (func() error, error) {
 		}
 		cleanupLink = func() error { return os.Remove(link) }
 	}
-	// The explicitly installed media tool may use Python via an
-	// absolute shebang as well. Scope cache-write protection to the
-	// link journey and its cast/web children, then restore the setting.
+	// An absolute shebang can skip the wrapper. Disable bytecode writes for the
+	// link journey and its children, then restore the setting.
 	const bytecode = "PYTHONDONTWRITEBYTECODE"
 	previous, present := r.env[bytecode]
 	r.env[bytecode] = "1"
