@@ -454,7 +454,7 @@ rimokon present status
 
 `status` prints `Page 3/20`, or JSON with `--json`.
 
-The [phone remote](#from-your-phone) shows the page and has buttons for next, previous and stop while the presentation runs. Rimokon prepares the next page while you talk, so it comes quickly. A jump further takes some seconds. On an LG, the bar of the TV's own player covers the foot of each page for its first 3 seconds or so.
+The [phone remote](#from-your-phone) shows the page and has buttons for next, previous and stop while the presentation runs. Rimokon prepares the next page while you talk, so it comes quickly. A jump further takes some seconds. On an LG, the bar of the TV's own player covers the foot of each page for its first 5 seconds or so.
 
 **What it can show**
 
@@ -734,7 +734,7 @@ If someone opens another app while the TV is loading the message, Rimokon
 leaves it alone and exits with code 1. Switching away after the message
 appears is fine. The command never asks the TV to turn on.
 On an LG, the bar of the TV's own player covers the foot of the message for
-its first 3 seconds or so.
+its first 5 seconds or so.
 
 #### Preview a full-screen message
 

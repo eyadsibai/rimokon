@@ -63,7 +63,7 @@ func TestMain(m *testing.M) {
 	realWaits = [2]time.Duration{standbyWait, followFor}
 	standbyWait, followFor = time.Second, 5*time.Second
 	askedWaits = [5]time.Duration{messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds}
-	messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds = 2*time.Second, time.Second, 2*time.Second, 15*time.Second, 3*time.Second
+	messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds = 2500*time.Millisecond, 1750*time.Millisecond, 2*time.Second, 15*time.Second, 3*time.Second
 	if os.Getenv(syntheticOptIn) == "1" {
 		os.Setenv("RIMOKON_E2E_SIM", "1")
 		contract.Main(m, nil)
@@ -1331,5 +1331,5 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 // real run must keep them.
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
-	same(t, askedWaits, [5]time.Duration{6 * time.Second, 4 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
+	same(t, askedWaits, [5]time.Duration{9 * time.Second, 7 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
 }

@@ -16,11 +16,11 @@ import (
 const messageShows = "Showing message for"
 
 // messageHolds is how long each message is on the screen; the tests shorten it.
-var messageHolds = 6 * time.Second
+var messageHolds = 9 * time.Second
 
 // barGoes is how long after a message or a page is shown its screenshot is taken: an LG's player has its
-// bar over the foot of it for the first 3 s or so. The tests shorten it.
-var barGoes = 4 * time.Second
+// bar over the foot of it for the first 5 s or so. The tests shorten it.
+var barGoes = 7 * time.Second
 
 // messageFullScreen shows a message in English and one in Arabic, a screenshot of each, and ends each
 // with message --clear. What was on before has to be back.
@@ -65,7 +65,7 @@ func (r *runner) showMessage(ctx context.Context, diagnostic io.Writer, name, te
 }
 
 // filmFrom is before every second of the film that messageOverAFilm looks at, and after every one of a
-// message's own video, which starts at 0 and is paused at once.
+// message's own video, which starts at 0 and plays for a few.
 const filmFrom = 25
 
 // messageOverAFilm asks for a message while a silent film plays: without --over it's refused and the
@@ -135,7 +135,7 @@ func messageOverAFilm(ctx context.Context, r *runner, diagnostic io.Writer) (err
 // film is back.
 func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *dlna.Player) (samples []timingSample, err error) {
 	began := time.Now()
-	p, err := r.start(ctx, []string{"message", "--over", "--for", "6s", messageEnglish}, nil, childIO{})
+	p, err := r.start(ctx, []string{"message", "--over", "--for", "9s", messageEnglish}, nil, childIO{})
 	if err != nil {
 		return nil, err
 	}

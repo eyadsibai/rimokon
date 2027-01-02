@@ -141,9 +141,9 @@ type Options struct {
 // RealOpens is what a real LG took at most: 0.2 to 0.7 s on 2027-01-02, for the Web Browser and for Plex.
 const RealOpens = 700 * time.Millisecond
 
-// RealBar is what a real LG took at most: its bar went 4.1 to 4.5 s after it answered Play and said PLAYING,
-// on 2027-01-02, whether the video was paused by then or not.
-const RealBar = 4500 * time.Millisecond
+// RealBar is what a real LG took at most, on 2027-01-02: its bar mostly went 4 to 5 s after it said PLAYING,
+// whether the video was paused by then or not, and once was just fading after 6 s.
+const RealBar = 6 * time.Second
 
 // RealSaver is when a real LG had its screen saver, black with a clock, over a paused video: not yet after 2
 // minutes, and after 2.5, on 2027-01-02.

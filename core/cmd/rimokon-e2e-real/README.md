@@ -107,7 +107,7 @@ Seven more run only when `RIMOKON_E2E_RUN` names them, and are what v0.14.0 stil
 needs from a real LG. None plays a sound, raises the volume or wakes the TV. The run prints
 how long it expects them to take, and how long each took:
 
-- `message_full_screen` shows an English and an Arabic message for 6 s each, and ends
+- `message_full_screen` shows an English and an Arabic message for 9 s each, and ends
   each with `message --clear`. The app from before has to be back after each.
 - `message_over_a_film` plays a silent film with a keyframe every second. A message
   without `--over` has to be refused with the film going on. One with it has to end, and

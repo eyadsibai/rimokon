@@ -237,7 +237,7 @@ func TestAskedRefusesATVThatIsOff(t *testing.T) {
 func TestAskedCommandsNeedTheJourneysNamed(t *testing.T) {
 	r := &runner{root: "/scratch", intent: Intent{generic: true}}
 	r.selection.TV.Name = "living"
-	commands := [][]string{{"message", "--clear"}, {"message", "--for", "30s", messageArabic}, {"message", "--over", "--for", "6s", messageEnglish},
+	commands := [][]string{{"message", "--clear"}, {"message", "--for", "30s", messageArabic}, {"message", "--over", "--for", "9s", messageEnglish},
 		{"present", "living", "/scratch/Pictures/album"}, {"present", "stop"}, {"cast", "--audio", "/scratch/Videos/one.aiff", "/scratch/Videos/two.mp3", "/scratch/Videos/three.flac"},
 		{"cast", "--transcode", "/scratch/Videos/one.mp4"}, {"activity", roomScene}, {"activity", "stop"}}
 	for _, args := range commands {

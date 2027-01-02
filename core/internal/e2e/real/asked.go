@@ -32,7 +32,7 @@ var askedJourneys = []journey{
 // aboutSeconds is about how long each takes, putting the TV back included. They were measured on the
 // simulated LG, which loads a video as slowly as a real one (lg.RealLoad).
 var aboutSeconds = map[string]int{
-	"message_full_screen": 30, "message_over_a_film": 35, "present_pages": 100, "cast_sound_only": 45,
+	"message_full_screen": 35, "message_over_a_film": 40, "present_pages": 100, "cast_sound_only": 45,
 	"whose_video": 70, "status_after_resume": 20, "activity_plan_and_start": 10,
 }
 
@@ -115,7 +115,7 @@ func allowedAsked(r *runner, args []string) bool {
 	for _, fixed := range [][]string{
 		sounds,
 		{"message", "--for", messageMost, messageEnglish}, {"message", "--for", messageMost, messageArabic},
-		{"message", messageEnglish}, {"message", "--over", "--for", "6s", messageEnglish}, {"message", "--clear"},
+		{"message", messageEnglish}, {"message", "--over", "--for", "9s", messageEnglish}, {"message", "--clear"},
 		{"present", name, r.album()}, {"present", name, r.document()},
 		{"present", "next"}, {"present", "prev"}, {"present", "stop"},
 		{"cast", video(filmClipName)}, {"cast", "seek", "30"},
