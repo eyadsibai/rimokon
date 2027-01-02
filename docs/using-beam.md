@@ -1605,7 +1605,7 @@ rimokon web --simple
 
 The link it prints opens that layout, and so does a home-screen app made from it. It works for [a guest's link](#a-link-for-a-guest) too.
 
-- The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. An iPhone with iOS 15 or older can't do that: its buttons stay side by side, and the words grow less.
+- The words grow with the phone's text size. On Android that takes Chrome 146 or newer. When they get too large for three buttons side by side, the buttons take more lines. An iPhone with iOS 15 or older can't do that: its buttons stay side by side, and the words grow less.
 - If the phone asks for more contrast, the page is black and white. Only the power button and the messages keep their colours.
 - It shows the buttons that the TV takes. A TV for casting only has no power button and no arrows, and a speaker on its own has just its volume and playback.
 - The button for Arabic is there on every phone. It changes the page with all buttons as well.
