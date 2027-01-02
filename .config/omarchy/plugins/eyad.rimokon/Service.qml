@@ -155,7 +155,7 @@ Item {
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
-      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: null, several: false }
+      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: typeof tv.playing.duration === "number" ? tv.playing.duration : null, several: false }
     return null
   }
   // A video is called by its name, without what kind of file it is
