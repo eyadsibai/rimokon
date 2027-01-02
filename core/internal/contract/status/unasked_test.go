@@ -67,6 +67,43 @@ func TestOnlyAPersonsCommandPairs(t *testing.T) {
 	}
 }
 
+// A remote that has lost its TV connects again every 3 seconds while it's open, in the Linux app and the Mac's (#185).
+// Opening it may have the TV ask. What it does after that never asks twice, also when the TV has forgotten this
+// computer meanwhile, which then asks when it's shown the key.
+func TestARemoteThatConnectsAgainHasTheTVAskOnce(t *testing.T) {
+	refused := func(t *testing.T, h *contract.Home, says string) {
+		t.Helper()
+		p := h.Start("tv", "pipe", "--target")
+		p.CloseInput()
+		if r := p.Wait(); r.Code != 1 || !strings.Contains(r.Err, says) {
+			t.Errorf("a pipe to a TV that isn't paired: exit %d %q", r.Code, r.Err)
+		}
+	}
+	const pairIt = "rimokon pair" // the remote's window may show it
+	t.Run("never paired", func(t *testing.T) {
+		t.Parallel()
+		h, asked := unpaired(t, "lg")
+		refused(t, h, "403 User denied access")
+		for range 3 {
+			refused(t, h.With("BEAM_NO_PAIRING=1"), pairIt)
+		}
+		if n := asked(); n != 1 {
+			t.Errorf("the TV asked %d times", n)
+		}
+	})
+	t.Run("forgotten", func(t *testing.T) {
+		t.Parallel()
+		f := forgets(t, "lg", to{})
+		before := f.asked()
+		for range 4 {
+			refused(t, f.With("BEAM_NO_PAIRING=1"), pairIt)
+		}
+		if n := f.asked() - before; n != 1 {
+			t.Errorf("the TV asked %d times", n)
+		}
+	})
+}
+
 // Nor does a sleep timer when it goes off, though a person set it: nobody may be there by then.
 func TestASleepTimerDoesntPair(t *testing.T) {
 	h := newTV(t) // pairs

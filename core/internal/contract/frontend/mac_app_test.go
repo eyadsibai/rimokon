@@ -57,12 +57,14 @@ case "$*" in
                    echo '{"checked": true, "apps": []}' ;;
   *' mute') held mute ;;
   *'tv pipe'*)
+    printf '%s\n' "${BEAM_NO_PAIRING:-asks}" >> "$HOME/pipe-asks" # whether it may have the TV ask about the Mac
     trap '' TERM # it takes what it was sent last, and ends with its stdin
     if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit 1; fi
     if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
     held pipe
     echo '{"ready": true}'
-    if [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
+    if [ -e "$HOME/pipe-says-once" ]; then cat "$HOME/pipe-says-once"; rm "$HOME/pipe-says-once"
+    elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     echo $$ > "$HOME/pipe.pid"
     exec cat >> "$HOME/pipe-got"
     ;;
@@ -86,9 +88,15 @@ func TestMacFake(t *testing.T) {
 	h.File("move-says", "moved\n", 0o600)
 	h.File("move-code", "1", 0o600)
 	h.Run("rimokon", "-t", "=living", "move", "=den").Want(1, "moved\n", "")
-	p := h.Run("rimokon", "-t", "=living", "tv", "pipe", "--target") // its stdin has ended
-	if p.Code != 0 || strings.Count(p.Out, "\n") != 3 {
-		t.Errorf("the pipe: exit %d, %q", p.Code, p.Out)
+	h.File("pipe-says-once", `{"power": "Active Standby"}`+"\n"+`{"power": "Active"}`+"\n", 0o600)
+	for i, h := range []*contract.Home{h, h.With("BEAM_NO_PAIRING=1")} {
+		p := h.Run("rimokon", "-t", "=living", "tv", "pipe", "--target") // its stdin has ended
+		if p.Code != 0 || strings.Count(p.Out, "\n") != 4-i {
+			t.Errorf("pipe %d: exit %d, %q", i, p.Code, p.Out)
+		}
+	}
+	if got := written(t, h.Path("pipe-asks")); got != "asks\n1\n" {
+		t.Errorf("whether the pipes may have the TV ask: %q", got)
 	}
 	h.File("inputs.json", `[{"id": "HDMI_1"}]`, 0o600)
 	h.File("hold-inputs", "", 0o600)
@@ -132,8 +140,8 @@ func TestMacFake(t *testing.T) {
 	if _, err := strconv.Atoi(strings.TrimSpace(string(pid))); err != nil {
 		t.Error(err)
 	}
-	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living move =den\n-t =living tv pipe --target\n" +
-		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
+	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living move =den\n" +
+		"-t =living tv pipe --target\n-t =living tv pipe --target\n-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
 		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
 		t.Errorf("it wrote down %q", got)

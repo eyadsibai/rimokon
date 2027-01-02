@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +32,7 @@ func TestMacPipeVolumeSimulator(t *testing.T) {
   [ -f "$1" ]
 }
 case "$*" in
+  *'tv pipe --target'*) echo "${BEAM_NO_PAIRING:-asks}" >> "$HOME/pipes" ;; # and whether it may have the TV ask about the Mac
   *'status --json --target --remote-controls')
     if [ -f "$HOME/alternate-status" ] || [ -f "$HOME/hold-alternate-remote" ]; then
       rm -f "$HOME/alternate-status"
@@ -239,6 +241,44 @@ fi`)
 	await("LEGACY")
 	h.File("legacy-status", "ready", 0o600)
 	h.File("legacy-ready", "ready", 0o600)
+
+	// The remote loses its TV and connects again by itself. That doesn't have the TV ask about the Mac, or only
+	// once if the TV has forgotten it.
+	pipes := func() []string {
+		t.Helper()
+		data, err := os.ReadFile(h.Path("pipes"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Fields(string(data))
+	}
+	away := func() {
+		t.Helper()
+		sim.Set(map[string]any{"power": "off"})
+		awaitFile("lost")
+		sim.Set(map[string]any{"power": "on"})
+		if err := os.Remove(h.Path("lost")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	await("AWAY")
+	prompts := lgSim.State().Prompts
+	away()
+	await("BACK")
+	if got := lgSim.State().Prompts; got != prompts {
+		t.Fatalf("a TV that knows the Mac asked %d times as the remote came back", got-prompts)
+	}
+	sim.Set(map[string]any{"forget": true, "pairing": "deny"})
+	tried := len(pipes())
+	away()
+	h.Within(30*time.Second, "five more tries", func() bool { return len(pipes()) >= tried+5 || p.Ended() })
+	if got := lgSim.State().Prompts; got > prompts+1 {
+		t.Errorf("a TV that has forgotten the Mac asked %d times", got-prompts)
+	}
+	if all := pipes(); all[0] != "asks" || slices.Contains(all[1:], "asks") {
+		t.Errorf("more than the remote's opening may have the TV ask: %v", all)
+	}
+	h.File("refused", "", 0o600)
 	result := p.Wait()
 	if result.Code != 0 || !strings.Contains(result.Out, "PASS volume and mute from pipe") {
 		t.Fatalf("Mac volume pipe: exit %d\n%s\n%s", result.Code, result.Out, result.Err)

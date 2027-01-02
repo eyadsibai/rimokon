@@ -31,7 +31,7 @@ func TestMacAppsWindows(t *testing.T) {
 func TestMacRemotesSecondGuards(t *testing.T) {
 	session := read(t, "macos", "Sources", "Beam", "RemoteSession.swift")
 	for want, why := range map[string]string{
-		"private func ended(_ code: Int32, _ reason: String) {\n        cancelHold()": "a held key's next beat finds the pipe gone, and lets go too",
+		"private func ended(_ code: Int32, _ reason: String) {\n        discardInput()": "a held key's next beat finds the pipe gone, and lets go too",
 		"pipe === press.pipe":    "a new pipe has let go of the key already",
 		"wanted && pipeReady":    "a pipe that's not wanted any more isn't ready either",
 		`pipeArgs(["tv", "on"])`: "it runs only where no TV is bound, and names none there",

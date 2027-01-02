@@ -26,6 +26,7 @@ struct TVPipeVolume {
 /// The remote's connection to the TV: one `beam tv pipe` held open while the
 /// window is, so pointer moves don't start a process each. Lines in are keys,
 /// pointer moves and text; lines out say whether it's ready, what plays and the TV's audio.
+/// One that ends by itself is opened again a little later, for as long as the window is there.
 @MainActor
 final class RemoteSession: ObservableObject {
     @Published var connected = false
@@ -38,12 +39,19 @@ final class RemoteSession: ObservableObject {
     @Published var keyError = ""
     private var keyErrorClear: Timer?
     @Published var error = ""
-    /// What the remote's window says under the TV's name: that it isn't paired (#884) before the pipe's own
-    /// error, which says less
+    /// What the remote's window says under the TV's name: why the TV can't be controlled (#884, #185) before the
+    /// pipe's own error, which says less. Where rimokon status doesn't know why either, the error says more
     func line(_ store: Store) -> String {
-        if store.notPaired && !connected { return store.statusLine }
+        if turnsOn(store) { return localized("Turning the TV on…", "جارٍ تشغيل التلفاز…") }
+        if !connected, let why = store.why, why != .other || error.isEmpty { return store.statusLine }
         return !error.isEmpty ? error : !keyError.isEmpty ? keyError : connected ? store.statusLine : "Connecting…"
     }
+    /// Opening the remote turned the TV on, which takes it a while
+    func turnsOn(_ store: Store) -> Bool {
+        waking && !store.tvOn && (store.why == nil || store.why == .off || store.why == .unreachable)
+    }
+    @Published private var waking = false
+    private var wakeGiveUp: Timer?
     @Published var playingTitle = ""
     /// Where the video is and how long it is, in seconds. No length, as in an ad: there's nothing to jump in
     @Published private(set) var playingAt: Double = 0
@@ -72,8 +80,10 @@ final class RemoteSession: ObservableObject {
     private var flush: Timer?
     private var sentText = ""
     private var wanted = false
-    // Whether to wake the TV is decided once per opening, on its first power report. After
-    // that a TV turned off with the remote open stays off, and isn't woken again and again.
+    private var again: Timer?   // the next try, after the pipe ended by itself
+    private var power = ""      // the TV's, as this pipe said it last
+    // Whether to wake the TV is decided once per opening, on its first power report, or as the first
+    // pipe ends. After that a TV turned off with the remote open stays off, and isn't woken again and again.
     private var wakeDecided = false
 
     private var targetTVID = ""
@@ -98,14 +108,20 @@ final class RemoteSession: ObservableObject {
 
     func start() {
         wanted = true
-        guard pipe == nil || !(pipe?.running ?? false) else { return }
-        cancelHold()
+        connect()
+    }
+
+    private func connect() {
+        again?.invalidate()
+        again = nil
+        guard wanted, !(pipe?.running ?? false) else { return }
         nativeKeys.removeAll()
-        if targetProtocol { discardLGInput() }
+        discardInput()
         pipe?.stop()
         flush?.invalidate()
         connected = false
         pipeReady = false
+        power = ""
         targetTVID = store?.boundTVID ?? ""
         audioTarget = nil
         targetProtocol = store?.tvKind == "lg"
@@ -124,19 +140,35 @@ final class RemoteSession: ObservableObject {
             args.append("--target")
             if wakeOnOpen && !wakeDecided, let token = store?.wakeTarget, !token.isEmpty {
                 args += ["--wake-on-open", "--wake-target=" + token]
+                wakes()
             }
         }
-        p.start("beam", pipeArgs(args), stdin: true)
+        // The first one may have the TV ask whether to pair, once. Those after it never do.
+        let asks = store?.mayAskToPair ?? true
+        store?.mayAskToPair = false
+        p.start("beam", pipeArgs(args), stdin: true, environment: asks ? [:] : ["BEAM_NO_PAIRING": "1"])
         guard p.running else { return }
         flush = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.flushPointer() }
         }
     }
 
+    /// If the TV isn't there in 40 seconds, it isn't coming (Wake-on-LAN off in its settings, say).
+    private func wakes() {
+        waking = true
+        wakeGiveUp?.invalidate()
+        wakeGiveUp = Timer.scheduledTimer(withTimeInterval: 40, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.waking = false }
+        }
+    }
+
     func stop() {
-        cancelHold()
-        if targetProtocol { discardLGInput() }
+        discardInput()
         wanted = false
+        again?.invalidate()
+        again = nil
+        wakeGiveUp?.invalidate()
+        waking = false
         flush?.invalidate()
         flush = nil
         pipe?.stop()
@@ -155,20 +187,26 @@ final class RemoteSession: ObservableObject {
     func rebindAudio(to target: TVAudioTarget?) {
         guard targetProtocol else { return }
         updateControlReadiness()
-        if !canSend { discardLGInput() }
+        if !canSend { discardInput() }
         guard wanted, let target, let audioTarget else { return }
         if target == audioTarget { lastRebindTarget = nil; return }
         guard target != lastRebindTarget else { return }
         lastRebindTarget = target
+        replace()
+    }
+
+    /// Another pipe in place of the one that's open. It doesn't wake the TV.
+    private func replace() {
         playingTitle = ""
         playingLength = 0
         pipe?.stop()
         pipe = nil
         wakeDecided = true
-        start()
+        connect()
     }
 
-    private func discardLGInput() {
+    /// The next pipe doesn't know what was typed through the last one, or whether it's still there.
+    private func discardInput() {
         cancelHold()
         if tvKeyboard || !sentText.isEmpty { typingNeedsFreshStart = true }
         sentText = ""
@@ -194,14 +232,28 @@ final class RemoteSession: ObservableObject {
             updateControlReadiness()
             padKind = m.str("pad").isEmpty ? "pointer" : m.str("pad")
             tvInfo = (m["info"] as? Bool) != false
+            // What was said of a TV that couldn't be controlled is over now
+            if store?.why != nil { store?.refresh(reconcile: true) }
         }
-        if let power = m["power"] as? String, !wakeDecided {
-            wakeDecided = true
-            // With Quick Start+ an off TV still answers; opening the remote wakes it. In
-            // Screen Off the TV is on with its panel dark (#131): that stays as it is
-            if !targetProtocol && wakeOnOpen && power != "Active" && power != "Screen Off" {
-                Shell.fire("beam", pipeArgs(["tv", "on"]))
-                pipe?.write("wake")
+        if let power = m["power"] as? String {
+            let before = self.power
+            self.power = power
+            if !wakeDecided {
+                wakeDecided = true
+                // With Quick Start+ an off TV still answers; opening the remote wakes it. In
+                // Screen Off the TV is on with its panel dark (#131): that stays as it is
+                if !targetProtocol && wakeOnOpen && power != "Active" && power != "Screen Off" {
+                    Shell.fire("beam", pipeArgs(["tv", "on"]))
+                    pipe?.write("wake")
+                    wakes()
+                }
+            }
+            if power == "Active" || power == "Screen Off" { waking = false }
+            // An LG takes no keys from a pipe that was opened in standby, or in Screen Off, once it's on.
+            // "off" is said before there's a connection
+            if targetProtocol && power == "Active" && !["", "off", "Active"].contains(before) {
+                replace()
+                return
             }
         }
         if let k = m["keyboard"] as? Bool { tvKeyboard = k }
@@ -241,8 +293,7 @@ final class RemoteSession: ObservableObject {
     }
 
     private func ended(_ code: Int32, _ reason: String) {
-        cancelHold()
-        if targetProtocol { discardLGInput() }
+        discardInput()
         connected = false
         pipeReady = false
         audioTarget = nil
@@ -250,7 +301,16 @@ final class RemoteSession: ObservableObject {
         flush = nil
         tvInfo = true
         keyError = ""
-        if code != 0 && wanted { error = reason.isEmpty ? "Lost the TV" : reason }
+        playingTitle = ""
+        playingLength = 0
+        wakeDecided = true
+        guard wanted else { return }
+        if code != 0 { error = reason.isEmpty ? "Lost the TV" : reason }
+        // The error stays until it's connected, so that the line doesn't change with every try
+        again?.invalidate()
+        again = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
+            Task { @MainActor in self?.connect() }
+        }
     }
 
     func send(_ line: String) {

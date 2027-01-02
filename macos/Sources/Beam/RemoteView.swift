@@ -33,6 +33,7 @@ struct RemoteView: View {
             } message: { picked in
                 Text("Control \(title(picked)) instead?")
             }
+            .onDisappear { store.mayAskToPair = true }   // the window is closed: opening it is asking again
     }
 
     private func title(_ picked: String) -> String {
@@ -145,7 +146,8 @@ private struct TVRemoteView: View {
 
     /// The header's line is a failure: the remote's own, or an action's (an app that didn't open)
     private var failed: Bool {
-        !session.error.isEmpty || !session.keyError.isEmpty || (session.connected && store.busy.isEmpty && store.failing)
+        !session.turnsOn(store) && !session.error.isEmpty || !session.keyError.isEmpty
+            || (session.connected && store.busy.isEmpty && store.failing)
     }
 
     private var header: some View {
@@ -157,7 +159,8 @@ private struct TVRemoteView: View {
                 Text(session.line(store))
                     .font(.caption)
                     .foregroundStyle(failed ? Color.red : Color.secondary)
-                    .lineLimit(1)
+                    .lineLimit(session.connected ? 1 : 3)   // why there's no connection, and what to do about it
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if !cec && !store.controlOnly {

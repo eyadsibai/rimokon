@@ -46,6 +46,34 @@ struct TVAudioTarget: Equatable {
     let endpoint: String
 }
 
+/// Why the TV can't be controlled, by the reason in `beam status --json`.
+enum WhyNot: String, CaseIterable {
+    case off, unreachable, searching, other   // other: also one that this app doesn't know
+    case anotherDevice = "another_device"
+    case notPaired = "not_paired"
+    case pairingRefused = "pairing_refused"
+
+    /// The status line for it, in English and in Arabic
+    var lines: (english: String, arabic: String) {
+        switch self {
+        case .off: return ("Off", "مطفأ")
+        case .unreachable: return ("Can't reach the TV. It may be off", "يتعذّر الوصول إلى التلفاز. قد يكون مطفأ")
+        case .searching: return ("Looking for the TV on the network…", "جارٍ البحث عن التلفاز على الشبكة…")
+        case .anotherDevice: return ("Another device has the TV's address: run rimokon setup", "جهاز آخر يستخدم عنوان التلفاز: شغّل rimokon setup")
+        case .notPaired: return ("Not paired: run rimokon pair", "غير مقترن: شغّل rimokon pair")
+        case .pairingRefused: return ("No longer paired with this Mac: run rimokon pair", "لم يعد مقترنًا بجهاز Mac هذا: شغّل rimokon pair")
+        case .other: return ("Can't check the TV: run rimokon status", "تعذّر التحقق من التلفاز: شغّل rimokon status")
+        }
+    }
+
+    var line: String { localized(lines.english, lines.arabic) }
+}
+
+/// A line in the Mac's language
+func localized(_ english: String, _ arabic: String) -> String {
+    Locale.current.language.languageCode?.identifier == "ar" ? arabic : english
+}
+
 /// What `beam status --json` says, and the actions the panel and windows take.
 /// The same commands the Omarchy bar widget runs.
 @MainActor
@@ -57,7 +85,7 @@ final class Store: ObservableObject {
     @Published var controlOnly = false
     @Published private var volumeSteps = false
     @Published var reachable = false
-    @Published var notPaired = false  // the TV answers, but doesn't take keys from this Mac
+    @Published private(set) var why: WhyNot?   // why the TV can't be controlled; nil when it can be
     @Published var tvOn = false
     @Published var power = ""
     @Published var screenOff = false  // an LG TV in Screen Off: on, the panel dark (the switch turns it off)
@@ -86,6 +114,9 @@ final class Store: ObservableObject {
     // Remote. The panel's existing TV selector still uses the saved default.
     private(set) var boundTVID: String?
     var mayWakeOnPipeOpen: Bool { boundTVID == nil }
+    /// The next connection is one that somebody asked for, by opening the remote or going back to the TV in it: a
+    /// TV that isn't paired may ask about this Mac then. It doesn't for those that the remote makes by itself.
+    var mayAskToPair = true
     func tvArgs(_ words: [String]) -> [String] { pinned(words, to: boundTVID ?? "") }
 
     var speakerMode: Bool { selectedSpeakerID != nil }
@@ -190,7 +221,7 @@ final class Store: ObservableObject {
         if !lastError.isEmpty { return lastError }
         if !showNotice.isEmpty { return showNotice }
         if !loaded { return "Looking for the TV…" }
-        if notPaired { return "Not paired: run rimokon pair" }
+        if let why { return why.line }
         if !reachable { return "Can't reach the TV" }
         if !tvOn { return "Off" }
         if screenOff { return "On · screen off" }
@@ -335,7 +366,7 @@ final class Store: ObservableObject {
         tvEndpoint = tv.str("endpoint")
         wakeTarget = tv.str("wake_target")
         reachable = tv.bool("reachable")
-        notPaired = tv["paired"] as? Bool == false
+        why = tv.str("reason").isEmpty ? nil : WhyNot(rawValue: tv.str("reason")) ?? WhyNot.other
         power = tv.str("power")
         screenOff = tv.bool("screen_off")
         // sleep_at is the deadline itself; sleep_in was sampled before the TV answered
@@ -673,6 +704,7 @@ final class Store: ObservableObject {
             clearSelection()
             selectedSpeakerID = nil
             if !pollWhenIdle { boundTVID = tv.id }
+            mayAskToPair = true
             loaded = false
             refresh()
         }
