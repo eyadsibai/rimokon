@@ -1,5 +1,5 @@
 // The toolbar button: sends the tab you're on, to the TV you pick, now or to the queue.
-import { api, clock, getPairing, getSettings, isWebLink, listTVs, sendLink, YOUTUBE } from "./common.js";
+import { api, clock, getPairing, getSettings, isWebLink, listTVs, sendLink, shownName, YOUTUBE } from "./common.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,7 +45,8 @@ async function main() {
     return;
   }
   $("paired").hidden = false;
-  $("link").textContent = tab.title ? `${tab.title}\n${url}` : url;
+  $("title").textContent = tab.title || "";
+  $("link").textContent = url;
 
   const settings = await getSettings();
   const { last } = await api.storage.local.get("last");
@@ -72,12 +73,12 @@ async function main() {
   const box = $("tv");
   const first = document.createElement("option");
   first.value = "";
-  first.textContent = current ? `The current TV (${current.name})` : "The current TV";
+  first.textContent = current ? `The current TV (${shownName(current.name)})` : "The current TV";
   box.append(first);
   for (const t of tvs) {
     const o = document.createElement("option");
     o.value = t.name;
-    o.textContent = t.name;
+    o.textContent = shownName(t.name);
     box.append(o);
   }
   box.value = names.has(settings.tv) ? settings.tv : "";

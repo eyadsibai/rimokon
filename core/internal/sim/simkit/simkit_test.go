@@ -582,6 +582,22 @@ func TestListenWaitsForAPortJustClosed(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer l.Close()
+	// So is a UDP port
+	udp, err := ListenPacket("127.0.0.1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	searches := udp.LocalAddr().(*net.UDPAddr).Port
+	heldUDP, err := udp.(*net.UDPConn).File()
+	if err != nil {
+		t.Fatal(err)
+	}
+	udp.Close()
+	time.AfterFunc(50*time.Millisecond, func() { heldUDP.Close() })
+	if udp, err = ListenPacket("127.0.0.1", searches); err != nil {
+		t.Fatal(err)
+	}
+	defer udp.Close()
 	if other, err := Listen("127.0.0.1", port); !errors.Is(err, syscall.EADDRINUSE) {
 		t.Errorf("a port that stays taken: %v, %v", other, err)
 	}

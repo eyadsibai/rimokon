@@ -238,6 +238,12 @@ func episode(id string, n int) object {
 		"ImageTags": object{}, "MediaSources": []object{{"Id": "src" + id, "Container": "mp4", "MediaStreams": []object{}}}}
 }
 
+// stopped is an item that was stopped so many seconds in, at that time.
+func stopped(item object, at float64, when string) object {
+	item["UserData"] = object{"PlaybackPositionTicks": int64(at * 1e7), "LastPlayedDate": when}
+	return item
+}
+
 // jellyfin signs alice in. Its libraries: recent, and what any search finds (the movie, the
 // show, and one of its episodes by its own name too); the show's episodes by its id.
 func jellyfin(t *testing.T) *server {
@@ -266,6 +272,7 @@ func jellyfinContent() func(asked) (int, any) {
 	recent := []object{movie("m1"), episode("e3", 3)}
 	found := []object{movie("m1"), {"Id": "series1", "Name": "Severance", "Type": "Series"}, episode("e2", 2)}
 	episodes := map[string][]object{"series1": {episode("e1", 1), episode("e2", 2), episode("e3", 3)}}
+	begun := []object{stopped(movie("m2"), 1801.5, "2024-05-03T20:00:00.1234567Z"), stopped(episode("e2", 2), 62, "2024-05-01T20:00:00Z")}
 	return func(a asked) (int, any) {
 		switch {
 		case a.Path == "/System/Info":
@@ -274,6 +281,8 @@ func jellyfinContent() func(asked) (int, any) {
 			return 200, []object{{"Name": "Bob", "Id": "u2"}, {"Name": "Alice", "Id": "u1"}}
 		case a.Path == "/Sessions/Logout" && a.Method == http.MethodPost:
 			return 204, []byte{}
+		case a.Path == "/UserItems/Resume" && a.Query.Get("userId") == "u1" && a.Query.Get("mediaTypes") == "Video":
+			return 200, object{"Items": limit(begun, cmpOr(a.Query.Get("limit"), "100")), "TotalRecordCount": len(begun)}
 		case a.Path == "/Items":
 			items := recent
 			if a.Query.Has("searchTerm") {
@@ -323,6 +332,10 @@ func plexWithToken(t *testing.T, expected string) *server {
 		"/library/metadata/10/allLeaves": {plexEpisode("31", 1), plexEpisode("32", 2)},
 		"/library/metadata/20/children":  {plexEpisode("32", 2), plexEpisode("33", 3)},
 	}
+	dune, next, old := plexMovie(nil), plexEpisode("33", 3), plexEpisode("32", 2)
+	dune["viewOffset"], dune["lastViewedAt"] = 3723900, 1714680000 // 2024-05-02T20:00:00Z
+	old["viewOffset"], old["lastViewedAt"] = 5000, 1714500000
+	begun := []object{dune, next, old, {"ratingKey": "10", "type": "show", "title": "The Bear"}}
 	return newServer(t, func(a asked) (int, any) {
 		// The original HTTP stand-in read header bytes as Latin-1. Keep that behavior
 		// for the non-ASCII token case too.
@@ -345,6 +358,10 @@ func plexWithToken(t *testing.T, expected string) *server {
 			what = object{"Directory": sections}
 		case a.Path == "/hubs/search":
 			what = object{"Hub": hubs}
+		case a.Path == "/hubs/continueWatching":
+			// Plex's documentation has the other lists of the home page beside it
+			what = object{"Hub": []object{{"hubIdentifier": "home.movies.recent", "type": "movie", "Metadata": []object{plexMovie(nil)}},
+				{"hubIdentifier": "home.continue", "type": "mixed", "Metadata": limit(begun, cmpOr(a.Query.Get("count"), "100"))}}}
 		case ok:
 			what = object{"Metadata": limit(items, cmpOr(a.Query.Get("X-Plex-Container-Size"), "100"))}
 		default:

@@ -5,6 +5,8 @@ struct SpeakerEntry: Identifiable, Hashable {
     let kind: String
     /// What people call its kind, as beam says it
     let brand: String
+    /// A cast can play its sound there
+    let canCast: Bool
 
     var title: String { id.replacingOccurrences(of: "_", with: " ").capitalized }
     var label: String { brand.isEmpty ? title : title + " · " + brand }
@@ -13,6 +15,7 @@ struct SpeakerEntry: Identifiable, Hashable {
         id = row.str("id").isEmpty ? row.str("name") : row.str("id")
         kind = row.str("kind")
         brand = row.str("kind_name")
+        canCast = row.bool("can_cast")
     }
 }
 

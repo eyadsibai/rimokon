@@ -36,9 +36,7 @@ func TestForegroundHelper(t *testing.T) {
 }
 
 func TestForegroundExecHelper(t *testing.T) {
-	if !slices.Contains(os.Args, foregroundExecTestRun) {
-		t.Skip("foreground child helper")
-	}
+	asChild(t, foregroundExecTestRun)
 	os.Exit(RunChild(func(ctx context.Context, tool string, args []string, input string) int {
 		if demomode.Active() == nil || os.Getenv("LGTV_HOST") != "" || os.Getenv("HTTP_PROXY") != "" || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
 			return 40

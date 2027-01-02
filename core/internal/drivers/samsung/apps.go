@@ -256,11 +256,11 @@ func listMatch(q string, list []device.App) (device.App, bool) {
 	return device.App{}, false
 }
 
-// Launch opens an app over REST. One the TV hasn't is its 404: "the TV doesn't have
-// <name>". Opening with parameters (a link) isn't in the Go driver yet.
 // NoLaunchParams: Samsung's launch takes none (device.NoLaunchParams).
 func (s *session) NoLaunchParams() {}
 
+// Launch opens an app over REST. One the TV hasn't is its 404: "the TV doesn't have <name>". It gives the app nothing to
+// open: a video for YouTube and a page for the browser go over the remote's connection (launch.go).
 func (s *session) Launch(ctx context.Context, a device.App, params device.Params) error {
 	if len(params) > 0 {
 		return device.Unsupported("open an app with --params")

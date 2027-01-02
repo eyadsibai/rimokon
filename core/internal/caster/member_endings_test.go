@@ -43,7 +43,7 @@ func TestHowAMemberEnds(t *testing.T) {
 			sent := &Sent{}
 			screen := &stage{}
 			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{}, changed: func() {}, log: func(string, string) {},
-				formats: map[bool]*format{false: {sent: sent}, true: {sent: sent}}}
+				formats: map[way]*format{byDLNA: {sent: sent}, byCast: {sent: sent}}}
 			m := &member{g: g, name: "a", tv: tv{screen: screen}, via: c.via, device: memberDevice{ips: []string{ip}}}
 			g.members = []*member{m}
 			m.starting()
@@ -80,7 +80,7 @@ func TestAMemberStartsFurtherIn(t *testing.T) {
 		now := time.Unix(1_800_000_000, 0)
 		screen := &stage{say: looked{state: "PLAYING"}, noSeeks: refusals}
 		g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{}, changed: func() {}, log: func(string, string) {},
-			formats: map[bool]*format{false: {}}}
+			formats: map[way]*format{byDLNA: {}}}
 		m := &member{g: g, name: "a", tv: tv{screen: screen}, via: "dlna", on: memberOn{mode: "direct", length: 600}}
 		g.members = []*member{m}
 		m.starting()

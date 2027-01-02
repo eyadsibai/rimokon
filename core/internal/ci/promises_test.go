@@ -25,7 +25,7 @@ var promises = []*regexp.Regexp{
 }
 
 // planned are things that pages mention before they exist. Each sentence with one of them has to call it planned.
-var planned = []string{"Fire TV", "doesn't need Quickshell", "Windows tray"}
+var planned = []string{"Windows tray"}
 
 var calledPlanned = regexp.MustCompile(`\b(planned|future|is next|preview|isn't supported yet)\b`)
 
@@ -149,8 +149,8 @@ func TestPromisesAreFound(t *testing.T) {
 		{"It finds every TV you have.", "promises to find TVs"},
 		{"Your TVs are found automatically.", "promises to find TVs"},
 		{"| Found by `rimokon setup` | Yes |", "promises to find TVs"},
-		{"Use it with a Fire TV.", "doesn't say that this is planned"},
-		{"It looks for compatible TVs and speakers on your network, and lists the ones it finds. Fire TV support is planned.", ""},
+		{"Use it from the Windows tray.", "doesn't say that this is planned"},
+		{"It looks for compatible TVs and speakers on your network, and lists the ones it finds. A Windows tray app is planned.", ""},
 		{"The [design](docs/design/remote-controls.md) shows the planned panel, with a [future Windows tray](docs/design.md).", "calls something planned that is there"},
 		{"Try the panel in its [design](docs/design/remote-controls.md), or the preview of the Windows tray. The next one is planned.", ""},
 	} {

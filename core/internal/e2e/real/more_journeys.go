@@ -21,12 +21,16 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-// arabicNotice is right-to-left text with Arabic-Indic digits: "Beam test 123".
-const arabicNotice = "تجربة بيم ١٢٣"
+// What the TV shows in two of the checks. arabicNotice is right-to-left text with Arabic-Indic digits: "Rimokon
+// test 123".
+const (
+	englishNotice = "rimokon e2e test"
+	arabicNotice  = "تجربة ريموكون ١٢٣"
+)
 
 // shotNames are the screenshots journeys may save, in the scratch only.
 var shotNames = []string{"notify-arabic", "keys-before", "keys-after", "message-en", "message-ar", "message-over-a-film",
-	"photo-1", "photo-2", "photo-3", "pdf-1", "pdf-2"}
+	"photo-1", "photo-2", "photo-3", "pdf-1", "pdf-2", "whose-app", "whose-app-after"}
 
 func (r *runner) shotPath(name string) string {
 	return filepath.Join(r.root, "shots", name+".png")
@@ -221,7 +225,7 @@ func logHasNo(path, marker string) error {
 // code of 130 alone wouldn't stop it).
 func peekThenInterrupt(ctx context.Context, r *runner, _ io.Writer) (err error) {
 	if !r.intent.optional.screenshot {
-		return skipped{"set RIMOKON_E2E_SCREENSHOT=1 to authorize beam peek, which takes a screenshot every second"}
+		return skipped{"set RIMOKON_E2E_SCREENSHOT=1 to authorize rimokon peek, which takes a screenshot every second"}
 	}
 	frames := filepath.Join(r.root, mpvFramesFile)
 	os.Remove(frames)

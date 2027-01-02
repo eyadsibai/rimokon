@@ -24,6 +24,7 @@ type look struct {
 		Size       float64
 		At, Room   box // the word's own, and its key's or the page's
 		Lines      int
+		State      bool   // it says how the TV is
 		Ink, Paper string // the colours of the word, and behind it
 	}
 	Notice []box // where the page says something: with its first keys in sight, and at its end
@@ -35,8 +36,11 @@ func (a box) over(b box) bool {
 	return a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom
 }
 
+// answered waits for the first answer about the TV, which takes away what the page said until then.
+const answered = `for (let i = 0; i < 400 && !drawn?.name; i++) await new Promise((again) => setTimeout(again, 25));`
+
 const lookAtIt = `(async () => {
-  for (let i = 0; i < 400 && !drawn?.name; i++) await new Promise((again) => setTimeout(again, 25));  // the first answer about the TV
+  ` + answered + `
   for (const [font, text] of [["500 24px Rounded", "Back"], ["800 24px Rounded", "Back"], ["800 24px RoundedArabic", "رجوع"]]) await document.fonts.load(font, text);
   const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
   const colour = (e, what) => getComputedStyle(e)[what].match(/[\d.]+/g).map(Number);
@@ -55,9 +59,9 @@ const lookAtIt = `(async () => {
       range.setEnd(text, m.index + m[0].length);
       const at = [...range.getClientRects()].filter((r) => r.width > 0.1).sort((a, b) => a.top - b.top);
       if (!at.length) continue;
-      const lines = at.filter((r, i) => !i || r.top > at[i - 1].bottom - 2).length;
+      const lines = at.filter((r, i) => !i || r.top > at[i - 1].top + r.height / 2).length;  // (the letters of one line reach into the next)
       const whole = { left: Math.min(...at.map((r) => r.left)), right: Math.max(...at.map((r) => r.right)), top: at[0].top, bottom: Math.max(...at.map((r) => r.bottom)) };
-      words.push({ text: m[0], key: key?.textContent.trim() || "", size: parseFloat(getComputedStyle(e).fontSize), at: whole, lines,
+      words.push({ text: m[0], key: key?.textContent.trim() || "", state: e.id === "s-state", size: parseFloat(getComputedStyle(e).fontSize), at: whole, lines,
         room: box((key || document.documentElement).getBoundingClientRect()), ink: hex(colour(e, "color")), paper: paper(e) });
     }
   }
@@ -83,7 +87,7 @@ func (l look) readable(t *testing.T, text float64) {
 		if w.Key != "" {
 			edge = border
 		}
-		broken := w.Lines > 1 && w.Key != "" && len(w.Text) <= 16 // (an app's name may be one word that's wider than the page)
+		broken := w.Lines > 1 && (w.State || w.Key != "" && len(w.Text) <= 16) // (an app's name may be one word that's wider than the page)
 		if broken || w.At.Left < w.Room.Left+edge-near || w.At.Right > w.Room.Right-edge+near {
 			t.Errorf("%q is cut off or broken: %d lines, at %.1f to %.1f of %.1f to %.1f", w.Text, w.Lines, w.At.Left, w.At.Right, w.Room.Left, w.Room.Right)
 		}
@@ -136,6 +140,7 @@ func simplePages(t *testing.T) map[string]string {
 	}
 	owner("a TV", tv("lg", ""), `{"tv": "living_room", "checked": true, "apps": [{"id": "1", "label": "YouTube", "available": true},
 		{"id": "2", "label": "Netflix", "available": true}, {"id": "3", "label": "Prime Video", "available": true}, {"id": "4", "label": "FootballInternationalLiveStream", "available": true}]}`)
+	owner("a TV that doesn't answer", `{"tv": {"id": "den", "backend": "lg", "reachable": false, "on": false, "reason": "unreachable"}}`, "")
 	owner("a TV for casting only", tv("chromecast", `, "can_keys": false, "can_media": true`), "")
 	owner("a speaker", `{"speaker": {"id": "sound_bar", "reachable": true, "volume": 31, "muted": true},
 		"contextual": {"mode": "speaker", "route": "speaker", "target": "sound_bar", "controls": [{"action": "play", "enabled": true}, {"action": "pause", "enabled": true},
@@ -146,14 +151,20 @@ func simplePages(t *testing.T) map[string]string {
 		return &slowTV{volume: func(context.Context) (device.Volume, error) { return device.Volume{Level: 12, Known: true}, nil }}, nil
 	}
 	_, key := pass(t, s, 3*time.Hour, 40)
-	pages["a guest"] = serving(t, s) + "/guest/simple?t=" + key
+	_, days := pass(t, s, 72*time.Hour, 40)
+	at := serving(t, s)
+	pages["a guest"] = at + "/guest/simple?t=" + key
+	pages["a guest until another day"] = at + "/guest/simple?t=" + days
 	return pages
 }
 
 // speak has the page speak a language, and say something in it. (A guest's page has no toast.)
 func speak(language string) string {
-	return fmt.Sprintf(`language === %q || $("s-language").click();
-(typeof toast === "function" ? toast : (text) => say(text, true))("The TV isn't answering", 1e6)`, language)
+	return fmt.Sprintf(`(async () => {
+  %s
+  language === %q || $("s-language").click();
+  (typeof toast === "function" ? toast : (text) => say(text, true))("The TV isn't answering", 1e6);
+})()`, answered, language)
 }
 
 // The large keys on phones of 390 and 320 px, with the usual text, with text twice as large and with an iPhone's largest; in a

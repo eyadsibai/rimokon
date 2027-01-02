@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -100,10 +101,39 @@ func (b *beam) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Di
 	if len(names) == 0 {
 		return nil, nil
 	}
-	if _, err := config.UseTV(names[0]); err != nil {
-		return nil, b.cantSave(err, "BEAM_TV="+names[0])
+	if err := b.makeCurrent(names[0]); err != nil {
+		return nil, err
 	}
 	return names, nil
+}
+
+// makeCurrent makes name the current TV. Where a config that can't be changed names another, that one stays, and
+// setup goes on.
+func (b *beam) makeCurrent(name string) error {
+	_, err := config.UseTV(name)
+	if err == nil {
+		return nil
+	}
+	if !errors.As(err, new(config.ReadOnlyConfig)) {
+		return b.cantSave(err, "BEAM_TV="+name)
+	}
+	s, err := config.Settings()
+	if err == nil {
+		fmt.Fprintf(b.stderr, "commands still go to %s, as your config says\n", s.Value("BEAM_TV"))
+	}
+	return err
+}
+
+// withoutShut leaves out the TVs of a model that can't be controlled, and says why.
+func (b *beam) withoutShut(tvs []discover.Device) (rest []discover.Device) {
+	for _, d := range tvs {
+		if why := d.Shut(); why != "" {
+			fmt.Fprintf(b.stderr, "%s (%s): %s\n", d.Name, d.IP, why)
+		} else {
+			rest = append(rest, d)
+		}
+	}
+	return rest
 }
 
 // savedHere says whether name is a TV of d's kind saved at d's address.

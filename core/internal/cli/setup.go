@@ -29,10 +29,11 @@ const setupHelp = `rimokon setup [ip] [--yes]  look for TVs and speakers on this
 rimokon setup --remote HOST --kind KIND [--name NAME]  contact only this TV, by address or DNS name.
 Someone at the TV may need to approve pairing or enter a code.
 
-It looks for LG webOS, Samsung Tizen, Android/Google TVs and Roku receivers (control), Chromecasts and Nest
-displays (Google Cast), any other DLNA TV (casting only), and speakers: Sonos, Denon/Marantz
-(HEOS or IP Control) and Yamaha (MusicCast). An Android TV with Chromecast built-in is cast to over Google
-Cast. On Linux with libcec's cec-client, it also offers the TV this computer is plugged into,
+It looks for LG webOS, Samsung Tizen, Android/Google TVs, Amazon Fire TVs and Roku receivers (control),
+Chromecasts and Nest displays (Google Cast), any other DLNA TV (casting only), and speakers: Sonos,
+Denon/Marantz (HEOS or IP Control) and Yamaha (MusicCast). An Android TV with Chromecast built-in is
+cast to over Google Cast. For a Fire TV, setup says where to turn on ADB debugging on it, and waits for that.
+On Linux with libcec's cec-client, it also offers the TV this computer is plugged into,
 over HDMI-CEC. Set up one TV or all of them; run it again any time to add another. Nothing
 found? The TV must be on and on the same network as this machine
 (not a guest network); you can also give its address: rimokon setup 192.168.1.20, even when
@@ -142,11 +143,18 @@ func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
 	}
 	setUpAs := namesOf(s, hosts)
 	tvs, speakers := sortOut(found, setUpAs)
+	all := len(tvs)
+	tvs = b.withoutShut(tvs)
 	var names []string // of the TVs set up now
-	if len(tvs) == 0 {
+	switch {
+	case len(tvs) > 0:
+		if names, err = b.setUpTVs(ctx, tvs, s); err != nil {
+			return err
+		}
+	case all == len(found):
+		return b.quit("no other TV or speaker found")
+	case all == 0:
 		fmt.Fprintln(b.stdout, "found speakers but no TV (a TV that's off doesn't answer)")
-	} else if names, err = b.setUpTVs(ctx, tvs, s); err != nil {
-		return err
 	}
 	b.nameGroupedRooms(found, setUpAs)
 	if err := b.saveSpeakers(ctx, speakers, doubtful); err != nil {
@@ -238,7 +246,7 @@ func (b *beam) summary(names, asked []string) error {
 	fmt.Fprintln(b.stdout)
 	switch {
 	case len(names) > 1:
-		fmt.Fprintf(b.stdout, "done. Commands go to %s; pick another with: rimokon -t <name> ..., or: rimokon use <name>\n", names[0])
+		fmt.Fprintf(b.stdout, "done. Commands go to %s; pick another with: rimokon -t <name> ..., or: rimokon use <name>\n", s.Value("BEAM_TV"))
 	case len(asked) == 0:
 		fmt.Fprintln(b.stdout, "done. No TV is set up yet to send its volume to a speaker: turn it on, then rimokon setup again")
 	default:

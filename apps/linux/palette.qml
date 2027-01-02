@@ -14,7 +14,7 @@ ShellRoot {
     implicitHeight: 392
     minimumSize: Qt.size(320, 220)
     visible: true
-    onVisibleChanged: if (!visible && !busy) Qt.quit()
+    onVisibleChanged: if (!visible && !busy) Qt.exit(0)
 
     Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
     property var choices: []
@@ -39,7 +39,7 @@ ShellRoot {
       if (row.kind === "room") return strings.t("palette.room")
       if (row.kind === "show")   // in the words of its button
         return strings.t("remote.app.show").arg(row.name.replace(/_/g, " ")).arg(row.service)
-      return strings.t("palette." + row.kind).arg(row.name)
+      return strings.t("palette." + row.kind).arg(row.name.replace(/_/g, " "))
     }
 
     // What to know before choosing it: the window closes once it's done
@@ -87,11 +87,11 @@ ShellRoot {
     function key(code, repeated) {
       if (warned !== "") {   // the Enter that chose it may still be down, and a modifier alone begins a shortcut
         const modifiers = [Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R]
-        if (!repeated && !modifiers.includes(code)) Qt.quit()
+        if (!repeated && !modifiers.includes(code)) Qt.exit(0)
         return true
       }
       if (code === Qt.Key_Escape) {
-        if (!busy) Qt.quit()
+        if (!busy) Qt.exit(0)
         return true
       }
       if (code === Qt.Key_Return || code === Qt.Key_Enter) {
@@ -106,9 +106,9 @@ ShellRoot {
 
     Process {
       id: read
-      property bool started: false
-      onStarted: started = true
-      onRunningChanged: if (!running && !started) win.error = true
+      property bool ran: false
+      onStarted: ran = true
+      onRunningChanged: if (!running && !ran) win.error = true
       command: ["rimokon", "palette", "--json"]
       stdout: StdioCollector { id: modelDataOut; waitForEnd: true }
       onExited: function(code) {
@@ -129,19 +129,19 @@ ShellRoot {
     }
     Process {
       id: send
-      property bool started: false
-      onStarted: started = true
-      onRunningChanged: if (!running && !started && win.busy) {
+      property bool ran: false
+      onStarted: ran = true
+      onRunningChanged: if (!running && !ran && win.busy) {
         win.error = true
         win.busy = false
-        if (!win.visible) Qt.quit()
+        if (!win.visible) Qt.exit(0)
       }
       stderr: StdioCollector { id: sendErr; waitForEnd: true }
       onExited: function(code) {
         if (code !== 0) win.logFailure(command, code)
         else win.warned = (sendErr.text.match(/: warning: .+/g) || [])
             .map(it => it.slice(11).replace(/^opened (.+), but couldn't set its startup volume/, "$1")).join("\n")
-        if (!win.visible || code === 0 && !win.warned) { Qt.quit(); return }
+        if (!win.visible || code === 0 && !win.warned) { Qt.exit(0); return }
         win.error = code !== 0
         win.busy = false
       }
@@ -247,7 +247,7 @@ ShellRoot {
         Accessible.role: Accessible.StaticText
       }
     }
-    MouseArea { anchors.fill: parent; visible: win.warned !== ""; onClicked: Qt.quit() }
+    MouseArea { anchors.fill: parent; visible: win.warned !== ""; onClicked: Qt.exit(0) }
     Component.onCompleted: {
       Quickshell.watchFiles = false
       query.forceActiveFocus()

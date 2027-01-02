@@ -13,6 +13,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 )
@@ -385,5 +386,34 @@ func TestCall_AnAndroidTV(t *testing.T) {
 	}
 	if keys := d.keys(); len(keys) != 0 {
 		t.Errorf("the TV got keys %v, which go to what's on its screen", keys)
+	}
+}
+
+// A Fire TV says it of the app that plays too. It's asked with nobody there, so it isn't made to ask whether to allow
+// this computer.
+func TestCall_AFireTV(t *testing.T) {
+	d := &callDesk{desk: newDesk(t, func(s *settings) { s.kind = "firetv" })}
+	tv, err := firetv.Start(firetv.Options{Host: contract.Loopback(t), Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+		TV: map[string]any{"fire_os": 8, "no_prompt": true, "app": netflix,
+			"playing": map[string]any{"package": netflix, "title": "A Film", "state": 3, "position": 60}}})
+	must(t, err)
+	t.Cleanup(func() { tv.Close() })
+	d.tvs = fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", tv.Host(), tv.Port())
+	d.calls(callsOn)
+	d.listen()
+	plays := func(state int) {
+		t.Helper()
+		d.Until(fmt.Sprintf("the film to be in state %d", state), func() bool { p := tv.State().Playing; return p != nil && p.State == state })
+	}
+	d.start()
+	d.waitShown("Playing")
+	d.sound.Records(onZoom)
+	plays(2)
+	d.waitShown("Paused")
+	d.sound.Records()
+	plays(3)
+	d.waitShown("Playing")
+	if s := tv.State(); len(s.Keys) > 0 || s.Prompts > 0 || len(s.Unknown) > 0 {
+		t.Errorf("the TV got keys %v, which go to what's on its screen, asked %d times, and doesn't know %q", s.Keys, s.Prompts, s.Unknown)
 	}
 }

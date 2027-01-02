@@ -41,23 +41,24 @@ func (h *home) wakes(args ...string) *contract.Process {
 	return p
 }
 
-// --wake turns the TV on, waits for it, and shows the message once.
+// --wake turns the TV on, waits for it, and shows the message once. What else a TV may say until it's on is
+// drivers/lg's TestWakeForMessage.
 func TestAMessageWithWakeTurnsTheTVOn(t *testing.T) {
-	for _, power := range []string{"off", "Active Standby"} {
-		for _, args := range [][]string{{"notify", "--wake", "hello"}, {"-t", "living", "notify", "--stdin", "--wake"},
-			{"alert", "--wake", "hello"}, {"-t", "living", "alert", "--stdin", "--wake"}} {
-			t.Run(power+" "+strings.Join(args, " "), func(t *testing.T) {
-				h := newTV(t)
-				h.withMAC()
-				h.sim.Set(to{"power": power})
-				p := h.wakes(args...)
-				h.sim.Set(to{"power": "on"}) // the wake packet isn't sent (noWOL): the TV wakes here
-				p.Wait().Want(0, waking, "")
-				if s := h.shown(); !slices.Equal(s, []string{"hello"}) {
-					t.Errorf("shown: %q", s)
-				}
-			})
-		}
+	for _, tc := range []struct{ power, args string }{
+		{"off", "notify --wake hello"}, {"Active Standby", "-t living notify --stdin --wake"},
+		{"Active Standby", "alert --wake hello"}, {"off", "-t living alert --stdin --wake"},
+	} {
+		t.Run(tc.power+" "+tc.args, func(t *testing.T) {
+			h := newTV(t)
+			h.withMAC()
+			h.sim.Set(to{"power": tc.power})
+			p := h.wakes(strings.Fields(tc.args)...)
+			h.sim.Set(to{"power": "on"}) // the wake packet isn't sent (noWOL): the TV wakes here
+			p.Wait().Want(0, waking, "")
+			if s := h.shown(); !slices.Equal(s, []string{"hello"}) {
+				t.Errorf("shown: %q", s)
+			}
+		})
 	}
 }
 

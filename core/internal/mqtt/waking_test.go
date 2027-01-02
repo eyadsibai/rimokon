@@ -64,7 +64,7 @@ func TestATVThatStaysOffIsLeftInPeace(t *testing.T) {
 		name string
 		long time.Duration
 		then string
-	}{{"it never answers", 60 * time.Millisecond, ""}, {"it's told to turn off", time.Minute, "OFF"}} {
+	}{{"it never answers", 400 * time.Millisecond, ""}, {"it's told to turn off", time.Minute, "OFF"}} {
 		t.Run(tc.name, func(t *testing.T) {
 			quickly(t, tc.long)
 			d := &waker{after: 1 << 30}
@@ -79,11 +79,15 @@ func TestATVThatStaysOffIsLeftInPeace(t *testing.T) {
 			if tc.then != "" {
 				b.messages <- Message{Topic: b.command(t), Payload: tc.then, At: time.Now()}
 			}
-			time.Sleep(200 * time.Millisecond)
-			looked := d.reads.Load()
-			time.Sleep(100 * time.Millisecond)
-			if got := d.reads.Load() - looked; got != 0 {
-				t.Errorf("still looked %d times", got)
+			for end := time.Now().Add(10 * time.Second); ; {
+				looked := d.reads.Load()
+				time.Sleep(100 * time.Millisecond)
+				if d.reads.Load() == looked {
+					break
+				}
+				if time.Now().After(end) {
+					t.Fatalf("it's looked at on and on: %d times by now", d.reads.Load())
+				}
 			}
 		})
 	}

@@ -13,8 +13,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/recorder"
 )
 
+// The programs that the tests start from this one's file: what records a voice, and the qml command that
+// plain_launcher_test.go has in Qt's place.
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"pw-record": recorder.PipeWire})
+	contract.Main(m, contract.Programs{"pw-record": recorder.PipeWire, "qml6": standInQt})
 }
 
 const macMessage = "beam: on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)\n"

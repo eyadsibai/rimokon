@@ -8,8 +8,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 )
 
-// What the page says is in one language at a time: the one chosen for the large buttons while they're shown, and the phone's on the
-// usual page. What stands there is said again when the layout or the language changes (#759, #152, #185).
+// What the page says is in one language at a time, in both layouts: the phone's, until another is chosen in either. What stands there
+// is said again when the language changes (#759, #152, #185). Only who has to do with Arabic gets a button for it on the usual page.
 func TestPage_SaysItInTheLanguageThatsShown(t *testing.T) {
 	runPage(t, `
 const says = {
@@ -30,7 +30,12 @@ for (const [phone, its, other] of [["en-GB", "en", "ar"], ["ar-SA", "ar", "en"],
   await p.answer(unpaired);
   large(of(other));
   await p.tap("s-full");
+  usual([...of(other), says[other].away]);
+  assert.deepEqual([p.page.lang, p.page.dir, made.language.hidden, made.language.lang], [other, other === "ar" ? "rtl" : "ltr", false, its]);
+  await p.tap("language");
   usual([...of(its), says[its].away]);
+  assert.deepEqual([p.page.lang, p.page.dir, made.language.hidden, made.language.lang], [its, its === "ar" ? "rtl" : "ltr", its !== "ar", other]);
+  await p.tap("language");
   await p.tap("to-simple");
   large(of(other));
 
@@ -54,6 +59,17 @@ for (const [phone, its, other] of [["en-GB", "en", "ar"], ["ar-SA", "ar", "en"],
 `)
 }
 
+// A TV in standby says itself that it's off. The large buttons say so too, as the usual page does, and not that it doesn't answer.
+func TestPage_TheLargeButtonsSayThatTheTVIsOff(t *testing.T) {
+	runPage(t, `
+const p = await open("/simple", "en", { tv: {} }), { made } = p;
+for (const [reason, large, usual] of [["off", "Off", "Off"], ["unreachable", "Not answering", "No answer. It's off or out of reach"]]) {
+  await p.answer({ tv: { id: "den", backend: "lg", on: false, reachable: false, reason } });
+  assert.deepEqual([made["s-state"].textContent, made["s-power"].lastElementChild.textContent, made["tv-state"].textContent], [large, "Turn on", usual]);
+}
+`)
+}
+
 // In Arabic the large buttons' page says by itself nothing in English: why the TV can't be used, whatever the reason.
 func TestPage_TheLargeButtonsSayEachStateInArabic(t *testing.T) {
 	runPage(t, `
@@ -68,20 +84,23 @@ for (const tv of [{ on: true, reachable: true }, { on: false, reachable: true },
 `)
 }
 
-// Each sentence that a page says by itself has its Arabic, as docs/using-beam.md promises of the large buttons. And no Arabic is left of a
-// sentence that nobody says any more.
+// Each sentence that a page says by itself has its Arabic, as docs/using-beam.md promises, and so has each word that stands on the usual
+// page or on a guest's. And no Arabic is left of a sentence that nobody says any more.
 func TestPage_EachSentenceHasItsArabic(t *testing.T) {
 	text, quoted := string(page)+string(guestPage), regexp.MustCompile(`"([^"\n]+)"`)
-	arabic, said := map[string]bool{}, map[string]bool{}
+	arabic, said, keys := map[string]bool{}, map[string]bool{}, map[string]bool{} // (keys are the large buttons' own words)
 	for _, m := range regexp.MustCompile(`(?m)^  "([^"]+)":\s+"([^"]+)",$`).FindAllStringSubmatch(pageSection(t, string(simpleLayout), "const arabic = {\n", "\n};"), -1) {
 		if arabic[m[1]] = true; !regexp.MustCompile(`\p{Arabic}`).MatchString(m[2]) {
 			t.Errorf("the Arabic for %q is %q", m[1], m[2])
 		}
 	}
+	for _, m := range quoted.FindAllStringSubmatch(pageSection(t, string(simpleLayout), "  en: {", "  ar: {"), -1) {
+		keys[m[1]] = true
+	}
 	says := func(part string) {
 		for _, m := range quoted.FindAllStringSubmatch(part, -1) {
-			if strings.ContainsAny(m[1], " …") || strings.ToLower(m[1][:1]) != m[1][:1] { // (the others are names in the code)
-				said[m[1]] = true
+			if words := strings.TrimSpace(m[1]); words != "" && (strings.ContainsAny(words, " …") || strings.ToLower(words[:1]) != words[:1]) { // (the others are names in the code)
+				said[words] = true
 			}
 		}
 	}
@@ -93,26 +112,42 @@ func TestPage_EachSentenceHasItsArabic(t *testing.T) {
 		}
 		says(regexp.MustCompile(`=== "[^"]*"`).ReplaceAllString(text[call[1]:end], ""))
 	}
-	for _, table := range []string{"const VIDEO_WAITS = ", "const whyNot = "} {
-		says(pageSection(t, text, table, "\n};"))
+	for _, table := range []string{"const VIDEO_WAITS = ", "const whyNot = ", "const plays = ", "const labels = "} {
+		says(pageSection(t, text, table, "};"))
 	}
-	if len(said) < 30 {
+	if len(said) < 70 {
 		t.Errorf("only %d sentences", len(said))
 	}
-	// and what this computer says of a press that didn't go, or to a guest
+	// and what this computer says of a press that didn't go, or to a guest, and how each TV of several is (caster's broadcast.go)
 	soundShare, _ := apps.ScreenName(apps.SoundShare)
 	for _, sentence := range []string{silent, switched, enterLost, tookTooLong, controlsChanged, soundShare,
-		guestNoTV, guestTooLoud, guestLate, guestNoLevel, guestCant, guestFailed, errUnreadable.Error()} {
+		guestNoTV, guestTooLoud, guestLate, guestNoLevel, guestCant, guestFailed, errUnreadable.Error(),
+		"connecting", "starting", "playing", "paused", "stopped", "finished", "error", "skipped"} {
 		said[sentence] = true
 	}
+	// What stands on the page is put in the page's language by the same words
+	stands := regexp.MustCompile(`>([^<>]*[A-Za-z]{2}[^<>]*)<|(?:aria-label|placeholder|title)="([^"]+)"`)
+	for _, its := range [][]byte{page, guestPage} {
+		found := stands.FindAllStringSubmatch(pageSection(t, string(its), `<main id="full">`, "</main>"), -1)
+		if len(found) < 20 {
+			t.Errorf("only %d words stand on a page", len(found))
+		}
+		for _, m := range found {
+			said[m[1]+m[2]] = true
+		}
+	}
+	delete(said, "Rimokon") // its name, until the TV's is known
 	for sentence := range said {
-		if !arabic[sentence] {
+		if !arabic[sentence] && !keys[sentence] {
 			t.Errorf("no Arabic for %q", sentence)
 		}
 	}
 	for sentence := range arabic {
 		if !said[sentence] && !strings.Contains(text, `"`+sentence+`"`) {
 			t.Errorf("nobody says %q", sentence)
+		}
+		if keys[sentence] {
+			t.Errorf("%q has its Arabic twice", sentence)
 		}
 	}
 }

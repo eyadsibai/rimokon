@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
@@ -25,6 +26,9 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 	for kind, start := range map[string]func() (simulator, error){ // each on an address of its own (Linux)
 		"lg":      func() (simulator, error) { return lg.Start(lg.Options{}) },
 		"samsung": func() (simulator, error) { return samsung.Start(samsung.Options{}) },
+		"firetv": func() (simulator, error) {
+			return firetv.Start(firetv.Options{DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort, TV: map[string]any{"prompt": firetv.Allowed, "mac": samsung.DefaultMAC}})
+		},
 	} {
 		// den is the default TV; the one that's used has its kind's name, as the first one set up does
 		den := "default = 'den'\n\n[tv.den]\nkind = '" + kind + "'\nhost = '127.0.0.9'\n"
@@ -48,7 +52,7 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 				its, meanwhile := strings.Replace(its, "HOST", sim.Host(), 1), strings.Replace(c.meanwhile, "HOST", sim.Host(), 1)
 				root := t.TempDir()
 				for k, v := range map[string]string{"HOME": root, "XDG_CONFIG_HOME": filepath.Join(root, "config"), "XDG_STATE_HOME": filepath.Join(root, "state"),
-					"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": ""} {
+					"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "BEAM_FIRETV_HOST": ""} {
 					t.Setenv(k, v)
 				}
 				if err := os.MkdirAll(config.ConfigDir(), 0o700); err != nil {

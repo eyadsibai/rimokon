@@ -247,8 +247,7 @@ BeamLog.write("mac", "WARN", safe: "cast play: exit 1", "no such file: /Users/me
 let logText2 = (try? String(contentsOfFile: logPath, encoding: .utf8)) ?? ""
 check(logText2.contains("] cast play: exit 1: no such file: …\n") && !logText2.contains("My Film"),
       "a message is redacted, its safe words kept (got \(logText2.debugDescription))")
-// The one redactor's table, which the bash, Python and Go ones run too (test-shell.sh runs
-// this in macos/)
+// The redactor's table, which the Go one runs too (test-shell.sh runs this in macos/)
 progress.begin("BeamLog redaction corpus")
 let corpusPath = FileManager.default.currentDirectoryPath + "/../tests/redact_corpus.json"
 if let data = FileManager.default.contents(atPath: corpusPath),
@@ -495,7 +494,7 @@ do {
         (["command": "play"], panel(".play")), (["command": "pause"], panel(".pause")), (["command": "stop"], panel(".stop")),
         (["command": "vol", "level": 0], panel(".vol", "0")), (["command": "app", "app": "Netflix"], panel(".app", "Netflix")),
         (["command": "wait-tv", "level": 60], panel(".wait-tv")), (["command": "message"], panel(".message")),
-        (["scene": "movie"], panel(".scene", "movie")), (["command": "newer"], "newer"),
+        (["scene": "movie_night"], panel(".scene", "movie night")), (["command": "newer"], "newer"),
     ]
     for (row, what) in whats {
         var row = row

@@ -55,7 +55,7 @@ if [[ "$#" -ge 8 && "$1 $2 $3 $4 $5 $6" == "--user --map-root-user --net -- sh -
 fi
 if [[ "$#" -ge 5 && "$1" == --user && "$2" == --map-user=* && "$3" == --map-group=* && "$4" == -- ]]; then
   printf 'drop\n' >>"$RECEIPT"
-  [[ $(<"$RESERVATION") == 36866,47984,47989,47990,48010 ]] || exit 93
+  [[ $(<"$RESERVATION") == 36866,47984,47989,47990,48010,60000 ]] || exit 93
   shift 4
   exec "$@"
 fi
@@ -109,8 +109,8 @@ func TestNixCheckedArtifactRequiresOwnNetwork(t *testing.T) {
 		"default = rimokon;",
 		"rimokon-core = pkgs.callPackage rimokonCore { tested = true; };",
 		"rimokon = pkgs.callPackage package {\n          rimokon-core = self.packages.${pkgs.stdenv.hostPlatform.system}.rimokon-core;\n          tested = true;\n        };")
-	// Built at the same time, the two suites would slow each other down, and many tests go by the clock
-	ciWorkflowContains(t, "Nix flake check", nixJob(t), "nix flake check --all-systems --max-jobs 1 ")
+	// Built at the same time on one machine, the two suites would slow each other down, and many tests go by the clock
+	ciWorkflowContains(t, "Nix flake check", nixJob(t), `shard: ["rimokon-core", "rimokon"]`, "--max-jobs 1 ")
 
 	// The independent native unit and full packaged contract commands must
 	// require the outer or inner private network on Linux, respectively.
@@ -142,7 +142,9 @@ func TestNixCachedCheckedArtifactStillRuns(t *testing.T) {
 	if !strings.HasPrefix(script, "set -o pipefail\n"+buildCommand) {
 		t.Error("must propagate failing pipeline commands and build the package that people install before testing it")
 	}
-	ciWorkflowExcludes(t, "Nix packaged check", step, "nix log", "continue-on-error:", "        if:", " | grep -q", " | grep -Fq")
+	// Only the machine that builds the package's own check runs it, and that one always does
+	always := strings.Replace(step, "        if: matrix.shard == 'rimokon'\n", "", 1)
+	ciWorkflowExcludes(t, "Nix packaged check", always, "nix log", "continue-on-error:", "        if:", " | grep -q", " | grep -Fq")
 	const beforeTheApp = "help\ncast --help\nscreen --help\n--complete tvs\n--complete speakers\ntvs\nyoutube search rain\nyoutube search rain\n"
 	const calls = beforeTheApp + "remote --window --check\n"
 	for _, tc := range []struct {

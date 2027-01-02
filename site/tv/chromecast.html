@@ -96,7 +96,7 @@
    <div><dt><code>rimokon vol 20</code></dt><dd>Set the device’s own volume, or step it with <code>rimokon vol up</code>. <code>rimokon mute</code> mutes it.</dd></div>
    <div><dt><code>rimokon youtube LINK</code></dt><dd>Play a YouTube video in the device’s own YouTube app, and jump in it.</dd></div>
    <div><dt><code>rimokon cast movie.mkv</code></dt><dd>Play files, folders and web links, with subtitles. For a device that can’t play 4K, the video is converted to 1080p, or 720p for a Nest Hub.</dd></div>
-   <div><dt><code>rimokon message &#39;Dinner is ready&#39;</code></dt><dd>Fill the screen of a TV that’s on with a message, for 15 seconds or as long as <code>--for</code> says.</dd></div>
+   <div><dt><code>rimokon message &#39;Dinner is ready&#39;</code></dt><dd>Fill the screen of a TV that’s on with a message, for 15 seconds or as long as <code><span class="keep">--for</span></code> says.</dd></div>
   </dl>
   <h3 id="cant">What it can’t do</h3>
   <ul class="nots">
@@ -121,7 +121,7 @@
    <h3>It plays another YouTube video than the one you queued</h3>
    <p>The YouTube app went on to the next video by itself, and Rimokon doesn’t notice. Turn off autoplay in the YouTube app, or run <code>rimokon cast stop</code>.</p>
    <h3>A video stutters</h3>
-   <p>Run <code>rimokon cast --transcode movie.mkv</code>, which converts it as it plays.</p>
+   <p>Run <code>rimokon cast <span class="keep">--transcode</span> movie.mkv</code>, which converts it as it plays.</p>
   </div>
   <div class="tell">
    <p>For anything else, <code>rimokon doctor</code> checks the whole setup and says what to fix. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/troubleshooting.md">More fixes</a></p>
@@ -132,7 +132,7 @@
 </section>
 </main>
 <footer class="ink"><div class="wrap">
- <nav class="kinds" aria-label="Other kinds of TV"><a href="lg.html">LG</a><a href="samsung.html">Samsung</a><a href="androidtv.html">Android TV and Google TV</a><a href="roku.html">Roku</a><a href="dlna.html">Other TVs with DLNA</a><a href="cec.html">HDMI-CEC</a></nav>
+ <nav class="kinds" aria-label="Other kinds of TV"><a href="lg.html">LG</a><a href="samsung.html">Samsung</a><a href="androidtv.html">Android TV and Google TV</a><a href="firetv.html">Fire TV</a><a href="roku.html">Roku</a><a href="dlna.html">Other TVs with DLNA</a><a href="cec.html">HDMI-CEC</a></nav>
  <div class="ends">
  <p>Rimokon also sets the volume of Sonos, Denon and Marantz, and Yamaha MusicCast speakers that play a TV’s sound. Denon and Marantz receivers over IP Control are tested on a simulator only.</p>
  <p>By <a href="https://github.com/eyadsibai">Eyad Sibai</a>, under the <a href="https://github.com/eyadsibai/rimokon/blob/main/LICENSE">MIT license</a>. Rimokon is an independent, free and open source project. It isn’t affiliated with, sponsored or endorsed by the makers of the TVs, speakers and apps it works with.</p></div>

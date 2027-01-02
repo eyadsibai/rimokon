@@ -15,7 +15,7 @@ import (
 
 func TestListAndRemove_List(t *testing.T) {
 	l := newLibraries(t)
-	l.beam(l.h, "list").Want(0, "no library set up; add one: rimokon library add jellyfin|plex URL\n", "")
+	l.beam(l.h, "list").Want(0, "no library set up; add one: rimokon plex login, or rimokon library add jellyfin|plex URL\n", "")
 	l.beam(l.h, "list", "--json").Want(0, "[]\n", "")
 	l.put()
 	l.token("px", object{"url": "http://127.0.0.2:32400", "token": "x"})
@@ -109,7 +109,7 @@ func TestListAndRemove_RemoveWhenTheServerDoesntSignOut(t *testing.T) {
 	l := newLibraries(t)
 	l.add("jf")
 	l.jf.say("/Sessions/Logout", reply{status: 500})
-	l.beam(l.h, "remove", "jf").Want(0, "removed the library jf\n", fmt.Sprintf("beam: couldn't sign Rimokon out of %s (%s answered HTTP 500); its session, called Beam there, stays until you end it there: Dashboard > Devices\n", l.jf.URL, l.jf.URL))
+	l.beam(l.h, "remove", "jf").Want(0, "removed the library jf\n", fmt.Sprintf("beam: couldn't sign Rimokon out of %s (%s answered HTTP 500); its session, called Rimokon there, stays until you end it there: Dashboard > Devices\n", l.jf.URL, l.jf.URL))
 	absent(t, l.keys("jf.token"))
 }
 

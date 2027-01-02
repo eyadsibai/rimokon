@@ -25,7 +25,10 @@ var kindNames = []struct {
 	in  []string
 }{
 	{"the words of the website's page for each kind; what works is asked of device.Kind", []string{
-		"tvpages/tvpages.go pages: lg samsung androidtv roku chromecast dlna cec",
+		"tvpages/tvpages.go pages: lg samsung androidtv firetv roku chromecast dlna cec",
+	}},
+	{"the last word of some apps' package names on Android, which says nothing about the app", []string{
+		"shared/androidshell/shell.go Label: androidtv",
 	}},
 	{"the ContentDirectory library protocol, independent of the receiving TV", []string{
 		"shared/library/library.go DLNAKind: dlna",
@@ -38,13 +41,14 @@ var kindNames = []struct {
 		"caster/player.go newPlayer: dlna",
 		"caster/queue.go queuePlayer.loadQueue: chromecast chromecast",
 		"caster/queue.go savedQueue: dlna",
+		"caster/speakers_player.go tv.on: dlna",
 		"caster/start.go queuePlayer.goTo: dlna dlna chromecast chromecast chromecast",
 		"caster/takeover.go client.takeoverAdd: dlna chromecast chromecast",
 		"caster/takeover.go Service.do: dlna chromecast chromecast",
 		"caster/tv.go tv.cast: chromecast",
 	}},
 	{"each kind's own help, and the names of its keys: this is their table", []string{
-		"cli/voice.go voices: lg roku samsung chromecast dlna cec androidtv",
+		"cli/voice.go voices: lg roku samsung chromecast dlna cec androidtv firetv",
 	}},
 	{"the steps that setup takes the user through to pair each kind; DLNA says it's there by its state", []string{
 		"cli/setup_pair.go beam.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",
@@ -85,6 +89,7 @@ var kindNames = []struct {
 		"cli/soco.go beam.soco: sonos sonos",
 		"web/actions.go Beam.media: sonos",
 		"demo/commands.go authorize: sonos",
+		"qthost/allowed.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go Name: sonos",
 	}},
@@ -96,26 +101,26 @@ var kindNames = []struct {
 		"device/volume_policy.go AudioTarget.matches: cec cec musiccast heos",
 	}},
 	{"the IDs of the apps that Rimokon knows, one list for each system", []string{
-		"shared/apps/apps.go catalogIDs: samsung androidtv roku",
+		"shared/apps/apps.go catalogIDs: samsung androidtv firetv roku",
 		"shared/apps/favourites.go Check: lg samsung dlna cec chromecast androidtv samsung lg",
 	}},
 	{"what a device found on the network is", []string{
 		"shared/discover/devices.go order: chromecast dlna sonos heos musiccast",
 		"shared/discover/identify.go candidates.at: chromecast dlna androidtv androidtv samsung androidtv",
-		"shared/discover/identify.go kindOf: roku lg lg heos musiccast samsung samsung sonos sonos androidtv lg chromecast dlna",
+		"shared/discover/identify.go kindOf: roku firetv lg lg heos musiccast samsung samsung sonos sonos androidtv lg chromecast dlna",
 		"shared/discover/identify.go deviceOf: chromecast chromecast lg androidtv androidtv chromecast lg samsung androidtv lg samsung",
 		"shared/discover/speakers.go speakerDescription: dlna sonos sonos heos heos musiccast musiccast",
 		"shared/discover/speakers.go sonosDescription: sonos",
 	}},
 	{"the names that the settings and the environment have for the kinds", []string{
-		"shared/config/kinds.go OwnKinds: lg samsung androidtv roku chromecast dlna cec",
+		"shared/config/kinds.go OwnKinds: lg samsung androidtv firetv roku chromecast dlna cec",
 		"shared/config/kinds.go OwnSpeakerKinds: sonos heos musiccast",
 		"shared/config/kinds.go ReceiverKind: denon-avr",
 		"shared/config/kinds.go DefaultKind: lg",
 		"shared/config/kinds.go DefaultSpeakerKind: sonos",
 		"shared/config/kinds.go notCast: dlna",
-		"shared/config/settings.go TVKinds: lg lg lg lg samsung samsung samsung samsung androidtv androidtv androidtv androidtv roku roku roku dlna dlna dlna chromecast chromecast chromecast chromecast cec cec cec cec",
-		"shared/config/settings.go AddressVariable: lg samsung androidtv roku chromecast dlna cec",
+		"shared/config/settings.go TVKinds: lg lg lg lg samsung samsung samsung samsung androidtv androidtv androidtv androidtv roku roku roku firetv firetv firetv dlna dlna dlna chromecast chromecast chromecast chromecast cec cec cec cec",
+		"shared/config/settings.go AddressVariable: lg samsung androidtv roku firetv chromecast dlna cec",
 		"shared/config/settings.go SpeakerKinds: sonos sonos heos heos heos heos musiccast musiccast musiccast",
 	}},
 	{"the vendor in a device-info XML reply", []string{

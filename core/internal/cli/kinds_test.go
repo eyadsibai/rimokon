@@ -33,7 +33,7 @@ import (
 // Kinds with the same answer share a line. "unknown" is a kind that nobody registered. The
 // registered but invented one has a file of its own: what a new driver gets for free.
 
-var recordedKinds = []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "unknown"}
+var recordedKinds = []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "unknown"}
 
 // invented is a TV of a kind that only this test knows, which doesn't answer.
 type invented struct{ device.Config }
@@ -174,7 +174,7 @@ func askKind(t *testing.T, kind, named string, answer func(what, said string)) {
 	cancel()
 	for _, key := range []string{"none", "saved"} {
 		if key == "saved" {
-			for _, path := range []string{pair.Path("lg", "box", "client-key"), pair.Path("samsung", "box", "token")} {
+			for _, path := range []string{pair.Path("lg", "box", "client-key"), pair.Path("samsung", "box", "token"), pair.Path("firetv", "box", "adb-key")} {
 				if err := pair.Save(path, "key"); err != nil {
 					t.Fatal(err)
 				}
@@ -360,6 +360,7 @@ func TestWhatThePlayerAndThePageHearOfEachKind(t *testing.T) {
 		{"lg", true, true, web.Kind{Pipe: true, PipePlays: true, Apps: true, YouTube: true, Cast: true}},
 		{"samsung", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
 		{"androidtv", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
+		{"firetv", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true}},
 		{"chromecast", false, false, web.Kind{YouTube: true, Cast: true}},
 		{"dlna", false, false, web.Kind{Cast: true}},
 		{"cec", true, false, web.Kind{Pipe: true}},

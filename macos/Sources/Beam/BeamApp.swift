@@ -40,7 +40,7 @@ struct BeamApp: App {
             Group {
                 if !store.loaded && store.tvs.isEmpty {
                     Text(store.statusLine)
-                } else if store.speakerMode && store.tvs.isEmpty {
+                } else if store.speakerMode && store.tvs.isEmpty && !store.speakers.contains(where: \.canCast) {
                     Text("Set up a TV to cast video")
                 } else {
                     CastView()

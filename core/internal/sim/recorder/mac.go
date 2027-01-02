@@ -1,15 +1,17 @@
 package recorder
 
 import (
+	"context"
 	"encoding/binary"
 	"fmt"
 	"io"
-	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"syscall"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
 // RimokonSound is what records on a Mac: the small app inside the Rimokon app (macos/Sources/Sound), by its name.
@@ -46,7 +48,7 @@ func Microphone(args []string) int {
 	time.AfterFunc(time.Minute, func() { os.Exit(1) }) // whatever happens: it's nobody's child
 	slow, _ := time.ParseDuration(os.Getenv("MIC_STUB_SLOW"))
 	time.Sleep(slow)
-	line, err := net.Dial("unix", args[1])
+	line, err := netdial.Dialer{}.DialContext(context.Background(), "unix", args[1])
 	if err != nil {
 		return 1 // nobody wants it any more
 	}
@@ -66,7 +68,15 @@ func Microphone(args []string) int {
 		}
 		gone := sounds(RimokonSound, out, asked)
 		out.flush()
-		if !gone {
+		switch then := os.Getenv("MIC_STUB_THEN"); {
+		case !gone:
+			return 0
+		case then == "crash":
+			line.Write([]byte{'s', 0, 0, 5, 220, 1})
+			return 1
+		case then == "odd":
+			io.WriteString(line, "HTTP/1.1 400 Bad Request\r\n\r\n")
+			<-asked
 			return 0
 		}
 		why = "the microphone was disconnected"

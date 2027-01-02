@@ -137,6 +137,7 @@ type Conversion struct {
 	Fallback       []string // Video on the CPU, for when the graphics card's encoder fails; nil when there's no other way
 	Audio          []string
 	length         float64 // of a WAV stream's sound, from its start; 0 when it isn't known
+	frames         int64   // of an MP3 that goes as a file (asFile); 0 for a stream
 	warnOnFallback bool    // only the CPU would have needed the missing HDR filters
 }
 

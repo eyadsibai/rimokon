@@ -174,7 +174,7 @@ kind = 'sonos'
 		{Group: "config", Title: "droid2", Status: doctor.Fail, Detail: "pair_port = ² isn't a port number, so rimokon won't connect", Fix: "set tv.droid2.pair_port" + ports},
 		{Group: "config", Title: "living", Status: doctor.Warn, Detail: "the cast field is ignored on this TV (kind = lg): only androidtv takes it", Fix: `remove cast from [tv.living] or set cast = "no" there`},
 		{Group: "config", Title: "living", Status: doctor.Fail, Detail: "linked to a speaker that isn't set up: gone", Fix: "rimokon -t living link <speaker|none>"},
-		{Group: "config", Title: "odd", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use lg, samsung, androidtv, roku, chromecast, dlna or cec"},
+		{Group: "config", Title: "odd", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec"},
 		{Group: "config", Title: "bare", Status: doctor.Fail, Detail: "no address", Fix: "rimokon setup"},
 		{Group: "config", Title: "speaker a", Status: doctor.Fail, Detail: "port = 0 isn't a port (1-65535)", Fix: "set kind, host and a port from 1 to 65535 in [speaker.a] in " + h.Path("config/rimokon/config.toml")},
 		{Group: "config", Title: "speaker b", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use sonos, heos, musiccast or denon-avr"},
@@ -194,6 +194,11 @@ func TestDoctor_InvalidTypedConfig(t *testing.T) {
 	h := doctorHome(t, "[tv.droid]\nkind = 'androidtv'\nhost = 'HERE'\napi_port = 70000\n")
 	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
 		"line 4 of "+h.Path("config/rimokon/config.toml")+": invalid or unknown TOML setting 'tv.droid.api_port'", "edit config.toml")
+	h.config(doctorTV, "[volume_limits.tv.living]\napp_startup = {netflix = 20}")
+	checkDoctor(t, readDoctorReport(t, h.Home), "config", "config", doctor.OK, "1 TV, 0 speakers", "")
+	h.config(doctorTV, "[volume_limits.tv.living]\nquiet_hours = [{from = '23:00', to = '07:00', max = 25}]")
+	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
+		"line 6 of "+h.Path("config/rimokon/config.toml")+`: missing TOML setting 'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`, "edit config.toml")
 }
 
 func TestDoctor_UnreadableConfig(t *testing.T) {
@@ -222,12 +227,19 @@ host = 'HERE'
 	for n, mode := range map[string]os.FileMode{"b.lg-client-key": 0o640, "a.samsung-token": 0o604, "living.lg-client-key": 0o600} {
 		h.File("config/rimokon/keys/"+n, "k\n", mode)
 	}
+	keys := h.Path("config/rimokon/keys")
+	must(t, os.Mkdir(filepath.Join(keys, "plex"), 0o700))
+	must(t, os.Mkdir(filepath.Join(keys, "library"), 0o700))
+	h.File("config/rimokon/keys/plex/account.json", "private\n", 0o640)
+	h.File("config/rimokon/keys/library/home.token", "private\n", 0o644)
 	must(t, os.Chmod(h.Path("config/rimokon/config.toml"), 0o644))
 	must(t, os.Mkdir(h.Path("config/media"), 0o700))
 	h.File("config/media/config", "MEDIA_TV=lg\n", 0o600)
 	before := doctorFiles(t, h.Home)
 	rows := readDoctorReport(t, h.Home)
-	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail, "others can read a.samsung-token, b.lg-client-key", "chmod 600 "+h.Path("config/rimokon/keys")+"/*")
+	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail,
+		"others can read a.samsung-token, b.lg-client-key, library/home.token, plex/account.json",
+		"chmod 600 "+keys+"/a.samsung-token "+keys+"/b.lg-client-key "+keys+"/library/home.token "+keys+"/plex/account.json")
 	noDoctorCheck(t, rows, "config", "old settings")
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 	if after := doctorFiles(t, h.Home); !reflect.DeepEqual(after, before) {

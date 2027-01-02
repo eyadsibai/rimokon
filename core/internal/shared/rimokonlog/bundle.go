@@ -53,7 +53,7 @@ var (
 	entryRe   = lazy.Pattern(`^(\S+) (\S+) (\S+) (\[\p{Nd}+\]) ?(.*)$`)
 	// What beam web answers: the paths its log lines may name (internal/web's routes)
 	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|group|hold|holding|inputs|key|link|log|` +
-		`media|move|power|present|release|scene|search|show|sleep|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
+		`media|move|power|present|release|scene|search|show|sleep|speakers|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
 		`/guest(?:/owner|/simple|/api/(?:key|media|status|volume))?|/simple|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
 )
 
@@ -176,6 +176,13 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	for _, n := range spkNames {
 		add(&names, n, "speaker")
 		addresses = append(addresses, spks[n].Value("host"))
+	}
+	moved, err := config.Moved()
+	if err != nil {
+		return nil, nil, known, err
+	}
+	for _, m := range moved { // the config still has the one before, and the log may too
+		addresses = append(addresses, m.InConfig)
 	}
 	for _, a := range addresses {
 		h := py.Lower(bareHost(a))

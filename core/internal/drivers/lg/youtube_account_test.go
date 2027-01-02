@@ -326,25 +326,36 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 	}
 }
 
-// A key that's only late isn't lost: pressed once more it goes two accounts on, and OK would choose the wrong one.
+// A key that's only late isn't lost: pressed once more it goes two accounts on, and OK would choose the wrong one. On a
+// computer that's slow itself the looks take so long that they see the first key's work in time, and the right account is
+// chosen, or that they see it just as they're about to end, and no other key is pressed. Then the TV is slower still.
 func TestAccountOnATVThatIsLate(t *testing.T) {
 	for what, tc := range map[string]struct {
 		question      object
 		account, keys string
 	}{
-		"the second":             {object{"accounts": 3, "slow": 0.6}, "2", "RIGHT RIGHT"},
-		"from the middle":        {object{"accounts": 4, "at": 1, "slow": 0.6}, "3", ""},
-		"the last, from the end": {object{"accounts": 3, "at": 2, "slow": 0.6}, "3", ""},
+		"the second":             {object{"accounts": 3}, "2", "RIGHT RIGHT"},
+		"from the middle":        {object{"accounts": 4, "at": 1}, "3", ""},
+		"the last, from the end": {object{"accounts": 3, "at": 2}, "3", ""},
 	} {
 		t.Run(what, func(t *testing.T) {
-			tv, d := askingTV(t, tc.account, tc.question)
-			err := chooses(t, tv, d, nil)
-			time.Sleep(time.Second) // what was pressed last has come
-			if st := tv.State(); err != errAccountOdd || st.Accounts.Chosen != "" || slices.Contains(st.Keys, "ENTER") {
-				t.Errorf("got %v, chose %q with %q", err, st.Accounts.Chosen, st.Keys)
-			} else if tc.keys != "" {
-				wantKeys(t, tv, tc.keys)
+			for slow := 0.6; slow < 20; slow *= 2 {
+				tc.question["slow"] = slow
+				tv, d := askingTV(t, tc.account, tc.question)
+				err := chooses(t, tv, d, nil)
+				time.Sleep(time.Duration((slow + 0.4) * float64(time.Second))) // what was pressed last has come
+				st := tv.State()
+				if st.Accounts.Chosen == tc.account || err == errAccountOdd && len(st.Keys) < len(strings.Fields(tc.keys)) {
+					continue
+				}
+				if err != errAccountOdd || st.Accounts.Chosen != "" || slices.Contains(st.Keys, "ENTER") {
+					t.Errorf("got %v, chose %q with %q", err, st.Accounts.Chosen, st.Keys)
+				} else if tc.keys != "" {
+					wantKeys(t, tv, tc.keys)
+				}
+				return
 			}
+			t.Error("no TV was slow enough for this computer")
 		})
 	}
 }
@@ -395,6 +406,25 @@ func TestAccountTheyChooseMeanwhile(t *testing.T) {
 	})
 }
 
+// A busy TV takes its time for a screenshot. Then it's from long before, maybe from while the sign changed, and says
+// nothing about how the question is once it stands still.
+func TestAccountByScreenshotsThatTakeLong(t *testing.T) {
+	tv, d := askingTV(t, "2", object{"accounts": 3, "kids": 2, "at": 3, "fades": 0.1})
+	keys := 0
+	shotsBy(t, tv, func(w http.ResponseWriter, _ *http.Request) {
+		shot := tv.Screen()
+		if now := len(tv.State().Keys); now != keys { // the first after each key
+			keys = now
+			time.Sleep(youtube.Paced(keyShows))
+		}
+		w.Write(shot)
+	})
+	if err := chooses(t, tv, d, nil); err != nil || tv.State().Accounts.Chosen != "2" {
+		t.Errorf("got %v, and %q is chosen", err, tv.State().Accounts.Chosen)
+	}
+	wantKeys(t, tv, "LEFT LEFT LEFT RIGHT ENTER")
+}
+
 // shotsBy has the TV's screenshots fetched here instead: some take their time.
 func shotsBy(t *testing.T, tv *lgsim.Sim, serve http.HandlerFunc) {
 	t.Helper()
@@ -404,17 +434,24 @@ func shotsBy(t *testing.T, tv *lgsim.Sim, serve http.HandlerFunc) {
 }
 
 // OK is pressed once. A question that stays is left to the people there, and a TV that goes off after it isn't
-// asked again.
+// asked again. OK may also only be late, so nobody says then that no account was chosen.
 func TestAccountOneOK(t *testing.T) {
 	for account, keys := range map[string]string{"1": "ENTER", "guest": "DOWN DOWN ENTER"} {
 		t.Run("does nothing for "+account, func(t *testing.T) {
 			tv, d := askingTV(t, account, object{"accounts": 3, "ignores": "ENTER"})
-			if err := chooses(t, tv, d, nil); err != errAccountOdd {
+			if err := chooses(t, tv, d, nil); err != errAccountStill {
 				t.Errorf("got %v", err)
 			}
 			wantKeys(t, tv, keys)
 		})
 	}
+	t.Run("is late", func(t *testing.T) {
+		tv, d := askingTV(t, "1", object{"accounts": 3, "slow": 15})
+		if err := chooses(t, tv, d, nil); err != errAccountStill || strings.Contains(err.Error(), "no account") {
+			t.Errorf("got %v", err)
+		}
+		wantKeys(t, tv, "ENTER")
+	})
 	t.Run("the TV goes off", func(t *testing.T) {
 		tv, d := askingTV(t, "1", object{"accounts": 3, "ignores": "ENTER"})
 		go func() {
@@ -627,11 +664,14 @@ func TestAccountWaitsForAnother(t *testing.T) {
 func TestAccountTakesTooLong(t *testing.T) {
 	tv, d := askingTV(t, "6", object{"accounts": 6}) // at least nine keys, and a look takes 30 ms and more
 	old := askMost
-	askMost = 2 * time.Second // a tenth of it
 	defer func() { askMost = old }()
 	var said []string
-	w := youtubeWait{d: d, host: tv.Host(), say: func(line string) { said = append(said, line) }}
-	w.chooseAccount(t.Context(), linkTo(t, tv), false)
+	// A tenth of it. That may be too short to find the question on a slow computer: then nothing is said yet, and nothing
+	// pressed. The keys take many times as long as that
+	for askMost = 2 * time.Second; len(said) == 0 && askMost < 10*time.Minute; askMost *= 2 {
+		w := youtubeWait{d: d, host: tv.Host(), say: func(line string) { said = append(said, line) }}
+		w.chooseAccount(t.Context(), linkTo(t, tv), false)
+	}
 	if want := []string{string(errAccountSlow) + "; " + youtube.Waiting}; !slices.Equal(said, want) || tv.State().Accounts.Chosen != "" {
 		t.Errorf("said %q, want %q, and chose %q", said, want, tv.State().Accounts.Chosen)
 	}

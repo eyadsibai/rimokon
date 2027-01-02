@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
@@ -40,7 +41,7 @@ func (d *Driver) findApp(words []string) (device.App, error) {
 	lower := textfmt.Lower(name)
 	want := strings.ReplaceAll(lower, " ", "")
 	link := hasScheme(name)
-	literal := packageRe.MatchString(name) || link
+	literal := androidshell.Package.MatchString(name) || link
 	known := apps.Known("androidtv")
 	found := apps.Find(name)
 	if a := found; a != nil && a.AndroidTV != "" {
@@ -258,17 +259,12 @@ func (d *Driver) OpenShowPrepared(ctx context.Context, t shows.Title, prepare fu
 		}
 		a := device.App{ID: apps.Find(t.Service).AndroidTV, Name: t.Service}
 		return prepare(ctx, nil, a, func(ctx context.Context) error {
-			pkg := a.ID
 			// Only this package may handle VIEW. Never retry an unscoped intent.
-			cmd := shellLine([]string{"am", "start", "-a", "android.intent.action.VIEW", "-d", link, "-p", pkg})
-			reply, err := tv.runWith(ctx, tv.timeout, cmd+" </dev/null; exit $?\n", "shell", "sh")
-			if err != nil {
-				return err
+			opened, err := androidshell.View(ctx, tv, link, a.ID)
+			if err == nil && !opened {
+				err = errAdb("the TV couldn't open " + ifInstalled(t))
 			}
-			if amErrorRe.Match(reply.stdout) || amErrorRe.Match(reply.stderr) {
-				return errAdb("the TV couldn't open " + ifInstalled(t))
-			}
-			return nil
+			return err
 		})
 	}
 	return d.openShowLink(ctx, t, link, prepare)

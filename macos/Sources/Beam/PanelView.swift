@@ -22,13 +22,18 @@ struct PanelView: View {
                 PanelRow(symbol: "speaker.wave.2", title: "Remote", detail: "Speaker controls") {
                     closePanel(); openWindow(id: "remote"); bringForward()
                 }
+                if store.tvs.isEmpty && store.speakers.contains(where: \.canCast) {
+                    PanelRow(symbol: "play.rectangle.on.rectangle", title: "Cast", detail: "Your music and links, on the speakers") {
+                        closePanel(); openWindow(id: "cast"); bringForward()
+                    }
+                }
             } else {
                 header
                 if store.tvOn && store.screenOff { screenOffRow }
                 if let minutes = store.sleepMinutes { sleepTimer(minutes) }
                 if let next = store.comingUp { comingUp(next) }
                 if store.tvs.count > 1 { tvPicker }
-                if (store.tvOn || caster.active) && !store.moveTargets.isEmpty { moveMenu }
+                if (store.tvOn || caster.active) && !store.moveTargets.isEmpty && !caster.status.stays(on: store.tvID) { moveMenu }
                 if !store.moveSaid.isEmpty { moveSaid }
                 DevicePicker()
                 volume

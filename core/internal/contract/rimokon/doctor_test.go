@@ -235,9 +235,17 @@ port = %d
 	now.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+tools+
 		"tv bedroom:\n  ✓ paired: local pairing key file present; TV acceptance not checked; if the TV refuses it, confirm its address, then: rimokon -t bedroom pair\n  ✓ answers: "+h.here+" accepts a TCP connection; device identity not checked\n"+
 		"tv box:\n  - answers: "+h.here+": a casting-only TV is checked when you cast\n"+
-		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+casting+screen+
+		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+noBluetooth()+casting+screen+
 		"log:\n  ✓ log: "+h.Path("state/rimokon/beam.log")+"  (rimokon logs; rimokon logs --bundle for a bug report)\nall good\n", "")
 
+}
+
+// noBluetooth is what the doctor says of Bluetooth here, where no test reaches a system bus.
+func noBluetooth() string {
+	if runtime.GOOS != "linux" {
+		return ""
+	}
+	return "bluetooth:\n  - this computer's sound: this computer's Bluetooth service (BlueZ) isn't running  → start it with: sudo systemctl start bluetooth\n"
 }
 
 // noFirewall is a systemctl that says no firewall is on, asked only that.

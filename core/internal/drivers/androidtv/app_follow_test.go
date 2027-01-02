@@ -5,13 +5,14 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 )
 
 // A call pauses the app that plays, and has the same one play on: by its media session, as another app may be
 // on the screen.
 func TestTheAppThatPlaysIsPausedAndPlaysOn(t *testing.T) {
 	a := withAdb(t, nil)
-	script, pause, play := sh(nowPlayingScript), sh("cmd media_session dispatch pause"), sh("cmd media_session dispatch play")
+	script, pause, play := sh(androidshell.PlayingLine), sh("cmd media_session dispatch pause"), sh("cmd media_session dispatch play")
 	says := map[string][]adbSays{"devices": connected["devices"], script: {film(100)}}
 	a.set(says)
 	link, err := adbDriver(nil).FollowApp(bg)

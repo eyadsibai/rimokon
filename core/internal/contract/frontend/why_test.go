@@ -108,20 +108,3 @@ func macWords(t *testing.T) map[string][2]string {
 	}
 	return words
 }
-
-// The Mac app says it where it would say that the TV is off (#884), in the remote's window too, whose own error says less.
-// macos/Tests sees that it does; this runs on Linux as well.
-func TestMacSaysWhyFirst(t *testing.T) {
-	store := read(t, "macos", "Sources", "Beam", "Store.swift")
-	says, off := strings.Index(store, "if let why { return why.line }"), strings.Index(store, `if !tvOn { return "Off" }`)
-	if says < 0 || off < says {
-		t.Error("the status line doesn't say it first")
-	}
-	if !strings.Contains(store, `WhyNot(rawValue: tv.str("reason")) ?? WhyNot.other`) {
-		t.Error("it isn't read from the status")
-	}
-	if !strings.Contains(read(t, "macos", "Sources", "Beam", "RemoteSession.swift"), "if !connected, let why = store.why, why != .other || error.isEmpty { return store.statusLine }") ||
-		!strings.Contains(read(t, "macos", "Sources", "Beam", "RemoteView.swift"), "Text(session.line(store))") {
-		t.Error("the remote's window doesn't say it")
-	}
-}

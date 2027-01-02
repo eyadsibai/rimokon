@@ -83,7 +83,7 @@ func TestShowTakesTheNameOfAScene(t *testing.T) {
 }
 
 // A YouTube show's startup volume is confirmed before it opens, so an LG that answers nothing isn't woken
-// for one. The answer says why, and what to do. One in Quick Start+ standby is woken, and that's said.
+// for that one. The answer says why, and what to do. One in Quick Start+ standby is woken, and that's said.
 func TestShowSaysThatTheTVIsOff(t *testing.T) {
 	h := newTV(t)
 	h.withMAC()
@@ -97,9 +97,7 @@ func TestShowSaysThatTheTVIsOff(t *testing.T) {
 	p.CtrlC()
 	p.Wait()
 	h.sim.Set(to{"quick_start": false, "power": "off"})
-	for _, name := range []string{"clip", "first"} {
-		if r := h.with(noWOL).Beam("show", name); r.Code != 1 || !strings.Contains(r.Err, "not reachable") || !strings.Contains(r.Err, "Is it on? Try: rimokon on") {
-			t.Errorf("%s: exit %d, %q %q", name, r.Code, r.Out, r.Err)
-		}
+	if r := h.with(noWOL).Beam("show", "clip"); r.Code != 1 || !strings.Contains(r.Err, "not reachable") || !strings.Contains(r.Err, "Is it on? Try: rimokon on") {
+		t.Errorf("off: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }

@@ -125,6 +125,26 @@ func TestThisComputersOwnSoundIsLeftAlone(t *testing.T) {
 	}
 }
 
+// A film from this computer may have no length yet while the TV loads it, and its player may not say it now and then.
+// Neither makes it this computer's own sound.
+func TestAFilmFromThisComputerWithoutItsLengthForNow(t *testing.T) {
+	p := newPlayed(t)
+	here, err := shared.Facing(t.Context(), p.Host())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.sends("http://"+here+":8080/film.mp4", "0:00:00")
+	p.SaysLoading("TRANSITIONING")
+	if now := p.now(); now == nil || now.State != "starting" {
+		t.Errorf("its player loads it, and that's %+v", now)
+	}
+	p.SaysLoading("")
+	p.Fails("GetPositionInfo")
+	if now, err := p.link.Now(t.Context()); now != nil || !errors.Is(err, device.ErrNoAnswer) {
+		t.Errorf("its player didn't say how long it is: %+v, %v", now, err)
+	}
+}
+
 // Some players name no video, and no place in it.
 func TestAPlayerThatSaysLittle(t *testing.T) {
 	p := newPlayed(t)

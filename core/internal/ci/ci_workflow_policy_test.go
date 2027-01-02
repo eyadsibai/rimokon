@@ -18,6 +18,7 @@ import (
 const (
 	ciDraftMacName  = "${{ github.event.pull_request.draft && 'macos (runs once this is ready for review)' || 'macos' }}"
 	ciDraftTestName = "${{ github.event.pull_request.draft && 'test (the contract suites run once this is ready for review)' || 'test' }}"
+	ciDraftNixName  = "${{ github.event.pull_request.draft && 'nix (runs once this is ready for review)' || 'nix' }}"
 )
 
 var (
@@ -121,9 +122,9 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		ciWorkflowContains(t, "test", w.jobs["test"], "          EVENT_DRAFT: ${{ github.event.pull_request.draft }}\n")
 	})
 	t.Run("jobs_skipped_only_by_plan", func(t *testing.T) {
-		fixed := map[string]string{"plan": "", "checks": "", "test": "always()", "macos": "always()"}
+		fixed := map[string]string{"plan": "", "checks": "", "test": "always()", "macos": "always()", "nix": "always()"}
 		by := map[string]string{"raycast-tests": "raycast", "go": "code", "linux-app": "code", "go-minimum": "code", "contract-one-loopback": "full", "release-arm64": "arm", "contract-go": "full", "e2e": "full",
-			"nix": "pkg", "distros": "pkg", "macos-unit": "mac", "macos-contract-go": "mac", "macos-app": "mac", "homebrew": "mac"}
+			"nix-checks": "pkg", "distros": "pkg", "macos-unit": "mac", "macos-contract-go": "mac", "macos-app": "mac", "homebrew": "mac"}
 		want := maps.Clone(fixed)
 		for name, out := range by {
 			want[name] = "${{ !cancelled() && needs.plan.outputs." + out + " != 'false' }}"
@@ -169,12 +170,16 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 			if name == "test" {
 				header = strings.ReplaceAll(header, "    name: "+ciDraftTestName+"\n", "")
 			}
+			if name == "nix" {
+				header = strings.ReplaceAll(header, "    name: "+ciDraftNixName+"\n", "")
+			}
 			if regexp.MustCompile(`(?m)^    (name|continue-on-error|strategy):`).MatchString(header) {
 				t.Errorf("required job %s changes its name or whether failure counts", name)
 			}
 		}
 		ciWorkflowContains(t, "draft test", w.jobs["test"], "    name: "+ciDraftTestName+"\n")
 		ciWorkflowContains(t, "draft macos", w.jobs["macos"], "    name: "+ciDraftMacName+"\n")
+		ciWorkflowContains(t, "draft nix", w.jobs["nix"], "    name: "+ciDraftNixName+"\n")
 	})
 	t.Run("unconditional_native_source_checks", func(t *testing.T) {
 		job := w.jobs["checks"]
@@ -190,7 +195,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		const unpack = `tar -xJf "$archive" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck`
 		const binary = `"$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck"`
 		proofLines(t, shellcheck, `archive="$RUNNER_TEMP/shellcheck-v0.11.0.linux.x86_64.tar.xz"`, fetch, verify, unpack,
-			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh raycast/tests/run-simulator.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh`)
+			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh raycast/tests/run-simulator.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh scripts/linux-signs apps/linux/recentre.sh apps/linux/shot.sh packaging/linux/check-windows.sh`)
 		if strings.Index(shellcheck, fetch) >= strings.Index(shellcheck, verify) || strings.Index(shellcheck, verify) >= strings.Index(shellcheck, unpack) || strings.Index(shellcheck, unpack) >= strings.Index(shellcheck, binary) {
 			t.Error("native ShellCheck must verify the pinned archive before unpacking and running it")
 		}
@@ -220,7 +225,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		ciWorkflowExcludes(t, "normal Go", w.jobs["go"], "RIMOKON_TEST_ONE_LOOPBACK")
 		ciWorkflowContains(t, "one-loopback", job, "        working-directory: core\n",
 			"sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0\n",
-			"sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010\n",
+			"sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000\n",
 			".github/apt-install.sh --no-install-recommends dbus-daemon\n")
 		ciWorkflowExcludes(t, "one-loopback", job, "go vet", "setup-uv", "TestParity_", "go build", "-race")
 		needs := ciNeeds.FindStringSubmatch(w.jobs["test"])
@@ -457,6 +462,32 @@ func TestCIWorkflowRequiredGateVerdicts(t *testing.T) {
 		for _, event := range []string{"false", ""} {
 			draft := ciGateChanged(off, "draft", "true")
 			assert(t, "macos", ciGateChanged(draft, "event_draft", event), false)
+		}
+	})
+	t.Run("nix", func(t *testing.T) {
+		on := map[string]string{"plan": "success", "nix_checks": "success", "pkg": "true", "draft": "false"}
+		off := map[string]string{"plan": "success", "nix_checks": "skipped", "pkg": "false", "draft": "false"}
+		for _, values := range []map[string]string{on, off} {
+			assert(t, "nix", values, true)
+			for _, job := range []string{"plan", "nix_checks"} {
+				for _, result := range []string{"failure", "cancelled", "skipped", "success", ""} {
+					if result != values[job] {
+						assert(t, "nix", ciGateChanged(values, job, result), false)
+					}
+				}
+			}
+			for _, out := range []string{"pkg", "draft"} {
+				assert(t, "nix", ciGateChanged(values, out, ""), false)
+			}
+		}
+		draft := maps.Clone(off)
+		maps.Copy(draft, map[string]string{"draft": "true", "event_draft": "true"})
+		code, text := ciWorkflowGate(t, w, "nix", draft)
+		if code != 0 || !strings.Contains(text, "the packages are built when this is ready for review") {
+			t.Errorf("draft Nix gate exit %d, output %q", code, text)
+		}
+		for _, event := range []string{"false", ""} {
+			assert(t, "nix", ciGateChanged(draft, "event_draft", event), false)
 		}
 	})
 }

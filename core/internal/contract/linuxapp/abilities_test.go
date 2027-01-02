@@ -21,7 +21,7 @@ import (
 func TestTheWindowsShowWhatEachKindOfTVCanDo(t *testing.T) {
 	needQuickshell(t) // or each kind is skipped, and the record is empty
 	type object = map[string]any
-	kinds := []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec"}
+	kinds := []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec"}
 	table, unknown := kindtable.New(kinds...), kindtable.New(kinds...)
 	for _, line := range strings.Split(strings.TrimSpace(readSource(t, "core", "internal", "cli", "testdata", "kinds", "abilities.jsonl")), "\n") {
 		var says struct{ TV, Row object }

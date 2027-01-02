@@ -41,7 +41,7 @@ func (p *queuePlayer) loadQueue() {
 		}
 		it := item{Src: src, Kind: text(i.Get("kind")), Title: text(i.Get("title")), credits: credits{text(i.Get("artist")), text(i.Get("album"))}, Server: text(i.Get("server")),
 			Transcode: py.Truthy(i.Get("transcode")), Audio: i.Get("audio") == true, Subs: !i.Has("subs") || py.Truthy(i.Get("subs")), Duration: int(number(i.Get("duration"))),
-			fromStart: i.Get("from_start") == true}
+			fromStart: i.Get("from_start") == true, startAt: max(int(number(i.Get("start_at"))), 0)}
 		if delay := number(i.Get("subtitle_offset_ms")); delay >= -float64(maxSubtitleOffset) && delay <= float64(maxSubtitleOffset) {
 			it.delay = subtitleOffset(delay)
 		}
@@ -53,9 +53,15 @@ func (p *queuePlayer) loadQueue() {
 	if o.Has("index") {
 		p.index = max(-1, min(int(number(o.Get("index"))), len(p.items)-1))
 	}
+	if s := speakersOf(o.Get("speakers")); s != nil {
+		p.tv.on(s.agreed(text(o.Get("yes"))))
+	}
 	if o.Get("waits") == true && p.current() != nil { // it waits on (#829): one from before v0.14.0 doesn't say so
-		on := py.AsObject(o.Get("tv"))
 		p.state, p.asked.waits = "paused", true
+		if p.tv.speakers != nil {
+			return
+		}
+		on := py.AsObject(o.Get("tv"))
 		p.tv.name, p.tv.host = text(on.Get("name")), text(on.Get("host"))
 		if text(on.Get("via")) == "chromecast" {
 			p.tv.via = "chromecast"
@@ -87,6 +93,9 @@ func (p *queuePlayer) saveQueue() {
 		}
 		if i.fromStart {
 			o.Set("from_start", true)
+			if i.startAt > 0 {
+				o.Set("start_at", i.startAt)
+			}
 		}
 		if i.delay != 0 {
 			o.Set("subtitle_offset_ms", py.Number(strconv.FormatInt(int64(i.delay), 10)))
@@ -97,7 +106,13 @@ func (p *queuePlayer) saveQueue() {
 		items = append(items, o)
 	}
 	o := py.NewObject().Set("items", items).Set("index", p.index)
-	if p.asked.waits { // a service from before v0.14.0 leaves these two alone, and drops them as it writes
+	s := p.tv.wants()
+	if s != nil { // it's for them, whenever it goes on
+		o.Set("speakers", s.object()).Set("yes", s.key())
+	}
+	if p.asked.waits && s != nil {
+		o.Set("waits", true)
+	} else if p.asked.waits { // a service from before v0.14.0 leaves these two alone, and drops them as it writes
 		on := py.NewObject().Set("name", p.tv.name).Set("via", p.tv.via)
 		if p.tv.host != "" && !p.finder.known(p.tv.name) { // the settings have the others' addresses
 			on.Set("host", p.tv.host)
@@ -185,6 +200,7 @@ func (p *queuePlayer) add(instead bool, args []any, opts *py.Object) error {
 		return refusal("there's nothing to play")
 	}
 	if !instead && len(p.items) > 0 {
+		items[0].startsAt(opts)
 		first := len(p.items)
 		p.items = append(p.items, items...)
 		if resting(p.state) {
@@ -197,6 +213,7 @@ func (p *queuePlayer) add(instead bool, args []any, opts *py.Object) error {
 	if start < 0 || start >= len(items) {
 		return refusal(fmt.Sprintf("there's no video %d to start with", start+1))
 	}
+	items[start].startsAt(opts)
 	if instead {
 		p.savePosition()
 	}
@@ -225,6 +242,13 @@ func (p *queuePlayer) newItem(src string, opts *py.Object) item {
 		it.Kind, it.Title = computerSound, computerSoundTitle
 	}
 	return it
+}
+
+// startsAt takes the place that a command asks for, whatever is remembered: cast play --at.
+func (it *item) startsAt(opts *py.Object) {
+	if opts.Has("at") {
+		it.fromStart, it.startAt = true, max(int(number(opts.Get("at"))), 0)
+	}
 }
 
 func (p *queuePlayer) remove(n int) {

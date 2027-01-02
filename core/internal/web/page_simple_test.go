@@ -265,7 +265,7 @@ const mock = () => ({ children: [], dataset: {}, style: {}, textContent: "", hid
 const elements = {}, $ = (id) => elements[id] ??= mock();
 const document = { createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
 const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "ar" };
-const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, showWait = () => {}, act = () => {}, toast = () => {};
+const demo = false, showAbilities = () => {}, showSpeakers = () => {}, syncTextButtons = () => {}, showWait = () => {}, act = () => {}, toast = () => {};
 let state = null, canType, canTvSearch, active, busy;
 `
 	const exercise = `
@@ -277,25 +277,34 @@ const keys = () => {
     !$("s-apps").hidden && "apps"].filter(Boolean).join(" ");
 };
 startSimple(() => {});
-const out = {}, apps = [{ id: "netflix", label: "Netflix" }];
+const out = {}, noLevel = {}, apps = [{ id: "netflix", label: "Netflix" }];
 const show = (name, s) => {
   state = null; drawn = null;
   render(s);
   out[name] = keys();
+  noLevel[name] = $("s-level").hidden;
   for (const b of [...$("s-plays").children, ...$("s-apps").children]) assert(b.textContent, name + ": a key has no word");
 };
 const box = (tv) => ({ id: "box", on: true, reachable: true, volume: 12, muted: false, ...tv });
-for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsung", "androidtv", "roku"].includes(tv.backend) ? apps : [] });  // as the server gives them
+for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsung", "androidtv", "firetv", "roku"].includes(tv.backend) ? apps : [] });  // as the server gives them
 const dlna = box(kinds.find((k) => k.tv.backend === "dlna").tv), google = box(kinds.find((k) => k.tv.backend === "chromecast").tv);
 for (const state of ["playing", "paused", "loading"]) show("dlna, its cast is " + state, { tv: dlna, cast: { state, tv: "box" } });
 show("dlna, a cast on another TV", { tv: dlna, cast: { state: "playing", tv: "den" } });
+const sound = { state: "playing", stop_only: true, bluetooth: { name: "JBL Go 3" } };
+show("dlna, this computer's sound on a speaker", { tv: dlna, cast: sound });
+show("dlna, this computer's sound over Bluetooth", { tv: dlna, cast: { ...sound, tv: "box" } });
+show("dlna, a cast on speakers", { tv: dlna, cast: { state: "playing", speakers: ["kitchen"] } });
 show("chromecast, casting", { tv: google, cast: { state: "paused", tv: "box" } });
 show("lg, off", { tv: box({ ...kinds[0].tv, on: false, volume: null }) });
+assert(!$("s-level").hidden, "the place of its level goes with it");
 show("chromecast, away", { tv: box({ ...google, on: false, reachable: false, volume: null }) });
 const speaker = (...actions) => ({ speaker: { id: "arc", reachable: true, volume: 20 },
   contextual: { route: "speaker", source: "s1", controls: actions.map((action) => ({ action, enabled: true })) } });
 show("a speaker", speaker("volume_up", "volume_down", "mute", "pause"));
 show("a speaker that only mutes", speaker("mute"));
+
+// A TV that never says its level has no empty line for it
+assert.deepEqual(kinds.map((k) => k.tv.backend).filter((kind) => noLevel[kind]), ["firetv", "roku", "cec"]);
 
 // An answer without the TV leaves the keys as they were, and says what's wrong. Then the TV is there again
 show("chromecast", { tv: google });
@@ -321,11 +330,13 @@ console.log(JSON.stringify(out));
 	const volume = "quieter mute louder"
 	want := map[string]string{
 		"lg": "power " + volume + " arrows apps", "samsung": "power " + volume + " arrows apps", "androidtv": "power " + volume + " arrows apps",
-		"roku": "power " + volume + " arrows apps", "cec": "power " + volume + " arrows",
+		"firetv": "power " + volume + " arrows apps", "roku": "power " + volume + " arrows apps", "cec": "power " + volume + " arrows",
 		// For casting only: nothing turns them off, and they have no arrows. One plays and pauses whatever is on it, the other a cast from here
 		"chromecast": volume + " play pause", "dlna": volume, "invented": volume,
 		"dlna, its cast is playing": volume + " cast pause", "dlna, its cast is paused": volume + " cast resume", "dlna, its cast is loading": volume,
-		"dlna, a cast on another TV": volume, "chromecast, casting": volume + " play pause",
+		"dlna, a cast on another TV": volume, "dlna, a cast on speakers": volume, "chromecast, casting": volume + " play pause",
+		// The caster only lets it be stopped
+		"dlna, this computer's sound on a speaker": volume, "dlna, this computer's sound over Bluetooth": volume,
 		"lg, off": "power " + volume + " arrows", "chromecast, away": volume + " play pause",
 		"a speaker": volume + " pause", "a speaker that only mutes": "mute",
 	}
@@ -366,7 +377,7 @@ const elements = {}, $ = (id) => elements[id] ??= mock();
 const document = { ...mock(), createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
 const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "en" }, scrollTo = () => {};
 let sent = [];
-const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, showWait = () => {}, toast = () => {}, poll = () => {};
+const demo = false, showAbilities = () => {}, showSpeakers = () => {}, syncTextButtons = () => {}, showWait = () => {}, toast = () => {}, poll = () => {};
 const act = (...a) => sent.push(a), inTurn = async (queue, ...a) => { sent.push(a); };
 let state = null, canType, canTvSearch, active, busy;
 `
@@ -405,11 +416,11 @@ for (const [name, answer, words, presses] of [
   assert.deepEqual([says(), does()], [words, presses], name);
   render(gone);
   assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and then an answer without it");
-  // The usual page shows such an answer as it always did. Who changes to the large keys then has the same there
+  // The usual page keeps what it knew too. Who changes to the large keys then has the same there
   $("s-full").click();
   render(gone);
   $("to-simple").click();
-  assert.deepEqual([says(), does()], unknown, name + ", and an answer without it on the usual page");
+  assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and an answer without it on the usual page");
 }
 `
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

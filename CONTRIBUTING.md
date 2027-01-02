@@ -32,7 +32,7 @@ More may be open under [good first issue](https://github.com/eyadsibai/rimokon/i
 
 Do you have a Vizio, a Panasonic, an LG of 2012 or 2013, or a Philips or Sony without Android TV? An answer from it can decide which driver comes next. [More TV brands](docs/design/more-tv-brands.md) says what is known about each.
 
-1. Turn the TV on and find its address. The TV's network settings show it, and often `rimokon discover` does too. If Rimokon calls it `androidtv`, `roku` or `samsung`, Rimokon can control it already, and [a report of what works](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) helps more.
+1. Turn the TV on and find its address. The TV's network settings show it, and often `rimokon discover` does too. If Rimokon calls it `androidtv`, `firetv`, `roku` or `samsung`, Rimokon can control it already, and [a report of what works](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) helps more.
 2. Run the command for your brand, with the address in place of `ADDRESS`. It asks the TV about itself and changes nothing. It prints only the model and the versions. The TV's whole answer can also hold its name, its IDs and its serial number, so please don't post that.
 3. Read what it printed, and **take out every address, serial number, ID and name.** An error from `curl` can name the address too.
 4. Post the rest [in a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) or [in #761](https://github.com/eyadsibai/rimokon/issues/761), with the model and the year. An error, or no answer at all, is worth posting too. Say whether you would try a driver later.
@@ -77,7 +77,7 @@ The single Go executable `rimokon` handles every TV, speaker, caster and screen 
 | `rimokon` | One command for all of it: `rimokon setup`, `status`, `tv`, `cast`, `vol`, `screen`, `firewall`, and scenes you write (`rimokon movie`). `rimokon mpris` puts the TV in your desktop's media keys and player widget |
 | `rimokon cast` | A background caster, over DLNA and Google Cast: a queue that survives restarts, resume where you stopped, subtitles from `.srt` files or the video itself, web links through `yt-dlp`, and hardware 4K 10-bit HEVC transcoding (VA-API or NVENC, VideoToolbox on a Mac, with a CPU fallback) |
 | `rimokon screen` | The TV as a wireless screen, with Sunshine and Moonlight: **extend** (a 4K@60 extra Hyprland monitor with its own workspaces) or **mirror** (the TV shows your screen). Opens Moonlight on the TV straight into the stream, switches layouts live, routes the audio, and puts the TV back on what it was showing when you stop. [Setup](docs/wireless-screen.md) |
-| `apps/linux` | The [remote app for Linux](docs/omarchy-and-mac.md#the-remote-and-the-caster-on-linux): the floating remote and the caster, a [Quickshell](https://quickshell.org) app that `rimokon remote --window` and `rimokon cast --window` open. Its own `Rimokon/` style and widgets follow the Omarchy theme inside Omarchy. In English and Arabic; `core/internal/contract/linuxapp` loads it offscreen |
+| `apps/linux` | The [remote app for Linux](docs/omarchy-and-mac.md#the-remote-and-the-caster-on-linux): the floating remote and the caster, QML that [Quickshell](https://quickshell.org) runs, or Qt 6 alone with the types in its `plain/` folder and the bridge in `core/internal/qthost`. `rimokon remote --window` and `rimokon cast --window` open it. Its own `Rimokon/` style and widgets follow the Omarchy theme inside Omarchy. In English and Arabic; `core/internal/contract/linuxapp` loads it offscreen |
 | `eyad.rimokon` | The [Omarchy bar widget](docs/omarchy-and-mac.md#on-the-omarchy-bar): its panel opens the remote app. Plus a **TV** submenu in the Omarchy menu, window rules and keys (`rimokon omarchy`). In English and Arabic. [Its own repository](https://github.com/eyadsibai/omarchy-rimokon-plugin), from which people install it, is filled from here with each release: the widget, and the page in `packaging/omarchy-plugin` |
 | `Rimokon.app` | The [macOS menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app): power, volume, scenes and the TV picker in the menu bar, and the same remote and caster windows |
 | `raycast` | The [Raycast extension](raycast/README.md) for a Mac: power, volume, video files, scenes, and the app's Remote window. It isn't in the Raycast Store yet. [Working on it](#the-raycast-extension) |
@@ -127,7 +127,7 @@ Keep the upstream license, grammar and Go source unchanged.
 | Path | What it is |
 |---|---|
 | `core/cmd/rimokon` | The program's entry point |
-| `core/internal/cli` | The Go `rimokon`: its options, which device a command goes to, the commands it has so far, and each ported kind's wording (`voice.go`) |
+| `core/internal/cli` | Rimokon's commands: their options, which device each goes to, and what's printed. `voice.go` has the words that differ between the kinds of TV |
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |
 | `core/internal/drivers/samsung` | Samsung Tizen: REST for what the TV is and its apps, the remote WebSocket (pairing, keys, the app list), and DLNA for the volume |
@@ -141,6 +141,12 @@ Keep the upstream license, grammar and Go source unchanged.
 | `core/internal/shared/textfmt`, `jsonv`, `weburl` | The fixed rules Rimokon's output follows, so it keeps the same bytes: `textfmt` for whitespace, lower case, quoting, decoding, digits, stdin lines and how an OS error prints; `jsonv` for JSON read and printed with its keys in order; `weburl` for splitting, joining and quoting links. They follow CPython's rules, held to a frozen transcript (`textfmt/testdata`). `core/internal/py` only forwards to them until its last importers move (#613) |
 
 To add a TV or speaker driver, start from [core/DRIVERS.md](core/DRIVERS.md): the interfaces, the wording table, the contract tests and the rules that keep tests off real devices.
+
+A few rules keep the code easy to find your way in:
+
+- A package is named for what it does. What only one package uses stays in that package, and there's no `util` package. What a second one needs goes into `core/internal/shared`.
+- The commands import a driver only to register it. An error that a command has to recognise is one of `core/internal/device`, for every kind of TV.
+- A comment says what the code does, and why. Rimokon took over from older programs in Python and bash, which are gone, so "as the old one did" explains nothing. When something odd is there only for compatibility, say for whom: "kept for scripts that read it".
 
 `install.sh` builds `.local/bin/rimokon` from `core/cmd/rimokon`. Rebuild a source checkout after pulling. The Go contract and package smoke tests exercise the actual binary.
 
@@ -164,7 +170,7 @@ CI also runs ShellCheck, a QML syntax check, the plugin and translation checks, 
 Run the same ShellCheck 0.11.0 that [CI pins](.github/workflows/ci.yml):
 
 ```sh
-shellcheck scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh
+shellcheck scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh scripts/linux-signs apps/linux/recentre.sh apps/linux/shot.sh packaging/linux/check-windows.sh
 ```
 
 CI verifies the pinned ShellCheck archive before running it. It also runs the native source inventory and independently frozen protocol checks:
@@ -192,11 +198,13 @@ RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMO
 
 `RIMOKON_BIN` selects a packaged binary for the contract tests. Without it, the harness builds `core/cmd/rimokon` with the release's Go settings. `RIMOKON_TEST_ONE_LOOPBACK=1` exercises the single-address path used on macOS. These Linux commands require the namespace-backed harness for simulator commands. On macOS, use the applicable discovery-off loopback suites; never grant real network access to a routine test. See [Adding a driver](core/DRIVERS.md) for the network and process helpers.
 
-- Devices: [LG](core/internal/contract/lg), [Samsung](core/internal/contract/samsung), [Android TV](core/internal/contract/androidtv), [Cast](core/internal/contract/chromecast), [DLNA](core/internal/contract/dlna), [CEC](core/internal/contract/cec) and [speakers](core/internal/contract/speakers). Android TV uses the remote-v2 simulator and a stand-in for `adb`; its protocol golden vectors are in `tests/fixtures/atvremote`.
+- Devices: [LG](core/internal/contract/lg), [Samsung](core/internal/contract/samsung), [Android TV](core/internal/contract/androidtv), [Fire TV](core/internal/contract/firetv), [Cast](core/internal/contract/chromecast), [DLNA](core/internal/contract/dlna), [CEC](core/internal/contract/cec) and [speakers](core/internal/contract/speakers). Android TV uses the remote-v2 simulator and a stand-in for `adb`; its protocol golden vectors are in `tests/fixtures/atvremote`.
+- Sound over Bluetooth: [this computer's sound on an LG or a speaker](core/internal/contract/bluetooth), with stand-ins for BlueZ, the sound server and logind.
 - Settings, lifecycle, discovery and CLI: [settings](core/internal/contract/settings), [TOML configuration](core/internal/contract/config), [discovery](core/internal/contract/discover), [setup](core/internal/contract/setup), [scenes](core/internal/contract/scenes), [status](core/internal/contract/status), [logs](core/internal/contract/logs), [doctor and menu](core/internal/contract/rimokon), [refusals](core/internal/contract/refusals) and [last act](core/internal/contract/lastact).
-- Apps and private input: [apps](core/internal/contract/apps), [app buttons](core/internal/contract/appbuttons), [Info key](core/internal/contract/infokey), [MCP](core/internal/contract/mcp), [web](core/internal/contract/web) and [media libraries](core/internal/contract/library).
+- Apps and private input: [apps](core/internal/contract/apps), [app buttons](core/internal/contract/appbuttons), [Info key](core/internal/contract/infokey), [MCP](core/internal/contract/mcp), [web](core/internal/contract/web), [media libraries](core/internal/contract/library) and [the Plex account with the Plex apps on TVs](core/internal/contract/plex). Plex's own service, a server and an app are [simulated](core/internal/sim/plex) from what Plex publishes, and the simulator says what is an assumption.
 - Casting and screen: [caster launcher](core/internal/contract/castlauncher), [desktop screen](core/internal/contract/screen), [screen on the TV](core/internal/contract/screentv), [screen setup](core/internal/contract/screensetup) and [MPRIS](core/internal/contract/mpris).
-- Windows: [the Linux app](core/internal/contract/linuxapp) and [the Omarchy widget](core/internal/contract/plugin) run in Quickshell, with nothing on your screen. The tests press, type and read as a person does. They are skipped without Quickshell, and the widget's also without Omarchy. `RIMOKON_LINUX_APP_QS_REQUIRED=1` and `RIMOKON_PLUGIN_QML=1` make them fail instead. The CI jobs `linux-app` and `checks` run all of them. Those have no font but DejaVu, and a text may be wider there than on your computer. To try that, name a fontconfig file with DejaVu alone in `FONTCONFIG_FILE`.
+- Windows: [the Linux app](core/internal/contract/linuxapp) and [the Omarchy widget](core/internal/contract/plugin) run in Quickshell, with nothing on your screen. The tests press, type and read as a person does. They are skipped without Quickshell, and the widget's also without Omarchy. `RIMOKON_LINUX_APP_QS_REQUIRED=1` and `RIMOKON_PLUGIN_QML=1` make them fail instead. `RIMOKON_LINUX_APP_ON=qt` runs the app's tests without Quickshell, on Qt 6 alone. They press keys with one QML module more than the app needs: `qml6-module-qttest` on Ubuntu and Debian. The CI jobs `linux-app` and `checks` run all of them. Those have no font but DejaVu, and a text may be wider there than on your computer. To try that, name a fontconfig file with DejaVu alone in `FONTCONFIG_FILE`.
+- The Mac app: the tests in [macos/Tests/AppTests](macos/Tests/AppTests) open its panel and its windows, with a stand-in for `rimokon` that writes down each command. They press the buttons and the keys, and look at what it was asked to do. They need a Mac: `macos/test-shell.sh` runs them there, and so does the CI job `macos-contract-go`, at night and for a pull request that changes something in `macos`.
 
 Test what happens, not how the code or the guide words it. A test that looks for a phrase in a source file fails when somebody writes the same thing another way, and passes when the phrase is there and the thing is broken. Run the window, the page or the program instead. Reading the source is right only for a rule that no run can show, such as no pasted text in any command's arguments. Say so beside that test. Before you remove a test, break the code on purpose and see that another test fails ([#792](https://github.com/eyadsibai/rimokon/issues/792)).
 
@@ -208,7 +216,7 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 
 | Job | Time |
 |---|---|
-| `plan`, `test`, `macos` gates, `raycast-tests` | Seconds |
+| `plan`, `test`, `nix`, `macos` gates, `raycast-tests` | Seconds |
 | `go-minimum` | 1 min |
 | `distros` | 1–2 min per image |
 | `checks`, `linux-app` | 3–4 min |
@@ -216,14 +224,14 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 | `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
 | `go` | `contracts` and `rest` 12–17 min each |
 | `e2e` | 10–15 min |
-| `nix` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs |
+| `nix-checks` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs. Both checks ran on one machine then |
 | `release-arm64` | 18–19 min, before its contracts ran side by side |
 | `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
 | `macos-contract-go` | 21–27 min per shard |
 | `macos-app` | 2–3 min |
 | `homebrew` | 4–8 min |
 
-A push to main took 34 to 44 min in these runs, and `nix` was the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
+A push to main took 34 to 44 min in these runs, and Nix's checks were the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
 
 The caster's tests take the longest of any package. Their three parts are divided by the times in [caster_timings.go](core/cmd/contract-shards/caster_timings.go). That list also says why a slow test is slow, and how to measure again. Add a new test's time to it: until then the test counts as ten seconds, and when more than one in twenty have no time, a check fails. In run [53277040898](https://github.com/eyadsibai/rimokon/actions/runs/53277040898) of 2 January 2027 the parts took 458, 474 and 479 s with the packaged program, where the job stops one after 15 minutes, and 325, 409 and 412 s with one loopback address.
 
@@ -330,7 +338,8 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 - [MusicCast](core/internal/sim/musiccast): `musiccast.Start`, `core/cmd/musiccast-sim`, recorded HTTP actions, argument and error modes.
 - [Denon and Marantz receivers](core/internal/sim/denonavr): `denonavr.Start`, `core/cmd/denonavr-sim --port 0`, IP Control's commands over TCP, with one connection at a time and commands dropped when they come too fast.
 - [Google Cast](core/internal/sim/cast): `cast.Start`, `core/cmd/cast-sim --host 127.0.0.1`. CASTV2 TLS on 8009, Eureka HTTPS on 8443 and HTTP/control on 8008. `TestParity_Cast` compares the frozen former simulator's literal wire replies, Eureka JSON, media sessions, broadcasts, malformed/refused connections and playback clock. See [its archived provenance](core/internal/sim/cast/testdata/provenance.md).
-- [Android TV](core/internal/sim/atvremote): `atvremote.Start`, pairing and the remote over TLS. `voice_mode` has it take what's said to it, refuse or say nothing. That part was made from androidtvremote2's source and hasn't been compared with a real TV. The sound comes from [stand-ins](core/internal/sim/recorder) for `pw-record` and `arecord`, so no test touches a microphone.
+- [Fire TV](core/internal/sim/firetv): `firetv.Start`, a Fire TV with ADB debugging on, on a loopback address: the prompt for a new key and what can come of it, the commands that Rimokon sends as each Fire OS version answers them, and how it shows itself on a network. It never runs anything on your computer. `RIMOKON_TEST_FIRETV_ADB_REAL=1` also tries it with the real `adb` program (Linux). Its [guide](core/internal/sim/firetv/README.md) says what is still to be checked on a real Fire TV ([#15](https://github.com/eyadsibai/rimokon/issues/15)).
+- [Android TV](core/internal/sim/atvremote): `atvremote.Start`, pairing and the remote over TLS. `voice_mode` has it take what's said to it, refuse or say nothing. That part was made from androidtvremote2's source and hasn't been compared with a real TV. The sound comes from [stand-ins](core/internal/sim/recorder) for `pw-record`, `arecord` and a Mac's Rimokon Sound, so no test touches a microphone.
 
 Run recorded parity through the native suite in a private network:
 

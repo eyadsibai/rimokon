@@ -116,7 +116,7 @@ class E { constructor() { this.children = []; this.hidden = false; this.classNam
   setAttribute(k, v) { this[k] = v; } addEventListener(k, f) { this[k] = f; }
   replaceChildren(...kids) { this.children = kids; } querySelectorAll() { return this.children; } }
 const all = {}, $ = (id) => all[id] ??= new E();
-const document = { createElement: () => new E() }, plain = (n) => n.replace(/_/g, " ");
+const document = { createElement: () => new E() };
 let state = { speaker: { id: "living_room" }, contextual: { source: "now" } }, switches = 0, calls = [], toasts = [], answer;
 const act = (...a) => { calls.push(a); return new Promise((done) => answer = (data) => done(data && { ok: true, data })); };
 const toast = (m) => toasts.push(m);
@@ -168,7 +168,7 @@ const row = (id, along, can) => ({ id, with: along, can_join: can });
   console.log("done");
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 `
-	out, err := exec.Command("node", "-e", setup+pageSection(t, html, "function el(", "function clock(")+
+	out, err := exec.Command("node", "-e", inWords(t)+setup+pageSection(t, html, "function el(", "function clock(")+
 		pageSection(t, html, "const built = {};", "// ---- the cast\n")+pageSection(t, html, "// ---- who plays along", "// ---- end of who plays along")+exercise).CombinedOutput()
 	if err != nil || string(out) != "done\n" {
 		t.Fatalf("%v: %s", err, out)
@@ -271,18 +271,17 @@ let demo=false;
 const elements={}, $=id=>elements[id]??=Object.assign(mock(),{id});
 function mock(){return {children:[],dataset:{},style:{},classList:{toggle(){}},querySelector:()=>mock(),querySelectorAll:()=>[],append(){},setAttribute(k,v){this[k]=v},toggleAttribute(){},addEventListener(k,f){this[k]=f},replaceChildren(...kids){this.children=kids},focus(){textFocused=true}}}
 const document={createElement:mock,createElementNS:mock,querySelector:mock};
-const showAbilities=()=>{},renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
+const showAbilities=()=>{},showSpeakers=()=>{},renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
-const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");
 const screen={id:"room",backend:"lg",on:true,reachable:true,app:"com.webos.app.btspeakerapp",app_name:"Sound Share (Bluetooth speaker)",app_builtin:"soundShare"};
 for (const lang of ["en","ar"]) {
-  Object.defineProperty(globalThis,"navigator",{value:{language:lang},configurable:true});
+  language=lang;
   render({tv:screen});
-  assert.equal($("tv-state").textContent,lang==="ar"?"On · مشاركة الصوت (مكبّر صوت بلوتوث)":"On · Sound Share (Bluetooth speaker)");
+  assert.equal($("tv-state").textContent,lang==="ar"?"يعمل · مشاركة الصوت (مكبّر صوت بلوتوث)":"On · Sound Share (Bluetooth speaker)");
   render({tv:{id:"den",reachable:false}});
-  assert.equal($("tv-state").textContent,"Not answering");
-  // Why a TV can't be controlled, in the phone's language (#185). One in standby is off, not gone.
+  assert.equal($("tv-state").textContent,lang==="ar"?"لا يجيب":"Not answering");
+  // Why a TV can't be controlled, in the page's language (#185). One in standby is off, not gone.
   for (const [reason,en,ar] of [["off","Off","مطفأ"],
     ["unreachable","No answer. It's off or out of reach","لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه"],
     ["searching","Looking for it on the network…","جارٍ البحث عنه على الشبكة…"],
@@ -295,7 +294,7 @@ for (const lang of ["en","ar"]) {
     assert.equal($("tv-state").textContent,lang==="ar"?ar:en);
   }
 }
-if (beforeLanguage) Object.defineProperty(globalThis,"navigator",beforeLanguage); else delete globalThis.navigator;
+language="en";
 render({tv:{id:"room",paired:false,reason:"not_paired",reachable:true,on:true}});
 assert.equal($("tv-state").textContent,"Not paired. On the computer, run: rimokon pair");
 assert($("next").hidden,"a TV with no schedule says what's next");
@@ -349,7 +348,7 @@ demo=true;
 for (const mode of ["basic","youtube"]){
  canTvSearch=true;
  render({tv:{id:"demo"},contextual:{instance:mode,mode,source:mode,sequence:1,controls:[]},demo_state:{tv_volume:12,speaker_volume:30,app:mode}});
- assert.equal($("demo-state").textContent,"TV 12 · Speaker 30 · "+mode+" · Idle 0:00");
+ assert.equal($("demo-state").textContent,"Volume: TV 12 · Speaker 30");
  assert.equal(canTvSearch,mode==="youtube");
 }
 demo=false;

@@ -54,10 +54,11 @@ main>section:not(.hero) {padding-block:var(--band)}
 .skip:focus {position:fixed;top:12px;left:12px;z-index:5;background:#3a1238;color:#f3faf5;padding:12px 20px;border-radius:24px}
 
 .mast .wrap {display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:28px 0}
+.brand {padding-block:4px;margin-block:-4px}
 .brand svg {height:42px;width:auto;fill:currentColor}
 .brand:focus-visible {outline-offset:6px}
 nav {display:flex;flex-wrap:wrap;gap:4px 30px}
-nav a {text-decoration:none;font-size:17px;padding-block:8px}
+nav a {text-decoration:none;font-size:17px;padding-block:8.5px}
 nav a:hover {text-decoration:underline;text-decoration-thickness:3px}
 .menu {background:var(--key);min-height:46px;padding:0 20px;border-radius:23px}
 
@@ -183,9 +184,8 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .display-demo>p {margin-top:20px}
 .display-demo>p code {display:block;font-size:22px}
 
-/* The scene is the picture of this band */
-.scene {display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 clamp(32px,6vw,96px)}
-.scene {--row:clamp(44px,7.8vw,112px)}
+/* The scene is the picture of this band. What a line does stands beside it, and on a phone right under it */
+.scene {--row:clamp(44px,7.8vw,112px);display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:0 clamp(32px,6vw,96px)}
 .scene pre {font-size:calc(var(--row) * .77);line-height:var(--row);letter-spacing:-.03em;white-space:pre}
 .scene ul {list-style:none;padding:0}
 .scene li {height:var(--row);display:flex;align-items:center;font-size:clamp(18px,1.7vw,24px)}
@@ -202,9 +202,9 @@ pre {white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
 .pick input:focus-visible+span {outline:3px solid var(--ink);outline-offset:4px}
 .tbl {position:relative;overflow:auto;max-height:44rem;margin-bottom:48px;scrollbar-color:var(--ink) var(--bg)}
 table {border-spacing:0;width:100%;min-width:80rem;table-layout:fixed;font-size:16px;line-height:1.4}
-th,td {border-bottom:3px solid var(--line);padding:15px 14px 15px 0;text-align:start;vertical-align:baseline;overflow-wrap:anywhere;background:var(--bg)}
+th,td {border-bottom:3px solid var(--line);padding:15px 12px 15px 0;text-align:start;vertical-align:baseline;overflow-wrap:anywhere;background:var(--bg)}
 th {font-weight:800}
-thead th {position:sticky;top:0;z-index:2;border-color:var(--ink);font-size:17px}
+thead th {position:sticky;top:0;z-index:2;border-color:var(--ink);font-size:16px}
 tr>:first-child {width:17%;position:sticky;left:0;z-index:1}
 thead tr th:first-child {z-index:3}
 tr>:last-child {width:16%}
@@ -215,13 +215,14 @@ table small {display:block;color:var(--soft);font-size:15px;font-weight:500}
 .p::before {background:linear-gradient(90deg,var(--ink) 50%,#0000 50%)}
 .n {color:var(--soft)}
 .n::before {box-shadow:inset 0 0 0 3px var(--line)}
-.compat:has(#tv-lg:checked) :is(.ss,.atv,.rk,.cc,.dlna,.cec),
-.compat:has(#tv-ss:checked) :is(.lg,.atv,.rk,.cc,.dlna,.cec),
-.compat:has(#tv-atv:checked) :is(.lg,.ss,.rk,.cc,.dlna,.cec),
-.compat:has(#tv-rk:checked) :is(.lg,.ss,.atv,.cc,.dlna,.cec),
-.compat:has(#tv-cc:checked) :is(.lg,.ss,.atv,.rk,.dlna,.cec),
-.compat:has(#tv-dlna:checked) :is(.lg,.ss,.atv,.rk,.cc,.cec),
-.compat:has(#tv-cec:checked) :is(.lg,.ss,.atv,.rk,.cc,.dlna) {display:none}
+.compat:has(#tv-lg:checked) :is(.ss,.atv,.ftv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-ss:checked) :is(.lg,.atv,.ftv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-atv:checked) :is(.lg,.ss,.ftv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-ftv:checked) :is(.lg,.ss,.atv,.rk,.cc,.dlna,.cec),
+.compat:has(#tv-rk:checked) :is(.lg,.ss,.atv,.ftv,.cc,.dlna,.cec),
+.compat:has(#tv-cc:checked) :is(.lg,.ss,.atv,.ftv,.rk,.dlna,.cec),
+.compat:has(#tv-dlna:checked) :is(.lg,.ss,.atv,.ftv,.rk,.cc,.cec),
+.compat:has(#tv-cec:checked) :is(.lg,.ss,.atv,.ftv,.rk,.cc,.dlna) {display:none}
 .compat:has(.pick input:not(#tv-all):checked) table {min-width:0;font-size:17px}
 .compat:has(.pick input:not(#tv-all):checked) .tbl {max-height:none}
 .compat:has(.pick input:not(#tv-all):checked) tr>:first-child {width:42%}
@@ -237,6 +238,7 @@ table small {display:block;color:var(--soft);font-size:15px;font-weight:500}
 .methods:not(.ready) article+article {margin-top:32px}
 .methods .slab {background:#3a1238;color:#f3faf5;border-radius:34px;padding:20px 20px 20px 30px;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:20px;--strong:#bcdccb;--on-strong:#3a1238;--key:#f3faf5}
 .slab :focus-visible {outline-color:#f3faf5}
+.pairing p+h3 {margin-top:38px}
 .pairing ol {list-style:none;padding:0;margin-block:22px;counter-reset:step}
 .pairing li {position:relative;padding:4px 0 22px 62px;counter-increment:step;min-height:64px}
 .pairing li::before {content:counter(step);position:absolute;left:0;top:0;width:42px;height:42px;border-radius:21px;background:var(--strong);color:var(--on-strong);font-weight:800;display:grid;place-items:center}
@@ -274,7 +276,7 @@ footer {padding-block:var(--band) 56px}
   .mast.ready nav {display:none}
   .mast.ready nav.visible {display:grid;width:100%;order:3;font-size:22px}
   .mast.ready nav a {font-size:24px;padding-block:7px}
-  .lead,.split,.flip,.scene {grid-template-columns:minmax(0,1fr)}
+  .lead,.split,.flip {grid-template-columns:minmax(0,1fr)}
   .display-demo {order:2}
 }
 @media (max-width:700px) {
@@ -299,11 +301,13 @@ footer {padding-block:var(--band) 56px}
   .stage .tall img {width:min(300px,100%);border-radius:30px 30px 0 0;box-shadow:0 0 0 9px var(--frame)}
   .say {grid-template-columns:minmax(0,1fr);margin-top:24px}
   #cast figure img {border-radius:14px}
-  .scene {--row:17vw}
-  .scene ul {display:none}
+  .scene {--row:calc(15vw + 42px);grid-template-columns:minmax(0,1fr)}
+  .scene>* {grid-area:1/1}
+  .scene pre {font-size:13vw;translate:0 -21px}
+  .scene li {align-items:flex-end;padding-bottom:16px}
   .methods .slab {flex-direction:column;align-items:flex-start;padding:22px;border-radius:28px;font-size:18px}
   .net>div,.tools>div {grid-template-columns:minmax(0,1fr)}
-  table {font-size:15px;min-width:62rem}
+  table {font-size:15px;min-width:68rem}
   tr>:first-child {width:8.6rem}
   .compat:has(.pick input:not(#tv-all):checked) table {font-size:15px}
   .compat:has(.pick input:not(#tv-all):checked) :is(tr>:first-child) {width:38%}

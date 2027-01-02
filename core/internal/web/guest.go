@@ -24,6 +24,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
@@ -497,7 +498,8 @@ func (s *Server) during(request context.Context, p *guestPass) (context.Context,
 }
 
 // guestPress does what a guest pressed. As on every remote, a press that has waited too long isn't
-// sent, and one whose pass ended meanwhile isn't either. Nothing is waited for once it's too late.
+// sent, and one whose pass ended meanwhile isn't either. Nothing is waited for once it's too late, and
+// what the network has lost by then never comes.
 func (s *Server) guestPress(request context.Context, p *guestPass, action string, body object) answer {
 	ctx, cancel := s.during(request, p)
 	defer cancel()
@@ -505,7 +507,7 @@ func (s *Server) guestPress(request context.Context, p *guestPass, action string
 	defer presses.End()
 	press := presses.At(action, time.Now())
 	defer press.Done()
-	ctx, stop := keypress.Until(press.In(device.WithVolumeCeiling(ctx, p.most)))
+	ctx, stop := keypress.Until(press.In(netdial.Limited(device.WithVolumeCeiling(ctx, p.most), keypress.Wait)))
 	defer stop()
 	select {
 	case p.turn <- struct{}{}:

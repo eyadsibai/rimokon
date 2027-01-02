@@ -56,13 +56,13 @@ ColumnLayout {
           var how = s.castState === "starting" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.starting"))
             : s.castState === "paused" ? strings.t("remote.cast.paused")
             : s.castState === "failed" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.failed"))
+            : s.castBluetooth !== "" ? strings.t("cast.bluetooth").arg(I18n.apart(s.castBluetooth))
             : strings.t("remote.cast.playing")
           var parts = [how]
-          if (s.castElsewhere !== "") {
-            let tv = I18n.apart(s.tvLabel(s.castElsewhere))
-            parts = s.castState === "failed" ? [tv, how]
-              : s.castState === "playing" ? [strings.t("remote.cast.on").arg(tv)] : [strings.t("remote.cast.on").arg(tv), how]
-          }
+          if (s.castPlace !== "" && s.castBluetooth === "")
+            parts = s.castState === "failed" ? [s.castPlace, how]
+              : s.castState === "playing" ? [strings.t("remote.cast.on").arg(s.castPlace)] : [strings.t("remote.cast.on").arg(s.castPlace), how]
+          if (s.cs.jump_waits && s.castState === "paused") parts.push(strings.t("cast.jumpWaits").arg(s.formatTime(s.castPosition)))   // the TV takes none meanwhile
           if (s.castMessage && (s.castState === "playing" || s.castState === "paused")) parts.push(I18n.apart(s.castMessage))   // a jump the TV refused, say
           if (s.cs.live === true && s.casting) parts.push(strings.t("cast.live"))
           if (s.queueLength > 1)
@@ -81,7 +81,7 @@ ColumnLayout {
       }
     }
     IconButton {
-      visible: svc.casting
+      visible: svc.casting && !svc.castOnlyStops
       iconText: svc.castState === "playing" ? "󰏤" : "󰐊"
       tooltipText: svc.castState === "playing" ? strings.t("remote.cast.pause") : strings.t("remote.cast.play")
       foreground: remote.foreground
@@ -116,7 +116,7 @@ ColumnLayout {
   RowLayout {
     id: place
     readonly property int buttonSize: Style.space(22) - 1 | 1   // no taller than the bar: the smallest window has no room for more
-    readonly property bool wanted: svc.castCanSeek && !(cast.brief && svc.castElsewhere !== "")
+    readonly property bool wanted: svc.castCanSeek && !(cast.brief && svc.castPlace !== "")
     visible: wanted && !cast.tight
     Layout.alignment: Qt.AlignHCenter
     Layout.fillWidth: svc.castDuration > 0

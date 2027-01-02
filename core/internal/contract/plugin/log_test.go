@@ -57,6 +57,20 @@ func ownedLogProcess(pid, group int, home string) bool {
 	return err == nil && pgid == group
 }
 
+// indentedBlock takes an object's body up to the line before the next one with its indentation or less.
+func indentedBlock(t *testing.T, text, start string) string {
+	t.Helper()
+	indent := len(start) - len(strings.TrimLeft(start, " \t"))
+	lines := strings.Split(suffix(t, text, start), "\n")
+	for i, line := range lines[1:] {
+		if strings.TrimSpace(line) != "" && len(line)-len(strings.TrimLeft(line, " \t")) <= indent {
+			return strings.Join(lines[:i+1], "\n")
+		}
+	}
+	t.Fatalf("no end of indented block starting %q", start)
+	return ""
+}
+
 func TestLog_ABlockedLogNeverPilesUpProcesses(t *testing.T) {
 	qs, err := exec.LookPath("qs")
 	needQML(t, err == nil, "needs Quickshell")

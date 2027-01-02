@@ -19,6 +19,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Help is beam mpris --help.
@@ -58,7 +59,7 @@ const (
 // castActive are the caster's states in which it has something to control.
 var castActive = map[string]bool{"preparing": true, "starting": true, "playing": true, "paused": true}
 
-// nonMediaApps are app ids (LG, Android TV) where the media keys mean nothing, or belong to
+// nonMediaApps are app ids (LG, Android TV, Fire TV) where the media keys mean nothing, or belong to
 // the laptop: the home screen, settings, an HDMI input, the wireless screen (Moonlight), and
 // Sound Share, where the TV plays what it gets over Bluetooth, from this computer or a phone.
 var nonMediaApps = map[string]bool{
@@ -67,12 +68,16 @@ var nonMediaApps = map[string]bool{
 	"com.webos.app.miracast": true, "com.webos.app.connectionwizard": true, apps.SoundShare: true,
 	"com.google.android.apps.tv.launcherx": true, "com.google.android.tvlauncher": true,
 	"com.google.android.leanbacklauncher": true, "com.android.tv.settings": true, "com.limelight": true,
+	"com.amazon.tv.launcher": true, "com.amazon.tv.settings": true,
 }
 
 var knownApps = map[string]string{
 	"com.google.android.youtube.tv":     "YouTube",
 	"com.netflix.ninja":                 "Netflix",
 	"com.amazon.amazonvideo.livingroom": "Prime Video",
+	"com.amazon.firebat":                "Prime Video",
+	"com.amazon.avod":                   "Prime Video",
+	"com.amazon.firetv.youtube":         "YouTube",
 	"com.disney.disneyplus":             "Disney+",
 	"com.plexapp.android":               "Plex",
 	"com.spotify.tv.android":            "Spotify",
@@ -172,6 +177,12 @@ type castState map[string]any
 func (c castState) state() string { s, _ := c["state"].(string); return s }
 func (c castState) active() bool  { return castActive[c.state()] }
 
+// here says whether what's cast is made on this computer now: its own sound, over Bluetooth.
+func (c castState) here() bool { return c.active() && c["mode"] == "bluetooth" }
+
+// speakers are those that play it, when no TV does.
+func (c castState) speakers() []any { on, _ := c["speakers"].([]any); return on }
+
 // view is what the player shows, and what it can do.
 type view struct {
 	source   string // "cast" or "tv"
@@ -194,7 +205,17 @@ type view struct {
 // it shouldn't be on the bus. assumed is the TV's playback status as the keys sent left it
 // (TVs don't say).
 func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bool) *view {
+	if cast.here() {
+		return nil // the keys are for the player that makes the sound
+	}
 	if cast.active() {
+		if on := cast.speakers(); len(on) > 0 {
+			var names []string
+			for _, name := range on {
+				names = append(names, text(name))
+			}
+			tv.name = textfmt.And(names)
+		}
 		state := cast.state()
 		var queue int
 		switch q := cast["queue"].(type) {

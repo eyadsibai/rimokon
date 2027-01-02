@@ -218,3 +218,43 @@ func TestRelocation187SetupSaysTheAddressToPutIntoAManagedConfig(t *testing.T) {
 		t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
 	}
 }
+
+// Setup finds a TV at its new address by itself. That the config already names it as the current one, which can't be
+// changed there, doesn't stop setup.
+func TestRelocation187SetupWithACurrentTVInAManagedConfig(t *testing.T) {
+	k := knownKinds[0]
+	h, conf := knownHome(t, k, "")
+	conf = "default = 'den'\n" + conf
+	h.readOnly(conf)
+	r := h.setup([]contract.Device{k.device(knownNew, k.id)}, nil)
+	ended(t, r)
+	if !strings.Contains(r.Out, k.moved()) || !strings.Contains(r.Out, "\n  host = '"+knownNew+"'\n") || h.conf() != conf {
+		t.Errorf("setup said %q, %q; the config is %q", r.Out, r.Err, h.conf())
+	}
+	again := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownNew, k.id), hears}, "vol", "30")
+	want(t, again, 0, "", "")
+	if heard := again.Heard[hears.IP]; len(heard.SSDP)+len(heard.MDNS) > 0 {
+		t.Error("the next command searched the network")
+	}
+}
+
+// Setup asks for the name of an LG at a new address. With the one that the TV has already, it's that TV, and stays paired.
+func TestRelocation187SetupOfAnLGByTheNameItHas(t *testing.T) {
+	for name, readOnly := range map[string]bool{"a config": false, "one that can't be changed": true} {
+		t.Run(name, func(t *testing.T) {
+			k := managedLG()
+			h, conf := k.home(t)
+			h.macs(k.was, k.another, k.is, k.mac)
+			if readOnly {
+				h.readOnly(conf)
+			}
+			r := h.setup([]contract.Device{k.den(k.is)}, []contract.Answer{asked("(one word, like living_room) [lg] ", "den")})
+			ended(t, r)
+			if strings.Contains(r.Out, "Accept the pairing prompt") {
+				t.Errorf("it was paired anew: %q", r.Out)
+			}
+			tvs := h.lab.Beam(h.Home, nil, "tvs")
+			want(t, tvs, 0, "* den            lg         "+k.is+"       mac="+k.mac+"\n", "")
+		})
+	}
+}

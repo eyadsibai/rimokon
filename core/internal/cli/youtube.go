@@ -111,9 +111,9 @@ func (b *beam) searchArgs(args []string) (q string, onTV, ok bool) {
 			b.die(searchUsage)
 			return "", false, false
 		}
-		q = bashReadLine(os.Stdin)
+		q = readFirstLine(os.Stdin)
 	}
-	if strings.TrimFunc(q, bashSpace()) == "" {
+	if strings.TrimFunc(q, localeSpace()) == "" {
 		b.die(searchUsage)
 		return "", false, false
 	}
@@ -239,9 +239,9 @@ func (c *command) searchOn(ctx context.Context, catching *catching, s device.Ses
 	return 0
 }
 
-// bashSpace is bash's [[:space:]] in this locale (glibc's): ASCII white space, and in a
-// UTF-8 locale Unicode's too, except the no-break spaces.
-func bashSpace() func(rune) bool {
+// localeSpace says what is white space in this locale, as the C library has it: ASCII's, and in
+// a UTF-8 locale Unicode's too, except the no-break spaces.
+func localeSpace() func(rune) bool {
 	ascii := func(r rune) bool { return r == ' ' || r >= '\t' && r <= '\r' }
 	locale := ""
 	for _, k := range []string{"LC_ALL", "LC_CTYPE", "LANG"} {
@@ -261,10 +261,10 @@ func bashSpace() func(rune) bool {
 	}
 }
 
-// bashReadLine is `IFS= read -r q`: stdin up to its first newline (or its end), as it
-// is, without the NUL bytes bash drops. It stops a little past what tvcommon's
-// stdin_line takes, which is then too long whatever follows.
-func bashReadLine(r io.Reader) string {
+// readFirstLine is r up to its first newline (or its end), as it is, but without NUL bytes. It
+// stops a little past the longest line that a search may be, which is then too long whatever
+// follows.
+func readFirstLine(r io.Reader) string {
 	var buf []byte
 	one := make([]byte, 1)
 	for len(buf) <= py.StdinLineMax+2 {

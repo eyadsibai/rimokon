@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.macOS(.v13)],
     targets: [
         .executableTarget(name: "Beam", path: "Sources/Beam"),
-        // The app inside it that hears what this Mac plays
+        // The app inside it that hears what this Mac plays, and its microphone
         .executableTarget(name: "RimokonSound", path: "Sources/Sound"),
     ]
 )

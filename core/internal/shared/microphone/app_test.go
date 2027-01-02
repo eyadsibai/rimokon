@@ -135,6 +135,9 @@ func TestOnAMac_Trouble(t *testing.T) {
 		{"no microphone answers", "", nil, "", false, 0, "no sound came from the microphone. Is one connected?"},
 		{"muted", "", make([]byte, 2*device.VoiceRate), "", true, 2 * device.VoiceRate, "only silence came from the microphone. Is it muted?"},
 		{"it's pulled out", "", said, "gone", false, len(said), "the recording ended early: the microphone was disconnected"},
+		{"it breaks down in the middle of a word", "", said, "crash", false, len(said), "the recording ended early: Rimokon Sound ended by itself. Try again"},
+		{"it's one of another Rimokon", "", said, "odd", false, len(said), "the recording ended early: " +
+			"Rimokon Sound said something odd. The Rimokon app has to be as new as this rimokon"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			temporary(t)
@@ -168,6 +171,35 @@ func TestOnAMac_Trouble(t *testing.T) {
 			}
 			r.Stop()
 			m.left()
+		})
+	}
+}
+
+// The socket finds another place when TMPDIR isn't there, or is too long for a socket's path. That's left tidy too.
+func TestOnAMac_TMPDIR(t *testing.T) {
+	long := filepath.Join(t.TempDir(), strings.Repeat("long", 25))
+	if err := os.Mkdir(long, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, dir := range map[string]string{"it isn't there": filepath.Join(long, "nowhere"), "it's too long": long} {
+		t.Run(name, func(t *testing.T) {
+			m, said := aMac(t), words(9000)
+			m.says(said, "gone")
+			before, _ := filepath.Glob("/tmp/rimokon-voice-*")
+			t.Setenv("TMPDIR", dir)
+			r, err := Record()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got, err := all(t, r); !bytes.Equal(got, said) {
+				t.Errorf("%d of %d bytes came, and %v", len(got), len(said), err)
+			}
+			r.Stop()
+			m.left()
+			soon(t, "the other place to be tidy", func() bool {
+				now, _ := filepath.Glob("/tmp/rimokon-voice-*")
+				return slices.Equal(now, before)
+			})
 		})
 	}
 }
@@ -218,9 +250,8 @@ func TestOnAMac_DoneBeforeItRecords(t *testing.T) {
 			}
 			if k == "MIC_STUB_SOUND" {
 				m.began()
-			} else {
-				time.Sleep(2 * tap)
 			}
+			time.Sleep(2 * tap) // or it was only a tap
 			began := time.Now()
 			r.Finish()
 			if got, err := all(t, r); len(got) != 0 || err == nil || err.Error() != want {

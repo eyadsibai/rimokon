@@ -37,7 +37,7 @@ func TestNewJourneysOnFakeDevices(t *testing.T) {
 	f := setupFake(t)
 	before := f.tv.State()
 	var out, diag bytes.Buffer
-	cases := journeysNamed(t, directedJourneys, "sleep_timer_set_and_cancel", "key_presses", "notify_in_arabic",
+	cases := journeysNamed(t, directedJourneys, "sleep_timer_set_and_cancel", "key_presses", "notify", "notify_in_arabic",
 		"private_input_stays_out_of_the_log", "cast_a_file_and_stop", "cast_right_after_wake_on_lan")
 	if err := runJourneys(context.Background(), f.intent, f.sources, f.parent, &out, &diag, cases); err != nil {
 		t.Fatalf("%v\n%s\n%s", err, out.String(), diag.String())
@@ -46,8 +46,13 @@ func TestNewJourneysOnFakeDevices(t *testing.T) {
 		includes(t, out.String(), "PASS "+j.name+"\n")
 	}
 	got := f.tv.State()
-	if !slices.Contains(got.Toasts, arabicNotice) {
-		t.Fatalf("the TV didn't show the Arabic notice: %q", got.Toasts)
+	if !slices.Contains(got.Toasts, englishNotice) || !slices.Contains(got.Toasts, arabicNotice) {
+		t.Fatalf("the TV didn't show both notices: %q", got.Toasts)
+	}
+	for _, notice := range got.Toasts {
+		if !strings.Contains(notice, "rimokon") && !strings.Contains(notice, "ريموكون") {
+			t.Errorf("a notice on the TV doesn't say who it's from: %q", notice)
+		}
 	}
 	includes(t, strings.Join(got.Keys, " "), "RIGHT RIGHT LEFT LEFT")
 	launches, err := json.Marshal(got.Launches)
@@ -180,7 +185,7 @@ func TestNewJourneysAllowlist(t *testing.T) {
 		{"cast", "next"}, {"cast", "prev"}, {"cast", "jump", "1"},
 		{"cast", "pause"}, {"cast", "resume"}, {"cast", "resync"},
 		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "living"},
-		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"},
+		{"tv", "vol"}, {"tv", "input", "hdmi_2"}, {"tv", "input", "HDMI_2"}, {"tv", "close", "--home", browserApp},
 	} {
 		if !allowedArgs(r, args) {
 			t.Fatalf("refused journey command %q", args)
@@ -195,7 +200,7 @@ func TestNewJourneysAllowlist(t *testing.T) {
 		{"cast", "/private/scratch/Videos/beam-e2e-long-b.mp4", "/private/scratch/Videos/beam-e2e-long.mp4"},
 		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "/elsewhere/beam-e2e-long-b.mp4"},
 		{"cast", "/elsewhere/beam-e2e-long.mp4", "--to", "living"}, {"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--to", "bedroom"},
-		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--all"},
+		{"cast", "/private/scratch/Videos/beam-e2e-long.mp4", "--all"}, {"tv", "close", "--home", "netflix"},
 	} {
 		if allowedArgs(r, args) {
 			t.Fatalf("accepted %q without its opt-in", args)

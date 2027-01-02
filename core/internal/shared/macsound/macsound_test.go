@@ -11,7 +11,9 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -46,6 +48,12 @@ func TestFind(t *testing.T) {
 	t.Setenv("HOME", second)
 	if got := Folders(); len(got) != 2 || got[0] != "/Applications" || got[1] != filepath.Join(second, "Applications") {
 		t.Errorf("a Mac has its apps in %q", got)
+	}
+	os.Unsetenv("HOME") // never an app of the folder that somebody is in
+	for _, folder := range Folders() {
+		if !filepath.IsAbs(folder) {
+			t.Errorf("without a HOME a Mac has its apps in %q", folder)
+		}
 	}
 }
 
@@ -137,6 +145,37 @@ func TestStart_Trouble(t *testing.T) {
 		if err == nil || !strings.HasPrefix(err.Error(), "no socket for Rimokon Sound: ") || strings.Contains(err.Error(), dir) {
 			t.Error(err)
 		}
+	})
+	t.Run("it's no longer wanted, and macOS's open hangs", func(t *testing.T) {
+		file := filepath.Join(t.TempDir(), "pid")
+		dir := opens(t, `echo $$ > "`+file+`"; kill -STOP $$`)
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		var pid int
+		go func() {
+			defer stop()
+			for range 2000 {
+				if b, _ := os.ReadFile(file); strings.HasSuffix(string(b), "\n") {
+					pid, _ = strconv.Atoi(strings.TrimSpace(string(b)))
+					return
+				}
+				time.Sleep(5 * time.Millisecond)
+			}
+		}()
+		if _, err := Start(ctx, App, filepath.Join(dir, "s"), time.Minute); !errors.Is(err, context.Canceled) {
+			t.Error(err)
+		}
+		if pid == 0 {
+			t.Fatal("open never ran")
+		}
+		defer syscall.Kill(pid, syscall.SIGKILL)
+		for range 2000 {
+			if syscall.Kill(pid, 0) != nil {
+				return
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Error("open is still there")
 	})
 	t.Run("it's no longer wanted", func(t *testing.T) {
 		dir := opens(t, "")

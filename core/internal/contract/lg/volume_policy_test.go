@@ -652,6 +652,16 @@ quiet_hours=[{from="00:00",to="12:00",max=10}]
 	h.wantVolume(12, false)
 }
 
+// An app's startup volume needs no time zone in the settings: only quiet hours go by the clock.
+func TestVolumePolicyStartupVolumeWithoutATimezone(t *testing.T) {
+	h := newTV(t)
+	h.appendConfig("[volume_limits.tv.living]\napp_startup={netflix=20}")
+	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.wantVolume(20, false)
+	h.Beam("vol", "60").Want(0, "", "")
+	h.wantVolume(60, false)
+}
+
 // The app's startup volume isn't left behind when the TV refuses to open it.
 func TestVolumePolicyStartupVolumeIsPutBack(t *testing.T) {
 	for name, c := range map[string]struct {
@@ -695,7 +705,7 @@ func TestVolumePolicyMoveWithoutTheStartupVolume(t *testing.T) {
 	h, den := twoRooms(t)
 	h.appendConfig("[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.den]\napp_startup={\"12\"=20}")
 	h.sim.Set(to{"app": "netflix"})
-	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `beam: warning: opened .*, but couldn't set its startup volume \(20\): .*`+"\n")
+	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `beam: warning: opened Netflix, but couldn't set its startup volume \(20\): .*`+"\n")
 	if st := den.State(); st.App != "12" || len(st.Keys) != 0 {
 		t.Errorf("den shows %q after the keys %v", st.App, st.Keys)
 	}

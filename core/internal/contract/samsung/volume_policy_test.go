@@ -38,6 +38,33 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 	h.wantKeys("KEY_VOLDOWN")
 }
 
+// Muting works however loud the TV is. Its key only switches over, so the TV is asked first which way that would go.
+func TestVolumePolicySamsungMuteKeyAboveTheLimit(t *testing.T) {
+	h := newTV(t)
+	h.volumePolicyConfig(reviewCaps)
+	h.sim.Set(to{"volume": 40})
+	h.Beam("key", "MUTE").Want(0, "", "")
+	if !h.state().Muted {
+		t.Error("it isn't muted")
+	}
+	h.Beam("key", "MUTE").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	if !h.state().Muted {
+		t.Error("it's loud again")
+	}
+	h.wantKeys()
+
+	h.sim.Set(to{"volume": 20})
+	h.Beam("key", "MUTE").Want(0, "", "")
+	h.wantKeys("KEY_MUTE")
+	if h.state().Muted {
+		t.Error("it's still muted")
+	}
+	h.Beam("key", "--hold", "300ms", "MUTE").WantMatch(1, "^$", ".*volume limit.*hold.*\n")
+	if h.state().Muted {
+		t.Error("a key that can't be held down has muted it")
+	}
+}
+
 func TestVolumePolicySamsungInvalidLevel(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"volume": 101, "muted": true})

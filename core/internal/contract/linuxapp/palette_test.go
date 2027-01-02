@@ -28,7 +28,7 @@ func TestPaletteWindow(t *testing.T) {
 			s.write("bin/rimokon", `#!/bin/sh
 echo "$*" >>"$HOME/calls.log"
 case "$*" in
-"palette --json") [ "$MODE" != unread ] || exit 7; echo '[{"id":"one","kind":"app","name":"YouTube","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den2"]},{"id":"movie","kind":"scene","name":"Film","targets":["den","den2"],"devices":["tv","speaker"],"confirm":true}]' ;;
+"palette --json") [ "$MODE" != unread ] || exit 7; echo '[{"id":"one","kind":"app","name":"YouTube","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den2"]},{"id":"movie","kind":"scene","name":"film_night","targets":["den","den2"],"devices":["tv","speaker"],"confirm":true}]' ;;
 "palette --run two"|"palette --run movie --confirm") [ "$MODE" != failed ] ;;
 "log plugin WARN --stdin") read -r line; echo "$line" >>"$HOME/calls.log" ;;
 *) exit 6 ;;
@@ -45,8 +45,8 @@ esac`, 0755)
       interval: 80; running: true; repeat: true
       property int step: 0
       onTriggered: {
-        if (win.error && Quickshell.env("MODE") === "missing") { Qt.quit(); return }
-        if (win.error && ["failed", "unread"].includes(Quickshell.env("MODE"))) { if (note.line && !note.running) Qt.quit(); return }
+        if (win.error && Quickshell.env("MODE") === "missing") { Qt.exit(0); return }
+        if (win.error && ["failed", "unread"].includes(Quickshell.env("MODE"))) { if (note.line && !note.running) Qt.exit(0); return }
         if (step > 0) return
         if (win.error) { Qt.exit(16); return }
         if (win.rows.length !== 3) return
@@ -54,6 +54,7 @@ esac`, 0755)
         if (!query.activeFocus || win.width < 310) { Qt.exit(11); return }
         const mode=Quickshell.env("MODE")
         if (mode === "scene" && (!win.destination(win.rows[2]).includes("den2") || !win.destination(win.rows[2]).includes("Speaker"))) { Qt.exit(18); return }
+        if (mode === "scene" && win.titleOf(win.rows[2]) !== "Run film night") { Qt.exit(19); return }
         if (mode === "small") { win.implicitWidth=320; win.implicitHeight=230; if (win.selection.id!=="one") {Qt.exit(17);return} }
         if (mode === "cancel") { query.text="; arbitrary text"; win.key(Qt.Key_Escape, false); return }
         if (mode === "arabic" && (!I18n.rightToLeft || strings.t("palette.title").includes("palette."))) { Qt.exit(12); return }
@@ -156,14 +157,14 @@ func TestPaletteNamesASavedShowAsItsButton(t *testing.T) {
 case "$*" in
 "palette --json") echo '[{"id":"app","kind":"app","name":"Netflix","targets":["den"],"state":"stale"},{"id":"one","kind":"show","name":"family_night","service":"Netflix","targets":["den"],"state":"stale"},{"id":"two","kind":"show","name":"arabic","service":"Shahid","app_only":true,"targets":["den"],"state":"unknown"}]' ;;
 "palette --run one") echo one >>"$HOME/chosen" ;;
-"said") cat >>"$HOME/said" ;;
+"cast said") cat >>"$HOME/said" ;;
 *) exit 6 ;;
 esac`, 0755)
 			const probe = `
     Process {
       id: said
       property string lines
-      command: ["rimokon", "said"]
+      command: ["rimokon", "cast", "said"]
       stdinEnabled: true
       onStarted: { write(lines); stdinEnabled = false }
       onExited: { query.text = "netflix family_night"; win.key(Qt.Key_Return, false) }
@@ -215,14 +216,14 @@ echo "$*" >>"$HOME/calls.log"
 case "$*" in
 "palette --json") echo '[{"id":"one","kind":"app","name":"Netflix","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den"]}]' ;;
 "palette --run one") sleep 0.5; echo "rimokon: warning: `+unset+`" >&2 ;;
-"said") cat >"$HOME/said" ;;
+"cast said") cat >"$HOME/said" ;;
 *) exit 6 ;;
 esac`, 0755)
 			const probe = `
     TestEvent { id: hand }
     Process {
       id: said
-      command: ["rimokon", "said"]
+      command: ["rimokon", "cast", "said"]
       stdinEnabled: true
       onExited: Qt.callLater(function() { CLOSES })   // not in a handler of something that goes with it
     }

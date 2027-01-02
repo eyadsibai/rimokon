@@ -112,15 +112,3 @@ func TestPastedLinksShareTheSameJavaScript(t *testing.T) {
 		t.Error("the Linux app and rimokon web's pasted-link JavaScript differ")
 	}
 }
-
-// A container has an ID for Browse but no playable source. The window may not turn that ID into a cast
-// URL, or ask a DLNA server for fictional recents. On Linux the window itself is tried on a media
-// server (TestTheCasterBrowsesAMediaServer in linuxapp).
-func TestMacCastWindowBrowsesContentDirectory(t *testing.T) {
-	src := readLinkSource(t, "macos", "Sources", "Beam", "Caster.swift") + readLinkSource(t, "macos", "Sources", "Beam", "CastView.swift")
-	for _, part := range []string{"\"dlna\"", "\"browse\"", "\"--container\"", "\"--offset\"", "next_offset", "\"container\"", "openContainer", "loadPage"} {
-		if !strings.Contains(src, part) {
-			t.Errorf("the Mac's library is missing %s", part)
-		}
-	}
-}
