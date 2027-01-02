@@ -4,15 +4,15 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/still"
 )
 
-// Movie uses only fixed names in a private session directory. A short, silent
-// clip gives the receiver time to start, then it holds the first frame. The picture is read and
-// converted once, and that frame repeated: doing it for every frame took about three times the computing.
-func Movie(ctx context.Context, dir string, opts Options) (string, error) {
+// Movie makes the silent clip of a message that's shown for so long. It plays for a minute more, for a TV that
+// starts late. It uses only fixed names in a private session directory.
+func Movie(ctx context.Context, dir string, opts Options, shown time.Duration) (string, error) {
 	frame := filepath.Join(dir, "picture.png")
 	if err := Save(ctx, opts, frame); err != nil {
 		return "", err
@@ -24,13 +24,9 @@ func Movie(ctx context.Context, dir string, opts Options) (string, error) {
 	if err != nil {
 		return "", errors.New("the message video needs FFmpeg")
 	}
-	cmd := exec.CommandContext(ctx, ffmpeg, "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1", "-framerate", "2", "-i", "picture.png",
-		"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", // silence: an LG writes over a video without a sound track that it has none
-		"-vf", "format=yuv420p,loop=loop=-1:size=1", "-t", "60", "-c:a", "aac", "-b:a", "32k", "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", "message.mp4")
-	cmd.Dir = dir
-	cmd.Env = withoutReport()
-	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); err != nil {
+	clip := still.Clip{FFmpeg: ffmpeg, Env: withoutReport(), Dir: dir, File: "message.mp4", Lasts: shown + time.Minute,
+		Input: []string{"-threads", "1", "-framerate", "2", "-i", "picture.png"}}
+	if err := clip.Make(ctx); err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
