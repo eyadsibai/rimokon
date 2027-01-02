@@ -552,6 +552,25 @@ func TestItsTriedAgainWhenNobodyAnswers(t *testing.T) {
 	h.noRecord()
 }
 
+// A room that refuses to go back is said, and those that belong with it wait for it: it's tried again for all of them.
+func TestARoomThatRefusesKeepsItsGroupWaiting(t *testing.T) {
+	h := newHome(t, "den", "kitchen", "office", "bath", "hall")
+	h.sonos.Put("Den", "Kitchen", "Office")
+	h.sonos.Put("Bath", "Hall")
+	_, stay := h.takes("den", "kitchen", "office", "bath", "hall")
+	h.groups("Den+Kitchen+Office+Hall+Bath")
+	h.set("bath", "errors", map[string]any{"BecomeCoordinatorOfStandaloneGroup": 800})
+	if back := h.house.Leave(t.Context(), stay); back.Err == nil || !strings.Contains(back.Err.Error(), "800") {
+		t.Errorf("leaving: %+v", back)
+	}
+	h.set("bath", "errors", map[string]any{})
+	h.leaves(stay)
+	if got := rooms(h.sonos.Groups()); got != rooms("Den+Kitchen+Office, Bath+Hall") {
+		t.Errorf("in the end: %s", got)
+	}
+	h.noRecord()
+}
+
 func TestACastThatTakesThePlaceOfAnother(t *testing.T) {
 	h := newHome(t, "den", "kitchen", "office", "bath")
 	h.sonos.Put("Den", "Kitchen")
