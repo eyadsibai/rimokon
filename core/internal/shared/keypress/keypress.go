@@ -297,6 +297,9 @@ func Until(ctx context.Context) (context.Context, context.CancelFunc) {
 	if k == nil {
 		return ctx, func() { cancel(nil) }
 	}
+	if k.Late() { // and not once the goroutine below has had its turn
+		cancel(ErrLate)
+	}
 	k.waits(1)
 	over := sync.OnceFunc(func() { k.waits(-1) })
 	go func() {

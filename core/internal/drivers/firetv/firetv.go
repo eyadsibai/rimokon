@@ -156,9 +156,6 @@ func (d *Driver) at(host string) (string, error) {
 	return net.JoinHostPort(host, strconv.Itoa(port)), nil
 }
 
-// Learn has nothing to save: setup keeps the MAC address in the settings.
-func (d *Driver) Learn(context.Context) {}
-
 // Is is follow.Known's (device.Recogniser).
 func (d *Driver) Is(ctx context.Context, host string) (same, told bool) {
 	if d.known == nil {
