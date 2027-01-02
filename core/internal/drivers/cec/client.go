@@ -16,6 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -50,6 +51,9 @@ func lock(ctx context.Context, w waits) (unlock func(), err error) {
 	if err != nil {
 		return nil, device.Wrap(device.ErrCantDo, err.Error(), err)
 	}
+	if keypress.IsPress(ctx) {
+		defer want(dir)()
+	}
 	unlock, err = runtime.LockContext(ctx, filepath.Join(dir, "adapter.lock"), w.lock.dur())
 	if errors.Is(err, runtime.ErrBusy) {
 		return nil, errBusy
@@ -64,6 +68,32 @@ func lock(ctx context.Context, w waits) (unlock func(), err error) {
 		return nil, device.Wrap(device.ErrCantDo, osError(err), err)
 	}
 	return unlock, nil
+}
+
+// want says that a press waits for the adapter, until done is called: a remote that only keeps it for its next
+// key lets it go then (wanted). Without a file to say it with, the press waits as other commands do.
+func want(dir string) (done func()) {
+	f, err := os.OpenFile(filepath.Join(dir, wantedFile), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return func() {}
+	}
+	syscall.Flock(int(f.Fd()), syscall.LOCK_SH) // (several may want it)
+	return func() { f.Close() }
+}
+
+const wantedFile = "adapter.wanted"
+
+// wanted says whether a press waits for the adapter.
+func wanted() bool {
+	dir, err := runtime.Dir("cectv")
+	if err != nil {
+		return false
+	}
+	unlock, err := runtime.Lock(filepath.Join(dir, wantedFile), 0)
+	if err == nil {
+		unlock()
+	}
+	return errors.Is(err, runtime.ErrBusy)
 }
 
 // osError is how Python says an OSError ("[Errno 13] Permission denied: '...'").

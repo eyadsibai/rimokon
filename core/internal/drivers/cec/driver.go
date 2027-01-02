@@ -599,9 +599,11 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 // PollEvery is how often beam's pipe asks the TV's power: 15 s, as cectv pipe did.
 func (s *session) PollEvery() time.Duration { return s.d.waits.poll.dur() }
 
-// IdleAfter and Release let the adapter go when the pipe hasn't used it for 3 s
-// (device.Idler), as cectv's Link did; the next call opens it again.
+// IdleAfter, Wanted and Release let the adapter go when the pipe hasn't used it for 3 s, or
+// another command's press waits for it (device.Idler); the next call opens it again.
 func (s *session) IdleAfter() time.Duration { return idle }
+
+func (s *session) Wanted() bool { return wanted() }
 
 // InfoKey is false (device.InfoKeyer): INFO is DISPLAY_INFORMATION (0x35), which no TV is
 // documented to act on, so the remotes grey their (i). beam tv key info still sends it.

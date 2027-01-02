@@ -7,6 +7,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
@@ -135,6 +136,58 @@ func TestAVolumeKeyWithinALimitOnASlowBus(t *testing.T) {
 	}
 	p.CloseInput()
 	p.Wait()
+}
+
+// A remote keeps the adapter for its next key. It lets it go for a press that a command is run for, as a volume button's
+// on the phone, however often its own keys come. Waiting until they rest, that press would be too late (#760).
+func TestAPressGetsTheAdapterThatARemoteKeeps(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		open func(h *home) (press, end func())
+	}{
+		{"pipe", func(h *home) (press, end func()) {
+			p := h.Start("tv", "pipe")
+			return func() { p.Write("key UP\n") }, func() {
+				p.CloseInput()
+				p.Wait().Want(0, active+ready, "")
+			}
+		}},
+		{"terminal", func(h *home) (press, end func()) {
+			tm := h.remote()
+			return func() { tm.Type(up) }, func() {
+				tm.Type("q")
+				tm.WantEnd(0)
+			}
+		}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newTV(t, "auto")
+			h.Home = h.With("BEAM_TEST_CEC_WAIT=10") // for the adapter too
+			press, end := c.open(h)
+			ups := func() (n int) {
+				for _, l := range h.sent() {
+					if l == "tx 40:44:01" {
+						n++
+					}
+				}
+				return n
+			}
+			press()
+			pressed := 1
+			h.Until("the remote to have the adapter", func() bool { return ups() == 1 })
+			volume := h.With("BEAM_PRESS=0").Start("vol", "up")
+			for ; !volume.Ended(); pressed++ {
+				press()
+				time.Sleep(300 * time.Millisecond)
+			}
+			volume.Wait().Want(0, "", "")
+			if !slices.Contains(h.sent(), "tx 40:44:41") {
+				t.Errorf("cec-client was sent %q", h.sent())
+			}
+			h.Until("all of the remote's own keys", func() bool { return ups() == pressed })
+			end()
+		})
+	}
 }
 
 func TestAKeyOfTheTerminalThatHangsNeverComes(t *testing.T) {

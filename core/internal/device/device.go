@@ -286,11 +286,24 @@ type StatusConnector interface {
 
 // Idler is a Session that holds what only one command may use at a time (HDMI-CEC's
 // adapter) while it's open: beam's pipe lets it go (Release) once it has been unused for
-// IdleAfter, so other commands (the bar's status) get it between bursts of keys. The
-// session's next call takes it again.
+// IdleAfter, so other commands (the bar's status) get it between bursts of keys. A press can't
+// wait that long: it gets it at once (Wanted). The session's next call takes it again.
 type Idler interface {
 	IdleAfter() time.Duration
+	Wanted() bool // another command waits for it, for a press
 	Release()
+}
+
+// IdleCheck is how often whoever has an Idler that's open asks LetGo.
+const IdleCheck = 100 * time.Millisecond
+
+// LetGo releases what s holds if that's been unused for its IdleAfter, or if it's wanted. It says whether it did.
+func LetGo(s Idler, used time.Time) bool {
+	if time.Since(used) < s.IdleAfter() && !s.Wanted() {
+		return false
+	}
+	s.Release()
+	return true
 }
 
 // SettingsWarner is a Session that keeps its volume limits while config.toml can't be read: beam's

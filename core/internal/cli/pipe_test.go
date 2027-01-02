@@ -172,10 +172,17 @@ func TestSessionPipeEnds(t *testing.T) {
 type idleTV struct {
 	*pollTV
 	after    time.Duration
+	wanted   bool
 	released int
 }
 
 func (s *idleTV) IdleAfter() time.Duration { return s.after }
+
+func (s *idleTV) Wanted() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.wanted
+}
 
 func (s *idleTV) Release() {
 	s.mu.Lock()
@@ -219,6 +226,26 @@ func TestSessionPipeIdle(t *testing.T) {
 	time.Sleep(400 * time.Millisecond)
 	if n := tv.releases(); n != 2 {
 		t.Errorf("released %d times after the next key, want 2", n)
+	}
+	w.Close()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What another command's press waits for is let go at once.
+func TestSessionPipeLetsGoOfWhatIsWanted(t *testing.T) {
+	tv := &idleTV{pollTV: &pollTV{answers: []error{nil}, every: time.Hour}, after: time.Hour, wanted: true}
+	in, w := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- pipeCommand("cec", io.Discard, io.Discard).sessionPipe(context.Background(), tv, tv, linesOf(t, in), io.Discard)
+	}()
+	for end := time.Now().Add(20 * time.Second); tv.releases() == 0 && time.Now().Before(end); {
+		time.Sleep(10 * time.Millisecond)
+	}
+	if n := tv.releases(); n != 1 {
+		t.Errorf("released %d times, want 1", n)
 	}
 	w.Close()
 	if err := <-done; err != nil {
