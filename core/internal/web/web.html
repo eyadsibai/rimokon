@@ -450,7 +450,7 @@ function showVideo(s, strip) {
   $("video-state").textContent = plays[p.state];
   $("video-by").textContent = p.channel || "";
   $("video-more").hidden = ad || !p.channel;
-  $("video-title").textContent = p.title || tv.app_name || "";
+  $("video-title").textContent = p.title || (p.app === tv.app ? tv.app_name : p.app) || "";
   $("video-time").textContent = length ? `${clock(p.position)} / ${clock(length)}` : ad || !p.position ? "" : clock(p.position);
   $("video-bar-box").hidden = !length;
   $("video-bar").style.width = length ? `${Math.min(100, 100 * p.position / length)}%` : "0";

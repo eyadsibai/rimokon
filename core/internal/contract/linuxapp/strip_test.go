@@ -348,6 +348,13 @@ func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
 				paused = "\u200f\u2068󰏤\u2069  \u2068A ferry crosses the sea\u2069 · 1:01"
 			}
 			at("remote", paused)
+			// What doesn't say where it is has no time there
+			s.says("tv", `{"playing":{"app":"Radio","title":"The news","state":"playing","position":null,"duration":0}}`)
+			news := "󰐊  The news"
+			if right {
+				news = "\u200f\u2068󰐊\u2069  \u2068The news\u2069"
+			}
+			at("remote", news)
 			s.says("cast", `{"state":"playing",`+boats+`}`)
 			const cast = "Boats"
 			at("remote", cast)

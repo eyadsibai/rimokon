@@ -591,12 +591,15 @@ type Events interface {
 	Subscribe(ctx context.Context) (<-chan Event, error)
 }
 
-// Playing is what an app on the TV plays.
+// Playing is what an app on the TV plays. Its Position is NoPlace, or below that, when the app doesn't say
+// where it is.
 type Playing struct {
 	App, ID, Title, Channel, State string
 	Package                        string // the app's id on the TV
 	Position, Duration             time.Duration
 }
+
+const NoPlace = -time.Second
 
 // PlayingJSON is p as beam's JSON gives what plays (beam tv playing --json, and the pipe's
 // playing), null for nothing.
@@ -604,13 +607,21 @@ func PlayingJSON(p *Playing) any {
 	if p == nil {
 		return nil
 	}
-	secs := func(d time.Duration) py.Number { return py.Number(fmt.Sprint(int64(d / time.Second))) }
+	secs := func(d time.Duration) any {
+		if d <= NoPlace {
+			return nil
+		}
+		return py.Number(fmt.Sprint(int64(d / time.Second)))
+	}
 	return py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
 		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration))
 }
 
-// Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05.
+// Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05. NoPlace is "?".
 func Clock(d time.Duration) string {
+	if d <= NoPlace {
+		return "?"
+	}
 	s := int64(d / time.Second)
 	if h := s / 3600; h > 0 {
 		return fmt.Sprintf("%d:%02d:%02d", h, s/60%60, s%60)

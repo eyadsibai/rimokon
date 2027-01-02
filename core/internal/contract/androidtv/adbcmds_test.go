@@ -416,17 +416,30 @@ func TestPlaying_Nothing(t *testing.T) {
 	h.Beam("tv", "playing", "--json").Want(0, "null\n", "")
 }
 
-func TestPlaying_PositionPast64Bits(t *testing.T) {
-	// A deliberate difference: not a position, so 0:00. androidtv printed it, hours and all
+// An app that doesn't say where it is has no place, in any of them, and can't be sent to another one.
+func TestPlaying_NoPlace(t *testing.T) {
 	h := newTV(t)
-	dump := strings.Replace(fixture("adb/dumpsys-media_session-13.txt"), "position=1834000", "position="+strings.Repeat("9", 30), 1)
-	if !strings.Contains(dump, strings.Repeat("9", 30)) {
-		t.Fatal("the fixture has no position=1834000")
-	}
-	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + dump})
-	r := h.Beam("tv", "playing")
-	if lines := strings.Split(strings.TrimSuffix(r.Out, "\n"), "\n"); lines[len(lines)-1] != "position: 0:00" {
-		t.Errorf("stdout %q, want it to end position: 0:00", r.Out)
+	for _, place := range []string{"-1", strings.Repeat("9", 30)} { // Android's own word for it, and no number at all
+		dump := strings.Replace(fixture("adb/dumpsys-media_session-13.txt"), "position=1834000", "position="+place, 1)
+		if !strings.Contains(dump, "position="+place) {
+			t.Fatal("the fixture has no position=1834000")
+		}
+		h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + dump})
+		if r := h.Beam("tv", "playing"); !strings.HasSuffix(r.Out, "state:    paused\nposition: ?\n") {
+			t.Errorf("playing says %q", r.Out)
+		}
+		if r := h.Beam("tv", "playing", "--json"); !strings.Contains(r.Out, `"position": null,`) {
+			t.Errorf("playing --json says %q", r.Out)
+		}
+		if r := h.Beam("status"); !strings.Contains(r.Out, "state:   paused\n") || strings.Contains(r.Out, "position") {
+			t.Errorf("status says %q", r.Out)
+		}
+		if r := h.Beam("status", "--json"); !strings.Contains(strings.Join(strings.Fields(r.Out), ""), `"state":"paused","position":null`) {
+			t.Errorf("status --json says %q", r.Out)
+		}
+		for _, to := range []string{"10", "+10"} {
+			h.Beam("tv", "seek", to).Want(1, "", errf("nothing is playing that says where it is"))
+		}
 	}
 }
 

@@ -100,7 +100,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if secs := int(p.Position / time.Second); secs >= 0 {
 			position = py.Number(strconv.Itoa(secs))
 		}
-		playing = py.NewObject().Set("app", app).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
+		playing = py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
 			Set("state", oneLine(p.State)).Set("position", position).Set("duration", nil)
 	}
 	t := py.NewObject().

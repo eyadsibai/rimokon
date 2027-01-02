@@ -235,12 +235,12 @@ func TestStatus_JSONWithADBPlaying(t *testing.T) {
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
-	// Today: the foreground app (the remote's), not the app that plays; no duration
+	// The app that plays, not the one in front; no duration
 	var got struct {
 		TV struct{ Playing json.RawMessage } `json:"tv"`
 	}
 	must(t, json.Unmarshal([]byte(r.Out), &got))
-	want := compact(obj{{"app", launcher}, {"title", "Never Gonna Give You Up"}, {"channel", "Rick Astley"},
+	want := compact(obj{{"app", "com.google.android.youtube.tv"}, {"title", "Never Gonna Give You Up"}, {"channel", "Rick Astley"},
 		{"state", "playing"}, {"position", 75}, {"duration", nil}})
 	var a, b any
 	must(t, json.Unmarshal(got.TV.Playing, &a))

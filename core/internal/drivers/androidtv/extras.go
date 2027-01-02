@@ -327,7 +327,7 @@ func (d *Driver) Seek(ctx context.Context, to time.Duration, relative bool) (tim
 		if err != nil {
 			return -1, err
 		}
-		if p == nil {
+		if p == nil || p.Position <= device.NoPlace {
 			return -1, device.Errorf(device.ErrCantDo, notPlaying)
 		}
 		target = max(0, int(p.Position/time.Second)+target)

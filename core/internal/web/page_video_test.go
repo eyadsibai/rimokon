@@ -15,7 +15,7 @@ func TestPage_ShowsTheVideoOnTheTV(t *testing.T) {
 	text := pageText(t)
 	out, err := exec.Command(node, "-e", pageCard+pageSection(t, text, "function el(tag", "let switching")+`
 const say = (what, playing, strip = {}, more = {}) => {
-  showVideo({ tv: { id: "living_room", on: true, app_name: "YouTube", playing }, ...more }, strip);
+  showVideo({ tv: { id: "living_room", on: true, app: "a.youtube", app_name: "YouTube", playing }, ...more }, strip);
   const shown = (id) => $(id).hidden ? "-" : $(id).textContent;
   console.log(what + ": " + ($("video").hidden ? "nothing" : [shown("video-state"), $("video-more").hidden ? "-" : shown("video-by"), shown("video-title"),
     shown("video-time"), $("video-bar-box").hidden ? "no bar" : $("video-bar").style.width].join(" | ")));
@@ -29,6 +29,8 @@ say("an ad", { ...ferries, state: "ad", position: 3, duration: 15 }, youtube);
 say("no length", { title: "Ferries", channel: "", state: "playing", position: 3725, duration: null }, youtube);
 say("no place", { title: "Ferries", channel: "", state: "playing", position: null, duration: null }, youtube);
 say("no title yet", { ...ferries, title: "", channel: "" }, youtube);
+say("no title, by its app's ID", { ...ferries, app: "a.youtube", title: "", channel: "" }, youtube);
+say("no title, in another app", { ...ferries, app: "a.radio", title: "", channel: "" }, youtube);
 say("nothing", null, youtube);
 say("stopped", { ...ferries, state: "stopped" }, youtube);
 say("an input", ferries, { mode: "hdmi" });
@@ -47,6 +49,8 @@ an ad: Ad | - | <b>Ferries</b> |  | no bar
 no length: Playing | - | Ferries | 1:02:05 | no bar
 no place: Playing | - | Ferries |  | no bar
 no title yet: Playing | - | YouTube | 1:15 / 5:00 | 25%
+no title, by its app's ID: Playing | - | YouTube | 1:15 / 5:00 | 25%
+no title, in another app: Playing | - | a.radio | 1:15 / 5:00 | 25%
 nothing: nothing
 stopped: nothing
 an input: nothing

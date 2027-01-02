@@ -319,7 +319,7 @@ FloatingWindow {
   // is YouTube's alone.
   property var playing: null
   readonly property string playState: playing ? playing.state : ""
-  readonly property int playPosition: playing ? playing.position : 0
+  readonly property int playPosition: playing ? playing.position || 0 : 0
   readonly property int playDuration: playing ? playing.duration : 0
   property int seekPreview: -1    // where the playbar is being dragged to
   function hearPlaying(now) {
