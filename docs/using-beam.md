@@ -134,6 +134,60 @@ Run `rimokon setup` and choose the Roku, or use `rimokon setup <host>` if discov
 
 Tested with Rimokon's simulator only. A real TV and player still need checks for blocked control, wake from standby, app IDs, held keys and focused text.
 
+## Amazon Fire TV
+
+Rimokon controls Fire TV sticks, boxes and TV sets with **Fire OS**, over the TV's own ADB debugging. You need no `adb` program and no app on the TV. This was tested with Rimokon's simulator only, not with a real Fire TV yet. [These checks](testing-on-a-real-tv.md#an-amazon-fire-tv) say what to try on a real one.
+
+### Which ones work
+
+Fire OS is made of Android, and Rimokon needs that. The newest sticks run Vega OS instead. That isn't Android, so Rimokon can't control them:
+
+| Model | Model number |
+|---|---|
+| Fire TV Stick 4K Select (2025) | AFTCA002 |
+| Fire TV Stick HD (2026) | AFTCL001 |
+| Fire TV Stick 4K, 3rd generation (2026) | AFTCR001 |
+
+These are the ones with Vega OS in [Amazon's table of devices](https://developer.amazon.com/docs/device-specs/device-specifications-comparison-table.html) on 2 January 2027. To see what yours runs, open **Settings → My Fire TV → About** on it: the version of Fire OS begins with 5, 6, 7, 8 or 14, and that of Vega OS with 1 or 2. `rimokon setup` knows these three sticks and says it too.
+
+### Set it up
+
+Turn on the TV, run `rimokon setup` and choose the Fire TV. Setup finds it also while ADB debugging is still off. It says what to do on the TV and waits for you, up to 10 minutes:
+
+1. Open **Settings → My Fire TV → Developer Options** and turn on **ADB Debugging**. On some models, My Fire TV is called Device.
+2. If there's no Developer Options, open **About** beside it and press the select button 7 times on the TV's name, the first line. Then go back one screen.
+3. The TV asks whether to allow this computer. Tick **Always allow from this computer** and choose **OK** within 2 minutes.
+
+If the search misses the TV, run `rimokon setup <its address>`. The address is under **Settings → My Fire TV → About → Network**. Each computer that controls the TV is allowed there once.
+
+### What you can do
+
+- `rimokon remote` opens the terminal remote, and the remote window, the bar, the phone page and the Mac app work too. Their touchpad moves the focus, as [on an Android TV](#the-touchpad-on-an-android-tv). Keys can't be held.
+- `rimokon app netflix` opens an app by its name, and `rimokon app com.example.app` by its package. `rimokon apps --all` lists the apps in the TV's launcher.
+- `rimokon youtube VIDEO_ID` plays a video in the TV's YouTube app. `rimokon type 'the big race'` types into the field on screen: unaccented letters, digits and signs, as the TV takes no others this way.
+- `rimokon tv playing` says what plays, in apps that tell the TV, and `rimokon tv seek 12:30` goes there, in the steps that the app's own fast-forward and rewind have.
+- `rimokon shot` saves a picture of the screen, and `rimokon peek` shows the screen in a window. Protected video (Netflix, say) is black in both.
+- `rimokon off` puts the Fire TV to sleep, and `rimokon on` wakes it. With HDMI-CEC on in both, the TV that a stick is plugged into may go off and on with it. If only that TV is off, try `rimokon key home`.
+- `rimokon vol up`, `rimokon vol down` and `rimokon mute` work on all of them. A stick hands the volume keys to the TV or soundbar it's plugged into, and doesn't know how loud that is. Only a TV set with Fire OS 6 or newer shows its level and goes to one (`rimokon vol 8`).
+
+Casting files, switching inputs, messages on the screen and holding a key don't work on a Fire TV.
+
+### When something is wrong
+
+| Rimokon says | What to do |
+|---|---|
+| `ADB debugging is off on the Fire TV at …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
+| `the Fire TV hasn't allowed this computer yet` | Run `rimokon pair` and choose OK on the TV. |
+| `nobody allowed this computer on the Fire TV` | Nobody chose OK within 2 minutes, or somebody chose Cancel: the TV doesn't say which. Run `rimokon pair` again. |
+| `the Fire TV refused this computer` | The TV ended the connection while it asked. Run `rimokon pair` again and choose OK. |
+| `the Fire TV at … didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
+
+If the TV asks each time, *Always allow from this computer* wasn't ticked: run `rimokon pair` once more. With Fire OS 8 and 14 the TV may also ask again after 7 days in which this computer didn't connect, as Android does.
+
+### What to know about ADB debugging
+
+ADB isn't encrypted: whoever can read the traffic in your network sees what you type on the TV. A computer that you allow can also install apps there and see the screen. Use it only in a network that you trust. Rimokon makes a key of its own for each Fire TV, in `~/.config/rimokon/keys/`, which only you can read. To end all access, turn off ADB Debugging on the TV.
+
 ## Using Rimokon
 
 ### Denon and Marantz AV receivers
@@ -257,8 +311,8 @@ stays on.)
 What moves depends on what's on the first TV:
 
 - **What Rimokon casts from this computer:** a video or a song, from a file, a library or a web link, with the rest of its queue. Rimokon checks the video and the time on both TVs, tries one seek if needed, and reports the difference in seconds. The first TV has to confirm that it stopped before the queue and the controls move. A broadcast, a presentation, a paused cast, a live stream or this computer's own sound can't move.
-- **A video in the TV's YouTube app:** it opens in the other TV's YouTube app at the same time, and the first one is paused. This works from an LG TV and from a Google Cast device. If an ad is playing on the first TV, wait until it ends. If the second TV shows an ad, Rimokon waits up to 90 seconds in all for the video to play there. During that wait you can press Ctrl-C to leave both TVs as they are. A Samsung or Roku TV can't say what its YouTube app plays, nor can an Android TV without [network debugging](#android-tv-network-debugging-adb): the video opens there, but the first TV isn't paused, and Rimokon tells you. From an Android or Roku TV only YouTube itself opens on the other one, and you find the video in its history.
-- **Another app, such as Netflix:** Rimokon opens the same app on the other TV and pauses the first one. Only the app knows where you were, so pick the show from its own list of what to continue watching. This works from an LG, Android or Roku TV, if the other TV has the app. A Samsung TV opens the app but can't confirm it, so the first TV isn't paused.
+- **A video in the TV's YouTube app:** it opens in the other TV's YouTube app at the same time, and the first one is paused. This works from an LG TV and from a Google Cast device. If an ad is playing on the first TV, wait until it ends. If the second TV shows an ad, Rimokon waits up to 90 seconds in all for the video to play there. During that wait you can press Ctrl-C to leave both TVs as they are. A Samsung, Roku or Fire TV can't say which video its YouTube app plays, nor can an Android TV without [network debugging](#android-tv-network-debugging-adb): the video opens there, but the first TV isn't paused, and Rimokon tells you. From an Android, Fire or Roku TV only YouTube itself opens on the other one, and you find the video in its history.
+- **Another app, such as Netflix:** Rimokon opens the same app on the other TV and pauses the first one. Only the app knows where you were, so pick the show from its own list of what to continue watching. This works from an LG, Android, Fire or Roku TV, if the other TV has the app. A Samsung TV opens the app but can't confirm it, so the first TV isn't paused.
 - **An HDMI input or live TV** can't move: only what's connected to a TV can show there. Rimokon says so and changes nothing.
 
 If another phone changes what's on the first TV meanwhile, Rimokon leaves
@@ -313,6 +367,8 @@ If a different device answers and Rimokon can't find a match, check the address 
 - Rimokon keeps the ID and the MAC address in `~/.local/state/rimokon/known/`, one file for each device, which only you can read. They aren't logged.
 
 **Roku:** the Roku says its MAC address, which Rimokon saves in the config. If nothing answers at the saved address, or another Roku does, Rimokon sends one search for Rokus to the local network. It uses and saves a new address only when the Roku there gives the saved MAC address and this computer's own neighbour table has the same one. Another Roku at the saved address gets no command. `rimokon status` never searches, and an address in `ROKUTV_HOST` is never left for another. A Roku on a cable that was saved with its Wi-Fi's MAC address isn't followed: run `rimokon setup`, which asks whether it's yours. It isn't followed either when it has no MAC address in the config, or is behind a router.
+
+**Fire TV:** this works as with a Roku, by the MAC address that the TV says once it has allowed this computer. Setup saves it in the config. An address in `FIRETV_HOST` is never left for another.
 
 **Denon and Marantz receivers with IP Control:** these give no ID at all, so Rimokon goes by the MAC address in this computer's own neighbour table alone. Setup saves it, and so does the first command that finds the receiver at its saved address. If nothing answers there, or a device with another MAC address does, Rimokon sends one search and uses only the receiver that has the saved MAC address. No other receiver gets a command, and none elsewhere is even connected to. This also holds when a TV turns its linked receiver on.
 
@@ -542,8 +598,8 @@ Copy a public **title** link. Run `rimokon shows add family`, then paste the lin
 
 | What you paste | What the TV gets |
 |---|---|
-| A YouTube watch, Shorts or youtu.be link | A video request on LG, Samsung, Android TV and Roku. An ad or a sign-in prompt can come first. |
-| A Netflix title or watch link | Android TV gets a title request. Roku needs the kind and the right ID (use a watch link for an episode). Samsung opens the app. LG movies are experimental, **not tried on a real TV yet**. Other LG titles open the app. |
+| A YouTube watch, Shorts or youtu.be link | A video request on LG, Samsung, Android TV, Fire TV and Roku. An ad or a sign-in prompt can come first. |
+| A Netflix title or watch link | Android TV gets a title request. Roku needs the kind and the right ID (use a watch link for an episode). Samsung and Fire TV open the app. LG movies are experimental, **not tried on a real TV yet**. Other LG titles open the app. |
 | A Disney+ video link ending in a UUID | Roku can request a movie when you choose movie. Otherwise it opens the app. Browse links are different and are refused. |
 | A public Shahid title, Prime Video detail page or Plex page on watch.plex.tv | Opens the app only, where available. Choose the title yourself there. Private Plex server links are refused. |
 

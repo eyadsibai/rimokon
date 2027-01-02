@@ -8,13 +8,17 @@ After installing, try [`rimokon demo`](using-beam.md#try-it-without-a-tv) before
 
 The [Roku remote](using-beam.md#roku-tvs-and-players) uses the built-in local control protocol. No extra package or pairing code is needed. Enable **Control by mobile apps** on the Roku if it refuses commands. Tested on the simulator only.
 
+## Amazon Fire TV
+
+[Fire TV support](using-beam.md#amazon-fire-tv) uses the TV's own ADB debugging. Rimokon speaks to it itself, so you don't need the `adb` program. `rimokon setup` says what to turn on. Sticks with Vega OS can't be controlled. Tested on the simulator only.
+
 ## What you need
 
 Only the bar widget needs Omarchy. Pick the parts that match your setup:
 
 | You have | What works |
 |---|---|
-| Any Linux and an LG, Samsung or Android/Google TV on your network | The remote, volume, apps, YouTube, scenes |
+| Any Linux and an LG, Samsung, Android/Google or Fire TV on your network | The remote, volume, apps, YouTube, scenes |
 | A Chromecast or Nest display | Casting, volume, YouTube (Google Cast) |
 | …plus `ffmpeg`, and optional `yt-dlp` for web links | Casting files and links (most smart TVs, and Google Cast devices) |
 | …plus Hyprland, Sunshine, and Moonlight on an LG TV (needs LG Developer Mode) or an Android TV | `rimokon screen extend` and `rimokon screen mirror` ([setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |

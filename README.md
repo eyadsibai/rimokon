@@ -71,7 +71,7 @@ On LG, the remote names the [Sound Share screen](docs/using-beam.md#sound-share-
 
 Run `rimokon setup` again for each other TV. It saves the speakers it finds by itself. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
 
-- **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
+- **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Fire TV, a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
 - **Setup missed your TV or speaker?** Give it the address: `rimokon setup <TV IP>`.
 - **Away from home?** [Control a TV over a trusted private route](docs/using-beam.md#away-from-home) by its exact address or DNS name.
 - **Something doesn't work?** `rimokon doctor` checks your setup, and [`rimokon logs`](docs/using-beam.md#the-log) shows what failed. `rimokon version` says which version you have.
@@ -145,6 +145,8 @@ The same remote window on both desktops, and one in the terminal (`rimokon remot
 
 [Roku TVs and players](docs/using-beam.md#roku-tvs-and-players) have a remote, app launch and text entry over ECP. Tested in the simulator only. Pick another TV to cast a file.
 
+[Amazon Fire TV](docs/using-beam.md#amazon-fire-tv) sticks, boxes and TV sets have a remote, apps, typing, YouTube, what's playing and screenshots, over the TV's own ADB debugging. No `adb` program is needed. Tested in the simulator only. The newest sticks run Vega OS and [can't be controlled](docs/using-beam.md#amazon-fire-tv). Pick another TV to cast a file.
+
 On Android TV and Samsung you can [hold a remote key](docs/using-beam.md#holding-a-remote-key) in the Remote window (Linux and Mac), on the phone page, in a compatible terminal or from the command line. Try `rimokon key --hold 1s ENTER` to hold OK.
 
 While the desktop remote is connected to an LG TV, its own remote's volume and mute changes appear at once. The Mac menu panel also updates when it shows that TV. Linked speaker controls continue to show the speaker's level.
@@ -152,9 +154,9 @@ While the desktop remote is connected to an LG TV, its own remote's volume and m
 - **A touchpad for the TV's pointer** (LG). Drag to move, click to select. On Android TV, which has no pointer, swipes move the focus and a click is OK.
 - **Type on the TV from a real keyboard** (LG, Android TV), into the TV's search boxes. On LG, `gridtype` also types on Plex's, Prime Video's and Shahid's own letter grids by computer vision, in English and Arabic.
 - **[A button for a show](docs/using-beam.md#a-button-for-a-film-a-series-or-a-clip)**. Run `rimokon shows add family`, paste a title link, then press **family** on the phone or Omarchy bar. `rimokon show family` does the same. Some apps only open their home page.
-- **Your favourite apps, one tap away** (LG, Samsung, Android TV, Roku). Pick them once (`apps = ["Netflix", "YouTube", "Shahid", "Plex"]`) and the Omarchy remote, the Mac app and `rimokon web` show the same buttons, only for the apps the current TV can open. `rimokon apps` says which; `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging set up; without it, only the apps Rimokon knows by name). [More](docs/using-beam.md#app-buttons-your-favourites).
+- **Your favourite apps, one tap away** (LG, Samsung, Android TV, Fire TV, Roku). Pick them once (`apps = ["Netflix", "YouTube", "Shahid", "Plex"]`) and the Omarchy remote, the Mac app and `rimokon web` show the same buttons, only for the apps the current TV can open. `rimokon apps` says which; `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging set up; without it, only the apps Rimokon knows by name). [More](docs/using-beam.md#app-buttons-your-favourites).
 - **YouTube** (LG, Samsung, Android TV). Play any video on the TV. If your LG asks [“Who's watching?”](docs/using-beam.md#youtube-playback-on-lg), choose an account on the TV. The remote window searches YouTube, and a YouTube link pasted into any of its boxes (or the caster's, or `rimokon web`'s) opens in the TV's YouTube app (from its `t=` start time, on LG and Android TV), and on LG you also get the live position and seeking, and can show a search's results on the TV itself, full screen, to pick with the arrows (Shift+Enter in the remote, or `rimokon youtube search --on-tv "query"`). On an Android TV with network debugging, the position of whatever plays, in any app, and seeking.
-- **See the TV's screen from your desk** (LG, Android TV with network debugging). `rimokon shot` saves a screenshot of the TV, and `rimokon peek` opens a window that follows its screen.
+- **See the TV's screen from your desk** (LG, Fire TV, Android TV with network debugging). `rimokon shot` saves a screenshot of the TV, and `rimokon peek` opens a window that follows its screen.
 - **A remote for a guest**. [A link](docs/using-beam.md#a-link-for-a-guest) for one TV that ends by itself, with the arrows, playback and the volume up to a limit you set.
 - **A sleep timer**. `rimokon tv off --in 45m` turns the TV off later, even after you close the terminal; the bar widget, the Mac app and the phone remote show it and can cancel it.
 - **[Home Assistant](docs/using-beam.md#home-assistant)**. Choose saved TVs, speakers and scenes to share through your own MQTT broker. `rimokon mqtt review` checks the list offline.
@@ -163,7 +165,7 @@ While the desktop remote is connected to an LG TV, its own remote's volume and m
 - **Media keys** (Linux). While something plays on the TV, your keyboard's play/pause, next and previous control it.
 - **From Raycast** (Mac). [The extension](raycast/README.md) turns a TV on or off, sets the volume, plays video files and runs scenes. It isn't in the Raycast Store yet, so you [load it from the source](docs/omarchy-and-mac.md#from-raycast).
 
-Power, inputs, apps and keys work on LG, Samsung and Android TV, each with a remote in the terminal. On Linux and the Omarchy bar, the remote window works with LG and Android TV, touchpad included, and with Samsung and Roku by its keys. Over HDMI-CEC, power, volume and the keys the TV accepts work through the cable.
+Power, inputs, apps and keys work on LG, Samsung and Android TV, each with a remote in the terminal. On Linux and the Omarchy bar, the remote window works with LG, Android TV and Fire TV, touchpad included, and with Samsung and Roku by its keys. Over HDMI-CEC, power, volume and the keys the TV accepts work through the cable.
 
 An Android TV does more with its **network debugging** (ADB) turned on, the way an LG does with Developer Mode: screenshots, every app on the TV's home screen, what's playing and where, and seeking. It's optional, and `rimokon setup` asks; see [Android TV: network debugging](docs/using-beam.md#android-tv-network-debugging-adb).
 
@@ -218,6 +220,7 @@ It runs on any Linux and on macOS. Find your TV here:
 | **LG** (webOS, 2014 or newer) | Power, volume, apps, typing, YouTube, casting, screenshots, a second screen | Seeing what plays in apps other than YouTube |
 | **Samsung** (Tizen, 2016 or newer) | Power, volume, apps, keys, YouTube, and casting on most models | Typing, screenshots, a second screen, the remote window's touchpad |
 | **Android TV or Google TV** (Sony, Philips, TCL, Hisense, Nvidia Shield, ...) | Power, volume, apps, typing, YouTube, a second screen, and casting on most models. Screenshots after [one more step](docs/using-beam.md#android-tv-network-debugging-adb) | Messages on the TV's screen |
+| **Amazon Fire TV** with Fire OS (sticks, boxes, TV sets) | Power, volume up and down, apps, typing, YouTube, what's playing, screenshots, after [turning on ADB debugging](docs/using-beam.md#amazon-fire-tv) | Casting, switching inputs, a second screen. The newest sticks, with Vega OS |
 | **Roku** TV or player | A remote: keys, volume up and down, channels, typing, YouTube. On a Roku TV, power and inputs too | Casting, screenshots, a second screen |
 | **Chromecast or a Nest display** | Casting, volume, YouTube | Power, apps, typing |
 | **Any other TV that takes DLNA** | Casting on most models, and volume on most while casting | Power, apps, typing |
@@ -227,27 +230,27 @@ It also sets the volume of **Sonos**, **Denon and Marantz (HEOS or IP Control)**
 
 We test on a real LG TV. The other kinds are tested with emulators and simulators, so a report from a real one helps a lot. [Tell us about yours](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), working or not.
 
-Each kind has a page with what to switch on first, how to pair it and the usual fixes: [LG](https://rimokon.dev/tv/lg.html), [Samsung](https://rimokon.dev/tv/samsung.html), [Android TV and Google TV](https://rimokon.dev/tv/androidtv.html), [Roku](https://rimokon.dev/tv/roku.html), [Chromecast](https://rimokon.dev/tv/chromecast.html), [other TVs with DLNA](https://rimokon.dev/tv/dlna.html) and [HDMI-CEC](https://rimokon.dev/tv/cec.html).
+Each kind has a page with what to switch on first, how to pair it and the usual fixes: [LG](https://rimokon.dev/tv/lg.html), [Samsung](https://rimokon.dev/tv/samsung.html), [Android TV and Google TV](https://rimokon.dev/tv/androidtv.html), [Fire TV](https://rimokon.dev/tv/firetv.html), [Roku](https://rimokon.dev/tv/roku.html), [Chromecast](https://rimokon.dev/tv/chromecast.html), [other TVs with DLNA](https://rimokon.dev/tv/dlna.html) and [HDMI-CEC](https://rimokon.dev/tv/cec.html).
 
 <details>
 <summary><b>Every feature, TV by TV, and how it's tested</b></summary>
 
-| Feature | LG webOS (2014+) | Samsung Tizen (2016+) | Android TV / Google TV | Roku | Chromecast, Nest displays | Other DLNA TVs | Plugged in, over HDMI-CEC (Linux) | Needs |
-|---|---|---|---|---|---|---|---|---|
-| Found by `rimokon setup` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ with a CEC adapter | TV on, same network (not a guest network); for HDMI-CEC, `libcec` and an adapter ([setup](docs/install.md#a-tv-over-hdmi-cec)) |
-| Power, inputs, apps, keys, terminal remote | ✅ | ✅ | ✅ | Keys and apps; power and inputs on a Roku TV, not on a player | No | No | Power, keys, and switching to this computer; no apps | Pair once (accept the prompt, or type the code, on the TV); HDMI-CEC needs no pairing |
-| Volume and mute | ✅ | ✅ | ✅ | Up, down and mute | ✅ | Most, while casting | Up, down and mute; a level through an audio system | Nothing extra |
-| Turn on from the laptop | ✅ | ✅ | ✅ most models | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
-| Typing into the TV's search boxes | ✅ | No | ✅ | ✅ | No | No | No | Nothing extra |
-| Remote window on Linux | ✅ (touchpad too) | ✅ (keys) | ✅ (touchpad moves the focus) | ✅ (keys) | No | No | ✅ (keys) | Quickshell |
-| YouTube playback | ✅ with live position and seeking | ✅ | ✅ | ✅ with its YouTube channel | ✅ in its YouTube app, with position and seeking | No | No | Nothing extra |
-| What's playing and where, in any app, and seeking (`rimokon tv playing`, `seek`) | YouTube only | No | ✅ with ADB (no length, so no seek bar; seeks in the app's steps) | No | No | No | No | Android TV: network debugging (ADB) |
-| List the installed apps, open any by name | ✅ | Some models | ✅ with ADB (without it, the apps Rimokon knows) | ✅ | No | No | No | Android TV: network debugging (ADB) |
-| Cast files and web links (`rimokon cast`) | ✅ | ✅ most models | ✅ over Google Cast with Chromecast built-in (most); else DLNA on some (Sony, Philips, TCL) | No | ✅ over Google Cast | ✅ most models | No | Comes with the Homebrew, AUR and Nix packages; from source, see [What you need](docs/install.md#what-you-need) |
-| Type on Plex / Prime Video / Shahid's own keyboards (`gridtype`) | ✅ | No | Not needed: typing reaches the apps' search fields | No | No | No | No | Layouts tuned to current app versions |
-| A toast, or a small window with an OK button (`rimokon notify`, `rimokon alert`, LG already paired and screen on) | ✅ | No | No: Android TV shows no pop-up without an app on it | No | No | No | No | Nothing extra |
-| See the TV's screen on the laptop (`rimokon shot`, `rimokon peek`) | ✅ | No | ✅ with ADB | No | No | No | No | `mpv` with `--input-ipc-client` support for `peek`; protected video shows black. Android TV: network debugging (ADB) |
-| The TV as a wireless screen (`rimokon screen`) | ✅ | No | ✅ (with ADB, straight into the stream) | No | No | No | No | Linux, Sunshine on the laptop, Moonlight on the TV ([setup below](docs/wireless-screen.md#the-tv-as-a-wireless-screen)) |
+| Feature | LG webOS (2014+) | Samsung Tizen (2016+) | Android TV / Google TV | Fire TV (Fire OS) | Roku | Chromecast, Nest displays | Other DLNA TVs | Plugged in, over HDMI-CEC (Linux) | Needs |
+|---|---|---|---|---|---|---|---|---|---|
+| Found by `rimokon setup` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ with a CEC adapter | TV on, same network (not a guest network); for HDMI-CEC, `libcec` and an adapter ([setup](docs/install.md#a-tv-over-hdmi-cec)) |
+| Power, inputs, apps, keys, terminal remote | ✅ | ✅ | ✅ | ✅ but not its inputs | Keys and apps; power and inputs on a Roku TV, not on a player | No | No | Power, keys, and switching to this computer; no apps | Pair once (accept the prompt, or type the code, on the TV); a Fire TV needs ADB debugging on; HDMI-CEC needs no pairing |
+| Volume and mute | ✅ | ✅ | ✅ | Up, down and mute; a level on a TV set | Up, down and mute | ✅ | Most, while casting | Up, down and mute; a level through an audio system | Nothing extra |
+| Turn on from the laptop | ✅ | ✅ | ✅ most models | ✅ from sleep | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
+| Typing into the TV's search boxes | ✅ | No | ✅ | ✅ unaccented letters, digits and signs | ✅ | No | No | No | Nothing extra |
+| Remote window on Linux | ✅ (touchpad too) | ✅ (keys) | ✅ (touchpad moves the focus) | ✅ (touchpad moves the focus) | ✅ (keys) | No | No | ✅ (keys) | Quickshell |
+| YouTube playback | ✅ with live position and seeking | ✅ | ✅ | ✅ | ✅ with its YouTube channel | ✅ in its YouTube app, with position and seeking | No | No | Nothing extra |
+| What's playing and where, in any app, and seeking (`rimokon tv playing`, `seek`) | YouTube only | No | ✅ with ADB (no length, so no seek bar; seeks in the app's steps) | ✅ (no length, so no seek bar; seeks in the app's steps) | No | No | No | No | Android TV: network debugging (ADB) |
+| List the installed apps, open any by name | ✅ | Some models | ✅ with ADB (without it, the apps Rimokon knows) | ✅ | ✅ | No | No | No | Android TV: network debugging (ADB) |
+| Cast files and web links (`rimokon cast`) | ✅ | ✅ most models | ✅ over Google Cast with Chromecast built-in (most); else DLNA on some (Sony, Philips, TCL) | No | No | ✅ over Google Cast | ✅ most models | No | Comes with the Homebrew, AUR and Nix packages; from source, see [What you need](docs/install.md#what-you-need) |
+| Type on Plex / Prime Video / Shahid's own keyboards (`gridtype`) | ✅ | No | Not needed: typing reaches the apps' search fields | No | No | No | No | No | Layouts tuned to current app versions |
+| A toast, or a small window with an OK button (`rimokon notify`, `rimokon alert`, LG already paired and screen on) | ✅ | No | No: Android TV shows no pop-up without an app on it | No | No | No | No | No | Nothing extra |
+| See the TV's screen on the laptop (`rimokon shot`, `rimokon peek`) | ✅ | No | ✅ with ADB | ✅ | No | No | No | No | `mpv` with `--input-ipc-client` support for `peek`; protected video shows black. Android TV: network debugging (ADB) |
+| The TV as a wireless screen (`rimokon screen`) | ✅ | No | ✅ (with ADB, straight into the stream) | No | No | No | No | No | Linux, Sunshine on the laptop, Moonlight on the TV ([setup below](docs/wireless-screen.md#the-tv-as-a-wireless-screen)) |
 
 ADB is an Android TV's **network debugging**, in its Developer options: optional, and set up once with `rimokon tv adb setup` (it needs `adb`, from Android's platform-tools). [What it adds and how to turn it on](docs/using-beam.md#android-tv-network-debugging-adb).
 
@@ -361,7 +364,7 @@ To update: `git pull && ./install.sh`; the caster's background service picks up 
 
 New here? Start with the [contributor jobs](CONTRIBUTING.md#contributor-jobs), and comment on the issue before you start.
 
-Issues and pull requests are welcome, especially [reports of which TV models work](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) (Android TV ones most of all), [letter-grid layouts for more apps](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml), and more TV brands (Fire TV is next). Before opening a PR, check formatting with `gofmt -l core`, run `go vet ./...` and `GOOS=darwin go vet ./...` from `core/`, and follow the sealed race and contract test instructions in CONTRIBUTING.md. A change people will notice also updates the README or [the guides](docs/), [the agent skill](skills/rimokon/SKILL.md) and, if it shows there, [the website](site/index.html), in the same PR. [CONTRIBUTING.md](CONTRIBUTING.md) explains how Rimokon is put together and how it's tested.
+Issues and pull requests are welcome, especially [reports of which TV models work](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) (Android TV ones most of all), [letter-grid layouts for more apps](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml), and more TV brands. Before opening a PR, check formatting with `gofmt -l core`, run `go vet ./...` and `GOOS=darwin go vet ./...` from `core/`, and follow the sealed race and contract test instructions in CONTRIBUTING.md. A change people will notice also updates the README or [the guides](docs/), [the agent skill](skills/rimokon/SKILL.md) and, if it shows there, [the website](site/index.html), in the same PR. [CONTRIBUTING.md](CONTRIBUTING.md) explains how Rimokon is put together and how it's tested.
 
 ## License
 

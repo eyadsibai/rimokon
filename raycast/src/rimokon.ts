@@ -126,6 +126,7 @@ export const addressVariables = [
   "LGTV_HOST",
   "SAMSUNGTV_HOST",
   "ANDROIDTV_HOST",
+  "FIRETV_HOST",
   "ROKUTV_HOST",
   "CAST_HOST",
   "CECTV_ADAPTER",
