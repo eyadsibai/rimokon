@@ -66,7 +66,7 @@ func beginChange() (*change, error) {
 		if file != c.sources[LearnedFile()] && !ConfigWritable() {
 			continue
 		}
-		if err := clearInterruptedWrites(file.path); err != nil {
+		if err := ClearInterruptedWrites(file.path); err != nil {
 			return nil, err
 		}
 	}
