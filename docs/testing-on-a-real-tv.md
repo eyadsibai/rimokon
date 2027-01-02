@@ -212,6 +212,7 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 |---|---|---|
 | `rimokon pair` | The TV asks to allow the connection; accept it with the TV's remote, and Rimokon says it paired | Nothing: the new pairing replaces the old one |
 | With YouTube closed on an LG whose YouTube asks “Who's watching?”: `rimokon youtube <a video>` | Rimokon says that it waits for the YouTube app, and to pick an account if the TV asks. It presses nothing. Choose an account with the TV's remote: the video is seen and heard, and the command ends without an error | `rimokon tv close youtube` |
+| The same from the phone page (`rimokon web`), with the page open on a second phone too | Both pages say that the video waits for YouTube, and to pick an account if the TV asks. Choose it with the arrows and OK on a page. The words go once the video plays, and the phone that sent it says so | `rimokon tv close youtube` |
 | The same, but open another app with the TV's remote instead of choosing | Within half a minute the command stops and says that you left YouTube. YouTube doesn't come back | Nothing |
 | The same, but send another video from `rimokon web` while the first one waits | The first command stops and says that another video was sent. Once an account is chosen, the second video plays | `rimokon tv close youtube` |
 | `rimokon screen pair` | Moonlight opens on the TV; pick this computer, and the TV shows a PIN; type it where Rimokon asks, and Rimokon says it paired | Press Home on the TV's remote |

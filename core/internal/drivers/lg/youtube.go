@@ -481,7 +481,7 @@ var errDidntWake = errors.New("the TV didn't turn on; " + wifiHint)
 
 const wifiHint = "is Turn on via Wi-Fi on in its settings (General > Devices > TV Management)?"
 
-const wakingUp = "the TV is off: turning it on"
+const wakingUp = youtube.Waking
 
 // wakeForYoutube wakes a TV that is off and waits until up says it is on (an error from up
 // ends the wait with it).

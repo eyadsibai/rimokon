@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -229,9 +230,36 @@ var Resend = 10 * time.Second
 // included: who runs rimokon youtube waits longer than that for it.
 const Most = 3 * time.Minute
 
-// Waiting is what rimokon youtube says, once, while the app doesn't play the video yet: an account may
-// have to be chosen on the TV first. The remotes and the agents' tool know it by these words.
-const Waiting = "waiting for the TV's YouTube app; if it asks who's watching, pick an account"
+// What rimokon youtube says on a line of its own, once, when a video takes longer. The remotes and the
+// agents' tool know each by its words.
+const (
+	Waking  = "the TV is off: turning it on"
+	Waiting = "waiting for the TV's YouTube app; if it asks who's watching, pick an account"
+)
+
+// What a video waits for.
+const (
+	ForTV      = "waking"  // the TV to be on
+	ForAccount = "account" // the app to play it: somebody may have to choose an account on the TV
+)
+
+// WaitsFor is what a video waits for, by a line of the command that plays it, and "" for any other line.
+// (rimokon move says which TV first.)
+func WaitsFor(line string) string {
+	switch {
+	case strings.HasSuffix(line, Waking):
+		return ForTV
+	case strings.HasSuffix(line, Waiting):
+		return ForAccount
+	}
+	return ""
+}
+
+// WithoutWaits is what such a command printed, without what it waited for: once it has ended that's over.
+func WithoutWaits(out string) string {
+	lines := strings.Split(out, "\n")
+	return strings.Join(slices.DeleteFunc(lines, func(line string) bool { return WaitsFor(line) != "" }), "\n")
+}
 
 // PlayingStates are the app's states that mean the video plays: playing, or an ad before it.
 var PlayingStates = map[string]bool{"1": true, "1081": true}

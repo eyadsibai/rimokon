@@ -77,7 +77,7 @@ const (
 	timesMax = 50        // presses of a volume key at once
 	startMax = 24 * 3600 // seconds: a start past a day is a mistake, not a video
 
-	youtubeTimeout = 180 * time.Second // an off TV wakes (60 s), then the app is waited for (90 s)
+	youtubeTimeout = youtube.Most + 20*time.Second // the command gives up first, and says why
 	castTimeout    = 60 * time.Second
 	moveTimeout    = 240 * time.Second // YouTube opens there, then it's waited for until it plays
 )
@@ -247,12 +247,11 @@ func (b *Beam) show(body object) (answer, error) {
 	if id == "" || !config.ShowName(name) || !known {
 		return answer{}, badRequest("unknown show on this TV")
 	}
-	defer b.beginChange()()
-	ok, msg := b.run(b.argv("="+id, "show", name), youtubeTimeout, "")
+	ok, msg := b.startVideo(id, youtubeTimeout, "", b.argv("="+id, "show", name)...)
 	if !ok {
 		return ran(false, msg)
 	}
-	return answer{ok: true, data: msg}, nil
+	return answer{ok: true, data: youtube.WithoutWaits(msg)}, nil
 }
 
 // scene runs a scene. One named like one of beam's commands can't: beam would run the command,
@@ -389,7 +388,12 @@ func (b *Beam) youtube(body object) (answer, error) {
 	if !youtube.IsID(id) {
 		return answer{}, badRequest("not a YouTube video id")
 	}
-	return ran(b.beam(youtubeTimeout, id, "tv", "youtube", "--stdin"))
+	return ran(b.playYouTube(id))
+}
+
+// playYouTube plays a video, by its link or its id, in the YouTube app of the page's TV.
+func (b *Beam) playYouTube(link string) (ok bool, out string) {
+	return b.startVideo(b.tvNow(), youtubeTimeout, link, b.argv(b.TV, "tv", "youtube", "--stdin")...)
 }
 
 // link plays a link. A YouTube video plays in the TV's YouTube app, as from the bar's remote; a TV
@@ -416,9 +420,7 @@ func (b *Beam) link(body object) (answer, error) {
 	}
 	if video {
 		if b.About(b.kindNow()).YouTube {
-			// The whole link, so its start time (t=) comes along
-			defer b.beginChange()()
-			return ran(b.beam(youtubeTimeout, url, "tv", "youtube", "--stdin"))
+			return ran(b.playYouTube(url)) // the whole link, so its start time (t=) comes along
 		}
 	}
 	return ran(b.beam(castTimeout, url, "cast", "--stdin"))
@@ -445,8 +447,7 @@ func (b *Beam) move(body object) (answer, error) {
 	case from == to:
 		return answer{}, badRequest("move needs two different TVs")
 	}
-	defer b.beginChange()()
-	ok, msg := b.run([]string{b.Path(), "-t", "=" + from, "move", "=" + to}, moveTimeout, "")
+	ok, msg := b.startVideo(to, moveTimeout, "", b.Path(), "-t", "="+from, "move", "="+to)
 	if !ok {
 		return answer{msg: msg}, nil
 	}

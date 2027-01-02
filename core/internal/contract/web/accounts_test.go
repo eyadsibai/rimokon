@@ -1,0 +1,60 @@
+//go:build linux || darwin
+
+package web
+
+import (
+	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+)
+
+// An LG's YouTube may ask who's watching before it plays a video (#152). Every phone's page then says what
+// the video waits for, its keys go on working, as an account may be chosen with them, and the phone that sent
+// it hears that it plays.
+func TestAVideoThatWaitsForAnAccount(t *testing.T) {
+	w := newRemote(t)
+	sim := contract.NewSim(t, func() (contract.Simulator, error) {
+		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
+	})
+	w.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost='" + sim.Host() + "'\n")
+	equals(t, w.Beam("vol").Code, 0) // a person pairs it: the page doesn't
+	w.Install("cast")                // for its status
+	w.Stub("tv-screen", "exit 1")
+	w.start(startWeb{env: []string{"RIMOKON_TEST_NO_WOL=1",
+		"RIMOKON_TEST_LOUNGE_URL=" + lg.LoungeURL(sim.Host()), "RIMOKON_TEST_YOUTUBE_PACE=0.1"}})
+	waits := func() any { return w.accepted("status", nil)["data"].(object)["video_waits"] }
+	lounge := func() lg.LoungeState {
+		var s lg.State
+		sim.State(&s)
+		return *s.Lounge
+	}
+	for name, send := range map[string]func() object{
+		"a link":   func() object { return w.api("link", object{"url": "https://youtu.be/dQw4w9WgXcQ?t=42"}) },
+		"a result": func() object { return w.api("youtube", object{"id": "dQw4w9WgXcQ"}) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w.t = t
+			sim.Set(map[string]any{"clear": true})
+			sim.Set(map[string]any{"youtube_picker": []string{"RIGHT", "ENTER"}})
+			jsonEqual(t, waits(), nil)
+			ended := make(chan object, 1)
+			go func() { ended <- send() }()
+			w.Until("the page to name the accounts", func() bool {
+				if len(ended) != 0 {
+					t.Fatalf("it ended before that: %v", <-ended)
+				}
+				return waits() != nil
+			})
+			jsonEqual(t, waits(), object{"for": "account", "tv": "living"})
+			for _, key := range []string{"right", "ok"} {
+				jsonEqual(t, w.api("key", object{"key": key}), successful(nil))
+			}
+			jsonEqual(t, <-ended, successful(nil))
+			jsonEqual(t, waits(), nil)
+			if l := lounge(); l.Video != "dQw4w9WgXcQ" || len(l.Picker) != 0 {
+				t.Errorf("YouTube is %+v", l)
+			}
+		})
+	}
+}

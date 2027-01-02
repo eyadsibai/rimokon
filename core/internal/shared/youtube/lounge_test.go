@@ -169,3 +169,22 @@ func TestPlayOnceGivenUp(t *testing.T) {
 		t.Error(err, told)
 	}
 }
+
+// A video's wait is known by the whole words of a line, also where another TV's name comes first.
+func TestWaitsFor(t *testing.T) {
+	for line, want := range map[string]string{
+		Waking: ForTV, Waiting: ForAccount, "den: " + Waking: ForTV, "den: " + Waiting: ForAccount,
+		"": "", "den": "", Waiting + "!": "", "the TV's YouTube app didn't start the video; if it asks who's watching, pick an account and try again": "",
+	} {
+		if got := WaitsFor(line); got != want {
+			t.Errorf("%q waits for %q, want %q", line, got, want)
+		}
+	}
+	for out, want := range map[string]string{
+		"": "", Waking: "", Waking + "\n" + Waiting + "\n": "", "one\n" + Waking + "\ntwo\n": "one\ntwo\n", "one\n\ntwo": "one\n\ntwo",
+	} {
+		if got := WithoutWaits(out); got != want {
+			t.Errorf("of %q is left %q, want %q", out, got, want)
+		}
+	}
+}

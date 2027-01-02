@@ -823,6 +823,8 @@ Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to
 
 If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing. It says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
 
+While a video waits, every open [phone page](#from-your-phone) says what for, and the arrows and OK there can choose the account. `rimokon move` says what it waits for on the second TV.
+
 It stops waiting sooner, and says why, when the TV is turned off, when YouTube is closed or another app is opened on the TV, when YouTube can't be reached, and when you send another video to that TV from the same computer. It doesn't open YouTube again over what you switched to.
 
 ### YouTube search on the TV (LG)
