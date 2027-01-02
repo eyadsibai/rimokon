@@ -162,3 +162,19 @@ func TestWatchSeeks(t *testing.T) {
 		t.Errorf("said %q", w.said)
 	}
 }
+
+// Whoever knows that something changed has it ask at once.
+func TestWatchLooksAtOnce(t *testing.T) {
+	w := watching(paused(1), paused(2))
+	look := make(chan struct{}, 1)
+	w.Tick, w.Look = time.Hour, look
+	w.run(t, func() bool {
+		if len(w.asked) == 1 && len(w.lines) == 1 {
+			select {
+			case look <- struct{}{}:
+			default:
+			}
+		}
+		return len(w.lines) == 2 && strings.Contains(w.lines[1], position(2))
+	})
+}

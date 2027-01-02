@@ -26,6 +26,7 @@ type Watch struct {
 	Mu     *sync.Mutex                   // the pipe's, held for Emit
 	Emit   func(*jsonv.Object)           // a line of the pipe
 	Say    func(format string, a ...any) // what went wrong, for the person
+	Look   <-chan struct{}               // has it ask at once, when something must have changed (nil: never)
 
 	// with Mu held
 	now     *device.Playing
@@ -72,14 +73,24 @@ func (w *Watch) Run(ctx context.Context) {
 		} else if failures++; failures == playFailures { // said once, then tried more slowly
 			w.Say("what's playing: %v", err)
 		}
-		for range pollTicks(failures) {
-			if ctx.Err() != nil {
-				return
-			}
-			w.Mu.Lock()
-			w.tell()
-			w.Mu.Unlock()
-			sleep(ctx, w.Tick)
+		w.wait(ctx, pollTicks(failures))
+	}
+}
+
+// wait counts on for some ticks, until ctx is done or Look says to ask again.
+func (w *Watch) wait(ctx context.Context, ticks int) {
+	tick := time.NewTicker(w.Tick)
+	defer tick.Stop()
+	for range ticks {
+		w.Mu.Lock()
+		w.tell()
+		w.Mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-w.Look:
+			return
+		case <-tick.C:
 		}
 	}
 }
