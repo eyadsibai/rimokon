@@ -58,7 +58,7 @@ func (s *session) policyKey(ctx context.Context, code string, hold bool, send fu
 		err := target.ToggleMute(ctx, func(ctx context.Context) (device.Volume, bool, error) {
 			vol, err := s.policyVolume(ctx)
 			said = err == nil && vol.Known
-			return vol, false, err // the key switches over, whichever way
+			return vol, false, err // the key only switches between on and off
 		}, func(_, _ bool) error { return send() })
 		if !said || hold || !errors.Is(err, device.ErrVolumePolicy) {
 			return err
