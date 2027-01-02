@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"net/http"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -156,5 +157,21 @@ func TestSpeakersAreWrittenDown(t *testing.T) {
 		if got := speakersOf(v); got != nil {
 			t.Errorf("%s: %+v", odd, got)
 		}
+	}
+}
+
+// This computer's sound over Bluetooth, or a broadcast, takes the queue's place. Speakers that it had are given back, as
+// they are for a stop: their groups may have to be put back. The queue is still for them.
+func TestWhatTakesTheQueuesPlaceGivesSpeakersBack(t *testing.T) {
+	k := newTable(t)
+	k.house = rooms.Open(filepath.Join(k.dir, "rooms.json"), func(_, line string) { k.lines = append(k.lines, line) })
+	k.toSpeakers(&speakers{named: []speaker{{"den", "sonos", "192.0.2.9"}}})
+	k.state = "playing"
+	k.stopQueue()
+	if k.tv.onSpeakers() != nil || k.returning != 1 {
+		t.Errorf("they're kept, with %d groups to put back", k.returning)
+	}
+	if s := k.tv.wants(); s == nil || s.names()[0] != "den" {
+		t.Errorf("the queue is for %v now", s)
 	}
 }
