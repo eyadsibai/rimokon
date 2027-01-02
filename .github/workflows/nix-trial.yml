@@ -1,0 +1,78 @@
+name: Nix trial
+on:
+  workflow_dispatch:
+  push:
+    branches: [ci/nix-parts-742]
+permissions:
+  contents: read
+jobs:
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+      # What the build fetched and built is kept in the Actions cache for the next run (no
+      # FlakeHub, nothing sent to Determinate Systems)
+      - uses: DeterminateSystems/magic-nix-cache-action@v15
+        with:
+          use-flakehub: false
+          diagnostic-endpoint: ""
+      # The build runs its tests in a network of their own (tests/own-network.sh), where
+      # Sunshine's ports are kept from connections out; Ubuntu refuses one until this is set
+      - name: User namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Flake check
+        shell: bash
+        run: |
+          set -o pipefail
+          nix flake check --all-systems --max-jobs 1 --print-build-logs 2>&1 | tee "$RUNNER_TEMP/nix-flake-check.log"
+      - name: Retain Nix failure log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nix-flake-check-log-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/nix-flake-check.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Build and run
+        run: |
+          set -o pipefail
+          nix build .#default
+          # What people install: built without the tests, which nix flake check runs against it.
+          # Read all output so a successful producer cannot get SIGPIPE from grep.
+          ./result/bin/rimokon help | grep -F 'rimokon help <command>' >/dev/null
+          ./result/bin/rimokon cast --help | grep -F 'rimokon cast play' >/dev/null
+          ./result/bin/rimokon screen --help >/dev/null
+          test "$(ls -A ./result/bin)" = rimokon  # one command
+          test "$(ls -A ./result/lib) $(ls -A ./result/lib/rimokon/bin)" = "rimokon rimokon"
+          ./result/bin/rimokon --complete tvs
+          ./result/bin/rimokon --complete speakers
+          # The binary wrapper supplies FFmpeg, and an optional extractor can be
+          # found on the user's PATH. No interpreter is needed by these commands.
+          home=$(mktemp -d)
+          trap 'rm -rf "$home"' EXIT
+          export HOME="$home" XDG_CONFIG_HOME="$home/config" XDG_STATE_HOME="$home/state"
+          mkdir "$home/tools"
+          PATH="$home/tools" ./result/bin/rimokon tvs
+          status=0
+          PATH="$home/tools" ./result/bin/rimokon youtube search rain >"$home/search-out" 2>"$home/search-err" || status=$?
+          test "$status" = 1
+          test ! -s "$home/search-out"
+          grep -Fq 'YouTube search needs yt-dlp' "$home/search-err"
+          cat >"$home/tools/yt-dlp" <<'SH'
+          #!/bin/sh
+          IFS= read -r query
+          printf '%s\n' '{"entries":[{"id":"aaaaaaaaaaa","title":"Rain","channel":"C","duration":60}]}'
+          SH
+          chmod +x "$home/tools/yt-dlp"
+          PATH="$home/tools" ./result/bin/rimokon youtube search rain >"$home/search-out"
+          grep -Fq '"title": "Rain"' "$home/search-out"
+          # A stand-in qs proves that the Linux app is found, without launching
+          # it or reaching a device.
+          test -f ./result/share/rimokon/apps/linux/shell.qml
+          printf '%s\n' '#!/bin/sh' 'exit 99' > "$home/tools/qs"
+          chmod +x "$home/tools/qs"
+          PATH="$home/tools" ./result/bin/rimokon remote --window --check >"$home/window-check"
+          grep -Fq "the remote window opens with $home/tools/qs" "$home/window-check"
+
