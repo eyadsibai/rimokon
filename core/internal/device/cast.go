@@ -12,7 +12,9 @@ type CastSession interface {
 	Do(time.Duration, *jsonv.Object) (*jsonv.Object, error)
 	Gone() bool
 	Close()
-	LoadScreenVideo(context.Context, string, string) (OwnedVideo, error)
+	// LoadScreenVideo sends the device the video at an address, with a title. What it returns is nil unless the device is
+	// known to have taken the video. It may have, although there's an error: the caller gave up as it did.
+	LoadScreenVideo(ctx context.Context, url, title string) (OwnedVideo, error)
 }
 
 // OwnedVideo checks that a screen test still owns the video before it stops it.
