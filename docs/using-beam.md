@@ -1430,6 +1430,8 @@ rimokon notify "Dinner is ready"
 rimokon vol "$before"
 ```
 
+An Android TV and a receiver over HDMI-CEC have only volume keys, which may go further than 1 each. There `rimokon vol 30` also prints the level that it got to. An Android TV ends at 30 or at the nearest level below it that its keys reach.
+
 `rimokon status --json`, `rimokon tvs --json` and the other lists with `--json` are for programs to read.
 
 ## The log
