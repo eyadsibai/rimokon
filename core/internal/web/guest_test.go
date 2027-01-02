@@ -26,6 +26,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"

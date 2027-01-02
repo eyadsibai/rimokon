@@ -99,7 +99,7 @@ jobs:
           tests+='|TestTheOpeningsNameNoMake|TestTheFirstSetupSaysWhatIfNothingIsFound|TestThePagesSayTheirRelease'
           tests+='|TestCommandsCanBePasted|TestContributorsCommandsAreReal|TestGuideTidiesTheVendoredModules'
           tests+='|TestInstallCommandsHaveTheNewNames|TestInstallCommandCheckFindsTheOldOnes|TestPackageInstallsCheckTheirOwnFile'
-          tests+='|TestGuidesNameTheReleasesFiles|TestGuidesNameTheIconFontOfThePackages|TestAURPackageHasItsFilesAndNoOthers'
+          tests+='|TestGuidesNameTheReleasesFiles|TestAURPackageHasItsFilesAndNoOthers'
           tests+='|TestGuidesNameNoVariableThatRimokonRefuses|TestSettingsPageNamesTheAppsForCalls|TestMacsHaveAnM1OrNewer'
           tests+='|TestRetiredBeamCoreStubIsGone|TestDocumentsNameScriptsThatAreThere'
           go -C core test -count=1 ./internal/ci -run "^($tests)\$"

@@ -66,7 +66,7 @@ func wanted(t *testing.T, got []any, want string) {
 func TestPage_ALinkOnAllTVs(t *testing.T) {
 	code := pageSection(t, pageText(t), "// ---- pasted links:", "async function search()")
 	wanted(t, inNode(t, `
-class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener(what, done) { this[what] = done; } }
+class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener(what, done) { this[what] = done; } setAttribute() {} }
 const all = {}, $ = (id) => all[id] ??= new E();
 let lastStart = 0;
 const demo = false, inTurn = () => {}, search = () => {}, out = [], asked = [], said = [], toast = (m) => said.push(m);
@@ -126,7 +126,8 @@ func TestPage_TheCastsButtonsArePressed(t *testing.T) {
 	got := inNode(t, `
 let press = null, state = {};
 const document = { addEventListener: (what, done) => { if (what === "click") press = done; } };
-const asked = [], act = (action, body) => asked.push([action, body.cmd]);
+const asked = [], act = (action, body) => asked.push([action, body.cmd]), onRooms = false;
+`+pageSection(t, text, "const castAct =", "\n")+`
 `+pageSection(t, text, "document.addEventListener(\"click\", (e) => {\n  const b", `$("demo-sample")`)+`
 for (const cast of `+string(buttons)+`) press({ target: { closest: () => ({ dataset: { cast } }) } });
 console.log(JSON.stringify(asked));
