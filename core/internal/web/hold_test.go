@@ -101,15 +101,19 @@ func TestAPhoneThatIsGone(t *testing.T) {
 	}
 }
 
-// Nothing is pressed on a TV, or with a key, that can't be held: the page presses it its own way.
+// A key that can't be held, or not on this TV, is pressed once, in its turn.
 func TestWhatCantBeHeld(t *testing.T) {
-	for _, c := range []struct{ name, first, does, key, want string }{
-		{"a key that this TV can't hold", holdsUp, "", "left", "not held"},
-		{"a TV that holds none", `echo '{"ready": true}'`, "", "up", "not held"},
-		{"a pipe that says nothing first", "", "", "up", silent},
-		{"a pipe that ends", "exit 1", "", "up", silent},
-		{"a TV that doesn't answer", holdsUp, `"hold UP") not;;`, "up", silent},
-		{"a TV that says why", holdsUp, `"hold UP") not ', "why": "no"';;`, "up", "no"},
+	for _, c := range []struct {
+		name, first, does, key, want string
+		lines                        []string
+	}{
+		{"a key that this TV can't hold", holdsUp, "", "left", "not held", []string{"key_LEFT"}},
+		{"a TV that holds none", `echo '{"ready": true}'`, "", "up", "not held", []string{"key_UP"}},
+		{"a TV that holds none, and has no such key", `echo '{"ready": true}'`, `"key UP") not ', "why": "no"';;`, "up", "no", []string{"key_UP"}},
+		{"a pipe that says nothing first", "", "", "up", silent, nil},
+		{"a pipe that ends", "exit 1", "", "up", silent, nil},
+		{"a TV that doesn't answer", holdsUp, `"hold UP") not;;`, "up", silent, []string{"hold_UP"}},
+		{"a TV that says why", holdsUp, `"hold UP") not ', "why": "no"';;`, "up", "no", []string{"hold_UP"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			_, b := lgTV(t)
@@ -122,14 +126,14 @@ func TestWhatCantBeHeld(t *testing.T) {
 				t.Errorf("then it's told %q", got)
 			}
 			press(t, b.release, object{"id": "one"})
-			if got := lines(); c.does == "" && len(got) > 0 || len(got) > 1 {
-				t.Errorf("the pipe got %q", got)
+			if got := lines(); !slices.Equal(got, c.lines) {
+				t.Errorf("the pipe got %q, want %q", got, c.lines)
 			}
 		})
 	}
-	_, b := newFake(t) // nobody has said yet which TV it is
-	if got := held(t, b.hold, object{"key": "up", "id": "one"}); got != "not held" {
-		t.Errorf("without a TV the page is told %q", got)
+	f, b := newFake(t) // nobody has said yet which TV it is, and so whether it has a pipe
+	if got := held(t, b.hold, object{"key": "up", "id": "one"}); got != "not held" || !slices.Equal(f.ran, []string{"beam tv key UP"}) {
+		t.Errorf("without a pipe the page is told %q, and %q ran", got, f.ran)
 	}
 	for _, bad := range []object{{"key": "volumeup", "id": "one"}, {"key": "up"}, {"key": "up", "id": "a b"}, {"key": "up", "id": 3}} {
 		if _, err := b.hold(bad); err == nil {
@@ -141,7 +145,7 @@ func TestWhatCantBeHeld(t *testing.T) {
 	}
 }
 
-// The finger leaves before the TV has the key: it isn't pressed any more, or let go as soon as it is.
+// The finger leaves before the TV has the key: it's tapped, or let go as soon as it's pressed.
 func TestAFingerThatLeavesEarly(t *testing.T) {
 	quietFor(t, time.Minute)
 	const waits = `while ! [ -e "${0%/*}/go" ]; do sleep 0.02; done; sent;;`
@@ -149,7 +153,7 @@ func TestAFingerThatLeavesEarly(t *testing.T) {
 		busy, told string // the line that the pipe takes long with
 		want       []string
 	}{
-		{"key LEFT", "not held", []string{"key_LEFT"}},
+		{"key LEFT", "not held", []string{"key_LEFT", "key_UP"}},
 		{"hold UP", "held", []string{"hold_UP", "release_UP"}},
 	} {
 		t.Run(c.busy, func(t *testing.T) {

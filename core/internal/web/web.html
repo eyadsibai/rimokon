@@ -377,7 +377,7 @@ function forgetPresses() {
 // ---- end of presses ----
 // ---- holds: a finger that stays on a key (hold.go) ----
 // The TV gets the key pressed once and let go once, where it can be told that, and repeats it by itself. On any
-// other TV an arrow goes again and again, each press after the answer to the last, and another key goes once.
+// other TV the server presses it once, and then an arrow goes again and again, each press after the answer to the last.
 const STAYS = 400, AGAIN = 150, STILL = 1000, LONGEST = 30000;
 let finger = null;  // the one on a key: { button, key, pointer, id, timer, stays, held }
 let stayed = false; // the click that comes as it leaves isn't a tap
@@ -385,17 +385,18 @@ const later = (ms) => new Promise((done) => setTimeout(done, ms));
 async function stay(f) {
   f.stays = true;
   f.timer = setTimeout(leave, LONGEST);
-  const j = demo ? { data: { held: false } } : await inTurn("keys", "hold", { key: f.key, id: f.id });
-  f.held = j?.data.held;
+  f.held = demo ? false : undefined; // the demo has single presses only
+  let next = later(AGAIN), j = await inTurn("keys", demo ? "key" : "hold", { key: f.key, id: f.id });
+  f.held ??= j?.data.held;
   if (f.held) {
     // Each second it says that the finger is still there: from a phone that's gone nothing comes, and the key is let go
     do await later(STILL); while (finger === f && (await api("holding", { id: f.id }))?.data.held);
-  } else if (j) {
-    do {
-      const next = later(AGAIN);
-      if (!await press(f.key)) return;
-      await next;
-    } while (finger === f && ["up", "down", "left", "right"].includes(f.key));
+    return;
+  }
+  if (changesScreen(f.key)) refreshControls();
+  while (j && ["up", "down", "left", "right"].includes(f.key) && (await next, finger === f)) {
+    next = later(AGAIN);
+    j = await press(f.key);
   }
 }
 function leave() {

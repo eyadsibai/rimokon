@@ -108,12 +108,17 @@ const fresh = () => { held = true; slow = demo = document.hidden = false; refres
   await down("down"); await pass(450); held = false; await pass(5000); step("over");
   await up(); await pass(1000); step("leaves");
 
-  // A TV that can't be told: an arrow goes again and again, one at a time, and another key once
+  // A TV that can't be told, and has had one press: an arrow goes again and again, one at a time, and no other key
   fresh(); held = false;
   await down("down"); await pass(1000); step("taps");
   slow = true; await pass(1000); step("no answer");
   await up(); slow = false; answers.shift()(); await pass(1000); step("leaves");
   await down("menu"); await pass(3000); await up(); step("menu, refreshed " + refreshed);
+  // The finger leaves before the answer, and taps another key: nothing goes after that one
+  fresh(); held = false; slow = true;
+  await down("down"); await pass(450); await up(); press("ok"); step("in order");
+  slow = false; while (answers.length) { answers.shift()(); await settle(); }
+  await pass(1000); step("and then");
   // The TV, or the computer, doesn't answer: nothing more is pressed
   fresh(); held = null;
   await down("down"); await pass(3000); await up(); step("no TV");
@@ -146,8 +151,9 @@ const fresh = () => { held = true; slow = demo = document.hidden = false; refres
 		{"still there"}, {"no scrolling: true"}, {"no menu: true"}, {"half a minute at most", 29.0, "release, come what may"}, {"the mouse's other button: false"},
 		{"leaves early", "hold ok", "release, come what may"}, {"and then, refreshed 1"},
 		{"over", "hold down", "holding"}, {"leaves", "release, come what may"},
-		{"taps", "hold down", "key down", "key down", "key down", "key down", "key down"}, {"no answer", "key down"}, {"leaves"},
-		{"menu, refreshed 1", "hold menu", "key menu"},
+		{"taps", "hold down", "key down", "key down", "key down", "key down"}, {"no answer", "key down"}, {"leaves"},
+		{"menu, refreshed 1", "hold menu"},
+		{"in order", "hold down", "release, come what may"}, {"and then", "key ok"},
 		{"no TV", "hold down", "release, come what may"},
 		{"demo", "key down", "key down"},
 	}

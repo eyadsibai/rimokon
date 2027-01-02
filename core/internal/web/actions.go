@@ -150,16 +150,19 @@ func (b *Beam) key(body object) (answer, error) {
 	if key == "" {
 		return answer{}, badRequest("unknown key")
 	}
-	return b.inTurn(&b.keys, body, false, func(t turn) answer {
-		if changesScreen(key) {
-			defer b.beginChange()()
-		}
-		how, why := b.sendPipe("key "+key, t)
-		if how == noPipe {
-			return b.pressCommand(t, 1, "tv", "key", key)
-		}
-		return answer{ok: how == sent, msg: why}
-	})
+	return b.inTurn(&b.keys, body, false, func(t turn) answer { return b.press(key, t) })
+}
+
+// press presses a key once, in its turn.
+func (b *Beam) press(key string, t turn) answer {
+	if changesScreen(key) {
+		defer b.beginChange()()
+	}
+	how, why := b.sendPipe("key "+key, t)
+	if how == noPipe {
+		return b.pressCommand(t, 1, "tv", "key", key)
+	}
+	return answer{ok: how == sent, msg: why}
 }
 
 // changesScreen says whether the key may bring another app to the TV's screen.

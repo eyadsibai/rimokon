@@ -23,8 +23,8 @@ type heldKey struct {
 
 func heldOrNot(held bool) answer { return answer{ok: true, data: object{"held": held}} }
 
-// hold presses a key and leaves it down. It isn't held, and nothing was pressed, on a TV that can't be told
-// that, for a key that does something else then, and once the finger has left.
+// hold presses a key and leaves it down. It's pressed once instead, before anything that comes after it, on a TV
+// that can't be told that, for a key that can't be held, and once the finger has left.
 func (b *Beam) hold(body object) (answer, error) {
 	key, id := keys[word(body, "key")], word(body, "id")
 	if key == "" {
@@ -34,19 +34,24 @@ func (b *Beam) hold(body object) (answer, error) {
 		return answer{}, badRequest("a hold needs an id")
 	}
 	return b.inTurn(&b.keys, body, false, func(t turn) answer {
+		once := func() answer {
+			a := b.press(key, t)
+			a.data = object{"held": false}
+			return a
+		}
 		p, why := b.holder(key, t)
 		if why != "" {
 			return answer{msg: why}
 		}
 		if p == nil || b.hasLeft(id) {
-			return heldOrNot(false)
+			return once()
 		}
 		if changesScreen(key) {
 			defer b.beginChange()()
 		}
 		switch how, why := b.give(p, "hold "+key, t); how {
 		case noPipe:
-			return heldOrNot(false)
+			return once()
 		case notSent:
 			return answer{msg: why}
 		}

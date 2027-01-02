@@ -83,8 +83,9 @@ func TestAHeldKey(t *testing.T) {
 	w.accepted("release", object{"id": "three"})
 	w.edges(tv, "+KEY_DOWN", "-KEY_DOWN", "+KEY_UP", "-KEY_UP", "+KEY_LEFT", "-KEY_LEFT")
 	equals(t, tv.State().Keys, []string{"KEY_DOWN", "KEY_UP", "KEY_ENTER", "KEY_LEFT"})
-	// Menu does something else when it's held, and the volume has limits: neither is
+	// Menu does something else when it's held, and is pressed once; the volume has limits
 	w.isHeld("hold", object{"key": "menu", "id": "four"}, false)
+	equals(t, tv.State().Keys, []string{"KEY_DOWN", "KEY_UP", "KEY_ENTER", "KEY_LEFT", "KEY_MENU"})
 	for _, key := range []string{"volumeup", "VOLUMEUP", "power", ""} {
 		equals(t, w.refused("hold", object{"key": key, "id": "five"}), "unknown key")
 	}
