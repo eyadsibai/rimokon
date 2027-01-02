@@ -27,7 +27,8 @@ func messageHelp() string {
 Show a full-screen message for 5s to 10m (default 15s). Never wake the TV.
 TV off or unreachable before sending: exit 3. Delivery uncertain: exit 1.
 Ctrl-C or --clear ends this TV's message. A previous app may need Play again.
---over pauses a single Rimokon film and resumes it afterwards. End broadcasts first.
+--over pauses a single Rimokon film and resumes it afterwards. End a broadcast or a
+live stream first, and a YouTube video in a Cast device's own app.
 --save makes a local 1920×1080 picture without connecting to a TV.
 --size small|medium|large (default large), --font rounded|NAME|FILE,
 --color '#RRGGBB' and --background '#RRGGBB' set the picture's appearance.
@@ -85,7 +86,8 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return code
 		}
 	}
-	if path == "" && !clear && r != nil && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
+	// (what's only controlled can't show one at home either, which is said below)
+	if path == "" && !clear && r != nil && !device.About(r.kind).ControlOnly && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
 		return b.failed(route.ErrMedia)
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {

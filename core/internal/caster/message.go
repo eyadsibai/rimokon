@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -52,7 +51,11 @@ func (t MessageTarget) check(ctx context.Context) error {
 	if !t.Cast {
 		return nil
 	}
-	off, err := chromecast.InStandby(ctx, t.Host)
+	receiver, err := device.GoogleCast()
+	if err != nil {
+		return err
+	}
+	off, err := receiver.InStandby(ctx, t.Host)
 	switch {
 	case ctx.Err() != nil:
 		return ctx.Err()

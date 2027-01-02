@@ -15,6 +15,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
 )
@@ -177,6 +178,26 @@ func TestRequestDeadlineDropsUnansweredRequestAndKeepsReader(t *testing.T) {
 	msg, err := tv.requestWithin(t.Context(), "next", "ssap://audio/getVolume", nil, 5*time.Second)
 	if err != nil || msg == nil || msg.Get("id") != "next" {
 		t.Errorf("next request returned %v", err)
+	}
+}
+
+// A TV away from home has longer for each answer (#191).
+func TestRequestFromAwayHasLonger(t *testing.T) {
+	const wait = 100 * time.Millisecond
+	peer := wstest.New(t, func(c *wstest.Conn, _ string) {
+		time.Sleep(3 * wait)
+		c.Text(`{"id":"slow","type":"response","payload":{"volume":12}}`)
+	})
+	sock, err := ws.Dial(t.Context(), peer.WSURL())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tv := &TV{host: "127.0.0.9", ws: sock, pending: make(map[string]chan message), events: make(chan message, 8), done: make(chan struct{})}
+	t.Setenv(route.Selected, tv.host)
+	go tv.read()
+	t.Cleanup(func() { sock.Abort(); <-tv.done })
+	if msg, err := tv.request("slow", "ssap://audio/getVolume", nil, wait); err != nil || msg.Get("id") != "slow" {
+		t.Errorf("a late answer was given up: %v", err)
 	}
 }
 

@@ -162,12 +162,8 @@ func linkingFiles(t *testing.T) map[string]string {
 		if err != nil || !st.Mode().IsRegular() {
 			continue // a link, or a file that's deleted and not committed yet
 		}
-		data, err := os.ReadFile(full)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Contains(data[:min(len(data), 8000)], 0) {
-			files[file] = string(data)
+		if text := packagingRead(t, full); !strings.Contains(text[:min(len(text), 8000)], "\x00") {
+			files[file] = text
 		}
 	}
 	return files
@@ -282,9 +278,8 @@ var (
 	goTestName = regexp.MustCompile(`-run (?:'([^']*)'|"([^"]*)"|([\w^$]+))`)
 )
 
-// contributorProblems is what's wrong with the commands that a page has contributors run: a package that isn't
-// there, a -run that picks no test (go test says nothing of that, and succeeds), and the tools of the Python code
-// that the Go code replaced.
+// contributorProblems flags missing packages, obsolete tools and test patterns that match nothing. A
+// test run with no matches can still succeed.
 func contributorProblems(root, page string) (problems []string) {
 	var code []string
 	for _, span := range codeSpans.FindAllStringSubmatch(proseOf(page), -1) {

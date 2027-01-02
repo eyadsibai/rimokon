@@ -45,7 +45,9 @@ var casterTimings = []casterTiming{
 	{"TestBroadcastWhatItDoesNotDo", 3, 1},
 	{"TestBroadcastYouTubeLGApp", 2, 1},
 	{"TestBroadcastYouTubeOnAnAndroidTV", 3, 3},
-	{"TestCastAgainIsOnce", 12, 16}, // 4 s until the player is there, 3 s between two loads, and 4 s to see that there's no third
+	{"TestCall_PausesAFilmAndPlaysItOn", 8, 8},
+	{"TestCall_WhatSomebodyDidMeanwhileStays", 19, 19}, // three calls, one after the other: one or two films that have to play, and a second in which one would go on
+	{"TestCastAgainIsOnce", 12, 16},                    // 4 s until the player is there, 3 s between two loads, and 4 s to see that there's no third
 	{"TestCastAgainWhenANewPlayerDoesntTakeTheVideo", 10, 19},
 	{"TestCastDeviceEndStartsNext", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceFile", 3, 3},
@@ -53,13 +55,17 @@ var casterTimings = []casterTiming{
 	{"TestCastDeviceLogKeepsItsSecrets", 3, 3},
 	{"TestCastDeviceOtherFileConvertsToMP4", 2, 2},
 	{"TestCastDeviceRefusedVideo", 1, 1},
+	{"TestCastDeviceThatAlwaysSaysStandby", 22, 22}, // two films, each with the 8 s after a load in which a stop isn't believed, and two looks
+	{"TestCastDeviceTurnedOffDuringAQueue", 13, 13}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceUnreachable", 1, 1},
 	{"TestCastDeviceYouTubeFallback", 2, 2},
 	{"TestCastOfflinePlanOfSound", 2, 2},
 	{"TestCastOfflinePlanProbesRealMediaWithoutFetching", 1, 1},
-	{"TestCastToAnLGThatsOnDoesntWakeIt", 38, 38}, // the 35 s that a real LG's renderer took after the TV came on
-	{"TestCastToAnLGThatsntOnWakesIt", 14, 33},    // 3 s of looking for the TV, 7 s until its player is there, and 3 s for that to settle
+	{"TestCastToAnLGInStandbyTurnsItOnFirst", 23, 25}, // twice the 4 s in which it would get the video in standby, and 3 s until its player has settled
+	{"TestCastToAnLGThatsOnDoesntWakeIt", 38, 38},     // the 35 s that a real LG's renderer took after the TV came on
+	{"TestCastToAnLGThatsntOnWakesIt", 14, 33},        // 3 s of looking for the TV, 7 s until its player is there, and 3 s for that to settle
 	{"TestCasterRefusesPlanFlag", 1, 1},
+	{"TestCoverBesideTheSong", 3, 3},
 	{"TestDocumentedBroadcastCommands", 4, 1},
 	{"TestDocumentedBroadcastFormats", 2, 1},
 	{"TestDocumentedCastLinkCommands", 3, 3},
@@ -76,6 +82,7 @@ var casterTimings = []casterTiming{
 	{"TestLGCastStatusGoesOnAfterASeek", 24, 24},                  // twice 8 s after a jump: 4 in which the TV isn't believed, and 4 in which it is again
 	{"TestLGCastStatusGoesToTheKeyframe", 20, 20},                 // the times that a real LG took to land on a keyframe, and 3 s of following it after each jump
 	{"TestLGCastTracksPlayingWithFrozenClock", 17, 17},            // the 8 s after a load, and a clock that stands for 5 s
+	{"TestMacSoundApp", 1, 1},
 	{"TestMediaCastFormatMatrix", 7, 12},
 	{"TestMediaCastModelLimits", 8, 9},
 	{"TestMediaCastRefusedHighResolution", 1, 1},
@@ -151,12 +158,15 @@ var casterTimings = []casterTiming{
 	{"TestMessageOverAFilmOnACastTVThatsOff", 2, 2},
 	{"TestMessageOverAFilmOnAnLGTurnedOffAsItHangs", 13, 13}, // the 8 s that an LG may hold its answer to Play, and the film before
 	{"TestMessageOverAFilmThatACastDeviceRefuses", 4, 4},
+	{"TestMessageOverAFilmThatsStillStarting", 2, 3},
 	{"TestMessageOverAFilmWhoseTVGoesAway", 4, 4},
 	{"TestMessageOverChromecastFilm", 4, 4},
 	{"TestMessageOverFilm", 12, 16}, // a film, a message over it and the film again, four times, in turns with one address
+	{"TestMessageOverWhatCantBePaused", 2, 3},
 	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
+	{"TestMessageWhileAFilmWaits", 10, 10},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},
@@ -222,6 +232,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLICastRefusedNextCleansItsPage", 3, 4},
 	{"TestPresentCLICastSameURLIsNotSameSession", 2, 2},
 	{"TestPresentCLICastSessionAndCancellation", 5, 6},
+	{"TestPresentCLICastToATVInStandby", 2, 2},
 	{"TestPresentCLIDocuments", 10, 14}, // the same for a PDF and for slides, in turns with one address
 	{"TestPresentCLIDocumentsThatCannotBeShown", 1, 1},
 	{"TestPresentCLIInterruptDuringRender", 1, 1},
@@ -237,6 +248,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLISeveralTVsStartTogether", 6, 1},
 	{"TestPresentOnAnLGThatHoldsPlay", 16, 19},    // the 8 s after which a clip that hangs is given to the TV once more
 	{"TestPresentOnAnLGThatRefusesAPage", 21, 18}, // eight times 0.7 s until a refused page is offered again, and four pages until they play
+	{"TestPresentOnAnLGThatsOff", 3, 3},
 	{"TestPresentOnAnLGWithNothingWrittenOverIt", 6, 7},
 	{"TestPresentationNativePictures", 1, 1},
 	{"TestPresentationStillVideoTransport", 6, 6},
@@ -275,6 +287,12 @@ var casterTimings = []casterTiming{
 	{"TestServiceWatch", 2, 2},
 	{"TestSeveralTVsCastHost", 2, 1},
 	{"TestSeveralTVsPlayOnAnother", 5, 1},
+	{"TestSongOnACastDevice", 3, 3},
+	{"TestSongOnADLNATV", 4, 4},
+	{"TestSongOnALG", 5, 5},
+	{"TestSongOnSeveralTVs", 2, 1},
+	{"TestSongWithRealTools", 3, 3},
+	{"TestSongsWithOddTags", 9, 9},
 	{"TestSoundOfAFilmOnALG", 5, 5},
 	{"TestSoundOfALibrarysVideo", 2, 2},
 	{"TestSoundOfALink", 3, 3},
@@ -283,6 +301,9 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfALinkWithNone", 1, 1},
 	{"TestSoundOfALinkWithRealFFmpeg", 2, 2},
 	{"TestSoundOfALiveVideo", 2, 2},
+	{"TestSoundOfAMac", 1, 1},
+	{"TestSoundOfAMacNeedsItsApp", 1, 1},
+	{"TestSoundOfAMacThatCantBeHad", 1, 1},
 	{"TestSoundOfARadioStation", 2, 2},
 	{"TestSoundOfAVideoFile", 3, 3},
 	{"TestSoundOfAYouTubeVideoOnACastDevice", 2, 2},

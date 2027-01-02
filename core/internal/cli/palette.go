@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -74,7 +75,7 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 			b.wantTV, b.windowKind = row.Name, scheduleDevice(settings, row.plan.Root).Value("kind")
 			return b.openWindow(ctx, "remote", nil)
 		}
-		err := runPalettePlan(ctx, settings, row.plan)
+		err := runPalettePlan(ctx, settings, row.plan, b.stderr)
 		var stop gotSignal
 		switch {
 		case errors.As(err, &stop): // nothing is wrong with the TV then
@@ -90,8 +91,9 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 }
 
 // runPalettePlan runs a plan that was just made from these settings and the scenes as they are. The ID that
-// was chosen says that it's the plan the person saw.
-func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) error {
+// was chosen says that it's the plan the person saw. warn gets the line that says that
+// an app's startup volume couldn't be set.
+func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan, warn io.Writer) error {
 	if _, err := os.Stat(config.ConfigFile()); err != nil { // the rest is what Rimokon learned, not all there is
 		return schedule.ErrUnavailable
 	}
@@ -106,7 +108,7 @@ func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) err
 		}
 		defer restore()
 		if a.Command == "app" || a.Command == "show" {
-			return openBound(ctx, s, d, a)
+			return openBound(ctx, s, d, a, warn)
 		}
 		return runBoundAction(ctx, d, a)
 	})

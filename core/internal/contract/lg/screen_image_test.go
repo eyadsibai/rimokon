@@ -31,7 +31,7 @@ import (
 
 const (
 
-	// Digests of the original Python simulator's solid 960x540 JPEGs.
+	// Digests of the simulator's solid 960x540 JPEGs.
 	screenDefaultJPEG = "c0dd01929d705f4da29e20d3790c019b5e5b8874a19bff618c4b1bb91f650814"
 	screenBlackJPEG   = "0261e37c498f114e12a6b3ac914f733e323de62a31322d24ae8c959ac0ed06c4"
 )

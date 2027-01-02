@@ -24,8 +24,9 @@ const (
 // playWatch says what plays in the pipe: asked over adb every playPoll ticks and counted on
 // each second in between, said when it changes.
 type playWatch struct {
-	p *pipe
-	t *adbTV
+	p     *pipe
+	t     *adbTV
+	front func() string // the app in front, as it was said last, with p.mu held (nil: nobody knows)
 
 	// with p.mu held
 	now     *device.Playing
@@ -47,14 +48,18 @@ func (p *pipe) followPlaying(ctx context.Context, started chan<- *playWatch) {
 		p.say("network debugging is set up but adb can't reach the TV; no playbar (see: " + p.s.d.beam("tv adb status") + ")")
 		return
 	}
-	w := &playWatch{p: p, t: t}
+	w := &playWatch{p: p, t: t, front: func() string { return p.said.app }}
 	started <- w
 	w.run(ctx)
 }
 
 // tell says what plays now, if it changed, with p.mu held.
 func (w *playWatch) tell() {
-	cur := w.now
+	app := ""
+	if w.front != nil {
+		app = w.front()
+	}
+	cur := w.now.InFront(app)
 	if cur != nil && cur.State == "playing" && cur.Position > device.NoPlace {
 		c := *cur
 		c.Position = (c.Position + time.Since(w.at)).Truncate(time.Second)

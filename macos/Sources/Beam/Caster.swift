@@ -283,7 +283,7 @@ final class Caster: ObservableObject {
         store.newAction()
         error = ""
         Task {
-            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: 120, input: input)
+            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: Shell.longest, input: input)
             if !r.ok { error = r.reason }
         }
     }

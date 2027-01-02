@@ -220,6 +220,7 @@ func asleep(t *testing.T, kind, settings string) *home {
 		}
 		h.settings("keys/androidtv-cert.pem", string(cert))
 		h.settings("keys/androidtv-key.pem", string(key))
+		h.settings("keys/den.androidtv-fingerprint", strings.Repeat("1f", 32)) // the TV's, which pairing saves
 	}
 	return h
 }
@@ -362,7 +363,7 @@ func TestWake_ATimersOn(t *testing.T) {
 }
 
 func TestWake_HomeAssistantsOn(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.shared(`{"kind":"tv","name":"den"}`)
@@ -434,21 +435,6 @@ func nothingSent(t *testing.T, r *contract.LabResult) {
 	t.Helper()
 	if r.UDPSent != 0 {
 		t.Errorf("sent %d packets", r.UDPSent)
-	}
-}
-
-// The units that were made in December 2026 turn discovery off themselves. That isn't the person's choice, and the
-// next schedule takes it out of them.
-func TestWake_ATimersOldUnit(t *testing.T) {
-	h := asleep(t, "lg", "")
-	h.planned("on")
-	const old = "Environment=\"BEAM_NO_DISCOVERY=1\"\n"
-	unit := h.schedule("rimokon-schedule.service")
-	now := h.read(unit)
-	h.File(unit, strings.Replace(now, "Environment=", old+"Environment=", 1), 0o600)
-	h.worker(4).Want(0, woken, "")
-	if r := h.lab.Beam(h.Home, nil, "schedule", "add", "daily", "23:00", "-t", "=den", "off"); r.Code != 0 || h.read(unit) != now {
-		t.Errorf("exit %d, %q; the unit is\n%s", r.Code, r.Err, h.read(unit))
 	}
 }
 

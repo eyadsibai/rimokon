@@ -86,7 +86,7 @@ ColumnLayout {
     textFormat: Text.PlainText
     Layout.fillWidth: true
     wrapMode: Text.Wrap
-    text: "󰗃  " + youtube.ytStatus
+    text: I18n.marked("󰗃", I18n.apart(youtube.ytStatus))
     color: youtube.ytFailed ? remote.urgent : remote.accent
     font.family: remote.fontFamily
     font.pixelSize: Style.font.caption

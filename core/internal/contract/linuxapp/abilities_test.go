@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"maps"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -89,4 +90,30 @@ func TestTheWindowsShowWhatEachKindOfTVCanDo(t *testing.T) {
 	path := contract.Repo("core", "internal", "contract", "linuxapp", filepath.Join("testdata", "kinds.txt"))
 	table.Hold(t, path)
 	unknown.Hold(t, path)
+}
+
+// awayFrom is a TV of this kind that's away from home, where it can't be cast to from here.
+func awayFrom(t *testing.T, kind string) string {
+	t.Helper()
+	return strings.ReplaceAll(replaceOne(t, onKind(t, kind), `"can_keys":`, `"via":"tailscale","can_link":true,"can_keys":`), `"can_cast":true`, `"can_cast":false`)
+}
+
+// A TV that's away isn't one on a cable, although neither takes a cast (#191): its apps are there, and the box for
+// words and links.
+func TestATVAwayIsNotOneOnACable(t *testing.T) {
+	en := appWords(t, "en")
+	for _, kind := range []string{"samsung", "chromecast", "dlna", "lg"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			s := controlsOn(t, awayFrom(t, kind))
+			l := s.sees("remote", "its apps and its box", func(l looked) bool { return l.Boxes == 1 && slices.Contains(l.Buttons, "Netflix") })
+			if l.text(en["remote.cec.hint"].(string)) || slices.Contains(l.Buttons, en["remote.cec.input"].(string)) {
+				t.Errorf("it says that it's on a cable: %q", l.Texts)
+			}
+			if slices.Contains(l.Buttons, en["remote.tab.cast"].(string)) {
+				t.Errorf("it offers to cast: %q", l.Buttons)
+			}
+			s.quit()
+		})
+	}
 }

@@ -31,7 +31,9 @@ type castFixture struct {
 	playIn   time.Duration
 	castAt   time.Time
 	onAt     time.Time
-	stopApp  string // the app on screen after cast stop, if not the one before
+	offAt    time.Time
+	offFor   time.Duration // from the last off to the on after it
+	stopApp  string        // the app on screen after cast stop, if not the one before
 	queue    []string
 	index    int
 	moveLag  time.Duration // after a load, cast status stands this long (#606's item 4)
@@ -139,8 +141,9 @@ func (f *castFixture) okWithin(_ context.Context, _ time.Duration, args ...strin
 	f.events = append(f.events, command)
 	switch {
 	case command == "off":
-		f.on = false
+		f.on, f.offAt = false, f.clock
 	case command == "on":
+		f.offFor = f.clock.Sub(f.offAt)
 		f.onAt = f.clock.Add(10 * time.Second)
 	case args[0] == "cast" && len(args) == 2 && args[1] == "stop":
 		f.state, f.base = "stopped", 0
@@ -310,6 +313,10 @@ func TestCastAfterWake(t *testing.T) {
 	f.playIn = 30 * time.Second
 	check(t, castAfterWake(ctx, f, "/scratch/Videos/beam-e2e-long.mp4"))
 	same(t, f.events, []string{"off", "on", "cast /scratch/Videos/beam-e2e-long.mp4", "cast stop"})
+	// On 2027-01-02 a real LG ignored an on that came 6.5 s after the off.
+	if f.offFor < standbyWait {
+		t.Errorf("turned on again after %s, want %s", f.offFor, standbyWait)
+	}
 	// v0.10.0: the renderer answers too late, and the cast gives up.
 	f = newCastFixture()
 	f.playIn, f.errorOut = 15*time.Second, true

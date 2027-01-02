@@ -81,6 +81,27 @@ func (s *Sim) launchPoints() []app {
 	return slices.DeleteFunc(slices.Clone(points), func(a app) bool { return a.id == s.more.removed })
 }
 
+// Launcher is its launcher's apps, by their IDs and in their order.
+func (s *Sim) Launcher() (ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, a := range s.launchPoints() {
+		ids = append(ids, a.id)
+	}
+	return ids
+}
+
+// Title is what an app of its own is called, in its launcher or not; "" for another.
+func (s *Sim) Title(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all := append(s.launchPoints(), systemApps...)
+	if n := slices.IndexFunc(all, func(a app) bool { return a.id == id }); n >= 0 {
+		return all[n].title
+	}
+	return ""
+}
+
 func randomHex(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
@@ -168,8 +189,7 @@ func (s *Sim) socket(max int, client func() func(ws *simkit.WS, msg string) bool
 
 // ----- SSAP -----
 
-// ssap is one client's SSAP connection. A message the Python simulator broke on, one that isn't
-// an object or has a value of the wrong type in it, drops the connection, as it did.
+// ssap closes the connection if a message has the wrong shape or a field has the wrong type.
 func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 	registered := false
 	return func(ws *simkit.WS, msg string) bool {
@@ -287,7 +307,7 @@ func (s *Sim) register(ws *simkit.WS, id any, payload *py.Object, isObject bool)
 	return true, true
 }
 
-// unhashable is a value Python can't look for in a set.
+// unhashable reports whether a list or object would be used as a set key.
 func unhashable(v any) bool {
 	_, isList := v.([]any)
 	return isList || py.AsObject(v) != nil
@@ -348,6 +368,13 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	}
 	if s.more.errors.Has(uri) {
 		return fail(s.more.errors.Get(uri).(string))
+	}
+	if said := py.AsObject(s.more.answers.Get(uri)); said != nil {
+		var kv []any
+		for _, k := range said.Keys {
+			kv = append(kv, k, said.Get(k))
+		}
+		return ok(kv...)
 	}
 	if time.Now().Before(s.audioReadyAt) {
 		switch uri {
@@ -744,7 +771,7 @@ func (s *Sim) says(uri string) []any {
 		}
 		return []any{"appId", app, "processId", "", "windowId", ""}
 	case strings.HasSuffix(uri, "getPowerState"):
-		return []any{"state", s.st.Power}
+		return []any{"state", s.powerSaid()}
 	case strings.HasSuffix(uri, "registerRemoteKeyboard"):
 		n := len([]rune(s.st.Text))
 		return []any{"currentWidget", simkit.Dict("focus", s.st.Keyboard, "contentType", "text", "cursorPosition", n,
@@ -844,6 +871,7 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 // press does what a button does, whoever pressed it (s.mu held).
 func (s *Sim) press(name string) {
 	s.pressedInYouTube(name)
+	s.pressedOnQuestion(name)
 	if g := s.onLetterGrid(); g != nil {
 		g.press(name)
 	}

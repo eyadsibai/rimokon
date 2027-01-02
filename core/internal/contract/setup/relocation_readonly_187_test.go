@@ -194,10 +194,11 @@ func TestRelocation187CastingBesideAConfigThatCantBeChanged(t *testing.T) {
 		}
 		h, conf := knownHome(t, k, "")
 		h.readOnly(conf)
-		h.Stub("add", `"$1" add "$2"; code=$?; "$1" quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
+		must(t, os.Remove(h.Path("bin/cast")))                                                   // the stand-in: this is the real one
+		h.Stub("add", `"$1" cast add "$2"; code=$?; "$1" cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
 		for i, searches := range []bool{true, false} {
 			r := h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{k.device(knownNew, k.id), hears},
-				"add", h.Path("install/bin/cast"), "http://192.0.2.30/film.mp4")
+				"add", h.Path("install/bin/rimokon"), "http://192.0.2.30/film.mp4")
 			heard := r.Heard[hears.IP]
 			if searched := len(heard.SSDP)+len(heard.MDNS) > 0; searched != searches || strings.Contains(r.Err, "another device") || h.conf() != conf {
 				t.Errorf("cast %d: exit %d, a search: %v (%v), %q, %q; the config is %q", i, r.Code, searched, heard, r.Out, r.Err, h.conf())

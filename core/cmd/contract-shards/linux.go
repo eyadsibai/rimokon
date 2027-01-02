@@ -20,7 +20,7 @@ const newCasterTestSeconds = 10 // most of them take less, and one that weighs t
 
 // casterParts is how many parts the caster's tests are run in at once. They mostly wait, but the race detector's
 // run has other packages beside them.
-var casterParts = map[string]int{"normal": 3, "loopback": 3, "race": 2}
+var casterParts = map[string]int{"normal": 3, "loopback": 3, "race": 2, "source": 3}
 
 type casterTiming struct {
 	name             string
@@ -171,11 +171,15 @@ func casterSelector(names []string) string {
 }
 
 // linuxShards are the parts of each mode. caster is caster-1, caster-2 and caster-3 at once, each in a
-// network of its own. contracts and rest are the race detector's run of every package.
+// network of its own. contracts is other and caster at once, on one runner: the release has it, and the race
+// detector's run of every package, whose others are rest.
+// source is for a build of the source itself, as Nix makes it: every package with the program that the tests build, and
+// go test's own flags as the builder gives them.
 var linuxShards = map[string][]string{
-	"normal":   {"other", "caster", "caster-1", "caster-2", "caster-3"},
+	"normal":   {"other", "caster", "caster-1", "caster-2", "caster-3", "contracts"},
 	"loopback": {"other", "caster", "caster-1", "caster-2", "caster-3"},
 	"race":     {"contracts", "rest"},
+	"source":   {"all"},
 }
 
 func goList(pattern string) ([]string, error) {
@@ -233,15 +237,19 @@ func planCaster(mode string) ([][]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	if len(tests) == 0 && os.Getenv("RIMOKON_TEST_OWN_NETWORK") == "0" {
+		return nil, nil // the contracts run no tests here
+	}
 	return casterPlan(tests, casterTimings, mode)
 }
 
 func runLinux(args []string) error {
-	if len(args) != 3 || args[0] != "list" && args[0] != "run" || !slices.Contains(linuxShards[args[1]], args[2]) {
-		return fmt.Errorf("usage: contract-shards linux list|run normal|loopback other|caster|caster-1|caster-2|caster-3, or linux list|run race contracts|rest")
+	if len(args) < 3 || args[0] != "list" && args[0] != "run" || !slices.Contains(linuxShards[args[1]], args[2]) || len(args) > 3 && args[1] != "source" {
+		return fmt.Errorf("usage: contract-shards linux list|run normal|loopback other|caster|caster-1|caster-2|caster-3, linux list|run normal contracts, linux list|run race contracts|rest, or linux list|run source all [go test's flags]")
 	}
-	action, mode, shard := args[0], args[1], args[2]
-	if os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" || os.Getenv("RIMOKON_TEST_OWN_NETWORK") != "1" {
+	action, mode, shard, given := args[0], args[1], args[2], args[3:]
+	// (a builder that has no network for the contracts says 0, and they run no tests there)
+	if own := os.Getenv("RIMOKON_TEST_OWN_NETWORK"); os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" || own != "1" && !(own == "0" && mode == "source") {
 		return fmt.Errorf("Linux contract shards need RIMOKON_CONTRACT_STRICT=1 and RIMOKON_TEST_OWN_NETWORK=1")
 	}
 	if (mode == "loopback") != (os.Getenv("RIMOKON_TEST_ONE_LOOPBACK") == "1") {
@@ -252,16 +260,27 @@ func runLinux(args []string) error {
 		return fmt.Errorf("release-style contracts need RIMOKON_BIN set to the absolute path of the built rimokon")
 	}
 	flags := map[string][]string{
-		"normal":   {"test", "-count=1", "-v"},
+		"normal":   {"test", "-count=1", "-v", "-timeout", "15m"}, // a part of the caster's takes eight, and Go ends one of ten
 		"loopback": {"test", "-count=1", "-v", "-timeout", "40m"},
 		"race":     {"test", "-timeout", "25m", "-race", "-count=1"},
+		"source":   append([]string{"test", "-count=1"}, given...),
 	}[mode]
+	if mode == "normal" && shard == "contracts" {
+		flags[len(flags)-1] = "25m" // one runner has them all, and the release's arm64 one is slower
+	}
 
 	var selected []string
 	var commands [][]string
 	add := func(names []string, args ...string) {
 		selected = append(selected, names...)
 		commands = append(commands, slices.Concat(flags, args))
+	}
+	var parts [][]string
+	if strings.HasPrefix(shard, "caster") || shard == "contracts" || shard == "all" {
+		var err error
+		if parts, err = planCaster(mode); err != nil {
+			return err
+		}
 	}
 	switch shard {
 	case "other", "contracts":
@@ -274,22 +293,25 @@ func runLinux(args []string) error {
 			args = append([]string{"-p", "3"}, packages...) // beside the caster's parts
 		}
 		add(packages, args...)
-	case "rest":
+	case "rest", "all":
 		packages, err := outsideContracts()
 		if err != nil {
 			return err
 		}
+		if shard == "all" {
+			contracts, err := otherContracts()
+			if err != nil {
+				return err
+			}
+			if packages = append(packages, contracts...); len(parts) == 0 {
+				packages = append(packages, casterPackage) // so that it says so, as the others do
+			}
+		}
 		add(packages, packages...)
 	}
-	if strings.HasPrefix(shard, "caster") || shard == "contracts" {
-		parts, err := planCaster(mode)
-		if err != nil {
-			return err
-		}
-		for i, part := range parts {
-			if name := fmt.Sprintf("caster-%d", i+1); shard == name || shard == "caster" || shard == "contracts" {
-				add(part, "-run", casterSelector(part), casterPackage)
-			}
+	for i, part := range parts {
+		if name := fmt.Sprintf("caster-%d", i+1); shard == name || !strings.HasPrefix(shard, "caster-") {
+			add(part, "-run", casterSelector(part), casterPackage)
 		}
 	}
 	if action == "list" {

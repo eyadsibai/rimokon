@@ -35,14 +35,15 @@ func debug(msg string) {
 // picked isn't an LG, or there's none: then LGTV_HOST, or mDNS, finds one.
 type tvConf struct {
 	name, host, mac string
-	pinned          bool // device.Config.Pinned
+	pinned          bool   // device.Config.Pinned
+	account         string // youtube_account: a number or "guest", "" for none
 }
 
 func confOf(c device.Config) tvConf {
 	if c.Kind != "lg" {
 		return tvConf{}
 	}
-	return tvConf{c.Name, c.Host, c.Field("mac"), c.Pinned}
+	return tvConf{name: c.Name, host: c.Host, mac: c.Field("mac"), pinned: c.Pinned, account: c.Field("youtube_account")}
 }
 
 // override is LGTV_HOST: an LG TV given by address, for this command.

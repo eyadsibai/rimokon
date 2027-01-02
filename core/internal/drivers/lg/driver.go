@@ -28,7 +28,7 @@ import (
 
 func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
-		Ports: []int{3001, 3000}, LatePlayer: true,
+		Ports: []int{3001, 3000}, LatePlayer: true, YouTubeAccounts: true,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
 		Older:  "An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to.",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
@@ -114,7 +114,12 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if d.conf.host == "" {
 		return "", false
 	}
-	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
+	keyfile, err := d.conf.keyFile()
+	if err != nil {
+		return "", false
+	}
+	// At home the packet goes anyway. A TV away can only be asked, so there any key does that it hasn't refused (#191)
+	if !keyRecentlyTaken(keyfile, d.conf.host) && !(route.Remote(d.conf.host) && keyNotRefused(keyfile, d.conf.host)) {
 		return "", false
 	}
 	ctx, cancel := route.WithTimeout(ctx, d.conf.host, 6*time.Second)

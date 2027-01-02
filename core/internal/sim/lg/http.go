@@ -77,9 +77,9 @@ func (s *Sim) dialLaunch(w http.ResponseWriter) {
 		s.fresh = true
 	}
 	s.foreground(youTube)
-	// One DIAL started names its screen; one started over SSAP only when it re-attaches,
-	// however many POSTs it gets
-	if dial.Screens && dial.Screen == "" && (s.fresh || dial.Reattach) {
+	// One DIAL started names its screen; one started over SSAP only when it re-attaches, however many
+	// POSTs it gets, and not while it asks who's watching
+	if dial.Screens && dial.Screen == "" && (s.fresh || dial.Reattach && s.asking() == nil) {
 		dial.Screen = randomHex(13)
 	}
 	dial.Started = true
@@ -217,7 +217,9 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			s.hung = false
 		}
 		switch {
-		case action == "Seek" && s.seekRefused(from), starts && s.opts.PlayFault == PlayRefused:
+		case action == "Seek" && s.seekRefused(from):
+			status, reply = 500, simkit.Fault(501, "Action Failed")
+		case starts && s.opts.PlayFault == PlayRefused:
 			status, reply = 500, simkit.Fault(701, "Transition not available")
 		case starts && s.opts.PlayFault == PlayLost:
 			s.mu.Unlock()

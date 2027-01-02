@@ -33,6 +33,7 @@ type looked struct {
 	List            lookedKey            // the pad's list, when it scrolls
 	Results         lookedKey            // the list of what a YouTube search found
 	Plays           string               // the title that the TV said last, shown or not
+	Alarming        []string             // the texts in the colour of what went wrong
 }
 
 // lookedKey is a key or a group of them: what it says of itself, and where it is in the window.
@@ -151,7 +152,8 @@ func (s *smoke) withLook() {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], filled: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], filled: [], groups: [], launchers: {}, places: {}, typing: false, alarming: [] }
+      let alarm = String((surface === "cast" ? casterLoader.item : remoteLoader.item)?.urgent)
       if (remoteLoader.item && remoteLoader.item.playing) found.plays = remoteLoader.item.playing.title
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
@@ -173,6 +175,7 @@ func (s *smoke) withLook() {
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
           found.texts.push(item.text)
+          if (String(item.color) === alarm) found.alarming.push(item.text)
           found.places[item.text] = shape(item, item)
           if (item.effectiveHorizontalAlignment === Text.AlignRight) found.rights.push(item.text)
         }

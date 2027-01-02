@@ -28,10 +28,8 @@ func TestSunshine_PortsNeverContainThePIN(t *testing.T) {
 	}
 }
 
-// The Python harness gives other tests ports from 20000 to 32767 (harness.free_port), and a
-// system gives connections out 32768 and up (Linux; 49152 on macOS): a port of Sunshine's in
-// either may be another's before beam screen on checks it. On CI a test alongside took one:
-// "port 29177, which Sunshine needs, is in use by another program" (#384).
+// Other tests and outgoing connections can take a port between setup and the
+// first check. Keep the simulator's ports outside both ranges (#384).
 func TestSunshine_PortsNoOtherTestIsGiven(t *testing.T) {
 	for range 50 {
 		base := sunshinePorts(t)

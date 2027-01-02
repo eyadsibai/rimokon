@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"slices"
@@ -486,7 +487,7 @@ func (d *mqttTarget) runScene(ctx context.Context, settings *config.Dict) error 
 			return mqtt.ErrReview
 		}
 		if a.Command == "show" {
-			return openBound(ctx, nil, tv, a) // (a startup volume can be for a speaker that isn't shared)
+			return openBound(ctx, nil, tv, a, io.Discard) // (a startup volume can be for a speaker that isn't shared)
 		}
 		return runBoundAction(ctx, tv, a)
 	}

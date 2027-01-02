@@ -101,7 +101,7 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 	ask := f.phonePage()
 
 	sim.RefuseSeeks(1)
-	if a := ask("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, "the TV didn't take the jump") {
+	if a := ask("cast", object{"cmd": "prev"}); a.OK || a.Error != "the TV didn't take the jump" { // (without the program's name in front)
 		t.Errorf("the page is told %+v", a)
 	}
 	shown, played := obj(ask("status", object{}).Data["cast"]), float64(sim.Played())

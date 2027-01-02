@@ -228,6 +228,7 @@ Take the limit out of `config.toml` again.
 | There, `rimokon youtube <a link>`, then a call | The video pauses, and plays on afterwards. Note how long the TV shows that a device has linked | Leave the app |
 | There, open YouTube with the TV's own remote and play something, then a call | The same. If nothing happens, record that: an LG names its screen to Rimokon only sometimes | Leave the app |
 | The last two on a Samsung | The same. `rimokon doctor` says that only YouTube says whether it plays. If nothing happens, record the model and its year: where a Samsung names YouTube's screen is known from other people's notes only | Leave the app |
+| On a TV of the kind `dlna`: send it a video from a phone, with an app that plays on DLNA TVs, then a call | The video pauses, and plays on afterwards from the same place. If it doesn't, record the TV's model and the app | Stop it on the phone |
 | A call of three minutes, so that the TV's screen saver comes (an LG's came after 2 to 2.5 minutes), once over a cast and once over an app | The video is still paused afterwards, and plays on. Note it if the screen saver stays | Press a key |
 | Begin a call while only the computer's own sound is on the TV (`rimokon cast --audio desktop`) | The sound goes on | `rimokon cast stop` |
 
@@ -337,10 +338,13 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 | Do | You should see | Put back |
 |---|---|---|
 | `rimokon pair` | The TV asks to allow the connection; accept it with the TV's remote, and Rimokon says it paired | Nothing: the new pairing replaces the old one |
-| With YouTube closed on an LG whose YouTube asks “Who's watching?”: `rimokon youtube <a video>` | Rimokon says that it waits for the YouTube app, and to pick an account if the TV asks. It presses nothing. Choose an account with the TV's remote: the video is seen and heard, and the command ends without an error | `rimokon tv close youtube` |
+| With “Who's watching?” on an LG's screen: `rimokon youtube <a video>`. On one LG the question came by itself once a video from Rimokon was over, and not when Rimokon had started YouTube | Rimokon says that it waits for the YouTube app, and to pick an account if the TV asks. It presses nothing. Choose an account with the TV's remote: the video is seen and heard, and the command ends without an error | `rimokon tv close youtube` |
 | The same from the phone page (`rimokon web`), with the page open on a second phone too | Both pages say that the video waits for YouTube, and to pick an account if the TV asks. Choose it with the arrows and OK on a page. The words go once the video plays, and the phone that sent it says so | `rimokon tv close youtube` |
 | The same, but open another app with the TV's remote instead of choosing | Within half a minute the command stops and says that you left YouTube. YouTube doesn't come back | Nothing |
 | The same, but send another video from `rimokon web` while the first one waits | The first command stops and says that YouTube on the TV was asked for something else. Once an account is chosen, the second video plays | `rimokon tv close youtube` |
+| With `youtube_account = 1` in the TV's table in `config.toml`, and “Who's watching?” on the screen: `rimokon youtube <a video>`. The video goes into that account's history | The ring goes to the first account, which is chosen, and the video is seen and heard. Rimokon says which account it chose. Nobody has tried this on a real TV yet | Remove the setting, then `rimokon tv close youtube` |
+| With the same setting, and “Who's watching?” left alone until the TV's own screen saver lies over it (about two minutes): `rimokon youtube <a video>` | Rimokon says that the screen saver is on, and to pick an account if the TV asks. It presses nothing. A key on the TV's remote ends the screen saver, and the question is there again | The same |
+| With the same setting, while another video plays in YouTube on the TV: `rimokon youtube <a video>` | The new video takes its place at once. No arrow or OK is seen on the TV | The same |
 | `rimokon screen pair` | Moonlight opens on the TV; pick this computer, and the TV shows a PIN; type it where Rimokon asks, and Rimokon says it paired | Press Home on the TV's remote |
 
 ### LG Developer Mode and Moonlight installation (#108)

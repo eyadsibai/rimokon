@@ -97,7 +97,8 @@ func (tv *fakeTV) driver() *Driver {
 	d := New(device.Config{Name: "living", Kind: "samsung", Host: "127.0.0.1",
 		Fields: map[string]string{"mac": "02:00:00:00:00:30"}}).(*Driver)
 	d.infoPort, d.tlsPort = port(tv.infoSrv), port(tv.tlsSrv)
-	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 15, true, nil }
+	level := 15
+	d.volume = func(context.Context, string) (*int, *bool, error) { return &level, nil, nil }
 	return d
 }
 
@@ -307,7 +308,7 @@ func TestStatus(t *testing.T) {
 	// the volume is asked for over DLNA: its failure is said as it is
 	tv.set(func() { tv.info = "" })
 	d = tv.driver()
-	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 0, false, errors.New("no answer") }
+	d.volume = func(context.Context, string) (*int, *bool, error) { return nil, nil, errors.New("no answer") }
 	if _, err = connect(t, d).Status(ctx); err == nil || err.Error() != "no answer" {
 		t.Errorf("dlna failing: %v", err)
 	}
@@ -443,8 +444,7 @@ func TestKeysPacedWithDelayedReceiver(t *testing.T) {
 		arrived[1].Sub(arrived[0]), arrived[2].Sub(arrived[1]))
 }
 
-// A refusal says the TV's event, as samsungtv did, and nothing else the TV sent; the old
-// token stays.
+// On refusal, report only the event and keep the saved token.
 func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -786,8 +786,8 @@ func TestOnlyKeysAndAppsOpenTheRemote(t *testing.T) {
 	}
 }
 
-// The TV's TLS is Python's: 1.2 at least, and Go's forward-secret suites, not the RSA key
-// exchange ws.TLSConfig adds for old LG TVs.
+// Require TLS 1.2 or later and forward secrecy. The RSA key exchange for older LG TVs must stay
+// disabled.
 func TestTLSIsTwelveAtLeast(t *testing.T) {
 	for _, h := range []string{"127.0.0.1", "tv.local"} {
 		cfg := tlsConfig(h)

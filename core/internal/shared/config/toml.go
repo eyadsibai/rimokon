@@ -57,6 +57,8 @@ func fieldKind(table, key string) string {
 			return "bool"
 		case "adbport", "api_port", "pair_port":
 			return "port"
+		case "youtube_account":
+			return "account"
 		}
 	case "speaker":
 		switch key {
@@ -143,6 +145,11 @@ func scalarString(kind string, value any) (string, bool) {
 			return "1", ok
 		}
 		return "0", ok
+	case "account": // its number, or a guest's
+		if value == Guest {
+			return Guest, true
+		}
+		return scalarString("positive-int", value)
 	case "positive-number":
 		var v float64
 		switch n := value.(type) {
@@ -438,7 +445,7 @@ func parseTOML(path, text string) (*Dict, error) {
 // typedValue is the inverse compatibility projection for owned writes and
 // converter input. Typed keys never infer a type from a string's spelling.
 func typedValue(kind, key, value string) (any, error) {
-	if kind == "string" {
+	if kind == "string" || kind == "account" && value == Guest {
 		return value, nil
 	}
 	if kind == "bool" {

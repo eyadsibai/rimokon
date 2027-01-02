@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package latekeys
 
@@ -12,7 +12,7 @@ import (
 )
 
 // rimokon web runs a command for a press the pipe doesn't take, and says how long ago it was made: the
-// command does nothing once it's too late, says so last, and ends then.
+// command does nothing once it's too late, says so once, last of all, and ends then.
 func TestACommandForAPressIsNeverLate(t *testing.T) {
 	commands := map[string][][]string{
 		"lg":        {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
@@ -22,18 +22,21 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 		"roku":      {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 	}
 	for kind, all := range commands {
+		if !controls(kind) {
+			continue
+		}
 		for _, args := range all {
 			t.Run(kind+"/"+strings.Join(args, " "), func(t *testing.T) {
 				t.Parallel()
 				d := newTV(t, kind, false, false)
-				if r := d.With("BEAM_PRESS=9000").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+				if r := d.With("BEAM_PRESS=9000").Beam(args...); r.Code != 1 || !saidOnce(r.Err) {
 					t.Errorf("9 s late: exit %d, %q", r.Code, r.Err)
 				}
 				d.hold(simkit.Both)
 				p := d.With("BEAM_PRESS=0").Start(args...)
 				p.CloseInput()
 				began := time.Now()
-				if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+				if r := p.Wait(); r.Code != 1 || !saidOnce(r.Err) {
 					t.Errorf("a silent TV: exit %d, %q", r.Code, r.Err)
 				}
 				if took := time.Since(began); took > 12*time.Second { // 3 s, and a slow computer's
@@ -49,7 +52,7 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 					if r.Code == 0 {
 						break
 					}
-					if try == 3 || !strings.HasSuffix(r.Err, notSent+"\n") {
+					if try == 3 || !saidOnce(r.Err) {
 						t.Fatalf("a TV that answers: exit %d, %q", r.Code, r.Err)
 					}
 				}
@@ -59,9 +62,15 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 	}
 }
 
+// saidOnce says whether a command said that its press was dropped, once and last.
+func saidOnce(err string) bool {
+	said := ": " + notSent + "\n"
+	return strings.HasSuffix(err, said) && strings.Count(err, said) == 1
+}
+
 // Volume presses that waited together are one command, over one connection.
 func TestOneCommandForSeveralVolumePresses(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "samsung", "cec", "roku"} {
+	for _, kind := range kinds("lg", "androidtv", "samsung", "cec", "roku") {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)

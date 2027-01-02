@@ -16,8 +16,8 @@ const (
 )
 
 // Private reports whether args begin with a private installer entry point.
-// The command dispatcher checks this before the ordinary CLI can read or
-// migrate device settings, log the command, or interpret it as a scene.
+// The command dispatcher checks this before the ordinary CLI can read the
+// settings, log the command, or take it for a scene.
 func Private(args []string) bool {
 	return len(args) != 0 && (args[0] == ProtocolFlag || args[0] == InstallFlag || args[0] == InstallBuiltFlag)
 }

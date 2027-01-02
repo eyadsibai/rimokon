@@ -155,6 +155,7 @@ type Kind struct {
 	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
+	YouTubeAccounts  bool                   // AccountChooser
 	Messages         bool                   // Notifier
 	Alerts           bool                   // Alerter
 	DevMode          bool                   // DevModer
@@ -172,6 +173,9 @@ type Kind struct {
 
 	// Cast is how it's sent a video.
 	Cast CastBy
+
+	// Receiver is set by the driver that speaks Google Cast.
+	Receiver *CastReceiver
 	// LatePlayer is a TV whose own DLNA player comes up some time after it's asked for, and speaks of
 	// the video before until then (LG).
 	LatePlayer bool

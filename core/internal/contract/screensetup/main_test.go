@@ -3,7 +3,7 @@
 // Package screensetup is beam screen setup's and beam screen pair's contract (#103, D3): each
 // check in order and what it says to do, the steps it does after a yes, and pairing with
 // Sunshine: the PIN and the login go to Sunshine on this computer alone, once its certificate
-// has been checked, and nowhere else. It was tests/contract/test_screen_setup.py.
+// has been checked, and nowhere else.
 //
 // The TV is the LG simulator with Moonlight on it (internal/sim/lg), the desktop is
 // contract/desktop's pretend one, and Sunshine's web API is desktop.Sunshine, with a
@@ -229,6 +229,7 @@ const (
 	sunshine
 	login
 	tv
+	accounts
 	devmode
 	moonlight
 	renewal
@@ -241,6 +242,8 @@ var everything = [lines]string{
 	"  ✓ linux\n", "  ✓ hyprland\n", "  ✓ sunshine: installed\n",
 	"  ✓ sunshine login: set (Rimokon asks for it when it pairs, and doesn't keep it)\n",
 	"  ✓ tv: living (LG webOS)\n",
+	"  - youtube's accounts: when YouTube asks who's watching, somebody chooses an account on the TV  → youtube_account = 1 under " +
+		"[tv.living] in config.toml has Rimokon choose the first one\n",
 	"  ✓ developer mode on living: Developer Mode session: 512:00:00 remaining\n",
 	"  ✓ moonlight on the TV: com.limelight.webos\n", renewed,
 	"  ✓ paired: Sunshine knows the TV as living\n",

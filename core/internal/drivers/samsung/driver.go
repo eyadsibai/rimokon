@@ -70,7 +70,7 @@ type Driver struct {
 	// The TV's ports (tests change them)
 	infoPort, tlsPort string
 	// The volume and mute, over DLNA (tests change them)
-	volume    func(ctx context.Context, host string) (level int, known bool, err error)
+	volume    func(ctx context.Context, host string) (level *int, muted *bool, err error)
 	setVolume func(ctx context.Context, host string, level int) error
 	setMute   func(ctx context.Context, host string, on bool) error
 	// silent: the last PrepareAppLaunch found nothing answering at the TV's address, and had
@@ -198,7 +198,8 @@ func (d *Driver) sendWake(ctx context.Context, h string) error {
 
 // TurnOff sends the power key, which toggles: so only to a TV whose REST info says it's
 // on (one that doesn't answer, or says standby, is "already off"), and never on an answer
-// that isn't a device description, which can't say.
+// that isn't a device description, which can't say. Nor does silence on a remote route say
+// anything of the TV: the way there may be down.
 func (d *Driver) TurnOff(ctx context.Context) (string, error) {
 	return d.turnOff(ctx, device.PairIfNeeded)
 }
@@ -216,6 +217,9 @@ func (d *Driver) turnOff(ctx context.Context, mode device.PairMode) (string, err
 		return "", err
 	}
 	in, ok := d.deviceInfo(ctx, h, 2*time.Second)
+	if !ok && route.Remote(h) {
+		return "", notReachable(h)
+	}
 	if !ok {
 		return "already off", nil
 	}
@@ -329,7 +333,7 @@ func (s *session) Power(ctx context.Context, on bool) error {
 	return err
 }
 
-// Volume is the TV's level, over DLNA. Samsung's remote can't say whether it's muted.
+// Volume is the TV's level, and whether it's muted, over DLNA: Samsung's remote says neither.
 func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 	h, err := s.d.where(ctx)
 	if err != nil {
@@ -339,11 +343,12 @@ func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 }
 
 func (s *session) volumeAt(ctx context.Context, h string) (device.Volume, error) {
-	level, known, err := s.d.volume(ctx, h)
-	if err != nil {
-		return device.Volume{}, err
+	level, muted, err := s.d.volume(ctx, h)
+	v := device.Volume{Muted: muted != nil && *muted} // one that doesn't say is taken for a TV with its sound on
+	if level != nil {
+		v.Level, v.Known = *level, true
 	}
-	return device.Volume{Level: level, Known: known}, nil
+	return v, err
 }
 
 // SetVolume sets the level over DLNA, or steps it with the volume keys.

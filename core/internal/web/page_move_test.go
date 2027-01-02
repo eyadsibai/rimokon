@@ -23,7 +23,7 @@ const $ = (id) => all[id] ??= { hidden: false, value: "", textContent: "", kids:
 const el = (tag, props, text) => ({ ...props, text }), toast = (msg) => said.push(msg);
 let answer, state = null;
 const act = (...a) => { asked.push(a); return new Promise((done) => { answer = done; }); };
-` + pageSection(t, text, "const built = {}", "// ---- the cast") + pageSection(t, text, "// ---- moving to", "// ---- end of moving") + `
+` + inWords(t) + pageSection(t, text, "const built = {}", "// ---- the cast") + pageSection(t, text, "// ---- moving to", "// ---- end of moving") + `
 const tvs = [{ id: "living" }, { id: "bed_room" }, { id: "den" }], out = [];
 const show = (s) => { state = { tvs, tv: { id: "living", on: true }, ...s }; showMove(state); };
 const shown = () => $("move-card").hidden ? null : $("move").kids.map((k) => k.text);

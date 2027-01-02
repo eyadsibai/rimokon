@@ -119,9 +119,10 @@ Rimokon sees by itself when this computer reaches a TV's address through a tunne
 OpenVPN or ZeroTier. It sends nothing to find that out, and looks again with each command. `rimokon doctor`
 says so, and `rimokon status --json` has it as `via`, which is `tailscale` or `routed`.
 
-It also knows a name that Tailscale gives, such as `den.example.ts.net`, and Tailscale on a Mac. It can't tell
-for a TV saved by another name, or on a Mac with another VPN. Say it there yourself, in `config.toml`. A new TV
-gets the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
+On Linux it goes by the tunnel's name, such as `tailscale0`, `wg0` or `tun0`. It also knows a name that Tailscale
+gives to a device, such as `den.example.ts.net`, and Tailscale on a Mac. It can't tell for a tunnel with another
+name, for a TV saved by another name, or on a Mac with another VPN. Say it there yourself, in `config.toml`. A new
+TV gets the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
 `[speaker.arc]`:
 
 ```toml
@@ -135,7 +136,8 @@ With `remote = true` the TV counts as away wherever you are, also at home. With 
 does. That's for a home router that lets the TV fetch from this computer through the tunnel. Finding the TV and
 turning it on may still fail then. Without the line, Rimokon decides.
 
-A TV or speaker that's away has three seconds longer for each answer, as the way is longer.
+Rimokon waits three seconds longer for a TV or speaker that's away, as the way is longer. A remote's keys have no
+longer than at home: one that takes more than about a second to get there is dropped, so that it doesn't come late.
 
 ### What works from away
 
@@ -920,9 +922,15 @@ If Rimokon is already casting a film to this TV, it asks you to choose
 whether to interrupt it. Run `rimokon -t living message --over "Dinner is ready!"`
 to pause a single film, show the picture and continue from the saved place.
 A film you already paused stays paused. If playback cannot restart, check
-the TV and use `rimokon cast resume`. End a broadcast before showing a
-message, since pausing it would interrupt the other TVs too. Wait for a
-film playing on another TV to end first.
+the TV and use `rimokon cast resume`. While a film is still starting, wait
+until it plays. End a broadcast before showing a message, since pausing it
+would interrupt the other TVs too. Wait for a film playing on another TV to
+end first.
+
+`--over` can't pause what's live (a live stream, a radio station, or this
+computer's sound), or a YouTube video that a Google Cast device plays in its
+own YouTube app. End those first with `rimokon cast stop`. A film that waits
+for `rimokon cast resume` isn't on the TV, so the message needs no `--over`.
 
 Rimokon tries to bring back the previous app or input on LG and supported
 Android TVs. You may need to press Play again or select the input yourself.
@@ -994,6 +1002,7 @@ It needs `adb`, from Android's platform-tools ([install](install.md#what-you-nee
 What to expect:
 
 - **Positions without a length.** Android tells which app plays what and where, but not how long it is, so the remote shows the title and the position, without a seek bar.
+- **What the app takes.** While the app that plays is the one on the screen, `tv.playing.actions` in `rimokon status --json` lists which of `play`, `pause`, `stop`, `prev`, `next`, `rew` and `ff` the app says it takes. That's for scripts: the remotes always have the same keys. Without the list, the app doesn't say, or another app is on the screen.
 - **Seeking steps.** Android has no command to jump to a time, so `rimokon tv seek` presses fast-forward or rewind, checks where the app landed, and repeats, a few rounds at most. That's best effort: it gets within a few seconds of a nearby time, but an app that jumps 10 seconds a press can't cross an hour this way, so a long jump may end short; Rimokon then says where it got to (run it again, or seek in the app). An app that doesn't skip with those keys can't be sought this way, and Rimokon says so.
 - **App names.** Android only gives app names to programs on the TV, so Rimokon names the apps it knows (Netflix, Plex, ...) and makes the rest from the package (`com.hbo.hbonow` is "Hbonow"); `rimokon tv apps` lists both.
 - **Typing over adb** takes plain ASCII; other text goes through the remote's keyboard path.
@@ -1053,11 +1062,34 @@ Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to
 
 While the video plays, the remote of the Linux app and of the Mac app shows its title and a bar: drag the bar to go to another place. An ad has no bar. [The phone page](#from-your-phone) goes ten seconds back and forward.
 
-If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing. It says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
+If the TV shows “Who's watching?”, choose an account on the TV, or [have Rimokon choose it](#youtube-asks-whos-watching). Sound can start behind the picker. Rimokon says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
 
 While a video waits, every open [phone page](#from-your-phone) says what for, and the arrows and OK there can choose the account. An AI app that uses [`rimokon mcp`](#any-mcp-app-rimokon-mcp) is told after about ten seconds, so that it can ask you to choose one. The video goes on waiting then. When you run a scene from the phone page or an AI app, and a video in it waits for an account, they say so too. `rimokon move` says what it waits for on the second TV.
 
 It stops waiting sooner, and says why, when the TV is turned off, when YouTube is closed or another app is opened on the TV, when YouTube can't be reached, and when you send another video to that TV, or [search YouTube on it](#youtube-search-on-the-tv-lg), from the same computer. It doesn't open YouTube again over what you switched to.
+
+### YouTube asks who's watching
+
+On an LG, Rimokon can choose the account when YouTube asks “Who's watching?”. Add `youtube_account` to the TV in `~/.config/rimokon/config.toml`:
+
+```toml
+[tv.living]
+kind = "lg"
+host = "192.168.1.50"
+youtube_account = 2
+```
+
+1 is the first account from the left. With `youtube_account = "guest"` Rimokon chooses *Watch as guest*. The TV must be paired with this computer (`rimokon pair`). Once Rimokon has seen the question on the TV while a video waited, `rimokon screen setup` offers to save the setting. `rimokon doctor` says what is set.
+
+The setting works for every video that Rimokon sends to the TV's YouTube app, from the remotes, the phone page, a scene or an AI app. Before it sends the video, Rimokon takes a screenshot of the TV. Only if the question is there, and YouTube says that nothing plays, it goes to the account with the arrow keys and presses OK. An LG from 2022 or later is asked what plays as well. It looks at the screen again after each key. It keeps none of these screenshots.
+
+If Rimokon isn't sure, it presses no more keys and waits for you to choose, as it does without the setting. It says why when something plays already, when YouTube has fewer accounts, when the TV's screen saver is on, or when the TV gives no screenshot. `rimokon logs` has the reason too, for a video that you sent from a phone. A question that looks different from what Rimokon knows is left to you.
+
+- YouTube doesn't always ask. On one LG it didn't when Rimokon had to start it. It goes on with the account that was used last then, whatever the setting says.
+- Rimokon can't see the question under the TV's own screen saver. On one LG that came about two minutes after the last key. Press a key on the TV's remote to end it before you send the video.
+- The number is a place in the row, not a name. Look at the row again after an account was added or removed.
+- This was tried on a simulated TV. No account has been chosen on a real TV with it yet.
+- Rimokon knows the question from screenshots of one LG (a C3), and another model may show it in another way. After `RIMOKON_DEBUG=1 rimokon youtube <a video>`, `rimokon logs` says if Rimokon didn't find the question.
 
 ### Searching from your computer or phone
 
@@ -1165,7 +1197,8 @@ What Rimokon casts pauses on any TV. What the TV's own apps play pauses where th
 | Roku | The channels that use the Roku's own player. Some say nothing, and stay as they are |
 | Chromecast | Whatever is cast to it, from a phone too |
 | Samsung | Only YouTube |
-| HDMI-CEC and other TVs with DLNA | None: they don't say whether an app plays |
+| Other TVs with DLNA | None, but what another app sends to the TV's player pauses, from a phone for example |
+| HDMI-CEC | None: the TV doesn't say whether an app plays |
 
 On an older LG and on a Samsung, Rimokon hears it from YouTube, over the internet, and the TV may show for a moment that this computer has linked to it.
 
@@ -1250,7 +1283,8 @@ out of the published state.
 switch stays available as **Off** if the driver supports Wake-on-LAN and
 the TV has a saved wake address. A network fault can look the same as
 sleep. Switch it on to request a wake. Rimokon waits for an actual reading
-before showing **On**. Its other missing readings stay unavailable.
+before showing **On**. It looks every three seconds for that, for up to a
+minute. Its other missing readings stay unavailable.
 Without a saved wake address, or on a remote route, silence leaves the
 power switch unavailable too. Only this switch and `on` in a scene send a
 wake packet: polling never does, nor does any other control.
@@ -1417,7 +1451,8 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
-- Typing and YouTube search need an LG, Android or Roku TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
+- On a phone in Arabic, its messages are in Arabic: why the TV can't be controlled, or what a video waits for. The names of its buttons are in English. The [large buttons](#large-buttons) come in both languages.
+- Typing and YouTube search need an LG, Android or Roku TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons. A TV for casting only has no power button and no arrows: a Google Cast device has volume, play and pause, and a DLNA TV just its volume. What you cast to either has its own buttons.
 
 #### Large buttons
 

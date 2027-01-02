@@ -9,11 +9,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pbwire"
 )
 
-// Talking to the TV, as androidtvremote2 0.3.3 does it (remote.py and voice_stream.py). A client that asked for
-// FeatureVoice presses SEARCH. The TV offers to listen, with a number for this time. The client takes the offer with
-// the same message, sends the sound in pieces, and says when it's over. This was tried on the simulator only (#188).
+// A client with FeatureVoice presses SEARCH. The TV offers to listen and sends a session number. Echo
+// that number, send the audio in chunks and signal the end. Tried on the simulator only (#188).
 //
-// The sound goes to the TV and nowhere else: nothing of it is ever in an error, a log or a file.
+// Audio goes only to the TV. Keep it out of files, errors and logs.
 
 // What a TV takes at a time, in bytes. They're 16-bit samples, the low byte first, of one channel, 8000 a second.
 const (

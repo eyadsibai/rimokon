@@ -16,9 +16,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pbwire"
 )
 
-// maxFrame is the most a message may be: far more than a TV sends (its largest are a few
-// hundred bytes; androidtvremote2 has no limit, but a frame this size is a broken stream,
-// not a message).
+// maxFrame limits the size of a message. Ordinary TV messages are a few hundred bytes. A frame this
+// large suggests a broken stream.
 const maxFrame = 64 << 10
 
 // Client is this machine as a remote: its identity (the certificate the TV pairs with)
@@ -27,13 +26,11 @@ type Client struct {
 	Identity tls.Certificate
 	Name     string
 
-	// StepTimeout is how long pairing waits for each answer of the TV's (10 s, the
-	// library's PAIRING_TIMEOUT: the TV answers each step itself; only the code waits on
-	// a person, and that's the caller's).
+	// StepTimeout limits the wait for each reply to 10 seconds by default. The caller waits
+	// separately for the user to type the pairing code.
 	StepTimeout time.Duration
-	// IdleTimeout closes a remote connection nothing has come or gone on for that long (16
-	// s, as the library: the TV pings every 5 s when nothing's sent). 0 is the default; a
-	// negative one never closes.
+	// IdleTimeout defaults to 16 seconds. A quiet TV sends a ping every five seconds. A negative
+	// value disables the idle limit.
 	IdleTimeout time.Duration
 	// DialWait is how long the TV has to take the connection (0: as long as the context says).
 	DialWait time.Duration
@@ -66,9 +63,8 @@ func (c *Client) idleTimeout() time.Duration {
 // ---------- pairing ----------
 
 var (
-	// ErrWrongCode is a code that can't be the one on the TV: not 6 hex digits, or one
-	// whose first byte isn't the secret's (checked here, before anything's sent, as the
-	// library does). The pairing is still open: the caller may start a new one.
+	// ErrWrongCode means the code has the wrong length, invalid hex digits or a bad
+	// check byte. The TV has received nothing yet, so the caller can retry.
 	ErrWrongCode = errors.New("that code didn't match")
 	// ErrPairingClosed is a pairing the TV ended: it said a step failed (a wrong secret
 	// among them), it closed the connection, or it didn't answer a step in time.
@@ -87,9 +83,8 @@ func (e *StatusError) Error() string { return fmt.Sprintf("the TV answered statu
 // Is makes a StatusError an ErrPairingClosed.
 func (e *StatusError) Is(target error) bool { return target == ErrPairingClosed }
 
-// PeerIdentity connects to the TV's pairing port (addr) only to read its certificate,
-// and gives the name and MAC address in it (NameAndMAC), as the library's
-// async_get_name_and_mac.
+// PeerIdentity connects to the pairing port just long enough to read the TV's name and MAC address
+// from its certificate.
 func (c *Client) PeerIdentity(ctx context.Context, addr string) (name, mac string, err error) {
 	conn, err := c.dial(ctx, addr)
 	if err != nil {
@@ -158,9 +153,8 @@ func (p *Pairing) start() error {
 		return errors.New("the TV's certificate has no RSA key")
 	}
 	p.server = server
-	// The library answers each of the TV's messages with the next step: the request goes
-	// first, the ack brings the options, the TV's options the configuration, and the
-	// configuration's ack is the code on the screen
+	// Send the request first. Each reply advances pairing by one step. After
+	// acknowledging the configuration the TV shows the code.
 	if err := p.send(pairingRequest(p.c.Name)); err != nil {
 		return err
 	}
@@ -265,10 +259,9 @@ func identityKey(id tls.Certificate) (*rsa.PublicKey, error) {
 	return k, nil
 }
 
-// Secret is the pairing secret for code, as androidtvremote2 makes it: SHA-256 over the
-// client's modulus and exponent, the TV's, and the code's last 4 hex digits as 2 bytes.
-// ok is false when the code can't be the TV's: not 6 characters, not hex, or the
-// secret's first byte isn't the code's first two digits.
+// Secret hashes the client's RSA modulus and exponent, then the TV's, then the last two bytes of the
+// pairing code with SHA-256. A valid code has six hex digits. Its first byte must match the first byte
+// of the hash.
 func Secret(client, server *rsa.PublicKey, code string) (secret []byte, ok bool) {
 	if len(code) != codeLength {
 		return nil, false
@@ -299,8 +292,7 @@ func Secret(client, server *rsa.PublicKey, code string) (secret []byte, ok bool)
 	return sum, true
 }
 
-// fromHex reads hex digits as Python's bytes.fromhex does: two digits a byte, either case,
-// with ASCII white space allowed between the bytes.
+// fromHex reads two digits per byte, in either case. ASCII whitespace is allowed between bytes.
 func fromHex(s string) ([]byte, bool) {
 	var out []byte
 	for i := 0; i < len(s); {

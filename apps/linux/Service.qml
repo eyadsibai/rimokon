@@ -22,6 +22,8 @@ Item {
   property var scenes: []
   property string lastError: ""
   property string heldError: ""   // the failure holdError says, which its timer may clear
+  property string heldWarning: ""   // what holdWarning says: the command did its work, so that's no failure
+  readonly property bool warns: lastError !== "" && lastError === heldWarning
   property string actionStatus: ""
   // The `rimokon` command didn't start (rimokon runs this app, so only a broken install).
   property bool missingCli: false
@@ -467,10 +469,11 @@ Item {
     moveFailed = false
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
-  function moveEnded(code, said) {
+  function moveEnded(code, said, warned) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
     moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    if (warned) moveSaid += "\n" + warned
     moveClear.restart()
   }
   Timer { id: moveClear; interval: 20000; onTriggered: root.moveSaid = "" }
@@ -532,6 +535,8 @@ Item {
   property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
+    // A TV that never says its level (HDMI-CEC, a Roku) doesn't say either whether it's muted. Its own key goes both ways
+    if (!muted && !hasSonos && !volumeLevel) { pressVolume(["tv", "key", "MUTE"], Date.now()); return }
     var next = !muted
     _muted = next ? 1 : 0
     pressVolume([next ? "mute" : "unmute"], Date.now())
@@ -931,18 +936,26 @@ Item {
 
   FilePicker { id: filePicker; svc: root; words: strings }
 
-  // Why an action failed (an app that didn't open), said until the next action or for 8 s:
-  // the status that follows it doesn't clear it (#303)
+  // Why an action failed (an app that didn't open), said until the next action or for 8 s, and
+  // longer when it takes longer to read: the status that follows it doesn't clear it (#303)
   function holdError(text) {
     lastError = text
     heldError = text
     errorHold.restart()
   }
+  // What a command that did its work warns of (an app is open, but without its startup volume), a
+  // line for each. It's said where a failure is, and as long
+  function warnings(text) { return (String(text || "").match(/: warning: .+/g) || []).map(function(it) { return it.slice(11) }).join("\n") }
+  function holdWarning(text) {
+    if (text === "") return
+    heldWarning = text
+    holdError(text)
+  }
   // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
   function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(speakerBrand) : strings.t("service.keyLate") }
   // Why a press failed, as its command or the TV's pipe says it
   function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
-  Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
+  Timer { id: errorHold; interval: Math.max(8000, 70 * root.lastError.length); onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }
   Timer { id: delayedRefresh; interval: 1500; onTriggered: root.refresh() }
@@ -1069,8 +1082,10 @@ Item {
       if (!root.actionAccepted) return
       let detail = failedStart ? "" : actionErr.text
       if (code !== 0) root.logFailure(command, code, detail)
-      if (root.actionKind === "move") root.moveEnded(code, code === 0 ? actionOut.text : detail)
-      else if (code !== 0) {
+      let warned = code === 0 ? root.warnings(detail) : ""
+      if (root.actionKind === "move") root.moveEnded(code, code === 0 ? actionOut.text : detail, warned)
+      else if (code === 0) root.holdWarning(warned)
+      else {
         let lines = String(detail || "").trim().split("\n")
         root.holdError(root.reason(lines[lines.length - 1], root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))
         root._tvPower = -1

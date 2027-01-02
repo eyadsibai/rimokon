@@ -292,7 +292,7 @@ final class RemoteSession: ObservableObject {
     /// A command the TV refused, said on stderr as the pipe goes on: "<tool> pipe: key: <why>"
     private func refused(_ line: String) {
         guard let why = pipeRefusal(line) else { return }
-        keyError = why
+        keyError = pressFailed(why)
         keyErrorClear?.invalidate()
         keyErrorClear = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.keyError = "" }
@@ -320,6 +320,7 @@ final class RemoteSession: ObservableObject {
         guard wanted else { return }
         if code != 0 {
             error = reason.isEmpty ? "Lost the TV" : reason
+            if code == 127 { return }   // there's no rimokon to try with
             // Silent from the start: most likely off
             if first, !targetProtocol, wakeOnOpen, let store, mayComeOn(store) { turnOn() }
         }
@@ -599,7 +600,7 @@ final class RemoteSession: ObservableObject {
             let run = linkRun
             ytStatus = "Casting the link…"
             Task {
-                let r = await Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: 120, input: link + "\n")
+                let r = await Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: Shell.longest, input: link + "\n")
                 guard run == linkRun else { return }   // a newer link or video since
                 ytStatus = r.ok ? "" : r.reason
             }

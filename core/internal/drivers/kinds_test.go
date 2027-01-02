@@ -111,6 +111,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		if (len(about.Players) > 0) != (about.SaysApp && !about.ControlOnly) {
 			t.Errorf("%s: SaysApp %t, and the apps that show a cast: %q", kind, about.SaysApp, about.Players)
 		}
+		if _, chooses := drv.(device.AccountChooser); about.YouTubeAccounts != chooses {
+			t.Errorf("%s: YouTubeAccounts %t, and its driver: %t", kind, about.YouTubeAccounts, chooses)
+		}
 		if len(about.HDMIApps) > 0 && !about.SaysApp {
 			t.Errorf("%s doesn't say which app is on, and those of its HDMI inputs are %q", kind, about.HDMIApps)
 		}
