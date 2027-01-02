@@ -182,6 +182,49 @@ Owner approval first. This is **not tried on a real TV yet**. The launcher can c
 | Rename an input on the TV (in its list of inputs) to a name with another input's id in it, such as `my hdmi_2 box` for HDMI 3. Then `rimokon tv input hdmi_2`, then `rimokon tv input box` | `hdmi_2` goes to HDMI 2, not to the renamed input: an exact id wins over a name that contains it. `box` goes to the renamed one | Rename it back; `rimokon tv input <the one before>` |
 | With `rimokon tv pipe` running in a terminal, press volume up, then mute, on the TV's own remote | The TV's volume bar. The pipe prints a line at once for each press, such as `{"volume": 13, "muted": false}` and then `{"volume": 13, "muted": true}`. With the bar's remote open, its volume follows at once, unless a speaker is linked: then the bar keeps showing the speaker's. `rimokon status` shows the new volume and muted | Unmute and set the volume back with the TV's remote; Ctrl-C ends the pipe |
 
+### Android TV and Google TV
+
+Rimokon's support for these is tested with Google's own emulator, not on a real TV yet. If you have one, these checks help the most ([#82](https://github.com/eyadsibai/rimokon/issues/82)). They take about ten minutes.
+
+Set the TV up first (`rimokon setup`). It needs Netflix on it, the sound low and its Home screen showing. Write down its model and its Android version, which is in its settings under System, About.
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon tv off`, ten seconds later `rimokon status`, then `rimokon tv on` | The TV goes into standby. The second command says `power:   Standby`. Then the picture comes back | Nothing |
+| `for n in 1 2 3 4 5; do rimokon tv key right; rimokon tv key left; done` | The focus moves right and back, five times, and misses none | Nothing |
+| Open the TV's settings with its own remote, then `rimokon tv key home`. Do it five times | The Home screen, every time | Nothing |
+| `rimokon tv app netflix` | Netflix opens | Nothing: leave it open for the next line |
+| `rimokon status --json`, five times | `"app": "com.netflix.ninja"` every time, and never `"?"` | `rimokon tv key home` |
+| `rimokon tv app com.example.not.installed` | The TV's Play Store says that it isn't there, or Rimokon says that the TV couldn't open it | `rimokon tv key home` |
+| `rimokon doctor` | The last line says `all good` | Nothing |
+
+These ask what only a real TV can tell:
+
+| Do | Write down | Put back |
+|---|---|---|
+| `for way in up up up down down down; do rimokon tv vol $way; rimokon tv vol; done` | The six numbers. Is every step as large as the others, and does it end where it began? Volume limits count on that (#738, #789) | `rimokon tv vol <what it was>` |
+| On a long list, such as the TV's settings: `rimokon tv key --hold 2s down` | Does the focus run down the list until the key is let go (#189)? | `rimokon tv key home` |
+| On the Home screen, with an app in focus: `rimokon tv key --hold 1s enter` | Does the app's menu open, as when you hold OK on the TV's own remote? | `rimokon tv key back` |
+| The same with `rimokon tv key info` | Is it the same menu? Rimokon holds OK for INFO, because Google's own remotes have no such key | `rimokon tv key back` |
+| With [network debugging](using-beam.md#android-tv-network-debugging-adb) set up and a search box open: `rimokon type --adb "it's 50% off"` | Is that exactly the text in the box? | `rimokon tv key back` |
+
+Rimokon knows an Android TV by the key of its certificate (#187). This prints that key's fingerprint at the port for pairing, and at the one for the remote. It needs `openssl`:
+
+```sh
+for port in 6467 6466; do
+  openssl s_client -connect <the TV's address>:$port </dev/null 2>/dev/null | openssl x509 -noout -pubkey | openssl dgst -sha256
+done
+```
+
+Are the two lines the same? Keep them. Unplug the TV for a minute, then run it again, and once more after the TV's next system update. Are they still the same? Yes or no is enough: the lines tell your TV from every other one, so keep them to yourself.
+
+Then comment on [#82](https://github.com/eyadsibai/rimokon/issues/82), or fill in [the form](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), with the model, the Android version, what `rimokon version` says and what each line did. If one fails, run it again with the details on, and attach the file that the second command here writes. It has no addresses and no names in it:
+
+```sh
+RIMOKON_DEBUG=1 rimokon tv key home
+rimokon logs --bundle
+```
+
 ### The remote and the pointer
 
 On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote is `omarchy-shell eyad.rimokon remote`.

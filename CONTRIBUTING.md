@@ -22,7 +22,7 @@ Good places to start. Please comment on the issue before you start, so two peopl
 | --- | --- | --- |
 | Your own TV | Easy | [Report what works on your model](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) |
 | On-screen keyboards | Easy | [Send the letter grid of an app](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml). You need an LG TV with that app |
-| Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82). You need an Android TV or Google TV |
+| Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82), in [about ten minutes](docs/testing-on-a-real-tv.md#android-tv-and-google-tv). You need an Android TV or Google TV |
 | Android TV emulator | Small, good first issue | [#83: try it on macOS and arm64 Linux](https://github.com/eyadsibai/rimokon/issues/83). You need one of them; [how it works](#the-android-tv-emulator) |
 
 More may be open under [good first issue](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [help wanted](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Leave the ones labelled `status: in progress`: someone is already on them.
