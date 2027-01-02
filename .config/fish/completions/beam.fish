@@ -460,7 +460,7 @@ complete -c beam -n '__beam_at shot 0' -F -a '-' -d 'A PNG to stdout'
 complete -c beam -n '__beam_at devmode 0' -a 'renew status fetch set gui install'
 complete -c beam -n '__beam_at devmode 1; and __fish_seen_subcommand_from install' -a moonlight
 complete -c beam -n '__beam_at setup' -l yes -d 'Accept the LG renewal timer offer'
-complete -c beam -n '__beam_at firewall 0; or __beam_at firewall; and string match -q -- "--*" (__beam_args)[2]' -a remove
+complete -c beam -n '__beam_at firewall; and string match -q -- "--*" (__beam_args)[2]; or __beam_at firewall 0' -a remove
 complete -c beam -n '__beam_at firewall' -l speakers -x -a '(__beam_speakers)' -d 'For these speakers, in place of the TV'
 complete -c beam -n '__beam_at firewall' -l all-speakers -d 'For every speaker that a cast can play on'
 complete -c beam -n '__beam_at menu 0' -a 'install remove'
