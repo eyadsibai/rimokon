@@ -107,7 +107,7 @@ func TestAMessageWithWakeThatCantBeShown(t *testing.T) {
 		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(3, "", noMAC)
 	}
 	h.withMAC()
-	h.Beam("alert", "--wake", "bad\ntext").WantMatch(1, "", "beam: alert text must be one non-blank line .*\n")
+	h.Beam("alert", "--wake", "bad\ntext").WantMatch(2, "", "beam: alert text must be one non-blank line .*\n")
 	must(t, os.Remove(h.Path(key)))
 	for _, cmd := range []string{"notify", "alert"} {
 		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(1, "", notifyPair)
