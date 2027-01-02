@@ -778,9 +778,8 @@ func TestTwoOpensStartOne(t *testing.T) {
 			t.Fatalf("concurrent open: %v %s", err, outputs[i].String())
 		}
 	}
-	if got, err := s.copies(); err != nil || len(got) != 1 {
-		t.Fatalf("want one Quickshell copy, got %v (%v)", got, err)
-	}
+	// The one that came second may still be about to end
+	s.until("one copy of the app", func() bool { got, err := s.copies(); return err == nil && len(got) == 1 })
 	state, err := s.ipc("state")
 	if err != nil {
 		t.Fatal(err)

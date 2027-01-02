@@ -191,15 +191,22 @@ func (s *controls) says(who, line string) {
 	}
 }
 
-// sees waits until the window shows what's wanted, and ends the test if it never does.
+// sees waits until the window shows what's wanted, and ends the test if it never does. A look can fall between a change
+// and the frame that gives all of it a place, so what it returns was seen twice.
 func (s *controls) sees(surface, what string, want func(looked) bool) looked {
 	s.t.Helper()
 	var last string
-	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+	wait := 50 * time.Millisecond
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(wait) {
 		out, err := s.ipc("testLook", surface)
 		var l looked
-		if last = out; err == nil && json.Unmarshal([]byte(out), &l) == nil && want(l) {
-			return l
+		again := out == last
+		last, wait = out, 50*time.Millisecond
+		if err == nil && json.Unmarshal([]byte(out), &l) == nil && want(l) {
+			if again {
+				return l
+			}
+			wait = 20 * time.Millisecond // more than a frame takes
 		}
 	}
 	s.t.Fatalf("the %s window never shows %s; it has %s\n%s", surface, what, last, s.log())

@@ -3,8 +3,6 @@
 package linuxapp
 
 import (
-	"bytes"
-	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -87,8 +85,9 @@ func (s *smoke) plainCopies() ([]int, error) {
 	var pids []int
 	for _, file := range files {
 		line, err := os.ReadFile(file)
-		if errors.Is(err, os.ErrNotExist) || err == nil && !bytes.HasPrefix(line, []byte(qthost.Name+"\x00--told\x00")) {
-			continue
+		args := strings.Split(string(line), "\x00")
+		if err != nil || filepath.Base(args[0]) != qthost.Name || slices.Contains(args, "ipc") || slices.Contains(args, "--daemonize") {
+			continue // it has ended, it's another program, or one that only asks the app or waits for it
 		}
 		env, err := os.ReadFile(filepath.Join(filepath.Dir(file), "environ"))
 		if err != nil || !slices.Contains(strings.Split(string(env), "\x00"), "HOME="+s.home) {
