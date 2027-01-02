@@ -40,7 +40,8 @@ func onlyStops(t *testing.T, plays, where string) {
 	if err != nil || strings.Count(string(b), needle) != 1 {
 		t.Fatalf("shell.qml: %v, or not one %q", err, needle)
 	}
-	// What a window shows, by its texts, and by the glyphs of the buttons that work
+	// What a window shows, by its texts, and by the glyphs of the buttons that work. Not those with words beside the glyph:
+	// a scene's button can have the sign for play too.
 	if err := os.WriteFile(shell, []byte(strings.Replace(string(b), needle, `    function testShows(surface: string): string {
       let win = surface === "cast" ? casterLoader.item : remoteLoader.item
       if (!win) return "{}"
@@ -48,7 +49,7 @@ func onlyStops(t *testing.T, plays, where string) {
       let found = { texts: [], buttons: [] }
       let look = function(item) {
         if (!item.visible) return
-        if (item.iconText) { if (item.enabled) found.buttons.push(item.iconText) }
+        if (item.iconText) { if (item.enabled && !item.text) found.buttons.push(item.iconText) }
         else if (typeof item.text === "string") found.texts.push(item.text)
         for (let i = 0; i < item.children.length; i++) look(item.children[i])
       }
