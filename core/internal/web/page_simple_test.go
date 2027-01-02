@@ -347,6 +347,78 @@ console.log(JSON.stringify(out));
 	}
 }
 
+// A large key does what it says, also after an answer without the TV, which leaves the keys as they were: "Turn off" still turns
+// off, and a speaker's volume still names the speaker, so that the press can't go to the TV.
+func TestPage_ALargeKeyDoesWhatItSays(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node to run the page")
+	}
+	text := pageText(t)
+	code := ""
+	for _, part := range [][2]string{{"// ---- the simple layout: chosen", "// ---- end of the simple layout"}, {"function nextText(", "// ---- end of what's next"},
+		{"function el(", "async function poll"}, {"async function setVolume(", "// By so many seconds"}, {`document.addEventListener("click", (e) => {` + "\n", `$("demo-sample")`},
+		{`$("power").addEventListener`, "// A switch that fails"}, {`$("mute").addEventListener`, "// A pasted link plays"},
+		{"// The simple layout's own keys", `document.addEventListener("visibilitychange", poll)`}} {
+		code += pageSection(t, text, part[0], part[1])
+	}
+	const setup = `
+const assert = require("assert").strict;
+const mock = () => ({ children: [], dataset: {}, style: {}, on: {}, textContent: "", hidden: false, lastElementChild: { textContent: "" }, classList: { toggle() {} },
+  querySelector: mock, querySelectorAll: () => [], append() {}, setAttribute() {}, toggleAttribute() {}, replaceChildren(...all) { this.children = all; },
+  addEventListener(what, f) { this.on[what] = f; }, click() { this.on.click(); } });
+const elements = {}, $ = (id) => elements[id] ??= mock();
+const document = { ...mock(), createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
+const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "en" }, scrollTo = () => {};
+let sent = [];
+const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, toast = () => {}, poll = () => {};
+const act = (...a) => sent.push(a), inTurn = async (queue, ...a) => { sent.push(a); };
+let state = null, canType, canTvSearch, active, busy;
+`
+	const exercise = `
+startSimple();
+const says = () => [$("s-name").textContent, $("s-state").textContent, $("s-power").hidden ? "" : $("s-power").lastElementChild.textContent, $("s-mute").lastElementChild.textContent];
+const does = () => {
+  sent = [];
+  if (!$("s-power").hidden) $("s-power").click();
+  $("s-mute").click();
+  document.on.click({ target: { closest: () => ({ dataset: { vol: "up" } }) } });
+  return sent;
+};
+const gone = { error: "rimokon status took too long", cast: {}, pinned: false, apps: [] };  // as beam.go has it
+const unknown = [["TV", gone.error, "Turn on", "Mute"], [["power", { on: true }], ["volume", { mute: true }], ["volume", { step: "up" }]]];
+render(gone);
+assert.deepEqual([says(), does()], unknown, "the first answer is without the TV");
+
+const tv = (more) => ({ tv: { id: "den", reachable: true, ...more } });
+const speaker = { speaker: { id: "arc", reachable: true, volume: 20, muted: true }, tvs: [{ id: "den" }], contextual: { route: "speaker", source: "s1",
+  controls: ["volume_up", "volume_down", "mute"].map((action) => ({ action, enabled: true })) } };
+for (const [name, answer, words, presses] of [
+  ["a TV that's on", tv({ on: true, volume: 12, muted: true }), ["den", "On", "Turn off", "Unmute"], [["power", { on: false }], ["volume", { mute: false }], ["volume", { step: "up" }]]],
+  ["a TV that's off", tv({ on: false }), ["den", "Off", "Turn on", "Mute"], [["power", { on: true }], ["volume", { mute: true }], ["volume", { step: "up" }]]],
+  ["a speaker", speaker, ["arc", "On", "", "Unmute"], [["volume", { mute: false, source: "s1" }], ["volume", { step: "up", source: "s1" }]]],
+]) {
+  render(answer);
+  assert.deepEqual([says(), does()], [words, presses], name);
+  render(gone);
+  assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and then an answer without it");
+  // The usual page shows such an answer as it always did. Who changes to the large keys then has the same there
+  $("s-full").click();
+  render(gone);
+  $("to-simple").click();
+  assert.deepEqual([says(), does()], unknown, name + ", and an answer without it on the usual page");
+}
+`
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	home := t.TempDir()
+	cmd := exec.CommandContext(ctx, node, "-e", setup+code+exercise)
+	cmd.Dir, cmd.Env = home, []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + filepath.Dir(node) + ":/usr/bin:/bin"}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
 // A link to the large keys that doesn't open them says why in large words and in both languages, and the usual one as before.
 func TestALinkToTheSimpleLayoutThatDoesNotOpen(t *testing.T) {
 	s := fixedServer(t)

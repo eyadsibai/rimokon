@@ -727,6 +727,8 @@ function levelText(said) {
 
 function render(s) {
   if (s.superseded && state) return;
+  // An answer without the TV leaves the large keys as they are (simple.html), and what they do is what they say
+  if (simple && drawn && s.error) return renderSimple({ ...drawn, error: s.error });
   // An overlapping read can update the level without replacing the buttons
   // under a finger. Only keep the exact source the server still accepts.
   if (s.keep_source && s.keep_source === state?.contextual?.source) {
@@ -845,7 +847,7 @@ function render(s) {
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
   renderSimple({ name: $("tv-name").textContent, on, speaker, apps, level: level === "–" ? null : level, muted, readOnly, plays, source: strip.source,
-    away: speaker ? !sonos.reachable : !tv.reachable, failed: !!s.error,
+    away: speaker ? !sonos.reachable : !tv.reachable,
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
     noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
 }

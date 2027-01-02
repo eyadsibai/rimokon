@@ -187,7 +187,7 @@ let drawn = null;  // what it shows: written again in the other language
 // A speaker on its own has no arrows. A TV for casting only (noKeys) has none either, and nothing turns it off. A guest
 // (until) isn't told whether the TV is on
 function renderSimple(now) {
-  drawn = now = now.failed && drawn ? { ...drawn, error: now.error } : now;  // no word of the TV: its keys stay as they were
+  drawn = now;
   const { name, until, on, speaker, apps, level, muted, readOnly, away, error, plays, source, noKeys, noVolume, noSteps, noMute, downOnly } = now;
   if (name) $("s-name").textContent = name;
   $("s-state").dataset.says = error ? "error" : "";
