@@ -358,7 +358,7 @@ func TestWhatThePlayerAndThePageHearOfEachKind(t *testing.T) {
 		page          web.Kind
 	}{
 		{"lg", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
-		{"samsung", true, true, web.Kind{Apps: true, YouTube: true, Cast: true}},
+		{"samsung", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
 		{"androidtv", true, true, web.Kind{Pipe: true, Apps: true, YouTube: true, Cast: true}},
 		{"chromecast", false, false, web.Kind{YouTube: true, Cast: true}},
 		{"dlna", false, false, web.Kind{Cast: true}},

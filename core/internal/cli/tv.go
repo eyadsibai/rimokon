@@ -1,29 +1,23 @@
 package cli
 
 import (
+	"cmp"
 	"context"
-	"errors"
 	"fmt"
-	"github.com/eyadsibai/rimokon/core/internal/caster"
-	"io"
 	"os"
-	"os/exec"
 	"slices"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// beam tv <command>: the TV's own commands, as the Python lgtv (and, for a Samsung TV,
-// samsungtv) had them, whatever speaker is linked (beam tv vol is the TV's volume, beam vol
-// the speaker's).
+// rimokon tv <command>: the TV's own commands, whatever speaker is linked (rimokon tv vol is the TV's volume,
+// rimokon vol the speaker's).
 
 // tvForm says whether the words are beam tv <command>.
 func tvForm(words []string) bool { return len(words) > 0 && words[0] == "tv" }
@@ -33,173 +27,10 @@ func tvOnOff(words []string) bool {
 	return tvForm(words) && len(words) > 1 && (words[1] == "on" || words[1] == "off")
 }
 
-// parseTV is the command for beam tv <args> (args past "tv"), but for on and off, which
-// parse has.
-func parseTV(args []string) (op, []string) {
-	if len(args) == 0 {
-		return opTVHelp, nil
-	}
-	sub, rest := args[0], args[1:]
-	switch sub {
-	case "-h", "--help", "help":
-		return opTVHelp, nil
-	case "status":
-		return opTVStatus, rest
-	case "vol", "volume":
-		return opVol, rest
-	case "mute":
-		return opMute, rest
-	case "unmute":
-		return opUnmute, rest
-	case "pipe":
-		return opPipe, rest
-	case "remote":
-		return opRemote, rest
-	case "app":
-		return opApp, rest
-	case "close":
-		return opClose, rest
-	case "input", "hdmi":
-		return opInput, rest
-	case "key":
-		return opKey, rest
-	case "notify":
-		return opNotify, rest
-	case "open":
-		return opOpen, rest
-	case "type":
-		return opType, rest
-	case "gridtype":
-		return opGridType, rest
-	case "shot":
-		return opShot, rest
-	case "peek":
-		return opPeek, rest
-	case "play", "pause", "stop", "ff", "rew":
-		return opMedia, args // the action first
-	case "pair":
-		return opPair, rest
-	case "devmode":
-		return opTVDevmode, rest
-	case "youtube", "yt":
-		return opYoutube, rest
-	case "ytsearch":
-		return opTVYtsearch, rest
-	case "apps":
-		return opTVApps, rest
-	case "foreground":
-		return opTVForeground, rest
-	case "screen":
-		return opTVScreen, rest
-	case "host":
-		return opTVHost, rest
-	case "cast":
-		return opTVCast, rest
-	}
-	return opTVUnknown, args
-}
-
-// parseAndroidTV is the command for beam tv <words> on an Android TV, but for on and off, which
-// parse has: androidtv's commands.
-func parseAndroidTV(words []string) (op, []string) {
-	if len(words) == 0 {
-		return opToolHelp, nil
-	}
-	rest := words[1:]
-	switch words[0] {
-	case "-h", "--help", "help":
-		return opToolHelp, nil
-	case "status": // its own exit code: 1 when the TV isn't on
-		return opToolStatus, rest
-	case "next", "prev":
-		return opMedia, words
-	case "launch":
-		return opApp, rest
-	case "adb", "moonlight":
-		return opToolCommand, words
-	case "playing":
-		return opTVPlaying, rest
-	case "seek":
-		return opTVSeek, rest
-	case "devmode": // an LG TV's alone (verbs refuses it)
-		return opNone, nil
-	}
-	return parseTV(words)
-}
-
-// parseSamsung is the command for beam tv <args> on a Samsung TV (args past "tv"),
-// but for on and off, which parse has: samsungtv's commands, and beam's own that Samsung
-// can't do, which say so as beam does. Main handles find via beam discover (voice.discovers).
-func parseSamsung(args []string) (op, []string) {
-	if len(args) == 0 {
-		return opTVHelp, nil
-	}
-	switch args[0] {
-	case "find":
-		return opNone, nil
-	case "foreground", "ytsearch", "devmode": // an LG TV's alone
-		return opTVUnknown, args
-	}
-	return parseTV(args)
-}
-
-// parseChromecast is the command for beam tv <args> on a Google Cast device, but for on and
-// off, which parse has: beam's own words, but for these, and opTVUnknown for the rest
-// (for none, too: it has no help of its own), which the kind's voice says doesn't work
-// (voice.wrapper). Main handles cast via the caster's ordinary command dispatch (voice.casts).
-func parseChromecast(args []string) (op, []string) {
-	if len(args) == 0 {
-		return opTVUnknown, []string{""}
-	}
-	switch args[0] {
-	case "cast":
-		return opNone, nil
-	case "status":
-		return opTVStatus, args[1:]
-	case "host":
-		return opTVHost, args[1:]
-	case "youtube": // one argument, whatever it is (search too)
-		return opYoutube, args[1:]
-	case "tv", "apps", "devmode": // beam's, not the device's
-		return opTVUnknown, args
-	}
-	if o, rest := parse(args); o != opNone {
-		return o, rest
-	}
-	return opTVUnknown, args
-}
-
-// parseDLNA is beam tv <args> on a TV set up for casting only, as the bash beam's function
-// for it (dlna_tv) took them: status, host, vol, mute and unmute. Main handles cast.
-// The kind's voice refuses the remaining commands, and none (voice.wrapper).
-func parseDLNA(args []string) (op, []string) {
-	if len(args) == 0 {
-		return opTVUnknown, []string{""}
-	}
-	switch args[0] {
-	case "cast":
-		return opNone, nil
-	case "status":
-		return opTVStatus, args[1:]
-	case "host":
-		return opTVHost, args[1:]
-	case "vol", "volume":
-		return opVol, args[1:]
-	case "mute":
-		return opMute, args[1:]
-	case "unmute":
-		return opUnmute, args[1:]
-	}
-	return opTVUnknown, args
-}
-
 // tvStatusOnly is beam tv status: the TV's lines only (no sleep timer), exit 1 when it
 // didn't answer them all, as lgtv status.
 func (c *command) tvStatusOnly(ctx context.Context) int {
 	if _, err := c.tvStatusResult(ctx, c.stdout, c.stderr); err != nil {
-		if c.voice().statusWhy {
-			c.report(c.stderr, "status", err, true)
-		}
 		return 1
 	}
 	return 0
@@ -232,12 +63,8 @@ func (c *command) tvApps(ctx context.Context, args []string) int {
 	if !slices.Equal(args, []string{"--json"}) {
 		return c.listApps(ctx, s, "apps", true)
 	}
-	apps, err := s.Apps(ctx)
-	f, mayNot := s.(device.FallbackApps)
-	listed := err == nil
-	if _, cant := unsupported(err); mayNot && cant {
-		apps, err = f.FallbackApps(), nil
-	}
+	_, mayNot := s.(device.FallbackApps)
+	apps, listed, why, err := c.appsOrKnown(ctx, s)
 	if err != nil {
 		return c.gone("apps", err)
 	}
@@ -247,6 +74,7 @@ func (c *command) tvApps(ctx context.Context, args []string) int {
 	}
 	if mayNot {
 		fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("listed", listed).Set("apps", list), false))
+		c.sayKnown(why)
 		return 0
 	}
 	fmt.Fprintln(c.stdout, py.Dumps(list, false))
@@ -277,15 +105,10 @@ func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON boo
 	return 0
 }
 
-const tvYtsearchUsage = "usage: rimokon tv ytsearch [--on-tv] <query> | --stdin"
-
 // tvYtsearch is beam tv ytsearch [--on-tv] <query> | --stdin: a YouTube search listed
 // here, one JSON line per video, or with --on-tv on the TV's own screen.
 func (c *command) tvYtsearch(ctx context.Context, args []string) int {
-	usage := tvYtsearchUsage
-	if _, ok := c.voice().usages["ytsearch"]; ok {
-		usage = c.voice().usage("ytsearch")
-	}
+	usage := c.voice().usage("ytsearch")
 	args, literal := splitAtDelimiter(args)
 	onTV := slices.Contains(args, "--on-tv")
 	var words []string
@@ -302,7 +125,7 @@ func (c *command) tvYtsearch(ctx context.Context, args []string) int {
 		}
 		q, err := py.StdinLine(os.Stdin, false)
 		if err != nil {
-			return c.usage(err.Error())
+			return c.die(err.Error())
 		}
 		query = q
 	case len(words) == 0 && len(literal) == 0:
@@ -343,10 +166,11 @@ func (c *command) foreground(ctx context.Context) int {
 	return 0
 }
 
-// screen is beam tv screen off|on: the panel dark while the sound plays on, and back.
-// Like lgtv's commands it connects first, then checks its argument; a TV that can't says so
-// whatever the argument.
+// screen is rimokon tv screen off|on: the panel dark while the sound plays on, and back.
 func (c *command) screen(ctx context.Context, args []string) int {
+	if len(args) != 1 || args[0] != "on" && args[0] != "off" {
+		return c.usage(c.voice().usage("screen"))
+	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
@@ -354,10 +178,7 @@ func (c *command) screen(ctx context.Context, args []string) int {
 	defer s.Close()
 	b, ok := s.(device.Blanker)
 	if !ok {
-		return c.cantDo("turn its screen off or on")
-	}
-	if len(args) == 0 || args[0] != "on" && args[0] != "off" {
-		return c.usage("usage: rimokon tv screen off|on")
+		return c.cantDo(abilities[opTVScreen].what)
 	}
 	if err := b.Screen(ctx, args[0] == "on"); err != nil {
 		return c.gone("screen", err)
@@ -458,49 +279,18 @@ func parseClock(s string) (d time.Duration, relative, ok bool) {
 	return time.Duration(sign*secs) * time.Second, relative, true
 }
 
-// tvCast is beam tv cast <file|dir|url>...: Beam's player (cast play), which this
-// process becomes.
-func (c *command) tvCast(args []string) int {
-	if device.About(c.kind).ControlOnly {
-		return c.cantDo("cast media")
-	}
-	if route.Remote(c.drv.Info().Host) && !caster.AppOnly(args) {
-		return c.say(route.ErrMedia)
-	}
-	if len(args) == 0 {
-		return c.usage("usage: " + c.voice().named() + " cast <file|dir|url>...   (see: cast --help)")
-	}
-	path, err := exec.LookPath("cast")
-	if err == nil {
-		err = syscall.Exec(path, append([]string{"cast", "play"}, args...), os.Environ())
-	}
-	var errno syscall.Errno
-	why := py.Strerror(syscall.ENOENT)
-	if errors.As(err, &errno) {
-		why = py.Strerror(errno)
-	}
-	return c.usage(fmt.Sprintf("can't run cast, Rimokon's player (%s); is Rimokon installed? (see: rimokon doctor)", why))
-}
-
-// tvUnknown is a beam tv <command> there's no such command for.
+// tvUnknown is a rimokon tv <command> that there's no such command for.
 func (c *command) tvUnknown(args []string) int {
-	code := c.usage(fmt.Sprintf("unknown command %s; see: rimokon tv --help", py.Repr(args[0])))
-	if device.About(c.kind).ControlOnly {
-		return 2
-	}
-	return code
+	return c.usage("unknown command " + py.Repr(args[0]) + "; see: " + tvCommand + " --help")
 }
 
 func (c *command) tvHelp() int {
-	io.WriteString(c.stdout, tvHelpForKind(c.kind))
+	fmt.Fprint(c.stdout, tvHelpForKind(c.kind))
 	return 0
 }
 
 func tvHelpForKind(kind string) string {
-	if h := voiceOf(kind).help; h != "" {
-		return h
-	}
-	return lgHelp()
+	return strings.TrimSuffix(cmp.Or(voiceOf(kind).help, lgHelp()), "\n") + "\n"
 }
 
 const dlnaHelp = `rimokon tv — a TV set up for DLNA casting.
@@ -577,21 +367,22 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
                                first line, kept out of the process list
 = key: press remote keys
   rimokon tv key <KEY>...      press remote keys (UP DOWN LEFT RIGHT ENTER RETURN HOME ...)
+                               --hold <duration> <KEY> holds one (e.g. --hold 1s RIGHT)
 = remote: interactive remote in this terminal
   rimokon tv remote            interactive remote in this terminal
+= pipe: drive one connection from stdin
+  rimokon tv pipe              one connection driven from stdin, for the bar widget:
+                               key NAME · hold NAME · release NAME · enter · wake
 = cast: play videos on the TV
   rimokon tv cast <file|url>...  play videos on the TV (rimokon cast)
 = pair: pair with a TV
   rimokon tv pair [ip]         (re)pair; accept the prompt on the TV. With an address: the
                                TV there, which becomes the current one once it's paired
-= find: look for TVs on the network
-  rimokon tv find              look for TVs on the local network (rimokon discover)
 = host: the TV's address
   rimokon tv host              print the TV's address
 
-Not available on Samsung: notify, alert, screen, close, type, gridtype, shot, peek, pipe. Other
-kinds of TV have their own set: see rimokon --help. SAMSUNGTV_HOST overrides a Samsung TV's
-address.
+Not available on Samsung: notify, alert, screen, close, type, gridtype, shot, peek. Other kinds
+of TV have their own set: see rimokon --help. SAMSUNGTV_HOST overrides a Samsung TV's address.
 `
 
 // lgHelp is an LG TV's, as it's printed.

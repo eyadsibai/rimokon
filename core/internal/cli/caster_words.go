@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -48,7 +49,7 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		!slices.ContainsFunc(args, func(arg string) bool {
 			return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all"
 		}) {
-		return b.die(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
+		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
 	if !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) && !caster.AppOnly(args) {
 		return b.failed(route.ErrMedia)
@@ -62,7 +63,7 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 	if ofScene {
 		rest, input, err := caster.LinksOnStdin(args[1:])
 		if err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		if input != "" && slices.Contains(args, "--stdin") { // the scene's own has more
 			more, err := io.ReadAll(io.LimitReader(os.Stdin, textfmt.StdinMax+1)) // cast says when that's too much
@@ -86,7 +87,7 @@ func (b *beam) foregroundCommand(ctx context.Context, name string, args ...strin
 func (b *beam) foregroundInput(ctx context.Context, input, name string, args ...string) int {
 	ctx, catching := untilSignalThen(ctx, func(func()) {}, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
-	cmd := exec.Command(name, args...)
+	cmd := ownfile.Command(context.Background(), append([]string{name}, args...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, b.stdout, b.stderr
 	if input != "" {
 		cmd.Stdin = strings.NewReader(input)

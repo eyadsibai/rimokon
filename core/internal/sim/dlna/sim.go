@@ -10,7 +10,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -213,8 +213,8 @@ func (s *Sim) Names(as func(uri string) string) {
 }
 
 var (
-	playingState = regexp.MustCompile(`<CurrentTransportState>PLAYING</CurrentTransportState>`)
-	relTime      = regexp.MustCompile(`<RelTime>[^<]*</RelTime>`)
+	playingState = lazy.Pattern(`<CurrentTransportState>PLAYING</CurrentTransportState>`)
+	relTime      = lazy.Pattern(`<RelTime>[^<]*</RelTime>`)
 )
 
 // Do applies an AVTransport action as on the TV's own remote. It works like
@@ -274,7 +274,7 @@ func (s *Sim) on() bool {
 	return s.power == "on"
 }
 
-var searchTarget = regexp.MustCompile(`(?im)^st:\s*(\S+)`)
+var searchTarget = lazy.Pattern(`(?im)^st:\s*(\S+)`)
 
 func (s *Sim) ssdp() {
 	defer s.ssdpWG.Done()

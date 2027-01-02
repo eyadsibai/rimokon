@@ -236,3 +236,20 @@ func wantProps(t *testing.T, got map[string]dbus.Variant, want map[string]prop) 
 		}
 	}
 }
+
+// What the bar or a remote learns of the TV is on the player at once: beam mpris needn't ask.
+// Here it can't: once the player's there, the program it runs answers nothing.
+func TestTV_HearsWhatAStatusLearns(t *testing.T) {
+	d := newDesk(t, showing(netflix))
+	d.start()
+	d.waitShown("Playing")
+	must(t, os.Rename(d.Path("install/bin/beam"), d.Path("install/bin/kept")))
+	must(t, os.Remove(d.Path("bin/rimokon")))
+	must(t, os.Symlink(d.Path("install/bin/kept"), d.Path("bin/rimokon")))
+	d.File("install/bin/beam", "#!/bin/sh\nexit 1\n", 0o755)
+	d.tv.Set(map[string]any{"volume": 40})
+	if r := d.Run("rimokon", "status", "--json"); r.Code != 0 {
+		t.Fatalf("exit %d, %q", r.Code, r.Err)
+	}
+	d.Within(40*time.Second, "the player's volume to be 0.4", func() bool { return d.shown() && d.prop(playerIface, "Volume") == 0.4 })
+}

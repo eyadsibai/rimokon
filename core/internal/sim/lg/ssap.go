@@ -37,6 +37,8 @@ var launchPoints = []app{
 	{youTube, "YouTube"}, {"netflix", "Netflix"}, {"amazon", "Prime Video"}, {"cdp-30", "Plex"}, {browser, "Web Browser"},
 }
 
+const soundShare = "com.webos.app.btspeakerapp"
+
 // systemApps are those a real TV launches and lists in listApps but leaves out of its launch
 // points: Home, Live TV, the inputs and the built-in media player.
 var systemApps = []app{
@@ -456,6 +458,12 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 			return false
 		}
 		app, _ := p.Get("id").(string)
+		if app == soundShare && s.more.ignoreSoundShareClose {
+			return ok()
+		}
+		if app == soundShare && !s.more.allowSoundShareClose {
+			return fail("403 access denied")
+		}
 		if app == youTube && s.running[youTube] && s.st.DIAL.Started {
 			// A real TV refuses to close over SSAP what DIAL launched (#147)
 			return fail("403 access denied")
@@ -586,6 +594,9 @@ func (s *Sim) url(path string) string {
 }
 
 func (s *Sim) has(id string) bool {
+	if id == soundShare { // a system screen even the lists can omit
+		return true
+	}
 	named := func(a app) bool { return a.id == id }
 	return slices.ContainsFunc(s.launchPoints(), named) || slices.ContainsFunc(systemApps, named)
 }

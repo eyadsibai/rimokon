@@ -20,7 +20,7 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
 	for _, args := range [][]string{{"vol", "26"}, {"vol", "up"}, {"key", "VOLUMEUP"}, {"key", "0x41"}} {
-		h.With(audio20).Beam(args...).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+		h.With("CEC_STUB_AUDIO=19").Beam(args...).WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	}
 	if slices.Contains(h.sent(), "volup") {
 		t.Fatal("volume up reached the adapter")
@@ -117,7 +117,7 @@ timezone="UTC"
 [volume_limits.tv.desk]
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
-			p := h.With(audio20).Start("pipe")
+			p := h.With(audio20, "CEC_STUB_VOL_STEP=6").Start("pipe")
 			h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) || p.Ended() })
 			h.ConfigTOML("")
 			if how == "missing" {
@@ -127,9 +127,16 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 			}
 			p.Write("key VOLUMEUP\nkey VOLUMEUP\nkey up\n")
 			p.CloseInput()
-			p.Wait().Want(0, active+ready, "cectv pipe: config.toml could not be read; using last valid volume settings\n"+
-				strings.Repeat("cectv pipe: key: volume limit is 25 right now, and the volume is 20; turning it up with a volume key needs at least 10 below the limit\n", 2))
-			if sent := h.sent(); slices.Contains(sent, "volup") || !slices.Contains(sent, press("01")[0]) {
+			p.Wait().Want(0, active+ready, "beam pipe: config.toml could not be read; using last valid volume settings\n"+
+				strings.Repeat("beam pipe: key: volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps\n", 2))
+			var volumes []string
+			sent := h.sent()
+			for _, k := range sent {
+				if k == "volup" || k == "voldown" {
+					volumes = append(volumes, k)
+				}
+			}
+			if !slices.Equal(volumes, []string{"voldown", "volup", "voldown", "volup"}) || !slices.Contains(sent, press("01")[0]) {
 				t.Errorf("cec-client was sent %q", sent)
 			}
 		})
@@ -146,12 +153,14 @@ func TestVolumePolicyCECTurnsUpWithinTheLimit(t *testing.T) {
 		said    string // on stdout, or in stderr's one line with code 1
 		presses int
 	}{
-		{"up", []string{"CEC_STUB_VOL_STEP=1"}, []string{"vol", "up"}, 0, "", 1},
-		{"a level, steps of 1", []string{"CEC_STUB_VOL_STEP=1"}, []string{"vol", "24"}, 0, "24\n", 4},
-		{"the limit, steps of 2", []string{"CEC_STUB_VOL_STEP=2"}, []string{"vol", "50"}, 0, "48\n", 14},
-		{"each level on the way", []string{"CEC_STUB_VOL_STEP=3", "CEC_STUB_VOL_GLIDE=1"}, []string{"vol", "50"}, 0, "47\n", 9},
-		{"a press goes too far", []string{"CEC_STUB_VOL_STEP=11"}, []string{"vol", "50"}, 1, "from 20 to 31, further than the 10 allowed for", 1},
-		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "no louder level was reported in time", 1},
+		{"up", []string{"CEC_STUB_VOL_STEP=1"}, []string{"vol", "up"}, 0, "", 2},
+		{"a level, steps of 1", []string{"CEC_STUB_VOL_STEP=1"}, []string{"vol", "24"}, 0, "24\n", 5},
+		{"the limit, steps of 2", []string{"CEC_STUB_VOL_STEP=2"}, []string{"vol", "50"}, 0, "46\n", 14},
+		{"equal steps that read 2, 1, 2", []string{"CEC_STUB_VOL_STEPS=60"}, []string{"vol", "50"}, 0, "47\n", 17},
+		{"each level on the way", []string{"CEC_STUB_VOL_STEP=3", "CEC_STUB_VOL_GLIDE=1"}, []string{"vol", "50"}, 0, "44\n", 9},
+		{"an eleven point step fits", []string{"CEC_STUB_VOL_STEP=11"}, []string{"vol", "50"}, 0, "31\n", 2},
+		{"a step clipped at zero", []string{"CEC_STUB_VOL_STEP=25"}, []string{"vol", "50"}, 1, "set a level once by hand", 0},
+		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "no lower level was reported in time", 0},
 		{"the TV's own key", nil, []string{"key", "0x41"}, 1, "without a known level", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -179,4 +188,28 @@ quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]
 			}
 		})
 	}
+}
+
+func TestCECMeasuresBeforeTheFirstUp(t *testing.T) {
+	h := newTV(t, "auto")
+	h.ConfigTOML(`default='desk'
+[tv.desk]
+kind='cec'
+host='auto'
+[volume_limits]
+timezone="UTC"
+[volume_limits.tv.desk]
+quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]
+`)
+	r := h.With("CEC_STUB_AUDIO=28", "CEC_STUB_VOL_STEP=12").Beam("vol", "50")
+	var presses []string
+	for _, s := range h.sent() {
+		if s == "volup" || s == "voldown" {
+			presses = append(presses, s)
+		}
+	}
+	if !slices.Equal(presses, []string{"voldown", "volup"}) {
+		t.Errorf("from 40 with a limit of 50: %v, want down then back to 40 only", presses)
+	}
+	r.WantMatch(1, "^$", "(?s).*volume limit is 50 right now.*")
 }

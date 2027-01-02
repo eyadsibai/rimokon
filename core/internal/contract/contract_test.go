@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/screen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -137,7 +138,7 @@ func TestARunGetsNothingOfYours(t *testing.T) {
 	}
 	h := New(t)
 	r := h.Script("env; command -v systemctl hyprctl adb curl cec-client pkill; exit 0").Wait()
-	want := []string{"BEAM_NO_DISCOVERY=1", "BEAM_TEST_KEY_WAIT=3600", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus",
+	want := []string{"BEAM_NO_DISCOVERY=1", "BEAM_TEST_KEY_WAIT=3600", ownfile.OnPathVariable + "=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus",
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus", "GORACE=atexit_sleep_ms=0", "HOME=" + h.Dir, "HTTPS_PROXY=" + deadProxy,
 		"HTTP_PROXY=" + deadProxy, "LANG=C.UTF-8", "PATH=" + h.Dir + "/bin",
 		"TMPDIR=" + h.Dir + "/tmp", "XDG_CACHE_HOME=" + h.Dir + "/cache", "XDG_CONFIG_HOME=" + h.Dir + "/config",
@@ -757,7 +758,7 @@ func TestInstall_StandInsEndAtOnce(t *testing.T) {
 func TestNew_RoomForASocket(t *testing.T) {
 	t.Parallel()
 	h := New(t)
-	if p := h.Path("tmp", "lgtv-peek-1234567890", "mpv.sock"); len(p) >= 104 {
+	if p := h.Path("tmp", "rimokon-peek-1234567890", "mpv.sock"); len(p) >= 104 {
 		t.Errorf("a socket in a folder in TMPDIR would be %d bytes: %s", len(p), p)
 	}
 }

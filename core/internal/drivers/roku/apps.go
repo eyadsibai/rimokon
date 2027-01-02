@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
@@ -22,7 +22,7 @@ type listedApp struct {
 	Name string `xml:",chardata"`
 }
 
-var channelID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+var channelID = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 func (s *session) listed(ctx context.Context) ([]listedApp, error) {
 	var result struct {
@@ -91,7 +91,6 @@ func (s *session) Launch(ctx context.Context, app device.App, params device.Para
 	return s.launch(ctx, app.ID, nil)
 }
 func (s *session) NoLaunchParams()                        {}
-func (s *session) NoQuit()                                {}
 func (s *session) Quit(context.Context, device.App) error { return device.Unsupported("close apps") }
 func (s *session) Foreground(ctx context.Context) (device.App, error) {
 	var result struct {

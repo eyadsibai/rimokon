@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // The services of a TV's DLNA MediaRenderer.
@@ -297,7 +299,7 @@ func (p *Player) over() {
 	}
 }
 
-var hms = regexp.MustCompile(`^(\d+):(\d\d):(\d\d)(?:\.\d+)?$`)
+var hms = lazy.Pattern(`^(\d+):(\d\d):(\d\d)(?:\.\d+)?$`)
 
 // hmsSeconds is the seconds in "1:02:03" or "0:00:05.000"; false for anything else.
 func hmsSeconds(s string) (int, bool) {
@@ -314,7 +316,7 @@ func hmsSeconds(s string) (int, bool) {
 var playerActions = []string{"SetAVTransportURI", "Play", "Pause", "Stop", "Seek", "GetTransportInfo", "GetPositionInfo",
 	"GetMediaInfo"}
 
-var durationAttr = regexp.MustCompile(`duration="([^"]+)"`)
+var durationAttr = lazy.Pattern(`duration="([^"]+)"`)
 
 // Do is the HTTP status and SOAP reply for one action, body being the request's.
 func (p *Player) Do(action, body string) (int, string) {

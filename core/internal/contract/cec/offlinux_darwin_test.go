@@ -12,9 +12,9 @@ func TestOffLinux_ItNeedsLinux(t *testing.T) {
 	const needs = "HDMI-CEC needs Linux (libcec's cec-client); it isn't supported on macOS\n"
 	h := newTV(t, "auto")
 	for _, args := range [][]string{{"on"}, {"tv", "status"}, {"key"}, {"app", "x"}, {"tv", "dance"}, {"tv", "find"}, {"vol", "loud"}} {
-		h.Beam(args...).Want(1, "", "cectv: "+needs)
+		h.Beam(args...).Want(1, "", "beam: "+needs)
 	}
-	h.Beam("status").Want(0, "", "cectv: "+needs)
+	h.Beam("status").Want(0, "", "beam: "+needs)
 	h.Beam("adapters").Want(1, "", "beam: "+needs)
 
 	r := h.Beam("status", "--json")

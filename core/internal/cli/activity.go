@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -27,20 +28,25 @@ rimokon [-t =TV] activity forget ID
 
 Use a saved scene on one named LG TV and its linked audio output.
 Supported lines: on first (wakes the TV), wait-tv, app NAME, input ID,
-vol N, mute, unmute, wait SECONDS and off last. Use tv vol or tv mute
-to choose the TV instead of its linked speaker. Give each property once.
+vol N, mute, unmute, speaker mode NAME, wait SECONDS and off last. Use
+tv vol or tv mute to choose the TV instead of its linked speaker. Give
+each property once.
 Use --plan to see the steps without changing anything.
 activity stop puts back settings that still match. Power stays as it is.
 Use stop --keep to leave the room as it is. If a step got no reply, check
 activity status. Use forget ID to clear that record without changing anything.
 `
 
-var errActivityRuns = errors.New("an activity is using this TV or speaker")
+var (
+	errActivityRuns  = errors.New("an activity is using this TV or speaker")
+	errActivityWords = exitcode.Wrong("see: rimokon activity --help")
+)
 
 func (b *beam) activity(ctx context.Context, r *request) int {
 	b.logAs = "-"
 	if err := b.runActivity(ctx, r); err != nil {
-		return b.die("activity: " + strings.TrimPrefix(err.Error(), "activity: "))
+		say(b.stderr, "activity: "+strings.TrimPrefix(err.Error(), "activity: "))
+		return exitcode.Of(err)
 	}
 	return 0
 }
@@ -49,14 +55,14 @@ func (b *beam) activity(ctx context.Context, r *request) int {
 // available without opening a device or accepting any new pairing.
 func (b *beam) runActivity(ctx context.Context, r *request) error {
 	if r.tv == nil || r.tv.Value("name") == "" || r.tv.Value("host") == "" {
-		return errors.New("pick one saved TV with -t =NAME")
+		return exitcode.Wrong("pick one saved TV with -t =NAME")
 	}
 	if b.wantSp != "" {
-		return errors.New("use the TV's linked speaker; omit -s")
+		return exitcode.Wrong("use the TV's linked speaker; omit -s")
 	}
 	args := r.words[1:]
 	if len(args) < 1 || len(args) > 2 {
-		return errors.New("see: rimokon activity --help")
+		return errActivityWords
 	}
 	verb := args[0]
 	flag := ""
@@ -75,10 +81,10 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 		if len(args) == 1 || flag == "--plan" {
 			break
 		}
-		return errors.New("see: rimokon activity --help")
+		return errActivityWords
 	}
 	if (verb == "status" || verb == "stop" || verb == "forget") && !status && !stop && !forget {
-		return errors.New("see: rimokon activity --help")
+		return errActivityWords
 	}
 	name := r.tv.Value("name")
 	store := activityStore(name)
@@ -96,7 +102,7 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 		}
 	}
 	if !device.About(r.kind).Activities {
-		return errors.New("this driver cannot yet read and confirm activity settings")
+		return exitcode.Wrong("this driver cannot yet read and confirm activity settings")
 	}
 	if config.OtherAddress(r.kind) != "" {
 		return errors.New("use the saved TV address without an override")
@@ -116,6 +122,10 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 	}
 	if ok && !device.AboutSpeaker(sp.Kind).ActivityAudio {
 		return errors.New("this speaker cannot confirm activity levels and mute")
+	}
+	if slices.ContainsFunc(plan, func(st activityStep) bool { return st.Field == "mode" }) &&
+		(!ok || !canMode(sp.Kind, "") || !canMode(sp.Kind, "any")) {
+		return errNoActivityMode
 	}
 	tv, err := device.Open(tvConfig(name, r.tv))
 	if err != nil {

@@ -114,6 +114,18 @@ func TestWordsAsThePythonCast(t *testing.T) {
 			want = strings.Replace(want, "\n\n  cast play <file|dir|url>...", "\n\n  rimokon cast --plan [--json] <file> [--to A,B | --all]\n                                  preview media playback decisions offline\n\n  cast play <file|dir|url>...", 1)
 		}
 		want = strings.Replace(want, "cast: no videos in", "cast: no videos or music in", 1)
+		if len(args) > 0 { // a mistake in the words: the command's own usage, exit 2, and a word too many is one
+			usage := map[string]string{"seek": "seek <secs|M:SS|H:MM:SS|+N|-N>", "jump": "jump <n>", "remove": "remove <n>", "move": "move <from> <to>"}[args[0]]
+			want = strings.Replace(want, "cast: usage: see cast --help", "cast: usage: cast "+usage, 1)
+			if !slices.Contains(args, "--json") && len(args) == 2 && args[1] == "x" && args[0] != "help" {
+				want = "cast: usage: cast " + map[string]string{"status": "status [--json]", "quit": "quit"}[args[0]] + "\nexit 1"
+			}
+			for _, mistake := range []string{"usage: ", "unknown ", "--to ", "no TV called ", "a broadcast plays "} {
+				if strings.HasPrefix(want, "cast: "+mistake) {
+					want = strings.Replace(want, "\nexit 1", "\nexit 2", 1)
+				}
+			}
+		}
 		if got != want {
 			t.Errorf("cast %q %q %q\nGo:     %s\nPython: %s", args, env, stdin, got, want)
 		}
@@ -463,5 +475,45 @@ func TestInBeamsLog(t *testing.T) {
 	h.ok("", "resync")
 	if env, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(h.pid()), "environ")); err == nil && bytes.Contains(env, []byte("BEAM_ERRFILE")) {
 		t.Error("the service has BEAM_ERRFILE")
+	}
+}
+
+// What a server that looks all the time is told is what cast status --json prints, and
+// it's never told what it isn't sure of.
+func TestStatusNow(t *testing.T) {
+	h := newHome(t)
+	for name, dir := range map[string]string{"XDG_RUNTIME_DIR": filepath.Dir(h.run), "XDG_STATE_HOME": filepath.Dir(h.state), "XDG_CONFIG_HOME": h.path("config")} {
+		t.Setenv(name, dir)
+	}
+	same := func(what, says string) {
+		t.Helper()
+		now, ok := StatusNow(t.Context())
+		if want := h.cast("status", "--json"); !ok || now != strings.TrimSuffix(want, "\n") || !strings.Contains(now, says) {
+			t.Errorf("%s: %q (%v), want %q with %s", what, now, ok, want, says)
+		}
+	}
+	if now, ok := StatusNow(t.Context()); !ok || !strings.Contains(now, `"state": "idle"`) {
+		t.Errorf("it says %q (%v)", now, ok)
+	}
+	if _, err := os.Stat(h.run); !os.IsNotExist(err) {
+		t.Errorf("asking made the caster's folder: %v", err)
+	}
+	same("no service has run", `"queue": []`)
+	if err := os.MkdirAll(h.state, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	h.write("state/cast/queue.json", `{"items": [{"src": "/v/a.mp4", "kind": "file", "title": "Night \u0637"}], "index": 0}`, 0o600)
+	same("a queue that waits", `"title": "Night \u0637"`)
+	h.ok("", "play", h.path("b.mp4"))
+	h.cast("pause")
+	same("a service", `b.mp4`)
+	if err := os.Rename(socketIn(h.run), socketIn(h.run)+".away"); err != nil {
+		t.Fatal(err)
+	}
+	if now, ok := StatusNow(t.Context()); ok {
+		t.Errorf("of a service that can't be reached it says %q", now)
+	}
+	if err := os.Rename(socketIn(h.run)+".away", socketIn(h.run)); err != nil {
+		t.Fatal(err)
 	}
 }

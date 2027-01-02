@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -81,7 +82,8 @@ type TV struct {
 	pending       map[string]chan message
 	pipePending   map[string]struct{}
 	pipeAcked     chan struct{} // closed once all outstanding pipe requests have replies
-	events        chan message  // what no request waits for: subscriptions, other replies
+	eventsLost    atomic.Bool
+	events        chan message // what no request waits for: subscriptions, other replies
 	done          chan struct{}
 	readErr       error
 	times         [3]time.Time
@@ -154,6 +156,7 @@ func (tv *TV) read() {
 		select {
 		case tv.events <- msg:
 		default: // nobody reads them: drop the oldest
+			tv.eventsLost.Store(true)
 			select {
 			case <-tv.events:
 			default:

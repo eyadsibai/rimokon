@@ -2,13 +2,14 @@ package config
 
 import (
 	"strings"
+	"sync"
 	"unicode"
 )
 
 // latinFold turns accented and extended Latin letters and common ligatures into plain ASCII
 // a-z so "Salon d'été" becomes "salon_d_ete" and "ﬁlm" becomes "film" instead of dropping
 // characters. Matches tvcommon._fold_latin for every Unicode code point.
-var latinFold = func() map[rune]string {
+var latinFold = sync.OnceValue(func() map[rune]string {
 	m := map[rune]string{}
 	for plain, chars := range map[string]string{
 		"a":   "ÀÁÂÃÄÅàáâãäåĀāĂăĄąǍǎǞǟǠǡǺǻȀȁȂȃȦȧḀḁẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặ",
@@ -56,13 +57,14 @@ var latinFold = func() map[rune]string {
 		}
 	}
 	return m
-}()
+})
 
 // FoldName turns accented Latin letters (NFC or NFD), common ligatures and fullwidth ASCII
 // letters/digits into plain ASCII. folded is true when any character was simplified; dropped is
 // true when any non-ASCII letter, number or symbol (such as Arabic, Chinese or emoji) had to be
 // dropped.
 func FoldName(text string) (out string, folded, dropped bool) {
+	latin := latinFold()
 	var b strings.Builder
 	afterLatin := false
 	for _, r := range text {
@@ -85,8 +87,8 @@ func FoldName(text string) (out string, folded, dropped bool) {
 			b.WriteByte(byte('a' + r - 0xFF41))
 			folded = true
 			afterLatin = true
-		case latinFold[r] != "":
-			b.WriteString(latinFold[r])
+		case latin[r] != "":
+			b.WriteString(latin[r])
 			folded = true
 			afterLatin = true
 		case r >= 0x0300 && r <= 0x036F && afterLatin:

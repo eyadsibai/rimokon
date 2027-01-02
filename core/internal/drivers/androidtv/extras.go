@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -132,7 +132,7 @@ func (t *adbTV) installedApps(ctx context.Context) ([]device.App, error) {
 	return out, nil
 }
 
-var squashRe = regexp.MustCompile(`[^a-z0-9+]`)
+var squashRe = lazy.Pattern(`[^a-z0-9+]`)
 
 func squash(s string) string { return squashRe.ReplaceAllString(textfmt.Lower(s), "") }
 
@@ -442,9 +442,9 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 
 // ---------- commands of its own ----------
 
-// ToolCommand runs what beam has no word of its own for (device.ToolCommander): adb, which
+// OwnCommand runs what beam has no word of its own for (device.OwnCommander): adb, which
 // sets network debugging up, and moonlight, which beam screen uses.
-func (d *Driver) ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
+func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	switch verb {
 	case "adb":
 		return d.adbCommand(ctx, args, out)

@@ -25,7 +25,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"regexp"
 	"strconv"
 	"sync"
 	"time"
@@ -33,6 +32,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -41,7 +41,8 @@ func init() {
 	device.Register("androidtv", device.Kind{New: New, PairWords: pairWords, DirectedWake: true, WakeOnLAN: true,
 		Ports: []int{apiPort}, PortFields: []string{"api_port", "pair_port"}, Cast: device.ByCastField,
 		Name: "Android TV", SetupWords: "Android/Google TV: full control", SharedKeys: []string{certPEM, keyPEM}, Identity: identityFile,
-		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, OpensApps: true, AppID: packageRe, SaysApp: true, TypesText: true, QuickPipe: true,
+		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, OpensApps: true, AppID: packageRe, ClosesApps: true, SaysApp: true,
+		Seeks: true, OpensLinks: true, TypesText: true, Screenshots: true, QuickPipe: true, InputNumbers: true, Commands: []string{"adb", "moonlight"},
 		YouTube: true, TitleLink: canLinkTitle, NetworkDebugging: true, Players: []string{"com.google.android.apps.mediashell"}})
 }
 
@@ -111,12 +112,12 @@ func (d *Driver) address() (string, error) {
 		return h, nil
 	}
 	if d.host == "" {
-		return "", device.Errorf(device.ErrCantDo, "no TV set up yet. Run: rimokon setup")
+		return "", device.NoAddress()
 	}
 	return d.host, nil
 }
 
-var portRe = regexp.MustCompile(`^[0-9]{1,5}$`)
+var portRe = lazy.Pattern(`^[0-9]{1,5}$`)
 
 // ports are the remote's and the pairing's ports for the TV at h: 6466 and 6467, unless
 // the TV set up at h, or found there, has api_port= and pair_port= on its line (an empty one is unset).

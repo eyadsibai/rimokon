@@ -108,10 +108,13 @@ func runBeam(t *testing.T, args ...string) (code int, stdout, stderr string, b *
 	return code, out.String(), errs.String(), b
 }
 
+// badLevel is what every kind of speaker says to a volume that isn't one.
+const badLevel = "rimokon: " + volumeUsage + "\n"
+
 const speakers = "speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\nspeaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n"
 
 // beam vol, mute and unmute go to a linked Sonos, whatever the TV (here a Samsung, whose
-// driver isn't in Go), as sonos.py did them.
+// driver isn't in Go).
 func TestVolThroughASonos(t *testing.T) {
 	sandbox(t, "default = \"living\"\ntv.living.kind = \"samsung\"\ntv.living.host = \"127.0.0.9\"\ntv.living.speaker = \"arc\"\n"+speakers)
 	f := newSonosFake(t)
@@ -122,16 +125,17 @@ func TestVolThroughASonos(t *testing.T) {
 		stderr       string
 	}{
 		{[]string{"vol"}, 0, "25\n", "GetVolume", ""},
-		{[]string{"volume", ""}, 0, "25\n", "GetVolume", ""},
-		{[]string{"vol", "30", "40"}, 0, "", "SetVolume 30", ""}, // only the first counts
-		{[]string{"vol", "150"}, 0, "", "SetVolume 100", ""},
+		{[]string{"volume", ""}, 2, "", "", badLevel},
+		{[]string{"vol", "30", "40"}, 2, "", "", badLevel},
+		{[]string{"vol", "150"}, 2, "", "", badLevel},
 		{[]string{"vol", " ٤٢ "}, 0, "", "SetVolume 42", ""},
 		{[]string{"vol", "up"}, 0, "", "SetRelativeVolume 5", ""},
 		{[]string{"vol", "down"}, 0, "", "SetRelativeVolume -5", ""},
-		{[]string{"vol", "-5"}, 1, "", "", "sonos: usage: volume [0-100]\n"},
-		{[]string{"vol", "+"}, 1, "", "", "sonos: usage: volume [0-100]\n"}, // not up, as for a TV
-		{[]string{"vol", "1.5"}, 1, "", "", "sonos: usage: volume [0-100]\n"},
-		{[]string{"mute", "x"}, 0, "", "SetMute 1", ""},
+		{[]string{"vol", "-5"}, 2, "", "", badLevel},
+		{[]string{"vol", "+"}, 0, "", "SetRelativeVolume 5", ""},
+		{[]string{"vol", "-"}, 0, "", "SetRelativeVolume -5", ""},
+		{[]string{"vol", "1.5"}, 2, "", "", badLevel},
+		{[]string{"mute", "x"}, 2, "", "", "rimokon: usage: rimokon mute\n"},
 		{[]string{"unmute"}, 0, "", "SetMute 0", ""},
 		{[]string{"living", "mute"}, 0, "", "SetMute 1", ""},
 	} {
@@ -154,28 +158,28 @@ func TestBeamSonos(t *testing.T) {
 		stderr       string
 	}{
 		{[]string{"-s", "arc", "sonos", "volume"}, 0, "25\n", "GetVolume", ""},
-		{[]string{"-s", "arc", "sonos", "volume", "150"}, 0, "", "SetVolume 100", ""},
+		{[]string{"-s", "arc", "sonos", "volume", "150"}, 2, "", "", "rimokon: " + levelUsage + "\n"},
 		{[]string{"-s", "arc", "sonos", "relative_volume", "+10"}, 0, "", "SetRelativeVolume 10", ""},
 		{[]string{"-s", "arc", "sonos", "relative_volume", " -3"}, 0, "", "SetRelativeVolume -3", ""},
-		// sent as it is: the speaker says whether it takes it, as with sonos.py
+		// sent as it is: the speaker says whether it takes it
 		{[]string{"-s", "arc", "sonos", "relative_volume", "99999999999"}, 0, "", "SetRelativeVolume 99999999999", ""},
 		{[]string{"-s", "arc", "sonos", "relative_volume", "-٣"}, 0, "", "SetRelativeVolume -3", ""},
-		{[]string{"-s", "arc", "sonos", "relative_volume", "9223372036854775808"}, 1, "", "", "sonos: usage: relative_volume <+/-N>\n"},
+		{[]string{"-s", "arc", "sonos", "relative_volume", "9223372036854775808"}, 2, "", "", "rimokon: usage: rimokon sonos relative_volume N\n"},
 		{[]string{"-s", "arc", "sonos", "mute"}, 0, "on\n", "GetMute", ""},
 		{[]string{"-s", "arc", "sonos", "mute", "off"}, 0, "", "SetMute 0", ""},
 		{[]string{"-s", "127.0.0.1", "sonos", "playback"}, 0, "PAUSED_PLAYBACK\n", "GetTransportInfo", ""},
-		{[]string{"-s", "arc", "sonos", "volume", "-5"}, 1, "", "", "sonos: usage: volume [0-100]\n"},
-		{[]string{"-s", "arc", "sonos", "relative_volume", "x"}, 1, "", "", "sonos: usage: relative_volume <+/-N>\n"},
-		{[]string{"-s", "arc", "sonos", "relative_volume"}, 1, "", "",
-			"sonos: usage: rimokon sonos relative_volume N\n"},
-		{[]string{"-s", "arc", "sonos", "mute", "maybe"}, 1, "", "", "sonos: usage: rimokon sonos mute [on|off]\n"},
-		{[]string{"-s", "arc", "sonos", "volume", "1", "2"}, 1, "", "", "sonos: usage: rimokon sonos volume [N]\n"},
-		{[]string{"-s", "arc", "sonos"}, 1, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
-		{[]string{"-s", "arc", "sonos", ""}, 1, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
+		{[]string{"-s", "arc", "sonos", "volume", "-5"}, 2, "", "", "rimokon: " + levelUsage + "\n"},
+		{[]string{"-s", "arc", "sonos", "relative_volume", "x"}, 2, "", "", "rimokon: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"-s", "arc", "sonos", "relative_volume"}, 2, "", "",
+			"rimokon: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"-s", "arc", "sonos", "mute", "maybe"}, 2, "", "", "rimokon: usage: rimokon sonos mute [on|off]\n"},
+		{[]string{"-s", "arc", "sonos", "volume", "1", "2"}, 2, "", "", "rimokon: usage: rimokon sonos volume [N]\n"},
+		{[]string{"-s", "arc", "sonos"}, 2, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
+		{[]string{"-s", "arc", "sonos", ""}, 2, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
 		// which speaker
-		{[]string{"sonos", "volume"}, 1, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
-		{[]string{"-s", "den", "sonos", "play"}, 1, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
-		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 1, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"sonos", "volume"}, 2, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
+		{[]string{"-s", "den", "sonos", "play"}, 2, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 2, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
 		{[]string{"-s", "attic", "sonos", "volume"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "attic", "status"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "heos:bad..host", "vol"}, 2, "", "", "rimokon: not a host name or IP address: 'bad..host'\n"},
@@ -197,7 +201,7 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 		{"speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\n", "25\n", "", 0},
 		{"", "", "rimokon: no speaker set up (rimokon setup finds them)\n", 1},
 		// the only one, not a Sonos: said by its address, as the bash beam's require_speaker has it
-		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 1},
+		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
 	} {
 		sandbox(t, c.config)
 		code, out, errs, _ := runBeam(t, "sonos", "volume")
@@ -210,23 +214,23 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 
 // What the speaker says reaches stderr (made printable), never the log: there, Beam's own
 // words for what went wrong.
-func TestSpeakerErrorsLogBeamsWordsOnly(t *testing.T) {
+func TestSpeakerErrorsLogRimokonsWordsOnly(t *testing.T) {
 	home := sandbox(t, "default = \"living\"\nlog.debug = true\ntv.living.kind = \"lg\"\ntv.living.host = \"127.0.0.9\"\ntv.living.speaker = \"arc\"\n"+speakers)
 	f := newSonosFake(t)
 	f.refuse["GetVolume"] = "501"
 	f.refuse["SetMute"] = "5\x1b]0;pwned\x07"
 	code, _, errs, b := runBeam(t, "vol")
-	if code != 1 || errs != "sonos: the speaker refused GetVolume (UPnP error 501)\n" ||
+	if code != 1 || errs != "rimokon: the speaker refused GetVolume (UPnP error 501)\n" ||
 		b.logErr != "the Sonos refused it (its message is on stderr)" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
 	}
 	code, _, errs, b = runBeam(t, "mute") // no digits only: no UPnP error then
-	if code != 1 || errs != "sonos: the speaker refused SetMute (HTTP 500)\n" {
+	if code != 1 || errs != "rimokon: the speaker refused SetMute (HTTP 500)\n" {
 		t.Errorf("exit %d %q", code, errs)
 	}
 	t.Setenv("BEAM_SONOS_PORT", "1") // nothing there
 	code, _, errs, b = runBeam(t, "vol", "3")
-	if code != 1 || !strings.HasPrefix(errs, "sonos: no answer from the Sonos at 127.0.0.1 (") ||
+	if code != 1 || !strings.HasPrefix(errs, "rimokon: no answer from the Sonos at 127.0.0.1 (") ||
 		b.logErr != "the Sonos didn't answer (its message is on stderr)" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
 	}
@@ -234,7 +238,7 @@ func TestSpeakerErrorsLogBeamsWordsOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(log), " sonos DEBUG [") || strings.Contains(string(log), "pwned") ||
+	if !strings.Contains(string(log), " speaker DEBUG [") || strings.Contains(string(log), "pwned") ||
 		strings.Contains(string(log), "GetVolume") {
 		t.Errorf("the log:\n%s", log)
 	}
@@ -295,7 +299,6 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	bad := "speaker: the volume is a number from 0 to 100\n"
 	for _, c := range []struct {
 		args           []string
 		code           int
@@ -303,28 +306,29 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 		sent           string
 	}{
 		{[]string{"vol"}, 0, "30\n", "", "get_volume?pid=5"},
-		{[]string{"volume", ""}, 0, "30\n", "", "get_volume?pid=5"},
+		{[]string{"volume", ""}, 2, "", badLevel, ""},
 		{[]string{"-s", "alone", "vol"}, 0, "30\n", "", "get_players,get_volume?pid=5"},
-		{[]string{"vol", "40", "50"}, 0, "", "", "set_volume?pid=5&level=40"}, // only the first counts
+		{[]string{"vol", "40", "50"}, 2, "", badLevel, ""},
+		{[]string{"vol", "40"}, 0, "", "", "set_volume?pid=5&level=40"},
 		{[]string{"vol", "100"}, 0, "", "", "set_volume?pid=5&level=100"},
 		{[]string{"vol", "٤٢"}, 0, "", "", "set_volume?pid=5&level=42"},
 		{[]string{"vol", "005"}, 0, "", "", "set_volume?pid=5&level=5"},
 		{[]string{"vol", "up"}, 0, "", "", "volume_up?pid=5&step=5"},
 		{[]string{"vol", "down"}, 0, "", "", "volume_down?pid=5&step=5"},
-		{[]string{"mute", "x"}, 0, "", "", "set_mute?pid=5&state=on"},
+		{[]string{"mute", "x"}, 2, "", "rimokon: usage: rimokon mute\n", ""},
 		{[]string{"unmute"}, 0, "", "", "set_mute?pid=5&state=off"},
-		{[]string{"vol", "101"}, 2, "", bad, ""},
-		{[]string{"vol", "0005"}, 2, "", bad, ""},
-		{[]string{"vol", " 5"}, 2, "", bad, ""},
-		{[]string{"vol", "-5"}, 2, "", bad, ""},
-		{[]string{"vol", "²"}, 2, "", bad, ""},
+		{[]string{"vol", "101"}, 2, "", badLevel, ""},
+		{[]string{"vol", "0005"}, 2, "", badLevel, ""},
+		{[]string{"vol", " 5"}, 0, "", "", "set_volume?pid=5&level=5"},
+		{[]string{"vol", "-5"}, 2, "", badLevel, ""},
+		{[]string{"vol", "²"}, 2, "", badLevel, ""},
 		// a speaker line that can't be used: after the volume, before anything is asked
-		{[]string{"-s", "odd", "vol", "x"}, 2, "", bad, ""},
-		{[]string{"-s", "odd", "vol"}, 2, "", "speaker: not a port: 'x'\n", ""},
-		{[]string{"-s", "odd", "mute"}, 2, "", "speaker: not a port: 'x'\n", ""},
-		{[]string{"-s", "room", "vol", "up"}, 2, "", "speaker: not a port: '0'\n", ""},
-		{[]string{"-s", "room", "unmute"}, 2, "", "speaker: not a port: '0'\n", ""},
-		{[]string{"-s", "zone", "vol", "5"}, 1, "", "speaker: not a MusicCast zone: 'x' (main, zone2, zone3 or zone4)\n", ""},
+		{[]string{"-s", "odd", "vol", "x"}, 2, "", badLevel, ""},
+		{[]string{"-s", "odd", "vol"}, 2, "", "rimokon: not a port: 'x'\n", ""},
+		{[]string{"-s", "odd", "mute"}, 2, "", "rimokon: not a port: 'x'\n", ""},
+		{[]string{"-s", "room", "vol", "up"}, 2, "", "rimokon: not a port: '0'\n", ""},
+		{[]string{"-s", "room", "unmute"}, 2, "", "rimokon: not a port: '0'\n", ""},
+		{[]string{"-s", "zone", "vol", "5"}, 1, "", "rimokon: not a MusicCast zone: 'x' (main, zone2, zone3 or zone4)\n", ""},
 	} {
 		code, out, errs, _ := runBeam(t, c.args...)
 		if sent := take(); code != c.code || out != c.stdout || errs != c.stderr || sent != c.sent {
@@ -333,7 +337,7 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 	}
 }
 
-func TestSpeakerPyErrorsLogBeamsWordsOnly(t *testing.T) {
+func TestEachKindsErrorsLogRimokonsWordsOnly(t *testing.T) {
 	port, _ := heosFake(t, "a secret")
 	odd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, "a secret") }))
 	defer odd.Close()
@@ -342,11 +346,11 @@ func TestSpeakerPyErrorsLogBeamsWordsOnly(t *testing.T) {
 		"speaker.gone.port = 1\nspeaker.gone.kind = \"heos\"\nspeaker.gone.host = \"127.0.0.1\"\n"+
 		fmt.Sprintf("speaker.odd.kind = \"musiccast\"\nspeaker.odd.host = \"127.0.0.1\"\nspeaker.odd.port = %d\n", odd.Listener.Addr().(*net.TCPAddr).Port))
 	for id, want := range map[string]struct{ said, logged string }{
-		"den":  {"speaker: 127.0.0.1 refused player/set_mute: a secret\n", "the HEOS speaker refused it"},
-		"zone": {"speaker: not a MusicCast zone: 'x' (main, zone2, zone3 or zone4)\n", "the MusicCast speaker can't be used as it's set up"},
-		"gone": {"speaker: can't reach 127.0.0.1 (HEOS, port 1): Connection refused\n", "the HEOS speaker didn't answer"},
-		"odd":  {"speaker: 127.0.0.1 answered something that isn't MusicCast\n", "the MusicCast speaker answered something odd"},
-		"off":  {"speaker: can't reach 127.0.0.1 (MusicCast): Connection refused\n", "the MusicCast speaker didn't answer"},
+		"den":  {"rimokon: 127.0.0.1 refused player/set_mute: a secret\n", "the HEOS speaker refused it"},
+		"zone": {"rimokon: not a MusicCast zone: 'x' (main, zone2, zone3 or zone4)\n", "the MusicCast speaker can't be used as it's set up"},
+		"gone": {"rimokon: can't reach 127.0.0.1 (HEOS, port 1): Connection refused\n", "the HEOS speaker didn't answer"},
+		"odd":  {"rimokon: 127.0.0.1 answered something that isn't MusicCast\n", "the MusicCast speaker answered something odd"},
+		"off":  {"rimokon: can't reach 127.0.0.1 (MusicCast): Connection refused\n", "the MusicCast speaker didn't answer"},
 	} {
 		code, _, errs, b := runBeam(t, "-s", id, "mute")
 		if code != 1 || errs != want.said || b.logErr != want.logged+" (its message is on stderr)" {
@@ -377,7 +381,7 @@ func TestSpeakerCommandErrors(t *testing.T) {
 		}
 	}
 	t.Setenv("BEAM_SONOS_PORT", "x")
-	if code, _, errs, _ := runBeam(t, "mute"); code != 1 || errs != "sonos: BEAM_SONOS_PORT isn't a port: 'x'\n" {
+	if code, _, errs, _ := runBeam(t, "mute"); code != 2 || errs != "rimokon: BEAM_SONOS_PORT isn't a port: 'x'\n" {
 		t.Errorf("BEAM_SONOS_PORT=x: exit %d %q", code, errs)
 	}
 	if code, out, _, _ := runBeam(t, "status"); code != 0 || !strings.HasSuffix(out, "sonos:   volume ?, ?\n") {

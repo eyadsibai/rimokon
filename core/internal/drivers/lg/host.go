@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -15,6 +14,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/previous"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -26,7 +27,7 @@ const mdnsName = "LGwebOSTV.local"
 // debug is a timing line on stderr with LGTV_DEBUG=1.
 func debug(msg string) {
 	if v := os.Getenv("LGTV_DEBUG"); v != "" && v != "0" {
-		fmt.Fprintf(os.Stderr, "lgtv debug: %s\n", msg)
+		fmt.Fprintf(os.Stderr, "%s debug: %s\n", naming.Command(), msg)
 	}
 }
 
@@ -55,7 +56,7 @@ func override() string {
 // elsewhere says whether LGTV_HOST points at another TV than the one set up.
 func (c tvConf) elsewhere() bool { return override() != "" && override() != c.host }
 
-var notAddrChars = regexp.MustCompile(`[^A-Za-z0-9.-]`)
+var notAddrChars = lazy.Pattern(`[^A-Za-z0-9.-]`)
 
 // clientKey is what the file of a TV's key is called.
 const clientKey = "client-key"

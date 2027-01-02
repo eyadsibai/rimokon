@@ -18,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -72,7 +73,7 @@ func transport(ctx context.Context, seen *speaker.FirstLine) *http.Transport {
 
 // faultCode is a UPnP fault's error code. \p{Nd} is Python's \d, which sonos.py's pattern
 // uses: any script's digits.
-var faultCode = regexp.MustCompile(`<errorCode>(\p{Nd}+)</errorCode>`)
+var faultCode = lazy.Pattern(`<errorCode>(\p{Nd}+)</errorCode>`)
 
 // call does one UPnP action on the speaker, and returns the reply's body as text (the
 // first 64 KiB of it, as sonos.py read it). Its errors are *device.Error values saying

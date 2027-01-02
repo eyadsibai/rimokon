@@ -449,9 +449,11 @@ type settings struct {
 	devEcho        bool
 	buttonDelay    Seconds // how long a button on the pointer socket takes to be pressed
 	// how long an ask for the app on screen takes to be answered
-	foregroundDelay Seconds
-	leaveOnceSeen   [2]string // once an answer names [0] on screen, [1] comes on ("": none)
-	dialStopRace    bool      // YouTube exits just before the next DIAL DELETE
+	foregroundDelay       Seconds
+	allowSoundShareClose  bool
+	ignoreSoundShareClose bool
+	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
+	dialStopRace          bool      // YouTube exits just before the next DIAL DELETE
 }
 
 type capture struct{ path, image string }
@@ -998,6 +1000,10 @@ func (s *Sim) set(changes *py.Object) error {
 			err = seconds(v, &more.buttonDelay, "button_delay: seconds")
 		case "foreground_delay":
 			err = seconds(v, &more.foregroundDelay, "foreground_delay: seconds")
+		case "ignore_sound_share_close":
+			err = simkit.SetBool(k, v, &more.ignoreSoundShareClose)
+		case "allow_sound_share_close":
+			err = simkit.SetBool(k, v, &more.allowSoundShareClose)
 		case "leave_once_seen":
 			more.leaveOnceSeen, err = appToApp(v)
 		case "mute_delay":

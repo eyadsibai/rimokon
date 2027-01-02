@@ -5,14 +5,15 @@ import (
 	"fmt"
 	"image"
 	"image/color"
-	"regexp"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 var (
-	endDash    = regexp.MustCompile(`[ \t]+[-–—][ \t]*\n`)
-	startDash  = regexp.MustCompile(`\n[ \t]*[-–—][ \t]+`)
-	inlineDash = regexp.MustCompile(`[ \t]+[-–—][ \t]+`)
+	endDash    = lazy.Pattern(`[ \t]+[-–—][ \t]*\n`)
+	startDash  = lazy.Pattern(`\n[ \t]*[-–—][ \t]+`)
+	inlineDash = lazy.Pattern(`[ \t]+[-–—][ \t]+`)
 )
 
 // libass chooses the breaks after shaping and bidirectional layout. Measure

@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"net"
 	"os"
-	"regexp"
 	"strconv"
 	"sync"
 	"time"
@@ -17,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -182,7 +182,7 @@ const identityFile = "fingerprint"
 
 func fingerprintFile(name string) string { return pair.Path("androidtv", name, identityFile) }
 
-var fingerprintRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var fingerprintRe = lazy.Pattern(`^[0-9a-f]{64}$`)
 
 // fingerprint is the saved one of the TV's key, "" when there's none.
 func (d *Driver) fingerprint() string {

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -26,6 +27,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -76,7 +78,7 @@ func MainContext(ctx context.Context, args []string, library Library, play func(
 	c := &command{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, library: library, stateDir: stateDir()}
 	if err := c.run(args, play); err != nil {
 		fmt.Fprintf(os.Stderr, "cast: %s\n", rimokonlog.HideSecrets(err.Error()))
-		code := 1
+		code := exitcode.Of(err)
 		var legacy config.LegacyConfig
 		if errors.As(err, &legacy) {
 			code = config.LegacyConfigExit
@@ -201,12 +203,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if cmd == "status" && held(dir) {
 			return errors.New("can't reach the background service that's running")
 		}
-		st := savedQueue(c.client.stateDir)
-		if st == nil {
-			st = py.NewObject().Set("state", "idle").Set("message", "").
-				Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
-		}
-		answer = py.NewObject().Set("state", st)
+		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))
 	}
 	if e := answer.Get("error"); py.Truthy(e) {
 		return errors.New(py.Str(e))
@@ -227,6 +224,48 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		c.printStatus(st)
 	}
 	return nil
+}
+
+// withoutService is the state while no service runs: the queue that waits in its file, or nothing.
+func withoutService(stateDir string) *py.Object {
+	if st := savedQueue(stateDir); st != nil {
+		return st
+	}
+	return py.NewObject().Set("state", "idle").Set("message", "").
+		Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
+}
+
+// StatusNow is what cast status --json prints, for a program that asks all the time (the web
+// page's server): it asks the service there is, and never stops one, starts one or waits for one that isn't
+// ready. When it can't say, ok is false, and cast status is to be run. ctx has an end: a service that's
+// busy with a TV answers once it's done.
+func StatusNow(ctx context.Context) (out string, ok bool) {
+	if demomode.Active() != nil || config.LegacyPending() != nil {
+		return "", false
+	}
+	dir, err := runtime.Find("cast")
+	if err != nil {
+		return "", false
+	}
+	var conn *net.UnixConn
+	if dir != "" { // ("": none has run)
+		if conn, err = connect(dir, time.Second); err != nil || conn == nil && held(dir) {
+			return "", false
+		}
+	}
+	if conn == nil {
+		return py.Dumps(withoutService(stateDir()), true), true
+	}
+	defer context.AfterFunc(ctx, func() { conn.Close() })()
+	answer, err := ask(conn, request("status", nil, nil))
+	if err != nil || py.Truthy(answer.Get("error")) {
+		return "", false
+	}
+	st := py.AsObject(answer.Get("state"))
+	if st == nil {
+		return "", false
+	}
+	return py.Dumps(st, true), true
 }
 
 // endQuietly makes Ctrl-C an end like any other (exit 0), for a command that only listens. A
@@ -269,17 +308,7 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 			return nil, nil, err
 		}
 	} else {
-		n, known := map[string]int{"sub-offset": 1, "seek": 1, "jump": 1, "remove": 1, "move": 2, "pause": -1, "resume": -1, "toggle": -1, "next": -1,
-			"prev": -1, "restart": -1, "clear": -1, "stop": -1, "status": -1, "quit": -1, "resync": -1}[cmd]
-		if !known {
-			return nil, nil, fmt.Errorf("unknown command %s; see: cast --help", py.Repr(cmd))
-		}
-		if n >= 0 && len(args) != n {
-			return nil, nil, errors.New("usage: see cast --help")
-		}
-	}
-	if cmd == "sub-offset" {
-		if _, err := subtitleOffset(0).adjusted(args[0]); err != nil {
+		if err := checkWords(cmd, args); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -307,6 +336,40 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 		}
 	}
 	return anys(args), opts, nil
+}
+
+// takes are the commands but play and add, and the words that each takes, as its usage line has them.
+var takes = map[string][]string{"seek": {"<secs|M:SS|H:MM:SS|+N|-N>"}, "sub-offset": {"<+N|-N|reset>"}, "jump": {"<n>"}, "remove": {"<n>"},
+	"move": {"<from>", "<to>"}, "pause": nil, "resume": nil, "toggle": nil, "next": nil, "prev": nil, "restart": nil, "clear": nil,
+	"stop": nil, "status": {"[--json]"}, "quit": nil, "resync": nil}
+
+// checkWords says what's wrong with a command's words, before a service is started or asked.
+func checkWords(cmd string, args []string) error {
+	words, known := takes[cmd]
+	if !known {
+		return exitcode.Wrong("unknown command %s; see: cast --help", py.Repr(cmd))
+	}
+	if cmd == "status" && (len(args) == 0 || slices.Equal(args, []string{"--json"})) {
+		return nil
+	}
+	if cmd == "status" || len(args) != len(words) {
+		return exitcode.Wrong("usage: %s", strings.Join(append([]string{"cast", cmd}, words...), " "))
+	}
+	for _, arg := range args {
+		var err error
+		switch cmd {
+		case "seek":
+			_, _, err = seekTo(arg)
+		case "sub-offset":
+			_, err = subtitleOffset(0).adjusted(arg)
+		default:
+			_, err = itemNumber(arg)
+		}
+		if err != nil {
+			return exitcode.Wrong("%s", err)
+		}
+	}
+	return nil
 }
 
 // casting is whether the service has something on, or a queue that waits. It starts none.
@@ -343,7 +406,7 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 		switch {
 		case a == "--to":
 			if i++; i == len(args) || strings.HasPrefix(args[i], "--") {
-				return nil, nil, nil, false, errors.New(wantsTVs)
+				return nil, nil, nil, false, exitcode.Wrong(wantsTVs)
 			}
 			to = &args[i]
 		case strings.HasPrefix(a, "--to="):
@@ -358,11 +421,11 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 		}
 	}
 	if to != nil && everyone {
-		return nil, nil, nil, false, errors.New("--to or --all, not both")
+		return nil, nil, nil, false, exitcode.Wrong("--to or --all, not both")
 	}
 	for _, f := range slices.Sorted(maps.Keys(flags)) {
 		if !slices.Contains(playFlags, f) {
-			return nil, nil, nil, false, fmt.Errorf("unknown option %s", f)
+			return nil, nil, nil, false, exitcode.Wrong("unknown option %s", f)
 		}
 	}
 	return targets, flags, to, everyone, nil
@@ -409,11 +472,11 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	switch {
 	case cmd == "add":
-		return nil, errors.New("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)")
+		return nil, exitcode.Wrong("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)")
 	case len(srcs) != 1:
-		return nil, errors.New("a broadcast plays one video at a time")
+		return nil, exitcode.Wrong("a broadcast plays one video at a time")
 	case isLibrary(srcs[0]):
-		return nil, errors.New("a broadcast plays files and links; play a library item on one TV")
+		return nil, exitcode.Wrong("a broadcast plays files and links; play a library item on one TV")
 	}
 	group, skipped, err := c.group(to)
 	if err != nil {
@@ -652,7 +715,7 @@ func groupNames(s *config.Dict, to *string) ([]string, map[string]*config.Dict, 
 			}
 		}
 		if len(words) == 0 {
-			return nil, nil, errors.New(wantsTVs)
+			return nil, nil, exitcode.Wrong(wantsTVs)
 		}
 		names = nil
 		for _, w := range words {

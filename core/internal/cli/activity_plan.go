@@ -8,13 +8,15 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 )
 
 // Compile the existing scene grammar into a small, typed subset before
 // contacting either output. Never pass a scene line back to a shell.
 func (b *beam) selectedActivity(name string) ([]activityStep, error) {
 	if !isActivityName(name) || !isScene(name) || name == "status" || name == "stop" || name == "forget" {
-		return nil, errors.New("activity needs a saved scene; see: rimokon scenes")
+		return nil, exitcode.Wrong("activity needs a saved scene; see: rimokon scenes")
 	}
 	lines, err := b.sceneSource(name, true)
 	if err != nil {
@@ -72,7 +74,7 @@ func isActivityName(name string) bool {
 }
 
 func activityAction(words []string) (activityStep, error) {
-	bad := errors.New("use just on, wait-tv, off, app NAME, input ID, vol N, mute, unmute or wait SECONDS")
+	bad := errors.New("use just on, wait-tv, off, app NAME, input ID, vol N, mute, unmute, speaker mode NAME or wait SECONDS")
 	if len(words) == 0 {
 		return activityStep{}, bad
 	}
@@ -106,6 +108,12 @@ func activityAction(words []string) (activityStep, error) {
 		if verb == "input" {
 			property = "input"
 		}
+	case len(words) > 2 && verb == "speaker" && words[1] == "mode" && !tv:
+		name, json, ok := modeWords(words[2:])
+		if !ok || json {
+			return activityStep{}, errors.New("speaker mode takes a mode's name")
+		}
+		property, value = "mode", name
 	case len(words) <= 2 && verb == "wait-tv" && !tv:
 		property, value = "wait-tv", "40"
 		if len(words) == 2 {

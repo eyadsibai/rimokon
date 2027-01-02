@@ -9,7 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -18,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
@@ -103,7 +104,9 @@ func (c tvConf) loadDevmodeToken() (string, error) {
 	return tok, nil
 }
 
-var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,}$`)
+var tokenRe = lazy.Pattern(`^[A-Za-z0-9_-]{8,}$`)
+
+var errDevmodeWords = errors.New("usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]")
 
 func (c tvConf) saveDevmodeToken(tok string) error {
 	tok = py.Strip(tok)
@@ -407,6 +410,9 @@ func (d *Driver) DevMode(ctx context.Context, args []string, out io.Writer) erro
 	if len(rest) > 0 {
 		sub = rest[0]
 	}
+	if len(rest) > 1 && slices.Contains([]string{"renew", "status", "fetch", "gui"}, sub) {
+		return errDevmodeWords
+	}
 	switch sub {
 	case "install":
 		if len(rest) != 2 || rest[1] != "moonlight" || quiet {
@@ -447,7 +453,7 @@ func (d *Driver) DevMode(ctx context.Context, args []string, out io.Writer) erro
 		sub = "renew"
 	}
 	if sub != "renew" && sub != "status" {
-		return errors.New("usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]")
+		return errDevmodeWords
 	}
 	tok, err := c.loadDevmodeToken()
 	if err != nil {

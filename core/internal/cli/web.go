@@ -3,6 +3,7 @@ package cli
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -15,6 +16,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
@@ -176,7 +178,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 	b.serves = true
 	s := &web.Server{Token: token, Beam: &web.Beam{Path: b.beamNow, TV: tv, Speaker: b.wantSp, Env: b.webEnv(tv),
 		Scenes: filepath.Join(config.ConfigDir(), "scenes"), IsCommand: isCommand,
-		About: webKind}}
+		About: webKind, Inside: b.webInside}}
 	code := b.stoppably(ctx, func(ctx context.Context) int {
 		served := make(chan error, 1)
 		go func() { served <- s.Serve(ctx, l) }()
@@ -195,6 +197,32 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 		return 0
 	}
 	return code
+}
+
+// webInside is what present status or cast status prints, for the page, which asks every few
+// seconds: asked here, unless cast is another program.
+func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
+	switch words[0] {
+	case "present":
+		if !b.isThisProgram(b.beamNow()) {
+			return "", false
+		}
+		state, err := presentationNow(ctx)
+		if err != nil {
+			return "", false
+		}
+		text, err := json.Marshal(state)
+		return string(text), err == nil
+	case "cast":
+		path, err := exec.LookPath("cast")
+		if err != nil { // (then it's the one beside beam)
+			path = filepath.Join(filepath.Dir(b.beamNow()), "cast")
+		}
+		if b.isThisProgram(path) {
+			return caster.StatusNow(ctx)
+		}
+	}
+	return "", false
 }
 
 // webEnv filters the selected TV and speaker from the server's child environment.

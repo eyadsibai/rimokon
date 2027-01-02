@@ -12,11 +12,11 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -142,9 +142,9 @@ type description struct {
 }
 
 var (
-	bracketed = regexp.MustCompile(`^\[([\p{L}\p{N}_]+)\]\s*`)
+	bracketed = lazy.Pattern(`^\[([\p{L}\p{N}_]+)\]\s*`)
 	// The check aiomusiccast makes for Home Assistant: Yamaha's X_device block names this path
-	yamahaControl = regexp.MustCompile(`<yamaha:X_yxcControlURL>\s*/YamahaExtendedControl/v1/?\s*</yamaha:X_yxcControlURL>`)
+	yamahaControl = lazy.Pattern(`<yamaha:X_yxcControlURL>\s*/YamahaExtendedControl/v1/?\s*</yamaha:X_yxcControlURL>`)
 )
 
 // describe reads a UPnP device description.

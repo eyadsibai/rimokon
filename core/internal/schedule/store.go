@@ -9,13 +9,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -60,9 +61,9 @@ type fileState struct {
 	Records []json.RawMessage `json:"records"`
 }
 
-var idPattern = regexp.MustCompile(`^[a-f0-9]{24}$`)
-var revisionPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
-var scenePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+var idPattern = lazy.Pattern(`^[a-f0-9]{24}$`)
+var revisionPattern = lazy.Pattern(`^[a-f0-9]{64}$`)
+var scenePattern = lazy.Pattern(`^[a-zA-Z0-9_-]{1,128}$`)
 
 func SceneName(name string) bool { return scenePattern.MatchString(name) }
 func (p Plan) valid() bool {
@@ -291,12 +292,12 @@ func active(rows []Record) bool {
 }
 func (s Store) Change(ctx context.Context, id string, remove bool, stop func(removeUnits bool) error) error {
 	if !idPattern.MatchString(id) {
-		return errors.New("no schedule with that ID")
+		return exitcode.Wrong("no schedule with that ID")
 	}
 	return s.locked(ctx, func(rows []Record) error {
 		idx := slices.IndexFunc(rows, func(r Record) bool { return r.ID == id })
 		if idx < 0 {
-			return errors.New("no schedule with that ID")
+			return exitcode.Wrong("no schedule with that ID")
 		}
 		if remove {
 			rows = slices.Delete(rows, idx, idx+1)

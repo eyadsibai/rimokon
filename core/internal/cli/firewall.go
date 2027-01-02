@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -24,6 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -32,7 +32,7 @@ func (b *beam) waitTV(ctx context.Context, name string, args []string) int {
 	secs := 40
 	if len(args) > 0 {
 		n, err := strconv.Atoi(args[0])
-		if err != nil || !py.IsDigits(args[0]) || n > 1<<20 {
+		if err != nil || !py.IsDigits(args[0]) || n > 1<<20 || len(args) > 1 {
 			return b.die("usage: rimokon wait-tv [seconds]")
 		}
 		secs = n
@@ -103,7 +103,7 @@ func ufwRules(ip netip.Addr) (file, anywhere string) {
 	return ufwDir + "/user6.rules", "::/0" // setup finds no such TV, but the config may have one
 }
 
-var tuples = regexp.MustCompile(`(?m)^### tuple.*$`)
+var tuples = lazy.Pattern(`(?m)^### tuple.*$`)
 
 // firewall is beam firewall [remove] for the TV name: the rules casting needs. The TV fetches
 // files from us over TCP and answers DLNA discovery over UDP from a random port, which ufw's
@@ -310,10 +310,10 @@ func letIn(tv *config.Dict) string {
 }
 
 // ourRule is a rule as ufw keeps it, of the shape Rimokon adds: from one address, to ports.
-var ourRule = regexp.MustCompile(`^### tuple ### allow (any|tcp|udp) ([0-9][0-9,:]*) (\S+) any (\S+) in(?: comment=([0-9a-f]+))?$`)
+var ourRule = lazy.Pattern(`^### tuple ### allow (any|tcp|udp) ([0-9][0-9,:]*) (\S+) any (\S+) in(?: comment=([0-9a-f]+))?$`)
 
 // ourComment is what Rimokon, or Beam before it, wrote at a rule.
-var ourComment = regexp.MustCompile(`^(?:rimokon: rimokon (?:cast|screen)|beam: beam cast) \(`)
+var ourComment = lazy.Pattern(`^(?:rimokon: rimokon (?:cast|screen)|beam: beam cast) \(`)
 
 // closeFirewall takes away Rimokon's rules for the TV at ip: those for today's ports, and those
 // with its comment, whatever the ports were then: casting's, the wireless screen's, or both. open is

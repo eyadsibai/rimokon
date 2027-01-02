@@ -23,13 +23,6 @@ func (s *Speaker) Input(ctx context.Context, value string) error {
 	return s.withConn(ctx, func(c *connection) error { return c.change("SI", value, validLabel) })
 }
 
-func (s *Speaker) SoundMode(ctx context.Context, value string) error {
-	if !ValidMode(value) {
-		return device.Errorf(device.ErrCantDo, "unknown AVR sound mode. See rimokon help speaker")
-	}
-	return s.withConn(ctx, func(c *connection) error { return c.change("MS", value, validLabel) })
-}
-
 // LinkPower handles explicit TV-to-receiver wake and input selection. IP
 // Control is a one-shot unauthenticated protocol: an asynchronous power event,
 // or an AVR at the same address later, cannot prove continuity of that wake.

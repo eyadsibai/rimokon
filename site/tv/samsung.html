@@ -48,7 +48,7 @@
   <div class="which">
    <h1 id="name">Samsung</h1>
    <p>Samsung TVs with Tizen, from 2016 or newer. An older one gets no remote, but it may still take casts, like <a href="dlna.html">other TVs with DLNA</a>.</p>
-   <p>Tested with a simulator of Samsung’s remote control, not yet on a real TV.</p>
+   <p>Tested with a simulator of Samsung’s remote control, not yet on a real TV. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#a-samsung-tv">What to try on yours</a></p>
    <div class="actions"><a class="go" href="../#install">Install Rimokon</a></div>
   </div>
   <div class="answers">
@@ -60,7 +60,7 @@
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#type"/></svg></span>Typing<span class="vh">: No</span></li>
     <li class="a-y"><span class="cap"><svg class="i" aria-hidden="true"><use href="#play"/></svg></span>YouTube<span class="vh">: Yes</span></li>
     <li class="a-y"><span class="cap"><svg class="i" aria-hidden="true"><use href="#cast"/></svg></span>Casting<span class="vh">: Yes</span></li>
-    <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#window"/></svg></span>Linux remote<span class="vh">: No</span></li>
+    <li class="a-y"><span class="cap"><svg class="i" aria-hidden="true"><use href="#window"/></svg></span>Linux remote<span class="vh">: Yes</span></li>
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#shot"/></svg></span>Screenshots<span class="vh">: No</span></li>
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#playing"/></svg></span>What’s playing<span class="vh">: No</span></li>
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#message"/></svg></span>Messages<span class="vh">: No</span></li>
@@ -75,7 +75,7 @@
   <div>
    <h2 id="switch">Switch on first</h2>
    <dl class="settings">
-    <div><dt>Power On with Mobile</dt><dd>In General &gt; Network &gt; Expert Settings. Rimokon needs it to turn the TV on.</dd></div>
+    <div><dt>Power On with Mobile</dt><dd>In General or Connection &gt; Network &gt; Expert Settings. Rimokon needs it to turn the TV on.</dd></div>
    </dl>
   </div>
   <div class="pairing">
@@ -100,12 +100,12 @@
    <div><dt><code>rimokon app netflix</code></dt><dd>Open an app by its name. Many TVs from 2020 or newer don’t list their apps; there it’s the apps Rimokon knows.</dd></div>
    <div><dt><code>rimokon youtube LINK</code></dt><dd>Play a YouTube video in the TV’s own YouTube app.</dd></div>
    <div><dt><code>rimokon cast movie.mkv</code></dt><dd>On most models: play files, folders and web links, with subtitles. What the TV can’t play is converted.</dd></div>
+   <div><dt><code>rimokon remote --window</code></dt><dd>The remote in a window, on Linux with Quickshell. Use its keys: the touchpad does nothing on a Samsung TV.</dd></div>
    <div><dt><code>rimokon key --hold 1s right</code></dt><dd>Hold a key down, for up to 30 seconds.</dd></div>
   </dl>
   <h3 id="cant">What it can’t do</h3>
   <ul class="nots">
    <li>Type into the TV’s search boxes.</li>
-   <li>Use the remote window on Linux.</li>
    <li>Show the TV’s screen on your computer.</li>
    <li>Say what’s playing in the TV’s own apps.</li>
    <li>Show a short message over what’s on.</li>
@@ -118,7 +118,7 @@
   <div>
    <h2 id="wrong">If something’s wrong</h2>
    <h3>The TV doesn’t ask</h3>
-   <p>Open Settings &gt; General &gt; External Device Manager &gt; Device Connect Manager &gt; Device List on the TV and remove Beam. Then run <code>rimokon pair</code>.</p>
+   <p>Open Settings &gt; General or Connection &gt; External Device Manager &gt; Device Connect Manager &gt; Device List on the TV and remove Beam. Then run <code>rimokon pair</code>.</p>
    <h3>The TV doesn’t turn on</h3>
    <p>Check Power On with Mobile, above. Rimokon also needs the TV’s MAC address, which <code>rimokon setup</code> saves while the TV is on.</p>
    <h3>“another device answers at the TV’s address”</h3>

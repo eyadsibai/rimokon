@@ -16,6 +16,10 @@
 // it went well; a zone it hasn't answers response_code 3, a volume out of the zone's range 4.
 // The main zone's range is 0-161, as many receivers', zone2's 0-60 in steps of 2.
 //
+// A zone given programs (Set) has sound programs: sound_program_list in getFeatures (4.2),
+// sound_program in getStatus (5.1), and setSoundProgram?program=ID (5.8), which answers 4
+// (Invalid Parameter, section 10) for one that isn't in the list.
+//
 // For tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set), which can have
 // it answer in ways no client should take.
 //
@@ -75,9 +79,10 @@ type Request struct{ Path, Agent string }
 type State struct {
 	Host       string
 	Zones      map[string]Zone
-	Mode       string // one of Modes
-	Code       int    // the response_code every YXC answer has (0: as normal)
-	NoRange    bool   // getFeatures leaves out range_step
+	Programs   map[string]string // the sound program each zone is at, of those that have any
+	Mode       string            // one of Modes
+	Code       int               // the response_code every YXC answer has (0: as normal)
+	NoRange    bool              // getFeatures leaves out range_step
 	Requests   []Request
 	Redirected int // how often /_sim/redirected was reached
 }
@@ -161,13 +166,16 @@ func (s *Sim) reset() {
 func (s *Sim) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := State{Host: s.host, Zones: map[string]Zone{}, Mode: s.mode, Code: toInt(s.code), NoRange: s.noRange,
+	st := State{Host: s.host, Zones: map[string]Zone{}, Programs: map[string]string{}, Mode: s.mode, Code: toInt(s.code), NoRange: s.noRange,
 		Requests: slices.Clone(s.requests), Redirected: s.redirected}
 	for _, name := range s.zones.Keys {
 		z := s.zone(name)
 		mute, _ := z.Get("mute").(bool)
 		st.Zones[name] = Zone{Min: toInt(z.Get("min")), Max: toInt(z.Get("max")), Step: toInt(z.Get("step")),
 			Volume: toInt(z.Get("volume")), Mute: mute}
+		if program, ok := z.Get("program").(string); ok {
+			st.Programs[name] = program
+		}
 	}
 	return st
 }
@@ -201,7 +209,9 @@ func (s *Sim) stateJSON() string {
 // Set changes the speaker, as POST /_sim/set does: all of it, or, when a value is wrong, none
 // (but reset). It takes:
 //   - "zones": {"<zone>": {"min", "max", "step", "volume", "mute"}}, merged into what's there
-//     (a new zone starts as main did);
+//     (a new zone starts as main did). It can also have "programs", the sound programs it lists,
+//     "program", the one it's at, and "program_code": what every setSoundProgram answers, and it
+//     changes nothing (0: it says that it did);
 //   - "mode": how it answers, one of Modes;
 //   - "code": the response_code every YXC answer has (0: as normal);
 //   - "no_range": true: getFeatures leaves out range_step (a client falls back to max_volume);
@@ -242,6 +252,11 @@ func (s *Sim) set(changes *py.Object) error {
 		for _, k := range []string{"min", "max", "step", "volume"} {
 			_, whole := wholeNumber(z.Get(k))
 			ok = ok && (!z.Has(k) || whole)
+		}
+		_, list := z.Get("programs").([]any)
+		_, whole := wholeNumber(z.Get("program_code"))
+		if z.Has("programs") && !list || z.Has("program_code") && !whole {
+			return errors.New("zones: programs is a list, program_code a whole number")
 		}
 		if _, isBool := z.Get("mute").(bool); !ok || z.Has("mute") && !isBool {
 			return errors.New("zones: min, max, step and volume are whole numbers, mute true or false")

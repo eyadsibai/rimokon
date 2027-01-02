@@ -69,7 +69,7 @@ func TestRead_WhatsRefused(t *testing.T) {
 	for _, args := range [][]string{{"-n"}, {"-n", "x"}, {"-nx"}, {"--component", "A b"}, {"--component="},
 		{"--level", "LOUD"}, {"--level"}, {"--lines", "3"}, {"cast"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			h.Beam(append([]string{"logs"}, args...)...).Want(1, "", "beam: "+logsUsage)
+			h.Beam(append([]string{"logs"}, args...)...).Want(2, "", "beam: "+logsUsage)
 		})
 	}
 }

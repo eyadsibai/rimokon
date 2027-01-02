@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
@@ -303,12 +304,11 @@ func TestStatus(t *testing.T) {
 	if !errors.Is(err, device.ErrUnreachable) || err.Error() != "TV at 127.0.0.1 not reachable. Is it on? Try: rimokon on" {
 		t.Errorf("not JSON: %v", err)
 	}
-	// the volume's failure is dlna's, in its voice
+	// the volume is asked for over DLNA: its failure is said as it is
 	tv.set(func() { tv.info = "" })
 	d = tv.driver()
 	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 0, false, errors.New("no answer") }
-	var te *device.ToolError
-	if _, err = connect(t, d).Status(ctx); !errors.As(err, &te) || err.Error() != "dlna: no answer" {
+	if _, err = connect(t, d).Status(ctx); err == nil || err.Error() != "no answer" {
 		t.Errorf("dlna failing: %v", err)
 	}
 }
@@ -452,10 +452,13 @@ func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	if err := config.WritePrivate(tok, []byte("87654321")); err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []string{"ms.channel.unauthorized", "ms.channel.timeOut"} {
+	for event, toDo := range map[string]string{
+		"ms.channel.unauthorized": "It refuses this computer: " + offTheList,
+		"ms.channel.timeOut":      "Try again and accept the prompt on the TV. If it shows none, " + offTheList,
+	} {
 		tv.set(func() { tv.deny, tv.extra = event, "31415926 https://example.com/private" })
 		err := connect(t, tv.driver()).Key(context.Background(), "up")
-		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). Is it on and paired?"
+		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
 		if !errors.Is(err, device.ErrNotPaired) || err == nil || err.Error() != want {
 			t.Errorf("%s: %v", event, err)
 		}
@@ -563,17 +566,20 @@ func TestApps(t *testing.T) {
 	if _, err := os.Stat(note); err != nil || !s.wontList() {
 		t.Errorf("the note: %v", err)
 	}
-	if f := s.FallbackApps(); len(f) == 0 || f[0] != (device.App{ID: "3201907018807", Name: "Netflix"}) {
-		t.Errorf("fallback: %v", f[:1])
+	if f, ok := s.FallbackApps(device.Unsupported("list its apps")); !ok || len(f) == 0 || f[0] != (device.App{ID: "3201907018807", Name: "Netflix"}) {
+		t.Errorf("fallback: %v, %v", ok, f)
+	}
+	if f, ok := s.FallbackApps(errors.New("no TV set up")); ok || f != nil {
+		t.Errorf("with no TV to guess for: %v, %v", ok, f)
 	}
 	tv.set(func() { tv.listApps = "yes" })
 	if _, err := connect(t, tv.driver()).Apps(ctx); err != nil || fileExists(note) {
 		t.Errorf("listed again: %v, the note there %v", err, fileExists(note))
 	}
-	// a TV that doesn't answer: unlisted, and nothing noted
+	// a TV that doesn't answer: that's why there's no list, and nothing is noted
 	d := tv.driver()
 	d.tlsPort = "1"
-	if _, err := connect(t, d).Apps(ctx); !errors.Is(err, device.ErrUnsupported) || fileExists(note) {
+	if _, err := connect(t, d).Apps(ctx); !errors.Is(err, device.ErrUnreachable) || fileExists(note) {
 		t.Errorf("unreachable: %v, note %v", err, fileExists(note))
 	}
 }
@@ -848,5 +854,18 @@ func TestOddAddressesNeverSayTheToken(t *testing.T) {
 	ue := &url.Error{Op: "parse", URL: "wss://h:8002/x?token=27182818", Err: errors.New("invalid")}
 	if err := dialErr(fmt.Errorf("dial: %w", ue)); strings.Contains(err.Error(), "27182818") || !errors.Is(err, device.ErrCantDo) {
 		t.Errorf("url.Error: %v", err)
+	}
+}
+
+// All that opening an app may wait for, one after another, fits in what the phone page and the agents' tool give it.
+func TestAnAppIsOpenedInTheTimeThereIs(t *testing.T) {
+	ids := 0
+	for _, a := range apps.Known("samsung") {
+		ids = max(ids, len(a.Samsung))
+	}
+	const first = 2 * time.Second // whether it's on
+	longest := first + wakeWait + time.Duration(ids)*restWait + sdbWait + time.Second + dialWait + connectWait + appListWait + restWait
+	if longest > device.AppLaunchWait {
+		t.Errorf("it may take %v, and gets %v", longest, device.AppLaunchWait)
 	}
 }

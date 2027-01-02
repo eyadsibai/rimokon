@@ -1290,8 +1290,6 @@ func casterRuns(r *runner) bool {
 	return true
 }
 
-// The simulator tests shorten the waits a real TV needs (TestMain); the
-// real run must keep them.
 // What ran out of time is named, also when that's while a command runs.
 func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 	ctx := context.Background()
@@ -1329,6 +1327,8 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 	}
 }
 
+// The simulator tests shorten the waits a real TV needs (TestMain); the
+// real run must keep them.
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
 	same(t, askedWaits, [5]time.Duration{6 * time.Second, 4 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})

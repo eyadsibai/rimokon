@@ -42,10 +42,10 @@ func TestMain(m *testing.M) { contract.Main(m, contract.Programs{"sonos": soco})
 const (
 	loopback   = "127.0.0.1" // the speakers' address
 	liveTV     = "com.webos.app.livetv"
-	tvStatus   = "power:   Active\napp:     " + liveTV + "\nvolume:  12 \n"
+	tvStatus   = "power:   Active\napp:     " + liveTV + "\nvolume:  12\n"
 	prompt     = "Accept the pairing prompt on the TV...\n"
 	notSonos   = "beam: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"
-	badVolume  = "speaker: the volume is a number from 0 to 100\n"
+	badVolume  = "beam: the volume is a number from 0 to 100, up or down\n"
 	sonosUsage = "beam: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"
 	deadProxy  = "http://127.0.0.1:9" // nothing answers there
 	pid        = "-1234"              // the HEOS simulator's player at its address
@@ -82,7 +82,7 @@ func newLinked(t *testing.T, link string) *home {
 	h.tvHost = h.tv.Host()
 	h.Stub("avahi-resolve", "exit 1") // mDNS finds no TV
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (h.tvHost) + "'\n")
-	h.Home.Beam("vol").Want(0, "volume:  12 \n", prompt) // pairs
+	h.Home.Beam("vol").Want(0, "12\n", prompt) // pairs
 	h.tv.Set(to{"clear": true})
 	h.config()
 	return h

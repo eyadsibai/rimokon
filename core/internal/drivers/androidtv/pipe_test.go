@@ -186,15 +186,15 @@ func TestPipe(t *testing.T) {
 	if k := pressed(sim)[n:]; len(k) == 0 || k[0] != codes(t, "POWER")[0] || len(k) > 1 && k[1] == k[0] {
 		t.Errorf("woken with %v", k)
 	}
-	if got := p.errs.String(); got != `androidtv pipe: key: unknown key 'bogus'
-androidtv pipe: move: not enough values to unpack (expected 2, got 1)
-androidtv pipe: move: too many values to unpack (expected 2)
-androidtv pipe: move: could not convert string to float: 'x'
-androidtv pipe: move: could not convert string to float: 'y'
-androidtv pipe: scroll: could not convert string to float: ''
-androidtv pipe: scroll: could not convert string to float: 'x'
-androidtv pipe: del: invalid literal for int() with base 10: 'x'
-androidtv pipe: del: that's too many
+	if got := p.errs.String(); got != `rimokon pipe: key: unknown key 'bogus'
+rimokon pipe: move: not enough values to unpack (expected 2, got 1)
+rimokon pipe: move: too many values to unpack (expected 2)
+rimokon pipe: move: could not convert string to float: 'x'
+rimokon pipe: move: could not convert string to float: 'y'
+rimokon pipe: scroll: could not convert string to float: ''
+rimokon pipe: scroll: could not convert string to float: 'x'
+rimokon pipe: del: invalid literal for int() with base 10: 'x'
+rimokon pipe: del: that's too many
 ` {
 		t.Errorf("said %s", got)
 	}
@@ -310,7 +310,7 @@ func TestPipeSaysErrorsAsTheyCome(t *testing.T) {
 	p := pipeTo(t, d)
 	p.send("text secret")
 	eventually(t, "the error", func() bool { return p.errs.String() != "" })
-	if got := p.errs.String(); got != "androidtv: the TV reported an error (it refused remote_ime_batch_edit)\n" {
+	if got := p.errs.String(); got != "rimokon: the TV reported an error (it refused remote_ime_batch_edit)\n" {
 		t.Errorf("said %q", got)
 	}
 }
@@ -345,7 +345,7 @@ func TestPipePlaying(t *testing.T) {
 	time.Sleep(30 * playTick)
 	p.send("seek 5")
 	eventually(t, "the seek's failure", func() bool {
-		return strings.Contains(p.errs.String(), "pipe: seek: the TV") || strings.Contains(p.errs.String(), "\nandroidtv pipe: seek: ")
+		return strings.Contains(p.errs.String(), "pipe: seek: the TV") || strings.Contains(p.errs.String(), "\nrimokon pipe: seek: ")
 	})
 	p.in.Close()
 	if err := p.ends(); err != nil {
@@ -363,7 +363,7 @@ func TestPipeWithNoAdbAnswer(t *testing.T) {
 	p.send("key up", "seek 5")
 	eventually(t, "the key", func() bool { return len(pressed(sim)) == 1 })
 	eventually(t, "why there's no playbar", func() bool {
-		return p.errs.String() == "androidtv pipe: network debugging is set up but adb can't reach the TV; no playbar (see: rimokon -t living tv adb status)\n"
+		return p.errs.String() == "rimokon pipe: network debugging is set up but adb can't reach the TV; no playbar (see: rimokon -t living tv adb status)\n"
 	})
 	p.in.Close()
 	if err := p.ends(); err != nil || strings.Contains(p.out.String(), "playing") {
@@ -399,7 +399,7 @@ func TestAnErrorWithNoName(t *testing.T) {
 		t.Errorf("said early: %q", said.String())
 	}
 	s.Close()
-	if said.String() != "androidtv: the TV reported an error\n" {
+	if said.String() != "rimokon: the TV reported an error\n" {
 		t.Errorf("said %q", said.String())
 	}
 }
@@ -502,7 +502,7 @@ func TestPlayWatchAndSeeks(t *testing.T) {
 	w, out, errs = watching()
 	w.seek(bg, &tasks, 130)
 	tasks.Wait()
-	if out.String() != "" || !strings.HasPrefix(errs.String(), "androidtv pipe: seek: ") || w.gen != 1 || w.seeking {
+	if out.String() != "" || !strings.HasPrefix(errs.String(), "rimokon pipe: seek: ") || w.gen != 1 || w.seeking {
 		t.Errorf("said %s%s, gen %d", out.String(), errs.String(), w.gen)
 	}
 	// nothing when the pipe is closing
@@ -524,7 +524,7 @@ func TestALinkRefusedLate(t *testing.T) {
 	s := open(t, d)
 	s.event(remotev2.Event{Kind: remotev2.EventError, Refused: []string{"remote_app_link_launch_request"}})
 	s.Close()
-	if said.String() != "androidtv: the TV reported an error (it refused remote_app_link_launch_request)\n" {
+	if said.String() != "rimokon: the TV reported an error (it refused remote_app_link_launch_request)\n" {
 		t.Errorf("said %q", said.String())
 	}
 }

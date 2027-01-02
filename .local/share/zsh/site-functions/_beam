@@ -88,7 +88,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'test-screen:show patterns for a visual screen check'
       'pair:pair with the TV again'
       'sonos:control the Sonos speaker'
-      'speaker:control a receiver'
+      'speaker:sound mode, or control a receiver'
       'vol:volume: the TV, or its speaker'
       'mute'
       'unmute'
@@ -249,9 +249,9 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'youtube:play a YouTube video'
       'key:press remote keys'
       'remote:interactive remote in this terminal'
+      'pipe:drive one connection from stdin'
       'cast:play videos on the TV'
       'pair:pair with a TV'
-      'find:look for TVs on the network'
       'host:the TV'\''s address'
     ) ;;
     androidtv) cmds=(

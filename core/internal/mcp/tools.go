@@ -11,11 +11,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -30,11 +33,11 @@ type tool struct {
 
 // limits are how long each tool's command may take.
 var limits = map[string]time.Duration{"status": 30, "list_tvs": 15, "list_speakers": 15, "power_on": 60,
-	"power_off": 60, "volume": 30, "open_app": 30, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
+	"power_off": 60, "volume": 30, "open_app": device.AppLaunchWait / time.Second, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
 	"cast_control": 30, "youtube_search": 45, "youtube_play": 60}
 
-var tools = func() map[string]*tool {
-	list, err := py.Load(words.Tools)
+var tools = sync.OnceValue(func() map[string]*tool {
+	list, err := py.Load(words().Tools)
 	if err != nil {
 		panic(err)
 	}
@@ -44,7 +47,7 @@ var tools = func() map[string]*tool {
 		all[name] = &tool{name, py.AsObject(py.AsObject(v).Get("inputSchema")), limits[name] * time.Second}
 	}
 	return all
-}()
+})
 
 // ---------- the arguments ----------
 
@@ -184,7 +187,7 @@ func isLink(s, start string) bool {
 	return len(s) > len(start) && strings.ToLower(s[:len(start)]) == start && !strings.ContainsFunc(s, py.IsSpace)
 }
 
-var youtubeHost = regexp.MustCompile(`(?i)^https://([a-z]+\.)?(youtube\.com|youtu\.be)/`)
+var youtubeHost = lazy.Pattern(`(?i)^https://([a-z]+\.)?(youtube\.com|youtu\.be)/`)
 
 func youtubeVideo(v string) (string, error) {
 	if youtube.IsID(v) {

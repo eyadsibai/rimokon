@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,11 +14,18 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const sdbPort = "26101"
 const sdbMaxList = 2 << 20
+
+// sdbWait is how long sdb may take to list a TV's apps.
+var sdbWait = 10 * time.Second
+
+// inSDB says whether sdb lists the TV's apps: the user says so, and has connected it to the TV that's saved.
+func (d *Driver) inSDB() bool { return d.sdb && !d.elsewhere() }
 
 // sdbApps reads the installed-app inventory on a TV already connected in Tizen
 // Developer Mode. Always select its serial, even when sdb knows only one device.
@@ -28,7 +34,7 @@ func sdbApps(ctx context.Context, host string) ([]device.App, error) {
 	if err != nil {
 		return nil, device.Errorf(device.ErrCantDo, "sdb isn't installed; add Tizen Studio's tools directory to PATH")
 	}
-	wait, cancel := context.WithTimeout(ctx, 10*time.Second)
+	wait, cancel := context.WithTimeout(ctx, sdbWait)
 	defer cancel()
 	serial := net.JoinHostPort(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"), sdbPort)
 	cmd := exec.CommandContext(wait, path, "-s", serial, "shell", "0", "vd_applist")
@@ -61,7 +67,7 @@ func (b *sdbOutput) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-var sdbAppID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
+var sdbAppID = lazy.Pattern(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func parseSDBApps(raw string) ([]device.App, error) {
 	count, rows := -1, 0

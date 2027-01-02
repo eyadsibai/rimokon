@@ -173,6 +173,15 @@ Owner approval first. This is **not tried on a real TV yet**. The launcher can c
 | C | Leave B's page open, select the same room on the owner phone page, tap **testfilm** once and check the visible title again. Keep account details out of the pictures. If either trial misses A, report the mismatch so LG can fall back to the app. |
 | D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
 
+### Sound Share on LG (#716), read-only
+
+With the owner's permission, wait for an **already paired, already on** LG to show Sound Share during normal use. Use the configured room in place of `den`. If the TV is off or asks to pair, stop. Leave the screen, Bluetooth and audio routing alone.
+
+1. Note whether the TV itself shows a waiting screen or a source, without recording its name. Run `rimokon -t =den tv foreground`. Expect `com.webos.app.btspeakerapp`.
+2. Run `rimokon -t =den tv status`. Expect the same `app:` and `screen:  Sound Share (Bluetooth speaker)`.
+3. Run `rimokon -t =den status --json | jq '.tv | {app, app_name, app_builtin}'`. Check that the ID is unchanged, the name matches the screen line and the key is `soundShare`. Check the same room's remote if already open. No connection state or peer should be inferred.
+4. If the viewer later changes screens on their own, repeat the status check and verify that the old label clears. Save only the three fields, the TV model and the webOS version. Launch, close and the HDMI return are simulator checks only.
+
 ### Power, apps and inputs
 
 | Do | You should see | Put back |
@@ -216,6 +225,59 @@ Only run these manually with the maintainer's permission, an LG in Developer Mod
 | With the valid saved session and the renewal timer installed but off, run `rimokon setup`, decline the renewal offer, then repeat with `rimokon setup --yes` | First the timer stays off, then it is enabled and running. | Restore the timer's previous state. |
 | Run `rimokon screen setup` followed by `rimokon screen pair` | The guide recognizes the newly installed Moonlight and pairs it using the PIN from the TV. | Restore the previous Sunshine pairing if changed. |
 
+### A Samsung TV
+
+Rimokon has only been tried with a simulated Samsung TV, and the automated checks above are for an LG. So [a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) about a real one helps, also when everything works. Say which model it is and its software version, which the TV shows under **Settings > Support > About This TV**, but not its serial number. If something fails, add the file that `rimokon logs --bundle` writes. Addresses and names are taken out of it.
+
+Set the TV up with `rimokon setup`, choose it with `rimokon use <name>` if you have other TVs, and keep its own remote at hand. What's in [Picture and sound](#picture-and-sound) can be tried on a Samsung TV too, except for notices, screenshots and typing.
+
+Pairing, with the TV on:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon pair`, and allow it on the TV | The TV asks once, and its question stays until you answer. Then Rimokon says that it's paired. Record how many seconds the question took to come | Nothing |
+| `rimokon key home`, then `rimokon key right right` | The Home screen, then the focus two places to the right. The TV doesn't ask again | `rimokon key left left` |
+| `rimokon pair`, and leave the TV's question alone | Rimokon gives up after 45 seconds at most. Record what it says, and whether the question goes away by itself. `rimokon key right` still works | `rimokon key left` |
+| `rimokon pair`, and refuse it on the TV. Then `rimokon pair` once more | Rimokon says that the TV refused, and where the TV keeps its Device List. The second time the TV doesn't ask at all. Record where you found that list | Take this computer off the list, then `rimokon pair`, and allow it |
+
+Holding a key. Rimokon only tells the TV when the key goes down and when it comes up:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon key home`, then `rimokon key --hold 3s right` | The focus moves on for three seconds and gets faster, as when you hold that arrow on the TV's own remote. Record it if the focus moves one place only | `rimokon key home` |
+| Hold an arrow in each remote that you use: the Remote window, with the mouse and on the keyboard, the [phone page](using-beam.md#from-your-phone), and `RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote` in Kitty | The same, and it stops when you let go. A short press still moves one place | `rimokon key home` |
+| Hold an arrow on the phone page, and lock the phone meanwhile | The focus stops within three seconds | `rimokon key home` |
+| `rimokon key --hold 30s right`, and turn this computer's Wi-Fi off after two seconds | Nobody knows yet. Record whether the focus goes on, for how long, and whether a press of the same arrow on the TV's own remote stops it | Turn the Wi-Fi on, then `rimokon key home` |
+
+Apps, and a TV that's asleep. First turn on **Power On with Mobile** on the TV, under General or Connection > Network > Expert Settings:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon off`, wait a minute, then `rimokon app netflix` | The TV goes off, then comes on with Netflix open. Record the seconds. On The Frame, record whether it goes off or shows its art | `rimokon key home` |
+| The same, but tap Netflix on the phone page | The same. The button waits until the TV has opened it | `rimokon key home` |
+| `rimokon apps --all` | The apps on the TV. Many models from 2020 or newer don't list them, and Rimokon says so | Nothing |
+| With Developer Mode and `sdb` [set up](using-beam.md#app-buttons-your-favourites): `rimokon apps --all`, then `rimokon app <one that you installed from a computer>` | The app is in the list, and it opens. If Rimokon says that the TV doesn't have it, record what its ID looks like: digits only, or letters and a dot | `rimokon key home` |
+
+A remote that stays open:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon remote`. Leave it alone for two minutes, then press the right arrow | The focus moves at once, and the TV doesn't ask again | `q` |
+| `rimokon remote`, and meanwhile `rimokon key left left` in another terminal. Then press the right arrow in the remote | The focus moves two places to the left, then one to the right, and the TV doesn't ask again. Record it if the remote stops working | `q` |
+| `RIMOKON_DEBUG=1 rimokon remote`, press the right arrow, then `q`. Then `rimokon logs -n 20 \| grep pings` | A line that ends in `the TV answers pings`. Record it if there's none: then a key that you press while the TV hangs may reach it late | Nothing |
+| Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing. Rimokon makes about one short connection a second to the TV meanwhile. Record it if a message shows, or if the TV gets slow | Close the window |
+
+The TV's certificate. A device that has taken both your TV's address and its MAC address [gets the pairing token](using-beam.md#when-a-tv-changes-address), as nothing tells it from your TV. Rimokon could remember the TV's certificate, or the key in it, and refuse any other. That only works if the TV keeps one of them for good, and nobody has checked that yet ([#270](https://github.com/eyadsibai/rimokon/issues/270)). This reads the certificate from a TV that's on, and changes nothing:
+
+```sh
+TV="$(rimokon tv host)"
+CERT="$(openssl s_client -connect "$TV:8002" </dev/null 2>/dev/null)"
+printf '%s\n' "$CERT" | openssl x509 -noout -fingerprint -sha256 -dates
+printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256
+```
+
+It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. Send only what this prints, as the certificate itself may have the TV's ID in it.
+
 ### The Omarchy bar and the remote
 
 | Do | You should see or feel | Put back |
@@ -256,6 +318,8 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 |---|---|---|
 | With the speaker linked (`rimokon link <speaker>`), `rimokon vol up`, then `rimokon vol down` | The speaker gets one step louder, then back; the TV's own volume doesn't change | `rimokon vol <what it was>` |
 | `rimokon mute`, then `rimokon unmute` | The speaker goes quiet, then plays again | `rimokon unmute` |
+| On a Sonos soundbar, `rimokon speaker mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
+| `rimokon speaker mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon speaker mode <what was marked>` |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
 ### A Denon or Marantz IP Control receiver

@@ -11,7 +11,6 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -111,7 +111,7 @@ func (c *recordingConn) Read(p []byte) (int, error) {
 	return n, err
 }
 
-var hostName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$`)
+var hostName = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$`)
 
 // CheckHost is host as speaker.py's check_host gave it: an IP address in its usual form,
 // or a plain host name. Anything else, which could change a URL or a command line, is an
@@ -131,7 +131,7 @@ func Fail(kind error, msg string, err error) error {
 	return device.Wrap(kind, textfmt.Printable(msg), err)
 }
 
-var errnoPrefix = regexp.MustCompile(`^\[Errno -?\d+\] `)
+var errnoPrefix = lazy.Pattern(`^\[Errno -?\d+\] `)
 
 // Why is an operating system's failure as Python's OSError.strerror says it ("Connection
 // refused"); false for an error that isn't one.
