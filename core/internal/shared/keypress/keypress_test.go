@@ -369,3 +369,23 @@ func TestAPressEndsWithItsContext(t *testing.T) {
 		t.Errorf("the next: %v", err)
 	}
 }
+
+// A wait for a press that's too late already is over before it begins: what it would ask the TV isn't asked.
+func TestUntilOfALatePress(t *testing.T) {
+	t.Setenv("BEAM_TEST_KEY_WAIT", "0")
+	p := New(func(string) {})
+	defer p.End()
+	late := p.At("key UP", time.Now())
+	defer late.Done()
+	if err := Go(late.In(t.Context())); !errors.Is(err, ErrLate) {
+		t.Fatalf("the press: %v", err)
+	}
+	for range 1000 {
+		ctx, cancel := Until(late.In(t.Context()))
+		err := context.Cause(ctx)
+		cancel()
+		if !errors.Is(err, ErrLate) {
+			t.Fatalf("its wait: %v", err)
+		}
+	}
+}

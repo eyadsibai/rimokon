@@ -20,6 +20,8 @@ func TestTimingJudgesAJumpWhilePaused(t *testing.T) {
 	run := pausedJumpRun{to: 120, from: 10, done: 10.5, watched: 17.5, resumed: 17.6, end: 25}
 	refused := run
 	refused.refused, refused.answer = true, "answered HTTP 500, UPnP error 501"
+	kept := refused
+	kept.kept = true
 	for _, tc := range []struct {
 		name     string
 		run      pausedJumpRun
@@ -37,6 +39,10 @@ func TestTimingJudgesAJumpWhilePaused(t *testing.T) {
 		{"refused", refused, timingSample{0, paused, 40}, timingSample{0, "paused", 40}, 40, "refused it (answered HTTP 500, UPnP error 501), and 6.8 s later was at 40", true},
 		{"refused, then taken", refused, timingSample{0, paused, 40}, timingSample{0, "paused", 41}, 120, "played from 120", true},
 		{"refused, and made", refused, timingSample{0, paused, 120}, timingSample{0, "paused", 120}, 120, "was at 120", false},
+		{"refused and kept, and made as it plays on", kept, timingSample{0, paused, 40}, timingSample{0, "paused", 120}, 119,
+			"the TV refused it (answered HTTP 500, UPnP error 501), so it was kept, and 6.8 s later was at 40, PAUSED_PLAYBACK; Beam said 120, paused; resumed, the TV played from 119, and was at 126 at the end", true},
+		{"refused and kept, and never made", kept, timingSample{0, paused, 40}, timingSample{0, "paused", 120}, 40, "and was at 47 at the end", false},
+		{"refused and kept, and not shown", kept, timingSample{0, paused, 40}, timingSample{0, "paused", 40}, 120, "Beam said 40", false},
 		{"no word of where it is", run, timingSample{0, paused, -1}, timingSample{0, "paused", 120}, 120, "not seen: 40 samples of the TV before it, 0 after", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -61,7 +67,8 @@ func TestTimingJudgesAJumpWhilePaused(t *testing.T) {
 }
 
 // On the simulated LG: a jump it takes while Beam has paused it, one it refuses while something else
-// has, with its own answer, and a key that doesn't pause it. The journey goes on after each.
+// has, with its own answer, and makes as it plays on, and a key that doesn't pause it. The journey goes on
+// after each.
 func TestTimingOfJumpsWhilePaused(t *testing.T) {
 	f := setupFake(t)
 	before := f.tv.State()
@@ -87,7 +94,7 @@ func TestTimingOfJumpsWhilePaused(t *testing.T) {
 	for _, want := range []string{
 		`jump to 150, 0s after the remote paused: WRONG: the TV didn't pause, so none was made`,
 		`jump to 120, 1s after Beam paused: ok: paused at \d+, the TV took it, and \d\.\d s later was at 120, PAUSED_PLAYBACK; Beam said 120, paused; resumed, the TV played from 12\d`,
-		`jump to 90, 2s after another paused: ok: paused at (\d+), the TV refused it \(answered HTTP 500, UPnP error 501\), and \d\.\d s later was at \d+, PAUSED_PLAYBACK; Beam said \d+, paused; resumed, the TV played from 1\d\d`,
+		`jump to 90, 2s after another paused: ok: paused at 1\d\d, the TV refused it \(answered HTTP 500, UPnP error 501\), so it was kept, and \d\.\d s later was at 1\d\d, PAUSED_PLAYBACK; Beam said 90, paused; resumed, the TV played from \d+, and was at 9\d at the end`,
 	} {
 		if !regexp.MustCompile(`(?m)^e2e: ` + want + `$`).MatchString(diag.String()) {
 			t.Errorf("no line %q\n%s", want, diag.String())

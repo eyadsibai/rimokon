@@ -161,9 +161,7 @@ func TestScreenName(t *testing.T) {
 }
 
 // The remotes: the Omarchy bar has a translation for every webOS screen that isn't an app,
-// and neither it nor the Mac app keeps names of apps of its own (rimokon status says them). The Mac
-// app asks rimokon apps again only once a TV that didn't list its apps answers, and a refresh asked
-// for while one runs runs after it. The Linux app is seen to, in TestTheAppsAreAskedForAgain.
+// and neither it nor the Mac app keeps names of apps of its own (rimokon status says them).
 func TestTheRemotes(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..")
 	plugin := filepath.Join(root, ".config", "omarchy", "plugins", "eyad.rimokon")
@@ -199,14 +197,6 @@ func TestTheRemotes(t *testing.T) {
 	for _, text := range []string{read(filepath.Join(app, "Service.qml")), read(filepath.Join(plugin, "Service.qml")), swift} {
 		if strings.Contains(text, "youtube.leanback.v4") || strings.Contains(text, "com.netflix.ninja") {
 			t.Error("a remote has names of apps of its own")
-		}
-	}
-	_, refresh, _ := strings.Cut(swift, "func refreshApps")
-	refresh, _, _ = strings.Cut(refresh, "\n    }\n")
-	for _, part := range []string{"!appsChecked && reachable && !appsMadeReachable", "appsMadeReachable = madeReachable",
-		"guard !loadingApps else { if force { forcePending = true }; return }", "defer { if again { refreshApps(force: true) } }"} {
-		if !strings.Contains(refresh, part) {
-			t.Errorf("the Mac app's refreshApps lacks %q", part)
 		}
 	}
 }

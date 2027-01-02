@@ -49,6 +49,9 @@ func (m *member) look() {
 		if r, settled, goes := m.asks(l, settled); goes {
 			m.heeds(r, settled)
 		}
+		if l.state == "PLAYING" && m.state == "playing" && m.order.waits {
+			m.makesJump()
+		}
 	case l.state == "STOPPED" || l.state == "NO_MEDIA_PRESENT":
 		m.do(m.stops)
 		if !m.pos.stand.IsZero() || !m.pos.goesOn.IsZero() || !m.pos.eased.IsZero() {
@@ -125,7 +128,11 @@ func (m *member) lookStart(l looked, settled bool) {
 		m.tv.screen.stopOurs()
 		m.fail(why, "refused")
 	case stopped && l.why == "ERROR":
-		m.fail(errors.New("The Cast device couldn't play the video"), "refused")
+		if goes, err := m.inHD(true); err != nil {
+			m.fail(err, "failed")
+		} else if !goes {
+			m.fail(errors.New("The Cast device couldn't play the video"), "refused")
+		}
 	case stopped && l.why == "FINISHED" && m.on.mode != "app" && settled:
 		m.set("finished", "") // a short one, over between two looks
 	case m.heard.refuses(m.tv.screen.played(), l, now) || now.After(m.heard.deadline):
@@ -139,7 +146,7 @@ func (m *member) firstPlays(l looked, at float64, known bool) {
 	g := m.g
 	var from time.Time // when it said PLAYING, its clock standing at 0:00 since (#636)
 	said, waits, jumps := "", m.asked.pending > 0, false
-	if waits && m.takesHeldJump() {
+	if waits && m.takesHeldJump(m.asked.pending) {
 		jumps = true
 		m.jumped(m.asked.pending)
 		m.do(func() { // its old place is its start, not the place it was to be
@@ -181,10 +188,21 @@ func (m *member) firstPlays(l looked, at float64, known bool) {
 	m.set("playing", said)
 }
 
+// makesJump is as the queue's player's: a TV that plays again goes where it was told to while it was paused.
+func (m *member) makesJump() {
+	to := m.order.there
+	if m.takesHeldJump(to) {
+		m.jumped(to)
+	} else if m.tv.screen.look().state != "PAUSED_PLAYBACK" { // (again, before it took it: it goes on waiting)
+		m.g.log("WARN", "broadcast: "+m.name+noJump+" to "+clock(to)+": it goes on from where it was")
+		m.do(func() { m.order.waits, m.message = false, heldJump+clock(to) })
+	}
+}
+
 // takesHeldJump is as the queue's player's.
-func (m *member) takesHeldJump() bool {
+func (m *member) takesHeldJump(to float64) bool {
 	for range 3 {
-		if m.tv.screen.seek(m.asked.pending) {
+		if m.tv.screen.seek(to) {
 			return true
 		}
 		pause(m.g.ctx, m.g.pace.look)
@@ -412,7 +430,7 @@ func (m *member) sent() *Sent {
 	}
 	m.g.mu.Lock()
 	defer m.g.mu.Unlock()
-	return m.g.formats[m.cast()].sent
+	return m.g.formats[m.way()].sent
 }
 
 // fetched is what the TV has fetched of its conversion, as for the queue's player.
@@ -476,7 +494,7 @@ func (m *member) over(l looked) {
 		return
 	}
 	m.g.mu.Lock()
-	sent := m.g.formats[m.cast()].sent
+	sent := m.g.formats[m.way()].sent
 	nearEnd := m.on.length > 0 && m.sure() >= m.on.length-30 && m.positionTrusted(m.g.now())
 	m.g.mu.Unlock()
 	all := m.own != nil && m.own.Done()

@@ -32,7 +32,7 @@ type Known struct {
 	Kind, Name string
 	Host       string // the address saved
 	Port       int    // one it always listens on, 0 for none: it's there then once it has said its id
-	// ID asks the device at host for its id ("" for one that has none): false when it doesn't answer
+	// ID asks the device at host for its id ("" for one that has none, or Stranger): false when it doesn't answer
 	ID    func(ctx context.Context, host string) (id string, said bool)
 	Again func(ctx context.Context, is func(ctx context.Context, host string) bool) string
 	MAC   string // its MAC address by its settings, which ID gives for it too: nothing is saved here then
@@ -49,6 +49,10 @@ type Known struct {
 	asked  time.Time // when it was last known to be at its address
 	looked time.Time // when it was last looked for
 }
+
+// Stranger is what ID gives for a device that says its id only to computers that it has allowed, and hasn't allowed this
+// one. The device saved has, so with another MAC address it's another one. With the same it may have forgotten that.
+const Stranger = "?"
 
 // They're variables for the tests: the network, how long an answer to who's there holds, how long after a search
 // the next may come, and how soon a device is taken for off.
@@ -257,6 +261,10 @@ func (k *Known) Is(ctx context.Context, host string) (same, told bool) {
 		return false, false
 	}
 	id := k.idAt(ctx, host)
+	if id == Stranger {
+		same, told := k.SameCard(host)
+		return false, told && !same
+	}
 	return id == it.ID, id != ""
 }
 

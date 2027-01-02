@@ -13,7 +13,7 @@ for name in Beam RimokonSound; do
 done
 
 app=build/Rimokon.app
-sound="$app/Contents/Helpers/Rimokon Sound.app" # core/internal/caster/mac_sound.go starts it
+sound="$app/Contents/Helpers/Rimokon Sound.app" # core/internal/shared/macsound starts it
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$sound/Contents/MacOS" "$sound/Contents/Resources"
 cp "$bin/Beam" "$app/Contents/MacOS/Beam"
@@ -56,7 +56,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# What hears this Mac for `rimokon cast --audio desktop`. macOS asks whether it may with the last of these lines.
+# What hears this Mac: what it plays, for `rimokon cast --audio desktop` (the caster looks itself whether macOS is new
+# enough for that), and its microphone, for `rimokon voice`. macOS asks whether it may with the last two of these lines.
 cat > "$sound/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -70,16 +71,18 @@ cat > "$sound/Contents/Info.plist" <<PLIST
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${version#v}</string>
   <key>CFBundleVersion</key><string>${version#v}</string>
-  <key>LSMinimumSystemVersion</key><string>14.2</string>
+  <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSAudioCaptureUsageDescription</key><string>With rimokon cast --audio desktop, your TV plays what this Mac plays. Rimokon records nothing to a file.</string>
+  <key>NSMicrophoneUsageDescription</key><string>While you hold the microphone key, or run rimokon voice, your TV hears what you say. Rimokon records nothing to a file.</string>
 </dict>
 </plist>
 PLIST
 
 # Ad-hoc signed, so it runs on this Mac (others: right-click > Open the first time). What's inside goes
-# first, as the signature of the whole covers it
-codesign --force --sign - "$sound"
+# first, as the signature of the whole covers it. It says that it uses the microphone (its entitlement), as Apple
+# wants it. That takes no account with Apple
+codesign --force --sign - --entitlements Sound.entitlements "$sound"
 codesign --force --sign - "$app" >/dev/null 2>&1 || true
 echo "built $app"
 

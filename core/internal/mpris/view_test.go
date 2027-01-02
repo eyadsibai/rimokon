@@ -55,7 +55,7 @@ func TestParseTVStatus(t *testing.T) {
 func TestApps(t *testing.T) {
 	for id, want := range map[string]string{"youtube.leanback.v4": "YouTube", "com.webos.app.hdmi2": "HDMI 2",
 		"com.example.coolStream": "CoolStream", "?": "", "": "", " netflix ": "Netflix", "plain": "Plain",
-		"com.example.élan": "Élan"} {
+		"com.example.élan": "Élan", "com.amazon.firetv.youtube": "YouTube", "com.amazon.firebat": "Prime Video"} {
 		if got := prettyApp(id); got != want {
 			t.Errorf("prettyApp(%q) = %q, want %q", id, got, want)
 		}
@@ -65,7 +65,7 @@ func TestApps(t *testing.T) {
 			t.Errorf("%q isn't a media app", id)
 		}
 	}
-	for _, id := range []string{"com.webos.app.home", "com.webos.app.hdmi1", "com.limelight.webos",
+	for _, id := range []string{"com.webos.app.home", "com.webos.app.hdmi1", "com.limelight.webos", "com.webos.app.btspeakerapp",
 		"com.webos.app.externalinput.av1", "com.google.android.tvlauncher", "com.sony.dtv.HDMI3"} {
 		if isMediaApp(id) {
 			t.Errorf("%q is a media app", id)
@@ -83,6 +83,8 @@ func TestDecide_NothingToControl(t *testing.T) {
 		{castState{"state": "idle"}, tvStatus{known: true, reachable: true, app: "netflix"}, true},
 		{castState{"state": "stopped"}, tvStatus{known: true, reachable: true, on: true, app: "com.limelight.webos"}, true},
 		{nil, tvNetflix, false}, // a TV with no remote shows only what's cast
+		{casting("playing", "mode", "bluetooth"), tvNetflix, true}, // a player here makes that sound, and has the keys
+		{casting("preparing", "mode", "bluetooth"), tvNetflix, true},
 	} {
 		if v := decide(c.cast, c.tv, c.remote, "Playing", false); v != nil {
 			t.Errorf("%v, %+v, a remote %v: %+v", c.cast, c.tv, c.remote, v)
@@ -100,6 +102,13 @@ func TestDecide_TheCastWinsOverTheTV(t *testing.T) {
 		canPrev: true} // past 0:10, previous goes back to the start
 	if !reflect.DeepEqual(v, want) {
 		t.Errorf("got  %+v\nwant %+v", v, want)
+	}
+}
+
+// What plays on speakers is theirs, and not the TV's.
+func TestDecide_ACastOnSpeakers(t *testing.T) {
+	if v := decide(casting("playing", "speakers", []any{"kitchen", "bath"}), tvNetflix, true, "", false); v.artist != "kitchen and bath" || v.source != "cast" {
+		t.Errorf("%+v", v)
 	}
 }
 

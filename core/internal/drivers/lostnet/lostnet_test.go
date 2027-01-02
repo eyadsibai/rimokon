@@ -29,6 +29,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -62,7 +63,7 @@ func TestMain(m *testing.M) {
 	for k, v := range homeAt(home) {
 		os.Setenv(k, v)
 	}
-	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "ROKUTV_HOST", "BEAM_TEST_KEY_WAIT"} {
+	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "BEAM_FIRETV_HOST", "ROKUTV_HOST", "BEAM_TEST_KEY_WAIT"} {
 		os.Unsetenv(k)
 	}
 	testguard.Enable()
@@ -111,6 +112,18 @@ func newTV(t *testing.T, kind string) aTV {
 		t.Cleanup(func() { s.Close() })
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, nil,
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Volume) }}
+	case "firetv": // it lets anybody in
+		s, err := firetv.Start(firetv.Options{Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort, Gate: g,
+			TV: map[string]any{"no_prompt": true}})
+		must(t, err)
+		t.Cleanup(func() { s.Close() })
+		return aTV{device.Config{Kind: kind, Host: s.Host(), Fields: map[string]string{"api_port": strconv.Itoa(s.Port())}}, g,
+			func() (keys []string) {
+				for _, k := range s.State().Keys {
+					keys = append(keys, fmt.Sprint(k))
+				}
+				return keys
+			}, func() string { return s.State().Text }, func() string { return fmt.Sprint(s.State().Keys, s.State().OtherLoud) }}
 	case "roku":
 		s, err := roku.Start(roku.Options{Gate: g, Host: host, Port: roku.FreePort, SSDPPort: roku.FreePort})
 		must(t, err)
@@ -314,6 +327,10 @@ func TestKeyNeverComesLate(t *testing.T) {
 		{"androidtv pipe move", "androidtv", "pipe", "key HOME\n", "move 200 0\n", false},
 		{"androidtv terminal", "androidtv", "terminal", "h", "\x1b[A", false},
 		{"samsung terminal", "samsung", "terminal", "h", "\x1b[A", false},
+		{"firetv pipe", "firetv", "pipe", "key HOME\n", "key UP\n", false},
+		{"firetv pipe volume", "firetv", "pipe", "key HOME\n", "key VOLUMEUP\n", false},
+		{"firetv pipe move", "firetv", "pipe", "key HOME\n", "move 200 0\n", false},
+		{"firetv terminal", "firetv", "terminal", "h", "\x1b[A", false},
 		{"samsung pipe", "samsung", "pipe", "key HOME\n", "key UP\n", false},
 		{"samsung pipe soon", "samsung", "pipe", "key HOME\n", "key UP\n", true},
 		{"roku terminal", "roku", "terminal", "h", "\x1b[A", false},
@@ -378,7 +395,7 @@ func TestACommandsKeyIsLostForGood(t *testing.T) {
 		},
 		"media": func(ctx context.Context, s device.Session) error { return s.(device.MediaKeys).Media(ctx, "pause") },
 	}
-	for _, kind := range []string{"lg", "androidtv", "samsung", "roku"} {
+	for _, kind := range []string{"lg", "androidtv", "firetv", "samsung", "roku"} {
 		for name, do := range does {
 			t.Run(kind+"/"+name, func(t *testing.T) {
 				t.Parallel()
@@ -416,7 +433,7 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	for _, kind := range []string{"lg", "androidtv", "samsung", "roku"} {
+	for _, kind := range []string{"lg", "androidtv", "firetv", "samsung", "roku"} {
 		for _, line := range []string{"key UP\n", "text ab\n"} {
 			if kind == "samsung" && line[0] == 't' { // it can't be typed on
 				continue
@@ -446,6 +463,22 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 	}
 }
 
+// A Fire TV is asked how it is every few seconds. That's not text: when such a question is lost with the connection,
+// nobody is told that what they typed is.
+func TestALostQuestionIsNoLostText(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	t.Parallel()
+	tv := newTV(t, "firetv")
+	r := start(t, tv, "pipe")
+	r.ready(t, tv, "key HOME\n")
+	must(t, tv.gate.Deafen())
+	if err := r.end(t); err == nil || strings.Contains(err.Error(), "typed") {
+		t.Errorf("ended with %v", err)
+	}
+}
+
 // Text comes through a gap that would lose a key; a longer one ends the remote, which says so.
 func TestTextIsntLostSilently(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
@@ -456,6 +489,8 @@ func TestTextIsntLostSilently(t *testing.T) {
 		{"lg", "terminal", "", "abc"},
 		{"androidtv", "pipe", "key HOME\n", "text ab\ntext c\n"},
 		{"androidtv", "terminal", "h", "tabc\r"},
+		{"firetv", "pipe", "key HOME\n", "text ab\ntext c\n"},
+		{"firetv", "terminal", "h", "tabc\r"},
 	} {
 		t.Run(c.kind+"/"+c.how, func(t *testing.T) {
 			t.Parallel()

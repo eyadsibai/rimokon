@@ -9,6 +9,12 @@ rimokon cast — Rimokon's own caster: a queue, resume, links, transcoding.
   rimokon cast play --library <id>...     play from a Jellyfin or Plex library (rimokon library
                                           search); library:<name>:<id> works anywhere a file does,
                                           and --folder plays an episode and the rest of its season
+  rimokon cast play <file|dir|url>... --speakers A,B
+                                          only the sound, on these Sonos speakers at once. They
+                                          play together until it's over, and go back to their
+                                          groups then. Before another room's group or music
+                                          changes, it asks (--yes: it doesn't). --all-speakers:
+                                          on all that are set up and on
 = add: add to the end of the queue
   rimokon cast add <file|dir|url>...      add to the end of the queue (starts it when idle)
   rimokon cast play|add --stdin           the same, one file, folder or link a line on stdin: keeps
@@ -55,10 +61,19 @@ rimokon cast — Rimokon's own caster: a queue, resume, links, transcoding.
   rimokon cast play <file|url> --to A,B   a broadcast: one video on several TVs at once;
   rimokon cast play <file|url> --all      --all plays it on every TV set up. pause, resume, toggle,
                                           seek and stop then go to all of them, and status lists
-                                          each TV
+                                          each TV. A YouTube link opens in the YouTube app of a TV
+                                          that has one: seek and resync name those that can't jump
 = resync: in a broadcast, every TV to the leader's position
   rimokon cast resync                     in a broadcast: seek every TV to where the leader is (the
                                           first TV named, or the config's first, that is playing)
+= vol: how loud the speakers of a cast are
+  rimokon cast vol [0-100|up|down] [--json]
+                                          how loud each speaker of this cast is, or make all of
+                                          them that loud (for a TV: rimokon vol)
+= speakers: what a cast to some speakers would change
+  rimokon cast speakers A,B | --all-speakers [--json]
+                                          which groups and what music a cast to these speakers
+                                          would change, without changing anything
 = status: what's playing
   rimokon cast status [--json]            what's playing
 = watch: the state as JSON, one line per change
@@ -72,11 +87,13 @@ rimokon cast — Rimokon's own caster: a queue, resume, links, transcoding.
 
 Options for play/add: --transcode always converts with ffmpeg; --no-subs skips subtitles;
 --from-start plays each of these from its start this time, whatever place is remembered;
+--at 1:02:03 starts the first of them there instead;
 --audio plays only the sound of a video, link or radio station.
 
 Local music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.
 MP3 and AAC in M4A are sent directly. So are FLAC, WAV, Ogg Vorbis, AAC and WMA to a DLNA TV
 that says it plays them. Other audio converts to a stereo MP3 stream, or to WAV for an LG.
+Speakers get MP3, AAC in M4A, FLAC, Ogg Vorbis and WMA as they are, up to 48 kHz in stereo.
 The TV gets a song's title, artist and album from its file, and its cover: the picture in the
 file, or cover.jpg, folder.jpg or front.jpg beside it.
 Folders include video and music files in natural order; subtitles are for video.
@@ -85,6 +102,12 @@ Folders include video and music files in natural order; subtitles are for video.
 or PulseAudio, on a Mac from macOS 14.2 on with the Rimokon app. The TV is some seconds behind.
 A live stream can't be jumped in, is over when its source is, and leaves no place behind.
 Nothing is recorded to disk.
+
+`rimokon cast --audio desktop --bluetooth [NAME]` has this computer play through a Bluetooth speaker
+or TV instead (Linux). Without a name that's the LG TV which the command means: it opens Sound Share.
+Any other device has to be in pairing mode the first time, and NAME is what Bluetooth calls it, in
+quotes when it has spaces. It starts no louder than this computer was, and than [volume_limits] allow.
+`rimokon cast stop` ends it: this computer's sound goes where it went before.
 
 Video files the TV plays as they are go to it directly, so it can seek in them. Others are
 converted on the fly with ffmpeg into a Matroska stream — using VA-API, NVENC or (on a Mac) VideoToolbox hardware HEVC/H.264

@@ -93,5 +93,16 @@ press Group; sleep 2; remote remote-speaker-group
 cmp -s "$out/remote-speaker.png" "$out/remote-speaker-group.png" && echo "remote-speaker-group.png shows no group"
 rm "$going/speakers"
 
+# A TV that listens: the remote's microphone key, and what it says while v is held down
+osascript -e 'tell application id "tv.beam.Beam" to quit'; sleep 2
+echo none > "$going/cast"; touch "$going/listens"
+open "$app"; sleep 6
+open rimokon://remote; sleep 4; remote remote-listens
+osascript -e 'tell application "System Events" to key down "v"'; sleep 2
+remote remote-talk
+osascript -e 'tell application "System Events" to key up "v"'
+cmp -s "$out/remote-listens.png" "$out/remote-talk.png" && echo "remote-talk.png shows no talking"
+rm "$going/listens" "$going/cast"
+
 for name in panel remote cast; do cp "$out/$name.png" "$out/assets/mac-$name.png"; done
 ls -la "$out" "$out/assets"

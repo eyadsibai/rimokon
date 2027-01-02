@@ -17,7 +17,7 @@ import (
 
 // beam's own commands that read or change its settings and its log, not a TV: tvs, speakers,
 // use, link and forget here, discover in discover.go, log and logs in logs.go, library in
-// library.go, doctor in doctor.go; and the lists the remotes ask for, apps (the favourites) in
+// library.go, plex in plex.go, doctor in doctor.go; and the lists the remotes ask for, apps (the favourites) in
 // favourites.go and videos in videos.go. They print what the bash beam and tvcommon.py printed,
 // and leave the same files, but for what docs/go-redesign.md lists ("The settings and the log");
 // core/internal/contract/settings and logs
@@ -26,7 +26,7 @@ import (
 // ownCommands are the commands own does.
 var ownCommands = map[string]bool{"tvs": true, "speakers": true, "use": true, "link": true, "forget": true,
 	"discover": true, "setup": true, "firewall": true, "wait-tv": true, "log": true, "logs": true,
-	"library": true, "shows": true, "web": true,
+	"library": true, "plex": true, "shows": true, "web": true,
 	"doctor": true, "videos": true, "settings": true}
 
 // isOwn says whether the words are one of ownCommands, or set or cancel a sleep timer, or are
@@ -74,6 +74,8 @@ func (b *beam) own(words []string) (code int, done bool) {
 		return b.shows(args), true
 	case "library":
 		return b.library(args), true
+	case "plex":
+		return b.plex(args), true
 	case "tvs", "speakers", "discover":
 		if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
 			fmt.Fprintf(b.stderr, "%s: usage: rimokon %s [--json]\n", naming.Command(), cmd)
@@ -89,8 +91,8 @@ func (b *beam) own(words []string) (code int, done bool) {
 			return code, true
 		}
 	case "firewall":
-		if len(args) > 0 && args[0] != "add" && args[0] != "remove" {
-			return b.die("usage: rimokon firewall [remove]"), true
+		if _, _, err := firewallWords(args); err != nil {
+			return b.failed(err), true
 		}
 	case "use":
 		if len(args) != 1 {
@@ -299,9 +301,12 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	}
 	switch cmd {
 	case "firewall":
-		action := "add"
-		if len(args) > 0 {
-			action = args[0]
+		action, speakers, err := firewallWords(args)
+		if err != nil {
+			return err
+		}
+		if speakers != nil {
+			return exit(b.firewallFor(context.Background(), speakers, action))
 		}
 		return exit(b.firewall(context.Background(), name, action))
 	case "sleep":

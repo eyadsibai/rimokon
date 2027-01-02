@@ -4,7 +4,7 @@ Send the page you're on to the TV in one click: a YouTube video, any of the [sit
 
 It talks to [`rimokon web`](../docs/using-beam.md#from-your-phone), which runs on the computer that runs Rimokon, so start that first. The browser can be on that computer or any other on the same Wi-Fi.
 
-For planned changes to the destination shown for Play and Queue, see the [v0.12 remote design](../docs/design/remote-controls.md#keep-the-clients-native).
+The extension stays small on purpose, as the [design of the remotes](../docs/design/remote-controls.md#keep-the-clients-native) has it: the page, the TV, and **Play now** or **Add to queue**.
 
 ## Install (Firefox, Chrome, Edge, Brave)
 
@@ -48,7 +48,7 @@ Clicking it opens a small window from `rimokon web` (`/send`) with the page, the
 
 Both need the key (the `X-Rimokon-Token` header, or the remote's cookie from a page `rimokon web` serves), and answer `{"ok": true|false, "error": "...", "data": ...}`.
 
-- `GET /tvs`: the TVs set up, `{"tvs": [{"name", "kind", "current", "can_cast"}], "pinned": ""}` (`pinned` names the TV a `rimokon -t NAME web` is fixed to). `can_cast` is false for a kind that only takes the remote's keys, and for a TV [away from home](../docs/using-beam.md#away-from-home), which may still play a link that it can fetch by itself.
+- `GET /tvs`: the TVs set up, `{"tvs": [{"name", "kind", "current", "can_cast"}], "pinned": ""}` (`pinned` names the TV a `rimokon -t NAME web` is fixed to). `can_cast` is false for a kind that only takes the remote's keys, and for a TV [away from home](../docs/using-beam.md#away-from-home), which may still play a link that it can fetch by itself. A TV that takes no video, but whose own YouTube app opens a link sent to every TV, also has `"can_cast_youtube": true`.
 - `POST /cast` with a JSON body `{"url": "https://...", "mode": "now"|"queue", "tv": "NAME", "start": 90}`. Only `url` is needed: an `http` or `https` link. `mode` defaults to `now` (`rimokon cast play`); `queue` is `rimokon cast add`. `tv` is a name from `rimokon tvs` (the current TV if left out). `"all": true` instead of `tv` plays it on every TV at once (`rimokon cast play --all`: each TV of any make, a YouTube link in each TV's YouTube app where it has one); it plays now, so it can't go with `"mode": "queue"`, and a `rimokon web` pinned with `-t` refuses it. `all` must be `true` or `false`, and never comes with `tv`. `start`, in seconds, is for YouTube links: it sets the link's `t=`, where `cast` starts it. A link in the query string (`/cast?url=...`) is refused.
 
 A failed or ambiguous cast request is never automatically sent again.

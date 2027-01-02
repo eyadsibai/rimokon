@@ -95,6 +95,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])
 			}
 		}
+		if about.YouTubeStarts && !about.YouTube {
+			t.Errorf("%s: its YouTube app starts where the link says to, and it has none", kind)
+		}
 		if (about.TellsPlay != "") != follows {
 			t.Errorf("%s: says %q of what plays, and its driver: %t", kind, about.TellsPlay, follows)
 		}
@@ -122,6 +125,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		}
 		if about.Name == "" {
 			t.Errorf("%s has no name for people", kind)
+		}
+		if about.ShutModel != nil && about.ShutModel("") != "" {
+			t.Errorf("%s: a TV whose model isn't known can't be controlled: %s", kind, about.ShutModel(""))
 		}
 		if about.Key != "" && about.SharedKeys != nil {
 			t.Errorf("%s: a key of its own, %s, and the shared %v", kind, about.Key, about.SharedKeys)
@@ -160,6 +166,9 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 		if _, groups := sp.(device.SpeakerGrouper); about.Groups != groups {
 			t.Errorf("%s: Groups %t, and its driver: %t", kind, about.Groups, groups)
 		}
+		if _, casts := sp.(device.SpeakerCaster); (about.Casts != nil) != casts {
+			t.Errorf("%s: Casts %v, and its driver: %t", kind, about.Casts, casts)
+		}
 		if about.ValidMode != nil && (about.ValidMode("") || about.ValidMode("no_such_mode")) {
 			t.Errorf("%s takes any sound mode's name", kind)
 		}
@@ -176,7 +185,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 	must(t, os.MkdirAll(home+"/run", 0o700))
 	must(t, os.MkdirAll(config.KeysDir(), 0o700))
 	starts := map[string]func(*testing.T, string) aTV{"lg": lgTV, "samsung": samsungTV, "androidtv": androidTV,
-		"chromecast": chromecastTV, "dlna": dlnaTV, "roku": rokuTV,
+		"firetv": fireTV, "chromecast": chromecastTV, "dlna": dlnaTV, "roku": rokuTV,
 		"cec": func(*testing.T, string) aTV { return aTV{Config: device.Config{Kind: "cec", Host: "auto"}} }}
 	for _, kind := range config.OwnKinds {
 		t.Run(kind, func(t *testing.T) {
@@ -220,8 +229,10 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			_, grid := s.(device.GridTyper)
 			_, opener := s.(device.Opener)
 			_, blanker := s.(device.Blanker)
+			_, blue := s.(device.BluetoothPlayer)
 			_, closer := drv.(device.AppCloser)
 			_, types := drv.(device.TextTyper)
+			_, source := drv.(device.ActiveSourcer)
 			_, shoots := s.(device.Screenshotter)
 			_, shootsOverADB := drv.(device.Screenshotter)
 			if says := tvpages.Answers(kind)["shot"] != tvpages.No; says != (shoots || shootsOverADB) {
@@ -229,6 +240,8 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			}
 			_, front := s.Foreground(ended)
 			_, list := s.Apps(ended)
+			_, inputs := s.Inputs(ended)
+			switches := source || can(inputs) || can(s.SetInput(ended, device.Input{ID: "HDMI_1"}))
 			for what, is := range map[string][2]bool{
 				"Remote": {about.Remote, can(s.Key(ended, "UP"))}, "MediaKeys": {about.MediaKeys, presses("play", "pause")}, "Stops": {about.Stops, presses("stop")},
 				"Winds": {about.Winds, presses("ff", "rew")}, "Skips": {about.Skips, presses("next", "prev")},
@@ -238,7 +251,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 				"OpensApps":   {about.OpensApps, can(s.Launch(ended, device.App{ID: "x"}, nil))},
 				"SaysApp":     {about.SaysApp, can(front)}, "YouTubeSearch": {about.YouTubeSearch, search},
 				"QuickPipe": {about.QuickPipe, pipe || poll}, "TypesText": {about.TypesText, typer || types},
-				"InputNumbers": {about.InputNumbers, menu},
+				"InputNumbers": {about.InputNumbers, menu}, "BluetoothScreen": {about.BluetoothScreen != "", blue}, "NoInputs": {about.NoInputs, about.Remote && !switches},
 			} {
 				if is[0] != is[1] {
 					t.Errorf("%s %t, and its session: %t", what, is[0], is[1])
@@ -261,6 +274,7 @@ func TestPaired(t *testing.T) {
 	}{
 		{"lg", []string{"den.lg-client-key"}},
 		{"samsung", []string{"den.samsung-token"}},
+		{"firetv", []string{"den.firetv-adb-key"}},
 		{"androidtv", []string{"androidtv-cert.pem", "androidtv-key.pem"}},
 	} {
 		at := func(f string) string { return filepath.Join(filepath.Dir(pair.Path("lg", "den", "client-key")), f) }
@@ -299,8 +313,8 @@ func TestPaired(t *testing.T) {
 
 // Which kinds can't be the TV that's saved as another: Beam controls both, each in its own way.
 func TestOtherTVByKind(t *testing.T) {
-	kinds := []string{"", "lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "toaster"}
-	controlled := map[string]bool{"lg": true, "samsung": true, "androidtv": true, "roku": true}
+	kinds := []string{"", "lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "toaster"}
+	controlled := map[string]bool{"lg": true, "samsung": true, "androidtv": true, "firetv": true, "roku": true}
 	for _, was := range kinds {
 		for _, is := range kinds[1:] {
 			saved := was

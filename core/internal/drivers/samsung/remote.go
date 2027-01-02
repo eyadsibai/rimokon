@@ -310,12 +310,12 @@ func dialErr(err error) error {
 		return &remoteErr{device.ErrUnreachable, "Handshake status " + he.Status()}
 	case errors.Is(err, context.DeadlineExceeded) || ws.IsTimeout(err):
 		if s, ok := textfmt.OSError(err); ok && s != "timed out" { // an errno (ETIMEDOUT) says its own
-			return &remoteErr{device.ErrNoAnswer, s}
+			return &remoteErr{errSilent, s}
 		}
 		if errors.Is(err, ws.ErrUnfinished) {
 			return &remoteErr{errSlow, "timed out"}
 		}
-		return &remoteErr{device.ErrNoAnswer, "timed out"}
+		return &remoteErr{errSilent, "timed out"}
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return &remoteErr{errPortShut, osText(err)}
 	}
@@ -360,7 +360,7 @@ func (s *session) handshake(ctx context.Context, c *channel, wait time.Duration)
 		}
 		msg, ok := v.(*jsonv.Object)
 		if !ok {
-			return "", &remoteErr{device.ErrRefused, fmt.Sprintf("'%s' object has no attribute 'get'", pyType(v))}
+			return "", &remoteErr{device.ErrRefused, fmt.Sprintf("'%s' object has no attribute 'get'", jsonKind(v))}
 		}
 		event := any("*")
 		if msg.Has("event") {
@@ -421,8 +421,8 @@ func said(msg *jsonv.Object) string {
 	return jsonv.Repr(o)
 }
 
-// pyType names the type of a JSON value in error messages.
-func pyType(v any) string {
+// jsonKind names the type of a JSON value in error messages.
+func jsonKind(v any) string {
 	switch v.(type) {
 	case []any:
 		return "list"

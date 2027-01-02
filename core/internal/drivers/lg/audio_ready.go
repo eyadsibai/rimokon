@@ -56,6 +56,9 @@ func (c tvConf) audioDeadline(host string, now time.Time) time.Time {
 	return deadline
 }
 
+// wokenLately says whether the TV at host was told to turn on a moment ago, maybe by another process.
+func (c tvConf) wokenLately(host string) bool { return !c.audioDeadline(host, time.Now()).IsZero() }
+
 func audioNotReady(err error) bool {
 	var refused tvError
 	if !errors.As(err, &refused) {

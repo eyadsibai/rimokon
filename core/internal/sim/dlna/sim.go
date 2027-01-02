@@ -85,6 +85,7 @@ type Sim struct {
 	place                           string                  // what it says of where it is (SaysPlace)
 	names                           func(uri string) string // how it names what's on (Names)
 	refuses                         string                  // the type it refuses, though it says it plays it (Refuses)
+	fails                           string                  // the action that it fails to do (Fails)
 }
 
 // Start binds all ports before returning. The renderer needs exclusive use of its
@@ -222,6 +223,10 @@ func (s *Sim) SaysPlace(text string) { s.mu.Lock(); s.place = text; s.mu.Unlock(
 // Refuses has it refuse every file and stream of this type, as one it can't play after all.
 func (s *Sim) Refuses(kind string) { s.mu.Lock(); s.refuses = kind; s.mu.Unlock() }
 
+// Fails has it answer this action with UPnP's "Action Failed" (501), as the standard lets a player do that can't right now.
+// "" ends it.
+func (s *Sim) Fails(action string) { s.mu.Lock(); s.fails = action; s.mu.Unlock() }
+
 // Names has it name what's on another way than it was told: uri is that, "" for nothing. Some TVs may
 // give an address back in another form, or none.
 func (s *Sim) Names(as func(uri string) string) {
@@ -246,8 +251,11 @@ func (s *Sim) Do(action, body string) (int, string) {
 		}
 	}
 	s.mu.Lock()
-	refuses := s.refuses
+	refuses, fails := s.refuses, s.fails
 	s.mu.Unlock()
+	if fails != "" && action == fails {
+		return 500, simkit.Fault(501, "Action Failed")
+	}
 	if refuses != "" && action == "SetAVTransportURI" && strings.Contains(simkit.Arg(body, "CurrentURIMetaData"), "http-get:*:"+refuses+":") {
 		s.player.Refuse(true) // this one alone
 		defer s.player.Refuse(false)

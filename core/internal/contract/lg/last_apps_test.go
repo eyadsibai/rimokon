@@ -2,8 +2,9 @@
 
 package lg
 
-// The remaining beam app/close/input/key/notify contracts. The older base suite
-// checks the TV-specific verb forms; these exercise the public Beam aliases.
+// The contracts of rimokon app, close, input, key and notify. rimokon tv app and the rest are
+// the same commands, so each of those forms has one test: app_ids_test.go, tv_test.go and the
+// like.
 import (
 	"encoding/json"
 	"net/http"
@@ -18,6 +19,14 @@ import (
 )
 
 const (
+	baseApps = "Netflix                      netflix\n" +
+		"Plex                         cdp-30\n" +
+		"Prime Video                  amazon\n" +
+		"Web Browser                  " + baseBrowser + "\n" +
+		"YouTube                      " + baseYouTube + "\n"
+	baseAppsJSON = `[{"id": "netflix", "name": "Netflix"}, {"id": "cdp-30", "name": "Plex"}, ` +
+		`{"id": "amazon", "name": "Prime Video"}, {"id": "` + baseBrowser + `", "name": "Web Browser"}, ` +
+		`{"id": "` + baseYouTube + `", "name": "YouTube"}]` + "\n"
 	lastInputs      = "HDMI_1       Game Console\nHDMI_2       PC\nHDMI_3       HDMI 3   (nothing connected)\nHDMI_4       HDMI 4   (nothing connected)\n"
 	lastKeyUsage    = "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n"
 	lastCloseUsage  = "beam: usage: rimokon tv close [--home] <name|id>\n"
@@ -84,12 +93,6 @@ func TestLGPublicApps_UnknownAndRefused(t *testing.T) {
 	for _, args := range [][]string{{"app"}, {"app", "netflix"}, {"close", "netflix"}} {
 		h.Home.Beam(args...).Want(1, "", "beam: "+args[0]+" failed: 401 insufficient permissions\n")
 	}
-}
-
-func TestLGPublicApps_UnansweredLaunch(t *testing.T) {
-	h := newTV(t)
-	h.sim.Set(to{"unanswered": []string{"ssap://system.launcher/launch"}})
-	h.Home.Beam("app", "netflix").Want(1, "", "beam: app failed: the TV didn't answer\n")
 }
 
 func TestLGPublicApps_AllAndFavourites(t *testing.T) {

@@ -40,6 +40,11 @@ held() {
   while [ -e "$HOME/hold-$1" ]; do sleep 0.05; done
 }
 case "$*" in
+  'library list --json') cat "$HOME/libraries.json" 2>/dev/null || echo '[]' ;;
+  'library browse --json '*) cat "$HOME/page-${7#*:}-$9.json" ;; # a folder's page: --container NAME:ID --offset N
+  'library search --json '*) cat > "$HOME/given"; echo '[]' ;;
+  'library recent --json '*) echo '[]' ;;
+  'cast '*' --stdin') cat > "$HOME/given" ;;
   *'status --json --target'*)
     code=$(cat "$HOME/status-code")
     answer=$(cat "$HOME/status.json")
@@ -60,6 +65,12 @@ case "$*" in
   *'speaker join ='*|*'speaker leave')
     held change
     if [ -s "$HOME/change-says" ]; then cat "$HOME/change-says" >&2; exit 1; fi
+    ;;
+  'cast '*' --json') # a cast on speakers, without a yes
+    [ -e "$HOME/ask.json" ] || exit 0
+    cat "$HOME/ask.json"
+    echo 'rimokon: that would change the speakers. To go on, add --yes' >&2
+    exit 3
     ;;
   *'tv app '*) held app ;;
   *'show '*) held show ;;
@@ -86,6 +97,12 @@ case "$*" in
     elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     if [ -s "$HOME/pipe-drops" ]; then cat "$HOME/pipe-drops" >&2; fi
     echo $$ > "$HOME/pipe.pid"
+    if [ -d "$HOME/later" ]; then # more that it says, as the files come: tv-0, tv-1, ... on stdout, and why-0, ... on stderr
+      later() { n=0; while kill -0 $$ 2>/dev/null; do if cat "$HOME/later/$1-$n" 2>/dev/null; then n=$((n+1)); else sleep 0.05; fi; done; }
+      later tv &
+      later why >&2 &
+      if [ -e "$HOME/later/slow" ]; then cat >> "$HOME/pipe-got"; sleep 3; echo 'it had time' >> "$HOME/pipe-got"; exit; fi
+    fi
     exec cat >> "$HOME/pipe-got"
     ;;
 esac`)
@@ -154,6 +171,9 @@ func TestMacFake(t *testing.T) {
 	h.Run("rimokon", "tv", "on").Want(0, "", "")
 	h.File("on-fails", "no MAC address\n", 0o600)
 	h.Run("rimokon", "tv", "on").Want(1, "", "no MAC address\n")
+	h.File("ask.json", `{"key": "0a1b"}`, 0o600)
+	h.Run("rimokon", "cast", "play", "--speakers", "=kitchen", "--stdin", "--json").Want(3, `{"key": "0a1b"}`, "rimokon: that would change the speakers. To go on, add --yes\n")
+	h.Run("rimokon", "cast", "play", "--speakers", "=kitchen", "--stdin", "--json", "--yes=0a1b").Want(0, "", "")
 	h.Run("rimokon", "cast", "next").Want(0, "", "")
 	h.File("cast.json", "{}\n", 0o600)
 	watch := h.Program("rimokon", "cast", "watch")
@@ -172,7 +192,8 @@ func TestMacFake(t *testing.T) {
 	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living vol 30\n-t =living vol up\n" +
 		"-t =living move =den\n-t =living tv pipe --target\n-t =living tv pipe --target\n-t =living tv pipe --target\n" +
 		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
-		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ntv on\ntv on\ncast next\n"
+		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ntv on\ntv on\n" +
+		"cast play --speakers =kitchen --stdin --json\ncast play --speakers =kitchen --stdin --json --yes=0a1b\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
 		t.Errorf("it wrote down %q", got)
 	}

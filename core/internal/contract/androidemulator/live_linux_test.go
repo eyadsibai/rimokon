@@ -315,8 +315,9 @@ func TestAndroidSDKEmulator(t *testing.T) {
 		e.wait("HOME from the pipe after talking", 20*time.Second, func() bool { app := e.resumed(); return app != "" && app != settings })
 		p.finish()
 	})
-	// Nobody knows yet whether an Android TV answers when it's asked whether it hears (#760). So this asks Google's own
-	// service, and writes that into the log. Whatever it answers, a key has to work after that.
+	// An Android TV isn't asked before a key whether it hears (#760), as Google's own service ended the connection when it
+	// was, with the TV on and in standby (2 January 2027). This asks again, in case a newer one answers, and writes that into
+	// the log. Whatever it answers, a key has to work after that.
 	t.Run("asked whether it hears", func(t *testing.T) {
 		e := *e
 		e.t = t

@@ -14,8 +14,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
-// refusedJump is what beam cast says, with exit 1, when the TV refuses a jump (#782).
-const refusedJump = "didn't take the jump"
+// refusedJump is what rimokon cast says, with exit 1, when the TV refuses a jump (#782); keptJump what it says
+// when it makes that once the video goes on, as the TV is paused.
+const (
+	refusedJump = "didn't take the jump"
+	keptJump    = "takes no jump while it's paused"
+)
 
 // pausedJump is a jump made while the TV is paused: who paused it, how long before, and where to.
 type pausedJump struct {
@@ -44,7 +48,7 @@ var jumpsWhilePaused = []pausedJump{
 }
 
 // timePausedJumps records whether a paused TV takes a jump, and where it then goes on from (#782). When
-// it refuses one, it's asked once more, not by Beam: for the TV's own answer.
+// it refuses one, it's asked once more, not by the caster: for the TV's own answer.
 func timePausedJumps(jumps ...pausedJump) func(context.Context, *timing) error {
 	return func(ctx context.Context, m *timing) error {
 		for _, j := range jumps {
@@ -67,8 +71,9 @@ func timePausedJumps(jumps ...pausedJump) func(context.Context, *timing) error {
 			if err != nil {
 				return err
 			}
-			p.refused = result.Code != 0
-			if p.refused && !strings.Contains(result.Err, refusedJump) {
+			p.kept = result.Code == 0 && strings.Contains(result.Err, keptJump)
+			p.refused = result.Code != 0 || p.kept
+			if result.Code != 0 && !strings.Contains(result.Err, refusedJump) {
 				return errors.New("beam cast seek: " + m.r.diagnostic(result))
 			}
 			p.done = m.now()
@@ -122,13 +127,15 @@ type pausedJumpRun struct {
 	from, done   float64 // beam cast seek
 	refused      bool
 	answer       string  // the TV's, when it refused
+	kept         bool    // and the jump is to be made once the video goes on
 	watched      float64 // nothing was asked of the TV from done to here
 	resumed, end float64
 }
 
 // judgePausedJump says what the TV did with a jump while it was paused. It's wrong when Beam said
 // otherwise: that the TV took one it never made, or refused one it did; or when Beam ends more than a
-// second from where the TV is. A TV that makes the jump only as it plays on has taken it.
+// second from where the TV is. A TV that makes the jump only as it plays on has taken it. One that was kept
+// shows as its place meanwhile, and the TV is there in the end.
 func judgePausedJump(beam, tv []timingSample, p pausedJumpRun) (string, bool) {
 	known := func(samples []timingSample, from, to float64) []timingSample {
 		return slices.DeleteFunc(between(samples, from, to), func(s timingSample) bool { return s.second < 0 })
@@ -145,8 +152,15 @@ func judgePausedJump(beam, tv []timingSample, p pausedJumpRun) (string, bool) {
 	if p.refused {
 		word = "refused it (" + p.answer + ")"
 	}
+	if p.kept {
+		word += ", so it was kept"
+	}
 	text := fmt.Sprintf("paused at %d, the TV %s, and %.1f s later was at %d, %s; Beam said %d, %s; resumed, the TV played from %d",
 		was, word, stood.at-p.done, stood.second, strings.Join(states(after), " then "), its.second, its.state, on[0].second)
+	if p.kept {
+		last := on[len(on)-1].second
+		return text + fmt.Sprintf(", and was at %d at the end", last), !moved && its.second == p.to && there(last)
+	}
 	made := moved || !p.refused && there(on[0].second) // (asked once more, one that refused may have taken that)
 	if made && !moved {
 		text += ": the jump, only then"

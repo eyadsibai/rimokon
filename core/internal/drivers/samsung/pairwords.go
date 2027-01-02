@@ -38,7 +38,7 @@ func (d *Driver) toDo(err error) string {
 	case device.PairNoWord: // it hangs, or has forgotten this computer and asks again, for which pair gives it longer
 		return "Is it on and paired? If it asks whether to allow this computer, " + pair
 	}
-	if errors.Is(err, device.ErrUnreachable) {
+	if errors.Is(err, device.ErrUnreachable) || errors.Is(err, errSilent) {
 		return route.Lost(d.now(), "Is it on and paired?")
 	}
 	return "Is it on and paired?"
@@ -48,6 +48,7 @@ func (d *Driver) toDo(err error) string {
 var (
 	errDenied   = errors.Join(device.ErrNotPaired, device.ErrPairDenied)
 	errPortShut = errors.Join(device.ErrUnreachable, syscall.ECONNREFUSED)
+	errSilent   = errors.Join(device.ErrNoAnswer, errors.New("nothing took the connection"))
 	errNoWord   = errors.Join(device.ErrNoAnswer, device.ErrPairNoWord)
 	errSlow     = errors.Join(device.ErrNoAnswer, device.ErrPairSlow)
 )

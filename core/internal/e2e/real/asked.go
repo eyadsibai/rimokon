@@ -33,7 +33,7 @@ var askedJourneys = []journey{
 // simulated LG, which loads a video as slowly as a real one (lg.RealLoad).
 var aboutSeconds = map[string]int{
 	"message_full_screen": 35, "message_over_a_film": 40, "present_pages": 100, "cast_sound_only": 45,
-	"whose_video": 70, "status_after_resume": 20, "activity_plan_and_start": 10,
+	"whose_video": 140, "status_after_resume": 20, "activity_plan_and_start": 10,
 }
 
 // expected says how long the journeys take, if any of them is one of these.

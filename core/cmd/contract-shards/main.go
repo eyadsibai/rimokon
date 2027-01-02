@@ -26,7 +26,7 @@ var seconds = map[string]int{
 	"androidtv":      50,
 	"appbuttons":     11,
 	"apps":           104,
-	"caster":         1135, // it took 1134; since then its tests take about 125 less (#742), and nineteen new ones 125
+	"caster":         1299, // it took 1134; since then its tests take about 125 less (#742), and seventy-four new ones 289
 	"castlauncher":   2,
 	"cec":            1,
 	"chromecast":     49,

@@ -11,7 +11,7 @@ import (
 )
 
 // What the pages may promise was decided on 14 December 2026 (#195): the openings name no make of TV, no page says
-// that Rimokon finds every TV, and what's only planned is called that.
+// that Rimokon finds every TV, what's only planned is called that, and what's there isn't.
 
 // makes are the names that belong in the tables of what works on each TV, and not in an opening.
 var makes = regexp.MustCompile(`\b(LG|webOS|Samsung|Tizen|Android TV|Google TV|Google Cast|Chromecast|Nest|Sony|Bravia|BRAVIA|Philips|TCL|Hisense|Xiaomi|Roku|Fire TV|Apple TV|Sonos|Denon|Marantz|HEOS|Yamaha|MusicCast)\b`)
@@ -25,9 +25,15 @@ var promises = []*regexp.Regexp{
 }
 
 // planned are things that pages mention before they exist. Each sentence with one of them has to call it planned.
-var planned = []string{"Fire TV", "doesn't need Quickshell", "Windows tray"}
+var planned = []string{"Windows tray"}
 
 var calledPlanned = regexp.MustCompile(`\b(planned|future|is next|preview|isn't supported yet)\b`)
+
+// The panel, the Remote and Cast were designed in remotesDesign, and are there since. Of what's in it only the Windows
+// tray isn't, so a sentence with a link to it calls nothing else planned.
+const remotesDesign = "design/remote-controls.md"
+
+var ofTheWindowsTray = regexp.MustCompile(`[^,.:;]*Windows tray[^,.:;]*`)
 
 // peoplesPages are what people read of Rimokon as they choose it and set it up, by file: the README, the guides, the
 // website, the agents' skill, the command's help, what the remotes say, and what the packages say of themselves (a Mac
@@ -77,7 +83,11 @@ func promiseProblems(pages map[string]string) []string {
 					problems = append(problems, fmt.Sprintf("%s:%d promises to find TVs (%q). Write that Rimokon looks for compatible TVs and speakers, and what to do if it doesn't find one", file, i+1, words))
 				}
 			}
-			for _, sentence := range strings.SplitAfter(links.ReplaceAllString(line, "$1"), ". ") {
+			for _, linked := range strings.SplitAfter(line, ". ") {
+				sentence := links.ReplaceAllString(linked, "$1")
+				if strings.Contains(linked, remotesDesign) && calledPlanned.MatchString(ofTheWindowsTray.ReplaceAllString(sentence, "")) {
+					problems = append(problems, fmt.Sprintf("%s:%d calls something planned that is there: %s", file, i+1, strings.TrimSpace(sentence)))
+				}
 				for _, thing := range planned {
 					if !strings.Contains(sentence, thing) {
 						continue
@@ -139,8 +149,10 @@ func TestPromisesAreFound(t *testing.T) {
 		{"It finds every TV you have.", "promises to find TVs"},
 		{"Your TVs are found automatically.", "promises to find TVs"},
 		{"| Found by `rimokon setup` | Yes |", "promises to find TVs"},
-		{"Use it with a Fire TV.", "doesn't say that this is planned"},
-		{"It looks for compatible TVs and speakers on your network, and lists the ones it finds. Fire TV support is planned.", ""},
+		{"Use it from the Windows tray.", "doesn't say that this is planned"},
+		{"It looks for compatible TVs and speakers on your network, and lists the ones it finds. A Windows tray app is planned.", ""},
+		{"The [design](docs/design/remote-controls.md) shows the planned panel, with a [future Windows tray](docs/design.md).", "calls something planned that is there"},
+		{"Try the panel in its [design](docs/design/remote-controls.md), or the preview of the Windows tray. The next one is planned.", ""},
 	} {
 		saved := pages["README.md"]
 		pages["README.md"] = saved + "\n" + c.plant + "\n"

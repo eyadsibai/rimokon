@@ -534,6 +534,7 @@ func TestNameKeepsOnlyKnownWords(t *testing.T) {
 	for words, want := range map[[2]string]string{
 		{"tv", "volume"}: "tv volume", {"tv", "movie"}: "tv", {"cast", "resync"}: "cast resync",
 		{"youtube", "search"}: "youtube search", {"youtube", "https"}: "youtube", {"key", "ENTER"}: "key",
+		{"cast", "speakers"}: "cast speakers", {"cast", "vol"}: "cast vol", {"cast", "--speakers"}: "cast --speakers",
 	} {
 		if got, _ := Name(words[:], nil); got != want {
 			t.Errorf("%q: %q, want %q", words, got, want)

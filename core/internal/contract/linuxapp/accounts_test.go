@@ -39,7 +39,8 @@ func TestTheWindowsNameTheAccounts(t *testing.T) {
 				t.Helper()
 				want := words[key].(string)
 				s.sees(surface, fmt.Sprintf("%q", want), func(l looked) bool {
-					return slices.ContainsFunc(l.Texts, func(x string) bool { return strings.HasSuffix(x, want) })
+					// (in Arabic what the program says stands apart, which a mark behind it ends)
+					return slices.ContainsFunc(l.Texts, func(x string) bool { return strings.HasSuffix(strings.TrimSuffix(x, "\u2069"), want) })
 				})
 			}
 			// What's asked of somebody stands at the end, and is there in the smallest window too

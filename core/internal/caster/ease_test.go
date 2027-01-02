@@ -167,7 +167,7 @@ func TestALoadEndsTheSlowCount(t *testing.T) {
 	screen := &stage{say: looked{state: "PLAYING"}, at: 101, length: 7200}
 	convert := &Conversion{}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, from: 50, server: &Server{},
-		formats: map[bool]*format{false: {sent: &Sent{Convert: convert}, video: &prepared{length: 7200, convert: convert}}}}
+		formats: map[way]*format{byDLNA: {sent: &Sent{Convert: convert}, video: &prepared{length: 7200, convert: convert}}}}
 	m := &member{g: g, tv: tv{screen: screen}, kind: "lg", via: "dlna", state: "playing", on: memberOn{mode: "stream", length: 7200}, pos: memberPosition{at: 101, seen: now}}
 	m.ease(101, 102.2, now, true)
 	if err := m.load(false); err != nil {

@@ -17,6 +17,7 @@ import (
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/denonavr"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/heos"
 	"github.com/eyadsibai/rimokon/core/internal/sim/musiccast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
@@ -53,6 +54,9 @@ func knownSim(kind, ip, id, port string) (err error) {
 		}
 	case "roku": // the lab answers the searches for it
 		_, err = roku.Start(roku.Options{Host: ip, Join: ip, SSDPPort: roku.FreePort, MAC: id})
+	case "firetv": // den lets everybody in, so that no key has to be there. Another one asks at its screen, and somebody says yes
+		_, err = firetv.Start(firetv.Options{Host: ip, Join: ip, SSDPPort: firetv.FreePort,
+			TV: map[string]any{"mac": id, "no_prompt": id != knownOther, "prompt": firetv.Allowed}})
 	case "denon-avr":
 		_, err = denonavr.Start(denonavr.Options{Host: ip, Port: 2323, Network: true})
 	default:

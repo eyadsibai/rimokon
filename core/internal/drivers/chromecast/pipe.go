@@ -490,8 +490,8 @@ func (s *caster) volume(ctx context.Context, c *castv2.Conn, want any) (*jsonv.O
 	return jsonv.NewObject().Set("volume", level(st)).Set("muted", st.Muted), nil
 }
 
-// pyType names the kind of JSON value that a conversion rejected.
-func pyType(v any) string {
+// jsonKind names the kind of JSON value that a conversion rejected.
+func jsonKind(v any) string {
 	switch v.(type) {
 	case nil:
 		return "NoneType"
@@ -526,7 +526,7 @@ func toLevel(v any) (int, error) {
 			return 0, errors.New("invalid literal for int() with base 10: " + textfmt.Repr(t))
 		}
 	default:
-		return 0, errors.New("int() argument must be a string, a bytes-like object or a real number, not '" + pyType(v) + "'")
+		return 0, errors.New("int() argument must be a string, a bytes-like object or a real number, not '" + jsonKind(v) + "'")
 	}
 	if n.Sign() < 0 {
 		return 0, nil
@@ -553,7 +553,7 @@ func toFloat(v any) (float64, error) {
 			return 0, errors.New("could not convert string to float: " + textfmt.Repr(t))
 		}
 	default:
-		return 0, errors.New("float() argument must be a string or a real number, not '" + pyType(v) + "'")
+		return 0, errors.New("float() argument must be a string or a real number, not '" + jsonKind(v) + "'")
 	}
 	if math.IsInf(f, 0) {
 		return 0, errors.New("not a finite number")

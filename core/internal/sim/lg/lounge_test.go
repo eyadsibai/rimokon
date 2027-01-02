@@ -171,6 +171,7 @@ func setTV(t *testing.T, s *Sim, changes map[string]any) {
 
 // A remote tells the app what to play, and the app says to every remote that it does.
 func TestLounge_Plays(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	r, _ := linked(t, s)
 	other, _ := linked(t, s)
@@ -203,6 +204,7 @@ func must(b []byte, err error) []byte {
 // Asking who's watching, the app plays the video behind its accounts, and nobody is told that it plays before
 // one is chosen: with the whole row of keys, pressed in YouTube, whoever presses them.
 func TestLounge_AsksWhosWatching(t *testing.T) {
+	simtest.Alone(t)
 	for _, by := range []string{"the TV's remote", "a client"} {
 		t.Run(by, func(t *testing.T) {
 			s := tvOn(t)
@@ -245,6 +247,7 @@ func TestLounge_AsksWhosWatching(t *testing.T) {
 
 // An account that's chosen without keys.
 func TestLounge_ChosenAnotherWay(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	setTV(t, s, map[string]any{"youtube_picker": []string{"ENTER"}})
 	r, _ := linked(t, s)
@@ -258,6 +261,7 @@ func TestLounge_ChosenAnotherWay(t *testing.T) {
 // With the app closed, or out of YouTube's reach, its links are gone and its screen isn't known. With
 // the TV off, nothing is said.
 func TestLounge_TheAppGoes(t *testing.T) {
+	simtest.Alone(t)
 	for name, changes := range map[string]map[string]any{
 		"closed": nil, "not online": {"youtube_online": false},
 	} {
@@ -306,6 +310,7 @@ func TestLounge_TheAppGoes(t *testing.T) {
 }
 
 func TestLounge_SetRefuses(t *testing.T) {
+	simtest.Alone(t)
 	s := tvOn(t)
 	for _, changes := range []map[string]any{
 		{"youtube_picker": "ENTER"}, {"youtube_picker": []any{1}}, {"remote": []string{""}}, {"youtube_online": "no"},

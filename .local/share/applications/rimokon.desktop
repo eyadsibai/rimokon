@@ -4,10 +4,10 @@ Name=Rimokon
 Name[ar]=ريموكون
 Comment=Control your TVs and speakers
 Comment[ar]=تحكّم في أجهزة التلفاز ومكبرات الصوت
-TryExec=qs
 Exec=rimokon remote --window
 Icon=video-display
 Terminal=false
+StartupWMClass=rimokon.qml
 Categories=AudioVideo;Utility;
 Actions=Cast;
 

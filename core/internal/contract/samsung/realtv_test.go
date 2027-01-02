@@ -63,7 +63,8 @@ func (g *guide) try(command, name string, code int, says string) {
 func TestChecksForARealTV(t *testing.T) {
 	g := openGuide(t)
 	g.sim.Set(to{"record_key_actions": true})
-	g.has("rimokon setup") // (its own tests: cli/setup_samsung_linux_test.go)
+	g.has("rimokon setup")    // (its own tests: cli/setup_samsung_linux_test.go)
+	g.has("rimokon discover") // (for a set from before 2016: contract/discover's TestRecognised_ASamsungFromBefore2016)
 
 	// Pairing
 	g.try("rimokon pair", "", 0, "paired.\n")

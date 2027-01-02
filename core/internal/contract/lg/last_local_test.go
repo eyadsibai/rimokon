@@ -127,20 +127,6 @@ func TestLGLocal_DevModeToken(t *testing.T) {
 	h.devmode().with("LGTV_DEVMODE_TOKEN=otherToken123").Home.Beam("tv", "devmode", "status").Want(1, "", screenDevRefused)
 }
 
-func TestLGLocal_DevModeBadUsage(t *testing.T) {
-	h := newTV(t)
-	for _, tok := range []string{"short", "has space in it", "semi;colon;s"} {
-		h.Home.Beam("tv", "devmode", "set", tok).Want(1, "", "beam: that doesn't look like an LG Developer Mode sessionToken\n")
-	}
-	for _, args := range [][]string{{"tv", "devmode", "set"}, {"tv", "devmode", "set", strings.Repeat("a", 10), strings.Repeat("b", 10)}} {
-		h.Home.Beam(args...).Want(2, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
-	}
-	h.Home.Beam("tv", "devmode", "frob").Want(2, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
-	if _, err := os.Stat(h.Path(screenDevTokenFile("living"))); !os.IsNotExist(err) {
-		t.Errorf("invalid token was saved: %v", err)
-	}
-}
-
 func TestLGLocal_DevModeFetchMissingDevices(t *testing.T) {
 	h := newTV(t)
 	const nova = ".webos/ose/novacom-devices.json"

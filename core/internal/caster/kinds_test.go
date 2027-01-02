@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
@@ -26,6 +27,8 @@ func TestHowEachKindTakesACast(t *testing.T) {
 		{kind: "lg", via: "dlna", field: "dlna", ignored: true, silent: "woken, asked until it's there"},
 		{kind: "samsung", via: "dlna", field: "dlna", ignored: true, silent: wakes},
 		{kind: "androidtv", via: "dlna", field: "chromecast", inSettings: true, silent: wakes},
+		{kind: "roku", via: "dlna", field: "dlna", ignored: true, broadcast: "Roku can't take a video", silent: wakes},
+		{kind: "firetv", via: "dlna", field: "dlna", ignored: true, broadcast: "Fire TV can't take a video", silent: wakes},
 		{kind: "chromecast", via: "chromecast", field: "chromecast", inSettings: true, silent: once},
 		{kind: "dlna", via: "dlna", field: "dlna", ignored: true, silent: wakes},
 		{kind: "cec", via: "dlna", field: "dlna", ignored: true, broadcast: "it's controlled over HDMI-CEC, which can't take a video", silent: wakes},
@@ -63,10 +66,16 @@ func TestHowEachKindTakesACast(t *testing.T) {
 					t.Errorf("address %q, %v, with %s set", host, err, variable)
 				}
 			}
-			if got := groupRefusal(c.kind, "192.0.2.7", false); got != c.broadcast {
-				t.Errorf("left out of a broadcast: %q, want %q", got, c.broadcast)
+			for _, inApps := range []bool{false, true} {
+				want := c.broadcast
+				if inApps && device.About(c.kind).YouTube { // a link that its own YouTube app opens
+					want = ""
+				}
+				if got := groupRefusal(c.kind, "192.0.2.7", false, inApps); got != want {
+					t.Errorf("left out of a broadcast: %q, want %q (for the TVs' own apps: %t)", got, want, inApps)
+				}
 			}
-			if none := groupRefusal(c.kind, "", false); none == "" || (none == c.broadcast) != (c.broadcast != "") {
+			if none := groupRefusal(c.kind, "", false, false); none == "" || (none == c.broadcast) != (c.broadcast != "") {
 				t.Errorf("with no address: %q", none)
 			}
 			for model, want := range map[string]int{"Some box": 0, castHDModels[0]: 1080} {

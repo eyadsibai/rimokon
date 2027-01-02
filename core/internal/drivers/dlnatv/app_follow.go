@@ -54,7 +54,10 @@ func (l appLink) Now(ctx context.Context) (*device.Playing, error) {
 	now := &device.Playing{State: state, Position: -1}
 	now.ID, _ = l.player.MediaURI(ctx) // ("" from a player that doesn't say it)
 	at, known, length := l.player.Position(ctx)
-	if length == 0 && l.fromHere(ctx, now.ID) {
+	if length == 0 && state != "starting" && l.fromHere(ctx, now.ID) { // (what it still loads may have none yet)
+		if !known {
+			return nil, device.Errorf(device.ErrNoAnswer, "the TV's player didn't say where its video is")
+		}
 		return nil, nil // this computer's own sound or screen, which another program sends: it may be the call
 	}
 	if known {

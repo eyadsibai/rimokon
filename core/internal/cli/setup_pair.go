@@ -94,7 +94,11 @@ func (b *beam) pairNew(ctx context.Context, d discover.Device, name string) erro
 			fmt.Fprintf(b.stderr, "the TV didn't answer over HDMI-CEC yet; turn on CEC in its settings (Anynet+, SimpLink, Bravia Sync, ...), then: rimokon -t %s tv status\n", name)
 		}
 	default:
-		if device.About(d.Kind).ControlOnly {
+		about := device.About(d.Kind)
+		if about.ControlOnly && about.Key != "" {
+			return pairTV()
+		}
+		if about.ControlOnly {
 			// No pairing is needed. Keep the profile even with mobile control
 			// blocked, so the owner can enable it and try again.
 			if c := b.openTV(name); c != nil {
