@@ -689,6 +689,12 @@ func TestAskedWho(t *testing.T) {
 				t.Errorf("seen asking: %v, with %d screenshots, want %v and %d", got, shots, tc.want, tc.shots)
 			}
 			wantKeys(t, tv, "")
+			if _, err := config.ForgetTV("den"); err != nil {
+				t.Fatal(err)
+			}
+			if d.AskedWho() {
+				t.Error("another TV that gets its name asked as well")
+			}
 		})
 	}
 }

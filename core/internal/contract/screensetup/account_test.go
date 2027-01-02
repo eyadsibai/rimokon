@@ -4,7 +4,6 @@ package screensetup
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -22,8 +21,8 @@ func TestAsks_TheAccount(t *testing.T) {
 		Program("beam", "youtube", "dQw4w9WgXcQ")
 	const waits = "if it asks who's watching, pick an account"
 	h.Until("the question to be noted", func() bool {
-		notes, _ := filepath.Glob(h.Path("state/beam/lg-asked-who-*"))
-		return len(notes) == 1 && strings.Contains(video.Out(), waits) || video.Ended()
+		_, err := os.Stat(h.Path("config/beam/keys/living.lg-asked-who"))
+		return err == nil && strings.Contains(video.Out(), waits) || video.Ended()
 	})
 	h.sim.Set(to{"remote": []string{"ENTER"}})
 	if r := video.Wait(); r.Code != 0 || !strings.Contains(r.Out, waits) {

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -16,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -584,7 +584,8 @@ func (w *youtubeWait) notice(ctx context.Context) {
 }
 
 // askedFile is the note's, by the TV's name: its address may change, and its table in the settings is what it's about.
-func (c tvConf) askedFile() string { return filepath.Join(config.StateDir(), "lg-asked-who-"+c.name) }
+// It's beside the TV's key, and goes with that once the TV is forgotten.
+func (c tvConf) askedFile() string { return pair.Path("lg", c.name, "asked-who") }
 
 // AskedWho says whether YouTube on the TV was seen asking who's watching (device.AccountChooser).
 func (d *Driver) AskedWho() bool {
