@@ -209,11 +209,13 @@ func TestTheQueueBelievesACastDevicesStandby(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		saidOn, anew bool // it said that the TV is on; but another queue was started since, in which it didn't
+		asleep       bool // it says standby at the first video's end
 		stops        bool
 	}{
-		{"it was on", true, false, true},
-		{"it never said so", false, false, false},
-		{"it was on in the queue before", true, true, false},
+		{"it was on", true, false, true, true},
+		{"it's still on", true, false, false, false},
+		{"it never said so", false, false, true, false},
+		{"it was on in the queue before", true, true, true, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			k := newTable(t)
@@ -235,7 +237,7 @@ func TestTheQueueBelievesACastDevicesStandby(t *testing.T) {
 			k.after(9 * time.Second)
 			tv.length, tv.at, tv.told = 600, 590, nil
 			k.after(time.Second)
-			s.asleep = true
+			s.asleep = tc.asleep
 			s.saidOn = false // what it says now; what it said before is for the queue to remember
 			k.stopsBy(tv, "FINISHED")
 			k.settle()

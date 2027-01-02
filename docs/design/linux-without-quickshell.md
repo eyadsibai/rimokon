@@ -100,6 +100,10 @@ Each Qt is a little different, and the windows look and do the same on all of th
 - Qt 6.4 crashed when a list on the window changed just before the window got another size. GNOME does that to a window that
   opens on a small screen, and the remote was gone as soon as it had opened. Now a list has the layouts around it look again
   at once.
+- Qt 6.4 passes over some changes in an open window: a row that came into the caster lay on the next one. Now a window looks
+  at its layouts again when it has opened, and each time one of its lists changes.
+- Qt 6.4 also crashed now and then as a window closed, when its garbage collector took the window at the same time. Now the
+  collector leaves a closed window alone.
 
 If Qt ends by an error all the same, the desktop shows a notice and the log says how it ended.
 
@@ -132,8 +136,8 @@ palette were only opened, without a desktop or a screen.
 With both windows open on X11, Quickshell takes 79 MB on Arch. There Qt takes 84 MB and `rimokon-window` 8 MB. On Debian 13
 it's 142 MB and 5 MB.
 
-The app's tests ran on Ubuntu 24.04's own Qt in a container. CI is set up to run them there too, and to open both windows
-from the built packages on Ubuntu 24.04, Debian and Fedora. When this page was written, those jobs hadn't run yet.
+CI runs the app's tests on Ubuntu 24.04's own Qt too. It also opens both windows from the built packages on Ubuntu 24.04,
+Debian and Fedora.
 
 **Nobody has tried** the windows on plain Qt with a real graphics card, in a whole desktop session, on two screens, with a
 touch screen or a screen reader, or with a real TV.

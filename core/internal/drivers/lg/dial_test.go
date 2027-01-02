@@ -544,6 +544,53 @@ func TestFakeDIALReattachIsOffForEveryLaunch(t *testing.T) {
 	}
 }
 
+// A real LG in Quick Start+ standby answers DIAL as well. It's off until its power state says otherwise, both before and
+// after the wake. One that doesn't say its state (not paired, or no key used lately) is on once DIAL answers, as ever.
+func TestStandbyThatAnswersDIALIsOff(t *testing.T) {
+	const host = "127.0.0.1"
+	serveDIALOn(t, &fakeDIAL{}, host)
+	oldPower, oldWait, oldEvery := peekPower, wakeWait, wakeEvery
+	t.Cleanup(func() { peekPower, wakeWait, wakeEvery = oldPower, oldWait, oldEvery })
+	wakeWait, wakeEvery = 500*time.Millisecond, 10*time.Millisecond
+	t.Setenv("BEAM_TEST_NO_WOL", "1")
+	t.Setenv("LGTV_HOST", host)
+	for _, c := range []struct {
+		name   string
+		powers []string // what each peek says in turn, the last one again
+		app    string
+		said   []string
+		want   error
+	}{
+		{"on", []string{"Active"}, "netflix", nil, nil},
+		{"on, its screen off", []string{"Screen Off"}, "netflix", nil, nil},
+		{"not saying", []string{""}, "netflix", nil, nil},
+		{"woken from standby", []string{"Active Standby", "Active Standby", "Active"}, "", []string{wakingUp}, nil},
+		{"still in standby", []string{"Active Standby"}, "", []string{wakingUp}, errDidntWake},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			var mu sync.Mutex
+			asked := 0
+			peekPower = func(context.Context, tvConf, string, string, bool) (string, string) {
+				mu.Lock()
+				defer mu.Unlock()
+				asked++
+				return c.powers[min(asked, len(c.powers))-1], "netflix"
+			}
+			d := &Driver{conf: tvConf{name: "den", host: host, mac: "02:00:00:00:00:01"}, port: "3001"}
+			var said []string
+			app, err := d.awaitYoutubeTV(t.Context(), host, true, func(msg string) { said = append(said, msg) })
+			if app != c.app || err != c.want || !slices.Equal(said, c.said) {
+				t.Errorf("got %q, %v, said %q; want %q, %v, %q", app, err, said, c.app, c.want, c.said)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if c.want == nil && asked != len(c.powers) {
+				t.Errorf("asked the power %d times, want %d", asked, len(c.powers))
+			}
+		})
+	}
+}
+
 // A TV woken for a search is on once DIAL answers, or once SSAP answers and its power state is
 // Active or Screen Off: one that may not DIAL once it's on isn't given up on. Active Standby
 // isn't on, and playing a video still needs DIAL.

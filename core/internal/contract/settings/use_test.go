@@ -150,6 +150,7 @@ func TestUse_AReadOnlyConfigThatNamesTheCurrentTV(t *testing.T) {
 	h := newHome(t)
 	real := h.readOnly(usual, nil)
 	h.Beam("use", "bed2").Want(2, "", h.readOnlyWhy("sets this"))
+	h.Beam("use", "living").Want(0, "commands now go to living\n", "") // as it says already
 	if got := readAbs(t, real); got != usual {
 		t.Errorf("the read-only file is now %q", got)
 	}

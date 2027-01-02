@@ -82,7 +82,10 @@ func requireEditable(keys ...string) error {
 
 // UseTV makes the TV want names (or starts the name of) the current one: its name.
 func UseTV(want string) (string, error) {
-	return changeTV(want, func(c *change, name string, _ *Dict) error {
+	return changeTV(want, func(c *change, name string, s *Dict) error {
+		if s.Value("BEAM_TV") == name && !ConfigWritable() {
+			return nil
+		}
 		if err := requireEditable("BEAM_TV"); err != nil {
 			return err
 		}
@@ -141,8 +144,11 @@ func LinkSpeaker(tvName, speaker string) error {
 			// The learned file loses to the read-only config field by field: a speaker there would
 			// still be the one, whatever is saved here
 			confTV := conf.Record(TVPrefix + name)
-			if LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
-				return readOnly(fmt.Sprintf("links %s to %s", name, LinkedSpeaker(confTV)))
+			if fixed := LinkedSpeaker(confTV); LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
+				if fixed == "" {
+					return readOnly("sets " + tomlFieldDescription("speaker", "") + " on [tv." + name + "]")
+				}
+				return readOnly(fmt.Sprintf("links %s to %s", name, fixed))
 			}
 			if changed && confTV.Value("speaker_power") == "1" {
 				return readOnly(fmt.Sprintf("enables receiver power for %s", name))

@@ -152,6 +152,17 @@ func (p *queuePlayer) numbered(args []any, n int) (at int, ok bool, err error) {
 	return at - 1, err == nil && at >= 1 && at <= len(p.items), err
 }
 
+// noNext is why there's nothing in the queue to go on to, nil if there is.
+func (p *queuePlayer) noNext() error {
+	switch {
+	case len(p.items) == 0:
+		return refusal("nothing is playing")
+	case p.index+1 >= len(p.items):
+		return refusal("there's nothing after this one in the queue")
+	}
+	return nil
+}
+
 // itemNumber reads a video's number, as cast status counts them: 0 for one too large for any queue.
 func itemNumber(s string) (int, error) {
 	at, err := strconv.Atoi(py.Strip(s))

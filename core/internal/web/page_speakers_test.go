@@ -89,12 +89,12 @@ none that can: type-card do-link
 	out, err = exec.Command(node, "-e", setup+code+`
 E.prototype.scrollIntoView = () => {};
 state = {}; showSpeakers({ speakers: [{ id: "kitchen", can_cast: true }] }, true);
-console.log([$("do-link-speakers").textContent, $("text").placeholder, $("speakers-yes").textContent, $("speakers-no").textContent].join(" / "));
+console.log($("do-link-speakers").textContent, "/", $("text").placeholder);
 answers.push({ data: { asks: { key: "k", rooms: ["kitchen", "bath"], groups: true, leaves: [], stops: ["bath"] } } });
 withSpeakers("speakers", {}).then(() => {});
 setTimeout(() => console.log($("speakers-ask-text").textContent));
 `, "--", "ar-SA").CombinedOutput()
-	want = "على kitchen / الصق رابطًا لسماع صوته / متابعة / اترك كل شيء كما هو\n" +
+	want = "على \u2068kitchen\u2069 / الصق رابطًا لسماع صوته\n" +
 		"تعمل \u2068kitchen\u2069، \u2068bath\u2069 معًا حتى ينتهي هذا. يُشغَّل شيء آخر في \u2068bath\u2069 الآن، وسيتوقف.\n"
 	if err != nil || string(out) != want {
 		t.Errorf("%v: in Arabic it says\n%s, want\n%s", err, out, want)

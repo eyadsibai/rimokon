@@ -145,6 +145,121 @@ const said = {
 };
 // What the pages say by themselves. What the computer says of a TV comes in English
 const arabic = {
+  // the usual page's keys, and what they're for
+  "Power": "التشغيل والإطفاء",
+  "Remote": "جهاز التحكم",
+  "Menu": "القائمة",
+  "Info": "معلومات",
+  "Volume down": "خفض الصوت",
+  "Volume up": "رفع الصوت",
+  "TV volume": "صوت التلفاز",
+  "Speaker": "سماعة",
+  "Playback": "التشغيل",
+  "Playback on the TV": "التشغيل على التلفاز",
+  "Playback on the speaker": "التشغيل على السماعة",
+  "Rewind": "ترجيع",
+  "Fast forward": "تقديم سريع",
+  "Stop": "إيقاف",
+  "Inputs": "المداخل",
+  "TV inputs": "مداخل التلفاز",
+  "%1 (nothing connected)": "%1 (لا شيء موصول)",
+  "Scenes": "المشاهد",
+  "Apps": "التطبيقات",
+  "Saved shows": "العروض المحفوظة",
+  "Text": "النص",
+  "Type": "اكتب",
+  "Search YouTube": "ابحث في YouTube",
+  "Search on TV": "ابحث على التلفاز",
+  "Show the YouTube results on the TV, to pick with the arrows": "اعرض نتائج YouTube على التلفاز لتختار منها بالأسهم",
+  "Play link": "شغّل الرابط",
+  "On all TVs": "على كل أجهزة التلفاز",
+  "TVs that play together aren't in step: one can be a second or two ahead of another.": "أجهزة التلفاز التي تعمل معًا لا تتزامن تمامًا: قد يسبق أحدها الآخر بثانية أو ثانيتين.",
+  "Searching…": "جارٍ البحث…",
+  "Nothing found": "لا توجد نتائج",
+  // what plays
+  "On the TV": "على التلفاز",
+  "Playing": "قيد التشغيل",
+  "Paused": "متوقف مؤقتًا",
+  "Loading": "يُحمَّل",
+  "Ad": "إعلان",
+  "Casting": "البث",
+  "Couldn't play": "لم يُشغَّل",
+  "on %1": "على %1",
+  "over Bluetooth": "عبر البلوتوث",
+  "%1 of %2": "%1 من %2",
+  "subtitles": "ترجمة",
+  "Live": "مباشر",
+  "This computer's sound": "صوت هذا الحاسوب",
+  "Back 10 seconds": "رجوع 10 ثوانٍ",
+  "Forward 10 seconds": "تقديم 10 ثوانٍ",
+  "Previous": "السابق",
+  "Next": "التالي",
+  "Resume": "متابعة",
+  "Try again": "حاول مجددًا",
+  "Line the TVs up again": "إعادة المزامنة",
+  "Queue": "قائمة التشغيل",
+  "Presenting": "عرض تقديمي",
+  "Page %1 of %2": "الصفحة %1 من %2",
+  "Move to…": "انقل إلى…",
+  "Moving to %1…": "النقل إلى %1…",
+  "Move to another TV": "انقل إلى تلفاز آخر",
+  // and each TV of several (broadcast.go)
+  "connecting": "جارٍ الاتصال",
+  "starting": "جارٍ البدء",
+  "playing": "قيد التشغيل",
+  "paused": "متوقف مؤقتًا",
+  "stopped": "متوقف",
+  "finished": "انتهى",
+  "error": "فشل",
+  "skipped": "تم تخطيه",
+  // on speakers
+  "Speakers": "السماعات",
+  "All speakers": "كل السماعات",
+  "On speakers": "على السماعات",
+  "On %1": "على %1",
+  "Play the sound there": "شغّل الصوت هناك",
+  "Paste a link to hear its sound": "الصق رابطًا لسماع صوته",
+  "Starting on the speakers…": "جارٍ البدء على السماعات…",
+  "Speakers quieter": "خفض صوت السماعات",
+  "Speakers louder": "رفع صوت السماعات",
+  "%1 play together until this is over.": "تعمل %1 معًا حتى ينتهي هذا.",
+  "%1 leaves the group with %2 until this is over.": "تخرج %1 من المجموعة مع %2 حتى ينتهي هذا.",
+  "%1 leave the group with %2 until this is over.": "تخرج %1 من المجموعة مع %2 حتى ينتهي هذا.",
+  "Something else plays in %1 now, and that stops.": "يُشغَّل شيء آخر في %1 الآن، وسيتوقف.",
+  "Go on": "متابعة",
+  "Leave it as it is": "اترك كل شيء كما هو",
+  "Group": "المجموعة",
+  "Play along with %1": "التشغيل مع %1",
+  "Take %1 out of the group": "أخرج %1 من المجموعة",
+  "Also playing along: %1": "في المجموعة أيضًا: %1",
+  // what comes next
+  "Cancel": "إلغاء",
+  "Next: %1 · %2": "التالي: %1 · %2",
+  "scene %1": "مشهد %1",
+  "volume %1": "الصوت %1",
+  "open %1": "فتح %1",
+  "turn on": "تشغيل الجهاز",
+  "turn off": "إطفاء",
+  "wait for the TV": "انتظار التلفاز",
+  "show a message": "عرض رسالة",
+  "mute": "كتم الصوت",
+  "unmute": "إلغاء الكتم",
+  "play": "تشغيل",
+  "pause": "إيقاف مؤقت",
+  "stop": "إيقاف",
+  "tomorrow %1": "غدًا %1",
+  "Sunday": "الأحد",
+  "Monday": "الاثنين",
+  "Tuesday": "الثلاثاء",
+  "Wednesday": "الأربعاء",
+  "Thursday": "الخميس",
+  "Friday": "الجمعة",
+  "Saturday": "السبت",
+  // what a TV doesn't take, at the page's foot
+  "Videos can't be cast to a %1 TV; a YouTube link opens in its own app.": "لا يمكن بث الفيديو إلى تلفاز %1؛ أما رابط YouTube فيُفتح في تطبيقه.",
+  "This TV is controlled over %1: power, volume and the keys it accepts.": "يُتحكَّم بهذا التلفاز عبر %1: التشغيل والإطفاء ومستوى الصوت والأزرار التي يقبلها.",
+  "This TV takes casting only.": "يستقبل هذا التلفاز البث فقط.",
+  "Typing and search aren't available on %1 TVs.": "الكتابة والبحث غير متاحين على تلفاز %1.",
   "Signed out: open the link rimokon web printed": "انتهى الدخول: افتح الرابط الذي عرضه rimokon web",
   "No answer from the computer running rimokon web": "لا جواب من الحاسوب الذي يشغّل rimokon web",
   "Can't reach the computer running rimokon web": "تعذّر الوصول إلى الحاسوب الذي يشغّل rimokon web",
@@ -160,7 +275,6 @@ const arabic = {
   "Turning off…": "جارٍ إطفاء التلفاز…",
   "Sound Share (Bluetooth speaker)": "مشاركة الصوت (مكبّر صوت بلوتوث)",
   // why the TV can't be controlled
-  "Off": "مطفأ",
   "No answer. It's off or out of reach": "لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه",
   "Looking for it on the network…": "جارٍ البحث عنه على الشبكة…",
   "Another device has its address. On the computer, run: rimokon setup": "جهاز آخر يستخدم عنوانه. شغّل على الحاسوب: rimokon setup",
@@ -187,12 +301,22 @@ const arabic = {
   "Paste a link to play it": "الصق رابطًا لتشغيله",
   "No other speaker is there to play along": "لا توجد سماعة أخرى يمكن ضمّها",
   // and in the demo
+  "Demo": "عرض تجريبي",
+  "Demo · simulated devices": "عرض تجريبي · أجهزة تجريبية",
+  "Waiting for simulated devices…": "بانتظار الأجهزة التجريبية…",
+  "Volume: TV %1 · Speaker %2": "الصوت: التلفاز %1 · السماعة %2",
+  "Play sample": "شغّل المقطع التجريبي",
+  "Type on the simulated TV": "اكتب على التلفاز التجريبي",
   "Demo ended": "انتهى العرض التجريبي",
   "Links aren't available in the demo": "الروابط غير متاحة في العرض التجريبي",
   "Sending to the simulated TV…": "جارٍ الإرسال إلى التلفاز التجريبي…",
   "The simulated TV received your search. The demo stays offline.": "وصل بحثك إلى التلفاز التجريبي. لا يتصل العرض التجريبي بالإنترنت.",
   // and to a guest (guest.go has some of these)
-  "Connecting…": "جارٍ الاتصال…",
+  "Guest remote": "جهاز تحكم للضيف",
+  "Guest remote, until %1": "جهاز تحكم للضيف، حتى %1",
+  "up to %1": "حتى %1",
+  "down only": "خفض فقط",
+  "muted": "مكتوم",
   "Can't reach Rimokon. Is this phone on the Wi-Fi?": "تعذّر الوصول إلى ريموكون. هل هذا الهاتف متصل بشبكة Wi-Fi؟",
   "This guest link has ended. Ask for a new one.": "انتهى رابط الضيف هذا. اطلب رابطًا جديدًا.",
   "The TV doesn't answer. It may be off.": "التلفاز لا يجيب. قد يكون مطفأً.",
@@ -210,9 +334,23 @@ let simple = location.pathname === pageAt + "/simple" || kept("layout") === "sim
 const phones = () => (navigator.language || "").split("-")[0] === "ar" ? "ar" : "en";
 let language = kept("language") || phones();
 const word = (name) => (said[language] || said.en)[name];
-// One of the pages' own sentences in the page's language: the one chosen for the large keys while they're shown, and the phone's on
-// the usual page. Anything else is said as it is
-const inWords = (text, large = simple) => (large ? language : phones()) === "ar" && arabic[text] || text;
+for (const name in said.en) arabic[said.en[name]] ??= said.ar[name];
+// A name among other words, or a row of names. In Arabic each is set apart: one in Latin letters would turn what's around it
+const apart = (names) => language === "ar" ? [names].flat().map((name) => `\u2068${name}\u2069`).join("، ") : [names].flat().join(", ");
+// One of the pages' own sentences in the page's language, with the names that go in it. Anything else is said as it is
+const inWords = (text, ...names) => (language === "ar" && arabic[text] || text || "").replace(/%(\d)/g, (all, n) => n > names.length ? all : apart(names[n - 1]));
+// "Off in 5 min", whose Arabic goes by the number
+const offIn = (n) => language !== "ar" ? `Off in ${n} min` : n < 3 ? "يُطفأ بعد " + (n < 2 ? "دقيقة" : "دقيقتين") :
+  `يُطفأ بعد ${n} ${n % 100 > 2 && n % 100 < 11 ? "دقائق" : "دقيقة"}`;
+// The usual page is written in English. Here is each of its words, and what puts another in its place. (What the page says later goes over it)
+let written = null;
+function writeUsual() {
+  written ??= [...$("full").querySelectorAll("*")].flatMap((e) => [
+    ...[...e.childNodes].filter((n) => n.nodeType === 3).map((n) => [n.data, (words) => { n.data = words; }]),
+    ...["aria-label", "placeholder", "title"].map((name) => [e.getAttribute(name), (words) => e.setAttribute(name, words)]),
+  ]).filter(([words]) => arabic[words]);
+  for (const [words, write] of written) write(inWords(words));
+}
 function setLayout() {
   $("simple").hidden = !simple;
   $("full").hidden = simple;
@@ -220,22 +358,29 @@ function setLayout() {
   history.replaceState(null, "", simple ? pageAt + "/simple" : pageAt || "/");
   const app = document.querySelector("link[rel=manifest]");
   if (app) app.href = "/manifest.webmanifest" + (simple ? "?simple" : "");
-  document.documentElement.lang = simple ? language : "en";
-  document.documentElement.dir = simple && language === "ar" ? "rtl" : "ltr";
+  document.documentElement.lang = language;
+  document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
+  writeUsual();
   for (const e of $("simple").querySelectorAll("[data-word]")) e.textContent = word(e.dataset.word);
-  $("s-language").lang = language === "ar" ? "en" : "ar";
-  $("to-simple").textContent = word("large");
-  $("to-simple").lang = language;
+  for (const id of ["s-language", "language"]) $(id).lang = language === "ar" ? "en" : "ar";
+  $("language").hidden = language !== "ar" && phones() !== "ar";  // (on the usual page nobody else needs it)
+  for (const id in built) delete built[id];  // what's in the lists is said in a language too
   if (drawn) renderSimple(drawn); else $("s-state").textContent = word("wait");
 }
-// The page calls it once, as soon as it's ready. sayAgain says once more what the page says now, whenever its language may be another
+// The page calls it once, as soon as it's ready. sayAgain says once more what the page says now: another layout is shown, or it's in
+// another language
 function startSimple(sayAgain) {
-  const show = () => { setLayout(); sayAgain(); };
-  const choose = (large) => () => { simple = large; keep("layout", large ? "simple" : "full"); show(); scrollTo(0, 0); };
+  const show = (spoken) => { setLayout(); sayAgain(language !== spoken); };
+  const choose = (large) => () => { simple = large; keep("layout", large ? "simple" : "full"); show(language); scrollTo(0, 0); };
   $("to-simple").addEventListener("click", choose(true));
   $("s-full").addEventListener("click", choose(false));
-  $("s-language").addEventListener("click", () => { language = language === "ar" ? "en" : "ar"; keep("language", language); show(); });
-  show();
+  for (const id of ["s-language", "language"]) $(id).addEventListener("click", () => {
+    const spoken = language;
+    language = spoken === "ar" ? "en" : "ar";
+    keep("language", language);
+    show(spoken);
+  });
+  show(language);
 }
 let drawn = null;  // what it shows: written again in the other language
 // The name of a key that can have either of two: the style keeps room for the other one

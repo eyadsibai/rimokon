@@ -101,7 +101,7 @@ func (c *command) atStartupVolume(ctx context.Context, session device.Session, a
 		later, err = c.launchAt(ctx, level, out, launch)
 		return err
 	})
-	if !locked && errors.Is(err, device.ErrUnknownOutput) {
+	if !locked && errors.Is(err, device.ErrVolumePolicy) { // it can't be told which output that is, or somebody else is at its volume
 		return out.unset(ctx, level, err)
 	}
 	if later != nil {
@@ -195,8 +195,9 @@ func (out startupOutput) set(ctx context.Context, from, to int) (int, error) {
 }
 
 // startupHold is how long the volume stays locked while an app opens at its startup volume, so that two apps opened at the
-// same moment take turns. One that takes longer, such as YouTube while it asks who's watching, leaves it to others then.
-var startupHold = 5 * time.Second
+// same moment take turns. One that takes longer, such as YouTube while it asks who's watching, leaves it to others then. They
+// wait two seconds at most for the volume, so it's shorter than that.
+var startupHold = time.Second
 
 // launchAt sets the volume an app starts with, and opens the app once the output has confirmed it. When the
 // app doesn't open, the volume before is put back, unless somebody has changed it meanwhile. After no answer

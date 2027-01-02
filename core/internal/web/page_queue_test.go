@@ -14,7 +14,7 @@ func TestPage_OpensTheQueue(t *testing.T) {
 	if err != nil {
 		t.Skip("needs node to run the page's queue")
 	}
-	out, err := exec.Command(node, "-e", pageCard+`
+	out, err := exec.Command(node, "-e", inWords(t)+pageCard+`
 const asked = [], act = (...a) => asked.push(a);
 `+pageSection(t, pageText(t), "function el(tag", "let switching")+`
 const queue = [{ title: "Harbour", src: "/v/a", duration: 600 }, { title: "<b>Boats</b>", src: "/v/b", duration: 0 }, { title: "Rain", src: "/v/c", duration: 75 }];

@@ -264,6 +264,32 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 	}
 }
 
+// A TV may say only once that it's off, and nothing after that. It isn't lost then, also when nobody heard it in time: the
+// cast reads a TV's newest answer, and may be busy for longer than it takes to the next.
+func TestATVsLastWordIsThatItsOff(t *testing.T) {
+	w, to := newWall(t, "lg lg")
+	r := w.rooms("lg")["lg"]
+	r.app = "youtube.leanback.v4"
+	w.do("play", to, aYouTubeLink)
+	w.says("lg", inApp)
+	w.asked(r)
+	looks := func(more int) {
+		var since, now int
+		for w.put(func() { since = r.looks }); now < since+more; time.Sleep(time.Millisecond) {
+			w.put(func() { now = r.looks })
+		}
+	}
+	w.group.mu.Lock() // so it's busy, from its next answer on
+	looks(4 * stateEvery)
+	w.put(func() { r.power, r.deep, r.quiet = "Active Standby", true, true })
+	looks(4 * stateEvery)
+	w.group.mu.Unlock()
+	w.states("lg stopped")
+	if got := w.message("lg"); got != appOff {
+		t.Errorf("it says %q, not %q", got, appOff)
+	}
+}
+
 // A TV that was on when it got the link, or came on for it, and doesn't answer from that moment on is lost too.
 func TestATVThatFallsSilentAsItsAppOpens(t *testing.T) {
 	for _, power := range []string{"Active", "Suspend"} {
@@ -358,7 +384,7 @@ func TestAnotherAppOverAPausedVideo(t *testing.T) {
 }
 
 // A TV may still report our paused video for a while after somebody opened another app.
-// A group command during that time is for the other TVs alone.
+// A group command during that time is for the other TVs alone. It does as they do once our video is in front again.
 func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 	w, to := newWall(t, "den lg", "kitchen lg")
 	rooms := w.rooms("den", "kitchen")
@@ -380,6 +406,53 @@ func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 			t.Error("play went to the app that replaced ours")
 		}
 	})
+	w.put(func() { r.app = "youtube.leanback.v4" })
+	w.states("den playing", "kitchen playing")
+}
+
+// A pause that comes while its app still loads the video is made once that plays there: else it would play on by itself.
+func TestAPauseWaitsForAnAppThatLoads(t *testing.T) {
+	w, to := newWall(t, "den lg", "kitchen lg")
+	r, beam := w.rooms("den", "kitchen")["den"], w.finder.beam
+	w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+		if name == "den" && slices.Contains(args, "youtube") {
+			defer w.put(func() { r.video = nil })
+		}
+		return beam(ctx, name, stdin, wait, args...)
+	}
+	w.do("play", to, aYouTubeLink)
+	w.says("den", appIdle)
+	w.do("pause", nil)
+	w.states("den playing", "kitchen paused")
+	w.put(func() { r.shows(ourVideo, "playing", 0) })
+	w.states("den paused", "kitchen paused")
+}
+
+// The service may stop a broadcast while its TV is still answering a jump.
+type stopDuringJump struct {
+	*room
+	stop context.CancelFunc
+}
+
+func (r stopDuringJump) seek(ctx context.Context, _ float64) (float64, error) {
+	r.stop()
+	return -1, ctx.Err()
+}
+
+func TestAStoppedBroadcastHasNoPlayAfterAJump(t *testing.T) {
+	w, _ := newWall(t, "den lg")
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	g := &broadcast{ctx: ctx, finder: w.finder, now: w.now, changed: func() {}}
+	m := &member{g: g, name: "den", state: "paused"}
+	r := w.rooms("den")["den"]
+	w.put(func() { r.shows(ourVideo, "paused", 0) })
+	m.app = &appWatch{tv: stopDuringJump{r, stop}}
+	m.on.app.jumps, m.asked.owes = true, true
+	m.steersApp(true, 60, false)
+	if slices.Contains(w.ran, "den|tv play|") {
+		t.Error("a play key went out after the broadcast was stopped")
+	}
 }
 
 // An app that's open but never plays the video says so, and counts as done with after a while.
@@ -735,7 +808,8 @@ func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
 		}
 		w.do("play", to, aYouTubeLink)
 		w.states("den playing")
-		w.until("its first look", func() (is bool) { w.put(func() { is = r.looks > 0 }); return is })
+		// (it has been asked once before it got the link)
+		w.until("its first look", func() (is bool) { w.put(func() { is = r.looks > 1 }); return is })
 		if on.tells {
 			w.until("its place", func() bool { return text(w.Status().State.Get("leader")) == "den" })
 		}

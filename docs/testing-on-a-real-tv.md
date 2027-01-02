@@ -44,13 +44,13 @@ RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_BEAM="$RIMOKON" \
 "$HOME/rimokon-e2e-real"
 ```
 
-It prints `RUN`, then `PASS`, `FAIL` or `SKIP` (with the reason) for each check, and a summary at the end. After a failed check it puts the TV back and goes on with the next one. It stops early only when it can't put the TV back or the TV stops answering. It exits 1 if any check failed.
+It prints `RUN`, then `PASS`, `FAIL` or `SKIP` (with the reason) for each check, and a summary at the end. After a failed check it puts the TV back and goes on with the next one. It stops early only when it can't put the TV back or the TV stops answering. It ends with 1 if any check failed.
 
 What you can add:
 
 | Setting | What it does |
 |---|---|
-| `RIMOKON_E2E_HOST=<address>` | The TV to test, by its IP address as saved in your config. Without it, the first LG in your config. |
+| `RIMOKON_E2E_HOST=<address>` | The TV to test, by its IP address as saved in your settings. Without it, the first LG there. |
 | `RIMOKON_E2E_WOL=1` | Lets it turn the TV off and wake it again (Wake-on-LAN), and set a real sleep timer. Needs the TV's MAC saved and an IPv4 address. |
 | `RIMOKON_E2E_SCREENSHOT=1` | Lets it take screenshots of the TV, and run `rimokon peek`. They stay in its scratch folder, which it removes at the end. |
 | `RIMOKON_E2E_SHOTS=<folder>` | Keeps the screenshots that a person has to look at, in that folder (a full path). Needs `RIMOKON_E2E_SCREENSHOT=1`. |
@@ -151,12 +151,12 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 
 | Do | You should see or hear | Put back |
 |---|---|---|
-| Turn the TV off with its own remote, wait ten seconds, then `rimokon -t <the Chromecast's name> message "Dinner is ready"` | The command says that the TV is off, and its exit code is 3. The TV stays off | Nothing |
+| Turn the TV off with its own remote, wait ten seconds, then `rimokon -t <the Chromecast's name> message "Dinner is ready"` | The command says that the TV is off, and ends with 3. The TV stays off | Nothing |
 | The same with HDMI-CEC turned off in the TV's settings | Record whether the message turns the TV on, and what the command says | Turn HDMI-CEC on again |
 | Turn the TV off while a message is on it, then the same command with `message --clear` | The TV stays off | Nothing |
+| The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
 | With the TV off for ten seconds, `rimokon -t <the Chromecast's name> test-screen` | The command says that the TV is off. The TV stays off | Nothing |
 | The same command with the TV on. At the first pattern, turn the TV off, wait ten seconds, then type `next` | The command says that the TV is off and ends. The TV stays off | Nothing |
-| The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
 
 ### Picture and sound
 
@@ -199,7 +199,7 @@ To see how far apart the TVs are, film both screens at once with a phone. Then g
 | Turn one TV off with its own remote | The other one plays on without a stop. `rimokon cast status` says `Lost the TV` or `Stopped on the TV` for the one that's off, and it stays off | How long it took until the status said so, and whether the other one ever stopped |
 | `rimokon cast stop`, then the first command again with that TV still off | It's turned on if its kind can be, and joins where the other one is | How long it took to join, and how far apart they are then |
 | `rimokon cast stop`, then `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ&t=60' --to living,bedroom` | Each TV opens it in its own YouTube app, where it has one. An LG, an Android TV, a Fire TV and a Google Cast TV begin at one minute, a Roku and a Samsung at the beginning | How far apart they are once the ads are over. What an LG shows first, such as a notice or a question who's watching |
-| `pause`, `resume`, `seek 2:00` and `resync` there too | Both pause and go on. Those that can jump do. The command names the others, and ends with exit code 1 | Which TV didn't do what it should, and how far apart they are after `resync` |
+| `pause`, `resume`, `seek 2:00` and `resync` there too | Both pause and go on. Those that can jump do. The command names the others, and ends with 1 | Which TV didn't do what it should, and how far apart they are after `resync` |
 | `rimokon cast seek 4:30`, and let the video end | On an LG, a Google Cast TV, a Fire TV and an Android TV with network debugging, the TV's line says `finished` within a minute. Any other TV's line says that Rimokon can't tell when the video ends there, and is over with the others | What each line says, and how long after the end |
 | The link again. Then open another app on one TV with its own remote, and wait a minute | That TV's line says why it's out, such as `The TV left its YouTube app`, and the other one plays on. A Samsung's line stays as it was | What each line says |
 | The link again. Open another app on one TV, and run `rimokon cast quit` at once | The other app stays. The video ends on the other TV, but not on a Samsung, which doesn't say what's in front | Whether either TV did something else |
@@ -642,7 +642,7 @@ If something else stops, comment on [#824](https://github.com/eyadsibai/rimokon/
 | Hold it again, say "open YouTube" once the Remote says that the TV is listening, and let go | YouTube opens. The menu bar has the sign of the microphone only while the key is down. Note how long it takes until the TV listens | `rimokon tv key home` |
 | Turn **Rimokon Sound** off in System Settings > Privacy & Security > Microphone, and hold the key again | The Remote says where to allow it | Turn it on again |
 | Put a newer build of the app in its place, and hold the key again | Note whether macOS asks again | Nothing |
-| The Remote with an LG, a Samsung or a Roku | There's no microphone key under Home | Close the window |
+| The Remote with an LG, a Samsung, a Roku or a Fire TV | There's no microphone key under Home | Close the window |
 
 ### The wireless screen
 

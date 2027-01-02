@@ -36,10 +36,7 @@ const (
 var ErrOdd = errors.New("Rimokon Sound said something odd")
 
 // Folders are where a Mac has its apps.
-func Folders() []string {
-	home, _ := os.UserHomeDir()
-	return []string{"/Applications", filepath.Join(home, "Applications")}
-}
+func Folders() []string { return []string{"/Applications", textfmt.ExpandUser("~/Applications")} }
 
 // Find is the first of it in these folders, and "" without one.
 func Find(folders ...string) string {

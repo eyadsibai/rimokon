@@ -253,7 +253,11 @@ func TestTalk_TheTVGoesAway(t *testing.T) {
 			gate := simkit.NewGate()
 			tv, d := aListener(t, atvremote.Options{Gate: gate})
 			sound := make(chan []byte, 1)
-			reached := func() bool { return tv.State().Open == 1 }
+			reached := func() bool { // a TV that goes before Rimokon is connected gives another error
+				d.at.mu.Lock()
+				defer d.at.mu.Unlock()
+				return d.at.met
+			}
 			if when == "while it listens" {
 				reached = func() bool { v := tv.State().Voice; return v != nil && v.Bytes > 0 }
 				sound <- spoken(t)
