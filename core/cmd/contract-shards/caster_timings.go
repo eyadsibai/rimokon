@@ -19,6 +19,7 @@ var casterTimings = []casterTiming{
 	{"TestACastsButtonsDontNeedTheDefaultTV", 4, 1},
 	{"TestACastsButtonsLeaveItOnItsTV", 11, 1}, // 14 commands, and a look at the TV after each
 	{"TestACastsButtonsWhenItsTVIsGone", 2, 1},
+	{"TestAFilmThatsAskedForEndsTheMessage", 7, 9},
 	{"TestAPausedStatusStands", 18, 18}, // past the 8 s after a load and the 4 s after a pause in which the TV isn't believed
 	{"TestAQueueThatWaitedForATVThatIsGone", 9, 1},
 	{"TestAQueueThatWaitsComesBackWaiting", 9, 1},
@@ -170,6 +171,7 @@ var casterTimings = []casterTiming{
 	{"TestMessageOverAFilmOnACastTVThatsOff", 2, 2},
 	{"TestMessageOverAFilmOnAnLGTurnedOffAsItHangs", 13, 13}, // the 8 s that an LG may hold its answer to Play, and the film before
 	{"TestMessageOverAFilmThatACastDeviceRefuses", 4, 4},
+	{"TestMessageOverAFilmThatTheTVDoesntEnd", 4, 4},
 	{"TestMessageOverAFilmThatsStillStarting", 2, 3},
 	{"TestMessageOverAFilmWhoseTVGoesAway", 4, 4},
 	{"TestMessageOverChromecastFilm", 4, 4},
@@ -213,6 +215,7 @@ var casterTimings = []casterTiming{
 	{"TestMusicThatADLNATVRefuses", 3, 3},
 	{"TestMusicThatAnLGRefuses", 9, 15},
 	{"TestNamesWithControlCharacters", 5, 5},
+	{"TestNextWithAMessageOverTheLastFilm", 7, 7},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
 	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV
@@ -273,6 +276,9 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIRenderFailureDoesNotTouchTV", 1, 1},
 	{"TestPresentCLISeveralTVs", 4, 1},
 	{"TestPresentCLISeveralTVsStartTogether", 6, 1},
+	{"TestPresentEndsOnAnLGThatsOffAndNamesNothing", 4, 3},
+	{"TestPresentGoesOnWithoutTheLGThatsOff", 5, 1},
+	{"TestPresentLeavesAnLGOff", 13, 26},          // the 8 s in which an LG may hang over a page before it gets it once more
 	{"TestPresentOnAnLGThatHoldsPlay", 16, 19},    // the 8 s after which a clip that hangs is given to the TV once more
 	{"TestPresentOnAnLGThatRefusesAPage", 21, 18}, // eight times 0.7 s until a refused page is offered again, and four pages until they play
 	{"TestPresentOnAnLGThatsOff", 3, 3},
@@ -287,9 +293,11 @@ var casterTimings = []casterTiming{
 	{"TestQueueCommandsWithNothingQueued", 1, 1},
 	{"TestQueueFolderOrdering", 4, 4},
 	{"TestQueueMoveAroundTheOnePlaying", 3, 3},
+	{"TestQueueNextAtTheLastVideo", 3, 3},
 	{"TestQueueNextPrevJump", 7, 7},
 	{"TestQueuePrevClockFollowsForTwelveSeconds", 15, 15}, // 12 s of reading the clock after a move: the 8 s in which the TV isn't believed end while it still loads
 	{"TestQueuePrevGoesToStartFirst", 4, 4},
+	{"TestQueuePrevWhileTheFirstVideoStarts", 3, 3},
 	{"TestQueueRemoveAndMove", 4, 4},
 	{"TestSeekAcceptsMinutesAndSeconds", 2, 2},
 	{"TestServiceAfterCrash", 4, 4},
@@ -370,6 +378,8 @@ var casterTimings = []casterTiming{
 	{"TestSpeakersVolume", 2, 1},
 	{"TestStatusSaysWhatIsCast", 3, 3},
 	{"TestStopInATVsOwnApp", 15, 14}, // four casts on each of three TVs, and an Android TV takes a second or more to say what's in front
+	{"TestStopWithAMessageAndNoFilm", 5, 6},
+	{"TestStopWithAMessageThatMayStay", 4, 5},
 	{"TestStoppingAQueueThatWaitsWithNoService", 8, 1},
 	{"TestSubtitleOffsetTransportCast", 1, 1},
 	{"TestSubtitleOffsetTransportDLNA", 1, 1},

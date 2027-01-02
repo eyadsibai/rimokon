@@ -213,6 +213,22 @@ func TestBundleNamesOfWhatMoved(t *testing.T) {
 	}
 }
 
+// A config that can't be changed keeps the name that a TV had on the network, and older lines of the log have it too.
+func TestBundleHidesTheHostInTheConfigOfWhatMoved(t *testing.T) {
+	home := sandbox(t)
+	for _, dir := range []string{"config", "state"} {
+		if err := os.MkdirAll(filepath.Join(home, dir, "rimokon"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
+	write(t, conf, "[tv.den]\nkind = 'lg'\nhost = 'smithlounge'\n")
+	write(t, filepath.Join(home, "state", "rimokon", "learned"), "RIMOKON_MOVED_TV_den='lg smithlounge 192.0.2.9'\n")
+	if got, err := BundleLines("no answer from smithlounge", false); err != nil || len(got) != 1 || got[0] != "no answer from tvhost1" {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
 func TestBundleWithoutTheSettings(t *testing.T) {
 	home := sandbox(t)
 	if err := os.MkdirAll(filepath.Join(home, "config", "rimokon"), 0o755); err != nil {

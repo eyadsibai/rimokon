@@ -67,7 +67,7 @@ show("an LG", { kind_name: "LG", can_keys: true, can_type: true, can_youtube: tr
 show("a Samsung", { kind_name: "Samsung", can_keys: true, can_type: false, can_youtube: true, ...far });
 show("a Chromecast", { kind_name: "Chromecast", can_keys: false, can_type: false, can_youtube: true, ...far });
 show("a Roku", { kind_name: "Roku", can_keys: true, can_type: true, can_youtube: true, via: "routed", can_cast: false, can_link: false });
-Object.defineProperty(globalThis, "navigator", { value: { language: "ar-SA" }, configurable: true });
+language = "ar";
 show("in Arabic", { kind_name: "LG", can_keys: true, can_type: true, can_youtube: true, ...far });
 process.stdout.write(JSON.stringify(out));
 `

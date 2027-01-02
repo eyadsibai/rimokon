@@ -102,6 +102,7 @@ func TestAndroidExternalProofSharesOneSealedEmulator(t *testing.T) {
 		`if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then`,
 		`if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_ANDROID_EMULATOR_REUSE_ONLY=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then`,
 		`mark go-pair`, `mark go-reuse`, `if ((result == 0)); then mark complete; fi`,
+		`(cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestFireTVDriver$') || result=1`,
 		`printf '%s\n' "$1" >> "$RIMOKON_ATV_PROOF_FILE"`,
 		`HOME="$emulator_home" timeout --kill-after=5s 50s scripts/android-tv-emulator stop || { ((status != 0)) || status=1; }`, `exit "$result"`,
 	)

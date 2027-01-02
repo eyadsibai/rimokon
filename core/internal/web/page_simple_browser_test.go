@@ -36,8 +36,11 @@ func (a box) over(b box) bool {
 	return a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom
 }
 
+// answered waits for the first answer about the TV, which takes away what the page said until then.
+const answered = `for (let i = 0; i < 400 && !drawn?.name; i++) await new Promise((again) => setTimeout(again, 25));`
+
 const lookAtIt = `(async () => {
-  for (let i = 0; i < 400 && !drawn?.name; i++) await new Promise((again) => setTimeout(again, 25));  // the first answer about the TV
+  ` + answered + `
   for (const [font, text] of [["500 24px Rounded", "Back"], ["800 24px Rounded", "Back"], ["800 24px RoundedArabic", "رجوع"]]) await document.fonts.load(font, text);
   const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
   const colour = (e, what) => getComputedStyle(e)[what].match(/[\d.]+/g).map(Number);
@@ -148,14 +151,20 @@ func simplePages(t *testing.T) map[string]string {
 		return &slowTV{volume: func(context.Context) (device.Volume, error) { return device.Volume{Level: 12, Known: true}, nil }}, nil
 	}
 	_, key := pass(t, s, 3*time.Hour, 40)
-	pages["a guest"] = serving(t, s) + "/guest/simple?t=" + key
+	_, days := pass(t, s, 72*time.Hour, 40)
+	at := serving(t, s)
+	pages["a guest"] = at + "/guest/simple?t=" + key
+	pages["a guest until another day"] = at + "/guest/simple?t=" + days
 	return pages
 }
 
 // speak has the page speak a language, and say something in it. (A guest's page has no toast.)
 func speak(language string) string {
-	return fmt.Sprintf(`language === %q || $("s-language").click();
-(typeof toast === "function" ? toast : (text) => say(text, true))("The TV isn't answering", 1e6)`, language)
+	return fmt.Sprintf(`(async () => {
+  %s
+  language === %q || $("s-language").click();
+  (typeof toast === "function" ? toast : (text) => say(text, true))("The TV isn't answering", 1e6);
+})()`, answered, language)
 }
 
 // The large keys on phones of 390 and 320 px, with the usual text, with text twice as large and with an iPhone's largest; in a

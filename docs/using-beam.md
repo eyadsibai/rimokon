@@ -54,7 +54,7 @@ done. Try: rimokon status
 - It writes it all to `~/.config/rimokon/config.toml` ([Configuration](configuration.md#configuration)).
 - It works with a host firewall on, and it is safe to run again, to add another TV, say.
 - Nothing found? See [Troubleshooting](troubleshooting.md#troubleshooting); you can also give the TV's address: `rimokon setup 192.0.2.20`. `rimokon discover` just lists what's on the network.
-- Your firewall may drop the answers to a search. So setup also asks the addresses near this computer one by one, for most kinds of TV and speaker. Only one search runs at a time: a second one says so and ends with exit code 1. [How the search works](configuration.md#discovery-debugging-and-proxies).
+- Your firewall may drop the answers to a search. So setup also asks the addresses near this computer one by one, for most kinds of TV and speaker. Only one search runs at a time: a second one says so and ends with 1. [How the search works](configuration.md#discovery-debugging-and-proxies).
 - On Linux with `libcec` installed, it also offers the TV this computer is plugged into, over HDMI-CEC, with no network ([what that needs](install.md#a-tv-over-hdmi-cec)).
 
 Then try:
@@ -472,6 +472,7 @@ never turns a TV on for a move.
 - **A jump the TV refuses:** the command says `the TV didn't take the jump` and ends with 1. With several TVs it names them. The video goes on where it was. A jump made while the video is starting waits until it plays, and the command has ended by then. If the TV refuses it, the video plays from its start, and `rimokon cast status` says `The TV didn't take the jump to 3:20` until your next command. So do the Cast window and the remote window on Linux, both windows on the Mac, and the phone page. It's the same for the place a video was to resume from, which stays saved until the video has come past it.
 - **A jump while the video is paused:** an LG TV takes none then, and other TVs may not either. Rimokon keeps the place, and the TV goes there once the video plays again, however you resume it. The command says so and ends with 0. Until then the TV keeps its picture. `rimokon cast status` shows the new place, and says that the video goes on from there. So do the Cast window and the remote window on Linux, both windows on the Mac, the phone page and the Omarchy panel. Another jump replaces it: `+10` and `-10` count from the new place. A stop or another video forgets it. If the TV refuses the jump once it plays, too, the video goes on from where it was paused, and `rimokon cast status` says so as above. With several TVs, those that do take it go there at once. The command names the ones that go there later, and `rimokon cast status`, the Cast window and the phone page say it of each.
 - **A jump on an LG TV** can land some seconds before the time you asked for, because the TV can only start at certain pictures of the video (keyframes). `rimokon cast status` then shows where the TV really is. If a jump forward, such as `rimokon cast seek +10`, lands before where you were, Rimokon tries once more. With several TVs it doesn't, so that they stay together.
+- **The ends of the queue:** at the last video or song, `rimokon cast next` says `there's nothing after this one in the queue` and ends with 1. That one goes on. `rimokon cast prev` goes back to the start of one that has played for more than ten seconds, and otherwise to the one before it. If the first one waits for `rimokon cast resume`, `prev` plays it from its start.
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
 - **A TV that's turned off between two videos:** the queue doesn't turn it on again. It stops at the next video, and `rimokon cast status` says `The TV was turned off`, or `Lost the TV` if the TV doesn't answer any more. `rimokon cast resume` turns the TV on and starts that video. Over Google Cast this needs a device that says whether its TV is on: with one that doesn't, or that always says it's off, the next video can turn the TV on again.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
@@ -489,7 +490,7 @@ Your router may give a TV or speaker another address. When nothing answers at th
 
 This computer sees a device's MAC address in its own neighbour table, the list of who has which address in your network. What a device says of itself isn't enough. Rimokon saves the new address, and volume limits, schedules and casting go with the device. Another device gets no command.
 
-**If Rimokon doesn't find it,** run `rimokon setup`, or `rimokon setup <ip>` with the address that the device itself shows. If setup asks whether it's the one you have, or whether to replace it, say yes only if you recognise it. You need this:
+**If Rimokon doesn't find it,** run `rimokon setup`, or `rimokon setup <ip>` with the address that the device itself shows. For an LG or an Android TV, setup asks for a name: give the one that the TV has already. If setup asks whether it's the one you have, or whether to replace it, say yes only if you recognise it. You need this:
 
 - when the device went from Wi-Fi to a cable, or back, as it has another MAC address then (an Android TV is known by its key all the same),
 - when this computer's firewall drops the answer to the search,
@@ -785,7 +786,7 @@ A room that you didn't name never plays your song, and what it plays goes on. Ea
 
 If Rimokon or the computer stops in the middle, `rimokon cast status` says which groups are still changed. `rimokon cast stop` puts them back, and so does any other cast.
 
-**In a script** nobody is there to answer. The command then says what it would change, does nothing, and ends with [exit code 3](#in-scripts). `--yes` says yes to everything. With `--json`, the question comes as JSON: `rooms`, `groups` (whether a new group is made), `leaves`, `stops` and a `key`. Give the command again with `--yes=KEY` to say yes to just that. If something else would change by then, it asks again. `rimokon cast speakers kitchen,bath --json` prints the same JSON and never plays anything. `resume`, `toggle`, `next`, `prev`, `jump` and `restart` may ask too, when they start a queue again after its groups have gone back. They don't ask twice about the same change.
+**In a script** nobody is there to answer. The command then says what it would change, does nothing, and [ends with 3](#in-scripts). `--yes` says yes to everything. With `--json`, the question comes as JSON: `rooms`, `groups` (whether a new group is made), `leaves`, `stops` and a `key`. Give the command again with `--yes=KEY` to say yes to just that. If something else would change by then, it asks again. `rimokon cast speakers kitchen,bath --json` prints the same JSON and never plays anything. `resume`, `toggle`, `next`, `prev`, `jump` and `restart` may ask too, when they start a queue again after its groups have gone back. They don't ask twice about the same change.
 
 MP3, AAC in M4A, FLAC, Ogg Vorbis and WMA go to the speakers as they are, in stereo and up to 48 kHz. Everything else is converted to MP3 with FFmpeg on the way.
 
@@ -979,33 +980,7 @@ On an LG, `rimokon test-screen --panel-care` opens the TV's settings, where you 
 
 ### Show a full-screen message
 
-Choose a TV that's on and can play videos over DLNA or Google Cast.
-Rimokon shows the picture for 15 seconds by default. Set `--for` to a
-duration from `5s` to `10m`. Press Ctrl-C or run `message --clear` for the
-same TV to finish early. Clearing when no message is active does nothing.
-Only one message can be on at a time, also with several TVs. Another is
-refused until the first has ended. A message also ends, within a few seconds,
-when another video takes its place on the TV.
-
-If the TV reports standby or its picture is off, or Rimokon can't reach
-the receiver before sending, the command exits with code 3 and tells you
-how to turn the TV or picture on. It does the same if someone turns the
-TV off while the message is being made. For a plain DLNA TV or Chromecast,
-use the TV's own remote. A Chromecast knows that its TV is off only if
-the TV tells it over HDMI-CEC. If the TV doesn't, the message may turn
-it on. A separate DLNA receiver can't tell whether its display is on.
-Exit 1 can mean the TV received the message but didn't confirm it.
-Check before sending it again.
-
-If the TV stops answering while the message is on it, Rimokon can't know
-whether it's still there. It takes up to 20 seconds to be sure of that. Then
-the command says so and exits with code 1, and so does `message --clear`.
-End the message with the TV's remote then, and also if the command says that
-it couldn't stop the message.
-
-If another device answers at a saved LG address, Rimokon stops before
-sending the pairing key or the picture. Check the TV's address and run
-`rimokon setup` to confirm it.
+`rimokon message` shows a text over the whole screen of a TV:
 
 ```sh
 rimokon -t living message "Dinner is ready!"
@@ -1014,41 +989,31 @@ printf '%s\n' 'العشاء جاهز — Dinner is ready' | rimokon -t living me
 rimokon -t living message --clear
 ```
 
-The TV fetches a short silent video from this computer. FFmpeg needs libass
-and libx264. Homebrew's normal FFmpeg has no libass, so on a Mac also run
-`brew install ffmpeg-full`. Rimokon finds it by itself when Homebrew's `bin`
-folder is on the PATH. The casting port must be reachable from the TV. Rimokon
-stops serving the temporary video when the message ends.
+The TV has to be on, and to take video over DLNA or Google Cast. The message stays for 15 seconds, or for as long as `--for` says, from `5s` to `10m`. Ctrl-C ends it sooner, and so does `message --clear` for the same TV, which does nothing when there's no message. Only one message can be on at a time, also with several TVs: another is refused until the first has ended. It also ends, within a few seconds, when another video takes its place on the TV.
 
-If Rimokon is already casting a film to this TV, it asks you to choose
-whether to interrupt it. Run `rimokon -t living message --over "Dinner is ready!"`
-to pause a single film, show the picture and continue from the saved place.
-A film you already paused stays paused. If playback cannot restart, check
-the TV and use `rimokon cast resume`. While a film is still starting, wait
-until it plays. End a broadcast before showing a message, since pausing it
-would interrupt the other TVs too. Wait for a film playing on another TV to
-end first.
+The TV fetches the message from this computer as a short silent video, so the casting port must be reachable from the TV. FFmpeg makes the video, and needs libass and libx264 for it. Homebrew's normal FFmpeg has no libass: on a Mac, also run `brew install ffmpeg-full`. Rimokon finds that by itself when Homebrew's `bin` folder is on the PATH.
 
-`--over` can't pause what's live (a live stream, a radio station, or this
-computer's sound), or a YouTube video that a Google Cast device plays in its
-own YouTube app. End those first with `rimokon cast stop`. A film that waits
-for `rimokon cast resume` isn't on the TV, so the message needs no `--over`.
+**A TV that's off stays off.** If the TV says that it's off or has its picture off, or if it can't be reached, the command says how to turn it on, and ends with 3. It does the same if someone turns the TV off before the message appears. A plain DLNA TV or a Chromecast you turn on with the TV's own remote. A Chromecast knows that its TV is off only if the TV tells it over HDMI-CEC. If the TV doesn't, the message may turn it on. A separate DLNA player can't tell whether its screen is on.
 
-Rimokon tries to bring back the previous app or input on LG and supported
-Android TVs. You may need to press Play again or select the input yourself.
-The app to restore is the one open when the picture finishes rendering.
-If someone opens another app while the TV is loading the message, Rimokon
-leaves it alone and exits with code 1. Switching away after the message
-appears is fine. The command never asks the TV to turn on.
-On an LG, the bar of the TV's own player covers the foot of the message for
-its first 5 seconds or so.
+**While Rimokon casts a film to this TV,** it asks you to choose whether to interrupt it. `rimokon -t living message --over "Dinner is ready!"` pauses the film, shows the message and goes on from the same place. A film that you had paused stays paused. If it doesn't go on, check the TV and use `rimokon cast resume`.
 
-If someone turns the TV off while the message is on it, the TV stays off.
-Rimokon doesn't open the previous app again, and a film that `--over`
-paused stays paused at its place. Turn the TV on and run
-`rimokon cast resume` to go on with the film. The film waits for that
-command too if the TV stops answering, or if someone starts a video from
-another phone or computer over the message. That video plays on.
+- A film that's still starting: wait until it plays.
+- A film that waits for `rimokon cast resume` isn't on the TV, so the message needs no `--over`.
+- What's live (a live stream, a radio station, this computer's sound), and a YouTube video that a Google Cast device plays in its own YouTube app, can't be paused for a message. End those first with `rimokon cast stop`.
+- Several TVs with the same film: end that first too, as a pause would interrupt them all.
+- A film on another TV: wait until it ends.
+
+**Afterwards,** an LG goes back to the app or input that was on, and so does an Android TV that says what was on. You may have to press Play again, or choose the input yourself. If someone opens another app while the TV still loads the message, Rimokon leaves that on and ends with 1. Once the message is there, anyone can change to another app.
+
+If someone turns the TV off while the message is on it, the TV stays off. Rimokon doesn't open the app from before, and a film that `--over` paused stays paused at its place. `rimokon cast resume` goes on with it once the TV is on. The film waits for that command too if the TV stops answering, or if someone starts a video from another phone or computer over the message. That video plays on.
+
+**When something goes wrong:**
+
+- **The command ends with 1:** the TV may have got the message without confirming it. Look at the TV before you send it again.
+- **The TV stops answering while the message is on it:** Rimokon can't know whether it's still there. After up to 20 seconds the command says so and ends with 1, and so does `message --clear`. End the message with the TV's own remote then, and also if the command says that it couldn't stop the message.
+- **Another device answers at a saved LG's address:** Rimokon sends it neither the pairing key nor the message. Check the address, and run `rimokon setup`.
+
+On an LG, the bar of the TV's own player covers the foot of the message for its first 5 seconds or so.
 
 #### Preview a full-screen message
 
@@ -1614,7 +1579,7 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
-- On a phone in Arabic, its messages are in Arabic: why the TV can't be controlled, or what a video waits for. The names of its buttons are in English. The [large buttons](#large-buttons) come in both languages.
+- On a phone in Arabic the page is in Arabic too, from right to left, and so is [a guest's](#a-link-for-a-guest). The arrows, the volume and the playback keys stay where they are. A button at the bottom changes the page to English and back, and the phone remembers it. What a TV or the computer reports, such as an error, stays in English.
 - Typing and YouTube search need an LG, an Android TV, a Fire TV or a Roku; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons. A TV for casting only has no power button and no arrows: a Google Cast device has volume, play and pause, and a DLNA TV just its volume. What you cast to either has its own buttons.
 
 #### Large buttons
@@ -1632,7 +1597,7 @@ The link it prints opens that layout, and so does a home-screen app made from it
 - The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. An iPhone with iOS 15 or older can't do that: its buttons stay side by side, and the words grow less.
 - If the phone asks for more contrast, the page is black and white. Only the power button and the messages keep their colours.
 - It shows the buttons that the TV takes. A TV for casting only has no power button and no arrows, and a speaker on its own has just its volume and playback.
-- The Arabic layout has everything that the page says by itself in Arabic. What a TV or the computer reports, such as an error, stays in English.
+- The button for Arabic is there on every phone. It changes the page with all buttons as well.
 
 #### A link for a guest
 
@@ -1674,7 +1639,7 @@ Scripts can use the same endpoint, `POST /cast` with the key in the `X-Rimokon-T
 
 Rimokon comes with an [agent skill](../skills/rimokon/SKILL.md), so you can ask an AI agent instead of typing: *"put the movie scene on"*, *"bedroom TV to 15"*, *"find the new Veritasium video and play it on the living room TV"*. The skill teaches the agent Rimokon's commands, how to see which TVs, speakers and scenes you have, and which commands to ask you about first (forgetting a TV, the firewall, the wireless screen). It doesn't give the agent anything new: it runs the same `rimokon` commands you would, on your machine.
 
-Run `rimokon agents install`. It finds the agents you use by their config folders and installs the skill from your copy of Rimokon. It needs no download, TV or setup. You can also name just the agents you want:
+Run `rimokon agents install`. It finds the agents you use by their settings folders and installs the skill from your copy of Rimokon. It needs no download, TV or setup. You can also name just the agents you want:
 
 ```sh
 rimokon agents install claude codex
@@ -1790,7 +1755,7 @@ claude mcp add rimokon -- rimokon mcp
 | Area | Commands |
 |---|---|
 | Setting up | `rimokon setup` looks for compatible TVs and speakers on your network, then pairs and names them. If it doesn't find yours, give its address: `rimokon setup <address>`; `rimokon tvs`, `rimokon use`, `rimokon link`, `rimokon forget` |
-| Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, config, pairing, each TV and speaker, casting and the firewall, the wireless screen) and says what to fix; it changes nothing |
+| Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, settings, pairing, each TV and speaker, casting and the firewall, the wireless screen) and says what to fix; it changes nothing |
 | The remote | `rimokon on`, `off`, `vol`, `input`, `app`, `close`, `key`, `notify`, `alert`, `play`, `pause`, `stop`, `ff`, `rew`, `type` (and on LG `gridtype`, for Plex's, Prime Video's and Shahid's own letter grid), `open <url>` (the TV's browser), `pair`, `rimokon youtube`, and `rimokon remote`, a full remote in the terminal (with a mouse pointer on LG). `rimokon tv --help` lists what your TV can do. Over HDMI-CEC (Linux): power, volume, keys and `rimokon input`, which switches the TV to this computer |
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
 | Casting | `rimokon cast` plays files, folders and links with subtitles, in a queue that resumes, over DLNA or Google Cast; `rimokon cast pause`, `resume`, `next`, `prev`, `seek`, `status`, `stop` and `quit` control it (to cast a file with one of those names, write `./next`). `--to living,bedroom` or `--all` plays one video on several TVs at once ([more](#one-video-on-several-tvs)). `--speakers kitchen,bath` plays the sound on several Sonos speakers ([more](#one-song-on-several-speakers)) |
@@ -1978,7 +1943,7 @@ rimokon mcp                    an MCP server on stdin/stdout, so AI apps (Claude
 
 ## In scripts
 
-Each command ends with an exit code that says what became of it:
+Each command ends with a number, its exit code, that says what became of it:
 
 | Code | What it means |
 |---|---|
@@ -1998,7 +1963,7 @@ rimokon notify "Dinner is ready"
 rimokon vol "$before"
 ```
 
-`rimokon status` ends with 0 also when the TV doesn't answer. What it couldn't read is on the standard error. A Roku never says how loud it is, so `rimokon vol` alone ends with 2 there.
+`rimokon status` ends with 0 also when the TV doesn't answer. What it couldn't read is on the standard error. It ends with 1 only when an HDMI-CEC adapter is busy or doesn't answer. To ask whether a TV answers, use `rimokon tv status`: it ends with 1 when the TV doesn't, and also when it says that it's in standby. Only an LG in standby ends with 0, with `power:   Active Standby`. A Roku never says how loud it is, so `rimokon vol` alone ends with 2 there.
 
 An LG may take a moment to mute. `rimokon mute` and `rimokon unmute` wait until the TV says that it's done, for 3 seconds at most, and say so if it doesn't. So the next command finds it muted. If another mute or unmute comes meanwhile, the first one ends with 1.
 

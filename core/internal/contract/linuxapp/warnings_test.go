@@ -56,7 +56,7 @@ func TestWhatACommandWarnsOfIsSaidInFull(t *testing.T) {
 	s.one("testPress", "remote", "Mute the TV (m)")
 	s.sees("remote", "a refusal in its place", func(l looked) bool { return slices.Equal(l.Alarming, []string{"fixture volume refused"}) })
 
-	warns("a scene's two", "Movie", netflix, shahid)
+	warns("a scene's two", "Movie night", netflix, shahid)
 	s.call("testSmallRemote")
 	warns("one in the smallest window", "Netflix", netflix)
 	s.quit()

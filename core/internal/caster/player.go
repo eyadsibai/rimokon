@@ -310,6 +310,9 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	if done, err := p.steer(cmd, args, opts); done {
 		return err
 	}
+	if cmd == "prev" && p.asked.waits && (p.index == 0 || p.shown() > 10) { // to its own start, and the TV has nothing of it
+		cmd = "restart"
+	}
 	// What starts something playing goes to the TV its command means. Stepping through a queue
 	// that's already going (next from the bar or the media keys, which mean the current TV)
 	// stays on the queue's own
@@ -367,13 +370,11 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 		}
 		return p.seek(where)
 	case "next":
-		if len(p.items) == 0 {
-			return refusal("nothing is playing")
+		if err := p.noNext(); err != nil {
+			return err
 		}
-		if p.index+1 < len(p.items) {
-			p.savePosition()
-			p.start(p.index+1, false, to)
-		}
+		p.savePosition()
+		p.start(p.index+1, false, to)
 	case "prev":
 		plays, further := p.state == "playing" || p.state == "paused", p.shown() > 10
 		if further && (plays || p.state == "starting" && p.index == 0) && !(p.attempt != nil && p.attempt.video.onlyNow()) {
@@ -384,7 +385,7 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 			p.savePosition()
 			p.start(p.index-1, false, to)
 		case len(p.items) > 0 && (further || !plays): // else it's as good as at its start
-			return refusal("there's no video before this one")
+			return refusal("there's nothing before this one in the queue")
 		}
 	case "jump":
 		n, ok, err := p.numbered(args, 0)

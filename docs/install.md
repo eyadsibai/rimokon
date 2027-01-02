@@ -151,7 +151,7 @@ Beside a GNOME or KDE desktop on Ubuntu or Debian, Qt adds between 2 and 52 pack
 
 **FFmpeg and yt-dlp** come along as recommended packages too. FFmpeg is needed for casting, and yt-dlp for web links and for listing YouTube search results. On a Fedora that hasn't been updated for a while, FFmpeg can stay out without a word: run `sudo dnf upgrade` before you install Rimokon, or `sudo dnf install ffmpeg-free` afterwards. To install without any recommended package: `sudo apt install --no-install-recommends ./rimokon-linux-amd64.deb`, or `sudo dnf install --setopt=install_weak_deps=False ./rimokon-linux-amd64.rpm`. Ubuntu's and Debian's yt-dlp is often too old. If web links fail, put a [current one](https://github.com/yt-dlp/yt-dlp/releases/latest) (`yt-dlp_linux`, or `yt-dlp_linux_aarch64`) at `~/.local/bin/yt-dlp`, make it executable, and update it with `yt-dlp -U`.
 
-**To update,** install the file of the new release the same way. CI tries both packages in fresh Ubuntu 24.04, Debian stable and Fedora containers, on both kinds of computer.
+**To update,** install the file of the new release the same way. CI tries both packages in fresh Ubuntu 24.04, Debian stable and Fedora containers, on both kinds of computer, and opens their windows there.
 
 There are three other ways:
 

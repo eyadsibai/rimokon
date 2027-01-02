@@ -865,6 +865,58 @@ func TestAJumpToTheStartOnACastDevice(t *testing.T) {
 	k.told(tv, "load", "seek 0")
 }
 
+// Next at the queue's last video, or a song: there's nothing after it, and the command says so, whatever that one does. It
+// goes on as it was, and the TV is told nothing.
+func TestNextAtTheLastVideo(t *testing.T) {
+	k := newTable(t)
+	none := func(when string) {
+		t.Helper()
+		state, message, at, index := k.state, k.message, k.where(), k.index
+		var no refusal
+		if err := k.Do("next", nil, nil); !errors.As(err, &no) || no != "there's nothing after this one in the queue" {
+			t.Errorf("%s: %v", when, err)
+		}
+		if k.is(state, message); k.index != index || k.where() != at {
+			t.Errorf("%s: then it's at %d, %v", when, k.index, k.where())
+		}
+	}
+	k.do("play", on("192.0.2.1"), k.film("a.mp4"))
+	k.is("preparing", "Getting ready…")
+	none("while it's got ready")
+	k.settle()
+	tv := k.tvs["192.0.2.1"]
+	none("while it's starting")
+	k.told(tv, "load")
+	k.begins(tv)
+	none("while it plays")
+	k.do("pause", nil)
+	k.told(tv, "pause")
+	none("while it's paused")
+	k.told(tv)
+
+	// Once another is added there's one to go on to
+	k.do("add", nil, k.film("b.mp4"))
+	k.do("next", nil)
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if k.index != 1 {
+		t.Errorf("with one added it's at %d", k.index)
+	}
+	k.do("stop", nil)
+	none("once it's stopped")
+	tv.refuse = errors.New("no")
+	k.do("resume", nil)
+	k.settle()
+	k.is("error", "no")
+	none("once it has failed")
+
+	k.do("clear", nil)
+	var no refusal
+	if err := k.Do("next", nil, nil); !errors.As(err, &no) || no != "nothing is playing" {
+		t.Errorf("with an empty queue: %v", err)
+	}
+}
+
 // Previous at the queue's first video: there's none before it, and the command says so unless that one plays.
 // One that's starting, and was to go on from further in, goes to its own start, as one that plays does.
 func TestPreviousAtTheFirstVideo(t *testing.T) {
@@ -874,7 +926,7 @@ func TestPreviousAtTheFirstVideo(t *testing.T) {
 		t.Helper()
 		state, message := k.state, k.message
 		var no refusal
-		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's no video before this one" {
+		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's nothing before this one in the queue" {
 			t.Errorf("%s: %v", when, err)
 		}
 		if k.is(state, message); k.index != 0 {
