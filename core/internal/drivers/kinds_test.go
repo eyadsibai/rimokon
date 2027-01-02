@@ -2,12 +2,14 @@ package drivers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -252,6 +254,33 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 				t.Errorf("ListsApps %t, and its session: %t (%v)", about.ListsApps, lists, list)
 			}
 		})
+	}
+}
+
+// An assistant (rimokon mcp) is told which kinds of TV there are, and on which of them it can type.
+func TestAnAssistantIsToldOfEachKind(t *testing.T) {
+	data, err := os.ReadFile("../mcp/mcp.json")
+	must(t, err)
+	var told struct {
+		Instructions string
+		Tools        []struct{ Name, Description string }
+	}
+	must(t, json.Unmarshal(data, &told))
+	typing := ""
+	for _, tool := range told.Tools {
+		if tool.Name == "type_text" {
+			typing = tool.Description
+		}
+	}
+	for _, kind := range config.OwnKinds {
+		about := device.About(kind)
+		name := strings.TrimSuffix(about.Name, " webOS")
+		if !strings.Contains(told.Instructions, name) {
+			t.Errorf("the instructions don't name %s", name)
+		}
+		if strings.Contains(typing, name) != about.TypesText {
+			t.Errorf("%s types: %t, and its tool says: %s", name, about.TypesText, typing)
+		}
 	}
 }
 
