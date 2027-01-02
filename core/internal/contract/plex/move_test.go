@@ -388,7 +388,7 @@ func TestMoveTheFilmStopped(t *testing.T) {
 	run.CtrlC()
 	r := run.Wait()
 	p.show(r.Out, r.Err)
-	r.Want(-int(syscall.SIGINT), moving, "Stopped; living goes on.\n")
+	r.Want(-int(syscall.SIGINT), moving, "rimokon: stopped; living goes on\n")
 	p.living.is("playing", "100")
 	p.bedroom.is("stopped", "")
 }
@@ -402,7 +402,7 @@ func TestMoveTheFilmThatPausesTooLate(t *testing.T) {
 		says  string
 	}{
 		"it never said that it's paused": {10 * time.Second, false, 1, program + "living didn't say that it's paused, so nothing was moved; living goes on\n"},
-		"Ctrl-C before it's paused":      {3 * time.Second, true, -int(syscall.SIGINT), "Stopped; living goes on.\n"},
+		"Ctrl-C before it's paused":      {3 * time.Second, true, -int(syscall.SIGINT), "rimokon: stopped; living goes on\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newPair(t)
