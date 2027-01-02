@@ -77,7 +77,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("beam status --json: exit %d, %q", r.Code, r.Err)
 	}
-	if want := pyJSON(t, r.Out, true) + "\n"; r.Out != want {
+	if want := asPrinted(t, r.Out, true) + "\n"; r.Out != want {
 		t.Errorf("it isn't as jq writes it:\n%s\nwant\n%s", r.Out, want)
 	}
 	if got, want := keys(t, r.Out), []string{"tv", "speaker", "screen", "setup", "tvs", "speakers", "scenes"}; !slices.Equal(got, want) {

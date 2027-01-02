@@ -347,7 +347,7 @@ func volumeStateOf(v *py.Object) (device.Volume, bool, error) {
 	}
 	vol := device.Volume{Muted: py.Truthy(muted)}
 	if n, ok := st.Get("volume").(py.Number); ok {
-		if level, isInt := pyInt(string(n)); isInt && level >= 0 && level <= 100 {
+		if level, isInt := parseInt(string(n)); isInt && level >= 0 && level <= 100 {
 			vol.Level, vol.Known = level, true
 		}
 	}
