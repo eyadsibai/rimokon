@@ -96,9 +96,11 @@ func TestRimokonHostedPackageUpgrade(t *testing.T) {
 	w := ciWorkflowRead(t, ".github/workflows/ci.yml")
 	ciWorkflowContains(t, "Homebrew local upgrade fixture", w.jobs["homebrew"], "run: packaging/homebrew/check-upgrade.sh")
 	check := "\n" + packagingRead(t, filepath.Join(packagingRoot(t), "packaging/homebrew/check-upgrade.sh"))
-	packagingRequireContains(t, check, "\nfrom 0.12.0 \"$v012\" beam-tv beam\nfrom 0.13.0 \"$v013\" beam-tv beam updated\nfrom 0.13.0 \"$v013\" rimokon rimokon updated\n",
+	packagingRequireContains(t, check, "\nfrom 0.12.0 \"$v012\" beam-tv beam\nfrom 0.13.0 \"$v013\" beam-tv beam updated next\nfrom 0.13.0 \"$v013\" rimokon rimokon updated\n",
 		// from a tap that isn't trusted: skipped, then updated by the guide's own steps
-		"\n  brew untrust --formula \"eyadsibai/tap/$3\"\n", "\n    brew update\n    brew upgrade\n    installed formula \"$3\" \"$1\" ", "\n  guide\n  installed formula rimokon \"$version\"\n",
+		"\n  brew untrust --formula \"eyadsibai/tap/$3\"\n", "\n    brew update\n    brew upgrade\n    installed formula \"$3\" \"$1\" ", "\n  guide\n  all_rimokon \"$version\" ",
+		// The release after that needs no steps. If a package conflicts with its old name, this fails.
+		"\n    publish \"$next\"\n    brew update\n    brew upgrade\n    all_rimokon \"$next\" ",
 		"docs/install.md |", `bash -euxo pipefail "$scratch/commands" </dev/null`)
 	if strings.Contains(check, "brew migrate") || regexp.MustCompile(`brew trust [-a-z]`).MatchString(check) {
 		t.Error("the Homebrew check does what nobody who upgrades does")
