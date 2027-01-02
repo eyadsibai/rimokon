@@ -321,6 +321,6 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 - **An AI app that you connected through MCP:** if its settings start `beam`, [put `rimokon` there](using-beam.md#any-mcp-app-rimokon-mcp).
 - **The browser extension:** an extension that you loaded from a checkout of v0.12 or older has to be [loaded again](../extension/README.md#install-firefox-chrome-edge-brave) from the new one. It stays paired.
 
-Two old names stay on purpose, so that nothing has to be set up again: a Samsung TV's list of allowed devices still says "Beam", and the Mac app keeps its identifier, `tv.beam.Beam`.
+A few old names stay on purpose, so that nothing has to be set up again. This computer is still called "Beam" in a Samsung TV's list of allowed devices, on an Android TV's screen while you pair it, and in Plex's and Jellyfin's lists of devices. The Mac app keeps its identifier, `tv.beam.Beam`.
 
 **From v0.10 or older,** your settings are in a file called `config`, which isn't read any more. [What to do](configuration.md#coming-from-v010-or-older).
