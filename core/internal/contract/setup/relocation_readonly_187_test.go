@@ -175,8 +175,12 @@ func TestRelocation187BesideAConfigThatCantBeChanged(t *testing.T) {
 			if done("corrected", r); searched {
 				t.Error("with the address in the config corrected, a command searched the network")
 			}
-			if k.sent != nil && k.sent(k.is, r.Heard[k.is]) != "" || len(r.Heard[k.is].HTTP) != 0 {
-				t.Errorf("the remembered address was asked too: %v, %q", r.Heard[k.is].HTTP, k.sent(k.is, r.Heard[k.is]))
+			asked := strings.Join(r.Heard[k.is].HTTP, " ")
+			if k.sent != nil {
+				asked += k.sent(k.is, r.Heard[k.is])
+			}
+			if asked != "" {
+				t.Errorf("the remembered address was asked too: %q", asked)
 			}
 		})
 	}

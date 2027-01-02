@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// moveHome is a home with this config, and what Beam learned beside it.
+// moveHome is a home with this config, which has this mode, and what Rimokon learned beside it.
 func moveHome(t *testing.T, conf, learned string, mode os.FileMode) {
 	t.Helper()
 	root := t.TempDir()
@@ -19,14 +19,16 @@ func moveHome(t *testing.T, conf, learned string, mode os.FileMode) {
 			t.Fatal(err)
 		}
 	}
-	for path, text := range map[string]string{ConfigFile(): conf, LearnedFile(): learned} {
-		if text == "" {
+	for path, file := range map[string]struct {
+		text string
+		mode os.FileMode
+	}{ConfigFile(): {conf, mode}, LearnedFile(): {learned, 0o600}} {
+		if file.text == "" {
 			continue
 		}
-		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+		if err := os.WriteFile(path, []byte(file.text), file.mode); err != nil {
 			t.Fatal(err)
 		}
-		mode = 0o600
 	}
 }
 
@@ -86,9 +88,7 @@ func TestMoveSpeakerInAReadOnlyConfig(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			moveHome(t, tc.conf, tc.learned, 0o400)
-			if ConfigWritable() {
-				t.Skip("root writes what's read-only")
-			}
+			cantBeChanged(t)
 			if moved, err := MoveSpeaker("sonos", "arc", "192.0.2.5", "192.0.2.9"); !moved || err != nil {
 				t.Errorf("%v, %v", moved, err)
 			}

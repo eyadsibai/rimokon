@@ -16,6 +16,10 @@ const (
 	managedSpeaker = "[speaker.arc]\nkind = 'heos'\nhost = '192.0.2.5'\npid = '-12'\n"
 	managedOther   = "[tv.other]\nkind = 'samsung'\nhost = '192.0.2.6'\n"
 	managedConf    = "default = 'other'\n" + managedOther + managedTV + managedSpeaker
+
+	// Lines of the learned file: den's MAC address, and one that has nothing to do with these two
+	managedMAC  = TVPrefix + "den='samsung 192.0.2.5 mac=02:00:00:00:00:0a'\n"
+	managedKept = TVPrefix + "hall='lg 192.0.2.30'\n"
 )
 
 // managedHome is a home with a config that nobody may write.
@@ -23,8 +27,17 @@ func managedHome(t *testing.T, conf, learned string) {
 	t.Helper()
 	moveHome(t, conf, learned, 0o400)
 	t.Setenv("BEAM_TV", "")
-	if ConfigWritable() {
+	cantBeChanged(t)
+}
+
+// cantBeChanged makes sure that the config is such a one. Root may write any, so the test is skipped there.
+func cantBeChanged(t *testing.T) {
+	t.Helper()
+	if os.Getuid() == 0 {
 		t.Skip("root writes what's read-only")
+	}
+	if ConfigWritable() {
+		t.Fatal("the config can be changed")
 	}
 }
 
@@ -79,7 +92,7 @@ func moveTo(t *testing.T, name, from, to string) {
 func TestMoveBesideAReadOnlyConfig(t *testing.T) {
 	for name, learned := range map[string]string{
 		"nothing learned": "",
-		"its MAC address": "BEAM_TV_den='samsung 192.0.2.5 mac=02:00:00:00:00:0a'\n",
+		"its MAC address": managedMAC,
 	} {
 		t.Run(name, func(t *testing.T) {
 			managedHome(t, managedConf, learned)
@@ -180,14 +193,14 @@ func TestARenamedTVHasNothingRemembered(t *testing.T) {
 func TestMoveAgainAndBack(t *testing.T) {
 	for _, device := range []string{"den", "arc"} {
 		t.Run(device, func(t *testing.T) {
-			managedHome(t, managedConf, "BEAM_APPS=Netflix\n")
+			managedHome(t, managedConf, managedKept)
 			for _, step := range [][2]string{{managedOld, managedNow}, {managedNow, managedElse}, {managedElse, managedNow}, {managedNow, managedOld}} {
 				moveTo(t, device, step[0], step[1])
 				if got := hostOf(t, device); got != step[1] {
 					t.Errorf("at %s, want %s", got, step[1])
 				}
 			}
-			if got := read(t, LearnedFile()); got != "BEAM_APPS=Netflix\n" {
+			if got := read(t, LearnedFile()); got != managedKept {
 				t.Errorf("still remembered: %q", got)
 			}
 		})
@@ -282,7 +295,7 @@ func TestRestoreARememberedAddress(t *testing.T) {
 	for name, before := range map[string]string{"remembered": managedNow, "as in the config": managedOld} {
 		for _, meanwhile := range []bool{false, true} {
 			t.Run(name, func(t *testing.T) {
-				managedHome(t, managedConf, "BEAM_APPS=Netflix\n")
+				managedHome(t, managedConf, managedKept)
 				if before != managedOld {
 					moveTo(t, "den", managedOld, before)
 				}
@@ -424,7 +437,7 @@ func TestMoveInATableThatCantBeEdited(t *testing.T) {
 // Whoever writes a config that Rimokon can't change is told the addresses too. Once they're in it, there's nothing
 // more to say about them.
 func TestToAddHasTheRememberedAddress(t *testing.T) {
-	managedHome(t, managedConf, "BEAM_TV_den='samsung 192.0.2.5 mac=02:00:00:00:00:0a'\n")
+	managedHome(t, managedConf, managedMAC)
 	moveTo(t, "den", managedOld, managedNow)
 	moveTo(t, "arc", managedOld, managedNow)
 	told := func() string {
