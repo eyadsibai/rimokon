@@ -676,9 +676,13 @@ func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, dead
 		if off {
 			cancellation, captureErr = sleeptimer.CaptureCancellation(a.Target.Name, sleeptimer.TVOf(d))
 		}
-		if err := run(ctx, d, a); errors.Is(err, schedule.ErrTVOff) {
+		var stop gotSignal
+		switch err := run(ctx, d, a); {
+		case errors.Is(err, schedule.ErrTVOff):
 			return schedule.ErrTVOff
-		} else if err != nil {
+		case errors.As(err, &stop): // whoever ran it ends by it too
+			return stop
+		case err != nil:
 			return errors.New("scheduled action failed")
 		}
 		if off && (captureErr != nil || cancellation.Cancel(ctx) != nil) {

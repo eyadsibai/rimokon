@@ -37,11 +37,14 @@ func TestShowsAddTakesWhatAShareButtonCopies(t *testing.T) {
 	h := contract.New(t)
 	h.Input(shared).Run("rimokon", "shows", "add", "heroes").Want(0, "saved heroes\n", "")
 	h.Input("\n\n"+shared).Run("rimokon", "shows", "add", "again").Want(0, "saved again\n", "")
+	// Arabic, with the marks round the link that a message puts there and nobody sees
+	h.Input("شاهد على نتفليكس:\u2068https://www.netflix.com/title/814111000001?s=i\u2069.\n").Run("rimokon", "shows", "add", "مسلسل").Want(0, "saved مسلسل\n", "")
+	h.Run("rimokon", "shows").WantMatch(0, "(?s).*مسلسل.*Netflix.*", "")
 	raw, err := os.ReadFile(h.Path("config/beam/config.toml"))
 	if err != nil || strings.Count(string(raw), gti) != 2 || strings.Contains(string(raw), "http") || strings.Contains(string(raw), "share_ios") || strings.Contains(string(raw), "Hey") {
 		t.Errorf("config: %v\n%s", err, raw)
 	}
-	for _, none := range []string{"", "\n", "no link here\n", strings.Repeat("no link here\n", 40)} {
+	for _, none := range []string{"", "\n", "no link here\n", strings.Repeat("no link here\n", 10) + shared} {
 		if r := h.Input(none).Run("rimokon", "shows", "add", "none"); r.Code != 2 || r.Out != "" || !strings.Contains(r.Err, "no link in that") {
 			t.Errorf("%.20q: exit %d, %q %q", none, r.Code, r.Out, r.Err)
 		}
@@ -134,6 +137,21 @@ func TestShowsAddAsksForAKindOnlyWhenALinkCanHaveOne(t *testing.T) {
 	}
 }
 
+// A kind that's wrong every time isn't "unsure".
+func TestShowsAddSavesNothingWithAWrongKind(t *testing.T) {
+	h := contract.New(t)
+	tm := h.Terminal("shows", "add", "film")
+	tm.WaitFor("(hidden)")
+	tm.Type("https://www.netflix.com/title/814111000001\n")
+	tm.WaitFor("Enter if unsure")
+	tm.Type(strings.Repeat("flim\n", 10))
+	tm.WantEnd(2)
+	if said := tm.Screen(); !strings.Contains(said, "there's no such kind; nothing is saved") {
+		t.Errorf("the terminal shows %q", said)
+	}
+	h.Run("rimokon", "shows").Want(0, "", "")
+}
+
 // The name is checked before anybody looks for the link.
 func TestShowsAddSaysThatTheNameIsTakenBeforeItAsks(t *testing.T) {
 	h := contract.New(t)
@@ -141,6 +159,20 @@ func TestShowsAddSaysThatTheNameIsTakenBeforeItAsks(t *testing.T) {
 	tm := h.Terminal("shows", "add", "clip")
 	tm.WantEnd(2)
 	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "already has that name") {
+		t.Errorf("the terminal shows %q", said)
+	}
+}
+
+// Nor when the settings are kept elsewhere, and can't be changed here.
+func TestShowsAddSaysThatTheSettingsAreReadOnlyBeforeItAsks(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write a read-only file")
+	}
+	h := contract.New(t)
+	h.File("config/beam/config.toml", "# kept elsewhere\n", 0o444)
+	tm := h.Terminal("shows", "add", "clip")
+	tm.WantEnd(2)
+	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "edit the shows in config.toml where you manage it") {
 		t.Errorf("the terminal shows %q", said)
 	}
 }

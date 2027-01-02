@@ -59,9 +59,9 @@ func TestShowRequestOrAppOnlyByServiceAndTV(t *testing.T) {
 func TestAnAppOnlyShowSaysWhatIsMissing(t *testing.T) {
 	const noWay = ". Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV."
 	for _, c := range []struct{ service, id, kind, want string }{
-		{"Netflix", "81411100", "lg", "Opening Netflix. Choose the title there. If it's a movie, save it again with --kind movie, and Rimokon asks this TV for it."},
-		{"Netflix", "81411100", "roku", "Opening Netflix. Choose the title there. If it's a movie, series or episode, save it again with --kind movie, series or episode, and Rimokon asks this TV for it."},
-		{"Disney+", "8e06a8b7-d667-4e31-939d-f40a6dd78a88", "roku", "Opening Disney+. Choose the title there. If it's a movie, save it again with --kind movie, and Rimokon asks this TV for it."},
+		{"Netflix", "81411100", "lg", "Opening Netflix. Choose the title there. If it's a movie, remove the button and save it again with --kind movie, and Rimokon asks this TV for it."},
+		{"Netflix", "81411100", "roku", "Opening Netflix. Choose the title there. If it's a movie, series or episode, remove the button and save it again with --kind movie, series or episode, and Rimokon asks this TV for it."},
+		{"Disney+", "8e06a8b7-d667-4e31-939d-f40a6dd78a88", "roku", "Opening Disney+. Choose the title there. If it's a movie, remove the button and save it again with --kind movie, and Rimokon asks this TV for it."},
 		{"Disney+", "entity-8e06a8b7-d667-4e31-939d-f40a6dd78a88", "roku", "Opening Disney+" + noWay},
 		{"Netflix", "81411100", "samsung", "Opening Netflix" + noWay},
 		{"Netflix", "series:81411100", "lg", "Opening Netflix" + noWay},

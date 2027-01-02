@@ -41,7 +41,9 @@ type Presses struct {
 
 	mu      sync.Mutex
 	opening int       // connections being opened
-	opened  time.Time // when the last one was
+	began   time.Time // since when the last one was
+	opened  time.Time // when the last one was open
+	dropped time.Time // when a press was last too late
 	said    time.Time // when it was last said that presses were dropped
 	sent    bool      // one was handed over since
 	ended   bool
@@ -126,13 +128,16 @@ func (p *Presses) start(k *Press) *Press {
 	return k
 }
 
-// left is how long the press may still wait, with of.mu held.
+// left is how long the press may still wait, with of.mu held. A press that waits for a connection may be older,
+// unless it's opened again only because the TV hung on an earlier press, which this one was behind.
 func (k *Press) left() time.Duration {
-	wait := k.of.wait
-	if k.behind || k.of.opening > 0 || k.made.Before(k.of.opened) {
-		wait = k.of.openWait
+	p, wait := k.of, k.of.wait
+	unopened := p.opening > 0 || k.made.Before(p.opened)
+	hung := k.made.Before(p.dropped) && p.dropped.Before(p.began)
+	if k.behind || unopened && !hung {
+		wait = p.openWait
 	}
-	return max(wait-time.Since(k.made), k.of.wait-time.Since(k.underway))
+	return max(wait-time.Since(k.made), p.wait-time.Since(k.underway))
 }
 
 // expire drops a press that's still waiting when its time is up.
@@ -162,6 +167,7 @@ func (k *Press) drop() (tell func()) {
 		onLate = func() {}
 	}
 	p := k.of
+	p.dropped = time.Now()
 	if p.ended || k.made.Before(p.said) || !p.sent && time.Since(p.said) < again {
 		return onLate
 	}
@@ -313,7 +319,9 @@ func Opening(ctx context.Context) (opened func()) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.opening++
+	if p.opening++; p.opening == 1 {
+		p.began = time.Now()
+	}
 	return func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()
