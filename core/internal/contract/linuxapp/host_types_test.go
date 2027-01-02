@@ -175,6 +175,16 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
       Qt.callLater(Qt.exit, 0)
     }
   }`, []string{"at once, null", "here", "null"}},
+		{"a window that goes while memory is cleared up", `
+  LazyLoader {
+    id: one
+    active: true
+    FloatingWindow {
+      visible: true
+      Component.onDestruction: { say("going"); gc(); say("cleared up"); Qt.callLater(Qt.exit, 0) }
+    }
+  }
+  Timer { interval: 50; running: true; onTriggered: { one.active = false; gc(); say("closed") } }`, []string{"closed", "going", "cleared up"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSmoke(t)
