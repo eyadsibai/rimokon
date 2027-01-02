@@ -294,6 +294,13 @@ The short guide for running this on your own TV, and the checks only a person
 can make (picture and sound, the TV's prompts, the bar, the Mac app, the
 wireless screen and speakers), is [Testing on a real TV](../../../docs/testing-on-a-real-tv.md).
 
+## Another make of TV
+
+The journeys need an LG. `rimokon-e2e-real --what-it-names <address>` takes any TV that plays
+over DLNA. It asks what `whose_video` asks, and prints each change in the same way until
+Ctrl-C. It needs no setting, no saved TV and no staged artifact, and sends the TV nothing
+else. The guide says [what to do meanwhile](../../../docs/testing-on-a-real-tv.md#whose-video-is-on-the-tv-824).
+
 ## Native simulator suite
 
 From the repository root, `tests/e2e/run -v` runs the native simulator
