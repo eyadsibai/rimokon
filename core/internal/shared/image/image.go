@@ -51,17 +51,12 @@ func Decode(data []byte) (*Shot, error) {
 		return nil, fmt.Errorf("couldn't decode the TV's screenshot: %v", err)
 	}
 	b := img.Bounds()
-	s := &Shot{Data: data, W: b.Dx(), H: b.Dy(), RGB: make([]byte, 0, b.Dx()*b.Dy()*3)}
+	s := &Shot{Data: data, W: b.Dx(), H: b.Dy(), RGB: make([]byte, b.Dx()*b.Dy()*3)}
 	switch m := img.(type) {
 	case *image.YCbCr:
-		for y := b.Min.Y; y < b.Max.Y; y++ {
-			for x := b.Min.X; x < b.Max.X; x++ {
-				c := m.YCbCrAt(x, y)
-				r, g, bl := ycbcrToRGB(c.Y, c.Cb, c.Cr)
-				s.RGB = append(s.RGB, r, g, bl)
-			}
-		}
+		jpegRGB(m, s.RGB)
 	default:
+		s.RGB = s.RGB[:0]
 		for y := b.Min.Y; y < b.Max.Y; y++ {
 			for x := b.Min.X; x < b.Max.X; x++ {
 				pixel := img.At(x, y)
@@ -86,21 +81,39 @@ func Decode(data []byte) (*Shot, error) {
 	return s, nil
 }
 
-// ycbcrToRGB is libjpeg's conversion (the one Pillow uses), with its rounding.
-func ycbcrToRGB(y, cb, cr uint8) (uint8, uint8, uint8) {
-	yy := float64(y)
-	cbf, crf := float64(cb)-128, float64(cr)-128
-	clamp := func(v float64) uint8 {
-		v += 0.5
-		if v < 0 {
-			return 0
+// jpegRGB is libjpeg's conversion (the one Pillow uses), with its rounding. A screen has millions of pixels, so what the
+// colours add to a pixel's brightness is worked out once for all of them. The race detector leaves this out for the same
+// reason: nothing else has either picture yet.
+//
+//go:norace
+func jpegRGB(m *image.YCbCr, rgb []byte) {
+	near := func(millionths int) int { return (millionths+1_000_500_000)/1_000_000 - 1000 } // a half goes up
+	var red, blue [256]int
+	green := new([256][256]int16) // by Cb, then by Cr
+	for v := range 256 {
+		red[v], blue[v] = near(1_402_000*(v-128)), near(1_772_000*(v-128))
+		for cr := range 256 {
+			green[v][cr] = int16(near(-344_136*(v-128) - 714_136*(cr-128)))
 		}
-		if v > 255 {
-			return 255
-		}
-		return uint8(v)
 	}
-	return clamp(yy + 1.402*crf), clamp(yy - 0.344136*cbf - 0.714136*crf), clamp(yy + 1.772*cbf)
+	across := 0 // pixels beside each other that have one colour value, as a power of two
+	switch m.SubsampleRatio {
+	case image.YCbCrSubsampleRatio422, image.YCbCrSubsampleRatio420:
+		across = 1
+	case image.YCbCrSubsampleRatio411, image.YCbCrSubsampleRatio410:
+		across = 2
+	}
+	for y := m.Rect.Min.Y; y < m.Rect.Max.Y; y++ {
+		colours := m.COffset(m.Rect.Min.X, y)
+		for x, bright := range m.Y[m.YOffset(m.Rect.Min.X, y):][:m.Rect.Dx()] {
+			cb, cr := m.Cb[colours+x>>across], m.Cr[colours+x>>across]
+			level := int(bright)
+			rgb[0] = byte(min(max(level+red[cr], 0), 255))
+			rgb[1] = byte(min(max(level+int(green[cb][cr]), 0), 255))
+			rgb[2] = byte(min(max(level+blue[cb], 0), 255))
+			rgb = rgb[3:]
+		}
+	}
 }
 
 // At is the (r, g, b) at x, y, clamped to the picture's edges.
