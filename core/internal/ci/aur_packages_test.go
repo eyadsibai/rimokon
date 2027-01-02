@@ -206,6 +206,13 @@ func TestAURMessageSaysWhatToDoNext(t *testing.T) {
 		packagingRequireContains(t, result.out, "https://github.com/eyadsibai/rimokon/blob/main/"+moved, "rimokon setup",
 			"rimokon menu install", "rimokon remote --window, rimokon cast --window", "ttf-jetbrains-mono-nerd",
 			"/usr/share/rimokon/omarchy-plugin/", "omarchy plugin enable eyad.rimokon", "/usr/share/rimokon/skills/rimokon/SKILL.md")
+		said := map[string]bool{}
+		for _, line := range strings.Split(result.out, "\n") {
+			if said[line] && strings.HasPrefix(line, "==> ") {
+				t.Errorf("%s says it twice: %s", hook, line)
+			}
+			said[line] = true
+		}
 	}
 	packagingRequireContains(t, packagingRead(t, filepath.Join(packagingRoot(t), "docs/install.md")), "\n## Coming from 0.13 or older\n")
 }
