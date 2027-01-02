@@ -218,7 +218,7 @@ func (t *adbTV) nowPlaying(ctx context.Context, timeout time.Duration) (*device.
 var noMediaCommandRe = lazy.Pattern(`(?i)error|unknown|can't find|no shell command`)
 
 // mediaKey sends a media key to the app that plays (its media session), not the screen's
-// focus: fast-forward or rewind.
+// focus: fast-forward, rewind, play or pause.
 func (t *adbTV) mediaKey(ctx context.Context, key string) error {
 	out, errs, err := t.shell(ctx, "cmd", "media_session", "dispatch", key)
 	if err != nil {
@@ -227,7 +227,7 @@ func (t *adbTV) mediaKey(ctx context.Context, key string) error {
 	// Android 9 has no media_session command: "No shell command implementation.", status 0
 	if noMediaCommandRe.MatchString(out + "\n" + errs) {
 		_, _, err = t.shell(ctx, "input", "keyevent",
-			map[string]string{"fast-forward": "KEYCODE_MEDIA_FAST_FORWARD", "rewind": "KEYCODE_MEDIA_REWIND"}[key])
+			"KEYCODE_MEDIA_"+strings.ToUpper(strings.ReplaceAll(key, "-", "_")))
 	}
 	return err
 }

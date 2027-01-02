@@ -19,6 +19,7 @@
 //	dump          `cat /proc/uptime; dumpsys media_session`'s output, as is
 //	position, player_state, title, step, dump_head
 //	              a tiny player instead: fast-forward and rewind move its position by step s
+//	obeys         present: that player pauses and plays on, as it's told to
 //	dispatch_err  `cmd media_session dispatch` says this on stderr (Android 9), status 0
 //	components    `cmd package query-activities ...`'s output
 //	packages      `pm list packages -3`'s output
@@ -172,6 +173,9 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 			p, _ := strconv.ParseFloat(strings.TrimSpace(pos), 64)
 			p += map[string]float64{"fast-forward": step, "rewind": -step}[key]
 			write("position", pyFloat(max(0, p)))
+		}
+		if now := map[string]string{"play": "PLAYING(3)", "pause": "PAUSED(2)"}[key]; now != "" && has("obeys") {
+			write("player_state", now)
 		}
 	case strings.HasPrefix(cmd, "cmd package query-activities"):
 		fmt.Print(read("components", ""))
