@@ -506,7 +506,7 @@ Item {
     if (run(args, strings.t("service.action.openApp").arg(button.label), "show", true))
       showNotice = button.appOnly ? strings.t("service.action.appOnly").arg(button.service) : ""
   }
-  function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
+  function runScene(name) { run([name], strings.t("service.action.scene").arg(name.replace(/_/g, " ")), "scene") }
   function tvKey(action) { run(["tv", action], action.charAt(0).toUpperCase() + action.slice(1), "key") }
 
   // For a command that's run for a press made then: once that's too late, the command does nothing and says so
