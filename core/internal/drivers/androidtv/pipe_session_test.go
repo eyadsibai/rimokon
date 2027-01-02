@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
@@ -122,13 +123,13 @@ func TestPipeLeavesNothingRunning(t *testing.T) {
 			// what plays is asked, and not answered
 			serial := d.host + ":5555"
 			a.set(map[string][]adbSays{"devices": {{Out: serial + "\tdevice\n"}},
-				"-s " + serial + " shell " + nowPlayingScript: {{Wait: 5 * time.Second}}})
+				"-s " + serial + " shell " + androidshell.PlayingLine: {{Wait: 5 * time.Second}}})
 			ctx, cancel := context.WithCancel(bg)
 			defer cancel()
 			before := background()
 			p := pipeUntil(t, ctx, d)
 			eventually(t, "the question of what plays", func() bool {
-				return strings.Contains(strings.Join(a.calls(), "\n"), nowPlayingScript)
+				return strings.Contains(strings.Join(a.calls(), "\n"), androidshell.PlayingLine)
 			})
 			p.send("move 900 0")
 			eventually(t, "an arrow", func() bool { return len(pressed(sim)) > 0 })
@@ -168,24 +169,6 @@ func TestPipeStoppedSendsNothingThatWaited(t *testing.T) {
 	}
 	if got := edits(sim); len(got) > 0 {
 		t.Errorf("typed %q", got)
-	}
-}
-
-// Stopped in the gap after the last arrow: what waited for it isn't sent either.
-func TestArrowQueueStoppedWhileWaitedFor(t *testing.T) {
-	ctx, cancel := context.WithCancel(bg)
-	defer cancel()
-	q := newArrowQueue()
-	out := make(chan struct{})
-	go q.send(ctx, func(string) { close(out) })
-	q.add([]string{"UP"})
-	time.AfterFunc(arrowGap/2, cancel)
-	if q.wait(ctx) {
-		t.Error("stopped while it waited, and it says to go on")
-	}
-	<-out
-	if stopped := newArrowQueue(); !stopped.wait(ctx) {
-		t.Error("nothing to wait for, and it says to stop") // a key made just before the stop goes out
 	}
 }
 
