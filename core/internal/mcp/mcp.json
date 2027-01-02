@@ -1,5 +1,5 @@
 {
-  "instructions": "Controls the user's TVs (LG, Samsung, Android TV, DLNA, or one plugged in over HDMI-CEC) and speakers (Sonos, HEOS, MusicCast) through Rimokon. Look first: status and list_tvs. Alert always requires an exact named TV. Other commands go to the current TV unless `tv` names another from list_tvs; if the user names a TV that isn't there, ask rather than guess. Ask the user before turning a TV off when they didn't ask for it, and before running a scene. If a call fails, tell the user what it said; `rimokon doctor` (run by the user) explains the setup.",
+  "instructions": "Controls the user's TVs (LG, Samsung, Android TV, Fire TV, Roku, Google Cast, DLNA, or one plugged in over HDMI-CEC) and speakers (Sonos, HEOS, MusicCast) through Rimokon. Look first: status and list_tvs. Alert always requires an exact named TV. Other commands go to the current TV unless `tv` names another from list_tvs; if the user names a TV that isn't there, ask rather than guess. Ask the user before turning a TV off when they didn't ask for it, and before running a scene. If a call fails, tell the user what it said; `rimokon doctor` (run by the user) explains the setup.",
   "tools": [
     {
       "name": "status",
@@ -149,7 +149,7 @@
     {
       "name": "type_text",
       "title": "Type text",
-      "description": "Type text into the search box open on the TV (LG, Android TV and Roku), optionally pressing Enter. On an LG it reaches only the TV's own keyboard, and the answer warns when that isn't open. For YouTube, use youtube_search and youtube_play.",
+      "description": "Type text into the search box open on the TV (LG, Android TV, Fire TV and Roku), optionally pressing Enter. On an LG it reaches only the TV's own keyboard, and the answer warns when that isn't open. For YouTube, use youtube_search and youtube_play.",
       "inputSchema": {
         "type": "object",
         "properties": {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
 // The tests in core/internal/contract/mcp run the server end to end. These cover failures
@@ -283,5 +284,29 @@ func TestATooLongMessagesReply(t *testing.T) {
 	if _, data := e["data"]; data || string(e["code"]) != "-32600" ||
 		string(e["message"]) != `"Invalid request: message too large"` || len(e) != 2 {
 		t.Errorf("error %s, want code and message alone", reply["error"])
+	}
+}
+
+// An agent is told which kinds of TV there are, and which of them take text.
+func TestTheWordsNameEachKindOfTV(t *testing.T) {
+	var tools []struct{ Name, Description string }
+	if err := json.Unmarshal(words().Tools, &tools); err != nil {
+		t.Fatal(err)
+	}
+	typing := ""
+	for _, tl := range tools {
+		if tl.Name == "type_text" {
+			typing = tl.Description
+		}
+	}
+	for _, kind := range config.OwnKinds {
+		about := device.About(kind)
+		name := strings.TrimSuffix(about.Name, " webOS")
+		if !strings.Contains(words().Instructions, name) {
+			t.Errorf("the instructions don't name %s: %s", name, words().Instructions)
+		}
+		if strings.Contains(typing, name) != about.TypesText {
+			t.Errorf("a %s takes text: %t, and the tool says: %s", name, about.TypesText, typing)
+		}
 	}
 }
