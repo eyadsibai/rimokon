@@ -125,9 +125,15 @@ type Options struct {
 	// Sound has the renderer list what it plays, and take sound, as a real LG does (RealSound). Without it
 	// it has no list, and plays any sound at once.
 	Sound *Sound
+	// Opens is how long an app told to open over SSAP, running already or not, takes to be the one on screen,
+	// counted from the answer. RealOpens is a real LG's.
+	Opens time.Duration
 	// Gate, when there is one, stands before the ports a client uses (all but the control port).
 	Gate *simkit.Gate
 }
+
+// RealOpens is what a real LG took at most: 0.2 to 0.7 s on 2027-01-02, for the Web Browser and for Plex.
+const RealOpens = 700 * time.Millisecond
 
 // The faults of Options.PlayFault.
 const (

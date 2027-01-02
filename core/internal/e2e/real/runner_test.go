@@ -300,7 +300,7 @@ var fakeWakeDelay time.Duration
 
 func fakeTV(t *testing.T, wol bool, load lg.Load, fault string) *lg.Sim {
 	t.Helper()
-	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound()})
+	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound(), Opens: lg.RealOpens})
 	check(t, err)
 	t.Cleanup(func() { check(t, s.Close()) })
 	return s
