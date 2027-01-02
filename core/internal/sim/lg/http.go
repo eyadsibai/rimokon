@@ -208,9 +208,14 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 	case lists:
 		status, reply = 500, simkit.Fault(401, "Invalid Action")
 	case service == "AVTransport":
-		slow = s.loading.slow(s.opts.LoadTransition, time.Now())
+		slow = s.loading.slow(s.load(), time.Now())
 		from := s.player.State().State
 		starts := action == "Play" && from != "PAUSED_PLAYBACK" && from != "PLAYING"
+		if starts && s.hangs > 0 {
+			s.hangs, s.hung = s.hangs-1, true
+		} else if action == "SetAVTransportURI" {
+			s.hung = false
+		}
 		switch {
 		case action == "Seek" && s.seekRefused(from), starts && s.opts.PlayFault == PlayRefused:
 			status, reply = 500, simkit.Fault(701, "Transition not available")
@@ -221,6 +226,14 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			status, reply = s.player.Do(action, body)
 		}
 		s.transition(action, body, from, status, &reply)
+		if starts && status == 200 && s.opts.Bar > 0 {
+			s.barGoes = time.Now().Add(s.loading.playing(s.load()) + s.opts.Bar)
+		} else if action == "Stop" {
+			s.barGoes = time.Time{}
+		}
+		if action == "Pause" && from != "PAUSED_PLAYBACK" {
+			s.pausedAt = time.Now()
+		}
 		sound = s.listens(action, body, from, status, &reply)
 		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
 			reply = simkit.NameOther(reply, s.names)
@@ -228,7 +241,7 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		if starts && s.opts.PlayFault == PlayStops {
 			time.AfterFunc(time.Second, func() { s.player.Ends(0) })
 		}
-		if held := s.opts.LoadTransition.Held; held > 0 && starts && status == 200 {
+		if held := s.load().Held; held > 0 && starts && status == 200 {
 			slow, status, reply = held, 500, simkit.Fault(501, "Action Failed")
 		}
 	default:
@@ -299,6 +312,14 @@ func (l *loading) clock(load Load) time.Duration {
 	return d
 }
 
+// playing is how long after the Play it says PLAYING.
+func (l *loading) playing(load Load) time.Duration {
+	if l.again {
+		return load.Again
+	}
+	return l.clock(load) + load.Running
+}
+
 // slow is how long a reply to what's asked at now takes: Slow from STOPPED to Settle after
 // PLAYING, for a video it hasn't played before.
 func (l *loading) slow(load Load, now time.Time) time.Duration {
@@ -326,7 +347,7 @@ func named(uri string) string {
 // was told to play from its beginning, though it plays. from is the state before the action (s.mu
 // held).
 func (s *Sim) transition(action, body, from string, status int, reply *string) {
-	load := s.opts.LoadTransition
+	load := s.load()
 	if !load.on() || status != 200 {
 		return
 	}
