@@ -53,8 +53,10 @@ type player interface {
 
 // status is what the service says of the player.
 type status struct {
-	attempt *attempt // local observation only, never encoded
+	attempt *attempt   // local observation only, never encoded
+	group   *broadcast // likewise
 	handle  string
+	told    int        // how often somebody has had it pause, go on or seek
 	State   *py.Object // what clients show, the queue in it, and whether that only waits ("waiting": a jump is refused)
 	Host    string     // the TV's address, "" before there is one
 	TV      string     // its name
@@ -147,6 +149,7 @@ type Service struct {
 	ending           atomic.Bool   // nothing more is done for clients
 	posts            posts
 	last             atomic.Pointer[status] // what clients are told while the player is busy
+	told             int                    // status.told, owned by the action goroutine
 
 	watching sync.Mutex // held while the watchers are sent a line
 	watchers []watcher
@@ -529,6 +532,7 @@ func (s *Service) publish() {
 	s.checkFilm()
 	st := s.player.Status()
 	s.markPlayback(&st)
+	st.told = s.told
 	s.last.Store(&st)
 	line := py.Dumps(st.State, true) + "\n"
 	s.watching.Lock()
@@ -621,7 +625,12 @@ func (s *Service) serve(c net.Conn) {
 		if opts == nil {
 			opts = py.NewObject()
 		}
-		do := func() error { return s.do(cmd, args, opts) }
+		do := func() error {
+			if slices.Contains(takesOver, cmd) {
+				s.told++
+			}
+			return s.do(cmd, args, opts)
+		}
 		if cmd == controlCast {
 			do = func() error { return s.controlObserved(opts) }
 		}
