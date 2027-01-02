@@ -96,10 +96,7 @@ Rectangle {
       var cx = width / 2, cy = height / 2
       warping = true
       warpGuard.restart()
-      remote.run(["sh", "-c",
-        "p=$(hyprctl cursorpos) && x=${p%,*} && y=${p#*, } && " +
-        "hyprctl eval \"hl.dispatch(hl.dsp.cursor.move({ x = $((x + $1)), y = $((y + $2)) }))\"",
-        "sh", String(Math.round(cx - mouse.x)), String(Math.round(cy - mouse.y))])
+      remote.runScript("recentre.sh", [String(Math.round(cx - mouse.x)), String(Math.round(cy - mouse.y))])
     }
     Timer { id: warpGuard; interval: 250; onTriggered: { pad.warping = false; pad.primed = false } }
 

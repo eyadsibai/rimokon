@@ -160,6 +160,10 @@ contents:
     dst: /usr/share/rimokon/apps/linux
     file_info:
       mode: 0644
+  - src: apps/linux/*.sh
+    dst: /usr/share/rimokon/apps/linux
+    file_info:
+      mode: 0644
   - src: apps/linux/Rimokon/*.qml
     dst: /usr/share/rimokon/apps/linux/Rimokon
     file_info:

@@ -181,15 +181,11 @@ FloatingWindow {
   }
 
   function run(args) { if (onTv) Quickshell.execDetached(args) }
-  // Saves a screenshot of the TV to ~/Pictures, copies it, and says where it went
-  // (or why it failed). The title is passed as $1, never pasted into the script.
-  function takeShot() {
-    run(["sh", "-c",
-         'if out=$(beam ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
-         + 'wl-copy --type image/png < "$p" 2>/dev/null; notify-send -i "$p" "$1" "$p"; '
-         + 'else notify-send -u critical "$1" "$(printf "%s\\n" "$out" | tail -n1)"; fi',
-         "sh", strings.t("remote.shot"), svc.target ? "=" + svc.target : ""])
+  // Runs a shell script that is beside this file
+  function runScript(name, args) {
+    run(["sh", decodeURIComponent(String(Qt.resolvedUrl(name)).replace(/^file:\/\//, ""))].concat(args))
   }
+  function takeShot() { runScript("shot.sh", [strings.t("remote.shot"), svc.target ? "=" + svc.target : ""]) }
   function playLink(add) {
     if (!typedIsLink) return
     playLinkText(typed, add)
