@@ -72,7 +72,7 @@ var extraSteps = map[string]struct{ index, seconds int }{
 	"DASH-capable FFmpeg for the caster's Go tests":                  {2, 88},
 	"The caster's Go tests":                                          {2, 159},
 	"macOS app's Shell against real commands":                        {1, 15},
-	"beam runs":                 {1, 1},
+	"rimokon runs":              {1, 1},
 	"Install script round-trip": {1, 16},
 	// Not measured yet: 24 s with two CPUs on Linux, building included
 	"The message's Go tests": {2, 60},

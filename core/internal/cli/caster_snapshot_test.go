@@ -180,7 +180,7 @@ func TestTheScreenUsesOneSettingsSnapshot(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if code != 1 || !strings.Contains(errs.String(), "unknown command 'dance'") || seen != "127.0.0.9" {
+	if code != 2 || !strings.Contains(errs.String(), "unknown command 'dance'") || seen != "127.0.0.9" {
 		t.Errorf("the screen selected %q, exit %d, stderr %q", seen, code, errs.String())
 	}
 }

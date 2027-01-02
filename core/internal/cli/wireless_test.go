@@ -65,7 +65,7 @@ func TestTheScreensDiscoveryGuard(t *testing.T) {
 			called, seen = false, ""
 			var out, errs bytes.Buffer
 			b := &beam{stdout: &out, stderr: &errs}
-			if code := b.run(context.Background(), []string{"screen", "dance"}); code != 1 || !strings.Contains(errs.String(), "unknown command 'dance'") || out.Len() != 0 {
+			if code := b.run(context.Background(), []string{"screen", "dance"}); code != 2 || !strings.Contains(errs.String(), "unknown command 'dance'") || out.Len() != 0 {
 				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errs.String())
 			}
 			if !called || seen != c.want {

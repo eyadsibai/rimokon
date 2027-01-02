@@ -203,7 +203,7 @@ func newFixture(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	f := &fixture{t: t, src: filepath.Join(root, "Rimokon checkout"), home: filepath.Join(root, "home")}
-	for _, path := range []string{filepath.Join(f.src, "core"), f.home} {
+	for _, path := range []string{filepath.Join(f.src, "core"), f.srcPath(".local/bin"), f.home} {
 		if err := os.MkdirAll(path, 0o755); err != nil {
 			t.Fatal(err)
 		}
