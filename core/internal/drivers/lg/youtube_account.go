@@ -103,7 +103,10 @@ func (a *chooser) tvPlays(ctx context.Context) (bool, error) {
 	} else if err != nil {
 		return false, err
 	}
-	apps, _ := said.Get("foregroundAppInfo").([]any)
+	apps, listed := said.Get("foregroundAppInfo").([]any)
+	if !listed { // it answers in a way that isn't known
+		return false, errNoAnswer
+	}
 	return slices.ContainsFunc(apps, func(app any) bool {
 		state := jsonv.AsObject(app).Get("playState")
 		return state != "paused" && state != "unloaded" // any word that isn't known may be one for playing

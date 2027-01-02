@@ -205,6 +205,8 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"and that it's about to":     {tvSays("loaded"), errAccountPlays, 1},
 		"and in a word not known":    {tvSays("streaming"), errAccountPlays, 1},
 		"or doesn't answer":          {object{"unanswered": []string{whatPlays}}, errAccountSilent, 1},
+		"or answers in another way":  {object{"answers": object{whatPlays: object{"foregroundAppInfo": object{"playState": "playing"}}}}, errAccountSilent, 1},
+		"or says nothing of it":      {object{"answers": object{whatPlays: object{}}}, errAccountSilent, 1},
 		"no screenshot":              {object{"errors": object{"ssap://tv/executeOneShot": "401 insufficient permissions"}}, errAccountUnseen, -1},
 		"no button for a guest":      {object{"youtube_accounts": object{"accounts": 3, "no_guest": true}}, errNotAsked, -1},
 		"a page of YouTube's":        {object{"youtube_accounts": nil, "screenshot": light}, errNotAsked, 1},
