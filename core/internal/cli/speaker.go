@@ -79,13 +79,17 @@ func (c *speakerCommand) find(ctx context.Context, look bool) error {
 	return err
 }
 
+// words are err's, and what to do about it when the speaker is away from home and doesn't answer.
+func (c *speakerCommand) words(err error) string {
+	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
+		return route.Lost(c.cfg.Host, err.Error())
+	}
+	return err.Error()
+}
+
 // fail says err: exit 1.
 func (c *speakerCommand) fail(err error) int {
-	said := err.Error()
-	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
-		said = route.Lost(c.cfg.Host, said)
-	}
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(said))
+	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(c.words(err)))
 	c.logErr = c.logged(err, " (its message is on stderr)")
 	return 1
 }
@@ -307,7 +311,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 		}
 		if err != nil {
 			f := &withoutControls{w: c.stderr}
-			fmt.Fprintln(f, "Error:", err)
+			fmt.Fprintln(f, "Error:", c.words(err))
 			f.flush()
 			c.logErr = c.logged(err, " (its message is on stderr)")
 			return 1

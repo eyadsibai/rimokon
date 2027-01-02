@@ -277,7 +277,7 @@ func TestAwayAMovedDeviceIsntLookedFor(t *testing.T) {
 			h.File(keys+"/den.lg-client-key", "saved", 0o600)
 			return h
 		}, [][]string{{"vol", "30"}, {"key", "HOME"}, {"notify", "hello"}}},
-		{"samsung", withMAC("samsung", samsung.DefaultMAC), [][]string{{"key", "HOME"}}},
+		{"samsung", withMAC("samsung", samsung.DefaultMAC), [][]string{{"key", "HOME"}, {"open", "https://films.example/"}}},
 		{"roku", withMAC("roku", "02:00:00:00:00:40"), [][]string{{"vol", "up"}, {"key", "HOME"}}},
 		{"androidtv", func(t *testing.T) *home {
 			h := androidHome(t)
@@ -286,10 +286,14 @@ func TestAwayAMovedDeviceIsntLookedFor(t *testing.T) {
 		}, [][]string{{"vol", "up"}, {"key", "HOME"}}},
 	}
 	for _, k := range knownKinds {
+		words := [][]string{{"vol", "30"}}
+		if k.kind == "sonos" {
+			words = append(words, []string{"sonos", "play"})
+		}
 		houses = append(houses, house{k.kind, func(t *testing.T) *home {
 			h, _ := knownHome(t, k, "")
 			return h
-		}, [][]string{{"vol", "30"}}})
+		}, words})
 	}
 	for _, tc := range houses {
 		t.Run(tc.name, func(t *testing.T) {
@@ -319,10 +323,15 @@ func TestAwayAMovedDeviceIsntLookedFor(t *testing.T) {
 					t.Errorf("%q away from home: looked for it: %v, exit %d, stderr %q", words, looked, r.Code, r.Err)
 				}
 			}
-			if !strings.Contains(h.conf(), "mac = ") {
+			saved, last := strings.ReplaceAll(h.conf(), "remote = true\n", ""), tc.words[len(tc.words)-1]
+			h.write(strings.ReplaceAll(saved, knownOld, contract.LabNobody))
+			if r, _ := run(last); !strings.HasSuffix(r.Err, cant) {
+				t.Errorf("%q where nothing answers: exit %d, stderr %q", last, r.Code, r.Err)
+			}
+			if !strings.Contains(saved, "mac = ") {
 				return // who it is was learnt at its address, and is asked for only there
 			}
-			h.write(strings.ReplaceAll(strings.ReplaceAll(h.conf(), "remote = true\n", ""), knownOld, contract.LabTailnet))
+			h.write(strings.ReplaceAll(saved, knownOld, contract.LabTailnet))
 			if r, looked := run(tc.words[0]); looked || !strings.HasSuffix(r.Err, cant) {
 				t.Errorf("on a tailnet: looked for it: %v, exit %d, stderr %q", looked, r.Code, r.Err)
 			}
