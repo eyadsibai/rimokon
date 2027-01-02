@@ -1,6 +1,6 @@
 # Rimokon away from home over Tailscale (#191)
 
-**Approved for directed control, setup and an optional wake relay.** A route without positive remote evidence keeps local behavior.
+**Built: directed control, setup and an optional wake relay.** [The guide](../using-beam.md#away-from-home) says what works away from home. A route without positive remote evidence keeps local behavior. Decided since, on 2 January 2027: a Mac recognizes Tailscale too, where a tunnel comes together with an address or a name of Tailscale's. A service at home that wakes the TV isn't built, as there is no background service ([#185](daemon-185.md)). What follows is the plan as it was written in December 2026.
 
 Reach an explicitly configured device over a trusted route from another location. Rimokon remains a client of the TV/speaker protocols. The owner configures Tailscale separately, approves routes and limits access to their own devices and the required services. Rimokon does not create a tunnel, advertise routes, change firewall rules or add a public listener.
 
