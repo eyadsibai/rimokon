@@ -121,7 +121,7 @@ nice -n19 taskset -c 0-2 go run startup.go "$PWD/rimokon"
 
 ## While nobody presses anything
 
-Nothing of Rimokon has to run all the time: the bar and the windows start it for each look at the TV. With only the bar open, that took less than a tenth of a percent of one processor core on our simulated TVs, and with a remote open about a quarter of a percent. [The study of a background service](design/daemon-185-measurements.md) has the numbers for each kind of TV, how long a key takes through an open remote, and the commands that measure it again.
+The bar and the windows start Rimokon for each look at the TV, and it ends when it has the answer. On Linux, one program stays for the media keys while the bar is there, and a few more while a remote is open. With only the bar open, all of that took less than a tenth of a percent of one processor core on our simulated TVs, and with a remote open about a quarter of a percent. What the bar and the windows take themselves isn't in it. [The study of a background service](design/daemon-185-measurements.md) has the numbers for each kind of TV, how long a key takes through an open remote, and the commands that measure it again.
 
 ## What remains unmeasured
 

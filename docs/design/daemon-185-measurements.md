@@ -11,7 +11,7 @@
 
 ## What was measured
 
-Nothing of Rimokon has to run all the time. The bar and the windows start the program `rimokon` for each look at the TV: it connects, asks and ends. So there are two questions. What does that take while nobody presses anything, and how long does a button take?
+The parts of Rimokon have no service that they share. For each look at the TV, the bar and the windows start the program `rimokon`: it connects, asks and ends. A few more programs stay while something is open, and they are named below. So there are two questions. What does all that take while nobody presses anything, and how long does a button take?
 
 Three things can be open:
 
