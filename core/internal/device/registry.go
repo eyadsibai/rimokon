@@ -177,6 +177,9 @@ type Kind struct {
 
 	// Cast is how it's sent a video.
 	Cast CastBy
+
+	// Receiver is set by the driver that speaks Google Cast.
+	Receiver *CastReceiver
 	// LatePlayer is a TV whose own DLNA player comes up some time after it's asked for, and speaks of
 	// the video before until then (LG).
 	LatePlayer bool
