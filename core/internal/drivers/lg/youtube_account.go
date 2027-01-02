@@ -55,6 +55,7 @@ const (
 	errAccountPlays    = accountError("something plays on the TV already, so no account was chosen")
 	errAccountSilent   = accountError("the TV didn't say whether something plays, so no account was chosen")
 	errAccountOdd      = accountError("YouTube on the TV didn't do what was expected, so no account was chosen")
+	errAccountStill    = accountError("YouTube on the TV still asks who's watching, although OK was pressed")
 	errAccountUnseen   = accountError("the TV gives no screenshot, so Rimokon can't choose an account")
 	errAccountSaver    = accountError("the TV's screen saver is on, so no account was chosen")
 	errAccountKeys     = accountError("the TV refuses keys from this computer, so no account was chosen")
@@ -366,13 +367,13 @@ func (a *chooser) toGuest(ctx context.Context, q question) error {
 }
 
 // enter presses OK, once, and waits until the question has gone: still says whether it's on a screenshot. A second
-// OK could land in what comes after it.
+// OK could land in what comes after it. One that the TV took late may still have chosen the account.
 func (a *chooser) enter(ctx context.Context, still func(*image.Shot) bool) error {
 	if err := a.press(ctx, "ENTER"); err != nil {
 		return err
 	}
 	gone := 0
-	for end := time.Now().Add(youtube.Paced(2 * keyShows)); time.Now().Before(end); {
+	for end := time.Now().Add(youtube.Paced(2 * keyShows)); gone > 0 || time.Now().Before(end); {
 		if err := sleepCtx(ctx, youtube.Paced(askEvery)); err != nil {
 			return err
 		}
@@ -387,7 +388,7 @@ func (a *chooser) enter(ctx context.Context, still func(*image.Shot) bool) error
 			return nil
 		}
 	}
-	return errAccountOdd
+	return errAccountStill
 }
 
 // press presses a key. One that the network can't deliver now never comes: later there may be something else on the
