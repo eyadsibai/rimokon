@@ -128,6 +128,7 @@ func (b *beam) plexLogin(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	unlock() // plex.tv may want the token changed for the next question, which needs the lock
 	all, err := a.Servers(ctx)
 	if err != nil {
 		fmt.Fprintf(b.stderr, "%s: couldn't get the list of your servers (%v); try: rimokon plex servers\n", naming.Command(), err)
@@ -141,7 +142,9 @@ func (b *beam) plexLogin(ctx context.Context, args []string) error {
 		fmt.Fprintln(b.stdout, "Your account has no Plex server, and nobody shares one with it.")
 		return nil
 	case 1:
-		if err := b.plexSetUp(ctx, a, all[0], ""); err != nil {
+		if err := b.plexSetUp(ctx, a, all[0], ""); plex.SignedOut(err) {
+			return err
+		} else if err != nil {
 			fmt.Fprintf(b.stderr, "%s: %v; you're signed in, so try again with: rimokon plex use %s\n", naming.Command(), err, all[0].Alias)
 			b.logErr = library.LogText(err)
 		}
@@ -168,6 +171,9 @@ func (b *beam) plexRenew(ctx context.Context, a *plex.Account, all []plex.Server
 		return err
 	}
 	defer unlock()
+	if err := plexStill(a); err != nil {
+		return err
+	}
 	libs, err := library.All()
 	if err != nil {
 		return err
@@ -188,6 +194,16 @@ func (b *beam) plexRenew(ctx context.Context, a *plex.Account, all []plex.Server
 		fmt.Fprintf(b.stdout, "Removed the library %s: this account doesn't reach its server.\n", l.Name)
 	}
 	return nil
+}
+
+// plexStill is an error when the sign-in that a command began with isn't there any more, or is another one: what came with it
+// went with it, so nothing may be saved for it now. The caller holds the lock of what it saves.
+func plexStill(a *plex.Account) error {
+	now, err := plex.Load()
+	if err == nil && now.Client != a.Client {
+		err = errors.New("somebody signed in to Plex again meanwhile; try again")
+	}
+	return err
 }
 
 // plexLibrary is the library that's on a server already, if any.
@@ -301,6 +317,9 @@ func (b *beam) plexSetUp(ctx context.Context, a *plex.Account, s plex.Server, na
 		return err
 	}
 	defer unlock()
+	if err := plexStill(a); err != nil {
+		return err
+	}
 	if name == "" {
 		libs, err := library.All()
 		if err != nil {

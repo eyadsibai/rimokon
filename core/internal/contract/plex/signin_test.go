@@ -96,6 +96,16 @@ func TestSigningInEnds(t *testing.T) {
 	}
 }
 
+// plex.tv doesn't know a token yet that it gave a moment ago: another one is fetched, without waiting for anybody.
+func TestSigningInWithATokenThatIsRefusedAtFirst(t *testing.T) {
+	p := newHome(t)
+	p.mine("Attic")
+	p.cloud.Say("/api/v2/resources", sim.Fault{Status: http.StatusUnauthorized, Times: 1})
+	if out := p.signIn(); !strings.Contains(out, "Added Attic as the library attic ") {
+		t.Errorf("it printed %q", out)
+	}
+}
+
 // What goes away for a moment while the person types the code is no reason to give up.
 func TestSigningInSurvivesATrouble(t *testing.T) {
 	p := newHome(t)
