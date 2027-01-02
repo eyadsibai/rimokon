@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// musiccast-sim runs a simulated Yamaha MusicCast speaker (core/internal/sim/musiccast) for
-// Beam's tests. Test-only: it isn't packaged. Its options and the line it prints once it
-// listens are those of the retired Python simulator.
+// musiccast-sim runs a Yamaha MusicCast speaker for tests.
 //
 //	musiccast-sim [--host 127.0.0.1] [--port 0]
 //

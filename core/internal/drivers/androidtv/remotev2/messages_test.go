@@ -16,7 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pbwire"
 )
 
-// The golden bytes, made with androidtvremote2 (tests/fixtures/atvremote/make.py)
+// Compare messages with recorded frames from the TV and the client.
 var fixtures = filepath.Join("..", "..", "..", "..", "..", "tests", "fixtures", "atvremote")
 
 func golden(t *testing.T, name string) []byte {
@@ -32,7 +32,7 @@ func golden(t *testing.T, name string) []byte {
 	return b
 }
 
-// The pairing steps are the library's, byte for byte.
+// Check each pairing message byte for byte.
 func TestPairingMessagesAreTheLibrarys(t *testing.T) {
 	for name, got := range map[string][]byte{
 		"client-pairing-request": pairingRequest("Beam"),
@@ -102,8 +102,7 @@ func (v *tv) expect(name string) {
 	}
 }
 
-// The session make.py has the library go through, here: the same TV messages in, the
-// same bytes out.
+// Replay the recorded TV messages and check the bytes the client sends back.
 func TestARemoteSessionIsTheLibrarys(t *testing.T) {
 	r, v := pipeRemote(t, nil)
 	v.say(golden(t, "tv-configure"))
@@ -113,8 +112,7 @@ func TestARemoteSessionIsTheLibrarys(t *testing.T) {
 	v.say(golden(t, "tv-ping"))
 	v.expect("client-ping-response")
 	v.say(golden(t, "tv-ime-key-inject-field"))
-	// (the library takes a message in as it comes; here the reader takes it in on its own
-	// goroutine, so the text's counters wait for it)
+	// The reader runs separately. Wait until it records the counters for this field.
 	waitFor(t, "the field's counters", func() bool { return r.State().FieldCounter == 1 })
 
 	sends := []struct {
@@ -157,7 +155,7 @@ func mustKey(t *testing.T, name string) KeyCode {
 	return k
 }
 
-// A message longer than 127 bytes goes with a two-byte length, as the library frames it.
+// Lengths above 127 take two bytes.
 func TestALongMessageIsFramedAsTheLibraryFramesIt(t *testing.T) {
 	long := "https://www.youtube.com/watch?v=dQw4w9WgXcQ&list=PL" + strings.Repeat("x", 160)
 	if got, want := appLinkLaunch(long), golden(t, "client-app-link-long"); !bytes.Equal(got, want) {
@@ -168,7 +166,7 @@ func TestALongMessageIsFramedAsTheLibraryFramesIt(t *testing.T) {
 	}
 }
 
-// What the TV says goes into the state, and out as events, as the library takes it.
+// A TV update should both change state and send an event.
 func TestWhatTheTVSays(t *testing.T) {
 	events := make(chan Event, 16)
 	r, v := pipeRemote(t, func(e Event) { events <- e })
@@ -248,7 +246,7 @@ func TestWhatTheTVSays(t *testing.T) {
 	next()
 }
 
-// The library answers a configure with what both sides do: what it asks for, and the TV has.
+// Advertise only the features the client requested and the TV supports.
 func TestTheFeaturesAreBothSides(t *testing.T) {
 	_, v := pipeRemote(t, nil)
 	v.say(remote(rmConfigure, pbwire.AppendInt3(nil, 1, FeatureKey|FeatureVoice)))
@@ -265,8 +263,7 @@ func TestTheFeaturesAreBothSides(t *testing.T) {
 	}
 }
 
-// A TV that can't take keys, or links, is reported once, in the library's words; one that
-// can is not.
+// Report missing keys or link support once. A TV with both features needs no warning.
 func TestAMissingFeatureIsReported(t *testing.T) {
 	both := FeatureKey | FeatureAppLink
 	for has, want := range map[int][]string{both: nil, FeatureAppLink: {noKeys}, FeatureKey: {noAppLinks}, 0: {noKeys, noAppLinks}} {
@@ -304,8 +301,7 @@ func TestNoTextIsNoMessage(t *testing.T) {
 	}
 }
 
-// A message whose submessage doesn't parse is skipped whole, as the library's
-// ParseFromString fails on it: a remote_configure like that gets no answer.
+// An invalid nested message invalidates the whole frame. Skip the configuration without answering.
 func TestAConfigureThatDoesntParseIsSkipped(t *testing.T) {
 	_, v := pipeRemote(t, nil)
 	v.say(remote(rmConfigure, []byte{0x08}))                             // its own fields cut short

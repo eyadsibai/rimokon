@@ -31,7 +31,7 @@ func sonosUnreachable(host string) string {
 	return `beam: no answer from the Sonos at ` + regexp.QuoteMeta(host) + ` \(.+\)\n`
 }
 
-// refused is a refused connection to the Sonos, in Python's words, which beam keeps.
+// refused gives the system error number for a refused connection.
 func refused() string {
 	return fmt.Sprintf("beam: no answer from the Sonos at 127.0.0.1 (<urlopen error [Errno %d] Connection refused>)\n",
 		int(syscall.ECONNREFUSED))
@@ -186,7 +186,7 @@ func TestSonos_AnOversizedReplyIsCutOff(t *testing.T) {
 }
 
 func TestSonos_AReplyThatIsntHTTP(t *testing.T) {
-	// Python's words for it quote the line; what reaches the terminal is printable
+	// The failed reply may contain terminal escapes. Show only printable text.
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badstatus"}})
 	r := h.Beam("vol")
@@ -197,14 +197,14 @@ func TestSonos_AReplyThatIsntHTTP(t *testing.T) {
 }
 
 func TestSonos_AStatusLineThatsNotAStatus(t *testing.T) {
-	// http.client's BadStatusLine: the line itself
+	// Keep the unrecognized status line in the diagnostic.
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badversion"}})
 	h.fails("beam: no answer from the Sonos at 127.0.0.1 (HTTP/1.1 abc OK)\n", "vol")
 }
 
 func TestSonos_Silence(t *testing.T) {
-	// the request was sent: http.client's words, which urllib doesn't wrap in "<urlopen error ...>"
+	// Report a timeout waiting for the reply separately from a connection failure.
 	h := newHome(t)
 	set(t, h.sonos, to{"silent": []string{"GetVolume"}})
 	start := time.Now()

@@ -49,7 +49,7 @@ func TestTVCommands_WithASpeakerLinked(t *testing.T) {
 		t.Error("the TV is still muted")
 	}
 	h.Beam("tv", "status").Want(0, louder, "")
-	// and beam status has the speaker's part too, all of it Go's
+	// The full status includes the linked speaker too.
 	h.Beam("status").Want(0, louder+"heos:    volume ?\n", "")
 }
 
@@ -109,7 +109,7 @@ func TestTVCommands_WaitTV(t *testing.T) {
 }
 
 func TestTVCommands_TheFavouritesAskTheTV(t *testing.T) {
-	// beam apps asks the TV for its list (the bash beam had beam tv apps --json do it)
+	// Refresh asks the TV for its current list.
 	h := newTV(t)
 	r := h.Home.Beam("apps", "--json", "--refresh")
 	var said struct {

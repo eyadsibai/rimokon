@@ -155,9 +155,8 @@ func newCastFixture(t *testing.T) (*fixture, *contract.Sim) {
 	return f, sim
 }
 
-// Reserve the same non-ephemeral port range as the previous Python harness. The
-// per-port flock is held through daemon cleanup; another test cannot select it
-// between checking the TCP/UDP ports and the daemon binding them.
+// Hold the lock until the service exits so another test cannot take the port
+// between the TCP and UDP checks and the service opening it.
 func reserveCasterPort(t *testing.T) int {
 	t.Helper()
 	dir := filepath.Join(filepath.Dir(os.TempDir()), fmt.Sprintf("beam-test-ports-%d", os.Getuid()))
@@ -300,8 +299,7 @@ func (f *fixture) metadata() string {
 	return f.lastMetadata
 }
 
-// Keep the previous suite's 45-second condition deadline; short-lived command
-// and socket operations remain separately bounded by the contract harness.
+// Allow 45 seconds for a state change. Each command and socket has its own shorter limit.
 func (f *fixture) Until(what string, cond func() bool) {
 	f.t.Helper()
 	f.Home.Within(45*time.Second, what, cond)

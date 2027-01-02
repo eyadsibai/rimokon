@@ -282,9 +282,8 @@ var (
 	goTestName = regexp.MustCompile(`-run (?:'([^']*)'|"([^"]*)"|([\w^$]+))`)
 )
 
-// contributorProblems is what's wrong with the commands that a page has contributors run: a package that isn't
-// there, a -run that picks no test (go test says nothing of that, and succeeds), and the tools of the Python code
-// that the Go code replaced.
+// contributorProblems flags missing packages, obsolete tools and test patterns that match nothing. A
+// test run with no matches can still succeed.
 func contributorProblems(root, page string) (problems []string) {
 	var code []string
 	for _, span := range codeSpans.FindAllStringSubmatch(proseOf(page), -1) {

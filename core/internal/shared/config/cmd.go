@@ -8,7 +8,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// pad is Python's f"{s:<n}": left-aligned, padded to n characters.
+// pad adds spaces on the right until s has at least n characters.
 func pad(s string, n int) string {
 	if c := len([]rune(s)); c < n {
 		return s + strings.Repeat(" ", n-c)
@@ -64,7 +64,7 @@ func ListTVsFrom(s *Dict, asJSON bool, out io.Writer) error {
 		current, hasCurrent = tv.Value("name"), true
 	}
 	names, tvs := TVs(s)
-	// A TV's own name= field wins over its key, as in Python's {"name": key} | parse_tv(v)
+	// An explicit name on the TV's line takes precedence over the key.
 	isCurrent := func(n string) bool { return hasCurrent && tvs[n].Value("name") == current }
 	if asJSON {
 		rows := make([][]py.Item, 0, len(names))

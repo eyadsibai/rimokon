@@ -169,7 +169,7 @@ func (p *pretend) Do(cmd string, args []any, opts *py.Object) error {
 	return nil
 }
 
-// home is a scratch home, with one TV in it and a `beam` that says its address.
+// home sets up one TV and a command that reports its address.
 type home struct {
 	*testing.T
 	dir, run, state, exe string
@@ -602,7 +602,7 @@ func TestTheSocket(t *testing.T) {
 				if instance, _ := o["instance"].(string); instance == "" {
 					t.Errorf("%s: missing instance: %v", l, o)
 				}
-				delete(o, "instance") // the Python socket fixture did not have this field
+				delete(o, "instance") // The recorded replies predate the instance field.
 			}
 			out = append(out, o)
 		}
@@ -615,7 +615,7 @@ func TestTheSocket(t *testing.T) {
 	if got[0]["error"] != "bad request" || got[9]["tv"] != "living" || got[2]["tv"] != nil {
 		t.Error(got[0], got[9], got[2])
 	}
-	// Only Go's: cast hung up on these without a word
+	// Malformed requests must get an error before the connection closes.
 	for line, want := range map[string]string{`[1]`: "bad request", `{"cmd": "play", "args": 5}`: "bad request", `{"cmd": 5}`: "unknown command 5"} {
 		if o := h.tell(line); o["error"] != want {
 			t.Errorf("%s: %v", line, o)
@@ -628,7 +628,7 @@ func TestTheSocket(t *testing.T) {
 	io.WriteString(two, `{"cmd": "sta`)
 	h.tell(`{"cmd": "stop"}`)
 
-	// The Python service's, taken from it while it was here
+	// Compare with the recorded service replies.
 	var theirs []map[string]any
 	if data, err := os.ReadFile("testdata/python-socket.json"); err != nil || json.Unmarshal(data, &theirs) != nil || len(theirs) != len(lines) {
 		t.Fatal("testdata/python-socket.json:", err)

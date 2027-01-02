@@ -150,7 +150,7 @@ func gridType(ctx context.Context, call caller, sock *ws.Conn, appID string, uni
 		progress = func(int) {}
 	}
 	ga := gridApp(appID)
-	if ga == nil { // the app changed before typing began: Python's KeyError from GRID_APPS[app]
+	if ga == nil { // The foreground app has no known layout.
 		return "", keyError{appID}
 	}
 	t := &gridTyper{call: call, sock: sock, title: ga.title, layouts: ga.layouts, before: ga.before, units: units, gap: gridGapLeast, known: map[string]bool{}}
