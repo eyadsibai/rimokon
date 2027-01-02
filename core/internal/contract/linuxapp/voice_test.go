@@ -340,7 +340,7 @@ func TestAClosedRemoteLetsTheTVHearItOut(t *testing.T) {
 }
 
 // What's said of talking is over the touchpad, so no key moves. In the smallest window with the most in it, what
-// YouTube plays gives way to it.
+// YouTube plays gives way to it, unless the letters are so small that there's room for both.
 func TestTalkingHasRoomInTheSmallestRemote(t *testing.T) {
 	t.Parallel()
 	s := newTalker(t, listens, "en")
@@ -351,20 +351,31 @@ func TestTalkingHasRoomInTheSmallestRemote(t *testing.T) {
 	before := s.eyes.sees("remote", "the smallest window", func(l looked) bool {
 		return len(l.Launchers) == 9 && l.Launchers["Nine"].Y > 0 && l.Pad.Width < 400 && slices.Contains(l.Bars, 300)
 	})
+	gaveWay := false
 	for _, why := range []string{"the TV refused to listen. Is another remote talking to it?",
 		"recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: sudo pacman -S pipewire-audio"} {
 		s.does("down VOICE")
 		said := s.fails(why)
 		l := s.shows(said)
 		l.stays(t, "while it says why", before)
-		if slices.Contains(l.Bars, 300) {
-			t.Errorf("what YouTube plays is still there, beside %q", said)
+		at := l.Places[said]
+		if !slices.Contains(l.Bars, 300) {
+			gaveWay = true
+		} else {
+			for text, film := range l.Places {
+				if strings.Contains(text, "A ferry crosses the sea") && film.Y < at.Y+at.Height {
+					t.Errorf("%q at %+v is over %q at %+v", said, at, text, film)
+				}
+			}
 		}
-		if at := l.Places[said]; at.Height < 20 || at.X < l.Pad.X || at.X+at.Width > l.Pad.X+l.Pad.Width || at.Y < l.Pad.Y || at.Y+at.Height > l.Pad.Y+l.Pad.Height {
+		if at.Height < 20 || at.X < l.Pad.X || at.X+at.Width > l.Pad.X+l.Pad.Width || at.Y < l.Pad.Y || at.Y+at.Height > l.Pad.Y+l.Pad.Height {
 			t.Errorf("%q is at %+v, and the touchpad at %+v", said, at, l.Pad)
 		}
 		s.does("up VOICE;down UP;up UP")
 		s.eyes.sees("remote", "the video again", func(l looked) bool { return slices.Contains(l.Bars, 300) })
+	}
+	if !gaveWay {
+		t.Error("there was room for both each time: this has to say more, or nobody knows whether the video gives way")
 	}
 	s.quit()
 }
