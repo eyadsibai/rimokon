@@ -76,7 +76,8 @@ var casterTimings = []casterTiming{
 	{"TestFromStart", 10, 10},
 	{"TestFromStartWaitsForItsTurn", 4, 4},
 	{"TestHistory", 3, 3},
-	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, 2 s of following the TV after a refused jump, then a pause and a resume at the TV itself
+	{"TestLGCastKeepsAJumpUntilTheVideoGoesOn", 10, 10},
+	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, and eight looks after a refused jump, each answered a second late, as by a real LG soon after a load
 	{"TestLGCastSaysTheTVRefusedAJumpThatWaited", 13, 13},         // half of a real LG's load, three tries a second apart, and 4 s of following the TV
 	{"TestLGCastStatusFollowsTheNewVideoAfterAQueueMove", 40, 40}, // three moves, watched at the speed of a real LG
 	{"TestLGCastStatusGoesOnAfterASeek", 24, 24},                  // twice 8 s after a jump: 4 in which the TV isn't believed, and 4 in which it is again
@@ -164,6 +165,7 @@ var casterTimings = []casterTiming{
 	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
+	{"TestMovePlaybackCarriesAJumpThatWaits", 4, 1},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},

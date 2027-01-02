@@ -81,6 +81,9 @@ func (p *queuePlayer) Poll() {
 	case l.state == "PLAYING" || l.state == "PAUSED_PLAYBACK" || loading(l.state):
 		p.heard.idles = 0
 		now = p.heeds(l, now, was)
+		if l.state == "PLAYING" && p.state == "playing" && p.asked.jumps {
+			p.makesJump()
+		}
 	case l.state == "STOPPED" || l.state == "NO_MEDIA_PRESENT":
 		if !now.After(p.heard.graceEnd) {
 			return
@@ -360,10 +363,12 @@ func (p *queuePlayer) pollStart(l looked) {
 		p.set("playing", p.on.notice)
 		p.on.played = true
 		if p.asked.jumps {
+			p.pos.goesTo(p.on.offset) // where it is: at its start
 			if p.takesHeldJump() {
 				break
 			}
-			p.missesHeldJump()
+			p.missesHeldJump("plays from its start")
+			p.on.keeps, p.on.resumed = p.on.resumed, 0
 		}
 		if p.heard.clock.have { // where its clock is now
 			p.pos.at = p.on.offset + p.heard.clock.from
@@ -399,15 +404,27 @@ func (p *queuePlayer) pollStart(l looked) {
 	}
 }
 
-// takesHeldJump takes a TV that has begun to play to where it's to be. It may not take a jump yet: it's
-// asked three times.
+// makesJump has a TV that plays on after a pause go where it was told to meanwhile.
+func (p *queuePlayer) makesJump() {
+	if p.takesHeldJump() {
+		return
+	}
+	if p.tv.screen.look().state == "PAUSED_PLAYBACK" { // again, before it took it: it goes on waiting
+		p.asked.jumps = true
+		return
+	}
+	p.missesHeldJump("goes on from where it was")
+}
+
+// takesHeldJump takes a TV that has begun to play, or plays on, to where it's to be. It may not take a jump
+// yet: it's asked three times.
 func (p *queuePlayer) takesHeldJump() bool {
-	to := p.asked.pending
+	to, onward := p.asked.pending, p.asked.onward
 	p.asked.jumps = false
 	for range 3 {
 		if p.tv.screen.seek(to) {
-			p.pos.goesTo(p.on.offset) // where it was: at its start
 			p.jumped(to)
+			p.pos.taken.onward = onward
 			return true
 		}
 		p.nap(time.Second)
@@ -415,13 +432,12 @@ func (p *queuePlayer) takesHeldJump() bool {
 	return false
 }
 
-// missesHeldJump is for a TV that refused that: it plays on from its start, and is believed (#782).
-func (p *queuePlayer) missesHeldJump() {
+// missesHeldJump is for a TV that refused that: what it says is believed (#782). does is what the video does
+// instead.
+func (p *queuePlayer) missesHeldJump(does string) {
 	to := clock(p.asked.pending)
-	p.log("WARN", "the TV"+noJump+" to "+to+": the video plays from its start")
+	p.log("WARN", "the TV"+noJump+" to "+to+": the video "+does)
 	p.message = heldJump + to
-	p.on.keeps, p.on.resumed = p.on.resumed, 0
-	p.pos.goesTo(p.on.offset)
 }
 
 // fetched is what the TV has fetched of the conversion it was given (nothing when it was given a

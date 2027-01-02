@@ -362,7 +362,8 @@ func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 	p.releaseExcept(q.inputs())
 	p.leave(p.tv.screen)
 	p.tv, p.attempt, p.on, p.pos = q.tv, q.attempt, q.on, q.pos
-	p.asked, p.heard = queueAsked{}, heard{}
+	p.asked = queueAsked{pending: p.asked.pending, jumps: p.asked.jumps, onward: p.asked.onward} // a jump that waits is made on that one
+	p.heard = heard{}
 	p.set("playing", "")
 	p.pos.runsFrom = p.now()
 	p.on.played = true

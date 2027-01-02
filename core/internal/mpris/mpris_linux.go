@@ -194,7 +194,7 @@ func (b *bridge) update() {
 	}
 	expected := b.position() // where the last report has it now (b.cast is already the next)
 	v := decide(b.cast, b.tv, b.o.Remote, b.assumed, b.o.Speaker)
-	b.view, b.posAt, b.moving = v, time.Now(), b.cast.state() == "playing"
+	b.view, b.posAt, b.moving = v, time.Now(), b.cast.state() == "playing" && !truthy(b.cast["jump_waits"])
 	snap := b.snapshot()
 	changed, said := map[string]dbus.Variant{}, map[string]string{}
 	for _, k := range changing {

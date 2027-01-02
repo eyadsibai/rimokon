@@ -801,6 +801,14 @@ func subtitleDelayText(st *py.Object) string {
 	return line
 }
 
+// jumpText says of a TV that takes no jump while it's paused where it goes on from (#782).
+func jumpText(o *py.Object) string {
+	if o.Get("jump_waits") != true {
+		return ""
+	}
+	return "  (goes on from " + clock(o.Get("position")) + " when it plays again)"
+}
+
 func (c *command) printStatus(st *py.Object) {
 	var b strings.Builder
 	defer func() { io.WriteString(c.stdout, b.String()) }()
@@ -817,6 +825,7 @@ func (c *command) printStatus(st *py.Object) {
 	if going(st) && py.Truthy(st.Get("duration")) {
 		b.WriteString("  " + clock(st.Get("position")) + " / " + clock(st.Get("duration")))
 	}
+	b.WriteString(jumpText(st))
 	if m := text(st.Get("message")); m != "" {
 		b.WriteString("  (" + m + ")")
 	}

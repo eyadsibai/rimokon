@@ -18,7 +18,7 @@ import (
 func (p *queuePlayer) forget() {
 	p.on = queueOn{}
 	p.pos.goesTo(0)
-	p.asked.pending, p.asked.jumps = 0, false
+	p.asked.pending, p.asked.jumps, p.asked.onward = 0, false, false
 	p.heard.idles, p.heard.unknowns = 0, 0
 }
 
@@ -120,6 +120,9 @@ func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *py.Object) {
 		from = 0
 	} else if p.asked.waits && p.on.played {
 		from = int(p.sure()) // held by message, even within the usual resume margins
+		if p.asked.jumps {
+			from = int(p.asked.pending)
+		}
 	}
 	p.getReady("Getting ready…", p.items[n], from, unasked)
 	p.saveQueue()

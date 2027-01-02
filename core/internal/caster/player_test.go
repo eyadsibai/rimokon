@@ -51,6 +51,7 @@ type stage struct {
 	refuse  error
 	off     bool
 	noSeeks int
+	still   bool // it takes no jump while it's paused, as a real LG (#782)
 	closed  chan bool
 	slow    time.Duration // how long it takes to say where it is
 	unknown bool          // it doesn't say where it is
@@ -88,6 +89,9 @@ func (s *stage) answers(context.Context) bool { return !s.off }
 func (s *stage) close()                       { s.closed <- true }
 func (s *stage) seek(to float64) bool {
 	s.tell(fmt.Sprint("seek ", to))
+	if s.still && s.say.state == "PAUSED_PLAYBACK" {
+		return false
+	}
 	if s.noSeeks > 0 {
 		s.noSeeks--
 		return false
@@ -877,38 +881,29 @@ func TestARefusedJump(t *testing.T) {
 }
 
 // Nor does it hold up what the TV says: a pause from its own remote shows at the next look (#782), with
-// no 4 s of not believing it. It's the same for a jump to the start, and for a paused TV.
+// no 4 s of not believing it. It's the same for a jump to the start. (A paused TV's waits: paused_jump_test.go.)
 func TestARefusedJumpHidesNothing(t *testing.T) {
 	for _, words := range [][]string{{"seek", "70"}, {"seek", "+30"}, {"prev"}} {
-		for _, paused := range []bool{false, true} {
-			k := newTable(t)
-			tv := k.plays(on("192.0.2.1"), k.film("a.mp4"))
-			tv.at, tv.length = 116, 600
-			k.after(graceLoad)
-			if paused {
-				k.do("pause", nil)
-				k.after(graceSeek + time.Second)
-			}
-			state, at := k.state, k.pos.at
-			tv.noSeeks = 1
-			k.refused(words[0], words[1:]...)
-			if k.state != state || k.pos.at != at || !k.now().After(k.heard.graceEnd) {
-				t.Errorf("%q, paused %t: it's %s at %v, not %s at %v; its grace ends at %v", words, paused, k.state, k.pos.at, state, at, k.heard.graceEnd)
-			}
-			tv.say = looked{state: "PAUSED_PLAYBACK"}
-			for range 2 {
-				k.after(time.Second)
-			}
-			k.is("paused", "")
-			if got, _ := k.Status().State.Get("position").(int); got != 116 && got != 117 { // a second ahead at most, as after any pause
-				t.Errorf("%q, paused %t: status says %d", words, paused, got)
-			}
-			tv.say = looked{state: "PLAYING"}
+		k := newTable(t)
+		tv := k.plays(on("192.0.2.1"), k.film("a.mp4"))
+		tv.at, tv.length = 116, 600
+		k.after(graceLoad)
+		at := k.pos.at
+		tv.noSeeks = 1
+		k.refused(words[0], words[1:]...)
+		if k.state != "playing" || k.pos.at != at || !k.now().After(k.heard.graceEnd) {
+			t.Errorf("%q: it's %s at %v, not playing at %v; its grace ends at %v", words, k.state, k.pos.at, at, k.heard.graceEnd)
+		}
+		tv.say = looked{state: "PAUSED_PLAYBACK"}
+		for range 2 {
 			k.after(time.Second)
-			k.do("seek", nil, "70") // and the next one goes there
-			if k.pos.at != 70 {
-				t.Errorf("%q, paused %t: then it's at %v", words, paused, k.pos.at)
-			}
+		}
+		k.waits("paused", 117, false) // a second ahead, as after any pause
+		tv.say = looked{state: "PLAYING"}
+		k.after(time.Second)
+		k.do("seek", nil, "70") // and the next one goes there
+		if k.pos.at != 70 {
+			t.Errorf("%q: then it's at %v", words, k.pos.at)
 		}
 	}
 }
