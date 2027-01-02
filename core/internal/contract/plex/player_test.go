@@ -118,7 +118,7 @@ func TestBind(t *testing.T) {
 	p.run("plex", "bind", "living", "Small Screen").Want(2, is+"it plays Dune (2021), at 1:02:03, paused\n",
 		program+"none of them is that one; say its ID, which is in the brackets: rimokon plex bind living ID\n")
 	const tied = "Tied it to living. rimokon move now takes along what it plays, at the same second.\n" +
-		"To have the title and the place in rimokon status and the remotes: rimokon plex titles living on\n"
+		"To have the title and the place in rimokon status, the bar and the phone page: rimokon plex titles living on\n"
 	p.run("plex", "bind", "living", "big screen").WantMatch(0, `.*it plays Dune \(2021\), at 1:02:03, paused\n`+tied, "")
 	st, err := os.Stat(p.tied("living"))
 	if err != nil || st.Mode().Perm() != 0o600 {

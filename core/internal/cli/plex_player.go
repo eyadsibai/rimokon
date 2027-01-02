@@ -303,7 +303,7 @@ func (b *beam) plexTie(ctx context.Context, a *plex.Account, p plex.Player, tv s
 		fmt.Fprintln(b.stdout, "It can't be told to play something, so a film can go from it to another TV, and not to it.")
 	}
 	if !p.Titles {
-		fmt.Fprintf(b.stdout, "To have the title and the place in rimokon status and the remotes: rimokon plex titles %s on\n", tv)
+		fmt.Fprintf(b.stdout, "To have the title and the place in rimokon status, the bar and the phone page: rimokon plex titles %s on\n", tv)
 	}
 	return nil
 }
@@ -369,7 +369,7 @@ func (b *beam) plexTitles(ctx context.Context, args []string) error {
 		fmt.Fprintf(b.stdout, "off: what Plex plays on %s isn't shown\n", name)
 		return nil
 	}
-	fmt.Fprintf(b.stdout, "on: rimokon status and the remotes show what Plex plays on %s, and where it is\n", name)
+	fmt.Fprintf(b.stdout, "on: rimokon status, the bar and the phone page show what Plex plays on %s, and where it is\n", name)
 	return nil
 }
 

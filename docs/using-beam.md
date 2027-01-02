@@ -1362,7 +1362,7 @@ rimokon plex bind living
 It shows the app that answers there and what it plays, and asks if that's the one. From then on:
 
 - `rimokon -t =living move =bedroom` takes a film along to the Plex app of another TV, at the same second. Tie both TVs for that. [Move playback to another TV](#move-playback-to-another-tv) says what happens when something goes wrong.
-- `rimokon plex titles living on` shows the title and the place of what Plex plays on that TV, in `rimokon status` and wherever a remote shows what's on. It's off until you turn it on, as others who use your remotes see it too. `off` turns it off again.
+- `rimokon plex titles living on` shows the title and the place of what Plex plays on that TV, in `rimokon status`, in the bar and on the phone page. The Mac app shows the title. It's off until you turn it on, as others who use your remotes see it too. `off` turns it off again.
 
 `rimokon plex unbind living` has Rimokon leave that app alone again.
 
@@ -1576,7 +1576,7 @@ claude mcp add rimokon -- rimokon mcp
 | Sound | `rimokon vol`, `rimokon mute`: the TV's speaker, or the speaker linked to it (Sonos, HEOS, MusicCast, or a Denon or Marantz receiver). On an LG TV, after the write is accepted, `rimokon mute` and `rimokon unmute` wait (up to 3 seconds) until the TV says it took the change, so a mute and an unmute straight after it end unmuted; when the TV doesn't say in time, they print `mute sent; the TV hasn't confirmed it yet`. Straight after a wake an LG can refuse the change for a few seconds, and Rimokon tries again; one replaced by a later mute or unmute meanwhile prints `mute superseded by a later mute/unmute` and exits 1. A command that a [volume limit](configuration.md#volume-limits) refuses doesn't stop an earlier mute |
 | Seeing the TV | `rimokon shot` saves a screenshot, `rimokon peek` follows the screen in a window (LG, and Android TV with [network debugging](#android-tv-network-debugging-adb)) |
 | Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux; [more](#talking-to-an-android-tv)) |
-| What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote). `rimokon plex titles` has `rimokon status` say what Plex plays |
+| What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote). `rimokon plex titles` has `rimokon status`, the bar and the phone page say what Plex plays |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
 | Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux) |

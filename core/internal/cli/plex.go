@@ -45,8 +45,9 @@ const plexHelp = `= login: sign in to Plex with a code
   rimokon plex unbind [TV]       take that back
 = titles: show what Plex plays on a TV
   rimokon plex titles [TV] [on|off]
-                                 have rimokon status and the remotes show the title and the
-                                 place of what its Plex app plays; off until you turn it on
+                                 have rimokon status, the bar and the phone page show the
+                                 title and the place of what its Plex app plays; off until
+                                 you turn it on
 = logout: sign out of Plex
   rimokon plex logout            forget the sign-in, and what came with it: the libraries, and
                                  which Plex app is on which TV
