@@ -1273,7 +1273,8 @@ out of the published state.
 switch stays available as **Off** if the driver supports Wake-on-LAN and
 the TV has a saved wake address. A network fault can look the same as
 sleep. Switch it on to request a wake. Rimokon waits for an actual reading
-before showing **On**. Its other missing readings stay unavailable.
+before showing **On**. It looks every three seconds for that, for up to a
+minute. Its other missing readings stay unavailable.
 Without a saved wake address, or on a remote route, silence leaves the
 power switch unavailable too. Only this switch and `on` in a scene send a
 wake packet: polling never does, nor does any other control.
