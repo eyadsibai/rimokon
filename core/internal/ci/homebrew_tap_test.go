@@ -128,7 +128,7 @@ func TestHomebrewTapKeepsTheOldNamesWithoutTheNewPackages(t *testing.T) {
 					ciWorkflowWrite(t, tap, name, text)
 				}
 				r := runTap(t, filepath.Join(dir, "tap.sh"), tap, "0.14.0", tapSourceSHA, tapAppSHA)
-				if r.code == 0 || !strings.Contains(r.out, name+" isn't v0.14.0's: beam-tv and beam stay") {
+				if r.code == 0 || !strings.Contains(r.out, name+" isn't v0.14.0's, so nothing is taken out") {
 					t.Errorf("tap.sh without %s: %+v", name, r)
 				}
 				after := tapFiles(t, tap)

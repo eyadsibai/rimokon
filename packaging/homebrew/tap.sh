@@ -38,8 +38,8 @@ put "$cask" "sha256 \"$none\"" "sha256 \"$app_sha\""
 
 # The old names go only when what they're called now is in the tap, both of this release
 [[ -f $formula && $(<"$formula") == *"/v$version.tar.gz\""* ]] ||
-  die "Formula/rimokon.rb isn't v$version's: beam-tv and beam stay in the tap"
+  die "Formula/rimokon.rb isn't v$version's, so nothing is taken out of the tap"
 [[ -f $cask && $(<"$cask") == *"version \"$version\""* ]] ||
-  die "Casks/rimokon.rb isn't v$version's: beam-tv and beam stay in the tap"
+  die "Casks/rimokon.rb isn't v$version's, so nothing is taken out of the tap"
 cp "$here/formula_renames.json" "$here/cask_renames.json" "$tap/"
 rm -f "$tap/Formula/beam-tv.rb" "$tap/Casks/beam.rb"
