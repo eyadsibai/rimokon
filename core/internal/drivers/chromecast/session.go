@@ -74,6 +74,7 @@ func (s *Session) Gone() bool {
 //	    for a song "artist", "album" and "cover" (a picture's url) too
 //	{"cmd": "status"}  -> {"state": "PLAYING", "position": ..., ...}
 //	{"cmd": "standby"}  -> {"standby": bool}: the device says that its TV is off, which a load would turn on
+//	{"cmd": "says_on"}  -> {"on": bool}: by its latest status, that TV isn't off. Nothing is sent for it
 //	{"cmd": "stop_ours", "given": [urls]}  -> {"left": true} if what's on isn't known to be ours: a stop
 //	    nobody asked for. given is what other connections had it play
 //	{"cmd": "others", "given": [urls]}  -> {"others": bool}: what's on is known to be another sender's

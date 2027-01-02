@@ -317,15 +317,17 @@ func TestWhereTheFilmGoesOn(t *testing.T) {
 	for _, c := range []struct {
 		samples     []timingSample
 		place, back int
+		unseen      float64
 		ok          bool
 	}{
-		{at("PLAYING", 40, "PAUSED_PLAYBACK", 41, "message TRANSITIONING", -1, "message PLAYING", 0, "message PLAYING", 7, "PLAYING", 0, "PLAYING", 41, "PLAYING", 42), 41, 41, true},
-		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 41, "PLAYING", 38, "PLAYING", 39), 41, 38, true}, // it says where it was sent, then where it is
-		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 1, "PLAYING", 3, "PLAYING", 4), 41, 3, true},     // from the start
-		{at("PLAYING", 41, "PLAYING", 42), 42, -1, false},
+		{at("PLAYING", 40, "PAUSED_PLAYBACK", 41, "message TRANSITIONING", -1, "message PLAYING", 0, "message PLAYING", 7, "PLAYING", 0, "PLAYING", 41, "PLAYING", 42), 41, 41, 2, true},
+		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 41, "PLAYING", 38, "PLAYING", 39), 41, 38, 2, true}, // it says where it was sent, then where it is
+		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 1, "PLAYING", 3, "PLAYING", 4), 41, 3, 2, true},     // from the start
+		{at("PLAYING", 35, "message PLAYING", 7, "message STOPPED", -1, "", -1, "PLAYING", -1, "PLAYING", 39, "PLAYING", 40), 35, 39, 6, true},
+		{at("PLAYING", 41, "PLAYING", 42), 42, -1, 0, false},
 	} {
-		place, back, ok := filmPlaces(c.samples)
-		same(t, []any{place, back, ok}, []any{c.place, c.back, c.ok})
+		place, back, unseen, ok := filmPlaces(c.samples)
+		same(t, []any{place, back, unseen, ok}, []any{c.place, c.back, c.unseen, c.ok})
 	}
 }
 

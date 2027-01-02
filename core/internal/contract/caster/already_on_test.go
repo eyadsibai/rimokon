@@ -97,7 +97,7 @@ func TestCastToAnLGThatsntOnWakesIt(t *testing.T) {
 			if after := time.Since(start); after > 4500*time.Millisecond {
 				t.Errorf("woken %v after the cast", after)
 			}
-			if power == "off" {
+			if power != "Screen Off" {
 				must(t, sim.Set(object{"power": "on"})) // the stand-in for beam can't
 			}
 			if said, _ := f.watch("starting", "playing", "error"); !slices.Contains(said, "preparing: "+waking) || slices.Contains(said, "preparing: "+waiting) {
@@ -106,6 +106,43 @@ func TestCastToAnLGThatsntOnWakesIt(t *testing.T) {
 			f.until(object{"state": "playing"})
 			if runs := f.beamRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
 				t.Errorf("beam was run: %q", runs)
+			}
+		})
+	}
+}
+
+// In standby an LG with Quick Start+ still answers for its renderer, which takes a video and plays it with the
+// screen off. So it's turned on before it gets one, also when the service knows the renderer from before.
+func TestCastToAnLGInStandbyTurnsItOnFirst(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		known bool
+	}{{"its first video", false}, {"after another", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, sim, _ := lgJustOn(t, 0)
+			if tc.known {
+				f.play(f.video("a.mp4", nil, nil))
+				f.ok("stop")
+				f.until(object{"state": "stopped"})
+			}
+			must(t, sim.Set(object{"quick_start": true, "power": "Active Standby"}))
+			before := loads(sim)
+			f.ok("play", f.video("b.mp4", nil, nil))
+			f.Until("the TV to be woken", func() bool { return slices.Contains(f.beamRuns(), "living|wait-tv 45") })
+			time.Sleep(4 * time.Second) // it answers wait-tv in standby too
+			if st := f.status(); st["state"] != "preparing" || st["message"] != waking {
+				t.Errorf("status says %v (%v)", st["state"], st["message"])
+			}
+			if n := loads(sim) - before; n != 0 {
+				t.Errorf("it got %d videos in standby", n)
+			}
+			if runs := f.beamRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
+				t.Errorf("beam was run: %q", runs)
+			}
+			must(t, sim.Set(object{"power": "on"})) // the stand-in for beam can't
+			f.until(object{"state": "playing", "title": "b.mp4"})
+			if n := loads(sim) - before; n != 1 {
+				t.Errorf("%d loads", n)
 			}
 		})
 	}

@@ -46,12 +46,14 @@ var dialApps = map[string]string{youtubeApp: "YouTube"}
 
 // dialWait is how long youtubeScreen takes at most; reattach how many polls a running
 // app launched over DIAL again has to name its screen; ytSettle how long a just-started one
-// gets to reach YouTube before it's told what to play (tests shorten them).
+// gets to reach YouTube before it's told what to play; dialAnswer how long the TV has for one
+// answer (tests shorten them).
 var (
-	dialWait = 45 * time.Second
-	reattach = 10
-	dialTick = time.Second // one poll per second, faster in tests
-	ytSettle = 5 * time.Second
+	dialWait   = 45 * time.Second
+	reattach   = 10
+	dialTick   = time.Second // one poll per second, faster in tests
+	ytSettle   = 5 * time.Second
+	dialAnswer = 5 * time.Second
 )
 
 func dialURL(host, name string) string {
@@ -145,13 +147,14 @@ type youtubeStart struct {
 	host     string
 	deadline time.Time
 	launched bool // it launched the app, or tried to
+	unsure   bool // the last launch got no answer: it may have got lost
 }
 
 func (s *youtubeStart) left() time.Duration { return time.Until(s.deadline) }
 
 // timeout is how long one request may take.
 func (s *youtubeStart) timeout() time.Duration {
-	return max(500*time.Millisecond, min(5*time.Second, s.left()))
+	return max(500*time.Millisecond, min(dialAnswer, s.left()))
 }
 
 // screen is the app's screen id, "" when it named none in time.
@@ -195,10 +198,12 @@ func (s *youtubeStart) screen() (string, error) {
 	return s.poll(s.deadline)
 }
 
-// launch starts the app over DIAL, or has one that runs re-attach.
+// launch starts the app over DIAL, or has one that runs re-attach. From here on a request that gets no answer isn't
+// the end: a TV leaves one out now and then while the app starts.
 func (s *youtubeStart) launch() error {
 	s.launched = true
-	if _, err := urlopen.TextContext(s.ctx, dialURL(s.host, "YouTube"), []byte{}, ytOrigin, s.timeout()); err != nil {
+	_, err := urlopen.TextContext(s.ctx, dialURL(s.host, "YouTube"), []byte{}, ytOrigin, s.timeout())
+	if s.unsure = urlopen.TimedOut(err); err != nil && !s.unsure {
 		return err
 	}
 	launchedMu.Lock()
@@ -207,21 +212,36 @@ func (s *youtubeStart) launch() error {
 	return nil
 }
 
-// poll is the screen id once the app runs with one; "" at until.
+// poll is the screen id once the app runs with one; "" at until. A look that gets no answer doesn't count for until,
+// but the deadline stays.
 func (s *youtubeStart) poll(until time.Time) (string, error) {
+	var silent error
 	for time.Now().Before(until) {
+		began := time.Now()
 		if err := sleepCtx(s.ctx, max(0, min(youtube.Paced(dialTick), time.Until(until)))); err != nil {
 			return "", err
 		}
 		st, screen, err := dialYoutubeContext(s.ctx, s.host, s.timeout())
+		if silent = nil; urlopen.TimedOut(err) {
+			silent = err
+			if until = until.Add(time.Since(began)); until.After(s.deadline) {
+				until = s.deadline
+			}
+			continue
+		}
 		if err != nil {
 			return "", err
 		}
 		if st == "running" && screen != "" {
 			return screen, nil
 		}
+		if s.unsure && st != "running" {
+			if err := s.launch(); err != nil {
+				return "", err
+			}
+		}
 	}
-	return "", nil
+	return "", silent
 }
 
 // stop stops the app over DIAL, and waits until it no longer runs, or the deadline.
@@ -237,6 +257,9 @@ func (s *youtubeStart) stop() error {
 	}
 	for s.left() > 0 {
 		now, _, err := dialYoutubeContext(s.ctx, s.host, s.timeout())
+		if urlopen.TimedOut(err) && s.ctx.Err() == nil {
+			continue
+		}
 		if err != nil {
 			return err
 		}

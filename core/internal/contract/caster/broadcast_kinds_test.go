@@ -164,25 +164,33 @@ func TestBroadcastKeepsAServiceOfThisBuild(t *testing.T) {
 
 const mediaStop = 86 // KEYCODE_MEDIA_STOP
 
+// pairedAndroidTV is a simulated Android TV at host that knows this computer, and the only one set up: "den", with
+// these lines more in its settings.
+func (f *fixture) pairedAndroidTV(host, more string) *contract.Sim {
+	f.t.Helper()
+	cert, key, err := remotev2.MakeIdentity("Beam")
+	must(f.t, err)
+	b, _ := pem.Decode(cert)
+	known, err := x509.ParseCertificate(b.Bytes)
+	must(f.t, err)
+	tv := contract.NewSim(f.t, func() (contract.Simulator, error) {
+		return atvremote.Start(atvremote.Options{Host: host, Paired: []*x509.Certificate{known}})
+	})
+	sim := tv.Simulator.(*atvremote.Sim)
+	must(f.t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
+	f.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
+	f.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	f.ConfigTOML(fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n%s",
+		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC(), more))
+	return tv
+}
+
 // TestBroadcastYouTubeOnAnAndroidTV: with no cast setting it opens the link in its own YouTube app, as
 // rimokon tv youtube has it do (#861). The program and the TV are the real one and a simulated one.
 func TestBroadcastYouTubeOnAnAndroidTV(t *testing.T) {
 	f := bareFixture(t)
 	f.runsItself()
-	cert, key, err := remotev2.MakeIdentity("Beam")
-	must(t, err)
-	b, _ := pem.Decode(cert)
-	known, err := x509.ParseCertificate(b.Bytes)
-	must(t, err)
-	tv := contract.NewSim(t, func() (contract.Simulator, error) {
-		return atvremote.Start(atvremote.Options{Host: contract.Loopback(t), Paired: []*x509.Certificate{known}})
-	})
-	sim := tv.Simulator.(*atvremote.Sim)
-	must(t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
-	f.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	f.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
-	f.ConfigTOML(fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n",
-		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC()))
+	tv := f.pairedAndroidTV(contract.Loopback(t), "")
 	t.Cleanup(f.end)
 	f.setPlan(youtubePlan())
 	f.ok("play", youtubeLink, "--to", "den")

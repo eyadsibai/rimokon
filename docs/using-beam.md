@@ -417,11 +417,14 @@ never turns a TV on for a move.
 
 After a Rimokon upgrade, `rimokon cast add another.mkv` waits for the previous queued video to resume on its TV before adding the next one. If resuming fails, the add is refused. Use `rimokon cast status` to see what is playing. If an add goes unanswered, check the queue with `rimokon cast status` before retrying. An older service with a broadcast still playing keeps playing when you try to add. Use `rimokon cast stop` or explicitly start another video with `rimokon cast play movie.mkv` to replace it.
 
+An LG TV in standby can still take a video, and would play it with its screen off. So Rimokon asks the TV first, and turns it on before it sends anything. If the TV stays off, nothing is sent and `rimokon cast` says so.
+
 On an LG TV that has just woken, casting retries renderer discovery within a minute even when the TV already answers normal controls. If the TV says it's on, casting doesn't wake it again: it shows "Waiting for the TV's player…" and sends the video as soon as the player answers. If the new player doesn't take the video, Rimokon sends it once more after 3 seconds. For a minute after a Rimokon wake request, an audio write rejected with error 19 is retried for up to 15 seconds. Other refusals are reported immediately. A converted stream keeps showing its estimated playback position while the TV reports a frozen clock and continues fetching the stream. When its own clock moves again, Rimokon follows that clock. Use `rimokon seek 0:30` to jump to thirty seconds; seeking, pausing or advancing an empty queue reports that nothing is playing.
 
 - **A jump the TV refuses:** the command says `the TV didn't take the jump` and ends with exit code 1. With several TVs it names them. The video goes on where it was. A jump made while the video is starting waits until it plays, and the command has ended by then. If the TV refuses it, the video plays from its start, and `rimokon cast status` says `The TV didn't take the jump to 3:20` until your next command. So do the Cast window and the remote window on Linux, both windows on the Mac, and the phone page. It's the same for the place a video was to resume from, which stays saved until the video has come past it.
 - **A jump on an LG TV** can land some seconds before the time you asked for, because the TV can only start at certain pictures of the video (keyframes). `rimokon cast status` then shows where the TV really is. If a jump forward, such as `rimokon cast seek +10`, lands before where you were, Rimokon tries once more. With several TVs it doesn't, so that they stay together.
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then, and `rimokon cast status --json` says `"waiting": true`. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
+- **A TV that's turned off between two videos:** the queue doesn't turn it on again. It stops at the next video, and `rimokon cast status` says `The TV was turned off`, or `Lost the TV` if the TV doesn't answer any more. `rimokon cast resume` turns the TV on and starts that video. Over Google Cast this needs a device that says whether its TV is on: with one that doesn't, or that always says it's off, the next video can turn the TV on again.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
 - **For scripts:** `rimokon status --json` says what this computer casts, as `cast`: `title`, for a song `artist` too, which `tv` has it, `state` (`preparing`, `starting`, `playing` or `paused`), `position` and `duration` in seconds, and its place in the queue (`index`, from 0, of `count`). It's `null` when nothing is cast, and asking starts nothing. `rimokon cast status --json` has the whole queue.
 
@@ -616,7 +619,7 @@ rimokon present living_room,bedroom ~/Documents/talk.pptx
 
 The last one shows the same page on both TVs.
 
-Name each TV in full, as `rimokon tvs` lists it. It has to be on, with nothing playing: finish a cast first, and run `rimokon cast quit`. Rimokon won't take over a TV that's playing something else.
+Name each TV in full, as `rimokon tvs` lists it. It has to be on, with nothing playing: finish a cast first, and run `rimokon cast quit`. If an LG or Samsung TV says it's off, or has its picture off, Rimokon shows nothing and tells you how to turn it on. It won't take over a TV that's playing something else.
 
 **Turning the pages.** At the prompt, type `next`, `prev` or a page's number, then Enter. `stop` or Ctrl-C ends it. These do the same from another terminal, or from a key binding:
 
@@ -646,7 +649,7 @@ If LibreOffice shows your slides with other fonts than you're used to, save them
 
 Each page is made into a silent video, and only the chosen TV can fetch it. The video plays for an hour, as many TVs put a screen saver over a paused one, and a page that's on for longer is loaded again. The copies are removed at the end, your video queue and saved positions stay as they are, and you choose the TV's app or input again yourself.
 
-This has been tried with simulated DLNA and Google Cast devices only. How a real TV shows the pages, and how long it holds one, still has to be checked.
+On a real LG (an OLED C1), photos and PDF pages came out upright, whole and in their right colours. The first page took 7 to 10 seconds, the next ones 3 to 5, and going back to one 6 to 9. Other TVs and Google Cast devices have only been simulated, and no real TV has held one page for long yet.
 
 ### One video on several TVs
 
@@ -864,7 +867,7 @@ On an LG TV, or an Android TV with [network debugging](#android-tv-network-debug
 
 ### Check the TV panel visually
 
-Run `rimokon test-screen` with the TV already on. Rimokon generates full-screen white, greys, red, green, blue, black and a moving gradient using FFmpeg. Type `next` or `prev` and press Enter to step through the patterns manually. A solid colour stays on the TV for an hour at most, and the moving gradient plays for 30 seconds. Type `stop`, close stdin or press Ctrl-C to finish.
+Run `rimokon test-screen` with the TV already on: if an LG or Samsung TV says it's off, Rimokon only tells you how to turn it on. Rimokon generates full-screen white, greys, red, green, blue, black and a moving gradient using FFmpeg. Type `next` or `prev` and press Enter to step through the patterns manually. A solid colour stays on the TV for an hour at most, and the moving gradient plays for 30 seconds. Type `stop`, close stdin or press Ctrl-C to finish.
 
 The patterns help you look for burn-in, image retention, uneven areas and dead or stuck pixels. Rimokon cannot see what the physical panel displays and does not diagnose or repair it. This works with TVs that can receive DLNA or Google Cast video. Rimokon restores the previous app or input when the TV can report it (LG and supported Android TVs), but cannot restore the exact playback position or an unknown app. If you stop the check while a pattern is still loading and the TV shows an app that Rimokon can't place, it stops the pattern and leaves that app on. The other TVs stop the pattern and need you to select the previous input or app yourself. If another sender's video or a changed foreground app has replaced the pattern, Rimokon ends the check without interrupting it. If the TV no longer reports which video or app is active, Rimokon reports that uncertainty and only stops a pattern whose media URI it can still confirm.
 
@@ -1071,7 +1074,7 @@ And this is which TV takes what, and how each was tried:
 
 | TV | YouTube on the TV's screen | The TV's own keyboard (`rimokon type`) | An app's own letters (`rimokon gridtype`) |
 |---|---|---|---|
-| LG | Yes, tried on a real LG on 20 December 2026 | Yes, for example in its web browser. It was written for a real LG on 29 November 2026, and no trial has been written down since | Plex, Prime Video and Shahid, tried on a real LG on 29 November 2026 |
+| LG | Yes, tried on a real LG on 20 December 2026 | Yes, for example in its web browser. It was written for a real LG on 29 November 2026, and no trial has been written down since | Plex, tried on a real LG on 2 January 2027. Prime Video and Shahid, tried there on 29 November 2026 |
 | Android TV and Google TV | No | Yes, tried in the TV's own search on Google's emulator with every change, not on a real TV | No |
 | Roku | No | Yes, tried on a simulator only | No |
 | Samsung | No | No | No |
@@ -1079,14 +1082,14 @@ And this is which TV takes what, and how each was tried:
 | Other TVs with DLNA | No | No | No |
 | A TV over HDMI-CEC | No | No | No |
 
-Plex, Prime Video and Shahid draw their own letters on an LG, which take only the arrows and OK. Rimokon presses those for you, and looks at pictures of the TV's screen to see where it is. For that it has to know the place of every letter. The places it knows were measured on a real LG, where they worked in all three apps on 29 November 2026. The versions of the apps weren't written down.
+Plex, Prime Video and Shahid draw their own letters on an LG, which take only the arrows and OK. Rimokon presses those for you, and looks at pictures of the TV's screen to see where it is. For that it has to know the place of every letter. The places it knows were measured on a real LG, where they worked in all three apps. The versions of the apps weren't written down.
 
-- **Plex** has updated its app since then. Rimokon hasn't been tried with the new one ([#176](https://github.com/eyadsibai/rimokon/issues/176)).
-- **Prime Video** and **Shahid** haven't been checked again either.
+- **Plex** has a new keyboard since November 2026. Rimokon knows both, and the new one worked on 2 January 2027.
+- **Prime Video** and **Shahid** worked on 29 November 2026 and haven't been checked again ([#176](https://github.com/eyadsibai/rimokon/issues/176)).
 
 Plex's and Prime Video's keyboards have only a to z and digits. Shahid's has Arabic letters too. Rimokon types a letter with an accent without it, so `Amélie` becomes `amelie`. It leaves out letters that the keyboard doesn't have, and says so.
 
-If the letters aren't where they were, Rimokon says that the app's keyboard has changed, and types nothing. If a letter doesn't show up in Plex's or Prime Video's search box, it stops there and says so. [What to do then](troubleshooting.md#troubleshooting). Whether `rimokon type` reaches these three apps by now hasn't been tried.
+If the letters aren't where they were, Rimokon says that the app's keyboard has changed, and types nothing. If a letter doesn't show up in Plex's or Prime Video's search box, it stops there and says so. [What to do then](troubleshooting.md#troubleshooting). `rimokon type` doesn't reach Plex's search box: the TV says that it took the text, and nothing shows up. It hasn't been tried in the other two.
 
 ### YouTube search on the TV (LG)
 

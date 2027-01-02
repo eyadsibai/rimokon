@@ -177,6 +177,9 @@ func TestYTSeconds(t *testing.T) {
 func TestAwaitOnWithoutAMAC(t *testing.T) {
 	serveDIAL(t, &fakeDIAL{errors: 1000}) // the TV's own port may be somebody else's on this computer
 	t.Setenv("LGTV_HOST", "127.0.0.1")
+	old := dialPort
+	dialPort = 1 // another package's simulated LG may have the usual one
+	t.Cleanup(func() { dialPort = old })
 	d := &Driver{conf: tvConf{name: "den", host: "127.0.0.1"}, port: "1"} // nothing listens on port 1
 	var said []string
 	if err := d.AwaitOn(context.Background(), func(s string) { said = append(said, s) }); err != errNoAnswerOff || said != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"io"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -58,22 +57,42 @@ func (d *Driver) quietly(ctx context.Context) (tv *TV, key string, wait time.Dur
 	return &TV{conf: d.conf, host: d.conf.host, port: d.port, say: io.Discard}, key, wait
 }
 
-// OnNow says the TV is on with its picture, a screen saver included, and not on its way to another state,
-// which it names in "processing" while it still says Active (device.OnReader).
-func (d *Driver) OnNow(ctx context.Context) bool {
+// OnNow is what the TV says of its power (device.OnReader).
+func (d *Driver) OnNow(ctx context.Context) device.Power {
 	tv, key, wait := d.quietly(ctx)
 	if tv == nil || d.conf.elsewhere() {
-		return false
+		return ""
 	}
-	var on atomic.Bool
+	said := make(chan device.Power, 1)
 	peekWithRegistration(ctx, tv, wait, false, false, func() error {
 		if err := tv.registerSavedKey(ctx, pair.Path("lg", d.conf.name, clientKey), key); err != nil {
 			return err
 		}
 		p, err := tv.call("ssap://com.webos.service.tvpower/power/getPowerState", nil)
-		state := py.Str(p.Get("state"))
-		on.Store(err == nil && powerOn(state) && state != "Screen Off" && !py.Truthy(p.Get("processing")))
+		if err == nil {
+			said <- powerSaid(p)
+		}
 		return err
 	})
-	return on.Load()
+	select {
+	case power := <-said:
+		return power
+	default:
+		return ""
+	}
+}
+
+// powerSaid reads getPowerState's answer. A TV on its way to another state names that in "processing",
+// while it still says Active.
+func powerSaid(p *py.Object) device.Power {
+	state := py.Str(p.Get("state"))
+	switch {
+	case state == "Active Standby", state == "Suspend", state == "Power Off", powerOn(state) && py.Truthy(p.Get("processing")):
+		return device.Asleep
+	case state == "Screen Off":
+		return device.Dark
+	case powerOn(state):
+		return device.On
+	}
+	return ""
 }

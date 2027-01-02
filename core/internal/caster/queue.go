@@ -190,7 +190,7 @@ func (p *queuePlayer) add(instead bool, args []any, opts *py.Object) error {
 		p.savePosition()
 	}
 	p.items, p.index = items, -1
-	p.asked.waits = false // that was the queue before
+	p.asked.waits, p.tv.wasOn = false, false // that was the queue before
 	p.start(start, false, opts)
 	return nil
 }
@@ -267,8 +267,7 @@ func (p *queuePlayer) finished() {
 		p.wait(p.index + 1)
 	default:
 		p.letGo()
-		p.start(p.index+1, false, nil)
-		p.attempt.unasked = true
+		p.goTo(p.index+1, false, true, nil)
 	}
 }
 

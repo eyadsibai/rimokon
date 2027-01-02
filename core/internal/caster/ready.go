@@ -33,7 +33,7 @@ type item struct {
 	hd           bool // a Cast device didn't play it above 1080p
 	converts     bool // a DLNA TV didn't play the music as it is
 	noApp        bool // nor did its YouTube app take it
-	afterMessage bool // only the automatic resume must leave a sleeping TV alone
+	afterMessage bool // the automatic resume, which must leave a sleeping TV alone
 }
 
 // prepared is a video ready to send.

@@ -76,9 +76,12 @@ func (p *queuePlayer) releaseExcept(keep []string) {
 	}
 }
 
-// start plays a video of the queue. to is a command's options, which name the TV it means (its
-// address, its name for beam, and the way videos reach it); nil stays on the queue's.
-func (p *queuePlayer) start(n int, fromStart bool, to *py.Object) {
+// start plays a video of the queue for somebody who asked for it, which turns on a TV that's off. to is a
+// command's options, which name the TV it means (its address, its name for beam, and the way videos reach
+// it); nil stays on the queue's.
+func (p *queuePlayer) start(n int, fromStart bool, to *py.Object) { p.goTo(n, fromStart, false, to) }
+
+func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *py.Object) {
 	p.halt()
 	p.asked.owes = false
 	if p.tvGone() {
@@ -118,7 +121,7 @@ func (p *queuePlayer) start(n int, fromStart bool, to *py.Object) {
 	} else if p.asked.waits && p.on.played {
 		from = int(p.sure()) // held by message, even within the usual resume margins
 	}
-	p.getReady("Getting ready…", p.items[n], from)
+	p.getReady("Getting ready…", p.items[n], from, unasked)
 	p.saveQueue()
 }
 
@@ -142,12 +145,12 @@ func (p *queuePlayer) leave(s screen) {
 }
 
 // getReady starts an attempt at the current video, in place of the one before; from is where it
-// starts, -1 for where it was stopped.
-func (p *queuePlayer) getReady(message string, it item, from int) {
+// starts, -1 for where it was stopped. unasked is the attempt's, and a film after a message always is.
+func (p *queuePlayer) getReady(message string, it item, from int, unasked bool) {
 	p.takeBack()
 	p.forget()
 	p.set("preparing", message)
-	a := &attempt{from: from}
+	a := &attempt{from: from, unasked: unasked || it.afterMessage}
 	a.ctx, a.cancel = context.WithCancel(context.Background())
 	p.attempt = a
 	was := p.tv
@@ -170,7 +173,14 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 	note := func(message string) { post(func() { p.message = message }) }
 	failed := func(err error) {
 		if a.ctx.Err() == nil { // else a newer command took over, and reports for itself
-			post(func() { p.fail(err) })
+			post(func() {
+				if left := tvLeft(""); errors.As(err, &left) {
+					p.takeBack()
+					p.set("stopped", string(left))
+					return
+				}
+				p.fail(err)
+			})
 		}
 	}
 	defer func() { // a fault in one video's getting ready doesn't take the service with it
@@ -218,23 +228,17 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 			return
 		}
 	}
-	t := &was
-	if it.afterMessage {
-		// Returning from a message must never run the wake path.
-		if was.screen == nil || !was.screen.answers(a.ctx) {
-			failed(errors.New("the TV no longer answers"))
-			return
-		}
-	} else {
-		var err error
-		t, err = p.finder.find(a.ctx, was, note)
-		if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
-			err = awayUnfound(p.prep.kind(was.name))
-		}
-		if err != nil {
-			failed(err)
-			return
-		}
+	if it.afterMessage && (was.screen == nil || !was.screen.answers(a.ctx)) {
+		failed(errors.New("the TV no longer answers"))
+		return
+	}
+	t, err := p.finder.find(a.ctx, was, a.unasked, note)
+	if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
+		err = awayUnfound(p.prep.kind(was.name))
+	}
+	if err != nil {
+		failed(err)
+		return
 	}
 	p.post("prepare", func() {
 		if p.attempt != a { // a newer command, maybe for another TV
@@ -254,9 +258,13 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		return
 	}
 	p.finder.turns.free(a.ctx, t.host) // here, as the service's goroutine would do nothing else meanwhile
-	if c, ok := bare(t.screen).(interface{ standby() bool }); ok && it.afterMessage && c.standby() {
+	if c, ok := bare(t.screen).(sleeps); ok && (it.afterMessage || a.unasked && t.wasOn) && c.standby() {
 		os.RemoveAll(v.dir)
-		failed(errors.New("the TV has been turned off since"))
+		if it.afterMessage {
+			failed(errors.New("the TV has been turned off since"))
+		} else {
+			failed(errOff)
+		}
 		return
 	}
 	p.post("prepare", func() {
@@ -428,8 +436,7 @@ func (p *queuePlayer) load() bool {
 		}
 		again := *c
 		again.noApp = true
-		p.getReady("Streaming the link instead…", again, int(p.pos.at))
-		p.attempt.unasked = a.unasked
+		p.getReady("Streaming the link instead…", again, int(p.pos.at), a.unasked)
 	case p.tv.cast() && p.inHD(false):
 	case p.tv.cast():
 		p.fail(p.asItIs(errors.New("The Cast device refused the video: " + err.Error())))
@@ -452,8 +459,7 @@ func (p *queuePlayer) converts(taken bool) bool {
 	p.log("INFO", "the TV didn't play the music as it is; converting it")
 	c.converts = true
 	p.letGo()
-	p.getReady("Converting it for this TV…", *c, at)
-	p.attempt.unasked = taken || a.unasked
+	p.getReady("Converting it for this TV…", *c, at, taken || a.unasked)
 	return true
 }
 
@@ -468,7 +474,6 @@ func (p *queuePlayer) inHD(taken bool) bool {
 	p.log("INFO", "the Cast device didn't play it above 1080p; converting it to 1080p")
 	c.hd = true
 	p.letGo()
-	p.getReady("Converting it to 1080p for this Cast device…", *c, at)
-	p.attempt.unasked = taken || a.unasked
+	p.getReady("Converting it to 1080p for this Cast device…", *c, at, taken || a.unasked)
 	return true
 }

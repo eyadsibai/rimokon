@@ -66,6 +66,9 @@ func (p *queuePlayer) Poll() {
 		return
 	}
 	p.heard.unknowns = 0
+	if c, ok := bare(p.tv.screen).(sleeps); ok && !p.tv.wasOn {
+		p.tv.wasOn = c.saysOn()
+	}
 	if p.state == "starting" {
 		p.pollStart(l)
 		if p.asked.owes && p.state == "playing" {
@@ -450,8 +453,7 @@ func (p *queuePlayer) goesOnInAnother() bool {
 		return false
 	}
 	p.log("INFO", longerThanOne)
-	p.getReady("Starting on the TV…", *p.current(), int(next))
-	p.attempt.unasked = true
+	p.getReady("Starting on the TV…", *p.current(), int(next), true)
 	return true
 }
 

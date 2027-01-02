@@ -181,6 +181,8 @@ func (s *caster) do(ctx context.Context, req *jsonv.Object) (*jsonv.Object, erro
 			return nil, err
 		}
 		return jsonv.NewObject().Set("standby", st.Standby), nil
+	case "says_on":
+		return jsonv.NewObject().Set("on", up && c.Receiver().On), nil
 	case "idle_for_move":
 		return nil, idleForMove(ctx, c)
 	case "move_status", "move_seek", "move_stop":
