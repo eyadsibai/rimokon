@@ -53,7 +53,7 @@ func TestGridLocateFindsTheOneWhiteKey(t *testing.T) {
 	}
 }
 
-func TestFieldChangedIgnoresACaret(t *testing.T) {
+func TestBoxWatchIgnoresACaret(t *testing.T) {
 	f := &box{10, 0, 40, 10}
 	solid := func(lit func(x int) bool) *image.Shot {
 		return picture(50, 10, func(x, y int) (int, int, int) {
@@ -64,13 +64,14 @@ func TestFieldChangedIgnoresACaret(t *testing.T) {
 		})
 	}
 	blank := solid(func(x int) bool { return false })
-	if fieldChanged(blank, solid(func(x int) bool { return x == 20 }), f) {
+	changed := func(lit func(x int) bool) bool { return (&boxWatch{field: f, before: blank}).changed(solid(lit)) }
+	if changed(func(x int) bool { return x == 20 }) {
 		t.Error("a caret counted as a change")
 	}
-	if !fieldChanged(blank, solid(func(x int) bool { return x >= 20 && x < 26 }), f) {
+	if !changed(func(x int) bool { return x >= 20 && x < 26 }) {
 		t.Error("a letter didn't count")
 	}
-	if fieldChanged(blank, solid(func(x int) bool { return x >= 40 }), f) {
+	if changed(func(x int) bool { return x >= 40 }) {
 		t.Error("a change outside the box counted")
 	}
 }
@@ -132,6 +133,18 @@ type fakePlex struct {
 	drops  func(n int, name string) bool
 	gone   bool        // the grid isn't on the screen any more
 	at     []time.Time // when each of keys came
+	// labels is how wide each letter is on its key (nil: all the same, so that none can be told from another).
+	labels map[rune]int
+	blank  bool // the box doesn't show what's typed
+	room   int  // it has room for so many letters (0: for any number)
+	thin   bool // its letters are two pixels wide, as an i or an l is
+	// caret is how long the one after the text is on, and then off (0: there's none)
+	caret time.Duration
+	// pointer covers the key of this letter with something bright (0: of none)
+	pointer rune
+	// slow is how long the nth letter takes to show, and the ones after it with it.
+	slow func(n int) time.Duration
+	due  []time.Time
 	// lag is how many screenshots after a change the box shows it (0: at once); early counts
 	// the OKs that came before the change ahead of them showed.
 	lag, unseen, early int
@@ -201,6 +214,9 @@ func (f *fakePlex) press(name string) {
 	case "ENTER":
 		if f.r < g.B {
 			f.typed = append(f.typed, g.rows[f.r][f.c])
+			if f.slow != nil {
+				f.due = append(f.due, time.Now().Add(f.slow(len(f.due)+1)))
+			}
 			return
 		}
 		if f.r > g.B {
@@ -249,28 +265,38 @@ func (f *fakePlex) draw() []byte {
 		}
 	}
 	fill(0, 0, 959, 419, 20)
-	key := func(x, y int, lit bool) {
+	key := func(x, y int, lit bool, label int) {
 		if f.gone {
 			return
 		}
-		bg := uint8(g.keyBg)
+		bg, ink := uint8(g.keyBg), uint8(250)
 		if lit && f.beside == "" {
 			bg = 240
+			if f.labels != nil {
+				ink = 20
+			}
 		}
 		fill(x-15, y-15, x+15, y+15, bg)
-		fill(x-1, y-3, x+1, y+3, 250) // the letter
+		fill(x-label/2, y-5, x-label/2+label-1, y+5, ink)
 	}
 	for r, y := range g.ys {
 		for c, x := range g.xs {
-			key(x, y, f.r == r && f.c == c)
+			label := 3
+			if f.labels != nil {
+				label = f.labels[g.rows[r][c]]
+			}
+			key(x, y, f.r == r && f.c == c, label)
+			if f.pointer == g.rows[r][c] {
+				fill(x-9, y-9, x+11, y+8, 250)
+			}
 		}
 	}
 	for _, b := range g.bottom {
-		key(b.x, g.by, f.r == g.B && b.lo <= f.c && f.c <= b.hi)
+		key(b.x, g.by, f.r == g.B && b.lo <= f.c && f.c <= b.hi, 3)
 	}
 	for _, e := range g.escapes {
 		lit := f.r == g.B+1 && e.name == "accents" || f.r == g.B+g.clearBelow && e.name == "clear"
-		key(e.x, e.y, lit)
+		key(e.x, e.y, lit, 3)
 	}
 	shown := f.typed
 	if f.lag > 0 {
@@ -281,12 +307,31 @@ func (f *fakePlex) draw() []byte {
 		}
 		shown = f.shown
 	}
-	for i := range shown {
-		if g.field == nil {
+	for i, due := range f.due {
+		if time.Now().Before(due) {
+			shown = shown[:len(shown)-len(f.due)+i]
 			break
 		}
-		x := g.field.x0 + 4 + i*10
-		fill(x, g.field.y0+6, x+6, g.field.y1-6, 255)
+	}
+	if f.room > 0 {
+		shown = shown[:min(len(shown), f.room)]
+	}
+	if f.blank {
+		shown = nil
+	}
+	if g.field != nil {
+		width := 7
+		if f.thin {
+			width = 2
+		}
+		x := g.field.x0 + 4
+		for range shown {
+			fill(x, g.field.y0+6, x+width-1, g.field.y1-6, 255)
+			x += width + 3
+		}
+		if f.caret > 0 && time.Now().UnixNano()/int64(f.caret)%2 == 0 {
+			fill(x-1, g.field.y0+4, x-1, g.field.y1-4, 255)
+		}
 	}
 	var buf bytes.Buffer
 	png.Encode(&buf, img)

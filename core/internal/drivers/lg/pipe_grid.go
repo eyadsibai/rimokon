@@ -113,7 +113,8 @@ func (p *pipeState) startGrid(ctx context.Context, app string, appRevision uint6
 
 // tryGrid types units, up to three times: a busy TV can miss a screenshot or lose the
 // highlight for a moment, so what's left is tried again rather than let the TV fall behind
-// the box without a word. It returns why some are left, "" when none are.
+// the box without a word. A gridFault stays as it is, so it ends it. It returns why some are
+// left, or didn't show, and "" when all are there.
 func (s *pipeSession) tryGrid(ctx context.Context, app string, units *[]unit) string {
 	// An already-sent screenshot may finish within its existing deadline.
 	// Keep SSAP open on a foreground change; gridType checks ctx after
@@ -129,6 +130,10 @@ func (s *pipeSession) tryGrid(ctx context.Context, app string, units *[]unit) st
 	for attempt := 0; attempt < 3 && ctx.Err() == nil; attempt++ {
 		m, err := gridType(ctx, call, s.order.sock, app, units, func(left int) { s.state.sayGridLeft(ctx, left) })
 		msg = m
+		var fault gridFault
+		if errors.As(err, &fault) && ctx.Err() == nil {
+			return fault.Error()
+		}
 		if err != nil {
 			msg = fmt.Sprintf("couldn't read the TV's screen (%s)", pipeErr(err))
 		}
@@ -152,8 +157,9 @@ func (p *pipeState) sayGridLeft(gridCtx context.Context, left int) {
 	}
 }
 
-// sayGrid says how the typing ended: msg is why left edits weren't typed. False, saying
-// nothing, when the pipe itself was stopped (Ctrl-C, as Python's KeyboardInterrupt).
+// sayGrid says how the typing ended: msg is why left edits weren't typed, or what's wrong
+// with the ones that were. False, saying nothing, when the pipe itself was stopped (Ctrl-C,
+// as Python's KeyboardInterrupt).
 func (p *pipeState) sayGrid(ctx, gridCtx context.Context, msg string, left int) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -163,7 +169,10 @@ func (p *pipeState) sayGrid(ctx, gridCtx context.Context, msg string, left int) 
 	case gridCtx.Err() != nil:
 		p.emit(obj("grid_left", intNum(0))) // the old app's remaining edits were discarded
 	case msg != "":
-		p.emit(obj("grid_left", intNum(0), "grid_error", fmt.Sprintf("%s (%d typed in the box didn't reach the TV)", msg, left)))
+		if left > 0 {
+			msg = fmt.Sprintf("%s (%d typed in the box didn't reach the TV)", msg, left)
+		}
+		p.emit(obj("grid_left", intNum(0), "grid_error", msg))
 	default:
 		p.emit(obj("grid_error", ""))
 	}
