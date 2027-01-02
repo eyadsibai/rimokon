@@ -121,6 +121,7 @@ header{display:flex;align-items:center;gap:12px}
 .now .muted{color:var(--ink)}
 .sleep{display:flex;align-items:center;gap:10px;margin:0}
 .sleep button{min-height:44px}
+#demo-state{min-height:2.8em}
 </style>
 </head>
 <body>
@@ -162,29 +163,6 @@ header{display:flex;align-items:center;gap:12px}
     <button type="button" id="demo-sample">Play sample</button>
   </section>
 
-  <p class="sleep" id="sleep" hidden><span id="sleep-text"></span>
-    <button type="button" id="sleep-cancel">Cancel</button></p>
-  <p class="sleep" id="next" hidden></p>
-
-  <section class="now" id="now" hidden aria-label="Casting">
-    <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
-    <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
-    <p class="why" id="now-why" role="status" dir="auto" hidden></p>
-    <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
-    <div class="transport">
-      <button type="button" class="round" data-cast="prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
-      <button type="button" class="round on" data-cast="toggle" id="now-toggle" aria-label="Pause"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
-      <button type="button" class="round" data-cast="next" aria-label="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
-      <button type="button" class="round" data-cast="stop" aria-label="Stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
-      <button type="button" class="round" data-cast="resync" hidden aria-label="Line the TVs up again"><svg aria-hidden="true"><use href="#i-sync"/></svg></button>
-    </div>
-    <div class="muted" id="now-group" hidden></div>
-  </section>
-
-  <section class="group pick" id="move-card" hidden>
-    <select id="move" aria-label="Move to another TV"></select>
-  </section>
-
   <section class="ring" id="ring" aria-label="Remote">
     <div class="side">
       <button type="button" data-key="back"><i><svg aria-hidden="true"><use href="#i-back"/></svg></i>Back</button>
@@ -212,17 +190,41 @@ header{display:flex;align-items:center;gap:12px}
     </div>
   </section>
 
-  <section class="group" id="scenes-card" hidden aria-label="Scenes">
-    <span class="label">Scenes</span>
-    <div class="chips" id="scenes"></div>
-  </section>
-
   <section class="row" id="playback" aria-label="Playback on the TV" hidden></section>
   <div id="inputs" class="chips" role="group" aria-label="TV inputs" hidden></div>
   <section class="group" id="group" aria-labelledby="group-label" hidden>
     <span class="label" id="group-label" dir="auto"></span>
     <div class="chips" id="mates"></div>
     <p class="muted" id="others" dir="auto" hidden></p>
+  </section>
+
+  <!-- What comes and goes stands after the keys: it moves none of them -->
+  <section class="now" id="now" hidden aria-label="Casting">
+    <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
+    <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
+    <p class="why" id="now-why" role="status" dir="auto" hidden></p>
+    <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
+    <div class="transport">
+      <button type="button" class="round" data-cast="prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" class="round on" data-cast="toggle" id="now-toggle" aria-label="Pause"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <button type="button" class="round" data-cast="next" aria-label="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button type="button" class="round" data-cast="stop" aria-label="Stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
+      <button type="button" class="round" data-cast="resync" hidden aria-label="Line the TVs up again"><svg aria-hidden="true"><use href="#i-sync"/></svg></button>
+    </div>
+    <div class="muted" id="now-group" hidden></div>
+  </section>
+
+  <section class="group pick" id="move-card" hidden>
+    <select id="move" aria-label="Move to another TV"></select>
+  </section>
+
+  <p class="sleep" id="sleep" hidden><span id="sleep-text"></span>
+    <button type="button" id="sleep-cancel">Cancel</button></p>
+  <p class="sleep" id="next" hidden></p>
+
+  <section class="group" id="scenes-card" hidden aria-label="Scenes">
+    <span class="label">Scenes</span>
+    <div class="chips" id="scenes"></div>
   </section>
 
   <section class="group" id="apps-card" aria-label="Apps">
