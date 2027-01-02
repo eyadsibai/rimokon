@@ -64,47 +64,19 @@ func openPresentationReceiver(ctx context.Context, host string, useCast bool, po
 	return &presentationDLNA{player: p}, nil
 }
 
-func holdPresentation(ctx context.Context, r presentationReceiver, lg bool) error {
+// waitPage waits until the TV shows the page it was given.
+func waitPage(ctx context.Context, r presentationReceiver, lg bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	watch := clockWatch{}
-	start := time.Now()
-	for {
-		st, err := r.observe(ctx)
-		if err != nil {
-			return err
-		}
-		now := time.Now()
-		if watch.news(looked{state: st.state}, st.position, st.known, lg, now, now.Sub(start).Seconds()) {
-			break
-		}
-		watch.observe(st.position, now)
-		if !pause(ctx, 250*time.Millisecond) {
-			if errors.Is(ctx.Err(), context.Canceled) {
-				return ctx.Err()
-			}
-			return errors.New("the TV didn't start showing the presentation page")
-		}
+	err := untilPlays(ctx, lg, r.observe, r.again)
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("the TV didn't start showing the presentation page" + r.told())
 	}
-	if err := r.pause(ctx); err != nil {
-		return err
-	}
-	for {
-		st, err := r.observe(ctx)
-		if err != nil {
-			return err
-		}
-		if st.state == "PAUSED_PLAYBACK" {
-			return nil
-		}
-		if !pause(ctx, 250*time.Millisecond) {
-			if errors.Is(ctx.Err(), context.Canceled) {
-				return ctx.Err()
-			}
-			return errors.New("the TV couldn't hold the presentation page")
-		}
-	}
+	return err
 }
+
+// pageLasts is how long a page is on before it's given to the TV again, as its clip is nearly over.
+var pageLasts = pageClip - time.Minute
 
 // PresentationTV is one TV a presentation is for. Late is for a kind whose player says that it plays
 // before it does.
@@ -143,7 +115,7 @@ func openPresentationScreen(ctx context.Context, server *Server, tv Presentation
 	return &presentationScreen{PresentationTV: tv, receiver: receiver, base: base, release: release}, nil
 }
 
-// show puts a page on the TV and holds it there. The page before it can be fetched until then.
+// show puts a page on the TV. The page before it can be fetched until then.
 func (s *presentationScreen) show(ctx context.Context, server *Server, title, clip string) error {
 	s.candidate = &Sent{File: clip, Cast: s.Cast}
 	server.Send(s.candidate)
@@ -152,7 +124,7 @@ func (s *presentationScreen) show(ctx context.Context, server *Server, title, cl
 	if err := s.receiver.load(ctx, title, s.base+s.candidate.FilePath()); err != nil {
 		return err
 	}
-	if err := holdPresentation(ctx, s.receiver, s.Late); err != nil {
+	if err := waitPage(ctx, s.receiver, s.Late); err != nil {
 		return err
 	}
 	if s.old != nil {
@@ -183,8 +155,9 @@ type presentation struct {
 	scratch string
 	server  *Server
 	screens []*presentationScreen
-	several bool   // TVs were asked for: what's said names the one it's about
-	clip    string // the page's, on them now
+	several bool             // TVs were asked for: what's said names the one it's about
+	clip    string           // the page's, on them now
+	over    <-chan time.Time // nearly, that clip
 	ahead   *ahead
 	control *presentationControl
 	out     io.Writer
@@ -209,8 +182,8 @@ func (p *presentation) onEach(do func(*presentationScreen) error) []error {
 	return errs
 }
 
-// show puts page i, made as clip, on the TVs. With several, one that another sender has taken, or that no
-// longer answers, is left out from there on. The first page has to be on all of them.
+// show puts page i, made as clip, on the TVs, for the first time or once more. With several, one that another
+// sender has taken, or that no longer answers, is left out from there on. The first page has to be on all of them.
 func (p *presentation) show(ctx context.Context, i int, clip string) error {
 	title := fmt.Sprintf("Page %d/%d", i+1, p.pages.count)
 	errs := p.onEach(func(s *presentationScreen) error { return s.show(ctx, p.server, title, clip) })
@@ -237,13 +210,17 @@ func (p *presentation) show(ctx context.Context, i int, clip string) error {
 		left, names = append(left, s), append(names, s.Name)
 	}
 	p.screens = left
+	p.over = time.After(pageLasts)
+	p.control.shows(i+1, p.pages.count, names)
+	if clip == p.clip {
+		return nil
+	}
 	if p.clip != "" {
 		if err := os.Remove(p.clip); err != nil {
 			return errors.New("couldn't remove the previous presentation page")
 		}
 	}
 	p.clip = clip
-	p.control.shows(i+1, p.pages.count, names)
 	fmt.Fprintln(p.out, title)
 	if i+1 < p.pages.count {
 		p.prepare(ctx, i+1) // most often the one asked for next, and it takes a few seconds
@@ -259,6 +236,9 @@ func (p *presentation) turn(ctx context.Context, index int, input <-chan screenI
 	select {
 	case <-ctx.Done():
 		return index, true, ctx.Err()
+	case <-p.over:
+		err := p.show(ctx, index, p.clip)
+		return index, err != nil, err
 	case line, ok := <-input:
 		if !ok || line.err != nil {
 			return index, true, line.err
