@@ -207,6 +207,12 @@ func (r *Recording) record(path string) (next bool, err error) {
 			waiting, total, loud = append(waiting, piece...), total+len(piece), loud || !silence(piece)
 		case <-held:
 			held = nil
+			select {
+			case <-done: // it's up again already, as the recorder was slow to begin
+				abandon()
+				return false, ErrTap
+			default:
+			}
 		case <-done:
 			if held != nil {
 				abandon()

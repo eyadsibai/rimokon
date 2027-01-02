@@ -254,6 +254,26 @@ func TestRecord_ATap(t *testing.T) {
 	m.gone()
 }
 
+// On a busy computer a recorder takes longer to begin than a tap lasts. A key that's up again by then was only tapped:
+// there's nothing of what was said, and the TV isn't asked to listen to the quiet after it.
+func TestRecord_LetGoBeforeTheRecorderBegins(t *testing.T) {
+	quick(t)
+	m := install(t, "pw-record")
+	m.says(words(20000), "noise")
+	t.Setenv("MIC_STUB_SLOW", "100ms")
+	for range 20 { // (it mustn't be up to chance)
+		r, err := Record()
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Finish()
+		if got, err := all(t, r); len(got) != 0 || !errors.Is(err, ErrTap) {
+			t.Fatalf("%d bytes came, and %v", len(got), err)
+		}
+	}
+	m.gone()
+}
+
 // The last word is still on its way when the person is done, so it goes on for a moment.
 func TestRecord_TheLastWord(t *testing.T) {
 	quick(t)

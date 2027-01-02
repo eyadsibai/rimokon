@@ -16,6 +16,7 @@
 //	MIC_STUB_PIPEWIRE  pw-record's version, default 1.6. Before 1.4 it has no --raw, and gives plain samples without
 //	                   it; 0.3.48 only writes files
 //	MIC_STUB_STUBBORN  1: it goes on when it's asked to end
+//	MIC_STUB_SLOW      how long pw-record takes to say what it can, as on a busy computer (150ms, say)
 //	MIC_STUB_LOG       the file to which each adds an Entry when it starts to record, and one when it's asked to end
 package recorder
 
@@ -109,6 +110,8 @@ func PipeWire(args []string) int {
 		_, known := settings[name]
 		switch {
 		case name == "--help":
+			slow, _ := time.ParseDuration(os.Getenv("MIC_STUB_SLOW"))
+			time.Sleep(slow)
 			fmt.Print(usage)
 			return 0
 		case name == "--raw" && hasRaw:
