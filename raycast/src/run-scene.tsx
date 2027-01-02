@@ -22,7 +22,7 @@ export default function Command() {
       />
       <List.Section
         title="Selected TV for lines that don't name a TV"
-        subtitle="Cast controls use the current player. CAST_HOST can redirect play."
+        subtitle="Cast controls use the current player. RIMOKON_CAST_HOST can redirect play."
       >
         {data.scenes.map((scene) => (
           <List.Item

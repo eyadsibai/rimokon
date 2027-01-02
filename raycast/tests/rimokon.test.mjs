@@ -31,19 +31,17 @@ async function fakeRimokon(t, responses = {}, timeout = 1000) {
   );
   await writeFile(
     path,
-    `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nconst input = fs.readFileSync(0, 'utf8');\nfs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ args, input, override: process.env.LGTV_HOST, speaker: process.env.BEAM_SPEAKER, renamedSpeaker: process.env.RIMOKON_SPEAKER, renamedTV: process.env.RIMOKON_TV, discovery: process.env.BEAM_NO_DISCOVERY, renamedDiscovery: process.env.RIMOKON_NO_DISCOVERY, path: process.env.PATH })+'\\n');\nconst r = JSON.parse(fs.readFileSync(process.env.FAKE_RESPONSES))[args.join(' ')] || {};\nif (r.descendant) { const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => require(\"node:fs\").writeFileSync(process.argv[1], \"unexpected\"), 450)', process.env.FAKE_LOG + '.late'], {stdio:'ignore'}); child.unref(); }\nif (r.wait) { setTimeout(() => {}, r.wait); }\nif (r.out) process.stdout.write(r.out);\nif (r.err) process.stderr.write(r.err);\nprocess.exitCode = r.code || 0;\n`,
+    `#!${process.execPath}\nconst fs = require('node:fs');\nconst args = process.argv.slice(2);\nconst input = fs.readFileSync(0, 'utf8');\nfs.appendFileSync(process.env.FAKE_LOG, JSON.stringify({ args, input, override: process.env.RIMOKON_LG_HOST, speaker: process.env.RIMOKON_SPEAKER, tv: process.env.RIMOKON_TV, discovery: process.env.RIMOKON_NO_DISCOVERY, path: process.env.PATH })+'\\n');\nconst r = JSON.parse(fs.readFileSync(process.env.FAKE_RESPONSES))[args.join(' ')] || {};\nif (r.descendant) { const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => require(\"node:fs\").writeFileSync(process.argv[1], \"unexpected\"), 450)', process.env.FAKE_LOG + '.late'], {stdio:'ignore'}); child.unref(); }\nif (r.wait) { setTimeout(() => {}, r.wait); }\nif (r.out) process.stdout.write(r.out);\nif (r.err) process.stderr.write(r.err);\nprocess.exitCode = r.code || 0;\n`,
     { mode: 0o700 },
   );
   const env = {
     ...process.env,
     FAKE_LOG: log,
     FAKE_RESPONSES: data,
-    LGTV_HOST: "ambient",
-    BEAM_SPEAKER: "ambient",
+    RIMOKON_LG_HOST: "ambient",
     RIMOKON_SPEAKER: "ambient",
     RIMOKON_TV: "ambient",
     RIMOKON_NO_DISCOVERY: "1",
-    BEAM_NO_DISCOVERY: "1",
   };
   return {
     dir,
@@ -142,9 +140,7 @@ test("power, volume, mute and unmute use exact selectors, ignore ambient address
   for (const c of calls) {
     assert.equal(c.override, undefined);
     assert.equal(c.speaker, undefined);
-    assert.equal(c.renamedSpeaker, undefined);
-    assert.equal(c.renamedTV, undefined);
-    assert.equal(c.renamedDiscovery, "1");
+    assert.equal(c.tv, undefined);
     assert.equal(c.discovery, "1");
     assert.equal(c.input, "");
     assert.equal(c.path.split(":")[0], fake.dir);
@@ -237,7 +233,7 @@ test("refusal, stale exact target and timeout report failure without replay or e
     t,
     {
       "-t =bedroom on": { code: 2, err: "secret token/filename" },
-      "-t =living off": { code: 78, err: "secret old config" },
+      "-t =living off": { code: 127, err: "secret old config" },
       "-t =living vol 30": { wait: 1000 },
     },
     150,

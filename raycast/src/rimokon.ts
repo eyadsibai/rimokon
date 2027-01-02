@@ -79,9 +79,7 @@ function environment(
   // Raycast selection belongs to this extension. Do not inherit a one-off
   // shell command's selection or address override. Rimokon still reads the
   // user's own saved config and keeps its normal per-device policy.
-  // Both environment namespaces are supported during the rename bridge.
-  // Neither may silently override the room chosen in Raycast.
-  for (const suffix of [
+  for (const name of [
     "TV",
     "TV_KIND",
     "TV_HOST",
@@ -90,18 +88,14 @@ function environment(
     "SCENE_TV",
     "SCENES",
     "SELF",
-  ]) {
-    delete result[`RIMOKON_${suffix}`];
-    delete result[`BEAM_${suffix}`];
-  }
-  for (const name of [
-    "LGTV_HOST",
-    "SAMSUNGTV_HOST",
+    "LG_HOST",
+    "SAMSUNG_HOST",
     "ANDROIDTV_HOST",
-    "CECTV_ADAPTER",
+    "ROKU_HOST",
+    "CEC_ADAPTER",
     "CAST_HOST",
   ]) {
-    delete result[name];
+    delete result[`RIMOKON_${name}`];
   }
   result.PATH = [
     ...new Set(
@@ -227,12 +221,6 @@ export class RimokonClient {
           signalGroup("SIGKILL");
           finish(failure);
         } else if (code === 0) finish();
-        else if (code === 78)
-          finish(
-            new RimokonError(
-              "Rimokon could not read its settings. Run rimokon doctor in Terminal.",
-            ),
-          );
         else if (code !== null)
           finish(
             new RimokonError(
