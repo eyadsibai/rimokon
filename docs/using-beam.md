@@ -200,7 +200,7 @@ The same line works in a scene, and in an [activity](#activities) with a linked 
 
 Rimokon checks that it can select the old mode again before changing it. A receiver may report a mode it picks for the film, such as `DTS NEO:6 C`, that it does not take by name. In that case choose a mode it lists first. MusicCast needs a device ID. IP Control needs a local neighbour entry for the receiver. If Rimokon cannot recognise the same device it leaves the mode alone.
 
-A sound mode does not give an activity control of the receiver's volume or mute.
+When a receiver picks its own mode for `movie`, Rimokon checks the mode the receiver actually chose. A sound mode does not give an activity control of the receiver's volume or mute.
 
 The published HEOS protocol has no sound modes. Asking a TV for its own sound mode (`tv sound-mode`) or picture mode (`rimokon picture-mode --list`) has not been tried yet. Rimokon says so and exits with 2. The speaker checks used simulators.
 

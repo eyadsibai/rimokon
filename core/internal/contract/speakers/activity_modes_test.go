@@ -13,7 +13,7 @@ import (
 // A mode belongs to the linked output. Stopping an activity must
 // leave alone a mode somebody changed meanwhile.
 func TestActivityRestoresOnlyTheModeItSet(t *testing.T) {
-	for _, receiver := range []string{"study", "avr"} {
+	for _, receiver := range []string{"study", "avr", "avr-movie"} {
 		t.Run(receiver, func(t *testing.T) {
 			h := newLinked(t, "study")
 			var before, wanted, other string
@@ -22,10 +22,13 @@ func TestActivityRestoresOnlyTheModeItSet(t *testing.T) {
 				before, wanted, other = "straight", "sci_fi", "munich"
 			} else {
 				_, _, table := newDenon(t)
-				h.configured(receiver, []string{table})
+				h.configured("avr", []string{table})
 				h.Stub("ip", `[ "$1 $2" = "neigh show" ] || exit 1; echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 				h.Stub("arp", "exit 1")
 				before, wanted, other = "stereo", "direct", "pure_direct"
+				if receiver == "avr-movie" {
+					wanted = "movie"
+				}
 			}
 			check := func(want string) {
 				t.Helper()
@@ -40,7 +43,12 @@ func TestActivityRestoresOnlyTheModeItSet(t *testing.T) {
 			if r := h.Beam("-t", "=living", "activity", "late"); r.Code != 0 {
 				t.Fatalf("start: %s", r.Err)
 			}
-			check(wanted)
+			if receiver == "avr-movie" {
+				// MS MOVIE picks a mode that depends on the source.
+				check("dolby_pl2_c")
+			} else {
+				check(wanted)
+			}
 			if r := h.Beam("-t", "=living", "activity", "stop"); r.Code != 0 {
 				t.Fatalf("stop: %s", r.Err)
 			}

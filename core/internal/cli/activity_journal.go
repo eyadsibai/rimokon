@@ -194,6 +194,7 @@ type activityIO struct {
 	outputs    []device.AudioTarget
 	read       func(context.Context, string) (string, error)
 	write      func(context.Context, string, string) error
+	setMode    func(context.Context, string) (string, error)
 	generation func() string
 	check      func(string, string) error
 	compare    func(ctx context.Context, property, seen, prior string) (bool, error)
@@ -314,19 +315,26 @@ func (s journalFile) applyStep(ctx context.Context, j *activityLog, step *activi
 		step.Outcome = "changed target"
 		return errors.Join(errors.New("activity settings or output changed; left it alone"), s.save(j))
 	}
-	err = a.write(ctx, step.Field, step.Wanted)
+	// A receiver may choose a decoder for the source. Confirm that exact
+	// reply on a second read and keep it for the comparison at stop.
+	expected := step.Wanted
+	if step.Field == "mode" && a.setMode != nil {
+		expected, err = a.setMode(ctx, step.Wanted)
+	} else {
+		err = a.write(ctx, step.Field, step.Wanted)
+	}
 	step.Outcome = "unknown"
 	if err == nil && !schedule.SameIdentity(j.Generation, a.generation()) {
 		err = errors.New("the activity output changed while confirming the write")
 	}
 	if err == nil {
-		ok, e := a.shows(ctx, step.Field, step.Wanted)
+		ok, e := a.shows(ctx, step.Field, expected)
 		if e != nil {
 			err = e
 		} else if !ok {
 			err = fmt.Errorf("could not confirm %s", step.Field)
 		} else {
-			step.Applied = step.Wanted
+			step.Applied = expected
 			step.Outcome = "confirmed"
 		}
 	}

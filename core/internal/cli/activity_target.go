@@ -128,7 +128,7 @@ func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {
 func (d *activityTarget) ops() activityIO {
 	ops := activityIO{
 		outputs: d.outputs,
-		read:    d.read, write: d.write, check: d.check,
+		read:    d.read, write: d.write, setMode: d.setMode, check: d.check,
 		generation: func() string {
 			s, err := config.Settings()
 			if err != nil || config.OtherAddress(d.tv.Info().Kind) != "" {
@@ -269,6 +269,15 @@ func (d *activityTarget) read(ctx context.Context, k string) (string, error) {
 	return strconv.Itoa(v.Level), nil
 }
 
+func (d *activityTarget) setMode(ctx context.Context, name string) (string, error) {
+	setter, ok := d.audio.(device.SoundModeSetter)
+	if !ok {
+		return "", errNoActivityMode
+	}
+	actual, err := setter.SetSoundMode(ctx, name)
+	return device.ModeName(actual), err
+}
+
 func (d *activityTarget) write(ctx context.Context, k, v string) error {
 	// Quiet windows and limits may change between start and stop.
 	current, err := config.Settings()
@@ -280,11 +289,7 @@ func (d *activityTarget) write(ctx context.Context, k, v string) error {
 		return err
 	}
 	if k == "mode" {
-		setter, ok := d.audio.(device.SoundModeSetter)
-		if !ok {
-			return errNoActivityMode
-		}
-		_, err := setter.SetSoundMode(ctx, v)
+		_, err := d.setMode(ctx, v)
 		return err
 	}
 	useSpeaker := !strings.HasPrefix(k, "tv.") && d.audio != nil
