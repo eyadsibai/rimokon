@@ -185,7 +185,7 @@ func TestLetterGridPipe(t *testing.T) {
 	h.inPlex(to{"rows": []string{"qwerty", "uiopas", "dfghjk", "lzxcvb", "nm1234", "567890"}})
 	p.say(`{"app": "cdp-30", "grid": "Plex"}`)
 	p.send("text star")
-	p.say(`{"grid_left": 0, "grid_error": "`+plexChanged+` (4 typed in the box didn't reach the TV)"}`)
+	p.say(`{"grid_left": 0, "grid_error": "` + plexChanged + ` (4 typed in the box didn't reach the TV)"}`)
 	if h.wantTyped(""); len(h.state().Keys) != 0 {
 		t.Errorf("pressed %q", h.state().Keys)
 	}
