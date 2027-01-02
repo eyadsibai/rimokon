@@ -83,7 +83,7 @@ Item {
   // are deliberately absent: they last for the lifetime of the app.
   readonly property bool pendingActions: busy || youtubeAccepted || youtubeProcess.running
       || volumeAccepted || volumeProcess.running || volumeDebounce.running
-      || _pendingVolume !== null || _steps.length > 0 || stdinJobs > 0
+      || _waiting.length > 0 || _steps.length > 0 || stdinJobs > 0
   // Process.running becomes true asynchronously. Mark an accepted action before
   // starting the process, so closing a window in that same event cannot kill it.
   property bool actionAccepted: false
@@ -491,25 +491,32 @@ Item {
     // No level to set (HDMI-CEC or Roku): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
     else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
-    else runVolume(["vol", delta > 0 ? "up" : "down"])
+    else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
-  // The next of the steps pressed while one was on its way. A press that has waited over a second is
-  // dropped, and that's said: late, they'd all go on long after it. False: there's none.
+  // The next of what was asked for while a command was on its way, in that order. A step that has waited over
+  // a second is dropped, and that's said: late, they'd all go on long after it. False: there's none.
   function nextStep(failed) {
+    if (!canControlAudio) _steps = []
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
-    let next = _steps[late]
-    _steps = _steps.slice(late + 1)
-    if (next) runVolume(["vol", next.up ? "up" : "down"])
+    let step = _steps[late], other = _waiting[0]
+    if (step && other && other.made < step.at) step = undefined
+    _steps = _steps.slice(step ? late + 1 : late)
+    if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
+    else if (other) {
+      _waiting = _waiting.slice(1)
+      runVolume(other.args, other.target, other.speaker, other.made)
+    }
     if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
-    return next !== undefined
+    return step !== undefined || other !== undefined
   }
-  property var _steps: []   // { up, at }, when there's no level to set; another TV gets none of them
+  property var _steps: []     // { up, at }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
     var next = !muted
     _muted = next ? 1 : 0
-    runVolume([next ? "mute" : "unmute"])
+    pressVolume([next ? "mute" : "unmute"], Date.now())
   }
   // The pipe reports the TV's own state. The linked speaker and optimistic
   // level/mute are independent overlays, so a stale report cannot undo them.
@@ -556,23 +563,27 @@ Item {
   }
   function rollbackVolume(args, name, speaker) {
     if (name !== target || speaker !== standaloneSpeaker) return
-    let pending = _pendingVolume
-    let here = pending && pending.target === name && pending.speaker === speaker
-    const isMute = function(word) { return word === "mute" || word === "unmute" }
-    if (isMute(args[0])) {
-      if (!here || !isMute(pending.args[0])) _muted = -1
-    } else if (args[0] === "vol") {
-      let newerSlider = volumeDebounce.running && _volumeFor === name && _volumeSpeakerFor === speaker
-      if (!newerSlider && (!here || pending.args[0] !== "vol")) _volume = -1
-    }
+    if (_waiting.some(function(w) { return sameVolume(w, { args: args, target: name, speaker: speaker }) })) return
+    if (args[0] !== "vol") _muted = -1
+    else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  function runVolume(args, forTarget, forSpeaker) {
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  function sameVolume(a, b) {
+    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+  }
+  // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
+  function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
+  function runVolume(args, forTarget, forSpeaker, made) {
     if (forTarget === undefined && !canControlAudio) return
     var name = forTarget === undefined ? target : forTarget
     var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
-    if (volumeAccepted || volumeProcess.running) { _pendingVolume = { args: args, target: name, speaker: speaker }; return }
+    if (volumeAccepted || volumeProcess.running) {
+      let next = { args: args, target: name, speaker: speaker, made: made }
+      _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
+      return
+    }
     volumeAccepted = true
     volumeProcess.began = false
     volumeProcess.forTarget = name
@@ -581,7 +592,6 @@ Item {
     volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
     volumeProcess.running = true
   }
-  property var _pendingVolume: null   // { args, target, speaker }
 
   function refreshVideos() {
     if (!videosProcess.running) videosProcess.running = true
@@ -1099,17 +1109,11 @@ Item {
         volumeDebounce.stop()
         root._volume = -1
         root._muted = -1
-        root._pendingVolume = null
+        root._waiting = []
         root._steps = []
       }
       root.volumeAccepted = false
-      if (root._pendingVolume) {
-        let next = root._pendingVolume
-        root._pendingVolume = null
-        root.runVolume(next.args, next.target, next.speaker)
-      } else if (!root.nextStep(code !== 0)) {
-        delayedRefresh.restart()
-      }
+      if (!root.nextStep(code !== 0)) delayedRefresh.restart()
     }
   }
 }

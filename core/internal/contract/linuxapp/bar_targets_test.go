@@ -172,6 +172,17 @@ want("a level for the TV picked now", volumeProcess.command, ["rimokon", "-t", "
 `))
 }
 
+// Of several levels set while one is on its way, only the last goes (#760). TestOnlyTheLastLevelGoes is the app's.
+func TestBarSendsOnlyTheLastLevel(t *testing.T) {
+	runNode(t, barScript(t, `
+const sent = [], set = (level) => { root.setVolume(level); fireDebounce() };
+const end = () => { sent.push(volumeProcess.command.slice(-1)[0]); volumeProcess.running = false; volumeExited(0) };
+set(34); set(50); set(60); set(35);
+while (volumeProcess.running) end();
+want("the first and the last", sent, ["34", "35"]);
+`))
+}
+
 func TestBarDropsAStatusForAnEarlierPick(t *testing.T) {
 	runNode(t, barScript(t, `
 let applied = 0, failed = []; root.applyStatus = function() { applied++ }; root.statusFailure = function(code) { failed.push(code) };
@@ -362,9 +373,9 @@ func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 // waited over a second for the one before is dropped, and that's said (#760); a TV no longer picked
 // gets none.
 func TestLateVolumeStepsAreDropped(t *testing.T) {
-	for _, c := range []struct{ app, src, exit, pick string }{
-		{"the bar", barService(t), "onExited: function(code) {", "selectTv"},
-		{"the Linux app", readSource(t, "apps", "linux", "Service.qml"), "function finish(code, failedStart) {", "switchTo"},
+	for _, c := range []struct{ app, src, exit, pick, told string }{
+		{"the bar", barService(t), "onExited: function(code) {", "selectTv", ""},
+		{"the Linux app", readSource(t, "apps", "linux", "Service.qml"), "function finish(code, failedStart) {", "switchTo", "0,300,600,900"},
 	} {
 		t.Run(c.app, func(t *testing.T) {
 			nudge := strings.TrimSpace(qmlBlock(t, c.src, "  function nudgeVolume(", "  "))
@@ -382,6 +393,9 @@ const root = { canControlAudio: true, volumeLevel: false, selected: "den", targe
   apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, setVolume() { throw Error("there's no level") },
   holdError(text) { this.lastError = text; said.push(text) },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
+root._waiting = [];
+let ages = [];   // how old the command was told that its press is
+root.pressVolume = function(args, made) { ages.push(now - made); this.runVolume(args) };
 with (root) {
   `+nudge+"\n"+next+"\n"+pick+"\n"+exit+`
   root.nextStep = nextStep;
@@ -395,6 +409,7 @@ with (root) {
   want("one at a time", "vol up", 0);
   now += 300; end(); now += 300; end(); now += 300; end(); now += 300; end();
   want("quick steps", "vol up,vol up,vol up,vol down", 0);
+  if (ages.join() !== "`+c.told+`") throw Error("told to be for presses " + ages + " ms old");
   if (idle !== 1) throw Error("refreshed " + idle + " times");
 
   start(); nudgeVolume(5); nudgeVolume(5); nudgeVolume(5); now += 900; nudgeVolume(-5); now += 200; end();
