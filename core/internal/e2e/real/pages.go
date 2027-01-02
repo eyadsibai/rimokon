@@ -78,9 +78,10 @@ func (r *runner) present(ctx context.Context, diagnostic io.Writer, name, source
 		if seen[t.page] {
 			again = " (shown before)"
 		}
-		fmt.Fprintf(diagnostic, "e2e: %s: %s%s after %.1f s\n", name, says, again, time.Since(from).Seconds())
+		shown := time.Now()
+		fmt.Fprintf(diagnostic, "e2e: %s: %s%s after %.1f s\n", name, says, again, shown.Sub(from).Seconds())
 		if !seen[t.page] {
-			if err = r.keep(ctx, diagnostic, fmt.Sprintf("%s-%d", name, t.page)); err != nil {
+			if err = r.keep(ctx, diagnostic, fmt.Sprintf("%s-%d", name, t.page), shown); err != nil {
 				return err
 			}
 		}
