@@ -58,6 +58,8 @@ FloatingWindow {
   onSpeakerSaidChanged: sizeLater()
   onHeightChanged: if (asked.indexOf(height) >= 0) sizeLater()
   function sizeLater() { sizeDue = true; if (scope.Window.window) scope.Window.window.update() }
+  // Which of two spaces in a column grows first. Qt before 6.5 doesn't know that, and shares the height out
+  function growth(space, factor) { if (space.Layout.verticalStretchFactor !== undefined) space.Layout.verticalStretchFactor = factor }
   function limit(least, most) {
     if (least > maximumSize.height) maximumSize = Qt.size(noLimit, most)
     minimumSize = Qt.size(400, least)
@@ -476,8 +478,8 @@ FloatingWindow {
         Item {
           visible: win.speakerMode
           Layout.fillHeight: true
-          Layout.verticalStretchFactor: 1
           Layout.maximumHeight: Math.max(0, (win.height - Math.max(win.speakerNeeds, win.cardNeeds)) / 2)
+          Component.onCompleted: win.growth(this, 1)
         }
 
         // ---- more than one TV or speaker: ask for another. It asks first, as a command does ----
@@ -584,7 +586,7 @@ FloatingWindow {
             onClicked: win.svc.speakerPlay(false)
           }
         }
-        Item { visible: win.speakerMode; Layout.fillHeight: true; Layout.verticalStretchFactor: 0 }
+        Item { visible: win.speakerMode; Layout.fillHeight: true; Component.onCompleted: win.growth(this, 0) }
 
         // ---- scenes ----
         RowLayout {

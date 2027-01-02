@@ -41,7 +41,7 @@ ShellRoot {
     // A queued volume command can follow its predecessor, and a new IPC request
     // can reopen a window before this deferred callback. Recheck both.
     Qt.callLater(function() {
-      if (!app.remoteOpen && !app.casterOpen && !media.pendingActions) Qt.quit()
+      if (!app.remoteOpen && !app.casterOpen && !media.pendingActions) Qt.exit(0)
     })
   }
 

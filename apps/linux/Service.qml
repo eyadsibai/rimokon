@@ -927,7 +927,7 @@ Item {
 
   Process {
     id: statusProcess
-    property bool exited: false
+    property bool over: false
     property string forTarget: ""   // the TV it asked about: a reply for another is dropped
     property string forSpeaker: ""
     property int asked: 0           // the changes until then
@@ -935,15 +935,15 @@ Item {
     stdout: StdioCollector { id: statusOut; waitForEnd: true }
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
     onRunningChanged: {
-      if (running) exited = false
+      if (running) over = false
       // A command that isn't on PATH never starts, so it never emits onExited.
-      else if (!exited) Qt.callLater(function() {
-        if (!statusProcess.exited) root.missingCli = true
+      else if (!over) Qt.callLater(function() {
+        if (!statusProcess.over) root.missingCli = true
       })
     }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, "")
-      exited = true
+      over = true
       root.missingCli = false
       if (forTarget !== root.target || forSpeaker !== root.pickedSpeaker) {
         // The app switched while this ran: it says nothing of the TV or speaker controlled now

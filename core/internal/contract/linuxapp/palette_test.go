@@ -45,8 +45,8 @@ esac`, 0755)
       interval: 80; running: true; repeat: true
       property int step: 0
       onTriggered: {
-        if (win.error && Quickshell.env("MODE") === "missing") { Qt.quit(); return }
-        if (win.error && Quickshell.env("MODE") === "failed") { if (note.line && !note.running) Qt.quit(); return }
+        if (win.error && Quickshell.env("MODE") === "missing") { Qt.exit(0); return }
+        if (win.error && Quickshell.env("MODE") === "failed") { if (note.line && !note.running) Qt.exit(0); return }
         if (step > 0) return
         if (win.error) { Qt.exit(16); return }
         if (win.rows.length !== 3) return

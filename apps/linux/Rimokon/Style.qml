@@ -24,7 +24,8 @@ QtObject {
   // what goes on it are the phone remote's for a chosen or pressed key (--strong, --on-strong in web.html).
   // An error is in the full ink, where other status text is quiet: it isn't persimmon, which
   // is Power's alone.
-  readonly property bool day: Qt.styleHints.colorScheme === Qt.Light
+  // Qt says it from 6.5 on. Before that the windows' host does, where there's no Quickshell (core/internal/qthost).
+  readonly property bool day: Qt.styleHints.colorScheme === undefined ? Quickshell.env("RIMOKON_DESKTOP_LIGHT") === "1" : Qt.styleHints.colorScheme === Qt.Light
   readonly property var own: day
     ? ({ foreground: "#3a1238", background: "#bcdccb", accent: "#3a1238", urgent: "#3a1238", quiet: "#5a3557", accentInk: "#f3faf5" })
     : ({ foreground: "#f3faf5", background: "#240a23", accent: "#bcdccb", urgent: "#f3faf5", quiet: "#cdb9cc", accentInk: "#3a1238" })

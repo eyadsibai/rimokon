@@ -14,7 +14,7 @@ ShellRoot {
     implicitHeight: 392
     minimumSize: Qt.size(320, 220)
     visible: true
-    onVisibleChanged: if (!visible && !busy) Qt.quit()
+    onVisibleChanged: if (!visible && !busy) Qt.exit(0)
 
     Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
     property var choices: []
@@ -74,7 +74,7 @@ ShellRoot {
 
     function key(code, repeated) {
       if (code === Qt.Key_Escape) {
-        if (!busy) Qt.quit()
+        if (!busy) Qt.exit(0)
         return true
       }
       if (code === Qt.Key_Return || code === Qt.Key_Enter) {
@@ -89,9 +89,9 @@ ShellRoot {
 
     Process {
       id: read
-      property bool started: false
-      onStarted: started = true
-      onRunningChanged: if (!running && !started) win.error = true
+      property bool ran: false
+      onStarted: ran = true
+      onRunningChanged: if (!running && !ran) win.error = true
       command: ["beam", "palette", "--json"]
       stdout: StdioCollector { id: modelDataOut; waitForEnd: true }
       onExited: function(code) {
@@ -112,16 +112,16 @@ ShellRoot {
     }
     Process {
       id: send
-      property bool started: false
-      onStarted: started = true
-      onRunningChanged: if (!running && !started && win.busy) {
+      property bool ran: false
+      onStarted: ran = true
+      onRunningChanged: if (!running && !ran && win.busy) {
         win.error = true
         win.busy = false
-        if (!win.visible) Qt.quit()
+        if (!win.visible) Qt.exit(0)
       }
       onExited: function(code) {
         if (code !== 0) win.logFailure(command, code)
-        if (code === 0 || !win.visible) { Qt.quit(); return }
+        if (code === 0 || !win.visible) { Qt.exit(0); return }
         win.error = true
         win.busy = false
       }
