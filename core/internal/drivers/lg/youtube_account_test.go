@@ -3,6 +3,7 @@ package lg
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
@@ -632,6 +634,29 @@ func TestAccountTakesTooLong(t *testing.T) {
 	w.chooseAccount(t.Context(), linkTo(t, tv), false)
 	if want := []string{string(errAccountSlow) + "; " + youtube.Waiting}; !slices.Equal(said, want) || tv.State().Accounts.Chosen != "" {
 		t.Errorf("said %q, want %q, and chose %q", said, want, tv.State().Accounts.Chosen)
+	}
+}
+
+// A TV whose connection for it hangs, while YouTube on it works: the video doesn't wait for that for long.
+func TestAccountOnATVThatHangs(t *testing.T) {
+	tv, d := askingTV(t, "2", object{"accounts": 3})
+	setSim(t, tv, object{"youtube_accounts": nil})
+	old := askOpens
+	askOpens = 500 * time.Millisecond
+	defer func() { askOpens = old }()
+	l, err := net.Listen("tcp", net.JoinHostPort(tv.Host(), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, silent := wstest.Handler(t, nil, nil) // it takes the connection, and answers nothing on it
+	srv := httptest.Server{Listener: l, Config: &http.Server{Handler: silent}}
+	srv.StartTLS()
+	defer srv.Close()
+	_, d.port, _ = net.SplitHostPort(l.Addr().String())
+	began := time.Now()
+	said, err := played(t, tv, d)
+	if took := time.Since(began); err != nil || said != nil || took > 3*time.Second {
+		t.Errorf("got %v after %v, said %q", err, took, said)
 	}
 }
 

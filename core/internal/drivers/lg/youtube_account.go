@@ -38,6 +38,8 @@ var (
 	keyShows = 4 * time.Second
 	// A screenshot that took longer may show what's gone by now. A real LG took 0.6 s for one, and 9.6 s when it was busy
 	lookFresh = 3 * time.Second
+	// For a connection to the TV, when it has YouTube on already: the video waits meanwhile
+	askOpens = 10 * time.Second
 	// All of it, another command's turn before it included: after that there's still time for the people there to choose
 	askMost = 45 * time.Second
 )
@@ -185,7 +187,9 @@ func (w *youtubeWait) open(ctx context.Context) (*session, error) {
 			return nil, device.ErrNotPaired
 		}
 	}
-	s, err := w.d.connectAt(ctx, w.host, device.PairNever)
+	in, cancel := context.WithTimeout(ctx, askOpens)
+	defer cancel()
+	s, err := w.d.connectAt(in, w.host, device.PairNever)
 	if err != nil {
 		return nil, err
 	}
@@ -515,11 +519,26 @@ func (a *chooser) covered(ctx context.Context) bool {
 	return err == nil && p.Get("state") == "Screen Saver"
 }
 
+// shot is the TV's screen. One that hangs isn't waited for once ctx is done: the video may play by then.
 func (a *chooser) shot(ctx context.Context) (*image.Shot, error) {
-	shot, err := tvScreenshot(func(uri string) (*jsonv.Object, error) { return a.tv.tv.callWithin(ctx, uri, nil, 10*time.Second) })
+	type taken struct {
+		shot *image.Shot
+		err  error
+	}
+	ch := make(chan taken, 1)
+	go func() {
+		shot, err := tvScreenshot(func(uri string) (*jsonv.Object, error) { return a.tv.tv.callWithin(ctx, uri, nil, 10*time.Second) })
+		ch <- taken{shot, err}
+	}()
+	var t taken
+	select {
+	case t = <-ch:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	var lost errLost
-	if err == nil || ctx.Err() != nil || errors.As(err, &lost) {
-		return shot, err
+	if t.err == nil || ctx.Err() != nil || errors.As(t.err, &lost) {
+		return t.shot, t.err
 	}
 	return nil, errAccountUnseen
 }
