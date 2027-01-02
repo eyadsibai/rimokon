@@ -322,7 +322,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	if hub != ultra || !strings.Contains(hub.url, "/stream/") || hub.mime != "video/mp4" {
 		t.Error(hub, ultra)
 	}
-	if v := w.group.formats[true].video; !strings.Contains(strings.Join(v.convert.Video, " "), "720") {
+	if v := w.group.formats[byCast].video; !strings.Contains(strings.Join(v.convert.Video, " "), "720") {
 		t.Error("the Cast devices get", v.convert.Video)
 	}
 	st := w.Status()
@@ -332,7 +332,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	if text(st.State.Get("leader")) != "a" || st.TV != "a" || text(st.State.Get("state")) != "playing" || len(listed(st.State.Get("group"))) != 5 {
 		t.Error(py.Dumps(st.State, true))
 	}
-	if n := w.group.formats[false].video.length; n != 600 {
+	if n := w.group.formats[byDLNA].video.length; n != 600 {
 		t.Error(n)
 	}
 
@@ -370,7 +370,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	if len(w.server.sent) != 0 || len(w.server.doors) != 0 || len(w.server.tvs) != 0 {
 		t.Error("something can still be fetched")
 	}
-	if _, err := os.Stat(g.formats[true].video.dir); err == nil {
+	if _, err := os.Stat(g.formats[byCast].video.dir); err == nil {
 		t.Error("its folder is still there")
 	}
 	w.do("pause", nil)
@@ -711,7 +711,7 @@ func TestAPlayThatWasStopped(t *testing.T) {
 func TestWhatItHoldsWhenAllAreDone(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
 	w.plays(to, w.film("old.mp4"))
-	dir := w.group.formats[false].video.dir
+	dir := w.group.formats[byDLNA].video.dir
 	w.pass(graceLoad + time.Second)
 	w.put(func() { w.tvs["a"].say = looked{state: "STOPPED"} })
 	w.states("a stopped", "b playing")
@@ -970,7 +970,7 @@ func TestTheEndWithASlowTV(t *testing.T) {
 	a.holds = make(chan bool)
 	w.do("play", to, w.film("old.mp4"))
 	w.until("the load", func() (is bool) { w.put(func() { is = len(a.told) > 0 }); return is })
-	dir, began := w.group.formats[true].video.dir, time.Now()
+	dir, began := w.group.formats[byCast].video.dir, time.Now()
 	w.End()
 	if took := time.Since(began); took > 2*endWait {
 		t.Error("it took", took)
@@ -1114,7 +1114,9 @@ func TestYouTubeInEachTVsOwnApp(t *testing.T) {
 	}
 	w.do("pause", nil)
 	w.do("resume", nil)
-	w.do("seek", nil, "40")
+	if err := w.Do("seek", []any{"40"}, nil); err == nil || !strings.Contains(err.Error(), "the YouTube app of lg, sam, so") {
+		t.Error("nobody knows how to jump there, and it says:", err)
+	}
 	w.do("stop", nil)
 	w.told("cc", "load", "pause", "play", "seek 40", "stop")
 	w.put(func() { slices.Sort(w.ran) })
@@ -1664,10 +1666,11 @@ func TestABroadcastLGsStandingClockRunsOn(t *testing.T) {
 	looks := func() { w.lookedAt("a", "b") }
 	looks() // a has said PLAYING: 0 s
 	for s := 1; s <= 12; s++ {
-		if s >= 10 { // past the load's grace, its clock stands at 0:00 for a look more
-			w.put(func() { w.tvs["a"].at = float64(s - 3) }) // what it says goes: 7, as it was at 8
+		if s < 10 { // past the load's grace, its clock stands at 0:00 for a look more
+			w.pass(time.Second)
+		} else {
+			w.goesTo(float64(s-3), "a") // what it says goes: 7, as it was at 8
 		}
-		w.pass(time.Second)
 		looks()
 		if s < 2 {
 			if state := text(w.row("a").Get("state")); state != "starting" {
@@ -1694,7 +1697,7 @@ func TestABroadcastLGsStandInAStream(t *testing.T) {
 	fetch := &Fetch{First: stand.Add(-20 * time.Second), Last: stand, Bytes: 1}
 	sent := &Sent{fetches: map[string]*Fetch{flowFixtureIP: fetch}}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(),
-		formats: map[bool]*format{false: {sent: sent}}, changed: func() {}}
+		formats: map[way]*format{byDLNA: {sent: sent}}, changed: func() {}}
 	m := &member{g: g, tv: tv{screen: &stage{say: looked{state: "PLAYING"}}}, kind: "lg", via: "dlna", state: "playing",
 		on: memberOn{mode: "stream", length: 600}, pos: memberPosition{seen: stand, stand: stand}, device: memberDevice{ips: []string{flowFixtureIP}}}
 	m.heard.clock.observe(0, stand.Add(stillPlaying)) // as it was taken to play, its clock at 0:00
@@ -1795,11 +1798,10 @@ func TestABroadcastLGPausedInAStandGoesByTheTV(t *testing.T) {
 				w.put(func() { w.tvs["a"].at = 5 })
 				w.pass(time.Second)
 				w.lookedAt("a")
-				w.put(func() { w.tvs["a"].at = 2 }) // then it's taken back
-			} else {
-				w.put(func() { w.tvs["a"].say.state, w.tvs["a"].at = "PLAYING", 2 })
+				w.goesTo(2, "a") // then it's taken back
+			} else { // (as goesTo does, and it plays)
+				w.put(func() { w.tvs["a"].say.state, w.tvs["a"].at, w.at = "PLAYING", 2, w.at.Add(time.Second) })
 			}
-			w.pass(time.Second)
 			w.lookedAt("a")
 			want := map[bool]string{true: "paused", false: "playing"}[tc == "its clock catches up"]
 			if got, state := w.place("a"), text(w.row("a").Get("state")); got != 2 || state != want {
@@ -2246,4 +2248,26 @@ func TestAnAndroidTVsOwnYouTubeAppInABroadcast(t *testing.T) {
 	if want := []string{"den|tv stop|", "den|tv youtube --stdin|" + link + "\n"}; !slices.Equal(w.ran, want) {
 		t.Errorf("%q", w.ran)
 	}
+}
+
+// A Roku has its own YouTube app, and no other way to play anything: one whose app doesn't take the link says so, and
+// isn't cast to. The others play.
+func TestARokusOwnYouTubeAppInABroadcast(t *testing.T) {
+	w, to := newWall(t, "den roku", "old dlna")
+	w.prep.visit = nowhere
+	w.prep.resolve = func(context.Context, string, *Encoder) (*Link, error) {
+		return &Link{Title: "A song", Info: Info{Streams: []Stream{}}}, nil
+	}
+	w.do("play", to, aYouTubeLink)
+	w.states("den playing", "old playing")
+	if mode := text(w.row("den").Get("mode")); mode != "tvapp" {
+		t.Errorf("den is played to by %q", mode)
+	}
+	w.ok = false
+	w.do("play", to, aYouTubeLink)
+	w.states("den error", "old playing")
+	if m := text(w.row("den").Get("message")); m != "Its YouTube app didn't open the video" {
+		t.Error(m)
+	}
+	w.told("den")
 }

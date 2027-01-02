@@ -53,7 +53,7 @@ func TestWhatAVideoWaitsForInATVsYouTube(t *testing.T) {
 	says("Waiting for its YouTube app; if it asks who's watching, pick an account", youtube.ForAccount)
 	w.states("lg connecting", "old playing")
 	ends <- true
-	says("In its YouTube app", nil)
+	says(inAppBlind, nil)
 	w.states("lg playing", "old playing")
 
 	w.do("play", to, link)

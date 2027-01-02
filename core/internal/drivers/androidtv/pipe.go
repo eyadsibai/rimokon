@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -105,7 +106,7 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	p.listen()
 	defer s.unlisten()
 
-	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *playWatch, 1), arrows: newArrowQueue(), talks: newTalks(ctx, s.d, &tasks)}
+	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *androidshell.Watch, 1), arrows: androidshell.NewArrows(), talks: newTalks(ctx, s.d, &tasks)}
 	defer func() { input.talks.close(err) }()
 	// What plays, in the background: an adb that can't reach the TV takes seconds to give
 	// up, and keys mustn't wait for that
@@ -114,7 +115,7 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	}
 	// An arrow that fails ends the connection, and so the pipe (s.r.Done)
 	inBackground(&tasks, func() {
-		input.arrows.send(ctx, func(k string) {
+		input.arrows.Send(ctx, func(k string) {
 			p := keypress.Now(ctx, "move")
 			defer p.Done()
 			s.press(p.In(ctx), k)
@@ -125,6 +126,33 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	// (not s.gone(): after a write that failed, the reader may not have ended yet)
 	lost := errors.Is(err, device.ErrUnreachable) && ctx.Err() == nil && (input.typing || s.r.Link().TextLost() || keypress.TypedLeft(in))
 	return keypress.Ended(err, lost)
+}
+
+// How often the pipe counts on what plays, and how long an answer about it may take.
+var (
+	playTick = androidshell.PlayTick
+	playWait = 6 * time.Second
+)
+
+// followPlaying says what plays until ctx is done, once adb reaches the TV, and gives the
+// watch to started, for seeks.
+func (p *pipe) followPlaying(ctx context.Context, started chan<- *androidshell.Watch) {
+	t, err := p.s.d.adbDevice(ctx, "what's playing", adbTimeout)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		p.say("network debugging is set up but adb can't reach the TV; no playbar (see: " + p.s.d.beam("tv adb status") + ")")
+		return
+	}
+	w := p.watch(t)
+	started <- w
+	w.Run(ctx)
+}
+
+func (p *pipe) watch(t *adbTV) *androidshell.Watch {
+	return &androidshell.Watch{Ask: t.player(playWait).Playing, SeekTo: t.player(t.timeout).SeekTo, Tick: playTick,
+		Mu: &p.mu, Emit: p.emit, Say: p.say, Front: func() string { return p.said.app }}
 }
 
 // listen says that the pipe is ready and how the TV is, and from then on what the TV says.

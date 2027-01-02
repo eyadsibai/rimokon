@@ -26,7 +26,7 @@ var seconds = map[string]int{
 	"androidtv":      50,
 	"appbuttons":     11,
 	"apps":           104,
-	"caster":         1135, // it took 1134; since then its tests take about 125 less (#742), and nineteen new ones 125
+	"caster":         1195, // it took 1134; since then its tests take about 125 less (#742), and twenty-seven new ones 185
 	"castlauncher":   2,
 	"cec":            1,
 	"chromecast":     49,
@@ -43,6 +43,7 @@ var seconds = map[string]int{
 	"frontend":       3,
 	"infokey":        4,
 	"lastact":        2,
+	"latekeys":       104, // from run 53310953150, where it ran twice in 207 s
 	"lg":             595,
 	"library":        20,
 	"linuxapp":       2,

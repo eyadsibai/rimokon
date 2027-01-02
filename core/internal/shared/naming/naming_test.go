@@ -68,7 +68,7 @@ func TestNamesOfVariables(t *testing.T) {
 		os.Unsetenv("BEAM_SONOS")
 		os.Unsetenv("BEAM_SPEAKER")
 	}
-	for _, name := range []string{"TV", "HOME", "HTTP_PROXY", "BEAM", "BEAM_", "BEAM_TV_", "BEAM_TVS", "BEAM_RUNNER", "CAST_DIR", "LGTV_X", "RIMOKON_TV"} {
+	for _, name := range []string{"TV", "HOME", "HTTP_PROXY", "BEAM", "BEAM_", "BEAM_TV_", "BEAM_TVS", "BEAM_RUNNER", "CAST_DIR", "LGTV_X", "FIRETV_HOST", "RIMOKON_TV"} {
 		if IsOld(name) {
 			t.Errorf("%s is no old name of ours", name)
 		}

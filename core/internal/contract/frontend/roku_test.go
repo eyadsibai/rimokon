@@ -18,6 +18,11 @@ func TestMacRokuRemoteControls(t *testing.T) {
 		{"PanelView.swift", "store.stepVolumeOnly"},
 		{"RemoteView.swift", "store.stepVolumeOnly"},
 		{"CastView.swift", `!$0.controlOnly`},
+		// but for a YouTube link, which opens in its own app
+		{"CastView.swift", `forYouTube && $0.opensYouTube`},
+		{"Store.swift", `opensYouTube: $0.bool("can_cast_youtube")`},
+		// The whole name: a short one may be the start of another's
+		{"Caster.swift", `castTo.map { "=" + $0 }`},
 	} {
 		if !strings.Contains(read(t, "macos", "Sources", "Beam", app.file), app.want) {
 			t.Errorf("%s misses %q", app.file, app.want)

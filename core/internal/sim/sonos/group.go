@@ -52,8 +52,8 @@ type Household struct {
 	rooms   map[string]*Sim
 	sources map[string]*source // what each group plays, by its coordinator's uid
 	groups  [][]groupMember    // each with its coordinator first
-	before  [][]groupMember    // what the rooms say for the next late answers, after a change
-	late    int
+	before  [][]groupMember    // what the rooms say after a change, each in its next late answers
+	late    map[string]int     // by the room's uid
 	lag     int
 	stuck   bool
 }
@@ -63,7 +63,7 @@ type Household struct {
 // others then go on together without it, whoever led them. What isn't written down anywhere is refused with
 // UPnP error 402: joining a room that leads no group, and joining with one that leads others itself.
 func House(rooms ...*Sim) *Household {
-	h := &Household{rooms: map[string]*Sim{}, sources: map[string]*source{}}
+	h := &Household{rooms: map[string]*Sim{}, sources: map[string]*source{}, late: map[string]int{}}
 	for _, room := range rooms {
 		room.mu.Lock()
 		h.groups = append(h.groups, []groupMember{room.member()})
@@ -141,17 +141,19 @@ func (h *Household) Groups() string {
 	return strings.Join(groups, ", ")
 }
 
-// Lag has the rooms say the groups as they were in this many answers after each change.
+// Lag has each room say the groups as they were in this many of its answers after each change. Every player answers for
+// itself, and no document says when it knows. Home Assistant waits up to five seconds after a change, until all of them have
+// the new groups (wait_for_groups in homeassistant/components/sonos/speaker.py).
 func (h *Household) Lag(answers int) { h.mu.Lock(); h.lag = answers; h.mu.Unlock() }
 
 // Stuck has the rooms say yes to a change, and not make it.
 func (h *Household) Stuck(stuck bool) { h.mu.Lock(); h.stuck = stuck; h.mu.Unlock() }
 
-func (h *Household) said() [][]groupMember {
+func (h *Household) said(uid string) [][]groupMember {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.late > 0 {
-		h.late--
+	if h.late[uid] > 0 {
+		h.late[uid]--
 		return h.before
 	}
 	return h.groups
@@ -233,7 +235,10 @@ func (h *Household) changes() bool {
 	if h.stuck {
 		return false
 	}
-	h.before, h.late = h.groups, h.lag
+	h.before = h.groups
+	for uid := range h.rooms {
+		h.late[uid] = h.lag
+	}
 	return true
 }
 

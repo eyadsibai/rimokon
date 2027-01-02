@@ -107,7 +107,7 @@ final class Caster: ObservableObject {
     /// What somebody has to say yes to before a cast changes the speakers
     @Published var question: SpeakersQuestion?
     private var asked = 0
-    /// The TVs a video can go to (not one over HDMI-CEC): all of them is `--all`
+    /// The TVs that what's typed can go to (not one over HDMI-CEC): all of them is `--all`
     var castable: [String] = []
     /// Each TV in the broadcast playing, if one is
     var group: [GroupTV] { status.group }
@@ -115,7 +115,17 @@ final class Caster: ObservableObject {
     private var broadcastArgs: [String] {
         guard speakers.isEmpty else { return ["--speakers", speakers.map { "=" + $0 }.joined(separator: ",")] }
         guard broadcasting else { return [] }
-        return Set(castTo) == Set(castable) ? ["--all"] : ["--to", castTo.joined(separator: ",")]
+        // The whole name: a short one may be the start of another's
+        return Set(castTo) == Set(castable) ? ["--all"] : ["--to", castTo.map { "=" + $0 }.joined(separator: ",")]
+    }
+    /// What's typed can go to these TVs now, and not to the ones before. "All TVs" stays all of them, and one that can't
+    /// take it isn't picked any more; one that's gone from the settings stays, for cast to say so.
+    func offer(_ now: [String], insteadOf before: [String]) {
+        castable = now
+        guard !castTo.isEmpty else { return }
+        if now.count < 2 { castTo = [] }
+        else if Set(before).isSubset(of: castTo) { castTo = now }
+        else { castTo = castTo.filter { now.contains($0) || !before.contains($0) } }
     }
     @Published var ytStatus = ""            // a YouTube link starting on the TV
     private var youtube: LineProcess?
@@ -260,7 +270,7 @@ final class Caster: ObservableObject {
         }
     }
 
-    /// What was added last to the library shown, or what matches `query` there; the server searches.
+    /// What was being watched on the library shown and what was added last, or what matches `query` there; the server searches.
     func searchLibrary(_ query: String) {
         guard !source.isEmpty else { return }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -273,7 +283,7 @@ final class Caster: ObservableObject {
         let asked = libAsked, name = source
         // A search goes on stdin, never in the arguments, which any program on the Mac can read
         let args = browse ? ["library", "browse", "--json", "--library", name, "--container", parent, "--offset", String(pageOffset)]
-                             : q.isEmpty ? ["library", "recent", "--json", "--library", name]
+                             : q.isEmpty ? ["library", "recent", "--json", "--begun-first", "--library", name]
                              : ["library", "search", "--json", "--library", name, "--stdin"]
         libBusy = true
         Task {
@@ -342,7 +352,7 @@ final class Caster: ObservableObject {
         store.newAction()
         error = ""
         Task {
-            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: 120, input: input)
+            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: Shell.longest, input: input)
             if !r.ok { error = r.reason }
         }
     }

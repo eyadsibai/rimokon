@@ -548,8 +548,13 @@ const keyFresh = 7 * 24 * time.Hour
 
 func keyRecentlyTaken(keyfile, host string) bool {
 	st, err := os.Stat(keyfile)
+	return err == nil && time.Since(st.ModTime()) < keyFresh && keyNotRefused(keyfile, host)
+}
+
+// keyNotRefused says whether a key is saved, and the TV at host hasn't refused it as far as is known here.
+func keyNotRefused(keyfile, host string) bool {
 	key, _ := pair.Load(keyfile)
-	return err == nil && time.Since(st.ModTime()) < keyFresh && !pair.NotPaired(keyfile, key, host)
+	return !pair.NotPaired(keyfile, key, host)
 }
 
 // peekForeground is the app on screen, asked quietly: "" when the TV isn't paired (or its

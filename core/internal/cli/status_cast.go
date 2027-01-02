@@ -31,8 +31,14 @@ func castNow(ctx context.Context) *py.Object {
 	if on, _ := now.Get("speakers").([]any); len(on) > 0 { // then no TV has it
 		said.Set("speakers", on)
 	}
+	if now.Get("jump_waits") == true { // position is where a paused TV goes on from, once it plays again
+		said.Set("jump_waits", true)
+	}
 	if by := now.Get("artist"); by != nil { // only a song has one
 		said.Set("artist", by)
+	}
+	if now.Get("stop_only") == true { // this computer's sound over Bluetooth is paused where it comes from
+		said.Set("stop_only", true)
 	}
 	return said
 }

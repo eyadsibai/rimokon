@@ -405,8 +405,13 @@ func (h *home) deaf(stubborn bool) *exec.Cmd {
 	return cmd
 }
 
+// A service that says nothing, not even to a quit, is ended by a signal, and killed if it stays all the same.
+// The program's own waits for that hold a command up for half a minute at most.
 func TestOneThatNeverAnswers(t *testing.T) {
 	t.Parallel()
+	if c := newClient("", "", io.Discard); 2*c.helloWait+c.stopWait > 30*time.Second { // for hello, the quit, and its end
+		t.Errorf("a command waits %v for a service that never answers", 2*c.helloWait+c.stopWait)
+	}
 	for stubborn, want := range map[bool]syscall.Signal{false: syscall.SIGTERM, true: syscall.SIGKILL} {
 		h := newHome(t)
 		old := h.deaf(stubborn)

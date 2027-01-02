@@ -111,7 +111,7 @@ func TestAPressSaysWhenItWas(t *testing.T) {
 		keys     []string
 		want     []string
 	}{
-		"steps, one after the other":    {map[string]string{"": cable, "-slow": "0.4"}, []string{"key + m"}, []string{"-t =den vol up", "-t =den mute"}},
+		"steps, one after the other":    {map[string]string{"": cable, "-slow": "0.4"}, []string{"key + m"}, []string{"-t =den vol up", "-t =den tv key MUTE"}},
 		"a level, mute and pause":       {map[string]string{"": lg}, []string{"key +", "idle", "key m", "idle", "key Space"}, []string{"-t =den mute", "-t =den pause"}},
 		"a speaker's pause":             {map[string]string{"": home(noTV, kitchen, bothSpeakers)}, []string{"key Space"}, []string{"-s =kitchen sonos pause"}},
 		"this computer's own, a cast's": {map[string]string{"": home(denOn, denOnly, cast("playing", 1, 1, 4), noSpeaker)}, []string{"key Space"}, nil},
@@ -167,8 +167,8 @@ func TestTheVolumeKeepsItsOrder(t *testing.T) {
 		"the last level, asked for after the mute": {lg, []string{"key +", "rest", "key +", "rest", "key m +", "rest"}, []string{"-t =den vol 17", "-t =den mute", "-t =den vol 27"}},
 		"another TV's level": {lg, []string{"key +", "rest", "key +", "rest", "press device", "press device:tv:bedroom", "see 30", "key +", "rest"},
 			[]string{"-t =den vol 17", "-t =den vol 22", "-t =bedroom vol 35"}},
-		"steps, then a mute":       {cable, []string{"key + + m"}, []string{"-t =den vol up", "-t =den vol up", "-t =den mute"}},
-		"a mute between two steps": {cable, []string{"key + m -"}, []string{"-t =den vol up", "-t =den mute", "-t =den vol down"}},
+		"steps, then a mute":       {cable, []string{"key + + m"}, []string{"-t =den vol up", "-t =den vol up", "-t =den tv key MUTE"}},
+		"a mute between two steps": {cable, []string{"key + m -"}, []string{"-t =den vol up", "-t =den tv key MUTE", "-t =den vol down"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

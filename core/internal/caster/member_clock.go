@@ -84,11 +84,13 @@ func (m *member) ranOn(at float64, now time.Time) float64 {
 // move, up to runOn, as the queue's status does (#753); or while an LG's clock stands at
 // 0:00 after the load, as it plays, where it is since its PLAYING was believed (#636); or through
 // graceSeek after a seek it took as it played or a resume, where it is since, up to seekRunsFor
-// (#645). The lock is held.
+// (#645). A TV whose own app doesn't say where it is isn't anywhere that's known. The lock is held.
 func (m *member) shown() float64 { return m.shownAt(m.g.now()) }
 
 func (m *member) shownAt(now time.Time) float64 {
 	switch {
+	case m.on.mode == "tvapp" && !m.on.app.tells:
+		return 0
 	case !m.pos.eased.IsZero():
 		played := min(max(0, now.Sub(m.pos.eased)), easesFor(m.pos.at, m.pos.easesTo))
 		return m.advanced(m.pos.at, time.Duration(float64(played)*easePace))

@@ -80,7 +80,7 @@ func playing(kind string) (m *member, screen *stage, now *time.Time) {
 	*now = time.Unix(1_800_000_000, 0)
 	screen = &stage{say: looked{state: "PLAYING"}, at: 500}
 	g := &broadcast{now: func() time.Time { return *now }, ctx: context.Background(), changed: func() {}, server: &Server{},
-		formats: map[bool]*format{false: {video: &prepared{file: "a.mp4", length: 7200}, sent: &Sent{}}}}
+		formats: map[way]*format{byDLNA: {video: &prepared{file: "a.mp4", length: 7200}, sent: &Sent{}}}}
 	m = &member{g: g, tv: tv{screen: screen}, kind: kind, via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 7200},
 		pos: memberPosition{at: 500, seen: *now}}
 	return m, screen, now
@@ -204,7 +204,7 @@ func TestABroadcastsTVIsNeverAskedUnderTheLock(t *testing.T) {
 			m, screen, now := playing(kind)
 			if kind == "chromecast" {
 				m.via = kind
-				m.g.formats[true] = m.g.formats[false]
+				m.g.formats[byCast] = m.g.formats[byDLNA]
 			}
 			s := unlockedStage{stage: screen, t: t, m: m, asked: map[string]int{}}
 			m.tv.screen = s

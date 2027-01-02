@@ -92,3 +92,25 @@ func TestKnownByTheMACAddressInItsSettings(t *testing.T) {
 		t.Errorf("it's saved here too: %v", err)
 	}
 }
+
+// One that doesn't say its id to this computer is another one if it has another MAC address. With the same, or none that
+// can be told, it may be the one saved, which forgot this computer.
+func TestKnownByItsMACAddressWhenItSaysNothing(t *testing.T) {
+	for mac, another := range map[string]bool{otherMAC: true, itsMAC: false, "": false} {
+		t.Run("with "+mac, func(t *testing.T) {
+			sandbox(t)
+			l := &lan{devices: map[string]at{was: {mac, Stranger}, "192.0.2.13": {itsMAC, Stranger}}}
+			k := l.known(t, "den")
+			k.MAC = itsMAC
+			if same, told := k.Is(context.Background(), was); same || told != another {
+				t.Errorf("the same %v, told %v", same, told)
+			}
+			if h, err := k.Where(context.Background(), true); errors.Is(err, ErrAnother) != another || err == nil && h != was {
+				t.Errorf("%q, %v", h, err)
+			}
+			if len(l.saved) != 0 {
+				t.Errorf("saved %q", l.saved)
+			}
+		})
+	}
+}

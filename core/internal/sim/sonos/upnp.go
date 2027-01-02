@@ -463,7 +463,7 @@ func (s *Sim) macAddress() string {
 func (s *Sim) groups() [][]groupMember {
 	switch {
 	case s.house != nil:
-		return s.house.said()
+		return s.house.said(s.uid)
 	case len(s.group) > 0:
 		return [][]groupMember{s.group}
 	}

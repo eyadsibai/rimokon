@@ -125,7 +125,11 @@ func (m *member) lookStart(l looked, settled bool) {
 		m.tv.screen.stopOurs()
 		m.fail(why, "refused")
 	case stopped && l.why == "ERROR":
-		m.fail(errors.New("The Cast device couldn't play the video"), "refused")
+		if goes, err := m.inHD(true); err != nil {
+			m.fail(err, "failed")
+		} else if !goes {
+			m.fail(errors.New("The Cast device couldn't play the video"), "refused")
+		}
 	case stopped && l.why == "FINISHED" && m.on.mode != "app" && settled:
 		m.set("finished", "") // a short one, over between two looks
 	case m.heard.refuses(m.tv.screen.played(), l, now) || now.After(m.heard.deadline):
@@ -412,7 +416,7 @@ func (m *member) sent() *Sent {
 	}
 	m.g.mu.Lock()
 	defer m.g.mu.Unlock()
-	return m.g.formats[m.cast()].sent
+	return m.g.formats[m.way()].sent
 }
 
 // fetched is what the TV has fetched of its conversion, as for the queue's player.
@@ -476,7 +480,7 @@ func (m *member) over(l looked) {
 		return
 	}
 	m.g.mu.Lock()
-	sent := m.g.formats[m.cast()].sent
+	sent := m.g.formats[m.way()].sent
 	nearEnd := m.on.length > 0 && m.sure() >= m.on.length-30 && m.positionTrusted(m.g.now())
 	m.g.mu.Unlock()
 	all := m.own != nil && m.own.Done()

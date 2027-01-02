@@ -117,6 +117,7 @@ type record struct {
 	Joined []string `json:"joined"` // those of them that were put with the leader, and were seen there
 	Key    string   `json:"key"`    // what somebody has said yes to (Group)
 	Doing  string   `json:"doing"`  // the one that's being changed: it may be on its own for now
+	From   []string `json:"from"`   // and the group that it was in, while nobody knows whether it still is
 	// Earlier is what a speaker that didn't answer has kept of the cast before: it goes back after this one
 	Earlier *record `json:"earlier,omitempty"`
 }

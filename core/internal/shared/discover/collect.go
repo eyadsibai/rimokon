@@ -47,7 +47,7 @@ func collect(ctx context.Context, nets []Network, short *Shortfall) (c candidate
 	go func() {
 		defer wg.Done()
 		defer stopProbes()
-		ports := []int{lgPort, samsungPort, androidPort, castPort, sonosPort, heosPort, musicCastPort}
+		ports := []int{lgPort, samsungPort, androidPort, castPort, sonosPort, heosPort, musicCastPort, adbPort}
 		if len(nets) == 1 && nets[0].Search.Bits() == 32 {
 			ports = append(ports, rokuPort)
 		}
@@ -113,7 +113,7 @@ func (c candidates) priority(ip netip.Addr) int {
 		return 0
 	}
 	ports := c.open[ip]
-	if c.said[ip] != nil || ports[lgPort] || ports[samsungPort] || ports[androidPort] || ports[castPort] || ports[rokuPort] {
+	if c.said[ip] != nil || ports[lgPort] || ports[samsungPort] || ports[androidPort] || ports[castPort] || ports[adbPort] || ports[rokuPort] {
 		return 0
 	}
 	if _, had := c.speakers[ip]; had || ports[sonosPort] || ports[heosPort] {

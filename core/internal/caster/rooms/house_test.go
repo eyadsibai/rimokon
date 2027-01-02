@@ -703,6 +703,62 @@ func TestACastThatsGivenUpHalfway(t *testing.T) {
 	}
 }
 
+// Each speaker knows of a change at another moment, and none of them at once.
+func TestSpeakersThatKnowLater(t *testing.T) {
+	h := newHome(t, "kitchen", "office", "bath", "den", "hall")
+	h.sonos.Put("Office", "Bath")
+	h.sonos.Put("Den", "Hall")
+	h.sonos.Lag(2)
+	_, stay := h.takes("kitchen", "bath", "den", "hall")
+	h.groups("Den+Hall+Kitchen+Bath, Office")
+	h.leaves(stay)
+	h.groups("Den+Hall, Kitchen, Office+Bath")
+	h.noRecord()
+
+	_, stay = h.takes("office")
+	h.groups("Bath, Den+Hall, Kitchen, Office")
+	h.leaves(stay)
+	h.groups("Bath+Office, Den+Hall, Kitchen") // the bath wasn't named and is told nothing, so the office joins it
+	h.noRecord()
+}
+
+// The speakers say yes to a change before their system says that it was made. A cast that's given up, or a service that's
+// killed, just then doesn't take the system at its word: the room goes back all the same.
+func TestGivenUpBeforeTheSystemSaysSo(t *testing.T) {
+	for _, next := range []string{"the same service", "another service", "another cast"} {
+		t.Run(next, func(t *testing.T) {
+			h := newHome(t, "kitchen", "office", "bath")
+			h.sonos.Put("Office", "Bath")
+			h.sonos.Lag(2)
+			ctx, cancel := context.WithCancel(t.Context())
+			stay := h.house.Arrive()
+			given := make(chan error, 1)
+			go func() {
+				_, err := h.house.Take(ctx, stay, h.wish("kitchen", "bath"))
+				given <- err
+			}()
+			h.until(func() bool { return h.sonos.Groups() == "Kitchen+Bath, Office" })
+			cancel()
+			if err := <-given; !errors.Is(err, context.Canceled) {
+				t.Errorf("given up: %v", err)
+			}
+			back := "Kitchen, Office+Bath"
+			switch next {
+			case "another service":
+				h.open()
+				stay = 0
+			case "another cast":
+				_, stay = h.takes("office")
+				h.groups("Bath, Kitchen, Office")
+				back = "Bath+Office, Kitchen"
+			}
+			h.leaves(stay)
+			h.groups(back)
+			h.noRecord()
+		})
+	}
+}
+
 // A room that plays something goes on with it, alone, when the cast that somebody said yes to didn't come to its sound.
 func TestACastThatNeverGaveThemAnything(t *testing.T) {
 	h := newHome(t, "den", "kitchen", "bath")

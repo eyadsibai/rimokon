@@ -6,7 +6,7 @@ package_install_message() {
 ==> Set up your TV:          rimokon setup
 ==> On Omarchy:              rimokon omarchy install (the widget on the bar, the TV menu, window rules and keys)
                              Run it again after an update: the widget and the menu don't come with it.
-==> Remote and caster windows: rimokon remote --window, rimokon cast --window (needs quickshell; install ttf-jetbrains-mono-nerd for icons)
+==> Remote and caster windows: rimokon remote --window, rimokon cast --window (they run on Quickshell: sudo pacman -S quickshell)
 ==> Media keys without Omarchy: systemctl --user enable --now rimokon-mpris.service
 ==> Example settings/scenes: /usr/share/rimokon/examples
 ==> Skill for AI agents:     Copy /usr/share/rimokon/skills/rimokon/SKILL.md into your agent's

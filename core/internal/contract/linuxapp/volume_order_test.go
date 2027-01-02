@@ -56,7 +56,7 @@ String.prototype.arg = function(x) { return this + " " + x };
 const Date = { now() { return now } }, timer = { running: false, restart() {}, stop() {} };
 const volumeDebounce = timer, errorHold = timer, delayedRefresh = timer, volumeErr = { text: "" }, strings = { t(id) { return id } }, command = [];
 const volumeProcess = { on: false, get running() { return this.on }, set running(on) { this.on = on; if (on) sent.push(this.forTarget + " " + this.args.join(" ")) } };
-const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, target: "den", standaloneSpeaker: "", volumeAccepted: false,
+const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, tv: { can_level: false }, target: "den", standaloneSpeaker: "", volumeAccepted: false,
   _muted: -1, _volume: -1, _reportedVolume: null, _waiting: [], _steps: [], _turn: 0, lastError: "", hasSonos: false, speakerBrand: "Sonos", outputName: "Sonos", get muted() { return this._muted === 1 },
   targetedFor(name, args) { return args }, lastLine(text) { return text }, logFailure() {}, holdError(why) { this.lastError = why },
   flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "" };
@@ -75,17 +75,19 @@ const level = (n, tv) => root.runVolume(["vol", String(n)], tv || "den", "");
 const press = (...keys) => keys.forEach((key) => { now += apart; if (key === "M") root.toggleMute(); else root.nudgeVolume(key === "+" ? 5 : -5) });
 let apart = 50;
 
-press("+", "+", "M"); want("steps, then a mute", "den vol up,den vol up,den mute");
-press("+", "M", "-"); want("a mute between steps", "den vol up,den mute,den vol down");
-press("+", "M", "+", "M"); want("the last of two mutes", "den vol up,den vol up,den unmute");
+press("+", "+", "M"); want("steps, then a mute", "den vol up,den vol up,den tv key MUTE");
+press("+", "M", "-"); want("a mute between steps", "den vol up,den tv key MUTE,den vol down");
+press("+", "M", "+", "M"); want("two mutes of a TV that doesn't say it's muted", "den vol up,den tv key MUTE,den vol up,den tv key MUTE");
+root.hasSonos = true; press("+", "M", "+", "M"); want("the last of two mutes", "den vol up,den vol up,den unmute"); root.hasSonos = false;
 apart = 0; // a busy computer hands over several at once
-press("+", "+", "M"); want("steps, then a mute, at once", "den vol up,den vol up,den mute");
-press("+", "M", "-"); want("a mute between steps, at once", "den vol up,den mute,den vol down");
+press("+", "+", "M"); want("steps, then a mute, at once", "den vol up,den vol up,den tv key MUTE");
+press("+", "M", "-"); want("a mute between steps, at once", "den vol up,den tv key MUTE,den vol down");
 apart = 50;
-press("+", "-", "M"); end(1200); want("a step that waited too long", "den vol up,den mute", "service.keyLate");
+press("+", "-", "M"); end(1200); want("a step that waited too long", "den vol up,den tv key MUTE", "service.keyLate");
 root.hasSonos = true; press("+", "-", "M"); end(1200); want("a speaker's step that waited too long", "den vol up,den mute", "service.speakerNoAnswer Sonos"); root.hasSonos = false;
-press("+", "-", "M"); root.canControlAudio = false; want("a TV that's gone from the settings", "den vol up,den mute"); root.canControlAudio = true;
+press("+", "-", "M"); root.canControlAudio = false; want("a TV that's gone from the settings", "den vol up,den tv key MUTE"); root.canControlAudio = true;
 
+root.volumeLevel = true;
 level(34); level(50); press("M"); want("a level, then a mute", "den vol 34,den vol 50,den mute");
 level(34); level(50); press("M"); level(35); want("the last level, asked for after the mute", "den vol 34,den mute,den vol 35");
 level(34); level(50); level(20, "bedroom"); want("another TV's level", "den vol 34,den vol 50,bedroom vol 20");

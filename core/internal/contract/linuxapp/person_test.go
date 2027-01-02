@@ -57,20 +57,25 @@ func newPerson(t *testing.T, status string) *person {
         else testEvent.keyClickChar(key === "−" ? "-" : key, shift, 0)
       }
       // In place of what the box has
-      function testPaste() {
+      TextInput { id: testCopied; visible: false }
+      function testPaste(words) {
+        testCopied.text = words
+        testCopied.selectAll()
+        testCopied.copy()
         testEvent.keyClick(Qt.Key_A, Qt.ControlModifier, 0)
-        testEvent.keyClick(Qt.Key_V, Qt.ControlModifier, 0)
+        if (words) testEvent.keyClick(Qt.Key_V, Qt.ControlModifier, 0)
+        else testEvent.keyClick(Qt.Key_Backspace, Qt.NoModifier, 0)
       }
       function testMouse(x, y, click) {
         if (click) testEvent.mouseClick(scope, x, y, Qt.LeftButton, Qt.NoModifier, 0)
-        else testEvent.mouseMove(scope, x, y, 0, Qt.NoButton, Qt.NoModifier)
+        else try { testEvent.mouseMove(scope, x, y, 0, Qt.NoButton) } catch (e) { testEvent.mouseMove(scope, x, y, 0, Qt.NoButton, Qt.NoModifier) }  // Qt 6.4's has one less
       }
 `)
 	}
 	edit("shell.qml", "    function testLeaveBox(", `    function testHands(surface: string): var { return testAll(surface).find(item => item.testMouse !== undefined) }
     function testFront(surface: string): string { return String(testHands(surface).Window.active) }
     function testType(surface: string, keys: string): string { keys.split(" ").forEach(key => testHands(surface).testKey(key)); return "done" }
-    function testPaste(surface: string, words: string): string { Quickshell.clipboardText = words; testHands(surface).testPaste(); return "done" }
+    function testPaste(surface: string, words: string): string { testHands(surface).testPaste(words); return "done" }
     // What the window shows with each of these in its box
     function testPastes(surface: string, list: string): string {
       return JSON.stringify(JSON.parse(list).words.map(function(words) { testPaste(surface, words); return JSON.parse(testLook(surface)) }))
@@ -93,7 +98,7 @@ func newPerson(t *testing.T, status string) *person {
     function testPipeWaits(): string { return testPipeTimers().map(it => it.interval).join(" ") }
     function testPipePasses(): string { testPipeTimers().forEach(it => { it.stop(); it.triggered() }); return "done" }
     // What the window runs has gone on for 10 s more
-    function testLongAgo(): string { casterLoader.item.data.filter(it => it.startedAt !== undefined).forEach(it => it.startedAt -= 10000); return "done" }
+    function testLongAgo(): string { Array.from(casterLoader.item.data).filter(it => it.startedAt !== undefined).forEach(it => it.startedAt -= 10000); return "done" }
     // Each control that has words of its own, and the words that come up with the mouse over it
     function testTips(surface: string): string {
       let tips = item => Array.from(item.data).filter(thing => thing.delay !== undefined && thing.timeout !== undefined && thing.text)

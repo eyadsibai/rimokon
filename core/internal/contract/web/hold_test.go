@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // A finger that stays on a key of the page (#270), with the real pipe: the TV gets the key pressed once and let
@@ -124,22 +125,28 @@ func TestAHeldKeyIsAlwaysLetGo(t *testing.T) {
 	}
 }
 
+// androidTV is a simulated one, behind the gate if there's one, that this home is paired with, and its lines for the config.
+func (w *remote) androidTV(g *simkit.Gate) (tv *atvremote.Sim, lines string) {
+	w.t.Helper()
+	cert, key, err := remotev2.MakeIdentity("Beam")
+	must(w.t, err)
+	b, _ := pem.Decode(cert)
+	known, err := x509.ParseCertificate(b.Bytes)
+	must(w.t, err)
+	tv, err = atvremote.Start(atvremote.Options{Host: contract.Loopback(w.t), Paired: []*x509.Certificate{known}, Gate: g})
+	must(w.t, err)
+	w.t.Cleanup(func() { tv.Close() })
+	must(w.t, os.MkdirAll(w.Path("config/beam/keys"), 0o700))
+	w.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
+	w.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	return tv, fmt.Sprintf("host='%s'\napi_port=%d\npair_port=%d\n", tv.Host(), tv.APIPort(), tv.PairPort())
+}
+
 // An Android TV has a pipe of its own, which takes the same.
 func TestAHeldKeyOnAnAndroidTV(t *testing.T) {
 	w := newRemote(t)
-	cert, key, err := remotev2.MakeIdentity("Beam")
-	must(t, err)
-	b, _ := pem.Decode(cert)
-	known, err := x509.ParseCertificate(b.Bytes)
-	must(t, err)
-	tv, err := atvremote.Start(atvremote.Options{Host: contract.Loopback(t), Paired: []*x509.Certificate{known}})
-	must(t, err)
-	t.Cleanup(func() { tv.Close() })
-	must(t, os.MkdirAll(w.Path("config/beam/keys"), 0o700))
-	w.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	w.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
-	w.ConfigTOML(fmt.Sprintf("default='living'\n[tv.living]\nkind='androidtv'\nhost='%s'\napi_port=%d\npair_port=%d\n",
-		tv.Host(), tv.APIPort(), tv.PairPort()))
+	tv, line := w.androidTV(nil)
+	w.ConfigTOML("default='living'\n[tv.living]\nkind='androidtv'\n" + line)
 	w.Install("cast")
 	w.Stub("tv-screen", "exit 1")
 	w.start(startWeb{})

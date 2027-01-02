@@ -3,6 +3,7 @@
 package samsung
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +29,17 @@ func TestAway_On(t *testing.T) {
 			h.Beam("on").WantMatch(1, "", relay)
 		})
 	}
+}
+
+// At home a TV that doesn't answer is off. Away from home the way to it may be what's missing, so nothing is claimed.
+func TestAway_Off(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.sim.Set(to{"power": "standby"})
+	h.Beam("off").Want(0, "already off\n", "")
+	h.sim.Close()
+	h.Beam("off").Want(1, "", strings.TrimSuffix(notReachable(h.host), "\n")+
+		". If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n")
 }
 
 // A TV asks on its own screen whether to let this computer in, and nobody here sees that: at the address that's

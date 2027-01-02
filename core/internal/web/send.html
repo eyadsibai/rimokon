@@ -39,6 +39,7 @@ button:disabled{opacity:.45}
   <h1>Send to TV</h1>
   <div class="link" id="link"></div>
   <label id="tvRow" hidden>TV <select id="tv"></select></label>
+  <div id="allNote" dir="auto" hidden></div>
   <label id="startRow" hidden><input type="checkbox" id="start" checked> <span id="startText"></span></label>
   <div class="row">
     <button class="go" id="now" disabled>Play now</button>
@@ -96,15 +97,21 @@ async function load() {
     o.selected = !!t.current;
     $("tv").append(o);
   }
-  // A broadcast: the link on every TV at once (two or more that take a video)
-  if (tvs.filter((t) => t.can_cast !== false).length > 1 && !(j.data && j.data.pinned)) {
+  // A broadcast: the link on every TV at once (two or more that take it: a YouTube link opens in a TV's own app, too)
+  if (tvs.filter((t) => t.can_cast !== false || youtube && t.can_cast_youtube).length > 1 && !(j.data && j.data.pinned)) {
     const o = document.createElement("option");
     o.value = "*all";
     o.textContent = "All TVs at once";
     $("tv").append(o);
   }
   $("tvRow").hidden = tvs.length < 2 || !!(j.data && j.data.pinned);
-  $("tv").addEventListener("change", () => { $("queue").disabled = $("tv").value === "*all"; });
+  $("tv").addEventListener("change", () => {
+    $("queue").disabled = $("tv").value === "*all";
+    $("allNote").hidden = $("tv").value !== "*all";
+  });
+  $("allNote").textContent = globalThis.navigator?.language?.split("-")[0] === "ar"
+    ? "أجهزة التلفاز التي تعمل معًا لا تتزامن تمامًا: قد يسبق أحدها الآخر بثانية أو ثانيتين."
+    : "TVs that play together aren't in step: one can be a second or two ahead of another.";
   $("now").disabled = $("queue").disabled = false;
 }
 

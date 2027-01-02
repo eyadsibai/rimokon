@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.Rimokon
 
 // The touchpad: it moves the TV's pointer, or its focus where there's no pointer. The TV's inputs
@@ -85,19 +86,17 @@ Rectangle {
     property real travelled: 0
     property bool primed: false   // lastX/lastY hold a real position
 
-    // Endless pad: near an edge the cursor is put back in the middle
-    // (Hyprland), so one long swipe can cross the whole TV. Motion until
-    // the cursor lands there is the warp itself, not the user, so it's skipped.
+    // Endless pad: near an edge the cursor is put back in the middle, so one
+    // long swipe can cross the whole TV. Motion until the cursor lands there
+    // is the warp itself, not the user, so it's skipped. Only Hyprland can do that.
+    readonly property bool endless: !!Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
     readonly property real edge: Math.min(28, width / 8, height / 8)
     property bool warping: false
     function recentre(mouse) {
       var cx = width / 2, cy = height / 2
       warping = true
       warpGuard.restart()
-      remote.run(["sh", "-c",
-        "p=$(hyprctl cursorpos) && x=${p%,*} && y=${p#*, } && " +
-        "hyprctl eval \"hl.dispatch(hl.dsp.cursor.move({ x = $((x + $1)), y = $((y + $2)) }))\"",
-        "sh", String(Math.round(cx - mouse.x)), String(Math.round(cy - mouse.y))])
+      remote.runScript("recentre.sh", [String(Math.round(cx - mouse.x)), String(Math.round(cy - mouse.y))])
     }
     Timer { id: warpGuard; interval: 250; onTriggered: { pad.warping = false; pad.primed = false } }
 
@@ -130,7 +129,7 @@ Rectangle {
       var gain = remote.pointerGain(Math.sqrt(dx * dx + dy * dy) / dt)
       remote.pendingX += dx * gain
       remote.pendingY += dy * gain
-      if (mouse.x < edge || mouse.y < edge || mouse.x > width - edge || mouse.y > height - edge)
+      if (endless && (mouse.x < edge || mouse.y < edge || mouse.x > width - edge || mouse.y > height - edge))
         recentre(mouse)
     }
     onReleased: function(mouse) {

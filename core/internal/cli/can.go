@@ -102,7 +102,7 @@ type ability struct {
 // still say that it can't.
 var abilities = map[op]ability{
 	opOff:          {"turn off", func(k device.Kind) bool { return k.Remote }},
-	opInput:        {"switch inputs", func(k device.Kind) bool { return k.Remote }},
+	opInput:        {"switch inputs", func(k device.Kind) bool { return k.Remote && !k.NoInputs }},
 	opKey:          {"press keys", func(k device.Kind) bool { return k.Remote }},
 	opRemote:       {"run a remote", func(k device.Kind) bool { return k.Remote }},
 	opPipe:         {"run a pipe", func(k device.Kind) bool { return k.QuickPipe }},

@@ -277,3 +277,67 @@ func TestShardsRefuseAnotherModesShard(t *testing.T) {
 		t.Errorf("it still ran %v", ran)
 	}
 }
+
+// Nix tests the source: every package once, the caster's contracts as three parts beside them, with the flags it gives.
+func TestABuildOfTheSourceTestsEveryPackageOnce(t *testing.T) {
+	all := []string{modulePath + "cmd/rimokon", modulePath + "internal/caster", modulePath + "internal/message", rootPackage, casterPackage, rootPackage + "/lg"}
+	start := append([]string{"linux", "run", "source", "all"}, "-vet=off", "-p", "3", "-ldflags=-s -w", "-timeout=30m")
+	const each = "test -count=1 -vet=off -p 3 -ldflags=-s -w -timeout=30m"
+	for name, c := range map[string]struct {
+		own, failOn string
+		tests       []string
+		flags       []string // of each call, nil when the run has to fail
+	}{
+		"a network for the contracts":               {own: "1", tests: shardTests(), flags: []string{each, each, each, each}},
+		"one only where it can be had":              {own: "0", tests: shardTests(), flags: []string{each, each, each, each}},
+		"none: the caster says so, like the others": {own: "0", flags: []string{each}},
+		"no list, though there's a network":         {own: "1"},
+		"a package fails":                           {own: "0", tests: shardTests(), failOn: "internal/message"},
+		"a part of the caster's fails":              {own: "0", tests: shardTests(), failOn: "-run"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			calls := fakeGo(t, all, c.tests)
+			t.Setenv("RIMOKON_TEST_OWN_NETWORK", c.own)
+			if c.failOn != "" {
+				t.Setenv("FAIL_ON", c.failOn)
+			}
+			err := run(start)
+			if c.flags == nil {
+				if err == nil {
+					t.Error("the run passed")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			flags, packages, ran := split(t, calls())
+			if !slices.Equal(flags, c.flags) {
+				t.Errorf("flags %q", flags)
+			}
+			if len(c.tests) > 0 {
+				everyCasterTestOnce(t, ran)
+				packages = append(packages, casterPackage)
+			}
+			if slices.Sort(packages); !slices.Equal(packages, slices.Sorted(slices.Values(all))) {
+				t.Errorf("packages %v, want each of %v once", packages, all)
+			}
+		})
+	}
+}
+
+// Only a build of the source gives flags of its own: elsewhere one could leave tests out.
+func TestOnlyABuildOfTheSourceGivesFlags(t *testing.T) {
+	t.Setenv("RIMOKON_CONTRACT_STRICT", "1")
+	t.Setenv("RIMOKON_TEST_OWN_NETWORK", "1")
+	t.Setenv("RIMOKON_BIN", "/fixture/rimokon")
+	for _, args := range []string{"normal contracts -run=^$", "race rest -v", "source", "source rest", "source contracts"} {
+		if err := run(append([]string{"linux", "run"}, strings.Fields(args)...)); err == nil || !strings.Contains(err.Error(), "usage: ") {
+			t.Errorf("%s: %v, want how it's used", args, err)
+		}
+	}
+	t.Setenv("RIMOKON_TEST_OWN_NETWORK", "0")
+	if err := run([]string{"linux", "run", "normal", "contracts"}); err == nil || !strings.Contains(err.Error(), "RIMOKON_TEST_OWN_NETWORK=1") {
+		t.Errorf("without a network of its own: %v", err)
+	}
+}
