@@ -664,7 +664,7 @@ func (g *broadcast) later() string {
 	var names []string
 	to := 0.0
 	for _, m := range g.members {
-		if m.jumpWaits() {
+		if m.jumpWaits() && !m.order.jump && !m.order.jumping { // (or it hasn't answered this one yet)
 			names, to = append(names, m.name), m.order.there
 		}
 	}
