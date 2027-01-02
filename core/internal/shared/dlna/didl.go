@@ -6,8 +6,15 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// escape is xml.sax.saxutils.escape: &, < and >.
+// escape is a text as XML holds it. That's without control characters, which it can't hold at all: a file may have them
+// in its name, and a TV would refuse everything that it's told.
 func escape(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if r < ' ' && r != '\t' && r != '\n' && r != '\r' || r == 0xFFFE || r == 0xFFFF {
+			return -1
+		}
+		return r // U+FFFD for what's no text
+	}, s)
 	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 

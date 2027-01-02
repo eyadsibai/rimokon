@@ -212,6 +212,7 @@ var casterTimings = []casterTiming{
 	{"TestMusicRefusesMissingOrVideoStream", 1, 1},
 	{"TestMusicThatADLNATVRefuses", 3, 3},
 	{"TestMusicThatAnLGRefuses", 9, 15},
+	{"TestNamesWithControlCharacters", 5, 5},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
 	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV

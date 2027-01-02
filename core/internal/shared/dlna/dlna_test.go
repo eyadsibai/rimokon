@@ -1,6 +1,7 @@
 package dlna
 
 import (
+	"encoding/xml"
 	"strings"
 	"testing"
 )
@@ -56,6 +57,21 @@ func TestDIDLTruncatesLongTitles(t *testing.T) {
 	}
 	if got := truncateUTF8("short", 110); got != "short" {
 		t.Errorf("short title changed: %q", got)
+	}
+}
+
+// A file may be named anything, and XML with a control character in it is none at all to a TV.
+func TestDIDLHoldsWhatXMLCan(t *testing.T) {
+	var told struct {
+		Title  string `xml:"item>title"`
+		Artist string `xml:"item>artist"`
+	}
+	said := didlVideo(Video{Title: "film\x1b[2J\x00 \xc3\xdb\ufffe & می\u200cخواهم", Artist: "one\x07\ttwo\x7f"}, "http-get:*:audio/mpeg:*")
+	if err := xml.Unmarshal([]byte(said), &told); err != nil {
+		t.Fatalf("%v in %q", err, said)
+	}
+	if told.Title != "film[2J \ufffd\ufffd & می\u200cخواهم" || told.Artist != "one\ttwo\x7f" {
+		t.Errorf("the TV is told %+q", told)
 	}
 }
 
