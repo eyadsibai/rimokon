@@ -523,13 +523,22 @@ func (s *session) Key(ctx context.Context, key device.Key) error {
 	})
 }
 
+// openKeys opens the pointer socket, if it isn't open.
+func (s *session) openKeys(ctx context.Context) error {
+	if s.sock != nil {
+		return nil
+	}
+	sock, err := s.tv.buttonsCtx(ctx)
+	if err != nil {
+		return typed(err)
+	}
+	s.sock = sock
+	return nil
+}
+
 func (s *session) rawKey(ctx context.Context, name string) error {
-	if s.sock == nil {
-		sock, err := s.tv.buttonsCtx(ctx)
-		if err != nil {
-			return typed(err)
-		}
-		s.sock = sock
+	if err := s.openKeys(ctx); err != nil {
+		return err
 	}
 	if err := keypress.Once(ctx, s.sock.NetConn()); err != nil {
 		return err

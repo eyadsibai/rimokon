@@ -44,7 +44,10 @@ func (s *Setup) askAccount(ctx context.Context) (string, error) {
 			return "", err
 		}
 		answer = strings.ToLower(strings.TrimSpace(answer))
-		if n, err := strconv.Atoi(answer); err == nil && n > 0 || answer == config.Guest {
+		if n, err := strconv.Atoi(answer); err == nil && n > 0 {
+			return strconv.Itoa(n), nil
+		}
+		if answer == config.Guest {
 			return answer, nil
 		}
 		s.say("type the account's number in the row, or guest")
