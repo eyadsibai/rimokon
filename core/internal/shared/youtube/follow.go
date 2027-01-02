@@ -157,10 +157,10 @@ func (f *Followed) until(ctx context.Context, is func(device.Playing) bool) (*de
 		f.mu.Lock()
 		p, at, changed := f.video, f.at, f.changed
 		f.mu.Unlock()
+		if p.State == "playing" { // on since it said so
+			p.Position += time.Since(at)
+		}
 		if is(p) {
-			if p.State == "playing" {
-				p.Position += time.Since(at)
-			}
 			return &p, nil
 		}
 		select {
