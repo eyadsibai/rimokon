@@ -217,7 +217,7 @@ The list also names speakers in the group that you haven't set up here. A speake
 
 The Omarchy panel and the Linux and Mac apps have a **Group** button for a speaker that another one could play along with, and so does the phone remote in a home without a TV. It lists the others: press one to have it join or leave.
 
-Yamaha MusicCast speakers and receivers on IP Control can't be grouped: the protocol documents that Rimokon follows for them have no groups. Tested only with simulated speakers.
+Rimokon can't group Yamaha MusicCast speakers, or receivers on IP Control: the protocol documents it follows for them have no groups. Tested only with simulated speakers.
 
 ### Several TVs and speakers
 
