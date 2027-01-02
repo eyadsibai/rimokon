@@ -4,6 +4,7 @@ package caster
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
@@ -21,6 +22,33 @@ func presentingLG(t *testing.T, load lg.Load) (*fixture, *lg.Sim) {
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
 	return f, sim
+}
+
+// A real LG refused a page just after the one before it was stopped, and took others the same way. So a page
+// that's refused is offered again. One that's refused each time ends it, with what the TV answered.
+func TestPresentOnAnLGThatRefusesAPage(t *testing.T) {
+	f, sim := presentingLG(t, lg.Load{})
+	dir := filepath.Dir(photoPages(t)[0].path)
+	for _, last := range []string{"stop", "prev"} { // the second time, the TV still names the last page of the first
+		sim.FailLoads(1, lg.PlayRefused)
+		p := f.Start("present", "living", dir)
+		presentPage(t, f, p, "Page 1/2")
+		sim.FailLoads(2, lg.PlayRefused)
+		p.Write("next\n")
+		presentPage(t, f, p, "Page 2/2")
+		sim.FailLoads(99, lg.PlayRefused)
+		p.Write(last + "\n")
+		r := p.Wait()
+		if last == "stop" {
+			r.Want(0, r.Out, "")
+		} else if r.Code != 1 || !strings.Contains(r.Err, "the TV refused the presentation page (HTTP 500, UPnP error 701)") || strings.Contains(r.Err, "another video") {
+			t.Errorf("a page that's refused each time: %d %q", r.Code, r.Err)
+		}
+		if state := sim.State().DLNA.State; state != "STOPPED" {
+			t.Errorf("after %s the TV was left %s", last, state)
+		}
+		presentGone(t, f)
+	}
 }
 
 // An LG writes over a video that it has no sound for it, which hides the foot of a page.

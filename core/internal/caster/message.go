@@ -175,10 +175,14 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	if hold.film {
 		foreground.Restore = nil
 	}
+	refused := false
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(show), 20*time.Second)
 		defer cancel()
 		own, restore, check := confirmScreen(cleanup, r, foreground, apps)
+		if refused { // it has nothing of ours to clear, and nobody else's video: a film goes on
+			return
+		}
 		if !own || check != nil {
 			resume = false
 			if check != nil && !errors.Is(check, errScreenFinished) {
@@ -205,7 +209,9 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		if show.Err() != nil {
 			return show.Err()
 		}
-		return errors.New("the TV didn't accept the message")
+		why := refusedWith(err)
+		refused = why != ""
+		return errors.New("the TV didn't accept the message" + why)
 	}
 	if err := waitPattern(show, r, t.LG); err != nil {
 		if show.Err() != nil {

@@ -383,7 +383,7 @@ func (c *clockWatch) note(l looked, log func(level, line string)) {
 type dlnaScreen struct {
 	p          *dlna.Player
 	unlessOver func(play, stop func())
-	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play (nil: not logged)
+	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play, and to a load it refuses (nil: not logged)
 	said       atomic.Pointer[toPlay]   // to the last one (nil: there was none)
 	gave       *given
 	log        func(level, line string) // (nil: a test's)
@@ -407,8 +407,11 @@ func (s *dlnaScreen) load(v handed) error {
 		}
 		load = s.p.LoadIdle
 	}
+	asked := time.Now()
 	if err := load(ctx, dlna.Video{Title: v.title, URL: v.url, MIME: v.mime, Subs: v.subs, Seekable: v.seekable}); err != nil {
-		return &notTaken{dlna.Why(err)}
+		why := dlna.Why(err)
+		logAnswer(s.answered, "Load", why, asked)
+		return &notTaken{why}
 	}
 	if v.moving {
 		// No late Play after cancellation or after another sender's load.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
@@ -91,17 +92,29 @@ func (r *presentationDLNA) load(ctx context.Context, title, url string) error {
 			return errPhotoReplaced
 		}
 	}
+	before := []string{"", uri, r.expected, url} // what it may still name when it refuses
 	r.expected = url
-	if err := r.player.SetPresentationPage(ctx, title, url); err != nil {
-		return errors.New("the TV refused the presentation page")
+	err = giveClip(ctx, func(ctx context.Context) error {
+		return r.player.SetPresentationPage(ctx, title, url)
+	}, func(ctx context.Context) error {
+		state, uri, err := r.status(ctx)
+		if err == nil && (!idleDLNA(state) || !slices.Contains(before, uri)) {
+			err = errPhotoReplaced
+		}
+		return err
+	})
+	var refused *notTaken
+	if errors.As(err, &refused) {
+		r.expected = "" // nothing of ours is on it any more
+		return errors.New("the TV refused the presentation page" + refusedWith(err))
+	}
+	if err != nil {
+		return err
 	}
 	if _, err := r.owned(ctx); err != nil {
 		return err
 	}
-	// Some LGs report an error while Play really starts. The subsequent
-	// identity/state observation decides whether this page can be held.
-	r.player.Play(ctx, 60*time.Second)
-	return ctx.Err()
+	return playClip(ctx, r.player)
 }
 func (r *presentationDLNA) observe(ctx context.Context) (photoState, error) {
 	state, err := r.owned(ctx)
@@ -348,12 +361,18 @@ func (r *presentationCast) load(ctx context.Context, title, url string) error {
 	// The expected URL is a new private per-play capability. Even if LOAD's
 	// reply is lost, cleanup only stops a freshly confirmed matching URI/app.
 	r.app, r.expected, r.media = app, url, 0
+	asked := time.Now()
 	reply, err := r.conn.Request(ctx, app.transport, castv2.NSMedia, castv2.Payload{
 		"type": "LOAD", "sessionId": app.session, "autoplay": true, "customData": castv2.Payload{},
 		"media": castv2.Payload{"contentId": url, "contentType": "video/mp4", "streamType": "BUFFERED",
 			"metadata": castv2.Payload{"title": title, "metadataType": 0}},
 	})
-	if err != nil || castv2.Type(reply) != "MEDIA_STATUS" {
+	said := err
+	if err == nil && castv2.Type(reply) != "MEDIA_STATUS" {
+		said = errors.New(castv2.Type(reply))
+	}
+	logLoad(asked, said)
+	if said != nil {
 		return errors.New("the Cast device refused the presentation page")
 	}
 	media, err := castPhotoMediaFrom(reply)

@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -103,6 +104,54 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	h.Beam("message", "--clear").Want(0, "", "")
 	if len(tv.State().Launches) != 1 {
 		t.Fatal("second clear restored twice")
+	}
+}
+
+// A TV may refuse our clip just after it stopped another, and take it a moment later. What it answered is said
+// when it never does, and with CAST_DEBUG what it answered to Play is in the log.
+func TestOurClipsOnAnLGThatRefusesThem(t *testing.T) {
+	for _, c := range []struct {
+		name, shows, refused string
+		args                 []string
+	}{
+		{"a message", "Showing message", "the TV didn't accept the message (HTTP 500, UPnP error 701)", []string{"message", "--for", "5s", "Dinner"}},
+		{"a test pattern", "1/9: White", "the TV refused the screen pattern (HTTP 500, UPnP error 701)", []string{"test-screen"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, tv := screenHome(t)
+			if c.args[0] == "message" {
+				messageRenderer(t, h)
+			}
+			h = h.With("CAST_DEBUG=1")
+			tv.FailLoads(2, lg.PlayRefused)
+			p := h.Start(c.args...)
+			waitScreen(t, h, p, c.shows)
+			if c.args[0] == "test-screen" { // and one after it, which the TV never takes
+				tv.FailLoads(99, lg.PlayRefused)
+				p.Write("next\n")
+				if r := p.Wait(); r.Code != 1 || !strings.Contains(r.Err, c.refused) || strings.Contains(r.Out, "nother") {
+					t.Errorf("the second pattern: %+v", r)
+				}
+			} else if r := p.Wait(); r.Code != 0 || r.Err != "" {
+				t.Fatalf("one that's taken in the end: %+v", r)
+			}
+			if st := tv.State(); st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
+				t.Errorf("after one that was shown the TV was left %s, with %s", st.DLNA.State, st.App)
+			}
+			log, _ := os.ReadFile(h.Path("state/cast/daemon.log"))
+			if !regexp.MustCompile(`(?m)^(\d\d:\d\d:\d\d Load: HTTP 500, UPnP error 701 after \d+\.\ds\n){2}\d\d:\d\d:\d\d Play: answered after \d+\.\ds$`).Match(log) ||
+				strings.Contains(string(log), "Dinner") {
+				t.Errorf("what the TV answered isn't in the log:\n%s", log)
+			}
+			tv.FailLoads(99, lg.PlayRefused)
+			r := h.Beam(c.args...)
+			if r.Code != 1 || !strings.Contains(r.Err, c.refused) || strings.Contains(r.Out, "nother") {
+				t.Errorf("one that's refused each time: %+v", r)
+			}
+			if st := tv.State(); st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
+				t.Errorf("it left the TV %s, with %s", st.DLNA.State, st.App)
+			}
+		})
 	}
 }
 

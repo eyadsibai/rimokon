@@ -106,9 +106,9 @@ func TestAskedFindsAFault(t *testing.T) {
 		plant         func(*lg.Sim, *runner)
 		want          string
 	}{
-		{"the message's picture isn't taken", "message_full_screen", askedLoad, atOnce(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }), "it ended before it said"},
+		{"the message's picture isn't taken", "message_full_screen", askedLoad, atOnce(func(tv *lg.Sim) { tv.FailLoads(99, lg.PlayRefused) }), "it ended before it said"},
 		{"the film starts over", "message_over_a_film", askedLoad, after(func(tv *lg.Sim) { tv.RefuseSeeks(100) }, "message", messageEnglish), "before the message, and went on from"},
-		{"a page isn't taken", "present_pages", askedLoad, after(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }, "present", "next"), "the photos: beam present exited 1: beam: no presentation is running; it had ended: "},
+		{"a page isn't taken", "present_pages", askedLoad, after(func(tv *lg.Sim) { tv.FailLoads(99, lg.PlayRefused) }, "present", "next"), "the photos: beam present exited 1: beam: no presentation is running; it had ended: "},
 		{"the sound's clock stands", "cast_sound_only", askedLoad, atOnce(func(tv *lg.Sim) { tv.ClockStands(true) }), "the AIFF, converted: timed out after 25s waiting for both clocks to count up: the TV's own went from"},
 		{"another address", "whose_video", askedLoad, atOnce(elsewhere), "question 1, a file as it is: the TV named our video by another address, without our 16 characters"},
 		{"it's slow to resume", "status_after_resume", slowResume, atOnce(func(*lg.Sim) {}), "the TV didn't say it plays within 6 s after cast resume (\"TRANSITIONING\" at "},

@@ -129,8 +129,10 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 		}
 		return screenCheckReceiver{
 			load: func(ctx context.Context, title, url string) error {
+				asked := time.Now()
 				var err error
 				owned, err = s.LoadOwnedVideo(ctx, url, title)
+				logLoad(asked, err)
 				if errors.Is(err, chromecast.ErrOwnedMediaUnconfirmed) {
 					return errScreenUncertain
 				}
@@ -176,14 +178,27 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 	}
 	return screenCheckReceiver{
 		load: func(ctx context.Context, title, url string) error {
+			was := expected
 			expected = url
-			if err := p.Load(ctx, dlna.Video{Title: title, URL: url, MIME: "video/mp4", Seekable: true}); err != nil {
+			p.Stop(ctx)
+			err := giveClip(ctx, func(ctx context.Context) error {
+				return p.LoadIdle(ctx, dlna.Video{Title: title, URL: url, MIME: "video/mp4", Seekable: true})
+			}, func(ctx context.Context) error {
+				switch state := p.State(ctx); {
+				case idleDLNA(state):
+					return nil
+				case state == "?":
+					return errScreenUncertain
+				}
+				return errScreenSuperseded
+			})
+			if refusedWith(err) != "" {
+				expected = was // it still has the one before, stopped
+			}
+			if err != nil {
 				return err
 			}
-			// LG's Play can answer with an error while playback starts, so
-			// inspect the transport state before declaring it failed.
-			p.Play(ctx, 60*time.Second)
-			return ctx.Err()
+			return playClip(ctx, p)
 		},
 		state: func(ctx context.Context) (string, float64, bool) {
 			state := p.State(ctx)
@@ -429,6 +444,7 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		}
 		sent = &Sent{File: file, Cast: useCast}
 		server.Send(sent)
+		shown := touched
 		touched = true
 		if apps.loading = true; foreground.App != "" {
 			apps.ids = append(apps.ids, foreground.App)
@@ -446,7 +462,9 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 				touched = false
 				return err
 			}
-			return errors.New("the TV refused the screen pattern")
+			why := refusedWith(err)
+			touched = shown || why == ""
+			return errors.New("the TV refused the screen pattern" + why)
 		}
 		if err := waitPattern(ctx, receiver, lg); err != nil {
 			return err
