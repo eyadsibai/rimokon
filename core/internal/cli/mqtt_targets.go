@@ -21,7 +21,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
-	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
 
 // A broker payload is never parsed as a CLI command. Compile exact names
@@ -82,17 +81,8 @@ func (d *mqttTarget) compile(s *config.Dict) (schedule.Plan, error) {
 		if !d.allowed[to.Type+"/"+to.Name] {
 			return schedule.Action{}, errors.New("the scene uses a device outside the export list")
 		}
-		if to.Type == "tv" && len(w) == 2 && w[0] == "show" {
-			title, ok := config.Show(s, w[1])
-			if !ok {
-				return schedule.Action{}, errors.New("choose an exact saved show name")
-			}
-			a, err := bindScheduleAction(s, to, []string{"app", title.Service})
-			if err != nil {
-				return schedule.Action{}, errors.New("the TV has no known app for the saved show")
-			}
-			a.Command, a.App, a.Text = "show", title.Service, title.ID
-			return a, nil
+		if len(w) == 2 && w[0] == "show" {
+			return bindShow(s, to, w[1])
 		}
 		a, err := bindScheduleAction(s, to, w)
 		if err == nil {
@@ -482,39 +472,9 @@ func (d *mqttTarget) runScene(ctx context.Context, settings *config.Dict) error 
 			return mqtt.ErrReview
 		}
 		if a.Command == "show" {
-			return mqttShow(ctx, tv, shows.Title{Service: a.App, ID: a.Text})
+			return openBound(ctx, nil, tv, a) // (a startup volume can be for a speaker that isn't shared)
 		}
 		return runBoundAction(ctx, tv, a)
 	}
 	return applyReviewed(ctx, settings, d.plan, time.Now().Add(2*time.Minute), time.Now, step)
-}
-
-// Use only the saved service's own driver and a previously paired TV.
-// On an app-only route, use the same exact app IDs as a reviewed app step.
-func mqttShow(ctx context.Context, rec *config.Dict, title shows.Title) error {
-	drv, err := boundTV(tvConfig(rec.Value("name"), rec))
-	if err != nil {
-		return err
-	}
-	kind := drv.Info().Kind
-	direct := whyOnlyApp(title, kind) == ""
-	if direct {
-		if opener, ok := drv.(device.PreparedShowOpener); ok {
-			return opener.OpenShowPrepared(ctx, title, func(ctx context.Context, _ device.Session, _ device.App, launch func(context.Context) error) error {
-				return launch(ctx)
-			})
-		}
-	}
-	s, err := drv.Connect(ctx, device.PairNever)
-	if err != nil {
-		return err
-	}
-	defer s.Close()
-	if !direct {
-		return scheduledApp(ctx, s, kind, title.Service)
-	}
-	if opener, ok := s.(device.ShowOpener); ok {
-		return opener.OpenShow(ctx, title)
-	}
-	return mqtt.ErrRefused
 }

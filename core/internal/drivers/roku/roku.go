@@ -150,6 +150,9 @@ func (d *Driver) endpointAt(host string) (*session, error) {
 	return s, nil
 }
 
+// errNotThere is under what request says of a 404: the Roku doesn't have what was asked for.
+var errNotThere = errors.New("not there")
+
 func (s *session) request(ctx context.Context, method, path string, query url.Values, target any) error {
 	// What a press of a key asks or does (a POST) ends as soon as that's too late, and never comes afterwards
 	ctx, cancel := keypress.Until(ctx)
@@ -179,7 +182,11 @@ func (s *session) request(ctx context.Context, method, path string, query url.Va
 		return device.Errorf(device.ErrRefused, ControlHelp)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return device.Errorf(device.ErrRefused, fmt.Sprintf("the Roku refused the request (HTTP %d)", resp.StatusCode))
+		var why error
+		if resp.StatusCode == http.StatusNotFound {
+			why = errNotThere
+		}
+		return device.Wrap(device.ErrRefused, fmt.Sprintf("the Roku refused the request (HTTP %d)", resp.StatusCode), why)
 	}
 	if target == nil {
 		return nil

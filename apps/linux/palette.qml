@@ -33,7 +33,15 @@ ShellRoot {
     function titleOf(row) {
       if (row.kind === "speaker") return strings.t("palette." + row.name)
       if (row.kind === "room") return strings.t("palette.room")
+      if (row.kind === "show")   // in the words of its button
+        return strings.t("remote.app.show").arg(row.name.replace(/_/g, " ")).arg(row.service)
       return strings.t("palette." + row.kind).arg(row.name)
+    }
+
+    // What to know before choosing it: the window closes once it's done
+    function notes(row) {
+      return (row.app_only ? [strings.t("service.action.appOnly").arg(row.service)] : [])
+        .concat(row.state ? [strings.t("palette." + row.state)] : [])
     }
 
     function destination(row) {
@@ -163,6 +171,7 @@ ShellRoot {
           required property var modelData
           readonly property string titleText: win.titleOf(modelData)
           readonly property string where: win.destination(modelData)
+          readonly property var notes: win.notes(modelData)
           readonly property bool selected: ListView.isCurrentItem
           readonly property color ink: selected ? Style.mainKeyInk : Style.foreground
           width: list.width
@@ -171,7 +180,7 @@ ShellRoot {
           color: selected ? Style.mainKeyFill(Style.selectedFillAlpha) : "transparent"
           border.color: selected ? Style.accent : "transparent"
           Accessible.role: Accessible.ListItem
-          Accessible.name: titleText + " · " + where
+          Accessible.name: [titleText, where].concat(notes).join(" · ")
           Accessible.selected: selected
           Accessible.onPressAction: hit.pick()
           Column {
@@ -195,7 +204,7 @@ ShellRoot {
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
               textFormat: Text.StyledText
-              text: win.highlighted(row.where) + (row.modelData.state ? "  ·  " + strings.t("palette." + row.modelData.state) : "")
+              text: [win.highlighted(row.where)].concat(row.notes).join("  ·  ")
               wrapMode: Text.Wrap
             }
           }

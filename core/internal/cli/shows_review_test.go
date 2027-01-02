@@ -3,9 +3,11 @@ package cli
 import (
 	"bytes"
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
@@ -51,7 +53,7 @@ func savedShowsOn(t *testing.T, toml string, listed ...device.App) (*command, *v
 
 // beam app takes an app with the words in its name. A saved show's button opens its own service or nothing.
 func TestAShowNeverOpensAnAppWithTheServicesNameInIt(t *testing.T) {
-	const film = "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n[show.film]\nservice='Plex'\nid='a_film'\n"
+	const film = "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n[show.film]\nservice='Plex'\nid='movie/a_film'\n"
 	dash, plex := device.App{ID: "com.example.dash", Name: "Plex Dash"}, device.App{ID: "cdp-30", Name: "Plex"}
 	c, d, said := savedShowsOn(t, film, dash)
 	if code := c.show(t.Context(), []string{"film"}); code == 0 || len(d.tv.opened) != 0 {
@@ -62,6 +64,19 @@ func TestAShowNeverOpensAnAppWithTheServicesNameInIt(t *testing.T) {
 		if code := c.show(t.Context(), []string{"film"}); code != 0 || len(d.tv.opened) != 1 || d.tv.opened[0] != "cdp-30" {
 			t.Errorf("exit %d, opened %q: %s", code, d.tv.opened, said)
 		}
+	}
+}
+
+// Nobody is there when a timer goes off, and an activity has to put everything back. Neither takes a saved
+// show, as the guide says.
+func TestNoTimerOrActivityTakesASavedShow(t *testing.T) {
+	c, _, _ := savedShowsOn(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n[show.film]\nservice='Netflix'\nid='movie:81411100'\n")
+	show := []string{"show", "film"}
+	if _, err := bindScheduleAction(c.settings, schedule.Selection{Type: "tv", Name: "den"}, show); err == nil || !strings.Contains(err.Error(), "rimokon help schedule") {
+		t.Errorf("a timer: %v", err)
+	}
+	if _, err := activityAction(show); err == nil || !strings.Contains(err.Error(), "app NAME") {
+		t.Errorf("an activity: %v", err)
 	}
 }
 

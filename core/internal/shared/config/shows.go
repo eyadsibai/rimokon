@@ -66,6 +66,22 @@ func AddShow(name string, s shows.Title) error {
 	return changeShow(name, &s)
 }
 
+var (
+	errShowTaken   = exitcode.Wrong("a show already has that name; choose another or remove it first")
+	errShowsManual = ReadOnlyConfig("edit the shows in config.toml where you manage it")
+)
+
+// ShowAddable is nil, or why a show can't be saved under this name in these settings.
+func ShowAddable(d *Dict, name string) error {
+	if d.Has(ShowPrefix + name) {
+		return errShowTaken
+	}
+	if !ConfigWritable() {
+		return errShowsManual
+	}
+	return nil
+}
+
 func RemoveShow(name string) error {
 	if !ShowName(name) {
 		return errors.New("invalid show name")
@@ -84,7 +100,7 @@ func changeShow(name string, s *shows.Title) error {
 		}
 		key := ShowPrefix + name
 		if !f.toml || !ConfigWritable() {
-			return ReadOnlyConfig("edit the shows in config.toml where you manage it")
+			return errShowsManual
 		}
 		if s == nil {
 			if !d.Has(key) {
@@ -93,7 +109,7 @@ func changeShow(name string, s *shows.Title) error {
 			f.unset(key)
 		} else {
 			if d.Has(key) {
-				return exitcode.Wrong("a show already has that name; choose another or remove it first")
+				return errShowTaken
 			}
 			record := NewDict()
 			record.Set("service", s.Service)

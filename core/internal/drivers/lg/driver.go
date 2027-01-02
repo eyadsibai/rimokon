@@ -555,7 +555,11 @@ func (s *session) OpenShow(ctx context.Context, t shows.Title) error {
 	_, id := t.Parts()
 	const prefix = "m=http%3A%2F%2Fapi.netflix.com%2Fcatalog%2Ftitles%2Fmovies%2F"
 	content := prefix + id + "&source_type=4"
-	return s.launchWithContent(ctx, device.App{ID: "netflix", Name: t.Service}, device.Params{"contentId": content}, content)
+	err := s.launchWithContent(ctx, device.App{ID: "netflix", Name: t.Service}, device.Params{"contentId": content}, content)
+	if errors.Is(err, device.ErrRefused) { // nothing looked first whether the TV has the app
+		return device.Wrap(device.ErrRefused, fmt.Sprintf("the TV couldn't open %s (%v); check that the app is installed", t.Service, err), err)
+	}
+	return err
 }
 
 func (s *session) launchWithContent(ctx context.Context, app device.App, params device.Params, content string) error {

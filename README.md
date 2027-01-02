@@ -124,7 +124,7 @@ you’ve left alone. Add `--keep` to leave the room as it is.
 | `rimokon vol 25` | Sets the volume |
 | `rimokon screen extend` | Adds a wireless screen, on Linux with Hyprland |
 
-On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-or-scene) searches your rooms, favourite apps and scenes by keyboard.
+On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-show-or-scene) searches your rooms, favourite apps, saved shows and scenes by keyboard.
 
 On Linux Rimokon has a remote app (`rimokon remote --window`, with [Quickshell](https://quickshell.org)), which the [Omarchy](https://omarchy.org) bar widget opens, and on a Mac a menu-bar app, each with a full remote (a touchpad, typing, YouTube search) and a caster window. A remote app for Linux that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)):
 
@@ -151,7 +151,7 @@ While the desktop remote is connected to an LG TV, its own remote's volume and m
 
 - **A touchpad for the TV's pointer** (LG). Drag to move, click to select. On Android TV, which has no pointer, swipes move the focus and a click is OK.
 - **Type on the TV from a real keyboard** (LG, Android TV, Roku), into the TV's search boxes. On LG, `gridtype` also types on Plex's, Prime Video's and Shahid's own letter grids by computer vision, in English, and on Shahid's in Arabic too. [What can search, TV by TV](docs/using-beam.md#searching-from-your-computer-or-phone).
-- **[A button for a show](docs/using-beam.md#a-button-for-a-film-a-series-or-a-clip)**. Run `rimokon shows add family`, paste a title link, then press **family** on the phone or Omarchy bar. `rimokon show family` does the same. Some apps only open their home page.
+- **[A button for a show](docs/using-beam.md#a-button-for-a-film-a-series-or-a-clip)**. Run `rimokon shows add family`, paste a title link, then press **family** on the phone or Omarchy bar. `rimokon show family` does the same. For many services only the app opens so far, and no title has been tried on a real TV yet.
 - **Your favourite apps, one tap away** (LG, Samsung, Android TV, Roku). Pick them once (`apps = ["Netflix", "YouTube", "Shahid", "Plex"]`) and the Omarchy remote, the Mac app and `rimokon web` show the same buttons, only for the apps the current TV can open. `rimokon apps` says which; `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging set up; without it, only the apps Rimokon knows by name). [More](docs/using-beam.md#app-buttons-your-favourites).
 - **YouTube** (LG, Samsung, Android TV). Play any video on the TV. If your LG asks [“Who's watching?”](docs/using-beam.md#youtube-playback-on-lg), choose an account on the TV. The remote window searches YouTube, and a YouTube link pasted into any of its boxes (or the caster's, or `rimokon web`'s) opens in the TV's YouTube app (from its `t=` start time, on LG and Android TV), and on LG you also get the live position and seeking, and can show a search's results on the TV itself, full screen, to pick with the arrows (Shift+Enter in the remote, or `rimokon youtube search --on-tv "query"`). On an Android TV with network debugging, the position of whatever plays, in any app, and seeking.
 - **See the TV's screen from your desk** (LG, Android TV with network debugging). `rimokon shot` saves a screenshot of the TV, and `rimokon peek` opens a window that follows its screen.

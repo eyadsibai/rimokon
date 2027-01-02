@@ -80,7 +80,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = shows: save, list or remove the shows on the remote
   rimokon shows               your saved shows and their apps
   rimokon shows add NAME [--kind movie|series|episode]
-                              paste a public title link at the prompt or on stdin
+                              paste a title's link, or what its Share button copied, at the
+                              prompt or on stdin
   rimokon shows remove NAME   forget the button
 = app: open an app (no name: list them)
   rimokon app [<name|id>] [--params JSON]
@@ -262,8 +263,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = mpris: the TV as a media player for media keys
   rimokon mpris               show TV playback and casting as a media player (MPRIS), so
                               media keys and the desktop's player widget control the TV
-= palette: search saved rooms, apps and scenes on Linux
-  rimokon palette             search rooms, apps and scenes on Linux (Quickshell)
+= palette: search saved rooms, apps, shows and scenes on Linux
+  rimokon palette             search rooms, apps, shows and scenes on Linux (Quickshell)
   rimokon palette --json      list local choices without connecting to a device
   rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets

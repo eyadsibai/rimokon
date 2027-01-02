@@ -18,6 +18,8 @@ type paletteRow struct {
 	Targets, Capabilities, Devices []string
 	Revision                       string
 	Confirm                        bool
+	Service                        string
+	AppOnly                        bool `json:"app_only"`
 }
 
 func paletteRows(t *testing.T, h *contract.Home) []paletteRow {
