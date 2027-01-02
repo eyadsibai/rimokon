@@ -485,3 +485,36 @@ func TestALineOfABroadcastHasItsRoom(t *testing.T) {
 		})
 	}
 }
+
+// What comes into the open caster has a place of its own: a library, more TVs to play on, a broadcast. Qt 6.4 laid such a
+// row on the next one, as it isn't done with all of a new window's layouts (plain/Quickshell/FloatingWindow.qml).
+func TestWhatComesIntoTheCasterHasItsPlace(t *testing.T) {
+	for _, library := range []bool{false, true} {
+		t.Run(fmt.Sprintf("with a library %t", library), func(t *testing.T) {
+			t.Parallel()
+			s := newPerson(t, fakeStatus)
+			s.edit("shell.qml", "    function testLeaveBox(", "    function testRefresh(): void { media.refresh() }\n    function testLeaveBox(")
+			if library {
+				s.rimokonIs(noLibraries, aLibrary)
+			}
+			s.at = "cast"
+			s.opens()
+			placed := func(what string, want func(looked) bool) {
+				t.Helper()
+				l := s.sees("cast", what, func(l looked) bool { return want(l) && slices.Contains(l.Buttons, "nas") == library })
+				if on := l.covered(); len(on) > 0 {
+					t.Errorf("with %s these lie on one another:\n%s", what, strings.Join(on, "\n"))
+				}
+			}
+			placed("its videos", func(l looked) bool { return l.text("Holiday") })
+			s.write("status.json", replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},`+
+				`{"id":"den","kind":"lg","host":"127.250.250.251","can_cast":true}]`), 0600)
+			s.call("testRefresh")
+			placed("a second TV", func(l looked) bool { return slices.Contains(l.Buttons, "den") })
+			s.says("cast", `{"state":"playing","title":"Holiday","index":0,"position":5,"duration":60,"queue":[{"title":"Holiday"}],"group":[`+
+				`{"name":"living_room","kind":"lg","state":"playing"},{"name":"den","kind":"lg","state":"connecting"}]}`)
+			placed("a broadcast", func(l looked) bool { return l.text("den · connecting") })
+			s.quit()
+		})
+	}
+}

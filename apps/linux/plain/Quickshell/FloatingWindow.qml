@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Window
 
 // A window of the desktop's. It opens at its implicit size; its limits and the desktop size it after that.
@@ -26,6 +27,19 @@ Window {
     if (!visible) return
     width = Math.max(minimumWidth, Math.min(maximumWidth, width))
     height = Math.max(minimumHeight, Math.min(maximumHeight, height))
+  }
+
+  // A new window has layouts that Qt 6.4 isn't done with, and it passes over what changes in those later: a row that comes
+  // lay on the next one, and a text that took another line was cut off. A look at each of them is the end of that. The
+  // windows' lists ask for another look when they change (plain/qs/Rimokon/Repeater.qml).
+  Component.onCompleted: Qt.callLater(settle)
+  function settle() {
+    let look = function(item) {
+      if (!item.visible) return
+      if (item.ensurePolished && (item instanceof RowLayout || item instanceof ColumnLayout || item instanceof GridLayout)) item.ensurePolished()
+      for (let i = 0; i < item.children.length; i++) look(item.children[i])
+    }
+    look(contentItem)
   }
 
   // Closed by the person, it's only hidden: the windows decide what follows. (A closed last window would
