@@ -23,6 +23,23 @@ struct RemoteView: View {
     let menuStore: Store
 
     var body: some View {
+        // The question is here, and not at the picker: each remote below has its own, and the TV's answer can put
+        // another one in the window while the question is open
+        ZStack { remote }
+            .alert("Switch remote?", isPresented: Binding(get: { store.picked != nil }, set: { if !$0 { store.picked = nil } }),
+                   presenting: store.picked) { picked in
+                Button("Switch") { store.selectDevice(picked) }
+                Button("Cancel", role: .cancel) {}
+            } message: { picked in
+                Text("Control \(title(picked)) instead?")
+            }
+    }
+
+    private func title(_ picked: String) -> String {
+        store.speakers.first(where: { "speaker:" + $0.id == picked })?.title ?? store.currentTV?.title ?? "TV"
+    }
+
+    @ViewBuilder private var remote: some View {
         if store.speakerMode {
             VStack(alignment: .leading, spacing: 14) {
                 DevicePicker(confirmSwitch: true)

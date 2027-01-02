@@ -87,6 +87,8 @@ final class Store: ObservableObject {
         if let selectedSpeakerID { return "speaker:" + selectedSpeakerID }
         return "tv:" + (currentTV?.id ?? "")
     }
+    /// What was picked in a Remote, until the question about it is answered.
+    @Published var picked: String?
     var speakerTitle: String {
         speakers.first(where: { $0.id == selectedSpeakerID })?.title
             ?? selectedSpeakerID?.replacingOccurrences(of: "_", with: " ").capitalized ?? "Speaker"

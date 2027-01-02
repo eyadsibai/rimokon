@@ -4,8 +4,6 @@ import SwiftUI
 struct DevicePicker: View {
     @EnvironmentObject var store: Store
     private let confirmSwitch: Bool
-    @State private var pendingSelection = ""
-    @State private var showingConfirmation = false
 
     init(confirmSwitch: Bool = false) {
         self.confirmSwitch = confirmSwitch
@@ -14,7 +12,7 @@ struct DevicePicker: View {
     var body: some View {
         let unavailable = store.speakerMode && !store.speakers.contains(where: { $0.id == store.selectedSpeakerID })
         if store.speakers.count + (store.currentTV == nil ? 0 : 1) + (unavailable ? 1 : 0) > 1 {
-            Picker("Device", selection: Binding(get: { store.deviceSelection }, set: choose)) {
+            Picker("Device", selection: Binding(get: { store.picked ?? store.deviceSelection }, set: choose)) {
                 if let tv = store.currentTV {
                     Label(tv.title, systemImage: "tv").tag("tv:" + tv.id)
                 }
@@ -26,25 +24,13 @@ struct DevicePicker: View {
                         .tag("speaker:" + speaker.id)
                 }
             }
-            .alert("Switch remote?", isPresented: $showingConfirmation) {
-                Button("Switch") { store.selectDevice(pendingSelection) }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Control \(pendingTitle) instead?")
-            }
         }
-    }
-
-    private var pendingTitle: String {
-        store.speakers.first(where: { "speaker:" + $0.id == pendingSelection })?.title
-            ?? store.currentTV?.title ?? "TV"
     }
 
     private func choose(_ selection: String) {
         guard selection != store.deviceSelection else { return }
         if confirmSwitch {
-            pendingSelection = selection
-            showingConfirmation = true
+            store.picked = selection   // RemoteView asks
         } else {
             store.selectDevice(selection)
         }

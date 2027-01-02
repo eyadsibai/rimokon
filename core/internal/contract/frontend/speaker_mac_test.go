@@ -48,9 +48,8 @@ func TestMacSpeakerRemoteOwnsItsSelection(t *testing.T) {
 		t.Error("the remote uses the shared panel selection")
 	}
 	remote := read(t, "macos", "Sources", "Beam", "RemoteView.swift")
-	picker := read(t, "macos", "Sources", "Beam", "SpeakerControls.swift")
 	if strings.Count(remote, "DevicePicker(confirmSwitch: true)") != 3 ||
-		!strings.Contains(picker, `.alert("Switch remote?"`) {
+		!strings.Contains(remote, `.alert("Switch remote?"`) {
 		t.Error("a running Remote must ask before changing rooms")
 	}
 }

@@ -73,6 +73,7 @@ struct AppTests {
         ("a key held as the remote stops", heldAtTheEnd),
         ("the outputs in the panel", outputsInThePanel),
         ("the outputs in a remote, which asks first", outputsInARemote),
+        ("a question that's open as the TV answers", pickedBeforeTheTVAnswers),
         ("a remote that leaves its TV", leavingATV),
         ("what ends a held key", lettingGo),
         ("a key held on the keyboard", heldOnTheKeyboard),
@@ -873,13 +874,15 @@ struct AppTests {
         let shown = Shown(RemoteView(menuStore: menu).environmentObject(store).environmentObject(Caster(store: menu)))
         defer { shown.close() }
         func choose(_ title: String, _ answer: String) async throws {
-            let now = store.deviceSelection
+            let now = store.deviceSelection, shows = shown.output()
             shown.choose(title)
             try await until("the question before \(title)") { shown.button(answer) != nil }
             try check(store.deviceSelection == now, "it went to \(title) without an answer")
             shown.button(answer)?.performClick(nil)
             try await until("the question to go") { shown.button(answer) == nil }
-            if answer == "Cancel" { try check(store.deviceSelection == now, "it went to \(title) after all") }
+            guard answer == "Cancel" else { return }
+            try check(store.deviceSelection == now, "it went to \(title) after all")
+            try await until("the picker to show \(shows ?? "nothing") again") { shown.output() == shows }
         }
         try await offers(shown, "a TV's remote")
         Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20), others: ["den"])
@@ -891,12 +894,36 @@ struct AppTests {
         defer { Fake.letGo("status") }
         try await choose("Living", "Switch")
         try check(!store.speakerMode && !store.loaded, "the TV's controls are there before it answers")
-        // The speaker's picker is there for a moment more, and its question would go with it
+        // The next press is on the picker that comes now, not on the speaker's, which goes
         try await until("the speaker's controls to go") { shown.all(NSSlider.self).isEmpty }
         try await offers(shown, "a remote whose TV hasn't answered")
         try await choose("Kitchen · Sonos", "Cancel")
         Fake.letGo("status")
         try await until("the TV") { settled(store) && store.loaded }
+    }
+
+    /// The TV's answer puts its own remote in the window, and what was picked before it still waits for a word.
+    @MainActor
+    static func pickedBeforeTheTVAnswers() async throws {
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20))
+        let menu = try await opened()
+        let store = try await opened(speaker: "kitchen", polls: false)
+        let shown = Shown(RemoteView(menuStore: menu).environmentObject(store).environmentObject(Caster(store: menu)))
+        defer { shown.close() }
+        try await until("the speaker's remote") { shown.level() == 20 && settled(store) }
+        Fake.hold("status")
+        defer { Fake.letGo("status") }
+        store.selectDevice("tv:living")
+        try await until("the remote of a TV that hasn't answered") { Fake.held("status") && shown.all(NSSlider.self).isEmpty }
+        try await offers(shown, "a remote whose TV hasn't answered")
+        shown.choose("Kitchen · Sonos")
+        try await until("the question") { shown.button("Switch") != nil }
+        Fake.letGo("status")
+        try await until("the TV's own remote") { store.loaded && shown.pad() > 0 }
+        try await Task.sleep(nanoseconds: 500_000_000)   // a question that goes is off the screen by then
+        try check(shown.button("Switch") != nil && !store.speakerMode, "the TV's answer took the question away")
+        shown.button("Switch")?.performClick(nil)
+        try await until("the speaker that was picked") { store.speakerMode && settled(store) && shown.level() == 20 }
     }
 
     /// Its pipe ends, and nothing of that time is there when it comes back.
@@ -1053,6 +1080,9 @@ final class Shown {
 
     /// What can be controlled, in the picker that has the speaker.
     func outputs() -> [String] { devices?.itemTitles ?? [] }
+
+    /// The one it shows.
+    func output() -> String? { devices?.titleOfSelectedItem }
 
     func choose(_ title: String) {
         guard let devices, let at = devices.itemTitles.firstIndex(of: title) else { return }
