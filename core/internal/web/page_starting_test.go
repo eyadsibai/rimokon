@@ -25,13 +25,15 @@ globalThis.clearTimeout = (t) => { timers = timers.filter((u) => u !== t); };
 const document = { body: { dataset: {} } }, all = {}, asked = [];
 const $ = (id) => all[id] ??= { hidden: true, value: "", textContent: "" };
 const poll = () => {}, heardAt = () => {}, syncTextButtons = () => {}, refreshControls = () => {};
-const plain = (name) => name.replace(/_/g, " "), linkKind = () => "youtube", opensApp = () => true;
+const plain = (name) => name.replace(/_/g, " "), linkKind = () => "youtube", opensApp = () => true, isLink = (t) => t.startsWith("https:");
 globalThis.fetch = (url, { body }) => new Promise((done) => asked.push((ok, error) =>
   done({ status: 200, headers: { get: () => "" }, json: async () => ({ ok, error }) })));
 Object.defineProperty(globalThis, "navigator", { value: { language: LANGUAGE }, configurable: true });
 `
 	code := pageSection(t, text, "let state = null", "// An error stays") + pageSection(t, text, "// An error stays", "// An error in this page goes") +
-		pageSection(t, text, "async function act(", "function el(") + pageSection(t, text, "async function castLink()", `$("do-link").addEventListener`)
+		pageSection(t, text, "async function act(", "function el(") + pageSection(t, text, "async function castLink()", `$("do-link").addEventListener`) +
+		pageSection(t, text, "async function castLinkAll()", `$("do-link-all").addEventListener`) +
+		pageSection(t, text, "async function searchOnTv()", `$("do-tvsearch").addEventListener`)
 	const exercise = `
 const out = [], says = () => out.push($("toast").hidden ? "" : $("toast").textContent);
 const settle = async () => { for (let i = 0; i < 50; i++) await null; };
@@ -67,6 +69,15 @@ const send = (link) => { $("text").value = link; castLink(); };
   showWait({ for: "account", tv: "bed_room" }, "living"); says();   // moving there
   showWait(undefined, "living"); says();
   showWait({ for: "something new", tv: "living" }, "living"); says();
+
+  for (const instead of [searchOnTv, castLinkAll]) {                // these take its place too
+    const first = asked.length;
+    send("https://youtu.be/four"); await pass(4);
+    $("text").value = instead === searchOnTv ? "cats" : "https://youtu.be/five";
+    instead();
+    asked[first](false, "YouTube on the TV was asked for something else meanwhile"); await settle(); says();
+    asked[first + 1](true); await pass(11);
+  }
   console.log(JSON.stringify(out));
 })();`
 	run := func(language string) (said []string) {
@@ -93,7 +104,7 @@ const send = (link) => { $("text").value = link; castLink(); };
 		waking, account := words[0], words[1]
 		want := []string{sending, "", waking, account, silent, silent, account, plays, "cats", "true", "",
 			account, account, "YouTube was closed on the TV", "https://youtu.be/three", "",
-			account + " (bed room)", "", ""}
+			account + " (bed room)", "", "", "Searching on the TV…", "Casting to every TV…"}
 		if got := run(language); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n got %q\nwant %q", language, got, want)
 		}

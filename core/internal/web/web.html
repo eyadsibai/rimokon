@@ -301,7 +301,8 @@ function showWait(waits, here) {
   const words = VIDEO_WAITS[waits?.for] || "";
   hold(words && waits.tv && waits.tv !== here ? `${words} (${plain(waits.tv)})` : words);
 }
-// The last video sent from here. It takes the place of one that still waits, whose end isn't worth a word then
+// The last video, or search on the TV, sent from here. It takes the place of a video that still waits, whose end
+// isn't worth a word then
 let lastStart = 0;
 async function startVideo(action, body) {
   const mine = ++lastStart;
@@ -942,6 +943,7 @@ async function castLinkAll() {
   if (!url || linkKind(url) === "youtubeNoVideo") return castLink();
   $("results").hidden = true;
   toast("Casting to every TV…");
+  lastStart++;
   if (await act("link", { url, all: true })) clearText(url);
 }
 $("do-link-all").addEventListener("click", castLinkAll);
@@ -978,6 +980,7 @@ async function searchOnTv() {
   if (!q) return;
   if (isLink(q)) { castLink(); return; }   // a pasted link plays, as from every box
   toast(demo ? "Sending to the simulated TV…" : "Searching on the TV…");
+  lastStart++;
   const j = await act("tvsearch", { q }, false);
   if (j) {
     $("text").value = "";
