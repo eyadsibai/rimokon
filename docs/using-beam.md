@@ -41,10 +41,21 @@ searching the network for TVs and speakers...
   1) LG webOS TV OLED83C1PVA — 192.0.2.20  (LG webOS: full control)
   2) BRAVIA 4K VH2 — 192.0.2.31  (Android/Google TV: full control)
 
-Which TV? [1-2] 1
+Which TV? [1-2, or a for all] 1
+name for LG webOS TV OLED83C1PVA (192.0.2.20)? (one word, like living_room) [lg] living_room
+setting up LG webOS TV OLED83C1PVA (192.0.2.20) as living_room
 connecting (if the TV asks whether to allow this machine, accept it)...
-use the Sonos Arc Ultra at 192.0.2.40 for volume? [Y/n]
+Accept the pairing prompt on the TV...
+save the speakers found (Living Room 192.0.2.40)? [Y/n]
+send living_room's volume and mute to the speaker living_room? [Y/n]
 your firewall (ufw) would block casting; allow the TV to reach this machine? (asks for sudo) [Y/n]
+running:  sudo cat /etc/ufw/user.rules
+adding:   rimokon cast (tcp+udp 8765)
+running:  sudo ufw allow from 192.0.2.20 to any port 8765 comment 'rimokon: rimokon cast (tcp+udp 8765)'
+done. 192.0.2.20 can now reach this machine for casting.
+
+* living_room    lg         192.0.2.20       speaker=living_room
+
 done. Try: rimokon status
 ```
 
@@ -1954,7 +1965,7 @@ Each command ends with a number, its exit code, that says what became of it:
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as neither Quickshell nor Qt 6's `qml` command is installed (4), or as this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 
-What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. With several TVs or speakers set up, the name of the one that it's about comes next, as in `rimokon: bedroom: TV not reachable`. `rimokon vol` prints the level and nothing else, so a script can put it back:
 
 ```sh
 before=$(rimokon vol)
@@ -2015,9 +2026,9 @@ On an Android TV [that listens](#talking-to-an-android-tv), `VOICE` is among the
 Every part of Rimokon writes one log, `~/.local/state/rimokon/rimokon.log` (under `$XDG_STATE_HOME` when it's set; the same path on a Mac), readable only by you. Past 1 MB it moves to `rimokon.log.1`, and one older file is kept. Each line is one event:
 
 ```text
-2026-12-11T15:48:11.120+0300 rimokon INFO [4242] tv youtube: exit 0 in 3.02s
-2026-12-11T15:49:02.513+0300 rimokon ERROR [4310] tv volume: exit 1 in 4.10s: the TV doesn't answer; is it on?
-2026-12-11T15:49:02.400+0300 plugin WARN [2210] rimokon tv volume: exit 1: rimokon: the TV doesn't answer; is it on?
+2026-12-11T15:48:11.120+0300 rimokon INFO [4242] youtube: exit 0 in 3.02s
+2026-12-11T15:49:02.513+0300 rimokon ERROR [4310] vol: exit 1 in 14.06s: TV not reachable (no answer in 14 s). Is it on? Try: rimokon on
+2026-12-11T15:49:02.525+0300 plugin WARN [4322] rimokon vol …: exit 1: rimokon: TV not reachable (no answer in 14 s). Is it on? Try: rimokon on
 2026-12-11T15:50:10.004+0300 cast INFO [5120] playing (url, 1 of 3)
 2026-12-11T15:51:00.871+0300 web INFO [6001] POST /api/key 200 in 0.31s from 192.0.2.50
 ```
