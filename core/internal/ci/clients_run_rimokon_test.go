@@ -20,13 +20,16 @@ var oldCommand = map[string]*regexp.Regexp{
 	".swift": regexp.MustCompile(`\b(?:run|start|fire|spawn|which)\("(beam|beam-core|cast|dlna|tv-screen)"`),
 }
 
+// runIf is what decides which words the clients' own run() is given: either list is what comes after rimokon.
+var runIf = regexp.MustCompile(`\brun\([^()\[\]]*\? `)
+
 func oldCommandsRun(clients map[string]string) (problems []string) {
 	for file, text := range clients {
 		for i, line := range strings.Split(text, "\n") {
 			if strings.HasPrefix(strings.TrimSpace(line), "//") {
 				continue
 			}
-			if said := oldCommand[filepath.Ext(file)].FindStringSubmatch(line); said != nil {
+			if said := oldCommand[filepath.Ext(file)].FindStringSubmatch(runIf.ReplaceAllString(line, "run(")); said != nil {
 				problems = append(problems, fmt.Sprintf("%s:%d runs %s, which no package installs: %s", file, i+1, strings.Join(said[1:], ""), strings.TrimSpace(line)))
 			}
 		}
@@ -70,6 +73,8 @@ func TestOldCommandsCheckFindsAPlantedOne(t *testing.T) {
 		{"a.qml", `    'if out=$(beam ${2:+-t "$2"} tv shot 2>&1); then '`, true},
 		{"a.qml", `    command: ["rimokon", "cast", "watch"]`, false},
 		{"a.qml", `    command: rimokon(["cast"].concat(args, ["--stdin"])),`, false},
+		{"a.qml", `    if (!run(on.from === "cast" ? ["cast", "pause"] : ["pause"], label)) return`, false},
+		{"a.qml", `    p.command = on ? ["cast", "pause"] : ["rimokon", "pause"]`, true},
 		{"a.qml", `    // the state, from ["cast", "watch"]`, false},
 		{"a.qml", `    visible: remote.tab === "cast"`, false},
 		{"a.swift", `        w.start("cast", ["watch"])`, true},
