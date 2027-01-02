@@ -4,9 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -16,7 +14,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	beamconfig "github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
 // The wireless screen's contract tests (contract/screen, screentv, screensetup) share this: a
@@ -24,9 +21,7 @@ import (
 // tests/contract/screen_harness.py.
 //
 // The tests run it as its users do, `beam screen ...`, and check what it prints, its exit code,
-// the files it leaves and what became of the desktop. It was a bash script until 0.7, which
-// tests/fixtures/screen/tv-screen-0.7.bash keeps: a screen either one started, the other must be
-// able to stop.
+// the files it leaves and what became of the desktop.
 //
 // SAFETY. The computer this runs on may be someone's desktop, and beam screen changes one: it
 // adds monitors, moves the sound and stops services. A home here has nothing of the real one.
@@ -36,8 +31,7 @@ import (
 // suite's Main; the seal lets through only a Hyprland instance named sim-<n> and a
 // SCREEN_DESKTOP in the home.
 //
-// The waits between looks are a tenth of their length (BEAM_TEST_SCREEN_PACE; for the old bash
-// script, the home's `sleep`).
+// The waits between looks are a tenth of their length (BEAM_TEST_SCREEN_PACE).
 
 // OtherTV is a config with a TV beam can't wake or open Moonlight on, so the screen leaves it
 // alone: for the desktop's half. 127.250.250.250 is this computer, and nothing answers there.
@@ -68,63 +62,9 @@ func NewHome(t testing.TB) *Home {
 		c.Install(name)
 	}
 	c.Stub("hostname", `echo "`+Host+`"`)
-	// A tenth of each wait (the old script's own are 0.1 to 2 seconds)
-	sleep, err := exec.LookPath("sleep")
-	h.must(err)
-	c.Stub("sleep", `case $1 in 2) s=.2 ;; 1) s=.1 ;; 0.6) s=.06 ;; 0.5) s=.05 ;; 0.35) s=.035 ;; `+
-		`0.25) s=.025 ;; 0.1) s=.01 ;; *) s=$1 ;; esac`+"\nexec '"+sleep+"' $s")
 	h.Home = c.With("BEAM_TEST_SCREEN_PACE=0.1", "HYPRLAND_INSTANCE_SIGNATURE=sim-1", "SCREEN_DESKTOP="+h.Desk)
 	h.Reset(OtherTV...)
 	return h
-}
-
-// InstallLegacyScreen is only for the old/new desktop-state compatibility tests. The
-// frozen 0.7 script keeps its original settings invocation and desktop behavior. Its
-// removed Python dependency is represented by a Go stand-in for that exact fixture.
-func (h *Home) InstallLegacyScreen() {
-	h.t.Helper()
-	old, err := os.ReadFile(contract.Repo("tests", "fixtures", "screen", "tv-screen-0.7.bash"))
-	h.must(err)
-	bash, err := exec.LookPath("bash")
-	h.must(err)
-	// The old script belongs to its own fixture directory, separate from the
-	// standalone installation. Use bash's own path: Nix has no /usr/bin/env.
-	h.must(os.MkdirAll(h.Path("legacy/bin"), 0o700))
-	h.File("legacy/bin/tv-screen-old", strings.Replace(string(old), "#!/usr/bin/env bash", "#!"+bash, 1), 0o755)
-	h.must(os.Symlink(h.Path("legacy/bin/tv-screen-old"), h.Path("bin/tv-screen-old")))
-	h.Install("python3")
-}
-
-// legacyScreenSettings stands in for the old tvcommon.py's single env call. Both
-// compatibility tests use OtherTV (a configured Samsung, no speaker), so the exact
-// old output is fixed. This stand-in refuses to resolve any other profile or command.
-func legacyScreenSettings(args []string) int {
-	root := os.Getenv("HOME")
-	fail := func(why string) int {
-		message := "legacy tv-screen settings: " + why
-		fmt.Fprintln(os.Stderr, message)
-		if f, err := os.OpenFile(filepath.Join(root, "gone-runs"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600); err == nil {
-			fmt.Fprintln(f, message)
-			f.Close()
-		}
-		return 2
-	}
-	path := filepath.Join(root, "legacy/share/beam/tvcommon.py")
-	if len(args) != 5 || args[0] != "-B" || filepath.Clean(args[1]) != path || args[2] != "env" || args[3] != "--tv" ||
-		(args[4] != "" && args[4] != "desk") {
-		return fail("unexpected invocation of the removed Python tool")
-	}
-	conf, err := beamconfig.ReadSettings(filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "beam/config.toml"))
-	if err != nil || conf.Len() != 2 || conf.Value("BEAM_TV") != "desk" || conf.Value("BEAM_TV_desk") != "samsung 127.250.250.250" {
-		return fail("expected the OtherTV fixture config")
-	}
-	learned, err := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "beam/learned"))
-	if (err != nil && !os.IsNotExist(err)) || len(bytes.TrimSpace(learned)) != 0 {
-		return fail("unexpected learned settings in the OtherTV fixture")
-	}
-	fmt.Print("BEAM_TV=desk\nBEAM_TV_KIND=samsung\nBEAM_TV_HOST=127.250.250.250\n" +
-		"BEAM_SONOS_NAME=''\nBEAM_SONOS_HOST=''\nBEAM_SPEAKER_KIND=''\nBEAM_SPEAKER_OPTS=''\nBEAM_CONFIGURED=1\n")
-	return 0
 }
 
 // With is the home with these variables set too, for the runs made through it.

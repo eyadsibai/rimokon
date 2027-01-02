@@ -6,8 +6,7 @@
 // setup and pair are in contract/screensetup. It was tests/contract/test_screen.py.
 //
 // Every program that acts on a desktop is a stand-in (contract/desktop, which says how this is
-// kept off the real one). What the bash tv-screen of 0.7 did otherwise is in
-// docs/go-redesign.md.
+// kept off the real one).
 package screen
 
 import (

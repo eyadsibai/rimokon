@@ -2,7 +2,6 @@ package ci
 
 import (
 	"context"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -235,15 +234,7 @@ func pythonTrackedSourceProblems(root string, paths []string) ([]string, error) 
 		if err != nil {
 			return nil, err
 		}
-		source := string(data)
-		// The former screen implementation is a frozen differential fixture.
-		// Its Python commands run only against native test stand-ins. Keep its
-		// shell shebang checked, while leaving the recorded body unchanged.
-		if path == "tests/fixtures/screen/tv-screen-0.7.bash" &&
-			fmt.Sprintf("%x", sha256.Sum256(data)) == "3c15bf961c0e952c8422b7c0cdfd28d7126f2de22d4dbf8606964482ebf45a4c" {
-			source, _, _ = strings.Cut(source, "\n")
-		}
-		if lines := pythonSourceProblems(source); len(lines) != 0 {
+		if lines := pythonSourceProblems(string(data)); len(lines) != 0 {
 			problems = append(problems, fmt.Sprintf("%s has retired Python commands or dependencies on lines %v", path, lines))
 		}
 	}
@@ -358,8 +349,6 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 	t.Run("tracked active sources", func(t *testing.T) {
 		root, home := t.TempDir(), t.TempDir()
 		ciWorkflowGit(t, home, root, "init", "-q", "-b", "main")
-		fixture := "tests/fixtures/screen/tv-screen-0.7.bash"
-		frozen := packagingRead(t, filepath.Join(packagingRoot(t), fixture))
 		for _, tc := range []struct {
 			path, contents string
 			mode           os.FileMode
@@ -383,7 +372,6 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 			{"tools/nonexec", "#!/bin/sh\npython3 old-script\n", 0600},
 			{"docs/history.md", "run: python3 old-script\n", 0600},
 			{"tests/frozen/python-words.json", "run: python3 old-script\n", 0600},
-			{fixture, frozen, 0700},
 		} {
 			full := filepath.Join(root, tc.path)
 			if err := os.MkdirAll(filepath.Dir(full), 0700); err != nil {
@@ -439,13 +427,6 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 		}
 		if !slices.Contains(problems, "tools/nonexec has retired Python commands or dependencies on lines [2]") {
 			t.Errorf("non-executable script's Python command was not detected: %v", problems)
-		}
-		if err := os.WriteFile(filepath.Join(root, fixture), []byte(frozen+"\npython3 new-script\n"), 0700); err != nil {
-			t.Fatal(err)
-		}
-		changed, err := pythonTrackedSourceProblems(root, []string{fixture})
-		if err != nil || len(changed) != 1 || !strings.Contains(changed[0], "retired Python commands") {
-			t.Errorf("altered frozen script = %v, %v", changed, err)
 		}
 	})
 	t.Run("untrusted ancestor symlink", func(t *testing.T) {

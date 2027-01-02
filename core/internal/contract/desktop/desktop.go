@@ -47,7 +47,6 @@ func Programs() map[string]func(args []string) int {
 	for _, name := range Names {
 		p[name] = func(args []string) int { return Main(name, args) }
 	}
-	p["python3"] = legacyScreenSettings // installed only by InstallLegacyScreen
 	return p
 }
 
@@ -66,8 +65,7 @@ type Monitor struct {
 	Disabled    bool     `json:"disabled,omitempty"` // shown by `monitors all` alone
 }
 
-// Float is a number as Python writes one: 165.0, not 165 (the bash tv-screen of 0.7 reads it
-// with jq).
+// Float is a number with a point, as hyprctl writes one: 165.0, not 165.
 type Float float64
 
 func (f Float) MarshalJSON() ([]byte, error) {
