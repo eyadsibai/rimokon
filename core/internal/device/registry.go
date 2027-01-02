@@ -172,6 +172,10 @@ type Kind struct {
 	// receiver has the sound (HDMI-CEC), when it plays the sound itself (Fire TV), or never (Roku).
 	NoLevel bool
 
+	// NoInfo is a TV that isn't known to act on the INFO key, the remotes' (i) (HDMI-CEC: no TV is documented to act on
+	// DISPLAY_INFORMATION). Its pipe and its status say so, and the remotes have no such key for it. INFO is still sent when asked.
+	NoInfo bool
+
 	// InputNumbers is a TV whose inputs are numbers alone, HDMI 1 and on: it can't say which it has (Session.Inputs).
 	InputNumbers bool
 	// NoInputs is a TV with keys whose inputs can't be switched from here.
