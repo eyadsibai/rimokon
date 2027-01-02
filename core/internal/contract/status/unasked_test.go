@@ -48,14 +48,13 @@ func TestOnlyAPersonsCommandPairs(t *testing.T) {
 			{"status --json", false}, {"apps --json", false}, {"apps --json --refresh", false}, {"apps --all --json", false}, {"status --all --json", false},
 			{"vol up", true}, {"tv key UP", true}, {"apps", true}, {"tv pipe", true},
 		} {
-			if c.words == "tv pipe" && kind == "samsung" { // it has none
-				continue
-			}
 			t.Run(kind+"/"+c.words, func(t *testing.T) {
 				t.Parallel()
 				h, asked := unpaired(t, kind)
 				p := h.Start(strings.Fields(c.words)...)
-				p.CloseInput()
+				if c.words != "tv pipe" { // it would end before a Samsung is connected to
+					p.CloseInput()
+				}
 				r := p.Wait()
 				time.Sleep(200 * time.Millisecond)
 				t.Logf("asked %d times; exit %d %q", asked(), r.Code, r.Err)
@@ -73,35 +72,35 @@ func TestOnlyAPersonsCommandPairs(t *testing.T) {
 func TestARemoteThatConnectsAgainHasTheTVAskOnce(t *testing.T) {
 	refused := func(t *testing.T, h *contract.Home, says string) {
 		t.Helper()
-		p := h.Start("tv", "pipe", "--target")
-		p.CloseInput()
-		if r := p.Wait(); r.Code != 1 || !strings.Contains(r.Err, says) {
+		if r := h.Start("tv", "pipe", "--target").Wait(); r.Code != 1 || !strings.Contains(r.Err, says) {
 			t.Errorf("a pipe to a TV that isn't paired: exit %d %q", r.Code, r.Err)
 		}
 	}
 	const pairIt = "rimokon pair" // the remote's window may show it
-	t.Run("never paired", func(t *testing.T) {
-		t.Parallel()
-		h, asked := unpaired(t, "lg")
-		refused(t, h, "403 User denied access")
-		for range 3 {
-			refused(t, h.With("BEAM_NO_PAIRING=1"), pairIt)
-		}
-		if n := asked(); n != 1 {
-			t.Errorf("the TV asked %d times", n)
-		}
-	})
-	t.Run("forgotten", func(t *testing.T) {
-		t.Parallel()
-		f := forgets(t, "lg", to{})
-		before := f.asked()
-		for range 4 {
-			refused(t, f.With("BEAM_NO_PAIRING=1"), pairIt)
-		}
-		if n := f.asked() - before; n != 1 {
-			t.Errorf("the TV asked %d times", n)
-		}
-	})
+	for kind, denied := range map[string]string{"lg": "403 User denied access", "samsung": "It refuses this computer"} {
+		t.Run(kind+", never paired", func(t *testing.T) {
+			t.Parallel()
+			h, asked := unpaired(t, kind)
+			refused(t, h, denied)
+			for range 3 {
+				refused(t, h.With("BEAM_NO_PAIRING=1"), pairIt)
+			}
+			if n := asked(); n != 1 {
+				t.Errorf("the TV asked %d times", n)
+			}
+		})
+		t.Run(kind+", forgotten", func(t *testing.T) {
+			t.Parallel()
+			f := forgets(t, kind, to{})
+			before := f.asked()
+			for range 4 {
+				refused(t, f.With("BEAM_NO_PAIRING=1"), pairIt)
+			}
+			if n := f.asked() - before; n != 1 {
+				t.Errorf("the TV asked %d times", n)
+			}
+		})
+	}
 }
 
 // Nor does a sleep timer when it goes off, though a person set it: nobody may be there by then.
