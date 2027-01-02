@@ -277,11 +277,12 @@ const keys = () => {
     !$("s-apps").hidden && "apps"].filter(Boolean).join(" ");
 };
 startSimple(() => {});
-const out = {}, apps = [{ id: "netflix", label: "Netflix" }];
+const out = {}, noLevel = {}, apps = [{ id: "netflix", label: "Netflix" }];
 const show = (name, s) => {
   state = null; drawn = null;
   render(s);
   out[name] = keys();
+  noLevel[name] = $("s-level").hidden;
   for (const b of [...$("s-plays").children, ...$("s-apps").children]) assert(b.textContent, name + ": a key has no word");
 };
 const box = (tv) => ({ id: "box", on: true, reachable: true, volume: 12, muted: false, ...tv });
@@ -295,11 +296,15 @@ show("dlna, this computer's sound over Bluetooth", { tv: dlna, cast: { ...sound,
 show("dlna, a cast on speakers", { tv: dlna, cast: { state: "playing", speakers: ["kitchen"] } });
 show("chromecast, casting", { tv: google, cast: { state: "paused", tv: "box" } });
 show("lg, off", { tv: box({ ...kinds[0].tv, on: false, volume: null }) });
+assert(!$("s-level").hidden, "the place of its level goes with it");
 show("chromecast, away", { tv: box({ ...google, on: false, reachable: false, volume: null }) });
 const speaker = (...actions) => ({ speaker: { id: "arc", reachable: true, volume: 20 },
   contextual: { route: "speaker", source: "s1", controls: actions.map((action) => ({ action, enabled: true })) } });
 show("a speaker", speaker("volume_up", "volume_down", "mute", "pause"));
 show("a speaker that only mutes", speaker("mute"));
+
+// A TV that never says its level has no empty line for it
+assert.deepEqual(kinds.map((k) => k.tv.backend).filter((kind) => noLevel[kind]), ["firetv", "roku", "cec"]);
 
 // An answer without the TV leaves the keys as they were, and says what's wrong. Then the TV is there again
 show("chromecast", { tv: google });
