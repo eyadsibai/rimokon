@@ -5,7 +5,7 @@ struct Scene: Identifiable, Hashable {
     let name: String
     let description: String
     var id: String { name }
-    var title: String { name.prefix(1).uppercased() + name.dropFirst() }
+    var title: String { name.prefix(1).uppercased() + name.dropFirst().replacingOccurrences(of: "_", with: " ") }
     var symbol: String {
         switch name {
         case "off": return "power"

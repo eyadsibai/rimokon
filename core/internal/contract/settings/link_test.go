@@ -214,10 +214,7 @@ func TestLink_AReadOnlyConfigThatExplicitlyClearsSpeaker(t *testing.T) {
 	h := newHome(t)
 	text := "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.50'\nspeaker = ''\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n"
 	real := h.readOnly(text, nil)
-	got := h.Beam("link", "arc")
-	if got.Code != 2 || !strings.Contains(got.Err, "read-only") {
-		t.Errorf("link accepted an overridden speaker: exit %d, %q", got.Code, got.Err)
-	}
+	h.Beam("link", "arc").Want(2, "", h.readOnlyWhy("sets speaker = '' on [tv.den]"))
 	if h.exists(learnedFile) {
 		t.Error("learned a link that cannot take effect")
 	}

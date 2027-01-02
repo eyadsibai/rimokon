@@ -168,18 +168,25 @@ const lull = 250 * time.Millisecond
 // nothing to give, and a TV that gets nothing stops.
 func (s *macStream) Read(p []byte) (int, error) {
 	for len(s.left) == 0 {
+		var part []byte
+		more, silence := true, false
 		select {
-		case part, more := <-s.parts:
-			if !more {
-				return 0, s.end
+		case part, more = <-s.parts: // what waits goes first, however long ago the TV took the last
+		default:
+			select {
+			case part, more = <-s.parts:
+			case <-time.After(time.Until(s.upTo.Add(lull))):
+				silence = true
 			}
-			s.left, s.upTo = part, time.Now()
-		case <-time.After(time.Until(s.upTo.Add(lull))):
-			// After a pause of the TV it's no more than this, as what it missed is over
-			now := time.Now()
-			gone := min(now.Sub(s.upTo), 2*lull)
-			s.left, s.upTo = make([]byte, int(gone.Seconds()*macSoundRate)*macSoundFrame), now
 		}
+		if !more {
+			return 0, s.end
+		}
+		now := time.Now()
+		if silence { // after a pause of the TV it's no more than this, as what it missed is over
+			part = make([]byte, int(min(now.Sub(s.upTo), 2*lull).Seconds()*macSoundRate)*macSoundFrame)
+		}
+		s.left, s.upTo = part, now
 	}
 	n := copy(p, s.left)
 	s.left = s.left[n:]

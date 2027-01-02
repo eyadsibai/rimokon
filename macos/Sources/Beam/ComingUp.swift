@@ -15,7 +15,7 @@ struct ComingUp: Equatable {
         guard let at = ISO8601DateFormatter().date(from: row.str("at")), !scene.isEmpty || !command.isEmpty else { return nil }
         self.at = at
         if !scene.isEmpty {
-            what = "scene " + scene
+            what = "scene " + scene.replacingOccurrences(of: "_", with: " ")
         } else if command == "vol" {
             what = "volume \(Int(row.num("level")))"
         } else if command == "app" {

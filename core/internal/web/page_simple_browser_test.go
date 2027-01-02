@@ -151,7 +151,10 @@ func simplePages(t *testing.T) map[string]string {
 		return &slowTV{volume: func(context.Context) (device.Volume, error) { return device.Volume{Level: 12, Known: true}, nil }}, nil
 	}
 	_, key := pass(t, s, 3*time.Hour, 40)
-	pages["a guest"] = serving(t, s) + "/guest/simple?t=" + key
+	_, days := pass(t, s, 72*time.Hour, 40)
+	at := serving(t, s)
+	pages["a guest"] = at + "/guest/simple?t=" + key
+	pages["a guest until another day"] = at + "/guest/simple?t=" + days
 	return pages
 }
 

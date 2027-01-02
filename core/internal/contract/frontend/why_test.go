@@ -81,7 +81,10 @@ func phoneWords(t *testing.T) map[string][2]string {
 		return table + "\n}"
 	}
 	var said struct{ English, Arabic map[string]string } // by the reason, and by the English words
-	if err := json.Unmarshal(node(t, "console.log(JSON.stringify({ english: "+table("web.html", "whyNot")+", arabic: "+table("simple.html", "arabic")+" }))"), &said); err != nil {
+	js := "const said = " + table("simple.html", "said") + ", arabic = " + table("simple.html", "arabic") + `;
+for (const name in said.en) arabic[said.en[name]] ??= said.ar[name];  // as the page does: "Off" is one of these
+console.log(JSON.stringify({ english: ` + table("web.html", "whyNot") + `, arabic }))`
+	if err := json.Unmarshal(node(t, js), &said); err != nil {
 		t.Fatal(err)
 	}
 	words := map[string][2]string{}

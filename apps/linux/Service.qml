@@ -506,7 +506,7 @@ Item {
     if (run(args, strings.t("service.action.openApp").arg(button.label), "show", true))
       showNotice = button.appOnly ? strings.t("service.action.appOnly").arg(button.service) : ""
   }
-  function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
+  function runScene(name) { run([name], strings.t("service.action.scene").arg(name.replace(/_/g, " ")), "scene") }
   function tvKey(action) { run(["tv", action], action.charAt(0).toUpperCase() + action.slice(1), "key") }
 
   // For a command that's run for a press made then: once that's too late, the command does nothing and says so
@@ -644,8 +644,8 @@ Item {
     if (!canControlTV && !casting && castSpeakers.length === 0) return
     let there = on && tvs.some(function(t) { return t.id === on })
     let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
-    // The TV may refuse a jump, or a speaker another volume, and then the window says so
-    if (["seek", "prev", "vol"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
+    // The TV may refuse a jump, a speaker another volume, and the queue may have nothing there: then the window says so
+    if (["seek", "prev", "next", "vol"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     var job = jumpJob.createObject(root, { command: command })

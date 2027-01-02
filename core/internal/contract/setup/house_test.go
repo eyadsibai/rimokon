@@ -356,6 +356,29 @@ func TestSetup_AReadOnlyConfigKeepsItsCurrentTV(t *testing.T) {
 	}
 }
 
+// With speaker = "" in the config, a TV plays its own sound. Setup doesn't ask for a speaker there, and takes none by itself.
+func TestSetup_ATVThatPlaysItsOwnSoundGoesOnToDoSo(t *testing.T) {
+	const conf = "default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.9'\nspeaker = ''\n"
+	for name, readOnly := range map[string]bool{"a config": false, "one that can't be changed": true} {
+		t.Run(name, func(t *testing.T) {
+			h := newHome(t)
+			if readOnly {
+				h.readOnly(conf)
+			} else {
+				h.write(conf)
+			}
+			r := h.setup([]contract.Device{bravia, arc}, nil)
+			ended(t, r)
+			if strings.Contains(r.Out, "volume and mute") || !strings.HasPrefix(h.conf(), conf) {
+				t.Errorf("stdout %q; the config is %q", r.Out, h.conf())
+			}
+			if readOnly && !strings.Contains(r.Out, "\n  [speaker.living_room]\n  kind = 'sonos'\n  host = '192.0.2.16'\n") {
+				t.Errorf("without the lines to add: %q", r.Out)
+			}
+		})
+	}
+}
+
 func TestSetup_TheFirewall(t *testing.T) {
 	h := newHome(t)
 	h.ufw("", false)

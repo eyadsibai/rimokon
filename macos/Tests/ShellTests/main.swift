@@ -494,7 +494,7 @@ do {
         (["command": "play"], panel(".play")), (["command": "pause"], panel(".pause")), (["command": "stop"], panel(".stop")),
         (["command": "vol", "level": 0], panel(".vol", "0")), (["command": "app", "app": "Netflix"], panel(".app", "Netflix")),
         (["command": "wait-tv", "level": 60], panel(".wait-tv")), (["command": "message"], panel(".message")),
-        (["scene": "movie"], panel(".scene", "movie")), (["command": "newer"], "newer"),
+        (["scene": "movie_night"], panel(".scene", "movie night")), (["command": "newer"], "newer"),
     ]
     for (row, what) in whats {
         var row = row

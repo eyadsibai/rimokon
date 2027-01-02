@@ -27,7 +27,7 @@ func TestPage_ShowsWhatEachKindOfTVCanDo(t *testing.T) {
 		t.Fatal(err)
 	}
 	text := pageText(t)
-	code := pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do")
+	code := inWords(t) + pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do")
 	const setup = `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener() {} }
 const all = {}, $ = (id) => all[id] ??= new E();
@@ -101,7 +101,7 @@ console.log(JSON.stringify(out));
 // The demo is offline, whatever its TV can do: no search, and one on the TV only while YouTube is on it.
 func TestPage_DemoSearchesOnlyInYouTube(t *testing.T) {
 	text := pageText(t)
-	code := pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do") +
+	code := inWords(t) + pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do") +
 		pageSection(t, text, "function showDemo(s)", "async function poll()")
 	const setup = `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener() {} }
@@ -139,7 +139,7 @@ process.stdout.write(said.map(levelText).join(", "));
 	if want := "25, 0, , , -34.5 dB, 0.0 dB, Min, "; err != nil || string(out) != want {
 		t.Errorf("%v: %s, want %s", err, out, want)
 	}
-	if !strings.Contains(text, `$("vol").textContent = level;`) {
+	if !strings.Contains(text, `$("vol").textContent = inWords(level);`) {
 		t.Error("the page's level isn't that one")
 	}
 }
