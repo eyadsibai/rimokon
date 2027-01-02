@@ -214,6 +214,70 @@ func TestMessageOverAFilmWhoseTVGoesAway(t *testing.T) {
 	}
 }
 
+// A film that's asked for ends the message and plays. The TV may not say whether the message is still on it, and that
+// doesn't matter: the film comes in its place.
+func TestAFilmThatsAskedForEndsTheMessage(t *testing.T) {
+	for _, how := range []string{"play", "resume"} {
+		t.Run(how, func(t *testing.T) {
+			tv := filmOn(t, "dlna")
+			ask := []string{"resume"}
+			if how == "play" {
+				tv.ok("stop")
+				ask = []string{"play", tv.film}
+			}
+			p := tv.showMessage()
+			tv.tv.Names(func(string) string { return "" })
+			tv.ok(ask...)
+			if r := p.Wait(); r.Code != 1 || !strings.Contains(r.Err, "the TV doesn't say whether the message is still on it") {
+				t.Errorf("the message: %+v", r)
+			}
+			tv.tv.Names(nil)
+			tv.goesOn()
+		})
+	}
+}
+
+// Nothing comes in the message's place after a stop. So the film is stopped, and whoever asked for that is told that the
+// message may be left.
+func TestStopWithAMessageThatMayStay(t *testing.T) {
+	tv := filmOn(t, "dlna")
+	p := tv.showMessage()
+	tv.tv.Names(func(string) string { return "" })
+	const says = ": the message may still be on the TV. If it is, end it with the TV's remote\n"
+	if r := tv.Beam("cast", "stop"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("%+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 {
+		t.Errorf("the message: %+v", r)
+	}
+	tv.tv.Names(nil)
+	if st := tv.status(); st["state"] != "stopped" {
+		t.Errorf("the film isn't stopped: %v", st)
+	}
+	tv.ok("stop") // there's no message any more
+	tv.ok("resume")
+	tv.goesOn()
+}
+
+// With no film there, a stop that ends the message passes on how it ended: here the message has gone, and the TV doesn't
+// open the input from before again.
+func TestStopWithAMessageAndNoFilm(t *testing.T) {
+	tv := filmOn(t, "lg")
+	tv.ok("stop")
+	p := tv.showMessage()
+	must(t, tv.sim.Set(object{"errors": object{"ssap://system.launcher/launch": "500 Application error", "ssap://tv/switchInput": "500 Application error"}}))
+	const says = ": couldn't restore the previous app or input\n"
+	if r := tv.Beam("cast", "stop"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("%+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("the message: %+v", r)
+	}
+	if _, state := tv.on(); state == "PLAYING" {
+		t.Error("the message is still on")
+	}
+}
+
 // An LG that hangs over the message is given it once more, and the film after it. Neither turns on a TV that somebody
 // has turned off meanwhile: the film stays paused at its place.
 func TestMessageOverAFilmOnAnLGTurnedOffAsItHangs(t *testing.T) {
