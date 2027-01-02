@@ -227,7 +227,7 @@ func TestReleaseTestStepsCannotMaskFailures(t *testing.T) {
 	for _, step := range []struct{ job, command string }{
 		{"linux-ci", "linux-check.sh"},
 		{"macos", "macos-check.sh"},
-		{"linux", "./internal/contract/..."},
+		{"linux", releaseContractRun},
 		{"linux", "packaging/linux/build-and-check.sh"},
 		{"aur", "makepkg --nodeps"},
 	} {
@@ -241,7 +241,7 @@ func TestReleaseTestStepsCannotMaskFailures(t *testing.T) {
 		}
 	}
 	// A new step that runs tests or a check script belongs in that list.
-	tests := regexp.MustCompile(`\bgo (?:-C \S+ )?(?:test|vet)\b|check(?:-files)?\.sh|-check\.sh|\b(?:just|make)\b[^\n]*\b(?:test|check|smoke)`)
+	tests := regexp.MustCompile(`\bgo (?:-C \S+ )?(?:test|vet)\b|contract-shards|check(?:-files)?\.sh|-check\.sh|\b(?:just|make)\b[^\n]*\b(?:test|check|smoke)`)
 	for job, body := range w.jobs {
 		for _, part := range strings.Split(body, "\n      - ")[1:] {
 			if tests.MatchString(part) && !checked[job+"/"+withoutName(part)] {
@@ -332,8 +332,8 @@ func TestReleasePublishesVerifiedArtifacts(t *testing.T) {
 	ciWorkflowContains(t, "CI triggers", ci.head, `tags: ["v*"]`)
 	ciWorkflowContains(t, "tag Linux gate", w.jobs["linux-ci"], ".github/linux-check.sh", `bash "$checker" "$target" "$TAG"`)
 	build := w.jobs["linux"]
-	ciWorkflowContains(t, "Linux builds", build, "ubuntu-24.04-arm", "actions/upload-artifact@", `RIMOKON_BIN="$testbin"`, `go -C core test -timeout 45m`, `./internal/contract/...`, "packaging/aur/check-files.sh", `cmp "$testbin" "$program"`)
-	if strings.Index(build, "./internal/contract/...") > strings.Index(build, "actions/upload-artifact@") || strings.Index(build, "packaging/aur/check-files.sh") > strings.Index(build, "actions/upload-artifact@") {
+	ciWorkflowContains(t, "Linux builds", build, "ubuntu-24.04-arm", "actions/upload-artifact@", `RIMOKON_BIN="$testbin"`, releaseContractRun, "packaging/aur/check-files.sh", `cmp "$testbin" "$program"`)
+	if strings.Index(build, releaseContractRun) > strings.Index(build, "actions/upload-artifact@") || strings.Index(build, "packaging/aur/check-files.sh") > strings.Index(build, "actions/upload-artifact@") {
 		t.Error("contracts and smoke checks must precede upload")
 	}
 	ciWorkflowExcludes(t, "Linux builds", build, "gh release create", "gh release upload")
