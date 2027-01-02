@@ -99,6 +99,7 @@ const ways = {
   "a TV that goes off": () => render({ ...rest, tv: { ...tv, sleep_in: 200, schedule: { at: at(1), command: "off" } } }),
   "a link": () => { $("text").value = "https://youtu.be/dQw4w9WgXcQ"; render({ ...rest, tv }); $("do-link-speakers").click(); },
   "a cast": () => { $("text").value = ""; syncTextButtons(); render({ ...rest, tv, cast }); if ($("queue").hidden) $("now-queue").click(); },
+  "this computer's sound": () => { const sound = { title: "This computer's sound", src: "desktop", kind: "desktop" }; render({ ...rest, tv, cast: { ...cast, ...sound, live: true, index: 0, queue: [sound, ...cast.queue] } }); },
   "a cast that waits": () => render({ ...rest, tv, cast: { ...cast, state: "paused", jump_waits: true, message: "Xyz" } }),
   "a cast that failed": () => render({ ...rest, tv, cast: { ...cast, state: "error", message: "xyz xyz xyz xyz xyz xyz xyz xyz xyz xyz xyz xyz" } }),
   "in rooms": () => render({ ...rest, tv, cast: { ...cast, tv: "", live: true, speakers: ["xyz", "xyz_2"] } }),
