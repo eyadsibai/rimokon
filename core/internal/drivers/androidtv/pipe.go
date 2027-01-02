@@ -84,13 +84,13 @@ func (p *pipe) say(format string, a ...any) {
 func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) (err error) {
 	s.audioSettings.WarnOnInvalidConfig(s.d.stderr, naming.Command()+" pipe")
 	start := time.Now()
-	rimokonlog.LogSafe("beam-core", "INFO", "androidtv pipe: opened for the TV", "")
+	rimokonlog.LogSafe("rimokon", "INFO", "androidtv pipe: opened for the TV", "")
 	defer func() {
 		how := "closed"
 		if err != nil {
 			how = "ended by a failure"
 		}
-		rimokonlog.LogSafe("beam-core", "INFO", fmt.Sprintf("androidtv pipe: %s after %.0fs", how, time.Since(start).Seconds()), "")
+		rimokonlog.LogSafe("rimokon", "INFO", fmt.Sprintf("androidtv pipe: %s after %.0fs", how, time.Since(start).Seconds()), "")
 	}()
 	ctx, cancel := context.WithCancel(ctx)
 	var tasks sync.WaitGroup

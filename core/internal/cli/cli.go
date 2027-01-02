@@ -2,7 +2,6 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -70,7 +69,7 @@ type beam struct {
 	words    []string       // the command, past the options and a TV's name: for the log's line
 	logErr   string         // the error for the log's line, when stderr's names what mustn't be logged
 	endBy    syscall.Signal // the signal Main ends this process by, when one stopped the command
-	logAs    string         // the component of the log's line ("": beam-core; "-": no line)
+	logAs    string         // "-": no line in the log
 	left     *config.Left   // what stops every command since an older version (run): nothing is logged then
 	undo     *undoable      // beam setup's, while a TV is half set up
 	byItself bool           // nobody typed it, so the TV doesn't ask whether to pair (nobodyTyped)
@@ -97,7 +96,6 @@ func MainContext(ctx context.Context, args []string) int {
 		os.Unsetenv("BEAM_SCENES")
 	}
 	code := b.run(ctx, args)
-	// Record the command's result with its existing log component.
 	name, quiet := rimokonlog.Name(b.words, isScene)
 	lastErr := b.logErr
 	if lastErr == "" {
@@ -106,9 +104,9 @@ func MainContext(ctx context.Context, args []string) int {
 	switch {
 	case b.left != nil: // the log would be a file of a setup that isn't there yet
 	case b.serves && b.endBy != 0:
-		rimokonlog.Stopped(b.logAs, name, code, time.Since(start))
+		rimokonlog.Stopped(name, code, time.Since(start))
 	case b.logAs != "-":
-		rimokonlog.CommandBy(cmp.Or(b.logAs, "beam-core"), name, code, time.Since(start), lastErr, quiet)
+		rimokonlog.Command(name, code, time.Since(start), lastErr, quiet)
 	}
 	if b.endBy != 0 {
 		endBySignal(b.endBy)

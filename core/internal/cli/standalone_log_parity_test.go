@@ -184,7 +184,7 @@ func TestStandaloneQuietReadAndUnknownWordLogging(t *testing.T) {
 		t.Errorf("rimokon tvs exited %d", r.code)
 	}
 	log := logCLIText(t)
-	line := regexp.MustCompile("^\\S+ beam(?:-core)? ERROR \\[\\d+\\] unknown: exit 2 in \\d+\\.\\d\\ds: unknown command or scene '…' \\(rimokon --help, rimokon scenes\\)\\n$")
+	line := regexp.MustCompile("^\\S+ rimokon ERROR \\[\\d+\\] unknown: exit 2 in \\d+\\.\\d\\ds: unknown command or scene '…' \\(rimokon --help, rimokon scenes\\)\\n$")
 	if !line.MatchString(log) {
 		t.Fatal("the unknown word did not produce one private error line, or the quiet read was logged")
 	}
@@ -209,7 +209,7 @@ func TestStandaloneDebugSwitchAppliesToLogAndQuietCommands(t *testing.T) {
 	}
 	text := logCLIText(t)
 	if !regexp.MustCompile(" plugin DEBUG \\[\\d+\\] shown\\n").MatchString(text) ||
-		!regexp.MustCompile(" beam DEBUG \\[\\d+\\] tvs: exit 0").MatchString(text) {
+		!regexp.MustCompile(" rimokon DEBUG \\[\\d+\\] tvs: exit 0").MatchString(text) {
 		t.Fatal("debugging did not reach the manual or command log")
 	}
 	for _, args := range [][]string{{"logs", "--debug-off"}, {"log", "plugin", "DEBUG", "hidden again"}} {
@@ -335,7 +335,7 @@ func TestStandaloneMissingTVOptionValueGetsACommandLog(t *testing.T) {
 		t.Errorf("missing -t value: exit %d, stdout %q, stderr %q", r.code, r.out, r.errs)
 	}
 	log := logCLIText(t)
-	if strings.Count(log, "\n") != 1 || !strings.Contains(log, " beam-core ERROR ") ||
+	if strings.Count(log, "\n") != 1 || !strings.Contains(log, " rimokon ERROR ") ||
 		!strings.Contains(log, "] help: exit 2 in ") {
 		t.Fatal("the option refusal did not get a command error log")
 	}

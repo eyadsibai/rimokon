@@ -63,7 +63,7 @@ func TestEveryAnswerIsKeptOutOfCachesFramesAndReferrers(t *testing.T) {
 		}) {
 			equals(t, r.head.Get(k), v)
 		}
-		equals(t, strings.HasPrefix(r.head.Get("Server"), "beam-web"), true)
+		equals(t, strings.HasPrefix(r.head.Get("Server"), "rimokon-web"), true)
 	}
 }
 

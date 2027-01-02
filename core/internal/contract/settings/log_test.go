@@ -42,7 +42,7 @@ func TestInTheLog_AChangeGetsALineAListNone(t *testing.T) {
 	for _, args := range [][]string{{"tvs"}, {"speakers", "--json"}, {"use", "bed2"}, {"link", "den"}, {"forget", "bedroom"}} {
 		h.Beam(args...)
 	}
-	h.wantLog("beam INFO use: exit 0 in T", "beam INFO link: exit 0 in T", "beam INFO forget: exit 0 in T")
+	h.wantLog("rimokon INFO use: exit 0 in T", "rimokon INFO link: exit 0 in T", "rimokon INFO forget: exit 0 in T")
 	if s, l := h.mode("state"), h.mode(logFile); s != 0o700 || l != 0o600 {
 		t.Errorf("the state folder's mode is %o and the log's %o, want 700 and 600", s, l)
 	}
@@ -52,7 +52,7 @@ func TestInTheLog_WithDebugOnItNamesTheTV(t *testing.T) {
 	h := newHome(t)
 	h.write(usual, nil)
 	h.With("BEAM_DEBUG=1").Beam("link", "den")
-	h.wantLog("beam INFO link: exit 0 in T (tv living, lg)")
+	h.wantLog("rimokon INFO link: exit 0 in T (tv living, lg)")
 }
 
 func TestInTheLog_ARefusalSaysWhyWithoutTheWordGiven(t *testing.T) {
@@ -60,8 +60,8 @@ func TestInTheLog_ARefusalSaysWhyWithoutTheWordGiven(t *testing.T) {
 	h.write(usual, nil)
 	h.Beam("use", "garage")
 	h.Beam("use")
-	gone := "beam ERROR use: exit 2 in T: no TV called '…'"
-	h.wantLog(gone, "beam ERROR use: exit 2 in T: usage: rimokon use <tv>   (see: rimokon tvs)")
+	gone := "rimokon ERROR use: exit 2 in T: no TV called '…'"
+	h.wantLog(gone, "rimokon ERROR use: exit 2 in T: usage: rimokon use <tv>   (see: rimokon tvs)")
 }
 
 // beam --complete, which the shells' completions run at each Tab: the lists from the

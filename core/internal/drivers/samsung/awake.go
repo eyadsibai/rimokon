@@ -32,7 +32,7 @@ func (a *awake) hear() { a.heard.Store(time.Now().UnixNano()) }
 func (a *awake) pong(payload []byte) {
 	a.hear()
 	if len(payload) == 8 && a.ponged.Swap(binary.BigEndian.Uint64(payload)) == 0 {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: the TV answers pings", "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: the TV answers pings", "")
 	}
 	select {
 	case a.news <- struct{}{}:

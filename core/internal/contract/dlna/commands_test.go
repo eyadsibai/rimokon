@@ -52,7 +52,7 @@ func TestVolume(t *testing.T) {
 	tv.set("STOPPED", "")
 	h.Beam("vol").Want(0, "?\n", "")
 	tv.took(t, "GetVolume")
-	logLine(t, h, `beam(?:-core)? INFO \[\d+\] volume: exit 0 in \S+`)
+	logLine(t, h, `rimokon INFO \[\d+\] volume: exit 0 in \S+`)
 }
 
 // A DLNA renderer takes a level, and has no steps
@@ -77,7 +77,7 @@ func TestNoAnswer(t *testing.T) {
 		"probably dropping the reply. Fix it once with:  rimokon firewall\n"
 	h.Beam("vol").Want(1, "", why)
 	h.Beam("mute").Want(1, "", why)
-	logLine(t, h, `beam(?:-core)? ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`) // (bash: the dlna tool said why, on stderr only)
+	logLine(t, h, `rimokon ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`) // (bash: the dlna tool said why, on stderr only)
 }
 
 // beam tv host: its address, or CAST_HOST's
@@ -120,10 +120,10 @@ func TestCastingOnly(t *testing.T) {
 	}
 	h.Beam("tv", "dance").Want(2, "", "beam: unknown command 'dance'; see: rimokon tv --help\n")
 	tv.took(t)
-	logLine(t, h, `beam(?:-core)? ERROR \[\d+\] type: exit 2 in \S+: the box \(dlna\) can't type`)
-	logLine(t, h, `beam(?:-core)? ERROR \[\d+\] tv apps: exit 2 in \S+: the box \(dlna\) can't list its apps`)
+	logLine(t, h, `rimokon ERROR \[\d+\] type: exit 2 in \S+: the box \(dlna\) can't type`)
+	logLine(t, h, `rimokon ERROR \[\d+\] tv apps: exit 2 in \S+: the box \(dlna\) can't list its apps`)
 	// The word typed is the user's own: the log has … for it
-	logLine(t, h, `beam(?:-core)? ERROR \[\d+\] tv: exit 2 in \S+: unknown command '…'; see: rimokon tv --help`)
+	logLine(t, h, `rimokon ERROR \[\d+\] tv: exit 2 in \S+: unknown command '…'; see: rimokon tv --help`)
 }
 
 // It can't be turned on, and one whose player answers is on

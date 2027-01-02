@@ -45,7 +45,7 @@ offered here, since ` + "`rimokon vol`" + ` would change the speaker.
 
 const (
 	busName    = "org.mpris.MediaPlayer2.rimokon"
-	lockName   = "io.github.beamtv.MprisBridge" // held for life: one bridge per session
+	lockName   = "io.github.eyadsibai.rimokon.MprisBridge" // held for life: one bridge per session
 	objectPath = "/org/mpris/MediaPlayer2"
 	noTrack    = "/org/mpris/MediaPlayer2/TrackList/NoTrack"
 )
@@ -222,7 +222,7 @@ func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bo
 		position := integer(cast["position"])
 		return &view{
 			source: "cast", status: status, title: title, artist: or(tv.name, "TV"),
-			track:    fmt.Sprintf("/org/beam_tv/cast/%d", max(0, int64(index))),
+			track:    fmt.Sprintf("/io/github/eyadsibai/rimokon/cast/%d", max(0, int64(index))),
 			length:   micros(integer(cast["duration"])),
 			position: micros(position),
 			url:      url,
@@ -235,7 +235,7 @@ func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bo
 		return nil
 	}
 	v := &view{source: "tv", status: assumed, title: or(prettyApp(tv.app), "TV"), artist: or(tv.name, "TV"),
-		track: "/org/beam_tv/tv", canNext: true, canPrev: true} // fast-forward and rewind
+		track: "/io/github/eyadsibai/rimokon/tv", canNext: true, canPrev: true} // fast-forward and rewind
 	if !speaker && tv.hasVolume {
 		v.volume, v.hasVol = math.Max(0, math.Min(1, float64(tv.volume)/100)), true
 	}

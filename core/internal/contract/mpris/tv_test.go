@@ -29,7 +29,7 @@ func TestTV_AMediaAppShowsThePlayer(t *testing.T) {
 	wantProps(t, d.all(playerIface), map[string]prop{
 		"PlaybackStatus": {"s", "Playing"}, "Rate": {"d", 1.0}, "MinimumRate": {"d", 1.0}, "MaximumRate": {"d", 1.0},
 		"Metadata": {"a{sv}", map[any]any{
-			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/org/beam_tv/tv")},
+			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/io/github/eyadsibai/rimokon/tv")},
 			"xesam:title":   dbus.Variant{Sig: "s", Value: "Netflix"},
 			"xesam:artist":  dbus.Variant{Sig: "as", Value: []any{simName}},
 		}},

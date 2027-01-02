@@ -256,7 +256,7 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 	// built, not parsed: the token is never in an error url.Parse would make of it
 	u := &url.URL{Scheme: "wss", Host: net.JoinHostPort(h, s.d.tlsPort),
 		Path: "/api/v2/channels/samsung.remote.control", RawQuery: q.Encode()}
-	rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: connecting", h)
+	rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: connecting", h)
 	dial, wait := dialWait, connectWait
 	if token == "" {
 		dial, wait = pairDialWait, pairWait

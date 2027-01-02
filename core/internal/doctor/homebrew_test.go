@@ -25,8 +25,6 @@ func TestHomebrewsTrust(t *testing.T) {
 		asks            []string
 	}{
 		{name: "not trusted", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", trusts: none, tapInfo: no, says: true, asks: []string{trust, tap}},
-		{name: "not trusted, by the old name", exe: prefix + "/Cellar/beam-tv/0.14.0/libexec/.local/bin/rimokon", trusts: none, tapInfo: no, says: true, asks: []string{trust, tap}},
-		{name: "only the other name is", exe: prefix + "/Cellar/beam-tv/0.14.0/libexec/.local/bin/rimokon", trusts: `{"formulae": ["eyadsibai/tap/rimokon"]}`, tapInfo: no, says: true, asks: []string{trust, tap}},
 		{name: "the formula is, as after an install by its full name", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", trusts: `{"formulae": ["eyadsibai/tap/rimokon"]}`, asks: []string{trust}},
 		{name: "the formula of a tap from another address", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", trusts: `{"formulae": ["/srv/tap/rimokon"]}`, tapInfo: strings.Replace(no, `"trusted": false`, `"trusted": false, "remote": "/srv/Tap"`, 1), asks: []string{trust, tap}},
 		{name: "only another tap's formula of that name", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", trusts: `{"formulae": ["other/tap/rimokon", "/srv/tap/rimokon"]}`, tapInfo: strings.Replace(no, `"trusted": false`, `"trusted": false, "remote": "https://github.com/eyadsibai/homebrew-tap"`, 1), says: true, asks: []string{trust, tap}},
@@ -36,7 +34,7 @@ func TestHomebrewsTrust(t *testing.T) {
 		{name: "a Homebrew from before trust", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", asks: []string{trust}},
 		{name: "a tap-info without trust", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", trusts: none, tapInfo: `[{"installed": true}]`, asks: []string{trust, tap}},
 		{name: "an answer that isn't JSON", exe: prefix + "/Cellar/rimokon/0.14.0/libexec/.local/bin/rimokon", trusts: "Warning: ...", asks: []string{trust}},
-		{name: "installed another way", exe: "/usr/lib/beam-tv/bin/rimokon", trusts: none, tapInfo: no},
+		{name: "installed another way", exe: "/usr/lib/rimokon/bin/rimokon", trusts: none, tapInfo: no},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			l := newLab(t, "")
@@ -55,9 +53,9 @@ func TestHomebrewsTrust(t *testing.T) {
 			}
 			var want Check
 			if c.says {
-				want = Check{"beam", Warn, "Homebrew", "brew upgrade skips Rimokon, because its tap isn't trusted", "brew trust eyadsibai/tap"}
+				want = Check{"rimokon", Warn, "Homebrew", "brew upgrade skips Rimokon, because its tap isn't trusted", "brew trust eyadsibai/tap"}
 			}
-			if got := l.check("beam", "Homebrew"); got != want {
+			if got := l.check("rimokon", "Homebrew"); got != want {
 				t.Errorf("doctor says %+v; want %+v", got, want)
 			}
 			if !slices.Equal(asked, c.asks) {

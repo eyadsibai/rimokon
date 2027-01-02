@@ -63,7 +63,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if around {
 		if !s.wentAround(r.Header.Get("Proxy-Authorization")) {
-			w.Header()["Proxy-Authenticate"] = []string{`Basic realm="beam"`} // ffmpeg waits to be asked
+			w.Header()["Proxy-Authenticate"] = []string{`Basic realm="rimokon"`} // ffmpeg waits to be asked
 			webserve.Error(w, r, 407, "")
 			return
 		}

@@ -346,7 +346,7 @@ func TestMainLogsTheCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := string(b)
-	if !regexp.MustCompile(`^\S+ beam-core (INFO|ERROR) \[\d+\] vol: exit `+regexp.QuoteMeta(strconv.Itoa(code))+` in \d+\.\d\ds`).MatchString(line) ||
+	if !regexp.MustCompile(`^\S+ rimokon (INFO|ERROR) \[\d+\] vol: exit `+regexp.QuoteMeta(strconv.Itoa(code))+` in \d+\.\d\ds`).MatchString(line) ||
 		strings.Contains(line, "SECRET") || strings.Count(line, "\n") != 1 {
 		t.Errorf("log: %q", line)
 	}

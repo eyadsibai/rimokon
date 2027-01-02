@@ -1,5 +1,5 @@
 // swift-tools-version:5.9
-// Beam for macOS: a menu-bar app over the beam and cast commands.
+// Beam for macOS: a menu-bar app over the rimokon command.
 // Build the app bundle with ./build-app.sh (swift build, then Rimokon.app).
 import PackageDescription
 

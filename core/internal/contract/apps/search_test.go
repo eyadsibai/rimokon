@@ -77,15 +77,14 @@ func TestSearch_ListedWhateverTheTV(t *testing.T) {
 	}
 }
 
-// A search writes one line in the log, the bash beam's or beam-core's (never both), with
-// nothing of the search in it; test_log.py's YouTubeSearchLog, moved here.
+// A search writes one line in the log, with nothing of the search in it.
 func TestSearch_OneLineInTheLog(t *testing.T) {
 	t.Parallel()
 	h := searcher(t, "")
 	h.Beam("-t", "sam", "youtube", "search", "rain", "s3cret").Want(0, found, "")
 	log, _ := os.ReadFile(h.Path("state/beam/beam.log"))
 	lines := strings.Split(strings.TrimSuffix(string(log), "\n"), "\n") // a new home: this run's lines alone
-	if len(lines) != 1 || !regexp.MustCompile(` beam(-core)? INFO \[\d+\] youtube search: exit 0 in \S+$`).MatchString(lines[0]) ||
+	if len(lines) != 1 || !regexp.MustCompile(` rimokon INFO \[\d+\] youtube search: exit 0 in \S+$`).MatchString(lines[0]) ||
 		strings.Contains(string(log), "s3cret") {
 		t.Errorf("beam.log:\n%s", log)
 	}
@@ -205,10 +204,9 @@ func TestSearch_WhenYtDlpFails(t *testing.T) {
 	h := searcher(t, `printf 'WARNING: x\nERROR: [youtube:search] query %s page 1 via https://www.youtube.com/s?q=s3cret failed\n' "'rain s3cret'" >&2; exit 1`)
 	h.Beam("-t", "sam", "youtube", "search", "rain", "s3cret").
 		Want(1, "", "beam: ERROR: [youtube:search] query 'the search' page 1 via the link failed\n")
-	// The log's line has a fixed reason, never yt-dlp's words, which may hold the search (the
-	// bash beam's line or beam-core's, as each command run in Go has)
+	// The log's line has a fixed reason, never yt-dlp's words, which may hold the search
 	log, _ := os.ReadFile(h.Path("state/beam/beam.log"))
-	if !regexp.MustCompile(`(?m) beam(-core)? ERROR \[\d+\] youtube search: exit 1 in \S+: YouTube search failed$`).Match(log) ||
+	if !regexp.MustCompile(`(?m) rimokon ERROR \[\d+\] youtube search: exit 1 in \S+: YouTube search failed$`).Match(log) ||
 		strings.Contains(string(log), "s3cret") {
 		t.Errorf("beam.log:\n%s", log)
 	}

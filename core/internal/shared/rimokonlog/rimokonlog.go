@@ -1,7 +1,7 @@
 // Package rimokonlog writes Beam's log, ~/.local/state/rimokon/rimokon.log, in the one format the
 // bash beam (log) and the Python tools (tvcommon.log) write too:
 //
-//	2026-12-11T15:48:11.120+0300 beam-core INFO [4242] vol: exit 0 in 0.31s
+//	2026-12-11T15:48:11.120+0300 rimokon INFO [4242] vol: exit 0 in 0.31s
 //
 // `beam logs` shows it. Links, searches, files, quoted text, keys, MACs and what came on stdin
 // are never in it: a command is named by beam's own words only, and free text goes through
@@ -503,7 +503,7 @@ func Debugging() bool {
 	return err == nil && v != "0"
 }
 
-// Log writes one line, its message redacted: "2026-12-11T15:48:11.120+0300 beam-core INFO [4242] message".
+// Log writes one line, its message redacted: "2026-12-11T15:48:11.120+0300 rimokon INFO [4242] message".
 func Log(component, level, message string) { LogSafe(component, level, "", message) }
 
 // LogSafe writes one line: safe (Beam's own words, kept) then message (free text, redacted).
@@ -571,22 +571,19 @@ func Name(words []string, isScene func(string) bool) (name string, isQuiet bool)
 	return name, quiet[name]
 }
 
-// Command logs a command's line, as the bash beam's log_exit: "vol: exit 1 in 0.04s: why".
+// Command logs a command's line: "vol: exit 1 in 0.04s: why".
 func Command(name string, code int, took time.Duration, lastErr string, quiet bool) {
-	CommandBy("beam-core", name, code, took, lastErr, quiet)
+	commandEnded(commandLine(name, code, took), code, lastErr, quiet)
 }
 
-// CommandBy is Command with the line's component: beam-core, or beam for a command whose line
-// has always been beam's, which what reads the log goes by.
-func CommandBy(component, name string, code int, took time.Duration, lastErr string, quiet bool) {
-	line := commandLine(name, code, took)
+func commandEnded(line string, code int, lastErr string, quiet bool) {
 	switch {
 	case code != 0:
-		LogSafe(component, "ERROR", line, lastErr)
+		LogSafe("rimokon", "ERROR", line, lastErr)
 	case quiet:
-		LogSafe(component, "DEBUG", line, "")
+		LogSafe("rimokon", "DEBUG", line, "")
 	default:
-		LogSafe(component, "INFO", line, "")
+		LogSafe("rimokon", "INFO", line, "")
 	}
 }
 
@@ -644,8 +641,8 @@ func (l *LastLine) Last() string {
 }
 
 // Stopped is the line of a command that runs until a signal stops it (beam mcp, beam web).
-func Stopped(component, name string, code int, took time.Duration) {
-	LogSafe(component, "INFO", commandLine(name, code, took)+": stopped by a signal", "")
+func Stopped(name string, code int, took time.Duration) {
+	LogSafe("rimokon", "INFO", commandLine(name, code, took)+": stopped by a signal", "")
 }
 
 func commandLine(name string, code int, took time.Duration) string {
@@ -712,12 +709,5 @@ func (t *Tool) End(code int, why string) {
 	if Debugging() {
 		line += fmt.Sprintf(" (tv %s, %s)", orQ(os.Getenv("BEAM_TV")), orQ(os.Getenv("BEAM_TV_KIND")))
 	}
-	switch {
-	case code != 0:
-		LogSafe("beam", "ERROR", line, why)
-	case t.quiet != "":
-		LogSafe("beam", "DEBUG", line, "")
-	default:
-		LogSafe("beam", "INFO", line, "")
-	}
+	commandEnded(line, code, why, t.quiet != "")
 }

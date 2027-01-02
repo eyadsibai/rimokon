@@ -11,7 +11,7 @@ import (
 
 // The only log lines we print from the actual Beam process contain counters,
 // timings and readiness. Never print its free-form debug log or editor text.
-var imeTraceLine = regexp.MustCompile(`^[0-9T:.+\-]+ beam-core DEBUG \[[0-9]+\] androidtv: IME (observed|ready|deadline) ime=-?[0-9]+ field=-?[0-9]+ focused=(true|false) wait_ms=[0-9]+ age_ms=-?[0-9]+$`)
+var imeTraceLine = regexp.MustCompile(`^[0-9T:.+\-]+ rimokon DEBUG \[[0-9]+\] androidtv: IME (observed|ready|deadline) ime=-?[0-9]+ field=-?[0-9]+ focused=(true|false) wait_ms=[0-9]+ age_ms=-?[0-9]+$`)
 
 func imeTrace(log string) []string {
 	var lines []string
@@ -24,7 +24,7 @@ func imeTrace(log string) []string {
 }
 
 func TestIMETraceContainsOnlyFixedCountersAndTimings(t *testing.T) {
-	valid := "2026-12-22T12:37:13.041+0000 beam-core DEBUG [42] androidtv: IME observed ime=1 field=2 focused=true wait_ms=250 age_ms=25"
+	valid := "2026-12-22T12:37:13.041+0000 rimokon DEBUG [42] androidtv: IME observed ime=1 field=2 focused=true wait_ms=250 age_ms=25"
 	log := "another debug message\n" + valid + "\n" + valid + " text=private\n" + strings.Replace(valid, "ime=1", "ime=private", 1) + "\n"
 	if got := imeTrace(log); !slices.Equal(got, []string{valid}) {
 		t.Fatalf("diagnostic filter returned %+v", got)

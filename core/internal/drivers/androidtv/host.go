@@ -217,7 +217,7 @@ func (d *Driver) learn(ctx context.Context, h, key string) {
 		_, err = config.KeepKey(d.opened(h), func() error { return pair.Save(fingerprintFile(d.info.Name), key) })
 	}
 	if err != nil {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: couldn't save the TV's fingerprint", osText(err))
+		rimokonlog.LogSafe("rimokon", "DEBUG", "androidtv: couldn't save the TV's fingerprint", osText(err))
 	}
 }
 

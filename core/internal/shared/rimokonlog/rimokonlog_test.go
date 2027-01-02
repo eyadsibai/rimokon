@@ -46,8 +46,8 @@ func TestCommandLine(t *testing.T) {
 	Command("status", 0, time.Second, "", true) // asked every few seconds: DEBUG only
 	Command("vol", 1, 40*time.Millisecond, "the TV at https://tv.example/x?token=SECRET (aa:bb:cc:dd:ee:ff) doesn't answer\n", false)
 	got := read(t, path)
-	want := regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d{4} beam-core INFO \[\d+\] tv on: exit 0 in 1\.52s\n` +
-		`\S+ beam-core ERROR \[\d+\] vol: exit 1 in 0\.04s: the TV at the link \(the MAC\) doesn't answer\n$`)
+	want := regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d{4} rimokon INFO \[\d+\] tv on: exit 0 in 1\.52s\n` +
+		`\S+ rimokon ERROR \[\d+\] vol: exit 1 in 0\.04s: the TV at the link \(the MAC\) doesn't answer\n$`)
 	if !want.MatchString(got) {
 		t.Errorf("log:\n%s", got)
 	}
@@ -324,7 +324,7 @@ func TestDebugAddsTheKind(t *testing.T) {
 	t.Setenv("BEAM_TV_KIND", "lg")
 	t.Setenv("BEAM_TV", "living")
 	Command("status", 0, 0, "", true)
-	if got := read(t, filepath.Join(home, "state", "rimokon", "rimokon.log")); !strings.Contains(got, " beam-core DEBUG [") ||
+	if got := read(t, filepath.Join(home, "state", "rimokon", "rimokon.log")); !strings.Contains(got, " rimokon DEBUG [") ||
 		!strings.Contains(got, "] status: exit 0 in 0.00s (tv living, lg)\n") {
 		t.Errorf("log: %q", got)
 	}
@@ -404,7 +404,7 @@ func TestRedactCorpus(t *testing.T) {
 // A message is redacted; the safe part (the command's words) is kept
 func TestLogSafe(t *testing.T) {
 	home := sandbox(t)
-	LogSafe("beam-core", "ERROR", "cast: exit 1 in 0.10s", "no such file: /home/me/My Film.mkv")
+	LogSafe("rimokon", "ERROR", "cast: exit 1 in 0.10s", "no such file: /home/me/My Film.mkv")
 	got := read(t, filepath.Join(home, "state", "rimokon", "rimokon.log"))
 	if !strings.HasSuffix(got, "] cast: exit 1 in 0.10s: no such file: …\n") || strings.Contains(got, "My Film") {
 		t.Errorf("log: %q", got)
@@ -632,7 +632,7 @@ func TestSamsungURLLeavesNoToken(t *testing.T) {
 	home := sandbox(t)
 	write(t, filepath.Join(keysDir(t, home), "samsung.samsung-token"), samsungToken)
 	url := "wss://127.0.0.9:8002/api/v2/channels/samsung.remote.control?name=QmVhbQ==&token=" + samsungToken
-	LogSafe("beam-core", "ERROR", "tv key: exit 1 in 0.10s",
+	LogSafe("rimokon", "ERROR", "tv key: exit 1 in 0.10s",
 		"Handshake status 401: "+url+" ("+samsungToken+", token=87651234) name=QmVhbQ==&token="+samsungToken)
 	got := read(t, filepath.Join(home, "state", "rimokon", "rimokon.log"))
 	if !strings.HasSuffix(got, "] tv key: exit 1 in 0.10s: Handshake status 401: the link (a key, token=… name=QmVhbQ==&token=…\n") ||

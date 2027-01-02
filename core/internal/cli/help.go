@@ -116,7 +116,6 @@ func (b *beam) commandHelp(words []string) (int, bool) {
 			return 0, false
 		}
 	}
-	b.logAs = "beam"
 	if topic == "--help" || topic == "-h" {
 		topic = "help"
 	}

@@ -36,7 +36,7 @@ func TestCast_ShowsWhatPlays(t *testing.T) {
 	wantProps(t, props, map[string]prop{
 		"PlaybackStatus": {"s", "Playing"}, "Rate": {"d", 1.0}, "MinimumRate": {"d", 1.0}, "MaximumRate": {"d", 1.0},
 		"Metadata": {"a{sv}", map[any]any{
-			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/org/beam_tv/cast/0")},
+			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/io/github/eyadsibai/rimokon/cast/0")},
 			"xesam:title":   dbus.Variant{Sig: "s", Value: "My Movie"},
 			"xesam:artist":  dbus.Variant{Sig: "as", Value: []any{simName}},
 			"mpris:length":  dbus.Variant{Sig: "x", Value: int64(5400_000_000)},
@@ -116,12 +116,12 @@ func TestCast_Seek(t *testing.T) {
 	d.waitCastSent("seek 90")
 	d.press("Seek", "x", int64(-120_000_000)) // not before the start
 	d.waitCastSent("seek 90", "seek 0")
-	d.press("SetPosition", "ox", dbus.ObjectPath("/org/beam_tv/cast/0"), int64(1234_500_000))
+	d.press("SetPosition", "ox", dbus.ObjectPath("/io/github/eyadsibai/rimokon/cast/0"), int64(1234_500_000))
 	d.waitCastSent("seek 90", "seek 0", "seek 1234")
 	// Not another video's, nor past the end, nor before the start
-	d.press("SetPosition", "ox", dbus.ObjectPath("/org/beam_tv/cast/1"), int64(100_000_000))
-	d.press("SetPosition", "ox", dbus.ObjectPath("/org/beam_tv/cast/0"), int64(5401_000_000))
-	d.press("SetPosition", "ox", dbus.ObjectPath("/org/beam_tv/cast/0"), int64(-1))
+	d.press("SetPosition", "ox", dbus.ObjectPath("/io/github/eyadsibai/rimokon/cast/1"), int64(100_000_000))
+	d.press("SetPosition", "ox", dbus.ObjectPath("/io/github/eyadsibai/rimokon/cast/0"), int64(5401_000_000))
+	d.press("SetPosition", "ox", dbus.ObjectPath("/io/github/eyadsibai/rimokon/cast/0"), int64(-1))
 	quiet(2 * time.Second)
 	d.waitCastSent("seek 90", "seek 0", "seek 1234")
 
@@ -188,7 +188,7 @@ func TestCast_ALink(t *testing.T) {
 	if md["xesam:title"] != "clip.mp4" || md["xesam:url"] != "http://127.0.0.1:9/clips/clip.mp4" {
 		t.Errorf("metadata %#v", md)
 	}
-	if md["mpris:trackid"] != dbus.ObjectPath("/org/beam_tv/cast/0") {
+	if md["mpris:trackid"] != dbus.ObjectPath("/io/github/eyadsibai/rimokon/cast/0") {
 		t.Errorf("trackid %#v", md["mpris:trackid"])
 	}
 }
@@ -361,7 +361,7 @@ func TestCast_ATVWithNoRemote(t *testing.T) {
 		t.Errorf("Identity %q, artist %q", id, artist)
 	}
 	for _, line := range strings.Split(d.logged(), "\n") {
-		if strings.Contains(line, " tv status: exit ") || strings.Contains(line, " beam DEBUG ") && strings.Contains(line, " status: exit ") {
+		if strings.Contains(line, " tv status: exit ") || strings.Contains(line, " rimokon DEBUG ") && strings.Contains(line, " status: exit ") {
 			t.Errorf("beam mpris asked a casting-only TV: %s", line)
 		}
 	}

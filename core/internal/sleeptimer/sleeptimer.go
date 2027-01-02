@@ -108,11 +108,10 @@ type record struct {
 	Via     string  `json:"via"` // "systemd" or "process"
 	Unit    string  `json:"unit,omitempty"`
 	PID     int     `json:"pid,omitempty"`
-	// Beam is the beam that turns the TV off, and Is the TV.
-	Beam string `json:"beam,omitempty"`
-	Is   *TV    `json:"is,omitempty"`
+	// Program is the rimokon that turns the TV off, and Is the TV.
+	Program string `json:"program,omitempty"`
+	Is      *TV    `json:"is,omitempty"`
 	// Profile distinguishes settings profiles sharing one runtime directory.
-	// Older records omit it and can still be matched by physical TV identity.
 	Profile string `json:"profile,omitempty"`
 	// Fired is when it began to turn the TV off; 0 until then.
 	Fired float64 `json:"fired,omitempty"`
@@ -254,7 +253,7 @@ func readChecked(dir, tv string) (*record, error) {
 		return nil, err
 	}
 	var r record
-	if json.Unmarshal(data, &r) != nil || r.TV != tv || !isToken(r.Token) || r.Beam == "" || r.Is == nil {
+	if json.Unmarshal(data, &r) != nil || r.TV != tv || !isToken(r.Token) || r.Program == "" || r.Is == nil {
 		return nil, errors.New("invalid sleep timer record")
 	}
 	return &r, nil
@@ -355,7 +354,7 @@ func (h held) startSystemd(r *record) string {
 			args = append(args, "--setenv="+k+"="+v)
 		}
 	}
-	if quietly("systemd-run", append(args, "--", r.Beam, Hidden, "fire", r.TV, r.Token)...) != nil {
+	if quietly("systemd-run", append(args, "--", r.Program, Hidden, "fire", r.TV, r.Token)...) != nil {
 		return ""
 	}
 	return unit
@@ -400,13 +399,13 @@ func (h held) startProcess(r *record) error {
 // lockFD is the pidfile in the process that waits (startProcess).
 const lockFD = 3
 
-// Set starts the timer of the TV called tv, which is is, replacing any it had: beam, an absolute
-// path, turns it off in secs. It's when that is.
-func Set(ctx context.Context, tv string, is TV, secs int, beam string) (time.Time, error) {
+// Set starts the timer of the TV called tv, which is is, replacing any it had: program, the absolute
+// path of a rimokon, turns it off in secs. It's when that is.
+func Set(ctx context.Context, tv string, is TV, secs int, program string) (time.Time, error) {
 	if !config.IsTVKey(config.TVPrefix + tv) {
 		return time.Time{}, fmt.Errorf("'%s' isn't a TV name", tv)
 	}
-	if !filepath.IsAbs(beam) {
+	if !filepath.IsAbs(program) {
 		return time.Time{}, errors.New("can't tell which rimokon would turn the TV off; run rimokon")
 	}
 	if err := maySet(); err != nil { // before the one it had is stopped
@@ -416,7 +415,7 @@ func Set(ctx context.Context, tv string, is TV, secs int, beam string) (time.Tim
 	if err != nil {
 		return time.Time{}, err
 	}
-	r := &record{TV: tv, At: clock() + float64(secs), Seconds: secs, Beam: beam, Is: &is, Profile: profile}
+	r := &record{TV: tv, At: clock() + float64(secs), Seconds: secs, Program: program, Is: &is, Profile: profile}
 	err = locked(ctx, changeFor, func(h held) error {
 		if old := read(h.dir, tv); old != nil {
 			h.stop(old)
@@ -463,7 +462,7 @@ func CaptureCancellation(tv string, is TV) (Cancellation, error) {
 	if err != nil {
 		return Cancellation{}, err
 	}
-	if r.Profile != "" && r.Profile != profile {
+	if r.Profile != profile {
 		return Cancellation{}, nil
 	}
 	return Cancellation{record: r}, nil
@@ -644,7 +643,7 @@ func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 	ctx, cancel := context.WithTimeout(ctx, tryFor)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, r.Beam, Hidden, "off", r.TV, r.Token)
+	cmd := exec.CommandContext(ctx, r.Program, Hidden, "off", r.TV, r.Token)
 	cmd.Env = append(os.Environ(), inTimer+"=1")
 	cmd.Stdout, cmd.Stderr = stderr, stderr
 	cmd.WaitDelay = time.Second
@@ -664,7 +663,7 @@ func turnOff(ctx context.Context, r *record, stderr io.Writer) int {
 	default:
 		why = "couldn't run rimokon to turn the TV off"
 	}
-	fmt.Fprintf(stderr, "%s: couldn't turn %s off: %s (%s)\n", naming.Command(), r.TV, why, r.Beam)
+	fmt.Fprintf(stderr, "%s: couldn't turn %s off: %s (%s)\n", naming.Command(), r.TV, why, r.Program)
 	rimokonlog.LogSafe("sleep", "ERROR", why, "")
 	return 1
 }

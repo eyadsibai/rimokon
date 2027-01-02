@@ -137,7 +137,7 @@ func New() *Doctor {
 // Run makes every check.
 func (d *Doctor) Run(ctx context.Context) *Report {
 	r := &Report{}
-	r.add("beam", OK, "version", version.Current(), "")
+	r.add("rimokon", OK, "version", version.Current(), "")
 	if left := config.LeftBehind(); left != nil { // the rest is about a setup, and there's none to read
 		if left.Setup {
 			r.add("config", Fail, "old settings", left.What, left.Do)

@@ -288,7 +288,7 @@ type BundleError string
 func (e BundleError) Error() string { return string(e) }
 
 // Bundle writes the log, both files, as BundleLines has it, to the file out (""
-// ~/beam-log-<time>.txt), which only you can read: its path.
+// ~/rimokon-log-<time>.txt), which only you can read: its path.
 func Bundle(out string, keepIPs bool) (string, error) {
 	text := ""
 	for _, p := range []string{Path() + ".1", Path()} {
@@ -314,7 +314,7 @@ func Bundle(out string, keepIPs bool) (string, error) {
 			" is from v0.10 or older and isn't read: names that only it has are NOT replaced\n"
 	}
 	if out == "" {
-		out = filepath.Join(py.ExpandUser("~"), "beam-log-"+time.Now().Format("20060102-150405")+".txt")
+		out = filepath.Join(py.ExpandUser("~"), "rimokon-log-"+time.Now().Format("20060102-150405")+".txt")
 	} else {
 		out = py.PathStr(py.ExpandUser(out))
 	}

@@ -219,7 +219,7 @@ func TestMCPLogRecordsTheCommandWithoutPrivateArguments(t *testing.T) {
 	r := c.p.Wait()
 	b, err := os.ReadFile(f.Path("state/beam/beam.log"))
 	must(t, err)
-	if r.Code != 0 || !regexp.MustCompile(` beam INFO \[\d+\] mcp: exit 0 in \d+\.\d\ds \(tv `).Match(b) {
+	if r.Code != 0 || !regexp.MustCompile(` rimokon INFO \[\d+\] mcp: exit 0 in \d+\.\d\ds \(tv `).Match(b) {
 		t.Errorf("MCP log omitted successful exit: %s", b)
 	}
 	if strings.Contains(string(b)+r.Err, "zanzibar") {
@@ -240,7 +240,7 @@ func TestSignalEndsMCP(t *testing.T) {
 			}
 			b, err := os.ReadFile(f.Path("state/beam/beam.log"))
 			must(t, err)
-			pattern := fmt.Sprintf(` beam INFO \[\d+\] mcp: exit %d in .*: stopped by a signal\n`, 128+sig)
+			pattern := fmt.Sprintf(` rimokon INFO \[\d+\] mcp: exit %d in .*: stopped by a signal\n`, 128+sig)
 			if !regexp.MustCompile(pattern).Match(b) || strings.Contains(string(b), " ERROR ") {
 				t.Errorf("log for %s: %s", sig, b)
 			}

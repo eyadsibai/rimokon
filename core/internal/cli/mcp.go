@@ -54,7 +54,7 @@ func (b *beam) mcpForm(words []string) bool {
 	if len(words) == 0 || words[0] != "mcp" {
 		return false
 	}
-	b.words, b.logAs = words, "beam"
+	b.words = words
 	return true
 }
 
@@ -93,8 +93,8 @@ func (b *beam) mcp(ctx context.Context) int {
 
 // childEnv is the environment for the beam that a server runs. The server may have been started
 // with a short PATH (a Mac app's has no ~/.local/bin): beam's own folder goes last, and the one it
-// was started from (beamNow), so that it finds its sibling tools when PATH doesn't. The
-// server may run for days, and Beam be updated under it.
+// was started from (beamNow), so that what it runs finds it when PATH doesn't. The server may run
+// for days, and Beam be updated under it.
 func (b *beam) childEnv() []string {
 	var env []string
 	for _, kv := range os.Environ() {

@@ -95,7 +95,7 @@ func TestDecide_NothingToControl(t *testing.T) {
 
 func TestDecide_TheCastWinsOverTheTV(t *testing.T) {
 	v := decide(casting("playing"), tvNetflix, true, "Paused", false)
-	want := &view{source: "cast", status: "Playing", title: "Movie", artist: "Living room", track: "/org/beam_tv/cast/0",
+	want := &view{source: "cast", status: "Playing", title: "Movie", artist: "Living room", track: "/io/github/eyadsibai/rimokon/cast/0",
 		length: 5400_000_000, position: 60_000_000, url: "file:///v/My%20Movie.mkv", canSeek: true, canNext: true,
 		canPrev: true} // past 0:10, previous goes back to the start
 	if !reflect.DeepEqual(v, want) {
@@ -112,16 +112,16 @@ func TestDecide_CastStates(t *testing.T) {
 		t.Errorf("starting: %+v", starting)
 	}
 	last := decide(casting("playing", "index", 1.0, "src", "https://example.com/x", "title", ""), tvStatus{}, true, "", false)
-	if last.canNext || last.url != "https://example.com/x" || last.track != "/org/beam_tv/cast/1" || last.title != "x" {
+	if last.canNext || last.url != "https://example.com/x" || last.track != "/io/github/eyadsibai/rimokon/cast/1" || last.title != "x" {
 		t.Errorf("last: %+v", last)
 	}
 	odd := decide(castState{"state": "playing", "src": "rel/a b.mkv", "position": "12", "duration": 7.9, "index": -3.0},
 		tvStatus{}, true, "", false)
 	if odd.url != "" || odd.title != "a b.mkv" || odd.position != 12_000_000 || odd.length != 7_000_000 ||
-		odd.track != "/org/beam_tv/cast/0" || !odd.canNext || !odd.canPrev { // (-3+1 < 0 items: next, as Python had it)
+		odd.track != "/io/github/eyadsibai/rimokon/cast/0" || !odd.canNext || !odd.canPrev { // (-3+1 < 0 items: next, as Python had it)
 		t.Errorf("odd: %+v", odd)
 	}
-	if v := decide(castState{"state": "preparing"}, tvStatus{}, true, "", false); v.title != "Casting" || v.track != "/org/beam_tv/cast/0" {
+	if v := decide(castState{"state": "preparing"}, tvStatus{}, true, "", false); v.title != "Casting" || v.track != "/io/github/eyadsibai/rimokon/cast/0" {
 		t.Errorf("nothing said: %+v", v)
 	}
 }
@@ -139,7 +139,7 @@ func TestDecide_HugeTimes(t *testing.T) {
 
 func TestDecide_TheTV(t *testing.T) {
 	v := decide(nil, tvNetflix, true, "Paused", false)
-	want := &view{source: "tv", status: "Paused", title: "Netflix", artist: "Living room", track: "/org/beam_tv/tv",
+	want := &view{source: "tv", status: "Paused", title: "Netflix", artist: "Living room", track: "/io/github/eyadsibai/rimokon/tv",
 		canNext: true, canPrev: true, volume: 0.2, hasVol: true}
 	if !reflect.DeepEqual(v, want) {
 		t.Errorf("got  %+v\nwant %+v", v, want)
@@ -161,7 +161,7 @@ func TestDecide_TheTV(t *testing.T) {
 
 func TestMetadataFields(t *testing.T) {
 	got := metadataFields(decide(casting("playing"), tvStatus{}, true, "", false))
-	want := []field{{"mpris:trackid", "o", "/org/beam_tv/cast/0"}, {"xesam:title", "s", "Movie"},
+	want := []field{{"mpris:trackid", "o", "/io/github/eyadsibai/rimokon/cast/0"}, {"xesam:title", "s", "Movie"},
 		{"xesam:artist", "as", []string{"TV"}}, {"mpris:length", "x", int64(5400_000_000)},
 		{"xesam:url", "s", "file:///v/My%20Movie.mkv"}}
 	if !reflect.DeepEqual(got, want) {

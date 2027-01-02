@@ -62,7 +62,7 @@ func TestNetwork_NothingFound(t *testing.T) {
 	h.beam(nil, "discover", "--json").Want(0, "[]\n", searching)
 	// In beam's log, the second time left out as the same
 	lines := h.logged()
-	if len(lines) != 1 || !regexp.MustCompile(` beam INFO \[\d+\] discover: exit 0 in \d+\.\d\ds$`).MatchString(lines[0]) {
+	if len(lines) != 1 || !regexp.MustCompile(` rimokon INFO \[\d+\] discover: exit 0 in \d+\.\d\ds$`).MatchString(lines[0]) {
 		t.Errorf("rimokon's log: %q", lines)
 	}
 }
@@ -87,7 +87,7 @@ func TestNetwork_Stopped(t *testing.T) {
 			t.Errorf("%v: %q, %q", sig, r.Out, r.Err)
 		}
 		lines := h.logged()
-		if len(lines) != 1 || !regexp.MustCompile(fmt.Sprintf(` beam ERROR \[\d+\] discover: exit %d in \d\.\d\ds`, 128+int(sig))).MatchString(lines[0]) {
+		if len(lines) != 1 || !regexp.MustCompile(fmt.Sprintf(` rimokon ERROR \[\d+\] discover: exit %d in \d\.\d\ds`, 128+int(sig))).MatchString(lines[0]) {
 			t.Errorf("%v: rimokon's log: %q", sig, lines)
 		}
 	}

@@ -18,7 +18,6 @@ var runMpris = mpris.Run
 // beam mpris: the media keys (internal/mpris), for the TV beam means (-t, BEAM_TV) and the
 // speaker linked to it. It runs this program for both, and for what's cast.
 func (b *beam) mpris(args []string) int {
-	b.logAs = "beam"
 	if goruntime.GOOS != "linux" {
 		fmt.Fprintln(b.stderr, naming.Command()+": rimokon mpris needs Linux (MPRIS is a D-Bus interface)")
 		b.logErr = "rimokon mpris needs Linux (MPRIS is a D-Bus interface)"

@@ -60,10 +60,8 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	}
 	switch ownCommand(words) { // for any TV, once the settings are read
 	case "help":
-		b.logAs = "beam"
 		return b.help()
 	case "menu":
-		b.logAs = "beam"
 		return b.menu(words[1:])
 	}
 	if words[0] == "activity" {

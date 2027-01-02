@@ -149,7 +149,7 @@ func DialURL(ctx context.Context, u *url.URL, cfg *tls.Config) (*Conn, error) {
 	path := u.RequestURI()
 	hostHeader := u.Host
 	req := "GET " + path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-		"Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\nUser-Agent: beam\r\n\r\n"
+		"Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\nUser-Agent: rimokon\r\n\r\n"
 	if _, err := io.WriteString(conn, req); err != nil {
 		return fail(err)
 	}

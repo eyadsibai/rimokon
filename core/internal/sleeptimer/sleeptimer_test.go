@@ -665,22 +665,25 @@ func TestCapturedCancellationChecksIdentityAgain(t *testing.T) {
 	}
 }
 
-func TestCapturedCancellationCanRevokeLegacyIdentityWithoutProfile(t *testing.T) {
+// Another set of settings may share the folder of the timers, and call its TV the same.
+func TestCapturedCancellationLeavesAnotherProfilesTimer(t *testing.T) {
 	h := setUp(t, true)
 	r := h.set("living", 300)
-	r.Profile = ""
-	if err := (held{dir: h.dir()}).write(r); err != nil {
-		t.Fatal(err)
-	}
-	c, err := CaptureCancellation("living", lgTV)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := c.Cancel(t.Context()); err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := Current("living", r.Token); ok {
-		t.Fatal("legacy timer with matching physical identity stayed armed")
+	for _, profile := range []string{"", "another"} {
+		r.Profile = profile
+		if err := (held{dir: h.dir()}).write(r); err != nil {
+			t.Fatal(err)
+		}
+		c, err := CaptureCancellation("living", lgTV)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Cancel(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := Current("living", r.Token); !ok {
+			t.Fatalf("the timer of the profile %q was cancelled", profile)
+		}
 	}
 }
 
@@ -742,18 +745,12 @@ func TestCancelReportsUnreadableRecord(t *testing.T) {
 	}
 }
 
-func TestCapturedCancellationSurvivesSettingsMove(t *testing.T) {
+func TestCapturedCancellationThroughALinkToTheSettings(t *testing.T) {
 	h := setUp(t, true)
-	t.Setenv("XDG_CACHE_HOME", filepath.Join(h.root, "cache"))
-	for _, sub := range []string{"config", "state"} {
-		if err := os.Mkdir(filepath.Join(h.root, sub, "beam"), 0700); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.MkdirAll(filepath.Join(h.root, "config", "rimokon"), 0700); err != nil {
+		t.Fatal(err)
 	}
 	r := h.set("living", 300)
-	if left, err := config.MoveFolders(&bytes.Buffer{}); err != nil || len(left) != 0 {
-		t.Fatal(left, err)
-	}
 	alias := filepath.Join(h.root, "alias")
 	if err := os.Symlink(filepath.Join(h.root, "config"), alias); err != nil {
 		t.Fatal(err)
@@ -767,6 +764,6 @@ func TestCapturedCancellationSurvivesSettingsMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := Current("living", r.Token); ok {
-		t.Fatal("same timer was left armed after settings move")
+		t.Fatal("the timer was left armed")
 	}
 }

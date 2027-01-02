@@ -1145,7 +1145,7 @@ func TestMenuRowsOfBefore(t *testing.T) {
 
 func TestDoctorReportsBeamVersion(t *testing.T) {
 	l := newLab(t, "")
-	if c := l.check("beam", "version"); c.Status != OK || c.Detail == "" {
+	if c := l.check("rimokon", "version"); c.Status != OK || c.Detail == "" {
 		t.Errorf("missing Rimokon version: %+v", c)
 	}
 }

@@ -81,8 +81,8 @@ func TestBundle_KeepingTheAddresses(t *testing.T) {
 func TestBundle_WithoutANameItGoesHome(t *testing.T) {
 	h := withBundle(t)
 	r := h.Beam("logs", "--bundle")
-	r.WantMatch(0, `^wrote .*/beam-log-\d{8}-\d{6}\.txt: look it over, then attach it\n$`, "")
-	made, _ := filepath.Glob(h.Path("beam-log-*.txt"))
+	r.WantMatch(0, `^wrote .*/rimokon-log-\d{8}-\d{6}\.txt: look it over, then attach it\n$`, "")
+	made, _ := filepath.Glob(h.Path("rimokon-log-*.txt"))
 	if len(made) != 1 || !strings.Contains(r.Out, "wrote "+made[0]+":") {
 		t.Errorf("made %q in the home; rimokon said %q", made, r.Out)
 	}

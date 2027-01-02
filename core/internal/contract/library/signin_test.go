@@ -79,7 +79,7 @@ func TestJellyfinPasswordSignIn(t *testing.T) {
 		t.Error("the check method, destination or headers were wrong")
 	}
 	log, err := os.ReadFile(l.h.Path("state/beam/beam.log"))
-	if err != nil || !regexp.MustCompile(`(?m) beam INFO \[\d+\] library add: exit 0 in `).Match(log) {
+	if err != nil || !regexp.MustCompile(`(?m) rimokon INFO \[\d+\] library add: exit 0 in `).Match(log) {
 		t.Error("the successful library add did not have its log line")
 	}
 }

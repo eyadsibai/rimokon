@@ -251,8 +251,7 @@ func newHome(t *testing.T, host string) *contract.Home {
 	return h
 }
 
-// logLine fails the test unless beam's log has a line that matches pattern, after the time. Its
-// component is beam's, or beam-core's for what Go did.
+// logLine fails the test unless the log has a line that matches pattern, after the time.
 func logLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
 	b, err := os.ReadFile(h.Path("state/beam/beam.log"))

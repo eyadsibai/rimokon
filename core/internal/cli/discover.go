@@ -180,7 +180,7 @@ func search(ctx context.Context, want string, stderr io.Writer) (devices []disco
 		return nil, false, nil
 	}
 	if short.PortTaken {
-		rimokonlog.LogSafe("beam-core", "DEBUG", fmt.Sprintf("discover: another program has UDP port %d, so the search went out from any free one", discover.CastingPort()), "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", fmt.Sprintf("discover: another program has UDP port %d, so the search went out from any free one", discover.CastingPort()), "")
 	}
 	if err != nil {
 		fmt.Fprintln(stderr, naming.Command()+": couldn't search the network:", err)

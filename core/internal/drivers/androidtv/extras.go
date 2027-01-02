@@ -368,7 +368,7 @@ func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
 		}
 	}
 	if ctx.Err() == nil {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: status leaves out what plays: "+adbWhy(err), "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", "androidtv: status leaves out what plays: "+adbWhy(err), "")
 	}
 	return nil
 }

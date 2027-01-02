@@ -200,7 +200,7 @@ func (h *home) timer(tv string, secs float64) string {
 	must(h.t, waiting.Start())
 	h.t.Cleanup(func() { waiting.Process.Kill(); waiting.Wait() })
 	rec, err := json.Marshal(map[string]any{"tv": tv, "token": "abc123", "at": float64(time.Now().UnixNano())/1e9 + secs,
-		"via": "process", "pid": waiting.Process.Pid, "beam": h.beamPath(), "is": map[string]any{"kind": "lg", "host": h.host}})
+		"via": "process", "pid": waiting.Process.Pid, "program": h.beamPath(), "is": map[string]any{"kind": "lg", "host": h.host}})
 	must(h.t, err)
 	path := filepath.Join(dir, tv+".json")
 	must(h.t, os.WriteFile(path, rec, 0o600))

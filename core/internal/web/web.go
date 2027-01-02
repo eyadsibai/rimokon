@@ -60,7 +60,7 @@ const icon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rec
 
 const (
 	// Name is how the server calls itself (the Server header).
-	Name   = "beam-web"
+	Name   = "rimokon-web"
 	cookie = "beam_web"
 
 	maxHead = 64 << 10 // the request line and the headers

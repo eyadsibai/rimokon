@@ -50,7 +50,7 @@ func (b *beam) own(words []string) (code int, done bool) {
 	if !isOwn(words) {
 		return 0, false
 	}
-	b.words, b.logAs = words, "beam"
+	b.words = words
 	if code, done := b.commandHelp(words); done {
 		return code, true
 	}

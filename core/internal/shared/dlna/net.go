@@ -104,7 +104,7 @@ func fetch(ctx context.Context, method, url string, body []byte, headers map[str
 		defer cancel()
 		req = req.WithContext(ctx)
 	}
-	req.Header["User-Agent"] = []string{"beam-core"}
+	req.Header["User-Agent"] = []string{"rimokon"}
 	req.Header["Accept-Encoding"] = []string{"identity"}
 	for k, v := range headers {
 		req.Header[k] = []string{v}

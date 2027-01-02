@@ -210,7 +210,7 @@ func TestAdaptersCommand_Failures(t *testing.T) {
 func TestAdaptersCommand_ItsLineInTheLog(t *testing.T) {
 	h := newTV(t, "auto")
 	h.Beam("adapters").Want(0, usb, "")
-	if log := h.beamLog(); !regexp.MustCompile(`\A\S+ beam(?:-core)? INFO \[\d+\] adapters: exit 0 in \S+\n\z`).MatchString(log) {
+	if log := h.beamLog(); !regexp.MustCompile(`\A\S+ rimokon INFO \[\d+\] adapters: exit 0 in \S+\n\z`).MatchString(log) {
 		t.Errorf("the log says %q", log)
 	}
 }

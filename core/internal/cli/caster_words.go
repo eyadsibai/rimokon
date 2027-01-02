@@ -32,8 +32,8 @@ func castQueue(words []string) bool {
 		"prev", "jump", "restart", "remove", "move", "clear", "stop", "status", "quit", "resync"}, words[1])
 }
 
-// casterWords runs the desktop caster or the separate cast command with the selected TV's
-// settings already exported. Only casting media needs a target that can receive it.
+// casterWords runs the caster, or opens its window, with the selected TV's settings already
+// exported. Only casting media needs a target that can receive it.
 func (b *beam) casterWords(ctx context.Context, words []string) int {
 	args := words[1:]
 	switch words[0] {

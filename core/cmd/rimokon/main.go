@@ -33,7 +33,7 @@ func caught(do func() int) (code int) {
 					message += " in " + frame.Function
 				}
 			}
-			rimokonlog.LogSafe("beam-core", "ERROR", message, "")
+			rimokonlog.LogSafe("rimokon", "ERROR", message, "")
 			fmt.Fprintln(os.Stderr, naming.Command()+": unexpected internal error; see rimokon logs")
 			code = 1
 		}

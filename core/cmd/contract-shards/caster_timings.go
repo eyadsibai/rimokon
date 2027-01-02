@@ -174,7 +174,7 @@ var casterTimings = []casterTiming{
 	{"TestSubtitleOffsetTransportCast", 1, 1},
 	{"TestSubtitleOffsetTransportDLNA", 1, 1},
 	{"TestTheAnswerToPlayIsLogged", 11, 11},
-	{"TestTheCasterRunsItsOwnBeamNotThePathsFirst", 2, 2},
+	{"TestTheCasterRunsItselfNotThePathsFirst", 2, 2},
 	{"TestThroughBeamCECRefusal", 1, 1},
 	{"TestThroughBeamCommandWinsOverFile", 2, 2},
 	{"TestThroughBeamFileAndCommands", 2, 2},

@@ -401,7 +401,7 @@ func TestInBeamsLog(t *testing.T) {
 	}
 	h.env = append(h.env, "BEAM_LOG_CMD=cast play", "BEAM_LOG_START=1")
 	h.cast(gone, "/v/secret.mp4")
-	if l := log(); !strings.Contains(l, " beam ERROR ") || !strings.Contains(l, "cast play: exit 1 in ") || strings.Contains(l, "secret") || strings.Contains(l, " cast ERROR ") {
+	if l := log(); !strings.Contains(l, " rimokon ERROR ") || !strings.Contains(l, "cast play: exit 1 in ") || strings.Contains(l, "secret") || strings.Contains(l, " cast ERROR ") {
 		t.Error("as beam: ", l)
 	}
 	h.env[len(h.env)-2] = "BEAM_LOG_CMD=cast play; rm /v/secret.mp4"

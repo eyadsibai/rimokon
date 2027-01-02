@@ -96,7 +96,7 @@ func TestTrouble_Errors(t *testing.T) {
 			l.beam(l.h, "recent", "--library", target.name).Want(1, "", fmt.Sprintf("beam: %s: %s %s\n", target.name, target.s.URL, c.says))
 		}
 	}
-	if !regexp.MustCompile(`(?m) beam ERROR \[\d+\] library recent: exit 1 in `).MatchString(l.log()) {
+	if !regexp.MustCompile(`(?m) rimokon ERROR \[\d+\] library recent: exit 1 in `).MatchString(l.log()) {
 		t.Error("missing failure log line")
 	}
 }

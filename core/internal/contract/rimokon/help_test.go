@@ -59,7 +59,7 @@ func TestHelp_TheLog(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[log]\ndebug = true\n")
 	h.Beam("help").Want(0, usage(t), "")
-	logLine(t, h, regexp.QuoteMeta("beam DEBUG [")+`\d+\] help: exit 0 in \S+.*`)
+	logLine(t, h, regexp.QuoteMeta("rimokon DEBUG [")+`\d+\] help: exit 0 in \S+.*`)
 }
 
 // The old text is a frozen inventory of every command, option and explanation.

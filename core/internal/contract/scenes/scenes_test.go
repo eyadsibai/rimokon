@@ -59,13 +59,12 @@ func wantRan(t *testing.T, h *contract.Home, want ...string) {
 	}
 }
 
-// logLine fails the test unless beam's log has a line that matches pattern, after the time.
-// Its component is beam's, or beam-core's for what Go did.
+// logLine fails the test unless the log has a line of rimokon's that matches pattern.
 func logLine(t *testing.T, h *contract.Home, pattern string) {
 	t.Helper()
 	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
 	must(t, err)
-	if !regexpMust(`(?m)^\S+ beam(?:-core)? ` + pattern + `$`).Match(b) {
+	if !regexpMust(`(?m)^\S+ rimokon ` + pattern + `$`).Match(b) {
 		t.Errorf("no line like %q in the log:\n%s", pattern, b)
 	}
 }

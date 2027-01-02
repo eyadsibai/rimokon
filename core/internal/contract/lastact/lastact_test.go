@@ -81,26 +81,21 @@ func (h *home) wantLog(want ...string) {
 	}
 }
 
-// part is who writes a TV command's line: what the bash beam becomes, or the Go beam.
-func part() string {
-	return "beam-core"
-}
-
 func TestLastAct_ATVCommandsLineOnce(t *testing.T) {
 	h := newTV(t)
 	h.Beam("play").Want(0, "", "")
-	h.wantLog(part() + " INFO play: exit 0 in T")
+	h.wantLog("rimokon INFO play: exit 0 in T")
 }
 
 func TestLastAct_ATVCommandThatFails(t *testing.T) {
 	h := newTV(t)
 	h.Beam("app", "nosuchapp").Want(1, "", "beam: no app matching 'nosuchapp'; see: rimokon tv apps\n")
-	h.wantLog(part() + " ERROR app: exit 1 in T: no app matching '…'; see: rimokon tv apps")
+	h.wantLog("rimokon ERROR app: exit 1 in T: no app matching '…'; see: rimokon tv apps")
 }
 
 // A SIGTERM for beam (the bar and the Mac app stop their pipe so), or a SIGHUP (its terminal
 // closed), ends the TV's command and then beam by it, with its line: exit 143 or 129, and why,
-// as for a Ctrl-C. (The bash beam's TV commands are beam-core's, which says why to supervise.)
+// as for a Ctrl-C.
 func TestLastAct_ASIGTERMOrSIGHUPEndsItWithItsLine(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGTERM, syscall.SIGHUP} {
 		t.Run(sig.String(), func(t *testing.T) {
@@ -111,7 +106,7 @@ func TestLastAct_ASIGTERMOrSIGHUPEndsItWithItsLine(t *testing.T) {
 			if r := p.Wait(); r.Code != -int(sig) || r.Err != "" {
 				t.Errorf("beam pipe, stopped: exit %d, %q", r.Code, r.Err)
 			}
-			h.wantLog(fmt.Sprintf("%s ERROR pipe: exit %d in T: stopped by a signal", part(), 128+int(sig)))
+			h.wantLog(fmt.Sprintf("rimokon ERROR pipe: exit %d in T: stopped by a signal", 128+int(sig)))
 		})
 	}
 }
@@ -158,7 +153,7 @@ func TestLastAct_AShortCommandStoppedWhileItWaits(t *testing.T) {
 			if r := p.Wait(); r.Code != -int(sig) {
 				t.Errorf("beam play, stopped: exit %d, %q", r.Code, r.Err)
 			}
-			h.wantLog(fmt.Sprintf("%s ERROR play: exit %d in T: stopped by a signal", part(), 128+int(sig)))
+			h.wantLog(fmt.Sprintf("rimokon ERROR play: exit %d in T: stopped by a signal", 128+int(sig)))
 		})
 	}
 }

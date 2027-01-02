@@ -96,7 +96,7 @@ func TestWords_TheReasonGoesToBeamsLog(t *testing.T) {
 	h := words(t)
 	h.Beam("screen", "dance").Want(2, "", unknown)
 	log, _ := os.ReadFile(h.Path("state", "beam", "beam.log"))
-	if !regexp.MustCompile(`beam(-core)? ERROR \[\d+\] screen: exit 2 in \d+\.\d+s: unknown command '…' \(see: rimokon screen --help\)`).
+	if !regexp.MustCompile(`rimokon ERROR \[\d+\] screen: exit 2 in \d+\.\d+s: unknown command '…' \(see: rimokon screen --help\)`).
 		Match(log) {
 		t.Errorf("beam.log: %s", log)
 	}

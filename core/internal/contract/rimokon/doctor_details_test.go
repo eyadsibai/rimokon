@@ -112,7 +112,7 @@ func TestDoctor_WhatToFixAndItsLog(t *testing.T) {
 		strings.Contains(r.Out, "casting:") || strings.Contains(r.Out, "screen:") {
 		t.Fatalf("doctor: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
-	lastLogLine(t, h.Home, `beam (ERROR|INFO|WARN) \[\d+\] doctor: exit 1 in \d.*`)
+	lastLogLine(t, h.Home, `rimokon (ERROR|INFO|WARN) \[\d+\] doctor: exit 1 in \d.*`)
 	for _, args := range [][]string{{"--bogus"}, {"now"}, {"--json", "--json"}} {
 		h.Beam(append([]string{"doctor"}, args...)...).Want(2, "", "usage: rimokon doctor [--json]\n")
 	}
