@@ -43,7 +43,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/install.md", "remove `beam-tv-bin` or `beam-tv`|package `beam-tv` to|`brew uninstall --cask beam`", "the packages people take out"},
 	{"docs/install.md", "turns `beam-tv`, and the menu-bar app `beam`, into `rimokon`|brew migrate --cask eyadsibai/tap/beam|have it as `beam`", "the packages that Homebrew gives the new name"},
 	{"docs/install.md", "(?m)^.*`~/\\.config/beam`, `~/\\.local/state/beam` and `~/\\.cache/beam`.*$", "the folders that settings move renames"},
-	{"docs/install.md", "(?m)^\\| `[^|]*beam[^|]*\\||every other `BEAM_\\.\\.\\.`|`BEAM_TV`", "the table of old names and new ones"},
+	{"docs/install.md", "(?m)^\\| `[^|]*beam[^|]*\\||every other `BEAM_\\.\\.\\.`|`BEAM_TV`|`BEAM_SONOS`", "the table of old names and new ones"},
 	{"docs/install.md", `plugin uninstall beam@beam-tv`, "the plugin people take out"},
 	{"docs/install.md", "Remove the folder `beam` from the agent's skills|if its settings start `beam`", "the skill and the command that an AI agent or app may still have"},
 	{"docs/install.md", "tv\\.beam\\.Beam", "the Mac app keeps its bundle id, or its settings and permissions would be lost"},

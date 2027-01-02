@@ -507,6 +507,7 @@ func TestOldVariables(t *testing.T) {
 	}
 	h.With("LGTV_HOST=127.0.0.3", "BEAM_NO_PAIRING=1").Run("rimokon", "off").Want(2, "",
 		"rimokon: the variables BEAM_NO_PAIRING, LGTV_HOST are called RIMOKON_NO_PAIRING, RIMOKON_LG_HOST now; set those instead\n")
+	h.With("RIMOKON_SONOS=arc").Run("rimokon", "vol", "20").Want(2, "", "rimokon: the variable RIMOKON_SONOS is called RIMOKON_SPEAKER now; set that one instead\n")
 	h.With("BEAM_RUNNER=direct").Run("rimokon", "tv", "host").Want(0, "127.0.0.2\n", "") // another program's
 }
 

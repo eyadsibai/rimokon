@@ -226,6 +226,27 @@ func TestTheFoldersHadTheirNewName(t *testing.T) {
 	}
 }
 
+// A TV's link to a Sonos that v0.13.0 couldn't write in the settings, as they're the dotfiles' own. It's in what was learned, by
+// the name that a Sonos had there.
+func TestALinkToASonosThatWasLearned(t *testing.T) {
+	r := living(t, "rimokon")
+	settings, learned := r.in("config", "config.toml"), r.in("state", "learned")
+	r.write(settings, r.read(settings)+"[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.4'\n")
+	must(t, os.Chmod(r.Path(settings), 0o400))
+	r.ok("link", "arc")
+	contains(t, r.read(learned), "BEAM_TV_living=", "sonos=arc")
+	r.upgrade()
+	r.move()
+	contains(t, r.ok("tvs"), "speaker=arc")
+	r.ok("link", "none")
+	if tvs := r.ok("tvs"); strings.Contains(tvs, "arc") {
+		t.Errorf("linked still:\n%s", tvs)
+	}
+	r.ok("link", "arc")
+	contains(t, r.read(learned), "speaker=arc")
+	contains(t, r.ok("tvs"), "speaker=arc")
+}
+
 func TestGoingBack(t *testing.T) {
 	r := lived(t, "beam")
 	was := r.allSums()

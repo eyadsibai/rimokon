@@ -77,7 +77,7 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 		{"cast pause\n-t gone cast next\n", "2: no TV called 'gone' (known: box, kitchen)"},
 		{"cast pause\n--tv=gone cast next\n", "2: no TV called 'gone' (known: box, kitchen)"},
 		{"cast pause\n-s nowhere cast next\n", "2: no speaker called 'nowhere' (known: arc, den)"},
-		{"cast pause\n--sonos=nowhere cast next\n", "2: no speaker called 'nowhere' (known: arc, den)"},
+		{"cast pause\n--sonos=arc cast next\n", "2: unknown command or scene '--sonos=arc' (rimokon --help, rimokon scenes)"}, // --speaker, since v0.14.0
 		// after a TV's name on a line of its own run, the command is checked too
 		{"cast pause\n-t kitchen box pleh\n", "2: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)"},
 		// a word too many

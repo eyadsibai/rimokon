@@ -147,7 +147,6 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "can_cast": true,
       "host": "127.0.0.9",
       "speaker": "x",
-      "sonos": "x",
       "current": false,
       "default": false,
       "sleep_at": null,
@@ -159,7 +158,6 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "can_cast": false,
       "host": "auto",
       "speaker": "",
-      "sonos": "",
       "current": false,
       "default": false,
       "sleep_at": null,
@@ -184,8 +182,8 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "name": "movie",
       "description": "Lights down, the TV on"
     }
-  ],`
-	h.Beam("status", "--json").Want(0, h.statusJSON("      \"sleep_in\": null\n    }\n  ],\n  \"speakers\": [],\n  \"scenes\": [],",
+  ]`
+	h.Beam("status", "--json").Want(0, h.statusJSON("      \"sleep_in\": null\n    }\n  ],\n  \"speakers\": [],\n  \"scenes\": []",
 		"      \"sleep_in\": null\n    },"+tvs), "")
 }
 

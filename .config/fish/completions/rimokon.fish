@@ -28,12 +28,12 @@ function __rimokon_scenes
     end
 end
 
-# The words from the subcommand on, skipping -t/--tv TV and -s/--speaker/--sonos SPEAKER
+# The words from the subcommand on, skipping -t/--tv TV and -s/--speaker SPEAKER
 function __rimokon_args
     set -l t (commandline -opc)[2..-1]
     while set -q t[1]
         switch $t[1]
-            case -t -s --tv --speaker --sonos
+            case -t -s --tv --speaker
                 set t $t[3..-1]
             case '-*'
                 set t $t[2..-1]
@@ -70,9 +70,9 @@ function __rimokon_tv_tool
             case '--tv=*'
                 set name (string replace -- --tv= '' $t[1])
                 set t $t[2..-1]
-            case -s --speaker --sonos
+            case -s --speaker
                 set t $t[3..-1]
-            case '--speaker=*' '--sonos=*'
+            case '--speaker=*'
                 set t $t[2..-1]
             case '-*'
                 set t $t[2..-1]
@@ -409,7 +409,6 @@ end
 complete -c rimokon -f
 complete -c rimokon -n __rimokon_needs_command -s t -l tv -x -a '(__rimokon_tvs)' -d 'The TV for this command'
 complete -c rimokon -n __rimokon_needs_command -s s -l speaker -x -a '(__rimokon_speakers)' -d 'The speaker for this command'
-complete -c rimokon -n __rimokon_needs_command -l sonos -x -a '(__rimokon_speakers)' -d 'The speaker for this command (older name)'
 
 complete -c rimokon -n '__rimokon_at help 0' -a '(command rimokon --complete help 2>/dev/null </dev/null)'
 complete -c rimokon -n __rimokon_needs_command -l version -d 'Installed Rimokon version'

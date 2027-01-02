@@ -287,7 +287,7 @@ and the timing checks'.
 These tests mostly wait, many on a video's own clock, so an unfiltered run
 has them in four parts side by side, each in a private network of its own: the
 timing checks (`TestTiming...`), the seven that run only by name
-(`TestAsked...`), the directed ones (`TestDirected...`) and all others. With `-k` or `-run`, they run in turn.
+(`TestAsked...`), the directed ones (`TestDirected...`) and all others. With `-run`, they run in turn.
 
 Use Linux with working unprivileged user namespaces, including a Linux
 VM or container. The old simulator fallback without a private network
@@ -297,9 +297,7 @@ a private PID namespace supervisor with parent-death cleanup so its Go
 build and test descendants stop if the launcher ends. Bash reaps
 adopted children inside the PID namespace during each suite.
 
-Use `tests/e2e/run -k volume` for a case-insensitive match on native test
-names, or `-run <Go regexp>` to select Go tests directly. Each `-k`
-pattern must remain nonempty after underscores are removed. The native
+Use `tests/e2e/run -run Volume` (a Go regexp) for some of the tests. The native
 simulators run in-process, so no external simulator binary resolver is
 required. The full strict simulator run requires installed FFmpeg and
 yt-dlp for the local file, link and web cast journeys, and poppler (`pdfinfo` and

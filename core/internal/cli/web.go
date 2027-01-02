@@ -227,7 +227,7 @@ func (b *beam) webEnv(tv string) []string {
 	var env []string
 	for _, kv := range b.childEnv() {
 		switch name, _, _ := strings.Cut(kv, "="); name {
-		case "BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS", "BEAM_SONOS_HOST",
+		case "BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS_HOST",
 			"BEAM_SPEAKER", "BEAM_SPEAKER_KIND", "BEAM_SPEAKER_OPTS",
 			"BEAM_ERRFILE":
 		default:

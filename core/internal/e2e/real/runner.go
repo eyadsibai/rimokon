@@ -380,19 +380,15 @@ func (r *runner) verifySelection(ctx context.Context, env map[string]string) err
 	tvMatches := ok && len(profiles.TVs) == 1 && got.Kind == "lg" && got.Host == tv.Host &&
 		strings.EqualFold(got.MAC, tv.MAC)
 	if r.selection.Speaker == nil {
-		if !tvMatches || len(profiles.Speakers) != 0 || got.Speaker != "" || got.Sonos != "" {
+		if !tvMatches || len(profiles.Speakers) != 0 || got.Speaker != "" {
 			return errors.New("scratch config must point directly at the selected LG alone, with its unchanged MAC and no speaker")
 		}
 		return nil
 	}
 	speaker := r.selection.Speaker
 	selected, ok := profiles.Speakers[speaker.Name]
-	link := got.Speaker
-	if link == "" {
-		link = got.Sonos
-	}
 	if !tvMatches || !ok || len(profiles.Speakers) != 1 || selected.Kind != "sonos" || selected.Host != speaker.Host ||
-		link != r.speakerLink || (got.Sonos != "" && got.Sonos != r.speakerLink) {
+		got.Speaker != r.speakerLink {
 		return errors.New("scratch config must identify only the authorized Sonos and LG at their unchanged addresses and expected speaker link")
 	}
 	return nil

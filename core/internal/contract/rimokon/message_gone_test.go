@@ -39,7 +39,7 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 				h, tv = castMessageHome(t, kind)
 			}
 			messageRenderer(t, h)
-			p := h.Start("message", "--for", "10m", "Dinner")
+			p := h.Start("message", "--for", "1m", "Dinner")
 			waitScreen(t, h, p, "Showing message")
 			must(t, tv.Close())
 			if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
@@ -62,7 +62,7 @@ func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
 	messageRenderer(t, h)
 	tv.Names(url.QueryEscape)
-	p := h.Start("message", "--for", "10m", "Dinner")
+	p := h.Start("message", "--for", "1m", "Dinner")
 	waitScreen(t, h, p, "Showing message")
 	if state := tv.State().State; state != "PLAYING" {
 		t.Errorf("it isn't on: %s", state)
@@ -96,7 +96,7 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 	h.ConfigTOML("default='den'\n[cast]\ndlna_port=0\n[tv.den]\nkind='dlna'\nhost=" + contract.TOMLString(tv.Host()) +
 		"\n[tv.kitchen]\nkind='dlna'\nhost='127.0.0.10'\n")
 	messageRenderer(t, h)
-	p := h.Start("message", "--for", "10m", "Dinner")
+	p := h.Start("message", "--for", "1m", "Dinner")
 	waitScreen(t, h, p, "Showing message")
 	for _, tv := range []string{"den", "kitchen"} {
 		r := h.Beam("-t", tv, "message", "Supper")

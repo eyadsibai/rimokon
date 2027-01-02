@@ -13,58 +13,24 @@ if [[ $OSTYPE != linux* ]]; then
 fi
 ROOT="$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)"
 cd "$ROOT"
-# The old documented -k volume convenience maps to a case-insensitive
-# match on the native Go test names. For a Go regexp, use -run.
-legacy_pattern() {
-  local pattern=$1 result="" char i
-  for ((i=0; i<${#pattern}; i++)); do
-    char=${pattern:i:1}
-    case "$char" in
-      _) ;;
-      '*') result+='.*' ;;
-      '?') result+='.' ;;
-      '.'|'['|']'|'('|')'|'{'|'}'|'|'|'+'|'$'|'^'|\\) result+="\\$char" ;;
-      *) result+="$char" ;;
-    esac
-  done
-  printf '%s' "$result"
-}
-legacy=""
-native=""
+filter=()
 while (($#)); do
   case "$1" in
     -v|--verbose) shift ;;
-    -k)
-      if (($# < 2)) || [[ -z $2 || -n $native ]]; then
-        echo "tests/e2e/run: -k needs a pattern and cannot be combined with -run" >&2
-        exit 2
-      fi
-      part="$(legacy_pattern "$2")"
-      if [[ -z $part ]]; then
-        echo "tests/e2e/run: -k pattern is empty after removing underscores" >&2
-        exit 2
-      fi
-      legacy="${legacy:+$legacy|}$part"
-      shift 2
-      ;;
     -run)
-      if (($# < 2)) || [[ -z $2 || -n $legacy || -n $native ]]; then
-        echo "tests/e2e/run: -run needs one Go test regexp and cannot be combined with -k" >&2
+      if (($# < 2)) || [[ -z $2 ]] || ((${#filter[@]} != 0)); then
+        echo "tests/e2e/run: -run needs one Go regexp of test names, once" >&2
         exit 2
       fi
-      native=$2
+      filter=(-run "$2")
       shift 2
       ;;
     *)
-      echo "tests/e2e/run: use -v, -k <pattern> or -run <Go regexp>" >&2
+      echo "tests/e2e/run: use -v or -run <Go regexp>" >&2
       exit 2
       ;;
   esac
 done
-filter=()
-if [[ -n $legacy ]]; then filter=(-run "(?i)($legacy)")
-elif [[ -n $native ]]; then filter=(-run "$native")
-fi
 
 tmp="$(mktemp -d)"
 active_pids=()

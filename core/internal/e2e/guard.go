@@ -31,7 +31,6 @@ type Profile struct {
 	Host    string `json:"host"`
 	MAC     string `json:"mac"`
 	Speaker string `json:"speaker"`
-	Sonos   string `json:"sonos"`
 }
 
 type Profiles struct {
@@ -66,7 +65,7 @@ func WakeCommand(argv []string, env map[string]string, info Profile, read ReadPr
 	}
 	tv, ok := profiles.TVs[info.Name]
 	if !ok || len(profiles.TVs) != 1 || len(profiles.Speakers) != 0 || tv.Kind != "lg" || tv.Host != info.Host ||
-		!strings.EqualFold(tv.MAC, info.MAC) || tv.Speaker != "" || tv.Sonos != "" || !profileName.MatchString(info.Name) {
+		!strings.EqualFold(tv.MAC, info.MAC) || tv.Speaker != "" || !profileName.MatchString(info.Name) {
 		return nil, nil, errors.New("real LG wake requires only the selected LG's unchanged address and MAC, no speaker")
 	}
 	childEnv := maps.Clone(env)
@@ -119,12 +118,8 @@ func selectProfiles(profiles Profiles, host, wantSpeaker string) (Selection, err
 	if speaker.Kind != "sonos" {
 		return Selection{}, fmt.Errorf("%s is a %s speaker; real-Sonos mode needs a Sonos", wantSpeaker, speaker.Kind)
 	}
-	linked := tv.Speaker
-	if linked == "" {
-		linked = tv.Sonos
-	}
-	if linked != "" && linked != wantSpeaker {
-		return Selection{}, fmt.Errorf("%s sends its volume to %s, not %s: name that one in RIMOKON_E2E_SPEAKER", tv.Name, linked, wantSpeaker)
+	if tv.Speaker != "" && tv.Speaker != wantSpeaker {
+		return Selection{}, fmt.Errorf("%s sends its volume to %s, not %s: name that one in RIMOKON_E2E_SPEAKER", tv.Name, tv.Speaker, wantSpeaker)
 	}
 	if speaker.Host == "" {
 		return Selection{}, fmt.Errorf("%s has no address in the saved settings", wantSpeaker)

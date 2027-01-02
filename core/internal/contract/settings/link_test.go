@@ -209,7 +209,7 @@ func TestLink_PreservesAnExplicitEmptyMAC(t *testing.T) {
 }
 
 // A managed TOML file can explicitly select the TV's own audio. A named
-// Sonos learned as the legacy sonos= spelling cannot replace that choice.
+// Sonos that the learned file links it to can't replace that choice.
 func TestLink_AReadOnlyConfigThatExplicitlyClearsSpeaker(t *testing.T) {
 	h := newHome(t)
 	text := "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.50'\nspeaker = ''\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n"

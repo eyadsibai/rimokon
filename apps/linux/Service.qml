@@ -61,17 +61,16 @@ Item {
   readonly property string volumeText: !volumeReachable ? "—" : volumeKnown ? I18n.formatNumber(volume)
       : sonos.volume_minimum === true ? strings.t("service.volumeMin")
       : typeof sonos.volume_db === "number" ? strings.t("service.volumeDb").arg(I18n.formatNumber(sonos.volume_db, 1)) : "—"
-  // What the TV can do, as Rimokon says it. An older Rimokon says only the TV's kind: older is what that meant.
-  function tvCan(what, older) { return tv["can_" + what] === undefined ? older : tv["can_" + what] === true }
-  readonly property bool tvCasts: tvCan("cast", tv.backend !== "cec")
-  readonly property bool tvTypes: tvCan("type", tv.backend === "lg" || tv.backend === "androidtv")
-  readonly property bool tvYouTube: tvCan("youtube", tv.backend !== "dlna" && tv.backend !== "cec")
-  readonly property bool tvSearchesYouTube: tvCan("youtube_search", tv.backend === "lg")
+  // What the TV can do, as Rimokon says it. Until it has, the windows are as for most TVs, which take casts
+  readonly property bool tvCasts: tv.can_cast !== false
+  readonly property bool tvTypes: tv.can_type === true
+  readonly property bool tvYouTube: tv.can_youtube !== false
+  readonly property bool tvSearchesYouTube: tv.can_youtube_search === true
   // Those of the TVs that a video can be sent to
-  readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === undefined ? t.kind !== "cec" : t.can_cast })
+  readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === true })
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);
   // without one, the volume can only step up and down, as a receiver's does.
-  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
+  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tv.can_level !== false || (tv.volume !== undefined && tv.volume !== null)
   // The wireless screen streaming counts as something answering (missedPolls)
   readonly property bool screenActive: screen.active === true
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
@@ -96,7 +95,7 @@ Item {
   // "power", "screen", "scene", "key", or "" when nothing runs.
   property string actionKind: ""
 
-  // Casting goes through the cast service (~/.local/bin/cast), which keeps playing
+  // Casting goes through the cast service (`rimokon cast`), which keeps playing
   // when the window closes. `rimokon cast watch` streams its state while a window is open.
   property var videos: []
   property var cs: ({ state: "idle", queue: [], index: -1, position: 0, duration: 0 })
@@ -328,8 +327,8 @@ Item {
   }
 
   // What fits what's on the TV, from `status --remote-controls` (contextual): YouTube's search, or the
-  // TV's inputs while one of them is on it. An older Rimokon never says. The inputs' list is asked for
-  // by a press, and gone once the TV or what's on it is another.
+  // TV's inputs while one of them is on it. The inputs' list is asked for by a press, and gone once the TV
+  // or what's on it is another.
   property var contextual: ({})
   function offers(action) {
     return canControlTV && !speakerMode && target !== "" && contextual.target === target
@@ -407,7 +406,7 @@ Item {
     tvs = parsed.tvs || []
     // No TV was named when the app started (none was set up): stay on the first one named
     if (target === "" && tv.id) target = String(tv.id)
-    takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)
+    takeSpeaker(parsed.speaker || {}, parsed.speakers)
     screen = parsed.screen || {}
     scenes = parsed.scenes || []
     loaded = true

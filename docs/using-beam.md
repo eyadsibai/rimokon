@@ -1522,7 +1522,7 @@ claude mcp add rimokon -- rimokon mcp
 rimokon [-t TV] [-s SPEAKER] <command>
                                -t picks a TV and -s a speaker by name for this command
                                -t =NAME or -s =NAME requires the exact configured name
-                               (or RIMOKON_TV= / RIMOKON_SPEAKER= in the environment; RIMOKON_SONOS= too)
+                               (or RIMOKON_TV= / RIMOKON_SPEAKER= in the environment)
 rimokon <tv> <command>         the same, naming the TV first: rimokon bedroom vol 20 (the start
                                of its name does, when no other TV's starts the same: rimokon bed off)
 

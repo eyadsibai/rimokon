@@ -599,7 +599,7 @@ func currentSchedule(s *config.Dict, plan schedule.Plan) (schedule.Plan, error) 
 // never discovers or follows a process/global address override. Keep secrets
 // in their usual pairing files. This runs only in a dedicated worker process.
 func onlyScheduledEnv(d *config.Dict, typ string) (func(), error) {
-	values := map[string]string{"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
+	values := map[string]string{"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
 	for _, key := range config.AddressVariables() {
 		values[key] = ""
 	}
@@ -676,9 +676,13 @@ func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, dead
 		if off {
 			cancellation, captureErr = sleeptimer.CaptureCancellation(a.Target.Name, sleeptimer.TVOf(d))
 		}
-		if err := run(ctx, d, a); errors.Is(err, schedule.ErrTVOff) {
+		var stop gotSignal
+		switch err := run(ctx, d, a); {
+		case errors.Is(err, schedule.ErrTVOff):
 			return schedule.ErrTVOff
-		} else if err != nil {
+		case errors.As(err, &stop): // whoever ran it ends by it too
+			return stop
+		case err != nil:
 			return errors.New("scheduled action failed")
 		}
 		if off && (captureErr != nil || cancellation.Cancel(ctx) != nil) {

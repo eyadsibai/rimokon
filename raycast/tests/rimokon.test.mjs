@@ -20,7 +20,6 @@ const elsewhere = [
   "RIMOKON_TV_KIND",
   "RIMOKON_TV_HOST",
   "RIMOKON_SPEAKER",
-  "RIMOKON_SONOS",
   "RIMOKON_SCENE_TV",
   "RIMOKON_SCENES",
 ];

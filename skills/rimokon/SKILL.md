@@ -21,7 +21,7 @@ When the user asks how to set up another AI assistant, `rimokon agents` shows in
 
 | Command | What it gives |
 |---|---|
-| `rimokon tvs --json` | The TVs set up: `[{"name", "kind", "host", "mac", "speaker" or "sonos", "current"}]` |
+| `rimokon tvs --json` | The TVs set up: `[{"name", "kind", "host", "mac", "speaker", "current"}]` |
 | `rimokon speakers --json` | The speakers: `[{"name", "kind", "host"}]`; kind is sonos, heos, musiccast or denon-avr |
 | `rimokon present TV[,TV2] FOLDER\|FILE` | Shows a folder of PNG and JPEG photos, a PDF or slides (.pptx, .ppt, .odp) on those TVs, a page at a time. A TV is its full saved name. It must be on, with nothing playing; end a cast first with `rimokon cast quit`. It keeps running until it is stopped, so start it in the background or in a terminal of its own |
 | `rimokon present next\|prev\|N\|stop\|status [--json]` | Turns the pages of the presentation that runs on this computer, ends it, or says which page it is on |

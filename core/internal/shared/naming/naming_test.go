@@ -39,7 +39,7 @@ func TestSettle(t *testing.T) {
 
 // Each name that a variable had has one of now, and back.
 func TestNamesOfVariables(t *testing.T) {
-	for _, old := range []string{"BEAM_TV", "BEAM_TV_living", "BEAM_SONOS", "BEAM_LIBRARY_home", "BEAM_NO_DISCOVERY", "BEAM_TEST_X", "LGTV_HOST",
+	for _, old := range []string{"BEAM_TV", "BEAM_TV_living", "BEAM_SONOS_arc", "BEAM_LIBRARY_home", "BEAM_NO_DISCOVERY", "BEAM_TEST_X", "LGTV_HOST",
 		"TV_SCREEN_MODE", "DLNA_PORT", "CAST_HWENC", "CECTV_ADAPTER"} {
 		now := NewVariable(old)
 		if !strings.HasPrefix(now, "RIMOKON_") || Variable(now) != old || !IsOld(old) || IsOld(now) || NewVariable(now) != "" {
@@ -50,6 +50,23 @@ func TestNamesOfVariables(t *testing.T) {
 		if got := NewVariable(old); got != "RIMOKON_"+now {
 			t.Errorf("%s is %q now, want RIMOKON_%s", old, got, now)
 		}
+	}
+	for _, old := range []string{"BEAM_SONOS", "RIMOKON_SONOS"} {
+		if now := NewVariable(old); now != "RIMOKON_SPEAKER" || !IsOld(old) {
+			t.Errorf("%s is %q now (old: %t)", old, now, IsOld(old))
+		}
+		t.Setenv(old, "arc")
+		if got := settle(); !slices.Contains(got, old) {
+			t.Errorf("%s alone isn't among the old names: %q", old, got)
+		}
+		os.Unsetenv("BEAM_SONOS")
+		t.Setenv(old, "arc")
+		t.Setenv("RIMOKON_SPEAKER", "den")
+		if got := settle(); slices.Contains(got, old) || os.Getenv("BEAM_SPEAKER") != "den" {
+			t.Errorf("with both, the new one counts, and nothing is said of %s: %q, %q", old, got, os.Getenv("BEAM_SPEAKER"))
+		}
+		os.Unsetenv("BEAM_SONOS")
+		os.Unsetenv("BEAM_SPEAKER")
 	}
 	for _, name := range []string{"TV", "HOME", "HTTP_PROXY", "BEAM", "BEAM_", "BEAM_TV_", "BEAM_TVS", "BEAM_RUNNER", "CAST_DIR", "LGTV_X", "RIMOKON_TV"} {
 		if IsOld(name) {

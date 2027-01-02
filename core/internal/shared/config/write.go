@@ -130,12 +130,6 @@ func (c *change) saveTV(name string, tv *Dict) error {
 			desired.Delete("kind")
 		}
 	}
-	if desired.Has("sonos") {
-		if desired.Value("speaker") == "" {
-			desired.Set("speaker", desired.Value("sonos"))
-		}
-		desired.Delete("sonos")
-	}
 	if configured.Has(key) {
 		// Existing learned fields stay learned unless this command actually
 		// changes them. Config-owned fields keep their original placement.

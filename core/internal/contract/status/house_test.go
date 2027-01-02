@@ -55,17 +55,7 @@ var nothingSetUp = `{
   },
   "tvs": [],
   "speakers": [],
-  "scenes": [],
-  "sonos": {
-    "id": "",
-    "kind": "",
-    "host": "",
-    "reachable": false,
-    "volume": null,
-    "muted": false,
-    "playback": "",
-    "can_play_pause": false
-  }
+  "scenes": []
 }
 `
 
@@ -89,7 +79,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	if want := pyJSON(t, r.Out, true) + "\n"; r.Out != want {
 		t.Errorf("it isn't as jq writes it:\n%s\nwant\n%s", r.Out, want)
 	}
-	if got, want := keys(t, r.Out), []string{"tv", "speaker", "screen", "setup", "tvs", "speakers", "scenes", "sonos"}; !slices.Equal(got, want) {
+	if got, want := keys(t, r.Out), []string{"tv", "speaker", "screen", "setup", "tvs", "speakers", "scenes"}; !slices.Equal(got, want) {
 		t.Errorf("its parts are %q, want %q", got, want)
 	}
 	got := decode(t, r.Out).(map[string]any)
@@ -104,7 +94,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 		}
 	}
 	row := func(name, kind, host, speaker string, current bool) any {
-		return map[string]any{"id": name, "kind": kind, "can_cast": true, "host": host, "speaker": speaker, "sonos": speaker, "current": current, "default": name == "living",
+		return map[string]any{"id": name, "kind": kind, "can_cast": true, "host": host, "speaker": speaker, "current": current, "default": name == "living",
 			"sleep_at": nil, "sleep_in": nil}
 	}
 	speaker := map[string]any{"id": "arc", "kind": "sonos", "host": "127.0.0.1", "reachable": false, "volume": nil,
@@ -116,8 +106,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 		"speakers": []any{map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "127.0.0.1", "current": true},
 			map[string]any{"id": "den", "kind": "heos", "kind_name": "HEOS", "host": "127.0.0.51", "current": false}},
 		"scenes": []any{map[string]any{"name": "movie", "description": "Lights down\\, sound up"},
-			map[string]any{"name": "plain", "description": ""}},
-		"sonos": speaker}
+			map[string]any{"name": "plain", "description": ""}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("beam status --json, but its TV, is\n%#v\nwant\n%#v", got, want)
 	}

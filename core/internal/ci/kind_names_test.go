@@ -121,19 +121,12 @@ var kindNames = []struct {
 	{"the vendor in a device-info XML reply", []string{
 		"shared/rokuecp/info.go Info.Valid: roku roku",
 	}},
-	{"a TV's speaker is under sonos in older settings and in status's JSON, when a Sonos was all it could be", []string{
-		"cli/setup_speakers.go beam.offerSpeaker: sonos sonos",
-		"cli/status.go command.statusJSON: sonos sonos sonos",
-		"shared/config/cmd.go ListTVsFrom: sonos",
+	{"the learned file has a Sonos, and may have a TV's link to one, by names from when a Sonos was all a speaker could be", []string{
 		"shared/config/dict.go Dict.Record: sonos",
-		"shared/config/edit.go LinkSpeaker: sonos sonos",
-		"shared/config/merge.go linkFields: sonos",
 		"shared/config/setup.go SpeakerSetting: sonos",
 		"shared/config/toml.go parseRecord: sonos",
-		"shared/config/toml_edit.go editTOMLRecord: sonos sonos sonos",
+		"shared/config/tvs.go ParseTV: sonos",
 		"shared/config/tvs.go Speakers: sonos",
-		"shared/config/tvs.go LinkedSpeaker: sonos",
-		"shared/config/write.go change.saveTV: sonos sonos sonos",
 	}},
 }
 

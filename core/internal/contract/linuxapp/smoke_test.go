@@ -23,7 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","host":"127.250.250.250"}]}`
+const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"can_keys":true,"can_type":true,"can_youtube":true,"can_youtube_search":true,"can_level":true,"reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]}`
 
 // fakeRimokon stands in for rimokon, a simulated receiver for each TV: status for a TV named with
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a
@@ -228,6 +228,9 @@ func newSmoke(t *testing.T) *smoke {
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen", "LANG=C.UTF-8",
 		"RIMOKON_NO_DISCOVERY=1", "OMARCHY_PATH=" + filepath.Join(home, "no-omarchy"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "NO_COLOR=1"}
+	if fonts := os.Getenv("FONTCONFIG_FILE"); fonts != "" { // other fonts than this computer's: CI has DejaVu alone
+		s.env = append(s.env, "FONTCONFIG_FILE="+fonts)
+	}
 	t.Cleanup(s.stop)
 	return s
 }

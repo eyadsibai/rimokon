@@ -38,8 +38,8 @@ The player (org.mpris.MediaPlayer2.rimokon) is only on the bus while there's
 something on the TV to control, so the laptop's own players keep the media keys
 the rest of the time. A second copy exits quietly. Settings come from
 ~/.config/rimokon/config.toml: default selects the TV (dlna, chromecast: casting
-only), and the TV's speaker field links its speaker. BEAM_TV, BEAM_SPEAKER and
-BEAM_SONOS are environment overrides. When a speaker is linked, volume isn't
+only), and the TV's speaker field links its speaker. BEAM_TV and BEAM_SPEAKER
+are environment overrides. When a speaker is linked, volume isn't
 offered here, since ` + "`rimokon vol`" + ` would change the speaker.
 `
 

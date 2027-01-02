@@ -36,7 +36,7 @@ func sandbox(t *testing.T, config string) string {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
 		"XDG_DATA_HOME": filepath.Join(home, "share"), "XDG_CACHE_HOME": filepath.Join(home, "cache"),
-		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "",
+		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "",
 		"BEAM_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
@@ -54,7 +54,7 @@ func sandbox(t *testing.T, config string) string {
 func TestOptions(t *testing.T) {
 	sandbox(t, "")
 	t.Setenv("BEAM_TV", "env")
-	t.Setenv("BEAM_SONOS", "son")
+	t.Setenv("BEAM_SPEAKER", "son")
 	for _, c := range []struct {
 		args        []string
 		rest        []string
@@ -64,8 +64,8 @@ func TestOptions(t *testing.T) {
 		{[]string{"vol"}, []string{"vol"}, "env", "son", true},
 		{[]string{"-t", "a", "--tv", "b", "vol", "-t", "x"}, []string{"vol", "-t", "x"}, "b", "son", true},
 		{[]string{"--tv=c", "-s", "d", "mute"}, []string{"mute"}, "c", "d", true},
-		{[]string{"--speaker=e", "--sonos", "f"}, []string{}, "env", "f", true},
-		{[]string{"--sonos=g", "on"}, []string{"on"}, "env", "g", true},
+		{[]string{"--speaker=e", "--speaker", "f"}, []string{}, "env", "f", true},
+		{[]string{"--sonos=g", "on"}, []string{"--sonos=g", "on"}, "env", "son", true}, // no option any more: an unknown command
 		{[]string{"-t"}, nil, "env", "son", false},
 		{[]string{"on", "-s"}, []string{"on", "-s"}, "env", "son", true},
 	} {
@@ -74,11 +74,6 @@ func TestOptions(t *testing.T) {
 		if ok != c.ok || ok && !slices.Equal(rest, c.rest) || ok && (b.wantTV != c.tv || b.wantSp != c.speaker) {
 			t.Errorf("options(%q) = %q %v, tv %q speaker %q", c.args, rest, ok, b.wantTV, b.wantSp)
 		}
-	}
-	t.Setenv("BEAM_SONOS", "")
-	t.Setenv("BEAM_SPEAKER", "spk")
-	if b := (&beam{}); func() bool { b.options(nil); return b.wantSp != "spk" }() {
-		t.Error("BEAM_SPEAKER isn't read")
 	}
 }
 
@@ -200,7 +195,8 @@ func TestStandaloneDispatch(t *testing.T) {
 		out, errs string
 	}{
 		{[]string{"-t"}, 2, "", "rimokon: -t needs a TV name\n"},
-		{[]string{"--sonos"}, 2, "", "rimokon: --sonos needs a speaker name\n"},
+		{[]string{"--speaker"}, 2, "", "rimokon: --speaker needs a speaker name\n"},
+		{[]string{"--sonos", "arc", "vol", "20"}, 2, "", "rimokon: unknown command or scene '--sonos' (rimokon --help, rimokon scenes)\n"},
 		{[]string{"-t", "sam", "tv", "find"}, 2, "", "rimokon: unknown command 'find'; see: rimokon tv --help\n"},
 		{[]string{"-t", "kit", "tv", "cast", "pause"}, 0, "kit|pause|\n", ""},
 		{[]string{"-t", "box", "tv", "cast", "movie.mp4"}, 0, "box|play|movie.mp4\n", ""},

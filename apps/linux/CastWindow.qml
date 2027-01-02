@@ -5,10 +5,10 @@ import Quickshell
 import Quickshell.Io
 import qs.Rimokon
 
-// The caster: a window for the `cast` service (~/.local/bin/cast). Library on the
+// The caster: a window for the cast service (`rimokon cast`). Library on the
 // left (search, or paste a link), what's playing and the queue on the right. The
 // library is this computer's videos, or a Jellyfin or Plex server (`rimokon library`).
-// Everything goes through the cast command; the window only shows its state, so
+// Everything goes through that command; the window only shows its state, so
 // closing it never stops playback.
 FloatingWindow {
   id: win

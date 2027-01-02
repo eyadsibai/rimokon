@@ -321,7 +321,7 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "rimokon headless on --mode 1920x1080@60 --s", "--scale")
 	matches(t, c, "rimokon headless ", "on off toggle")
 
-	stale := []string{"RIMOKON_TV=removed", "RIMOKON_SONOS=missing"}
+	stale := []string{"RIMOKON_TV=removed", "RIMOKON_SPEAKER=missing"}
 	exact(t, "stale TV", c("rimokon -t ", stale...), tvs)
 	for _, line := range []string{"rimokon -s arc -t living_room tv ", "rimokon --speaker den -t living_room tv "} {
 		got := c(line, stale...)
