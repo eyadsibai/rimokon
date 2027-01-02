@@ -21,8 +21,6 @@ var oldAddressStays = []struct{ path, line, why string }{
 	{"docs/go-redesign.md", "", "a design, as those in docs/design"},
 	{"docs/dependency-audit.md", "", "what was looked at then"},
 	{"core/internal/sim/cast/testdata/provenance.md", "", "where a test's data came from"},
-	{".github/workflows/ci.yml", "/releases/download/v0.12.0/", "v0.12.0's program, which was published there"},
-	{"core/internal/ci/upgrade_suite_test.go", "/releases/download/v0.12.0/", "the same line of ci.yml"},
 	{"core/internal/ci/install_commands_test.go", "", "old install commands, which that test must refuse"},
 	{"core/internal/ci/old_name_docs_test.go", "", "an example that the test must find"},
 }

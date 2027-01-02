@@ -18,10 +18,10 @@ func TestCIUpgradesFromAPublishedProgram(t *testing.T) {
 	// All of it, line by line: a line that's commented out or followed by || true isn't the same
 	_, script, _ := strings.Cut(step, "        run: |\n")
 	script, _, _ = strings.Cut(script, "\n\n")
-	want := `          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/v0.12.0" \
-            https://github.com/eyadsibai/beam-tv/releases/download/v0.12.0/beam-linux-amd64
-          echo "$SHA256  $RUNNER_TEMP/v0.12.0" | sha256sum --check --strict
-          RIMOKON_FROM="$RUNNER_TEMP/v0.12.0" RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/rimokon" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
+	want := `          curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/v0.13.0" \
+            https://github.com/eyadsibai/rimokon/releases/download/v0.13.0/rimokon-linux-amd64
+          echo "$SHA256  $RUNNER_TEMP/v0.13.0" | sha256sum --check --strict
+          RIMOKON_FROM="$RUNNER_TEMP/v0.13.0" RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/rimokon" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
             go test -count=1 -v -parallel 12 ./internal/contract/upgrade`
 	if script != want {
 		t.Errorf("the upgrade step runs\n%s\nnot\n%s", script, want)

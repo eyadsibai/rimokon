@@ -34,36 +34,36 @@ func jellyfin(t *testing.T) *httptest.Server {
 
 // lived is a living room that the old program has been used in for a while: everything it keeps
 // has something in it, written by itself where a command does that.
-func lived(t *testing.T) *room {
+func lived(t *testing.T, folder string) *room {
 	t.Helper()
-	r := living(t)
+	r := living(t, folder)
 	js := jellyfin(t)
-	r.write("config/beam/config.toml", r.read("config/beam/config.toml")+
-		"[library.films]\nkind = 'jellyfin'\nurl = '"+js.URL+"'\nuser = 'u1'\nserver = 'jf-1'\n")
-	r.write("config/beam/keys/library/films.token", `{"url": "`+js.URL+`", "token": "the-key"}`+"\n")
-	r.write("config/beam/keys/living.lg-devmode-token", "a-token\n")
-	r.ok("beam", "library", "list")
-	r.ok("beam", "use", "bed")
-	r.ok("beam", "use", "living")
+	settings := r.in("config", "config.toml")
+	r.write(settings, r.read(settings)+"[library.films]\nkind = 'jellyfin'\nurl = '"+js.URL+"'\nuser = 'u1'\nserver = 'jf-1'\n")
+	r.write(r.in("config", "keys/library/films.token"), `{"url": "`+js.URL+`", "token": "the-key"}`+"\n")
+	r.write(r.in("config", "keys/living.lg-devmode-token"), "a-token\n")
+	r.ok("library", "list")
+	r.ok("use", "bed")
+	r.ok("use", "living")
 	r.startFilm()
-	r.ok("beam", "cast", "seek", "20:00")
+	r.ok("cast", "seek", "20:00")
 	r.Until("the jump", func() bool { return r.at() >= 1200 })
 	r.saved(film, 1195)
-	r.ok("beam", "cast", "quit")
-	ph := r.web("beam")
-	ph.stop()
-	r.write("cache/beam/thumbs/a.jpg", "a picture")
+	r.ok("cast", "quit")
+	r.web().stop()
+	r.write(r.in("state", "learned"), "BEAM_TV_bed='dlna 127.0.0.3 mac=02:00:00:00:00:03'\n") // as it notes what it finds out
+	r.write(r.in("cache", "thumbs/a.jpg"), "a picture")
 	return r
 }
 
-// sums is every file under the folder, by its path in it. The log is written all the time.
+// sums is every file under the folder, by its path in it. (The log is written all the time, and the names in learned change.)
 func (p *place) sums(folder string) map[string]string {
 	p.t.Helper()
 	root, err := filepath.EvalSymlinks(p.Path(folder))
 	must(p.t, err)
 	all := map[string]string{}
 	must(p.t, filepath.WalkDir(root, func(path string, e fs.DirEntry, err error) error {
-		if err != nil || e.IsDir() || strings.HasPrefix(e.Name(), "beam.log") {
+		if err != nil || e.IsDir() || strings.Contains(e.Name(), ".log") || e.Name() == "learned" {
 			return err
 		}
 		st, err := e.Info()
@@ -92,18 +92,18 @@ func (p *place) same(when string, was, now map[string]string) {
 	}
 }
 
-// everything is there for a program: by what its commands show.
-func (r *room) everything(name, when string) {
+// everything is there for the installed program: by what its commands show.
+func (r *room) everything(when string) {
 	r.t.Helper()
-	contains(r.t, r.ok(name, "tvs"), "living", "bed")
-	contains(r.t, r.ok(name, "scenes"), "quiet")
-	contains(r.t, r.ok(name, "library", "list"), "films")
-	contains(r.t, r.ok(name, "library", "search", "dune"), "Dune")
-	r.ok(name, "quiet")
+	contains(r.t, r.ok("tvs"), "living", "bed")
+	contains(r.t, r.ok("scenes"), "quiet")
+	contains(r.t, r.ok("library", "list"), "films")
+	contains(r.t, r.ok("library", "search", "dune"), "Dune")
+	r.ok("quiet")
 	if v := r.state().Volume; v != 5 {
 		r.t.Errorf("%s: the scene left the volume at %d", when, v)
 	}
-	r.ok(name, "vol", "12")
+	r.ok("vol", "12")
 	var film object
 	for _, v := range r.videos() {
 		if strings.HasSuffix(fmt.Sprint(v["path"]), "/"+"film.mp4") {
@@ -135,11 +135,16 @@ func (r *room) saved(film string, at float64) {
 // videos is the local ones with a saved place.
 func (r *room) videos() (all []object) {
 	r.t.Helper()
-	cast := []string{"rimokon", "cast", "videos"}
-	if r.name() == "beam" {
-		cast = cast[1:]
+	var res *contract.Result
+	if _, err := os.Lstat(r.Path("bin/cast")); err == nil { // the old program has it as cast alone
+		res = r.Run("cast", "videos")
+	} else {
+		res = r.Run("rimokon", "cast", "videos")
 	}
-	out := r.ok(cast[0], cast[1:]...)
+	if res.Code != 0 {
+		r.t.Fatalf("the videos: %+v", res)
+	}
+	out := res.Out
 	var one object
 	if json.Unmarshal([]byte(out), &all) == nil {
 		return all
@@ -152,76 +157,117 @@ func (r *room) videos() (all []object) {
 	return all
 }
 
-func TestTheMoveKeepsEverything(t *testing.T) {
-	r := lived(t)
-	r.everything("beam", "before")
-	was := map[string]map[string]string{}
-	for _, f := range []string{"config", "state", "cache"} {
-		was[f] = r.sums(f + "/beam")
-	}
-	cast := r.sums("state/cast")
-	r.upgrade()
-	r.everything("rimokon", "upgraded")
-	r.ok("rimokon", "settings", "move")
-	for f, sums := range was {
-		r.same("moved "+f, sums, r.sums(f+"/rimokon"))
+// linked is that the old names lead to the new ones, for what of the old program still runs.
+func (r *room) linked(folders ...string) {
+	r.t.Helper()
+	for _, f := range folders {
 		if to, err := os.Readlink(r.Path(f, "beam")); err != nil || to != "rimokon" {
-			t.Errorf("%s/beam: %q, %v", f, to, err)
+			r.t.Errorf("%s/beam: %q, %v", f, to, err)
 		}
 	}
+}
+
+func (r *room) allSums() map[string]map[string]string {
+	all := map[string]map[string]string{}
+	for _, f := range []string{"config", "state", "cache"} {
+		all[f] = r.sums(r.in(f))
+	}
+	return all
+}
+
+func TestTheMoveKeepsEverything(t *testing.T) {
+	r := lived(t, "beam")
+	r.everything("before")
+	was, cast := r.allSums(), r.sums("state/cast")
+	r.upgrade()
+	for _, args := range [][]string{{"tvs"}, {"off"}, {"quiet"}, {"vol", "30"}, {"cast", "resume"}, {"setup"}} {
+		r.stopped(args...)
+	}
+	for f, sums := range r.allSums() {
+		r.same("upgraded "+f, was[f], sums)
+	}
+	r.move()
+	for f, sums := range r.allSums() {
+		r.same("moved "+f, was[f], sums)
+	}
+	r.linked("config", "state", "cache")
 	r.same("the caster's", cast, r.sums("state/cast"))
-	r.everything("rimokon", "moved")
+	if got := r.read("state/rimokon/learned"); got != "RIMOKON_TV_bed='dlna 127.0.0.3 mac=02:00:00:00:00:03'\n" {
+		t.Errorf("what was learned: %q", got)
+	}
+	r.everything("moved")
 	// The queue is there to be played from
-	r.ok("rimokon", "cast", "resume")
+	r.ok("cast", "resume")
 	r.playing("the saved queue")
-	r.ok("rimokon", "cast", "quit")
+	r.ok("cast", "quit")
+}
+
+// The folders had the new name already: v0.13.0 made them, or moved them. Only what was learned has its names of before.
+func TestTheFoldersHadTheirNewName(t *testing.T) {
+	for _, moved := range []bool{false, true} {
+		t.Run(fmt.Sprintf("moved by v0.13.0 %t", moved), func(t *testing.T) {
+			r := lived(t, map[bool]string{false: "rimokon", true: "beam"}[moved])
+			if moved {
+				r.move()
+				r.linked("config", "state", "cache")
+			}
+			r.everything("before")
+			was := r.allSums()
+			r.upgrade()
+			if res := r.Run("rimokon", "tvs"); res.Code != 2 || !strings.Contains(res.Err, "BEAM_TV_bed is called RIMOKON_TV_bed now: rimokon settings move") {
+				t.Errorf("with a name of before in learned: %+v", res)
+			}
+			r.move()
+			r.everything("upgraded")
+			for f, sums := range r.allSums() {
+				r.same("upgraded "+f, was[f], sums)
+			}
+		})
+	}
 }
 
 func TestGoingBack(t *testing.T) {
-	for _, moved := range []bool{false, true} {
-		t.Run(fmt.Sprintf("moved %t", moved), func(t *testing.T) {
-			r := lived(t)
-			r.upgrade()
-			r.everything("rimokon", "upgraded")
-			if moved {
-				r.ok("rimokon", "settings", "move")
-			}
-			// Used for a while: what it writes, the old one has to read
-			r.ok("rimokon", "use", "bed")
-			r.ok("rimokon", "use", "living")
-			r.write("config/beam/scenes/loud", "vol 30\n")
-			r.ok("rimokon", "cast", "play", r.Path(second))
-			r.playing("the second film")
-			r.ok("rimokon", "cast", "seek", "10:00")
-			r.Until("the jump", func() bool { return r.at() >= 600 })
-			r.saved(second, 595)
-			r.ok("rimokon", "cast", "quit")
-			was := r.sums("config/beam")
-			r.goBack()
-			r.everything("beam", "gone back")
-			r.same("gone back", was, r.sums("config/beam"))
-			contains(t, r.ok("beam", "scenes"), "loud")
-			for _, v := range r.videos() {
-				if at, _ := v["position"].(float64); strings.HasSuffix(fmt.Sprint(v["path"]), "/second.mp4") && at < 595 {
-					t.Errorf("the place saved by the new one: %v", v)
-				}
-			}
-			// The old one writes, then upgraded again
-			r.ok("beam", "use", "bed")
-			r.upgrade()
-			if got := r.ok("rimokon", "tv", "host"); got != "127.0.0.3\n" {
-				t.Errorf("what the old one chose: %q", got)
-			}
-			for _, f := range []string{"config", "state", "cache"} {
-				st, err := os.Lstat(r.Path(f, "beam"))
-				must(t, err)
-				if link := st.Mode()&fs.ModeSymlink != 0; link != moved {
-					t.Errorf("%s/beam is a link: %t", f, link)
-				}
-			}
-			r.notAskedAgain()
-		})
+	r := lived(t, "beam")
+	was := r.allSums()
+	r.upgrade()
+	r.stopped("tvs")
+	r.goBack() // at once: nothing has changed
+	for f, sums := range r.allSums() {
+		r.same("gone back at once: "+f, was[f], sums)
 	}
+	r.everything("gone back at once")
+
+	// Used for a while: what it writes, the old one has to read
+	r.upgrade()
+	r.move()
+	r.ok("use", "bed")
+	r.ok("use", "living")
+	r.write("config/rimokon/scenes/loud", "vol 30\n")
+	r.ok("cast", "play", r.Path(second))
+	r.playing("the second film")
+	r.ok("cast", "seek", "10:00")
+	r.Until("the jump", func() bool { return r.at() >= 600 })
+	r.saved(second, 595)
+	r.ok("cast", "quit")
+	config := r.sums("config/rimokon")
+	r.goBack()
+	r.everything("gone back")
+	r.same("gone back", config, r.sums("config/rimokon"))
+	contains(t, r.ok("scenes"), "loud")
+	for _, v := range r.videos() {
+		if at, _ := v["position"].(float64); strings.HasSuffix(fmt.Sprint(v["path"]), "/second.mp4") && at < 595 {
+			t.Errorf("the place saved by the new one: %v", v)
+		}
+	}
+	// The old one writes, then upgraded again
+	r.ok("use", "bed")
+	r.upgrade()
+	r.move()
+	if got := r.ok("tv", "host"); got != "127.0.0.3\n" {
+		t.Errorf("what the old one chose: %q", got)
+	}
+	r.linked("config", "state", "cache")
+	r.notAskedAgain()
 }
 
 // ---------- dotfiles ----------
@@ -242,7 +288,7 @@ func TestDotfiles(t *testing.T) {
 		name   string
 		links  []string
 		locked bool // read-only, as home-manager's store is
-		stays  bool // the settings folder isn't moved
+		byHand bool // the settings folder is theirs: they give it its new name there
 	}{
 		{"the folder is a link (stow, folded)", []string{"config/beam"}, false, true},
 		{"the config is a link (home-manager)", []string{"config/beam/config.toml"}, true, true},
@@ -250,39 +296,44 @@ func TestDotfiles(t *testing.T) {
 		{"all of ~/.config is a link", []string{"config"}, false, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			r := lived(t)
+			r := lived(t, "beam")
 			r.dotfiles(c.links...)
 			if c.locked {
 				for _, l := range c.links {
 					must(t, os.Chmod(r.Path("dotfiles", l), 0o400))
 				}
 			}
-			before := r.Run("beam", "use", "bed")
-			r.Run("beam", "use", "living")
-			r.everything("beam", "before")
+			r.Run("rimokon", "use", "living")
+			r.everything("before")
 			was := r.sums("config/beam")
 			r.upgrade()
-			after := r.Run("rimokon", "use", "bed")
-			r.Run("rimokon", "use", "living")
-			if before.Code != after.Code || before.Out != after.Out {
-				t.Errorf("use: before %+v\nafter %+v", before, after)
-			}
-			r.everything("rimokon", "upgraded")
+			r.stopped("tvs")
 			m := r.Run("rimokon", "settings", "move")
 			t.Logf("settings move: exit %d\n%s%s", m.Code, m.Out, m.Err)
-			_, err := os.Lstat(r.Path("config/rimokon"))
-			if stayed := err != nil; stayed != c.stays {
-				t.Errorf("the settings folder stayed: %t", stayed)
-			}
-			for _, l := range c.links {
-				if to, err := os.Readlink(r.Path(l)); err != nil || to != r.Path("dotfiles", l) {
-					t.Errorf("%s: %q, %v", l, to, err)
+			if c.byHand {
+				if m.Code != 1 {
+					t.Errorf("settings move of a folder that's theirs: %+v", m)
 				}
+				contains(t, m.Err, "make it "+r.Path("config/rimokon")+", then run rimokon settings move again")
+				r.stopped("tvs")
+				r.same("not moved", was, r.sums("config/beam"))
+				// As their dotfiles do it, once the folder has its new name there
+				for _, l := range c.links {
+					to := strings.Replace(l, "/beam", "/rimokon", 1)
+					must(t, os.MkdirAll(filepath.Dir(r.Path("dotfiles", to)), 0o700))
+					must(t, os.Rename(r.Path("dotfiles", l), r.Path("dotfiles", to)))
+					must(t, os.Remove(r.Path(l)))
+					must(t, os.MkdirAll(filepath.Dir(r.Path(to)), 0o700))
+					must(t, os.Symlink(r.Path("dotfiles", to), r.Path(to)))
+				}
+			} else if m.Code != 0 {
+				t.Errorf("settings move: %+v", m)
 			}
-			r.same("moved", was, r.sums("config/beam"))
-			r.everything("rimokon", "moved")
+			r.move()
+			r.same("moved", was, r.sums("config/rimokon"))
+			r.everything("moved")
 			r.goBack()
-			r.everything("beam", "gone back")
+			r.everything("gone back")
 		})
 	}
 }
@@ -310,23 +361,21 @@ func TestWhereTheFoldersAre(t *testing.T) {
 		}, []string{"my own/config", "state", "cache"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			r := lived(t)
+			r := lived(t, "beam")
 			c.env(r)
-			r.everything("beam", "before")
+			r.everything("before")
 			r.upgrade()
-			r.everything("rimokon", "upgraded")
-			r.ok("rimokon", "settings", "move")
-			for _, d := range c.dirs {
-				if to, err := os.Readlink(r.Path(d, "beam")); err != nil || to != "rimokon" {
-					t.Errorf("%s/beam: %q, %v", d, to, err)
-				}
-			}
-			r.everything("rimokon", "moved")
+			r.stopped("tvs")
+			r.move()
+			r.linked(c.dirs...)
+			r.everything("moved")
 			r.goBack()
-			r.everything("beam", "gone back")
+			r.everything("gone back")
 			for _, d := range []string{"config", "state", "cache", ".config", ".cache", ".local/state"} {
-				if _, err := os.Lstat(r.Path(d, "beam")); err == nil && !strings.Contains(strings.Join(c.dirs, " ")+" ", d+" ") {
-					t.Errorf("%s/beam was made", d)
+				for _, name := range []string{"beam", "rimokon"} {
+					if _, err := os.Lstat(r.Path(d, name)); err == nil && !strings.Contains(strings.Join(c.dirs, " ")+" ", d+" ") {
+						t.Errorf("%s/%s was made", d, name)
+					}
 				}
 			}
 		})
@@ -336,50 +385,54 @@ func TestWhereTheFoldersAre(t *testing.T) {
 // Old commands that were started before the upgrade, or by something that still has the old
 // program, change the settings while they're moved: nothing is lost, and no folder is made again.
 func TestOldCommandsDuringTheMove(t *testing.T) {
-	r := lived(t)
+	r := lived(t, "beam")
 	r.upgrade()
 	must(t, os.Mkdir(r.Path("install/was"), 0o700))
-	must(t, os.Link(r.Path("install/old"), r.Path("install/was/beam")))
-	r.Stub("old", `exec "$HOME/install/was/beam" "$@"`)
+	must(t, os.Link(r.Path("install/old"), r.Path("install/was/rimokon")))
+	r.Stub("old", `exec "$HOME/install/was/rimokon" "$@"`)
+	must(t, os.Remove(r.Path("state/beam/learned"))) // (goBack)
 	keys := r.sums("config/beam/keys")
 	var running []*contract.Process
+	var move *contract.Process
 	for i := range 16 {
 		if i == 8 {
-			running = append(running, r.Program("rimokon", "settings", "move"))
+			move = r.Program("rimokon", "settings", "move")
 		}
 		running = append(running, r.Program([]string{"old", "rimokon"}[i%4/2], "use", []string{"living", "bed"}[i%2]))
 	}
-	for _, p := range running {
-		if res := p.Wait(); res.Code != 0 {
+	for i, p := range running {
+		stops := i%4/2 == 1 // a new one that comes before the move
+		if res := p.Wait(); res.Code != 0 && !(stops && res.Code == 2 && strings.HasSuffix(res.Err, "rimokon settings move\n")) {
 			t.Errorf("%+v", res)
 		}
 	}
-	for _, f := range []string{"config", "state", "cache"} {
-		if to, err := os.Readlink(r.Path(f, "beam")); err != nil || to != "rimokon" {
-			t.Errorf("%s/beam: %q, %v", f, to, err)
-		}
+	if res := move.Wait(); res.Code != 0 {
+		t.Errorf("settings move: %+v", res)
 	}
+	r.folder = "rimokon"
+	r.linked("config", "state", "cache")
 	r.same("the keys", keys, r.sums("config/rimokon/keys"))
-	r.ok("old", "use", "living")
-	r.everything("rimokon", "moved")
-	r.everything("old", "moved")
+	if res := r.Run("old", "use", "living"); res.Code != 0 {
+		t.Errorf("the old one, once they're moved: %+v", res)
+	}
+	r.everything("moved")
 }
 
 // The old program's cast service, idle since a film earlier, makes way at once: it would have stayed
 // for an hour.
 func TestAnIdleOldServiceMakesWay(t *testing.T) {
-	r := living(t)
+	r := living(t, "beam")
 	r.startFilm()
-	r.ok("beam", "cast", "stop")
+	r.ok("cast", "stop")
 	r.upgrade()
-	r.ok("rimokon", "settings", "move")
+	r.move()
 }
 
 // window is the remote's, open: it runs "cast watch" again 2 s after it has ended (Service.qml), by its
 // name since the upgrade, and that starts the service again. seen is what it was told, and when that ended.
 func (r *room) window() (seen func() string) {
 	r.t.Helper()
-	w := r.Script("while [ ! -e closed ]; do if [ -e bin/cast ]; then cast watch; else rimokon cast watch; fi >>seen; echo ended >>seen; sleep 2; done")
+	w := r.Script("while [ ! -e closed ]; do if [ -e bin/cast ]; then cast watch; else rimokon cast watch; fi >>seen 2>>said; echo ended >>seen; sleep 2; done")
 	r.t.Cleanup(func() {
 		r.write("closed", "")
 		r.Run("rimokon", "cast", "quit")
@@ -393,47 +446,48 @@ func (r *room) window() (seen func() string) {
 // The window was open before the upgrade, so the service may be the old program's still. The move
 // ends it; the window goes on by itself, and shows the next film.
 func TestTheMoveWithTheRemoteOpen(t *testing.T) {
-	r := living(t)
+	r := living(t, "beam")
 	seen := r.window()
 	r.upgrade()
-	r.ok("rimokon", "settings", "move")
+	r.move()
 	r.Until("the window to have the state again", func() bool {
 		_, after, _ := strings.Cut(seen(), "ended\n") // nothing, until the first watch has ended
 		return strings.Contains(after, `"state"`)
 	})
 	r.startFilm()
 	r.Until("the window to show the film", func() bool { return strings.Contains(seen(), `"playing"`) })
-	for _, f := range []string{"config", "state", "cache"} {
-		if to, err := os.Readlink(r.Path(f, "beam")); err != nil || to != "rimokon" {
-			t.Errorf("%s/beam: %q, %v", f, to, err)
-		}
-	}
+	r.linked("config", "state", "cache")
 	r.notAskedAgain()
 }
 
-// With a film on, or paused, it's refused and the film goes on. What the refusal says is enough,
-// though the window starts another service before the move is typed again.
+// With a film on, or paused, the move is refused and the film goes on. What it says to do is then the one command that runs
+// before the move, and is enough, though the window asks for the state again before the move is typed again.
 func TestTheMoveWithAFilmOnAndTheRemoteOpen(t *testing.T) {
-	r := living(t)
-	r.startFilm()
-	r.window()
-	r.upgrade()
-	refused := func(state string) {
-		t.Helper()
-		m := r.Run("rimokon", "settings", "move")
-		if m.Code != 1 || m.Out != "" {
-			t.Errorf("settings move, %s: %+v", state, m)
-		}
-		contains(t, m.Err, "playing or paused", "rimokon cast quit")
-		if got := r.state().DLNA.State; got != state {
-			t.Errorf("the film: %s, was %s", got, state)
-		}
+	for _, state := range []string{"PLAYING", "PAUSED_PLAYBACK"} {
+		t.Run(state, func(t *testing.T) {
+			r := living(t, "beam")
+			r.startFilm()
+			if state != "PLAYING" {
+				r.ok("cast", "pause")
+				r.Until("the pause", func() bool { return r.state().DLNA.State == state })
+			}
+			r.window()
+			r.upgrade()
+			r.stopped("cast", "stop")
+			m := r.Run("rimokon", "settings", "move")
+			if m.Code != 1 || m.Out != "" {
+				t.Errorf("settings move: %+v", m)
+			}
+			contains(t, m.Err, "playing or paused", "rimokon cast quit")
+			if got := r.state().DLNA.State; got != state {
+				t.Errorf("the film: %s, was %s", got, state)
+			}
+			r.ok("cast", "quit")
+			pause(4 * time.Second) // to type the next one
+			r.move()
+			r.ok("cast", "resume")
+			r.playing("the film, by the new service")
+			r.notAskedAgain()
+		})
 	}
-	refused("PLAYING")
-	r.ok("rimokon", "cast", "pause")
-	r.Until("the pause", func() bool { return r.state().DLNA.State == "PAUSED_PLAYBACK" })
-	refused("PAUSED_PLAYBACK")
-	r.ok("rimokon", "cast", "quit")
-	pause(4 * time.Second) // to type the next one
-	r.ok("rimokon", "settings", "move")
 }

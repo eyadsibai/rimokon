@@ -3,12 +3,10 @@
 package upgrade
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"slices"
 	"strings"
 	"syscall"
@@ -25,7 +23,7 @@ import (
 func (r *room) startFilm() (link string) {
 	r.t.Helper()
 	r.t.Cleanup(r.endCast)
-	r.ok("beam", "cast", "play", r.Path(film), r.Path(second))
+	r.ok("cast", "play", r.Path(film), r.Path(second))
 	r.playing("the film to play")
 	return r.state().DLNA.URI
 }
@@ -33,7 +31,7 @@ func (r *room) startFilm() (link string) {
 // at is how far the film is, in seconds.
 func (r *room) at() float64 {
 	r.t.Helper()
-	s, _ := r.json(r.name(), "cast", "status", "--json")["position"].(float64)
+	s, _ := r.json("cast", "status", "--json")["position"].(float64)
 	return s
 }
 
@@ -56,7 +54,7 @@ func serves(t *testing.T, link string) {
 }
 
 func TestACastGoesOn(t *testing.T) {
-	r := living(t)
+	r := living(t, "rimokon")
 	link := r.startFilm()
 	loads := func() int {
 		return len(slices.DeleteFunc(slices.Clone(r.state().DLNA.Actions), func(a string) bool { return a != "SetAVTransportURI" }))
@@ -64,34 +62,25 @@ func TestACastGoesOn(t *testing.T) {
 	was := loads()
 	r.upgrade()
 	pause(3 * time.Second) // the service looks at its install
-	if st := r.json("rimokon", "cast", "status", "--json"); st["state"] != "playing" || st["title"] == "" {
+	if st := r.json("cast", "status", "--json"); st["state"] != "playing" || st["title"] == "" {
 		t.Errorf("cast status: %v", st)
 	}
-	r.ok("rimokon", "cast", "pause")
+	r.ok("cast", "pause")
 	r.Until("the pause", func() bool { return r.state().DLNA.State == "PAUSED_PLAYBACK" })
-	r.ok("rimokon", "cast", "resume")
+	r.ok("cast", "resume")
 	r.playing("it to go on")
-	r.ok("rimokon", "cast", "seek", "20:00")
+	r.ok("cast", "seek", "20:00")
 	r.Until("the jump", func() bool { return r.at() >= 1200 })
 	if s := r.state().DLNA; s.URI != link || loads() != was {
 		t.Errorf("the film was sent again: %d loads, %d before", loads(), was)
 	}
 	serves(t, link)
 
-	// It isn't moved from under the film
-	m := r.Run("rimokon", "settings", "move")
-	if m.Code != 1 {
-		t.Errorf("settings move: %+v", m)
-	}
-	contains(t, m.Err, "cast quit")
-	r.playing("the film, still")
-
 	// The next video in the queue, by the old service; then a new one, by the new
-	r.ok("rimokon", "cast", "next")
+	r.ok("cast", "next")
 	r.Until("the second", func() bool { d := r.state().DLNA; return d.URI != link && d.State == "PLAYING" })
-	r.ok("rimokon", "cast", "quit")
-	r.ok("rimokon", "settings", "move")
-	r.ok("rimokon", "cast", "play", r.Path(film))
+	r.ok("cast", "quit")
+	r.ok("cast", "play", r.Path(film))
 	r.playing("the film, again")
 	r.Until("the film to go on from where it was", func() bool { return r.at() >= 1195 })
 	r.notAskedAgain()
@@ -99,18 +88,18 @@ func TestACastGoesOn(t *testing.T) {
 
 // `add` with the old service playing: what's playing goes on in the new one, from where it was.
 func TestAddingToACastOfTheOldProgram(t *testing.T) {
-	r := living(t)
+	r := living(t, "rimokon")
 	r.startFilm()
-	r.ok("beam", "cast", "seek", "20:00")
+	r.ok("cast", "seek", "20:00")
 	r.Until("the jump", func() bool { return r.at() >= 1200 })
 	pause(6 * time.Second) // it saves its place
 	r.upgrade()
-	r.ok("rimokon", "cast", "add", r.Path(second))
+	r.ok("cast", "add", r.Path(second))
 	r.Until("the film to be playing where it was", func() bool {
 		d := r.state().DLNA
 		return d.State == "PLAYING" && r.at() >= 1195
 	})
-	st := r.json("rimokon", "cast", "status", "--json")
+	st := r.json("cast", "status", "--json")
 	if q, _ := st["queue"].([]any); len(q) != 3 {
 		t.Errorf("the queue: %v", st)
 	}
@@ -119,45 +108,41 @@ func TestAddingToACastOfTheOldProgram(t *testing.T) {
 // ---------- the phone ----------
 
 type phone struct {
-	key     string // the header an extension of its version sends the key in
 	r       *room
 	address string
 	token   string
 	server  *contract.Process
 }
 
-func (r *room) web(name string) *phone {
+func (r *room) web() *phone {
 	r.t.Helper()
 	ph := &phone{r: r}
-	p, address := r.WebOnFreePort("127.0.0.1", func(port string) *contract.Process { return ph.start(name, port) })
+	p, address := r.WebOnFreePort("127.0.0.1", ph.start)
 	ph.address = address
-	ph.serves(name, p)
+	ph.serves(p)
 	return ph
 }
 
-// serve starts it again where the phone's link has it.
-func (ph *phone) serve(name string) {
+// again starts the installed program's server where the phone's link has the one that runs.
+func (ph *phone) again() {
 	ph.r.t.Helper()
+	ph.stop()
 	_, port, _ := net.SplitHostPort(ph.address)
-	ph.serves(name, ph.start(name, port))
+	ph.serves(ph.start(port))
 }
 
-func (ph *phone) start(name, port string) *contract.Process {
+func (ph *phone) start(port string) *contract.Process {
 	ph.r.t.Helper()
-	ph.key = "X-Rimokon-Token"
-	if _, err := os.Lstat(ph.r.Path("install/bin/rimokon")); err != nil {
-		ph.key = "X-Beam-Token" // v0.12.0's
-	}
-	return ph.r.Program(name, "web", "--host", "127.0.0.1", "--port", port)
+	return ph.r.Program("rimokon", "web", "--host", "127.0.0.1", "--port", port)
 }
 
-func (ph *phone) serves(name string, p *contract.Process) {
+func (ph *phone) serves(p *contract.Process) {
 	ph.r.t.Helper()
 	ph.server = p
 	ph.r.t.Cleanup(ph.stop)
-	ph.r.Until("beam web to answer", func() bool {
+	ph.r.Until("rimokon web to answer", func() bool {
 		if p.Ended() {
-			ph.r.t.Fatalf("%s web ended: %+v", name, p.Wait())
+			ph.r.t.Fatalf("rimokon web ended: %+v", p.Wait())
 		}
 		c, err := net.Dial("tcp", ph.address)
 		if err == nil {
@@ -166,14 +151,14 @@ func (ph *phone) serves(name string, p *contract.Process) {
 		return err == nil
 	})
 	if ph.token == "" {
-		ph.token = strings.TrimSpace(ph.r.read("state/beam/web-token"))
+		ph.token = strings.TrimSpace(ph.r.read(ph.r.in("state", "web-token")))
 	}
 }
 
 func (ph *phone) stop() {
 	if !ph.server.Ended() {
 		ph.server.Signal(syscall.SIGTERM)
-		ph.r.Until("beam web to end", ph.server.Ended)
+		ph.r.Until("rimokon web to end", ph.server.Ended)
 	}
 }
 
@@ -194,7 +179,7 @@ func (ph *phone) ask(method, path, body string, head ...string) (int, string) {
 }
 
 // works is that the phone's saved link and its cookie both open the remote, that a button on it
-// reaches the TV, and that the key is taken from an extension of the server's own version.
+// reaches the TV, and that the key is taken from the extension.
 func (ph *phone) works(when string) {
 	t := ph.r.t
 	t.Helper()
@@ -214,34 +199,39 @@ func (ph *phone) works(when string) {
 	if got := ph.r.state().Volume; code != 200 || got <= was {
 		t.Errorf("%s: volume up (%d %s): %d, was %d", when, code, body, got, was)
 	}
-	if code, body := ph.ask("GET", "/tvs", "", ph.key, ph.token, "Origin", "chrome-extension://abcdefghijklmnopabcdefghijklmnop"); code != 200 {
+	if code, body := ph.ask("GET", "/tvs", "", "X-Rimokon-Token", ph.token, "Origin", "chrome-extension://abcdefghijklmnopabcdefghijklmnop"); code != 200 {
 		t.Errorf("%s: the extension: %d %s", when, code, body)
 	}
 }
 
 func TestThePhonesLink(t *testing.T) {
-	r := living(t)
-	ph := r.web("beam")
-	ph.works("before")
-	r.upgrade()
-	ph.works("the old server, upgraded under it")
-	if out := r.ok("rimokon", "settings", "move"); !strings.Contains(out, "state/rimokon") {
-		t.Errorf("settings move: %s", out)
+	for _, folder := range []string{"rimokon", "beam"} {
+		t.Run("in "+folder, func(t *testing.T) {
+			r := living(t, folder)
+			ph := r.web()
+			ph.works("before")
+			r.upgrade()
+			if folder == "beam" {
+				r.move()
+			}
+			ph.again()
+			ph.works("the new server")
+			r.goBack()
+			ph.again()
+			ph.works("the old program, put back")
+			r.notAskedAgain()
+		})
 	}
-	ph.works("the old server, its folders moved")
-	ph.stop()
-	ph.serve("rimokon")
-	ph.works("the new server")
-	ph.stop()
-	r.goBack()
-	ph.serve("beam")
-	ph.works("the old program, put back")
-	r.notAskedAgain()
 }
 
 // ---------- the media keys ----------
 
-const bridge = "io.github.beamtv.MprisBridge"
+// The bridge's name on the bus: the old program's, then the new one's. The player has the same one in both.
+const (
+	oldBridge = "io.github.beamtv.MprisBridge"
+	newBridge = "io.github.eyadsibai.rimokon.MprisBridge"
+	player    = "org.mpris.MediaPlayer2.rimokon"
+)
 
 type keys struct {
 	r    *room
@@ -258,24 +248,27 @@ func (r *room) desk() *keys {
 	return &keys{r, c}
 }
 
-func (k *keys) names() (out []string) {
+// until is that these of the names, and no others, are on the bus.
+func (k *keys) until(what string, want ...string) {
 	k.r.t.Helper()
-	got, err := k.conn.Call(k.r.t.Context(), "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames", "")
-	must(k.r.t, err)
-	names, _ := got[0].([]any)
-	for _, one := range names {
-		n, _ := one.(string)
-		if strings.HasPrefix(n, "org.mpris.") || n == bridge {
-			out = append(out, n)
+	k.r.Until(what, func() bool {
+		got, err := k.conn.Call(k.r.t.Context(), "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "ListNames", "")
+		must(k.r.t, err)
+		names, _ := got[0].([]any)
+		var there []string
+		for _, one := range names {
+			if n, _ := one.(string); strings.HasPrefix(n, "org.mpris.") || n == oldBridge || n == newBridge {
+				there = append(there, n)
+			}
 		}
-	}
-	slices.Sort(out)
-	return out
+		slices.Sort(there)
+		return slices.Equal(there, want)
+	})
 }
 
-func (k *keys) run(name string) *contract.Process {
+func (k *keys) run() *contract.Process {
 	k.r.t.Helper()
-	p := k.r.Program(name, "mpris")
+	p := k.r.Program("rimokon", "mpris")
 	k.r.t.Cleanup(func() { k.end(p) })
 	return p
 }
@@ -287,7 +280,7 @@ func (k *keys) end(p *contract.Process) {
 	}
 }
 
-func (k *keys) press(player, key string) {
+func (k *keys) press(key string) {
 	k.r.t.Helper()
 	_, err := k.conn.Call(k.r.t.Context(), player, "/org/mpris/MediaPlayer2", "org.mpris.MediaPlayer2.Player", key, "")
 	if err != nil {
@@ -295,41 +288,37 @@ func (k *keys) press(player, key string) {
 	}
 }
 
-func (k *keys) toggles(player, when string) {
+func (k *keys) toggles(when string) {
 	k.r.t.Helper()
 	k.r.Until("the player to be of the film, "+when, func() bool {
 		got, err := k.conn.Call(k.r.t.Context(), player, "/org/mpris/MediaPlayer2", "org.freedesktop.DBus.Properties", "Get", "ss",
 			"org.mpris.MediaPlayer2.Player", "Metadata")
 		return err == nil && (strings.Contains(fmt.Sprint(got), "film") || strings.Contains(fmt.Sprint(got), "second"))
 	})
-	k.press(player, "Pause")
+	k.press("Pause")
 	k.r.Until("the pause, "+when, func() bool { return k.r.state().DLNA.State == "PAUSED_PLAYBACK" })
-	k.press(player, "Play")
+	k.press("Play")
 	k.r.playing("it to go on, " + when)
 }
 
 func TestTheMediaKeys(t *testing.T) {
-	r := living(t)
+	r := living(t, "rimokon")
 	k := r.desk()
 	r.startFilm()
-	const was, now = "org.mpris.MediaPlayer2.beam_tv", "org.mpris.MediaPlayer2.rimokon"
-	old := k.run("beam")
-	shows := func(player string) func() bool { return func() bool { return slices.Contains(k.names(), player) } }
-	r.Until("the player", shows(was))
-	k.toggles(was, "before")
-	r.upgrade() // the old bridge can't pause a cast any more, as it did that by the program called cast
+	old := k.run()
+	k.until("the old bridge", oldBridge, player)
+	k.toggles("before")
+	r.upgrade()
+	k.end(old) // (it can't pause a cast any more, as it did that by the program called cast)
+	p := k.run()
+	k.until("the new bridge", newBridge, player)
+	k.toggles("by the new bridge")
 
-	// Another one, as a login or the bar starts: only one has the keys
-	p := k.run("rimokon")
-	r.Within(20*time.Second, "it to leave the keys to the one there is", p.Ended)
-	p.Wait().Want(0, "", "")
-	if got := k.names(); !slices.Equal(got, []string{bridge, was}) {
-		t.Errorf("on the bus: %q", got)
-	}
-	k.end(old)
-	p = k.run("rimokon")
-	r.Until("the player", shows(now))
-	k.toggles(now, "the new bridge")
+	// Another one leaves them to the one there is
+	q := k.run()
+	r.Within(20*time.Second, "it to end", q.Ended)
+	q.Wait().Want(0, "", "")
+	k.toggles("still")
 	k.end(p)
 }
 
@@ -358,117 +347,102 @@ func (r *room) once(within time.Duration) (went time.Time) {
 	return went
 }
 
-func TestASleepTimer(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		then func(r *room)
-	}{
-		{"fires after the upgrade", func(r *room) {}},
-		{"is seen by the new one", func(r *room) { contains(r.t, r.ok("rimokon", "status"), "sleep:") }},
-		{"fires after the folders are moved", func(r *room) { r.ok("rimokon", "settings", "move") }},
-		{"is replaced by the new one", func(r *room) { r.ok("rimokon", "tv", "off", "--in", "4s") }},
-		{"fires after going back", func(r *room) { r.goBack() }},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			r := living(t)
-			r.ok("beam", "tv", "off", "--in", "6s")
-			r.upgrade()
-			c.then(r)
-			r.once(30 * time.Second)
-		})
+// stays is that a timer that has come to its end turned nothing off.
+func (r *room) stays(what string) {
+	r.t.Helper()
+	pause(8 * time.Second)
+	if off(r.state()) {
+		r.t.Errorf("%s turned the TV off", what)
 	}
-	t.Run("is cancelled by the new one", func(t *testing.T) {
-		r := living(t)
-		r.ok("beam", "tv", "off", "--in", "4s")
-		r.upgrade()
-		if out := r.ok("rimokon", "tv", "off", "--cancel"); !strings.Contains(out, "cancelled") {
-			t.Errorf("--cancel: %s", out)
-		}
-		pause(8 * time.Second)
-		if off(r.state()) {
-			t.Error("it turned the TV off all the same")
-		}
-	})
 }
 
-// By systemd: what it was told to run when the timer was set is there after the upgrade, and
-// does its work once. (systemd-run is a stand-in that writes down what it's to run.)
+// One that was set before the upgrade turns nothing off, as the notes say, and isn't shown as if it did. Set again, it does, once.
+func TestASleepTimer(t *testing.T) {
+	r := living(t, "rimokon")
+	r.ok("tv", "off", "--in", "4s")
+	contains(t, r.ok("status"), "sleep:")
+	r.upgrade()
+	if out := r.ok("status"); strings.Contains(out, "sleep:") {
+		t.Errorf("status shows the old one's timer: %s", out)
+	}
+	r.stays("the old one's timer")
+	r.ok("tv", "off", "--in", "4s")
+	contains(t, r.ok("status"), "sleep:")
+	r.once(30 * time.Second)
+	r.ok("tv", "off", "--in", "4s")
+	r.goBack()
+	r.stays("the new one's timer, gone back")
+}
+
+// By systemd: what it was told to run when the timer was set. (systemd-run is a stand-in that writes that down.)
 func TestASleepTimerOfSystemd(t *testing.T) {
-	for _, move := range []bool{false, true} {
-		t.Run(fmt.Sprintf("moved %t", move), func(t *testing.T) {
-			r := living(t)
-			r.Stub("systemd-run", `for a; do printf '%s\n' "$a"; done > "$HOME/unit"`)
-			r.Stub("systemctl", "exit 0")
-			r.ok("beam", "tv", "off", "--in", "2s")
-			r.upgrade()
-			if move {
-				r.ok("rimokon", "settings", "move")
+	r := living(t, "rimokon")
+	r.Stub("systemd-run", `for a; do printf '%s\n' "$a"; done > "$HOME/unit"`)
+	r.Stub("systemctl", "exit 0")
+	unit := func() *contract.Result {
+		lines := strings.Split(strings.TrimSpace(r.read("unit")), "\n")
+		at := slices.Index(lines, "--")
+		env := []string{}
+		for _, l := range lines[:at] {
+			if kv, ok := strings.CutPrefix(l, "--setenv="); ok {
+				env = append(env, kv)
 			}
-			pause(2 * time.Second)
-			lines := strings.Split(strings.TrimSpace(r.read("unit")), "\n")
-			at := slices.Index(lines, "--")
-			env := []string{}
-			for _, l := range lines[:at] {
-				if kv, ok := strings.CutPrefix(l, "--setenv="); ok {
-					env = append(env, kv)
-				}
-			}
-			quoted, _ := json.Marshal(lines[at+1:])
-			t.Logf("systemd runs %s", quoted)
-			script := "exec"
-			for _, a := range lines[at+1:] {
-				script += " '" + a + "'"
-			}
-			sys := r.Without("BEAM_NO_DISCOVERY").With("BEAM_NO_DISCOVERY=1").With(env...)
-			if res := sys.Script(script).Wait(); res.Code != 0 {
-				t.Errorf("the unit: %+v", res)
-			}
-			if !off(r.state()) {
-				t.Fatal("the TV is still on")
-			}
-			r.awake()
-			sys.Script(script).Wait()
-			if off(r.state()) {
-				t.Error("the same unit, run again, turned it off again")
-			}
-		})
+		}
+		script := "exec"
+		for _, a := range lines[at+1:] {
+			script += " '" + a + "'"
+		}
+		return r.With(env...).Script(script).Wait()
+	}
+	r.ok("tv", "off", "--in", "2s")
+	r.upgrade()
+	pause(2 * time.Second)
+	t.Logf("the old one's unit: %+v", unit())
+	if off(r.state()) {
+		t.Error("the old one's timer turned the TV off")
+	}
+	r.ok("tv", "off", "--in", "2s")
+	pause(2 * time.Second)
+	unit().Want(0, "", "")
+	if !off(r.state()) {
+		t.Fatal("the TV is still on")
+	}
+	r.awake()
+	unit()
+	if off(r.state()) {
+		t.Error("the same unit, run again, turned it off again")
 	}
 }
 
 // ---------- all of it at once ----------
 
-// An evening: a film on, the phone's page open, the media keys there and a timer set. The
-// program is upgraded, and the media keys with it, the folders moved once the film is over, and the TV goes
-// off once.
+// An evening: a film on, the phone's page open and the media keys there. The program is upgraded, and the film goes on. It's
+// ended for the folders to be moved; then what ran is started again, the next film too, and a timer turns the TV off once.
 func TestAnEvening(t *testing.T) {
-	r := living(t)
+	r := living(t, "beam")
 	k := r.desk()
-	r.startFilm()
-	ph := r.web("beam")
-	player := func(name string) func() bool { return func() bool { return slices.Contains(k.names(), name) } }
-	old := k.run("beam")
-	r.Until("the player", player("org.mpris.MediaPlayer2.beam_tv"))
-	set := time.Now()
-	r.ok("beam", "tv", "off", "--in", "25s")
+	link := r.startFilm()
+	ph := r.web()
+	ph.works("before")
+	old := k.run()
+	k.until("the old bridge", oldBridge, player)
 	r.upgrade()
+	r.stopped("cast", "pause")
+	r.stopped("mpris")
+	r.playing("the film, still")
+	serves(t, link)
+	r.ok("cast", "quit")
+	r.move()
+	ph.again()
 	ph.works("upgraded")
 	k.end(old)
-	k.run("rimokon")
-	const now = "org.mpris.MediaPlayer2.rimokon"
-	r.Until("the new player", player(now))
-	k.toggles(now, "upgraded")
-	r.ok("rimokon", "cast", "quit")
-	r.ok("rimokon", "settings", "move")
-	ph.works("moved")
-	r.ok("rimokon", "cast", "play", r.Path(second))
+	k.run()
+	r.ok("cast", "play", r.Path(second))
 	r.playing("the second film, by the new service")
-	k.toggles(now, "moved")
-	contains(t, r.ok("rimokon", "status"), "sleep:")
-	if off(r.state()) {
-		t.Error("the TV is off already")
-	}
-	if took := r.once(60 * time.Second).Sub(set); took < 25*time.Second {
-		t.Errorf("the TV went off after %v", took)
-	}
+	k.until("the new bridge", newBridge, player)
+	k.toggles("upgraded")
+	r.ok("tv", "off", "--in", "6s")
+	contains(t, r.ok("status"), "sleep:")
+	r.once(60 * time.Second)
 	r.notAskedAgain()
 }
