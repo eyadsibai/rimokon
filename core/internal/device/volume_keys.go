@@ -30,6 +30,10 @@ func ExactVolume(ctx context.Context) context.Context {
 	return context.WithValue(ctx, exactVolumeKey{}, true)
 }
 
+// MustBeExact says whether a change is one of those. A driver that knows that its output has no such level refuses it
+// before it sends anything.
+func MustBeExact(ctx context.Context) bool { return ctx.Value(exactVolumeKey{}) != nil }
+
 // ChangeVolumeByKeys is ChangeVolume for an output with only volume keys. While a limit is in
 // force, it goes up one press at a time with keys, and never through send: reached is then the
 // level it got to, and 0 when send was called.
@@ -40,8 +44,10 @@ func (target AudioTarget) ChangeVolumeByKeys(ctx context.Context, change VolumeC
 			return err
 		})
 	}
-	if ctx.Value(exactVolumeKey{}) != nil {
-		raise = nil
+	if MustBeExact(ctx) {
+		raise = func(context.Context) error {
+			return volumePolicyError("a volume limit is on, and the volume keys may not stop exactly there")
+		}
 	}
 	err = target.changeVolume(ctx, change, 0, read, raise, send, true)
 	return reached, err

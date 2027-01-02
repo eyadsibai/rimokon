@@ -86,6 +86,15 @@ func (m *movePair) why() string {
 	return cmp.Or(last, "it didn't say why")
 }
 
+// passOnWarnings tells the user what a command of one of the TVs warned of, though it did its work.
+func (m *movePair) passOnWarnings() {
+	for line := range strings.Lines(m.words.String()) {
+		if strings.Contains(line, ": warning: ") {
+			fmt.Fprint(m.notice, line)
+		}
+	}
+}
+
 // session is a connection to a TV that's on. Nothing here turns one on.
 func (c *command) session(ctx context.Context) (device.Session, error) {
 	s, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) { return c.drv.Connect(ctx, device.PairNever) })
@@ -420,6 +429,9 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 		err = m.to.openID(ctx, id)
 	} else if m.to.app(ctx, []string{app.known.Label}) != 0 { // the driver tries each of its IDs
 		err = errors.New(m.why())
+	}
+	if err == nil {
+		m.passOnWarnings()
 	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()

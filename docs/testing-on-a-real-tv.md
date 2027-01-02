@@ -191,6 +191,7 @@ Watch the volume bar on the screen for the rest. It's the only thing that shows 
 | Hold Volume up in the remote that you use, for three seconds | It stops below the limit | Nothing |
 | Turn the volume to 0 with the device's own remote, then `rimokon vol up` | Refused: at 0 a step can't be measured | One step up with the device's own remote |
 | `rimokon mute`, then `rimokon unmute` | The sound goes, and comes back at the same level | `rimokon unmute` |
+| On an Android TV, with the volume below 20 and `app_startup = { "com.netflix.ninja" = 20 }` under `quiet_hours`: `rimokon app netflix` | Netflix opens and the volume bar doesn't come up. A line says that the startup volume couldn't be set | `rimokon key home`, and take that line out of `config.toml` |
 | `rimokon vol up`, and press Volume up on the device's own remote at the same moment | Rimokon stops, and says that a step wasn't what it measured, or that it couldn't confirm the level. It sends nothing more | The volume from before |
 
 Take the limit out of `config.toml` again.

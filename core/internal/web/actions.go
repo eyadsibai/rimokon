@@ -87,6 +87,41 @@ const (
 // ran is the answer of a command that has nothing to show when it worked.
 func ran(ok bool, msg string) (answer, error) { return answer{ok: ok, msg: msg}, nil }
 
+// warned begins what a command says that did its work, but not all that it was asked for.
+const warned = "warning: "
+
+// warnings are those lines of a command's stderr, without the program's name.
+func warnings(errs string) (all string) {
+	for _, line := range py.SplitLines(errs) {
+		if _, of, is := strings.Cut(line, ": "+warned); is {
+			all += warned + of + "\n"
+		}
+	}
+	return all
+}
+
+// unwarned is what a command said that did its work, and apart from it what it warned of.
+func unwarned(msg string) (said, of string) {
+	said, of, _ = strings.Cut("\n"+msg, "\n"+warned)
+	return strings.TrimPrefix(said, "\n"), strings.ReplaceAll(of, "\n"+warned, "\n")
+}
+
+// opened is ran for a command that opens an app. Its warnings are shown, though the app is open: its startup volume
+// couldn't be set, say (#789).
+func opened(ok bool, msg string) (answer, error) {
+	a := answer{ok: ok, msg: msg}
+	if _, of := unwarned(msg); ok && of != "" {
+		a.data = of
+	}
+	return a, nil
+}
+
+// lastWords is the last line of what a command said, and what it warned of.
+func lastWords(msg string) string {
+	said, of := unwarned(msg)
+	return py.Strip(said[strings.LastIndexByte(said, '\n')+1:] + "\n" + of)
+}
+
 // word is a text field of the request, or "" when it's anything else.
 func word(body object, name string) string {
 	s, _ := body[name].(string)
@@ -240,7 +275,7 @@ func (b *Beam) app(body object) (answer, error) {
 		return answer{}, badRequest("unknown app")
 	}
 	defer b.beginChange()()
-	return ran(b.beam(device.AppLaunchWait, "", "tv", "app", id))
+	return opened(b.beam(device.AppLaunchWait, "", "tv", "app", id))
 }
 
 // show accepts only a button the owner sees. Pin its room even if the
@@ -273,7 +308,7 @@ func (b *Beam) scene(body object) (answer, error) {
 	if nameRe.MatchString(name) && !b.IsCommand(name) {
 		if st, err := os.Stat(filepath.Join(b.Scenes, name)); err == nil && st.Mode().IsRegular() {
 			defer b.beginChange()()
-			return ran(b.beam(120*time.Second, "", name))
+			return opened(b.beam(120*time.Second, "", name))
 		}
 	}
 	return answer{}, badRequest("unknown scene")
@@ -461,7 +496,7 @@ func (b *Beam) move(body object) (answer, error) {
 	if !ok {
 		return answer{msg: msg}, nil
 	}
-	return answer{ok: true, data: object{"said": msg[strings.LastIndexByte(msg, '\n')+1:]}}, nil
+	return answer{ok: true, data: object{"said": lastWords(msg)}}, nil
 }
 
 // present turns the page of what's presented from this computer, or ends it.

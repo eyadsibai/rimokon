@@ -157,7 +157,7 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 		limit(t, "50")
 		tv := keyed{level: 5, steps: []int{1}}
 		_, err := raiseWith(t, ExactVolume(t.Context()), to(20), &tv)
-		wantKeyed(t, &tv, nil, err, "volume limit is 50 right now")
+		wantKeyed(t, &tv, nil, err, "a volume limit is on, and the volume keys may not stop exactly there")
 	})
 }
 
