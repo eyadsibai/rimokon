@@ -792,13 +792,14 @@ func (m *member) steersApp(jump bool, to float64, paused bool) {
 	if paused {
 		state, word = "paused", "pause"
 	}
-	owes := m.asked.owes
-	if m.asked.owes = false; !owes || state == m.state {
+	if !m.asked.owes || state == m.state {
+		m.asked.owes = false
 		return
 	}
 	if m.app != nil && (m.app.behind > 0 || m.app.odd > 0 || m.app.off > 0) {
-		return // even the first look matters: play or pause would reach something else
+		return // even the first look matters: play or pause would reach something else. It waits until our video is there
 	}
+	m.asked.owes = false
 	m.app.told()
 	took := ownApp{name: m.name, beam: m.g.finder.beam}.tell(word)
 	m.app.told()
