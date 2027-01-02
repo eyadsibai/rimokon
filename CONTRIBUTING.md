@@ -392,7 +392,13 @@ npm run build
 
 `npm test` opens each command and uses it as a person does, with stand-ins for Raycast, React and `rimokon` (`raycast/tests`). They follow Raycast's documentation. How Raycast itself looks and behaves, only a Mac can show: there, `npm run dev` adds the commands to Raycast.
 
-`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. Run it in a network namespace of its own, with `RIMOKON_NO_DISCOVERY=1`, `RIMOKON_TEST_OWN_NETWORK=1` and a new home folder. It needs FFmpeg. If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
+`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. CI's `e2e` job runs it. It needs FFmpeg, and a network of its own. This gives it one, and a new home folder:
+
+```sh
+RIMOKON_NO_DISCOVERY=1 RIMOKON_TEST_OWN_NETWORK=1 HOME="$(mktemp -d)" sh tests/own-network.sh raycast/tests/run-simulator.sh
+```
+
+If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
 
 What to keep in a change:
 
