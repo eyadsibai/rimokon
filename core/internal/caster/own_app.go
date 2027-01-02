@@ -806,7 +806,7 @@ func (m *member) steersApp(jump bool, to float64, paused bool) {
 	}
 	m.asked.owes = false
 	m.app.told()
-	took := ownApp{name: m.name, beam: m.g.finder.beam}.tell(word)
+	took := ownApp{name: m.name, beam: m.g.finder.beam}.tell(m.g.ctx, word)
 	m.app.told()
 	if !took { // it goes on as it was
 		return
@@ -850,16 +850,19 @@ type ownApp struct {
 	log        func(level, line string)
 }
 
-func (a ownApp) tell(words ...string) bool {
-	return a.beam(context.Background(), a.name, "", 20*time.Second, append([]string{"tv"}, words...)...)
+func (a ownApp) tell(ctx context.Context, words ...string) bool {
+	if ctx.Err() != nil { // the broadcast may have ended during a jump
+		return false
+	}
+	return a.beam(ctx, a.name, "", 20*time.Second, append([]string{"tv"}, words...)...)
 }
 
 // stop ends the video. A TV of a kind without a stop (a Roku) leaves the app for it.
 func (a ownApp) stop() {
 	if device.About(a.kind).Stops {
-		a.tell("stop")
+		a.tell(context.Background(), "stop")
 	} else {
-		a.tell("key", "home")
+		a.tell(context.Background(), "key", "home")
 	}
 }
 
@@ -874,8 +877,8 @@ func (a ownApp) stopOurs() {
 
 func (a ownApp) load(handed) error               { return nil }
 func (a ownApp) others() bool                    { return false }
-func (a ownApp) pause()                          { a.tell("pause") }
-func (a ownApp) play(time.Duration)              { a.tell("play") }
+func (a ownApp) pause()                          { a.tell(context.Background(), "pause") }
+func (a ownApp) play(time.Duration)              { a.tell(context.Background(), "play") }
 func (a ownApp) plays(context.Context) []string  { return nil }
 func (a ownApp) played() toPlay                  { return toPlay{} }
 func (a ownApp) seek(float64) bool               { return false }
