@@ -160,8 +160,7 @@ func TestRemoteEnds(t *testing.T) {
 	_ = device.ErrCantDo
 }
 
-// A terminal that goes away (its other end closed) is the end of input: the remote ends
-// (samsungtv read nothing on and on there).
+// Closing the other end of the terminal must end the remote.
 func TestRemoteTerminalGone(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)

@@ -1,6 +1,5 @@
-// Package runtime is where Beam keeps its sockets, locks and scratch files: a private
-// folder per tool, made and checked as tvcommon.runtime_dir makes it, and a lock on a file
-// there (the HDMI-CEC adapter's).
+// Package runtime keeps sockets, locks and temporary files in private folders.
+// A file lock lets just one process use the HDMI-CEC adapter at a time.
 package runtime
 
 import (
@@ -16,7 +15,7 @@ import (
 )
 
 // RefusedError is a folder Dir or PrivateDir won't use: someone else could have made it,
-// or could plant files in it. Its message is tvcommon.private_dir's, after "<tool>: ".
+// or could plant files in it.
 type RefusedError struct {
 	Path string
 	Why  string // "it isn't a directory", "another user owns it", "other users can write to it"
@@ -26,10 +25,9 @@ func (e *RefusedError) Error() string {
 	return fmt.Sprintf("won't use %s: %s. Remove it, or set XDG_RUNTIME_DIR.", e.Path, e.Why)
 }
 
-// PrivateDir makes sure path is a folder only this user can use, creating it 0700 (and the
-// folders above it, as the umask allows), as tvcommon.private_dir does. It refuses (a
-// *RefusedError) a symlink, a file, a folder another user owns and one others can write
-// to; one of ours that others can only read becomes 0700.
+// PrivateDir creates path with mode 0700 if needed, subject to the umask for parent
+// folders. It returns a *RefusedError for links, files, folders owned by someone else
+// and folders others can write to. It makes a readable but otherwise safe folder private.
 func PrivateDir(path string) (string, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o777); err != nil {
 		return "", err
@@ -71,10 +69,9 @@ func usable(path string) (os.FileInfo, error) {
 	return st, nil
 }
 
-// Dir is a tool's private folder, $XDG_RUNTIME_DIR/<name>, made if it isn't there, as
-// tvcommon.runtime_dir("<name>") is. Without XDG_RUNTIME_DIR (always on macOS; ssh and
-// cron on Linux) it's under this user's own temp folder on macOS, and under
-// /tmp/<name>-<uid> elsewhere, checked so that another user can't have made it first.
+// Dir creates a private folder under XDG_RUNTIME_DIR. When that variable is unset,
+// use the user's temporary folder on macOS and /tmp/<name>-<uid> elsewhere.
+// Check the owner and permissions even if the folder already exists.
 func Dir(name string) (string, error) { return dir(name, PrivateDir, canWrite) }
 
 // Find is Dir for who only looks: it writes nothing, and is "" when the folder isn't there.
@@ -107,7 +104,7 @@ func dir(name string, private func(path string) (string, error), writable func(d
 	return private(join(base, name))
 }
 
-// join is os.path.join(base, name): the paths it says are the Python tools' to the letter.
+// join adds a slash between base and name only if needed, preserving the rest of the path.
 func join(base, name string) string {
 	if base == "" || base[len(base)-1] == '/' {
 		return base + name
@@ -120,9 +117,8 @@ func ownedBy(st os.FileInfo, uid int) bool {
 	return ok && int(sys.Uid) == uid
 }
 
-// tempDir is Python's tempfile.gettempdir(): the first of $TMPDIR, $TEMP, $TMP, /tmp,
-// /var/tmp, /usr/tmp and the working folder that this user can make a file in, made
-// absolute; "" when there's none.
+// tempDir returns the absolute path of the first writable folder among TMPDIR, TEMP,
+// TMP, /tmp, /var/tmp, /usr/tmp and the working folder. It returns "" if none work.
 func tempDir(writable func(dir string) bool) string {
 	var dirs []string
 	for _, env := range []string{"TMPDIR", "TEMP", "TMP"} {
@@ -145,7 +141,7 @@ func tempDir(writable func(dir string) bool) string {
 	return ""
 }
 
-// canWrite makes a file in dir, as Python does to be sure, and removes it.
+// canWrite tries creating and removing a file in dir.
 func canWrite(dir string) bool {
 	f, err := os.CreateTemp(dir, ".rimokon-probe-")
 	if err != nil {

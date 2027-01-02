@@ -314,7 +314,7 @@ func (d *tv) cec(more string) {
 		h.File("held", "", 0o600)
 		stopped = running()
 		for _, p := range stopped {
-			must(d.t, syscall.Kill(p, syscall.SIGSTOP))
+			must(d.t, simkit.Stop(p))
 		}
 	}
 	d.release = func() {

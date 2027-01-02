@@ -743,3 +743,34 @@ func TestHyprlandTakesTheFile(t *testing.T) {
 		t.Errorf("with a mistake in it, exit %d:\n%s", code, out)
 	}
 }
+
+func TestOmarchy_KeepsEarlierEditsWhenSavingAgain(t *testing.T) {
+	for _, link := range []bool{false, true} {
+		t.Run(fmt.Sprintf("link=%t", link), func(t *testing.T) {
+			t.Parallel()
+			h := newDesk(t)
+			h.Beam("omarchy", "install", "windows", "keys", "--yes").WantMatch(0, anything, "")
+			first := says(h, hyprOwn) + "-- my first edit\n"
+			h.File(hyprOwn, first, 0600)
+			h.Beam("omarchy", "install", "windows", "keys", "--yes").WantMatch(0, anything, "")
+			saved := hyprOwn + ".old"
+			if link {
+				if err := os.Rename(h.Path(saved), h.Path(saved+".kept")); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(h.Path(saved+".kept"), h.Path(saved)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			second := says(h, hyprOwn) + "-- my second edit\n"
+			h.File(hyprOwn, second, 0600)
+			h.Beam("omarchy", "install", "windows", "keys", "--yes").WantMatch(0, anything, "")
+			if says(h, saved) != first {
+				t.Error("the earlier backup was overwritten")
+			}
+			if says(h, saved+".1") != second {
+				t.Error("the latest edit was not saved separately")
+			}
+		})
+	}
+}

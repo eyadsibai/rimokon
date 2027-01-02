@@ -1,7 +1,6 @@
 //go:build linux || darwin
 
-// cast-sim runs the Google Cast simulator used by Beam's tests. It has the
-// command line and readiness line of tests/sim/cast_sim.py.
+// cast-sim runs a Google Cast receiver for tests.
 package main
 
 import (

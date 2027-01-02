@@ -26,7 +26,7 @@ func (h *journey) clip() string {
 	h.t.Helper()
 	h.mediaTool("ffmpeg")
 	h.mediaTool("ffprobe")
-	// A six-second H.264/AAC MP4 made locally, the old journey's clip.
+	// Generate a six-second H.264/AAC clip locally.
 	dir := h.Path("Videos")
 	must(h.t, os.Mkdir(dir, 0o700))
 	path := filepath.Join(dir, "beam-e2e-clip.mp4")
@@ -198,8 +198,7 @@ func TestWebCastWithTheToken(t *testing.T) {
 	h.seePlayThenStop("")
 }
 
-// Real yt-dlp is an optional explicitly installed test tool. Its env
-// shebang, when present, must work without an ambient Python on Home's PATH.
+// The test home needs the interpreter named by yt-dlp only when its launcher uses env.
 func TestActualYTDLPFixtureDoesNotRequireAmbientPython(t *testing.T) {
 	h := newJourney(t, false)
 	h.Home = h.Without("PYTHONDONTWRITEBYTECODE")
@@ -214,9 +213,8 @@ func TestActualYTDLPFixtureDoesNotRequireAmbientPython(t *testing.T) {
 	if strings.TrimSpace(got.Out) == "" {
 		t.Fatal("actual yt-dlp fixture didn't report its version")
 	}
-	// An env-shebang interpreter is installed only for the actual optional
-	// tool that needs it. Isolated Python ignores environment variables;
-	// importing a disposable module must still leave no bytecode cache.
+	// An isolated interpreter ignores environment variables. Even then importing
+	// the temporary module must leave no bytecode files on disk.
 	if _, err := os.Lstat(h.Path("bin", "python3")); err == nil {
 		dir := h.Path("bytecode-module")
 		must(t, os.Mkdir(dir, 0o700))
@@ -233,8 +231,8 @@ func TestActualYTDLPFixtureDoesNotRequireAmbientPython(t *testing.T) {
 	}
 }
 
-// The actual optional launcher must prevent Python bytecode writes even
-// when the generic test home no longer carries a Python environment.
+// The media tool must leave installed packages alone even when the test home
+// has no environment setting to prevent bytecode writes.
 func TestMediaToolBytecodeGuardDoesNotRelyOnAmbientEnv(t *testing.T) {
 	h := newJourney(t, false)
 	h.Home = h.Without("PYTHONDONTWRITEBYTECODE")
@@ -265,8 +263,7 @@ printf 'fixture version\n'
 	want(t, got.Out, "\n")
 }
 
-// A shell interpreter witness accepts the original env-split argv. It
-// does not require an actual Python program to check the explicit -B.
+// A shell stand-in can check that -B appears alongside the flags from env -S.
 func TestMediaInterpreterPreservesEnvSplitFlagsWithBytecodeGuard(t *testing.T) {
 	for _, flag := range []string{"-I", "-E", "-IE"} {
 		t.Run(flag, func(t *testing.T) {

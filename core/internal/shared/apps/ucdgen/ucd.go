@@ -164,8 +164,7 @@ func categoryAt(ranges []categoryRange, cp rune) string {
 	return ""
 }
 
-// Python's isdecimal, isdigit and isnumeric together cover the non-None
-// Numeric_Type property, including numeric values recorded in Unihan.
+// Include all three numeric types (Decimal, Digit and Numeric), including those in Unihan.
 func parseNumericType(in io.Reader) ([]runeRange, error) {
 	var ranges []runeRange
 	err := readLines(in, func(line string) error {

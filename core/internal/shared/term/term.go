@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
-// Package term is the raw terminal the remotes run in (beam remote, for every driver that
-// has one): a terminal's settings, raw mode as Python's tty.setraw makes it, and reads
-// from it that can be ended.
+// Package term puts the terminal in raw mode for remote controls and lets a command
+// interrupt a pending read.
 package term
 
 import (
@@ -36,8 +35,8 @@ func fdBit(s *syscall.FdSet, fd int) (word int, bit uint, ok bool) {
 	return fd / w, uint(fd % w), true
 }
 
-// Readable waits up to d for input on fd: whether there is some. A fd select can't
-// watch is always readable (its reads block, as they did before).
+// Readable waits up to d for input on fd. If select cannot watch the descriptor, return
+// true and let the next read block.
 func Readable(fd int, d time.Duration) (bool, error) {
 	var r syscall.FdSet
 	word, bit, ok := fdBit(&r, fd)

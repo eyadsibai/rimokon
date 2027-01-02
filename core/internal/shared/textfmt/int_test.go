@@ -24,9 +24,8 @@ func TestInt(t *testing.T) {
 	}
 }
 
-// TestIntSpaces: the space around a number that int() takes, every code point of it, as
-// Python 3.14's int(c + "1" + c) has it. str.strip() takes \x1c-\x1f as well, and int()
-// refuses them (#321).
+// Check every character allowed around an integer. The four information separators
+// count as whitespace in text but make a number invalid (#321).
 func TestIntSpaces(t *testing.T) {
 	takes := map[rune]bool{0x85: true, 0xa0: true, 0x1680: true, 0x2028: true, 0x2029: true, 0x202f: true, 0x205f: true, 0x3000: true}
 	for _, r := range "\t\n\v\f\r " {

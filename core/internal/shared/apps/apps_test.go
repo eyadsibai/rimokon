@@ -25,8 +25,8 @@ func probes() []string {
 	return p
 }
 
-// Find and Norm answer as tvapps.py did, before the Go beam replaced it: testdata/tvapps.json
-// has its answers, [name, the label Find found (or null), Norm], for the probes there were then.
+// Find and Norm are checked against testdata/tvapps.json. Each entry gives a name,
+// the label Find should return (or null), and the result of Norm.
 func TestAsTvappsAnswered(t *testing.T) {
 	b, err := os.ReadFile(filepath.Join("testdata", "tvapps.json"))
 	if err != nil {
@@ -122,10 +122,9 @@ func goCategory(r rune) string {
 	return ""
 }
 
-// Norm is what tvapps.py's norm was, Python's casefold and isalnum, for every code point whose
-// category Go's Unicode and the recorded Python Unicode agree on (a newer one in either is left
-// out). The independently captured CPython oracle is immutable; the offline Unicode data
-// generator can verify it (see ucdgen/README.md).
+// Check case folding and the choice of letters and numbers for every code point whose
+// category agrees across Unicode versions. The generator checks the recorded answers
+// against offline data (ucdgen/README.md).
 func TestNormEveryCodePoint(t *testing.T) {
 	path := filepath.Join("testdata", "norm-codepoints.json")
 	raw, err := os.ReadFile(path)

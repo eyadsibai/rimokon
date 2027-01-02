@@ -1,14 +1,13 @@
 //go:build linux || darwin
 
-// Package lg is a simulated LG webOS TV: the TV's side of SSAP, its second-screen API, for
-// testing Beam's LG support without a TV. Test-only: nothing shipped uses it.
+// Package lg simulates the TV side of SSAP on an LG webOS TV.
 //
 //	sim, err := lg.Start(lg.Options{})                  // on an address of its own
 //	sim.Set(map[string]any{"app": "netflix"})           // as POST /_sim/set
 //	sim.State().Launches                                // as GET /_sim/state
 //	sim.Close()
 //
-// It serves what LG's phone apps and Beam talk to:
+// It serves these interfaces for the driver and LG's phone apps:
 //   - SSAP over WebSocket on 3000 (ws) and 3001 (wss, self-signed): the register handshake, with
 //     a pairing PROMPT that issues a client-key, then requests and subscriptions to ssap:// URIs
 //     (volume, power, apps, inputs, toasts, the keyboard, media keys), and the read-only ones a
@@ -30,7 +29,7 @@
 //     the app asking who's watching first, also as its screen has it (accounts.go);
 //   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
-//   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
+//   - with Options.DLNA, a MediaRenderer for video playback:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
 //     video's first bytes, as a TV does.
 //
@@ -41,10 +40,8 @@
 // The message shapes follow the client libraries that speak this protocol to real TVs, and the
 // responses they captured: aiowebostv (github.com/home-assistant-libs/aiowebostv), pywebostv
 // (github.com/supersaiyanmode/PyWebOSTV) and LGWebOSRemote (github.com/klattimer/LGWebOSRemote),
-// and were checked against a real webOS TV's replies (#91; the values here are generic). This
-// tests Beam's side of the protocol; it isn't LG's firmware. It was Python first
-// and answers as that did: testdata retains the recorded Python replies, and parity_test.go
-// says where this one differs on purpose.
+// and were checked against a real webOS TV (#91). The values here are generic.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package lg
 
 import (
