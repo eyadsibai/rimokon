@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
@@ -226,10 +227,12 @@ func (r rules) sealedFiles(home string) error {
 		if os.IsNotExist(err) || os.IsPermission(err) {
 			return nil
 		}
-		if err == nil {
+		name := filepath.Base(path)
+		sourced := name == "config" || name == "learned" // by bash
+		if err == nil && (sourced || !isMedia(b)) {
 			err = r.safeFile(string(b))
 		}
-		if name := filepath.Base(path); err == nil && (name == "config" || name == "learned") { // bash sources them
+		if err == nil && sourced {
 			if found := changes.FindString(string(b)); found != "" {
 				err = fmt.Errorf("%q changes what is checked here: use With", found)
 			} else {
@@ -381,6 +384,13 @@ func inside(home, path string) bool {
 		}
 		rest = filepath.Join(filepath.Base(p), rest)
 	}
+}
+
+// isMedia is whether a file is a picture, a clip or a sound, by its first bytes. Nothing reads an address in one, a
+// few of its bytes may look like one ("::"), and a presented page's clip has millions, which took seconds to look at.
+func isMedia(b []byte) bool {
+	kind, _, _ := strings.Cut(http.DetectContentType(b), "/")
+	return kind == "image" || kind == "video" || kind == "audio"
 }
 
 var ipv4 = regexp.MustCompile(`[0-9]+(\.[0-9]+){3,}`)
