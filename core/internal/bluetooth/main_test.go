@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -86,7 +87,7 @@ func (s sounds) Volume(_ context.Context, sink string) (int, error) {
 	return o.Volume, nil
 }
 func (s sounds) SetVolume(_ context.Context, sink string, percent int) error {
-	_, err := s.run("set-sink-volume", sink, itoa(percent)+"%")
+	_, err := s.run("set-sink-volume", sink, strconv.Itoa(percent)+"%")
 	return err
 }
 func (s sounds) Muted(_ context.Context, sink string) (bool, error) {

@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -14,8 +13,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/bluez"
 	"github.com/eyadsibai/rimokon/core/internal/sim/soundserver"
 )
-
-func itoa(n int) string { return strconv.Itoa(n) }
 
 func contains(t *testing.T, got string, wants ...string) {
 	t.Helper()
@@ -517,6 +514,7 @@ func TestComesBackToAnotherOutput(t *testing.T) {
 		w.blue.Leave(speaker)
 		w.step(Connecting)
 		w.sound.Unplug(soundserver.Speakers)
+		w.await("the output that's left to be kept", func() bool { return w.sound.State().Chosen[0] == "usb" })
 		back(w)
 		if s := w.sound.State(); s.Default != output1 || s.Loudest[output1] > 60 {
 			t.Errorf("the sound goes to %s; it was at %d %% there", s.Default, s.Loudest[output1])

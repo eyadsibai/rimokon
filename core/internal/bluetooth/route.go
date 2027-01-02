@@ -474,11 +474,14 @@ func (r *Route) watch(ctx context.Context, radio *radio, d device, now there) er
 func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last there) (there, error) {
 	// Chosen, it keeps the sound when the device comes back: that may be at full volume
 	rest := r.note.Before
-	if !last.elsewhere && (rest == "" || r.sound.SetDefault(ctx, rest) != nil) {
-		rest, _ = r.sound.DefaultSink(ctx)
+	if !last.elsewhere && rest != "" && r.sound.SetDefault(ctx, rest) != nil {
+		rest = ""
 	}
 	r.say(Connecting, "lost the connection to "+d.shown()+". Waiting for it to come back", nil)
 	for end := time.Now().Add(r.pace.back); time.Now().Before(end); {
+		if sinks, err := r.sound.Sinks(ctx); err == nil && !last.elsewhere && !has(sinks, rest) { // it has gone too
+			rest = r.chosenNow(ctx)
+		}
 		if !pause(ctx, r.pace.look) {
 			return last, ctx.Err()
 		}
@@ -510,6 +513,15 @@ func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last ther
 		return last, nil
 	}
 	return last, errWentAway(d)
+}
+
+// chosenNow makes what the sound server has taken for its default output one that's chosen, and says which; "" for none.
+func (r *Route) chosenNow(ctx context.Context) string {
+	now, err := r.sound.DefaultSink(ctx)
+	if err != nil || r.sound.SetDefault(ctx, now) != nil {
+		return ""
+	}
+	return now
 }
 
 func errWentAway(d device) error {
