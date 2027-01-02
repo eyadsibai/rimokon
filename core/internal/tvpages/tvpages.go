@@ -74,7 +74,7 @@ var features = []feature{
 	{"cast", "Casting", "cast", func(k device.Kind) Answer { return when(k.Casts()) },
 		say{"rimokon cast movie.mkv", "Play files, folders and web links, with subtitles. What the TV can't play is converted."}, say{Text: "Play your files or web links on it."}},
 	{"window", "Linux remote", "window", func(k device.Kind) Answer { return when(k.QuickPipe) },
-		say{"rimokon remote --window", "The remote in a window, on Linux with Quickshell."}, say{Text: "Use the remote window on Linux."}},
+		say{"rimokon remote --window", "The remote in a window, on Linux."}, say{Text: "Use the remote window on Linux."}},
 	{"shot", "Screenshots", "shot", func(k device.Kind) Answer { return when(k.Screenshots) },
 		say{"rimokon shot", "Save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."}, say{Text: "Show the TV's screen on your computer."}},
 	{"playing", "What’s playing", "playing", func(k device.Kind) Answer {
@@ -127,7 +127,7 @@ var pages = []page{
 		Paired: "Rimokon keeps the TV's key on your computer, so the TV asks only once.",
 		says: map[string]say{
 			"keys":    {"rimokon remote", "A remote in the terminal: arrows, OK, Back, Home, volume, and the TV's pointer."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the TV's pointer."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the TV's pointer."},
 			"playing": {"rimokon remote --window", "For YouTube only: the remote window shows where the video is, and jumps in it."},
 			"message": {"rimokon notify 'Dinner is ready'", "Show a short message over what's on. `rimokon alert` shows one with an OK button, and `rimokon message` fills the screen with it."},
 			"screen":  {"rimokon screen extend", "Use the TV as a wireless screen, from Linux with Hyprland. Moonlight goes on the TV through LG's Developer Mode. [The setup](docs:wireless-screen.md)"}},
@@ -144,14 +144,14 @@ var pages = []page{
 	{Kind: "samsung", Name: "Samsung",
 		Title:  "Samsung TV: control it from Linux or a Mac",
 		About:  "What Rimokon does with a Samsung Tizen TV from Linux or a Mac: which models, what to switch on, how to pair it, and what it can't do.",
-		Works:  "Samsung TVs with Tizen, from 2016 or newer. An older one gets no remote, but it may still take casts, like [other TVs with DLNA](page:dlna).",
+		Works:  "Samsung TVs with Tizen, from 2016 or newer. An older one gets no remote. `rimokon setup` saves it as a TV to cast to, like [other TVs with DLNA](page:dlna). That's tested with a simulated one, not yet on a real TV.",
 		Tested: "Tested with a simulator of Samsung's remote control, not yet on a real TV. [What to try on yours](docs:testing-on-a-real-tv.md#a-samsung-tv)",
 		Switch: []say{{"Power On with Mobile", "In General or Connection > Network > Expert Settings. Rimokon needs it to turn the TV on."}},
 		Pair:   []string{sameNetwork, runSetup, "The TV asks whether to allow “Beam”, Rimokon's old name. Allow it within 45 seconds.", tryIt},
 		Paired: "Rimokon keeps the TV's token on your computer, so the TV asks only once.",
 		says: map[string]say{
 			"apps":    {"rimokon app netflix", "Open an app by its name. Many TVs from 2020 or newer don't list their apps; there it's the apps Rimokon knows."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Use its keys: the touchpad does nothing on a Samsung TV."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Use its keys: the touchpad does nothing on a Samsung TV."},
 			"cast":    {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."},
 			"message": {"rimokon message 'Dinner is ready'", "On most models: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{{"rimokon key --hold 1s right", "Hold a key down, for up to 30 seconds."}},
@@ -173,14 +173,14 @@ var pages = []page{
 		Paired: "Rimokon keeps its certificate on your computer, so the TV asks only once.",
 		says: map[string]say{
 			"power":   {"rimokon on", "Turn it on, on most models, and off with `rimokon off`. `rimokon off --in 45m` is a sleep timer."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the focus."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the focus."},
 			"cast":    {"rimokon cast movie.mkv", "On models with Chromecast built in, and on some others over DLNA: play files, folders and web links, with subtitles."},
 			"shot":    {"rimokon shot", "With network debugging: save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."},
 			"playing": {"rimokon tv playing", "With network debugging: see what plays and where it is, and jump in it with `rimokon tv seek`."},
 			"message": {"rimokon message 'Dinner is ready'", "On the models that take casts: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{
 			{"rimokon key --hold 1s enter", "Hold OK, for the menu an app shows on a long press."},
-			{"rimokon voice", "From Linux: talk to a TV that listens, through your computer's microphone. Tried on a simulator only. [How it works](docs:using-beam.md#talking-to-an-android-tv)"},
+			{"rimokon voice", "Talk to a TV that listens, through the microphone of your Linux computer or Mac. Tried on a simulator only. [How it works](docs:using-beam.md#talking-to-an-android-tv)"},
 			{"rimokon apps --all", "With network debugging: list the apps on the TV's home screen."}},
 		Problems: []say{
 			{"A cast doesn't play", "Most Google TVs take Google Cast and not DLNA. Run `rimokon setup` again with the TV on, so that Rimokon notes which. The firewall has to let the TV in too: `rimokon doctor` says whether it does."},

@@ -185,7 +185,7 @@ func TestYoutubeSearchArguments(t *testing.T) {
 	}
 }
 
-func TestBashSpace(t *testing.T) {
+func TestLocaleSpace(t *testing.T) {
 	for _, c := range []struct {
 		locale string
 		r      rune
@@ -195,25 +195,25 @@ func TestBashSpace(t *testing.T) {
 		{"C.utf8", '　', true}, {"C.UTF-8", ' ', false}, {"C.UTF-8", ' ', false}, {"C.UTF-8", 'x', false},
 	} {
 		t.Setenv("LC_ALL", c.locale)
-		if got := bashSpace()(c.r); got != c.want {
+		if got := localeSpace()(c.r); got != c.want {
 			t.Errorf("%s %U: %v", c.locale, c.r, got)
 		}
 	}
 	t.Setenv("LC_ALL", "")
 	t.Setenv("LC_CTYPE", "")
 	t.Setenv("LANG", "de_DE.UTF-8")
-	if !bashSpace()(' ') {
+	if !localeSpace()(' ') {
 		t.Error("LANG is the locale when LC_ALL and LC_CTYPE aren't set")
 	}
 }
 
-func TestBashReadLine(t *testing.T) {
+func TestReadFirstLine(t *testing.T) {
 	for in, want := range map[string]string{"a\x00b \nc\n": "ab ", "no newline": "no newline", "\n": "", "": ""} {
-		if got := bashReadLine(strings.NewReader(in)); got != want {
+		if got := readFirstLine(strings.NewReader(in)); got != want {
 			t.Errorf("%q: %q", in, got)
 		}
 	}
-	if got := bashReadLine(strings.NewReader(strings.Repeat("a", 1<<20))); len(got) > 16*1024+3 {
+	if got := readFirstLine(strings.NewReader(strings.Repeat("a", 1<<20))); len(got) > 16*1024+3 {
 		t.Errorf("read %d bytes", len(got))
 	}
 }

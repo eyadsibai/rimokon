@@ -31,6 +31,7 @@ type mediaSession struct {
 	position, updated int64 // ms; the position is below 0 when the app doesn't say one
 	speed             float64
 	title, subtitle   string
+	actions           device.PlaybackActions
 }
 
 // recordUser is the end of a MediaSessionRecord's first line, from Android 7 on.
@@ -73,7 +74,18 @@ var (
 	positionRe = lazy.Pattern(`(?:^|[,{]\s*)position=(-?[\d.]+)`) // (a "buffered position" is another thing)
 	updatedRe  = lazy.Pattern(`(?:^|[ ,{])updated=(-?[\d.]+)`)
 	speedRe    = lazy.Pattern(`(?:^|[ ,{])speed=(-?[\d.]+)`)
+	actionsRe  = lazy.Pattern(`(?:^|[,{]\s*)actions=(\d+)\s*(?:[,}]|$)`)
+	appTextRe  = lazy.Pattern(`[,{]\s*(?:custom actions|error)=`) // the app's own text, after Android's fields
 )
+
+// advertisedActions are the commands that an app says it takes, from the bits of PlaybackState's ACTION_*
+// (https://developer.android.com/reference/android/media/session/PlaybackState). ACTION_PLAY_PAUSE is a toggle and
+// ACTION_SEEK_TO a jump to a place, so they say nothing of these.
+func advertisedActions(state string) device.PlaybackActions {
+	takes := intIn(actionsRe, state, 0)
+	return device.PlaybackActions{Stop: takes&1 != 0, Pause: takes&2 != 0, Play: takes&4 != 0, Rew: takes&8 != 0,
+		Prev: takes&16 != 0, Next: takes&32 != 0, FF: takes&64 != 0}
+}
 
 func intIn(re *lazy.Regexp, s string, otherwise int64) int64 {
 	if m := re.FindStringSubmatch(s); m != nil {
@@ -133,11 +145,15 @@ func parseMediaSessions(text string) []*mediaSession {
 		case strings.HasPrefix(s, "active="):
 			cur.active = s == "active=true"
 		case strings.HasPrefix(s, "state=") && strings.Contains(s, "PlaybackState {"):
+			if own := appTextRe.FindStringIndex(s); own != nil {
+				s = s[:own[0]]
+			}
 			cur.state, cur.position, cur.updated = intIn(stateRe, s, 0), intIn(positionRe, s, -1), intIn(updatedRe, s, 0)
 			cur.speed = 0
 			if m := speedRe.FindStringSubmatch(s); m != nil {
 				cur.speed, _ = strconv.ParseFloat(m[1], 64)
 			}
+			cur.actions = advertisedActions(s)
 		case strings.HasPrefix(s, "metadata:"):
 			if _, d, ok := strings.Cut(s, "description="); ok {
 				cur.title, cur.subtitle = parseDescription(d)
@@ -192,7 +208,7 @@ func PlayingFrom(text string, known map[string]string) *device.Playing {
 		return nil
 	}
 	p := &device.Playing{App: Label(pick.pkg, known), Package: pick.pkg, Title: pick.title, Channel: pick.subtitle,
-		State: playStates[pick.state], Position: device.NoPlace}
+		State: playStates[pick.state], Position: device.NoPlace, Actions: pick.actions}
 	if pick.position >= 0 {
 		pos := float64(pick.position)
 		if p.State == "playing" && pick.updated != 0 { // (with no uptime told, now is 0, and nothing is added)

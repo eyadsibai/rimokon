@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -100,14 +99,18 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}
 		muted = v.Muted
 	}
-	var playing any // what plays: only the TVs whose status says (an Android TV with ADB)
+	var playing any // what plays: only the TVs whose status says (an Android TV with ADB), and Plex where that's switched on
 	if p := answers.playing; p != nil && oneLine(p.State) != "" {
 		var position any
 		if secs := int(p.Position / time.Second); secs >= 0 {
 			position = py.Number(strconv.Itoa(secs))
 		}
-		playing = py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
-			Set("state", oneLine(p.State)).Set("position", position).Set("duration", nil)
+		var duration any
+		if secs := int(p.Duration / time.Second); secs > 0 {
+			duration = py.Number(strconv.Itoa(secs))
+		}
+		playing = p.Actions.In(py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
+			Set("state", oneLine(p.State)).Set("position", position).Set("duration", duration))
 	}
 	t := py.NewObject().
 		Set("id", c.tv).Set("backend", or(c.kind, config.DefaultKind)).Set("reachable", reachable).
@@ -125,6 +128,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).
 		Set("can_media", about.MediaKeys).Set("can_type", about.TypesText).
 		Set("can_youtube", about.YouTube).Set("can_youtube_search", about.YouTubeSearch).Set("can_level", !about.NoLevel)
+	if about.NoInfo { // the others take the Info key
+		t.Set("can_info", false)
+	}
 	if via.Remote() { // it fetches nothing from here, but may take a link that it can fetch by itself
 		t.Set("via", string(via)).Set("can_link", about.Casts())
 	}
@@ -199,12 +205,18 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
 			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", d.Value("speaker")).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
+		// It takes no video from here, but a link cast to several TVs opens in its own YouTube app
+		if about := device.About(d.Value("kind")); !about.Casts() && about.YouTube && !route.To(d.Value("host"), d.Value("remote")).Remote() {
+			py.AsObject(tvs[len(tvs)-1]).Set("can_cast_youtube", true)
+		}
 	}
 	speakers := []any{}
 	for _, n := range snames {
 		d := sall[n]
+		plays := device.AboutSpeaker(d.Value("kind")).Casts != nil && d.Value("host") != "" && demomode.Active() == nil // (a demo casts to its TV)
 		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
-			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
+			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("can_cast", plays).
+			Set("current", d.Value("name") == speakerID))
 	}
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
@@ -388,25 +400,10 @@ func screenName(kind, app string) (name, builtin string) {
 // scenes are ~/.config/rimokon/scenes/*, each with its first comment line.
 func scenes() []any {
 	out := []any{}
-	dir := filepath.Join(config.ConfigDir(), "scenes")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return out
-	}
-	var names []string
-	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), ".") {
-			names = append(names, e.Name())
-		}
-	}
-	sort.Strings(names)
+	names, _ := sceneNames()
 	for _, n := range names {
-		path := filepath.Join(dir, n)
-		if st, err := os.Stat(path); err != nil || !st.Mode().IsRegular() {
-			continue
-		}
 		desc := ""
-		if f, err := os.Open(path); err == nil {
+		if f, err := os.Open(filepath.Join(scenesDir(), n)); err == nil {
 			sc := bufio.NewScanner(f)
 			for sc.Scan() {
 				if rest, ok := strings.CutPrefix(sc.Text(), "#"); ok {

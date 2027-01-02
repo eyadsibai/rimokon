@@ -57,9 +57,10 @@ func (h *home) neverLate() {
 func TestAKeyThatCecClientHangsOnNeverComes(t *testing.T) {
 	for _, c := range []struct {
 		name, hangs, key, next string
-		limits                 bool
+		limits, alone          bool // alone: no other key follows, which would have to end that cec-client too
 	}{
 		{name: "a key", hangs: "tx", key: "UP", next: "VOLUMEUP"},
+		{name: "a key alone", hangs: "tx", key: "UP", next: "VOLUMEUP", alone: true},
 		{name: "volume", hangs: "volup", key: "VOLUMEUP", next: "UP"},
 		{name: "volume within a limit", hangs: "voldown", key: "VOLUMEUP", next: "UP", limits: true}, // measured first
 		{name: "volume within a limit, on the way back", hangs: "volup", key: "VOLUMEUP", next: "UP", limits: true},
@@ -72,10 +73,16 @@ func TestAKeyThatCecClientHangsOnNeverComes(t *testing.T) {
 			}
 			p := h.Start("tv", "pipe")
 			h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
-			p.Write("@1:0 key " + c.key + "\n@2:0 key " + c.key + "\n")
+			ids := []string{"1", "2"}
+			if c.alone {
+				ids = ids[:1]
+			}
+			for _, id := range ids {
+				p.Write("@" + id + ":0 key " + c.key + "\n")
+			}
 			h.neverLate()
-			h.Until("what became of them", func() bool { return strings.Count(p.Out(), `"id"`) == 2 })
-			for _, id := range []string{"1", "2"} {
+			h.Until("what became of them", func() bool { return strings.Count(p.Out(), `"id"`) == len(ids) })
+			for _, id := range ids {
 				if !strings.Contains(p.Out(), `{"id": `+id+`, "sent": false}`) {
 					t.Errorf("the pipe said %q", p.Out())
 				}
@@ -231,7 +238,7 @@ func TestACommandsKeyThatHangs(t *testing.T) {
 	for _, args := range [][]string{{"tv", "key", "up"}, {"tv", "pause"}} {
 		t.Run(name(args), func(t *testing.T) {
 			h := hanging(t, "tx")
-			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
 				t.Errorf("exit %d, %q", r.Code, r.Err)
 			}
 			h.neverLate()

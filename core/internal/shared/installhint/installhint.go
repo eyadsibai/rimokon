@@ -160,6 +160,15 @@ var (
 	WebOSDevManager = Commands{
 		Help: "Download and open the app from https://github.com/webosbrew/dev-manager-desktop/releases/latest. To launch it with Rimokon, put webos-dev-manager or dev-manager-desktop on your PATH",
 	}
+	// Qt is what the windows need where Quickshell isn't: Qt 6's qml command and the modules they use. Debian and Ubuntu
+	// have each in a package of its own; the .deb recommends them, and CI runs the windows with these alone.
+	Qt = Commands{
+		Arch: "sudo pacman -S qt6-declarative qt6-websockets",
+		Debian: "sudo apt install qml-qt6 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls " +
+			"qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtwebsockets qt6-wayland",
+		Fedora: "sudo dnf install qt6-qtdeclarative-devel qt6-qtwebsockets-devel",
+		Help:   "install Qt 6's qml command, with Qt Quick, its Controls and its Layouts, and Qt WebSockets",
+	}
 )
 
 // SunshineHint uses Homebrew where the distro has no recipe and brew is available.
@@ -187,33 +196,33 @@ func newerThan(version string, major int) bool {
 	return err == nil && n > major
 }
 
-// QuickshellHint says how to get Quickshell, which the remote and caster windows need, with the Qt
-// modules and the font for the icons that its package doesn't bring. Not every release of Debian and
-// Ubuntu has a package: where there's none, it names the remotes without it.
-func QuickshellHint() string {
-	return quickshellHint(readRelease(releasePaths))
+// QtHint says how to get all of Qt that the remote and caster windows need without Quickshell.
+func QtHint() string { return qtHint(readRelease(releasePaths)) }
+
+func qtHint(release string) string {
+	all := Qt
+	if fields := releaseFields(release); fields["ID"] == "ubuntu" && fields["VERSION_ID"] == "22.04" {
+		all.Debian += " qt6-qpa-plugins" // for X11. In later releases Qt itself has that
+	}
+	return all.forSystem(linuxSystem(release))
 }
 
-func quickshellHint(release string) string {
-	const (
-		packageNames = "quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts"
-		guide        = " (the steps, and the font for the icons: https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#ubuntu-debian-fedora)"
-	)
-	quickshell := packages("quickshell", "quickshell", "", "quickshell cascadia-mono-nf-fonts", "quickshell")
-	quickshell.Mac, quickshell.Debian = "", "" // on a Mac, the windows are in the Mac app
-	quickshell.Help = "see https://quickshell.org/ for your distribution"
-	fields := releaseFields(release)
-	version := fields["VERSION_ID"]
-	switch id := fields["ID"]; {
-	case id == "debian" && version == "13":
-		quickshell.Debian = "turn on Debian's backports, then run: sudo apt install -t trixie-backports " + packageNames + guide
-	case id == "debian" && (version == "" || newerThan(version, 13)): // testing and unstable have no version
-		quickshell.Debian = "sudo apt install " + packageNames + guide
-	case id == "ubuntu" && newerThan(version, 25):
-		quickshell.Debian = "sudo add-apt-repository ppa:avengemedia/danklinux && sudo apt install " + packageNames + guide
-	case id == "debian" || id == "ubuntu":
-		name := map[string]string{"debian": "Debian", "ubuntu": "Ubuntu"}[id]
-		quickshell.Debian = name + " " + version + " has no package for it. Without it, use: rimokon web (a remote in your browser) or rimokon remote (in this terminal)"
+// WindowsHint says how to get what the remote and caster windows run on. That's Quickshell, one package, where the
+// system has it. Debian's stable release and Ubuntu don't: there it's Qt's own command. A release that's older than
+// Qt 6 has neither, and then it names the remotes that need no window.
+func WindowsHint() string { return windowsHint(readRelease(releasePaths)) }
+
+func windowsHint(release string) string {
+	host, fields := linuxSystem(release), releaseFields(release)
+	if host != debian {
+		quickshell := packages("", "quickshell", "", "quickshell", "quickshell")
+		quickshell.Mac, quickshell.Debian = "", Qt.Debian // on a Mac, the windows are in the Mac app
+		quickshell.Help = "see https://quickshell.org/ for your distribution"
+		return quickshell.forSystem(host)
 	}
-	return quickshell.forSystem(linuxSystem(release))
+	first := map[string]int{"debian": 12, "ubuntu": 22}[fields["ID"]]
+	if version := fields["VERSION_ID"]; version != "" && !newerThan(version, first-1) { // Debian's testing has no version
+		return "this release has neither. Without the window, use: rimokon web (a remote in your browser) or rimokon remote (in this terminal)"
+	}
+	return qtHint(release)
 }

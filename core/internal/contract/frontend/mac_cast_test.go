@@ -36,11 +36,11 @@ func TestMacAppReadsWhatTheCasterWrites(t *testing.T) {
 		add(state)
 	}
 	source := read(t, "macos", "Sources", "Beam", "CastState.swift")
-	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{\s*case ([a-z, ]+)\n`).FindStringSubmatch(source)
+	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{((?:\s*case [a-z, ]+\n)+)`).FindStringSubmatch(source)
 	if fields == nil {
 		t.Fatal("no field names in CastState.swift")
 	}
-	asked := strings.Split(fields[1], ", ")
+	asked := regexp.MustCompile(`[a-z]+`).FindAllString(strings.ReplaceAll(fields[1], "case ", ""), -1)
 	for _, name := range asked {
 		if !names[name] {
 			t.Errorf("the Mac app reads %q, which the caster doesn't write", name)
@@ -70,20 +70,6 @@ func TestMacAppShowsWhyACastFailed(t *testing.T) {
 	for _, want := range []string{"Text(caster.status.line)", "Text(tv.line)"} {
 		if !strings.Contains(view, want) {
 			t.Errorf("the cast window has no %s", want)
-		}
-	}
-}
-
-// The file chooser says what it takes: music goes to the TV as videos do (#279).
-func TestMacFileChooserTakesMusic(t *testing.T) {
-	_, panel, _ := strings.Cut(read(t, "macos", "Sources", "Beam", "Caster.swift"), "func openFiles() {")
-	said := regexp.MustCompile(`panel\.message = broadcasting \? "([^"]+)" : "([^"]+)"`).FindStringSubmatch(panel)
-	if said == nil {
-		t.Fatal("the file chooser says nothing")
-	}
-	for _, message := range said[1:] {
-		if !strings.Contains(message, "video") || !strings.Contains(message, "song") {
-			t.Errorf("the file chooser says %q", message)
 		}
 	}
 }

@@ -82,23 +82,29 @@ func TestKeyOfASlowRokuIsDropped(t *testing.T) {
 			t.Parallel()
 			r, _, s, presses, said := openSlow(t)
 			answers, asked := make(chan struct{}), make(chan struct{}, 1)
+			answer := sync.OnceFunc(func() { close(answers) })
+			t.Cleanup(answer) // also when the test fails: the Roku ends once it has answered
 			r.holds(func(path string) {
 				if path == c.slow {
 					asked <- struct{}{}
 					<-answers
 				}
 			})
-			p := presses.At("key", time.Now().Add(-keypress.Wait/2))
+			p := presses.At("key", time.Now())
 			done := make(chan error, 1)
 			go func() { done <- c.do(p.In(t.Context()), s); p.Done() }()
-			<-asked
+			select {
+			case <-asked:
+			case err := <-done:
+				t.Fatalf("it ended with %v before the question", err)
+			}
 			for end := time.Now().Add(10 * time.Second); said() == 0; time.Sleep(5 * time.Millisecond) {
 				if time.Now().After(end) {
 					t.Fatal("nobody was told")
 				}
 			}
 			r.holds(nil)
-			close(answers)
+			answer()
 			if err := <-done; !errors.Is(err, keypress.ErrLate) {
 				t.Errorf("it ended with %v", err)
 			}
@@ -129,7 +135,7 @@ func TestKeyThatWentIsntLate(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r, d, s, presses, said := openSlow(t)
-			made := time.Now().Add(-keypress.Wait / 2)
+			made := time.Now()
 			r.holds(func(path string) {
 				if path == "/"+c.want[0] {
 					time.Sleep(time.Until(made.Add(keypress.Wait + 200*time.Millisecond)))

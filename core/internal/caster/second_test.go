@@ -443,7 +443,7 @@ func TestABroadcastPausedBeforeTheTVIsFollowedWaits(t *testing.T) {
 		"no look since then": func(m *member) { m.pos.goesOn = now.Add(-graceSeek - time.Millisecond) },
 	} {
 		clock := now
-		g := &broadcast{now: func() time.Time { return clock }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}}, paused: true, pauses: 1}
+		g := &broadcast{now: func() time.Time { return clock }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}}, paused: true, pauses: 1}
 		screen := &stage{say: looked{state: "PLAYING"}, at: 100}
 		m := &member{g: g, tv: tv{screen: screen}, kind: "lg", via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 7200}, pos: memberPosition{at: 100, seen: now}}
 		set(m)
@@ -558,7 +558,7 @@ func TestABroadcastsPausedStatusStands(t *testing.T) {
 			for tenth := range 10 {
 				t.Run(fmt.Sprintf("%s, remote %t, %d tenths into its second", kind, remote, tenth), func(t *testing.T) {
 					now := time.Unix(1_800_000_000, 0)
-					g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}}}
+					g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}}}
 					tv0 := &stage{say: looked{state: "PLAYING"}, at: 100}
 					m := &member{g: g, tv: tv{screen: tv0}, kind: kind, via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 7200}, pos: memberPosition{at: 100, seen: now}}
 					m.heard.clock.observe(99, now)
@@ -751,7 +751,7 @@ func TestABroadcastPausedGoesOnFromWhereItPlayedTo(t *testing.T) {
 	}{{"half a second", 0.5}, {"20 s, not saying where", 20}} {
 		t.Run(tc.name, func(t *testing.T) {
 			now := time.Unix(1_800_000_000, 0)
-			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}}}
+			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}}}
 			screen := &stage{say: looked{state: "PLAYING"}, unknown: true}
 			m := &member{g: g, tv: tv{screen: screen}, kind: "lg", via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 7200}, pos: memberPosition{at: 500, seen: now}}
 			g.members = []*member{m}

@@ -45,6 +45,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		if (about.InfoPort != 0) != says || says && !slices.Contains(about.Ports[1:], about.InfoPort) {
 			t.Errorf("%s: InfoPort %d of %v, and it says when it's in standby: %t", kind, about.InfoPort, about.Ports, says)
 		}
+		if _, tells := drv.(device.AgeTeller); tells && about.Older == "" {
+			t.Errorf("%s: its TV says that it's too old, and there's nothing to say then", kind)
+		}
 		if err := device.TVSetup().AddTV("box", kind, "/dev/ttyACM0"); (err == nil) != about.NoNetwork {
 			t.Errorf("%s: NoNetwork %t, and an adapter for its host: %v", kind, about.NoNetwork, err)
 		}
@@ -91,6 +94,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 			if is[0] != is[1] {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])
 			}
+		}
+		if about.YouTubeStarts && !about.YouTube {
+			t.Errorf("%s: its YouTube app starts where the link says to, and it has none", kind)
 		}
 		if (about.TellsPlay != "") != follows {
 			t.Errorf("%s: says %q of what plays, and its driver: %t", kind, about.TellsPlay, follows)
@@ -160,6 +166,9 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 		if _, groups := sp.(device.SpeakerGrouper); about.Groups != groups {
 			t.Errorf("%s: Groups %t, and its driver: %t", kind, about.Groups, groups)
 		}
+		if _, casts := sp.(device.SpeakerCaster); (about.Casts != nil) != casts {
+			t.Errorf("%s: Casts %v, and its driver: %t", kind, about.Casts, casts)
+		}
 		if about.ValidMode != nil && (about.ValidMode("") || about.ValidMode("no_such_mode")) {
 			t.Errorf("%s takes any sound mode's name", kind)
 		}
@@ -220,6 +229,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			_, grid := s.(device.GridTyper)
 			_, opener := s.(device.Opener)
 			_, blanker := s.(device.Blanker)
+			_, blue := s.(device.BluetoothPlayer)
 			_, closer := drv.(device.AppCloser)
 			_, types := drv.(device.TextTyper)
 			_, source := drv.(device.ActiveSourcer)
@@ -241,7 +251,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 				"OpensApps":   {about.OpensApps, can(s.Launch(ended, device.App{ID: "x"}, nil))},
 				"SaysApp":     {about.SaysApp, can(front)}, "YouTubeSearch": {about.YouTubeSearch, search},
 				"QuickPipe": {about.QuickPipe, pipe || poll}, "TypesText": {about.TypesText, typer || types},
-				"InputNumbers": {about.InputNumbers, menu}, "NoInputs": {about.NoInputs, about.Remote && !switches},
+				"InputNumbers": {about.InputNumbers, menu}, "BluetoothScreen": {about.BluetoothScreen != "", blue}, "NoInputs": {about.NoInputs, about.Remote && !switches},
 			} {
 				if is[0] != is[1] {
 					t.Errorf("%s %t, and its session: %t", what, is[0], is[1])

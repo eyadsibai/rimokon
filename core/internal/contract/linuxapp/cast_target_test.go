@@ -21,7 +21,7 @@ func TestHandoffEveryCastControlUsesAcceptedTV(t *testing.T) {
 	if err := os.Symlink(beam, filepath.Join(s.home, "real", "rimokon")); err != nil {
 		t.Fatal(err)
 	}
-	s.write("bin/rimokon-fixture", strings.Replace(fakeRimokon, "tv=default", `
+	s.write(fixture("rimokon"), strings.Replace(fakeRimokon, "tv=default", `
 if [ "$1" = -t ] && [ "$3" = cast ]; then
   BEAM_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real/rimokon" "$@"
 fi

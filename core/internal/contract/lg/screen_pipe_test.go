@@ -158,32 +158,32 @@ func TestScreenPipeVolumeChanges(t *testing.T) {
 	})
 }
 
+// Typing through rimokon pipe; through rimokon tv pipe it's TestLetterGridPipe.
 func TestScreenPipeGrid(t *testing.T) {
-	screenAliases(t, func(h *home, prefix []string) {
-		p := h.pipe(prefix...).opened()
-		h.sim.Set(to{"app": "amazon"})
-		p.say("{\"app\": \"amazon\", \"grid\": \"Prime Video\"}")
-		p.send("text ab")
-		p.say("{\"grid_left\": 0, \"grid_error\": \"open Prime Video's search first: its letter grid isn't on the screen (2 typed in the box didn't reach the TV)\"}")
-		if got := h.state().Text; got != "" {
-			h.t.Errorf("Prime Video without its grid typed %q", got)
-		}
-		h.sim.Set(to{"app": "cdp-30"})
-		p.say("{\"app\": \"cdp-30\", \"grid\": \"Plex\"}")
-		p.send("text abc")
-		p.say("{\"grid_left\": 0, \"grid_error\": \"open Plex's search first: its letter grid isn't on the screen (3 typed in the box didn't reach the TV)\"}")
-		if got := h.state().Text; got != "" {
-			h.t.Errorf("Plex without its grid typed %q", got)
-		}
-		h.sim.Set(to{"keyboard": true})
-		p.say("{\"keyboard\": true}")
-		p.send("text abc", "enter")
-		h.Until("enter on the TV keyboard", func() bool { return slices.Equal(h.state().Keys, []string{"ENTER"}) })
-		if got := h.state().Text; got != "abc" {
-			h.t.Errorf("Plex with the system keyboard typed %q", got)
-		}
-		p.close()
-	})
+	h := newTV(t)
+	p := h.pipe().opened()
+	h.sim.Set(to{"app": "amazon"})
+	p.say("{\"app\": \"amazon\", \"grid\": \"Prime Video\"}")
+	p.send("text ab")
+	p.say("{\"grid_left\": 0, \"grid_error\": \"open Prime Video's search first: its letter grid isn't on the screen (2 typed in the box didn't reach the TV)\"}")
+	if got := h.state().Text; got != "" {
+		t.Errorf("Prime Video without its grid typed %q", got)
+	}
+	h.sim.Set(to{"app": "cdp-30"})
+	p.say("{\"app\": \"cdp-30\", \"grid\": \"Plex\"}")
+	p.send("text abc")
+	p.say("{\"grid_left\": 0, \"grid_error\": \"open Plex's search first: its letter grid isn't on the screen (3 typed in the box didn't reach the TV)\"}")
+	if got := h.state().Text; got != "" {
+		t.Errorf("Plex without its grid typed %q", got)
+	}
+	h.sim.Set(to{"keyboard": true})
+	p.say("{\"keyboard\": true}")
+	p.send("text abc", "enter")
+	h.Until("enter on the TV keyboard", func() bool { return slices.Equal(h.state().Keys, []string{"ENTER"}) })
+	if got := h.state().Text; got != "abc" {
+		t.Errorf("Plex with the system keyboard typed %q", got)
+	}
+	p.close()
 }
 
 func TestScreenPipePowerOff(t *testing.T) {

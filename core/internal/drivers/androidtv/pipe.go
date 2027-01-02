@@ -152,7 +152,7 @@ func (p *pipe) followPlaying(ctx context.Context, started chan<- *androidshell.W
 
 func (p *pipe) watch(t *adbTV) *androidshell.Watch {
 	return &androidshell.Watch{Ask: t.player(playWait).Playing, SeekTo: t.player(t.timeout).SeekTo, Tick: playTick,
-		Mu: &p.mu, Emit: p.emit, Say: p.say}
+		Mu: &p.mu, Emit: p.emit, Say: p.say, Front: func() string { return p.said.app }}
 }
 
 // listen says that the pipe is ready and how the TV is, and from then on what the TV says.

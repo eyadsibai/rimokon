@@ -23,7 +23,7 @@ omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable
 A TV icon comes to the bar. Click it, and the panel takes you through the rest:
 
 1. **Install Rimokon** opens a terminal and installs the program itself, `rimokon-bin` from the AUR.
-2. **Set up** finds the TVs and speakers on your network and pairs the ones you pick. Turn the TV on first.
+2. **Set up** looks for compatible TVs and speakers on your network, and pairs the ones you pick. Turn the TV on first. If it isn't in the list, give its address: `rimokon setup <address>`.
 
 Do you have Rimokon already? Then run `rimokon omarchy install`. It adds this widget, and if you like a TV menu, keys for the TV, and a place for the remote's window. It shows what it would change, and asks first.
 

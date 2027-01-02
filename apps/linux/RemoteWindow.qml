@@ -51,7 +51,8 @@ FloatingWindow {
   property int speakerNeeds: 0
   readonly property int promptNeeds: switchPrompt.visible ? Math.ceil(switchPrompt.implicitHeight + card.spacing) : 0
   readonly property int groupNeeds: group.visible ? Math.ceil(group.implicitHeight + card.spacing) : 0
-  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds - groupNeeds
+  // The next to nothing that growth() gives a space is no point of its own
+  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins - 0.01) - promptNeeds - groupNeeds
   readonly property int keysNeed: helpShown ? Math.ceil(help.needs) : 0
   readonly property int speakerHeight: Math.max(Math.max(speakerNeeds, cardNeeds) + promptNeeds + groupNeeds, keysNeed)
   readonly property bool speakerSaid: svc.speakerSaid
@@ -70,6 +71,12 @@ FloatingWindow {
   function near(one, other) { return Math.abs(one - other) <= 1 }
   function isOurs() { return asked.some(function(one) { return near(one, height) }) }
   function sizeLater() { sizeDue = true; if (scope.Window.window) scope.Window.window.update() }
+  // Which of two spaces in a column grows first. Qt before 6.5 has no word for that. It goes by the height that each
+  // would like to have: one that would like next to nothing gets next to nothing until the other is full
+  function growth(space, factor) {
+    if (space.Layout.verticalStretchFactor !== undefined) space.Layout.verticalStretchFactor = factor
+    else if (factor === 0) space.Layout.preferredHeight = 0.001
+  }
   function limit(least, most) {
     if (least > maximumSize.height) maximumSize = Qt.size(noLimit, most)
     minimumSize = Qt.size(400, least)
@@ -193,21 +200,17 @@ FloatingWindow {
   // The TV's YouTube app, where it has one: a TV that only takes casting gets the link cast
   readonly property bool hasYouTubeApp: svc.tvYouTube
   function linkHint(kind, text) {
-    return kind === "youtubeNoVideo" ? "󰗃  " + svc.youTubeNoVideoMessage(text)
-         : kind === "youtube" && hasYouTubeApp ? "󰗃  " + strings.t("remote.link.youtube")
-         : "󰌹  " + strings.t("remote.link.other")
+    return kind === "youtubeNoVideo" ? I18n.marked("󰗃", svc.youTubeNoVideoMessage(text))
+         : kind === "youtube" && hasYouTubeApp ? I18n.marked("󰗃", strings.t("remote.link.youtube"))
+         : I18n.marked("󰌹", strings.t("remote.link.other"))
   }
 
   function run(args) { if (onTv) Quickshell.execDetached(args) }
-  // Saves a screenshot of the TV to ~/Pictures, copies it, and says where it went
-  // (or why it failed). The title is passed as $1, never pasted into the script.
-  function takeShot() {
-    run(["sh", "-c",
-         'if out=$(rimokon ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
-         + 'wl-copy --type image/png < "$p" 2>/dev/null; notify-send -i "$p" "$1" "$p"; '
-         + 'else notify-send -u critical "$1" "$(printf "%s\\n" "$out" | tail -n1)"; fi',
-         "sh", strings.t("remote.shot"), svc.target ? "=" + svc.target : ""])
+  // Runs a shell script that is beside this file
+  function runScript(name, args) {
+    run(["sh", decodeURIComponent(String(Qt.resolvedUrl(name)).replace(/^file:\/\//, ""))].concat(args))
   }
+  function takeShot() { runScript("shot.sh", [strings.t("remote.shot"), svc.target ? "=" + svc.target : ""]) }
   function playLink(add) {
     if (!typedIsLink) return
     playLinkText(typed, add)
@@ -278,7 +281,8 @@ FloatingWindow {
 
   // A TV without a level to set (HDMI-CEC, Roku) takes the volume as keys, from the keyboard as from the buttons below.
   // A command of its own would wait for an HDMI-CEC adapter, which this connection keeps for seconds after each key.
-  readonly property bool volumeKeys: !svc.volumeLevel && pipe.running && !pipe.rebinding
+  // With a speaker for its sound the volume is the speaker's, whether that has a level or not.
+  readonly property bool volumeKeys: !svc.hasSonos && !svc.volumeLevel && pipe.running && !pipe.rebinding
   function stepVolume(up, going) {
     if (!volumeKeys) svc.nudgeVolume(up ? 5 : -5, going)
     else if (!going) press(up ? "VOLUMEUP" : "VOLUMEDOWN", "volume")
@@ -541,8 +545,8 @@ FloatingWindow {
         Item {
           visible: win.speakerMode
           Layout.fillHeight: true
-          Layout.verticalStretchFactor: 1
           Layout.maximumHeight: Math.max(0, (win.height - Math.max(win.speakerNeeds, win.cardNeeds)) / 2)
+          Component.onCompleted: win.growth(this, 1)
         }
 
         // ---- more than one TV or speaker: ask for another. It asks first, as a command does ----
@@ -680,6 +684,18 @@ FloatingWindow {
             fontFamily: win.fontFamily
             onClicked: win.svc.toggleGroup()
           }
+          Button {
+            visible: win.speakerMode && win.svc.castableSpeakers.some(function(s) { return s.id === win.svc.pickedSpeaker })
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: strings.t("remote.cast.caster")
+            iconText: "󰐾"
+            tooltipText: strings.t("remote.cast.casterTooltip")
+            bordered: true
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            onClicked: win.openCasterRequested()
+          }
         }
         RemoteGroup {
           id: group
@@ -688,7 +704,7 @@ FloatingWindow {
           Layout.maximumWidth: card.most
           Layout.alignment: Qt.AlignHCenter
         }
-        Item { visible: win.speakerMode; Layout.fillHeight: true; Layout.verticalStretchFactor: 0 }
+        Item { visible: win.speakerMode; Layout.fillHeight: true; Component.onCompleted: win.growth(this, 0) }
 
         // ---- scenes ----
         RowLayout {

@@ -259,7 +259,7 @@ var beamBinary = sync.OnceValues(func() (string, error) {
 
 // Alone runs this suite again, as a run of its own, with only the tests whose names match
 // pattern, and this run's beam: for what a test must know has passed even when go test
-// was told to leave it out. env is added to the run's. said is what the run said, when it failed.
+// was told to leave it out. env is added to the run's. said is what the run said.
 func Alone(pattern string, env ...string) (said string, err error) {
 	beam, err := beamBinary()
 	if err != nil {
@@ -268,10 +268,7 @@ func Alone(pattern string, env ...string) (said string, err error) {
 	cmd := exec.Command(run.self, "-test.run="+pattern, "-test.count=1", "-test.timeout=10m")
 	cmd.Env = append(append(os.Environ(), "RIMOKON_BIN="+beam), env...)
 	out, err := cmd.CombinedOutput()
-	if err != nil {
-		return string(out), err
-	}
-	return "", nil
+	return string(out), err
 }
 
 // Repo is a path in the checkout, for a test that compares beam with another of its files.

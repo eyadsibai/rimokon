@@ -58,7 +58,7 @@ const (
 func completionLists() map[string][]commandlist.Command {
 	lists := map[string][]commandlist.Command{}
 	for name, help := range map[string]string{
-		"rimokon": helpCatalog, "library": libraryHelp,
+		"rimokon": helpCatalog, "library": libraryHelp, "plex": plexHelp,
 		"lgtv": tvHelpText, "samsungtv": samsungHelp, "androidtv": androidtvHelp, "firetv": firetvHelp, "rokutv": rokuHelp, "cectv": cecHelp,
 		"tv_dlna": dlnaHelp, "tv_chromecast": chromecastHelp,
 		"cast": helpFile("caster/usage.txt"), "screen": helpFile("screen/help.txt"),
@@ -72,7 +72,7 @@ func completionLists() map[string][]commandlist.Command {
 	return lists
 }
 
-var completionOrder = []string{"rimokon", "library", "cast", "screen",
+var completionOrder = []string{"rimokon", "library", "plex", "cast", "screen",
 	"lgtv", "samsungtv", "androidtv", "firetv", "rokutv", "cectv", "tv_dlna", "tv_chromecast"}
 
 func bareNames(commands []commandlist.Command) string {
@@ -130,6 +130,7 @@ func fishCommands(lists map[string][]commandlist.Command) string {
 	var out strings.Builder
 	out.WriteString(fishLines("rimokon", "__rimokon_needs_command", lists["rimokon"]))
 	out.WriteString(fishLines("rimokon", "'__rimokon_at library 0'", lists["library"]))
+	out.WriteString(fishLines("rimokon", "'__rimokon_at plex 0'", lists["plex"]))
 	out.WriteString(fishLines("__rimokon_screen", `'test -z "$(__rimokon_screen_sub)"'`, lists["screen"]))
 	for _, tv := range []struct{ command, list string }{
 		{"__rimokon_lg", "lgtv"}, {"__rimokon_samsung", "samsungtv"}, {"__rimokon_androidtv", "androidtv"}, {"__rimokon_firetv", "firetv"}, {"__rimokon_cec", "cectv"},

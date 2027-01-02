@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -85,14 +86,14 @@ func TestPythonCompatibleHelpers(t *testing.T) {
 	}
 	var ints, fls []any
 	for _, s := range oracle.Input.Ints {
-		if n, ok := pyInt(s); ok {
+		if n, ok := parseInt(s); ok {
 			ints = append(ints, float64(n))
 		} else {
 			ints = append(ints, nil)
 		}
 	}
 	for _, s := range oracle.Input.Floats {
-		f, ok := pyFloat(s)
+		f, ok := textfmt.ParseFloat(s)
 		switch {
 		case !ok:
 			fls = append(fls, nil)

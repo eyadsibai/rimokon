@@ -1,22 +1,18 @@
 <style>
 /* ---- the simple layout (#759): few keys, words of 24px or more, keys of 72px or more, and 7:1 between
    a word and what's behind it, by day and by night */
-#simple{--bg:#f3faf5;--ink:#2a0a29;--key:#fff;--edge:#2a0a29;--strong:#2a0a29;--on-strong:#fff;--power:#ff9a7f;--on-power:#2a0a29}
-@media (prefers-color-scheme:dark){#simple{--bg:#160415;--ink:#fff;--key:#3a1238;--edge:#bcdccb;--strong:#bcdccb;--on-strong:#2a0a29}}
-@media (prefers-contrast:more){#simple{--bg:#fff;--ink:#000;--edge:#000;--strong:#000;--on-power:#000}}
-@media (prefers-contrast:more) and (prefers-color-scheme:dark){#simple{--bg:#000;--ink:#fff;--key:#000;--edge:#fff;--strong:#fff;--on-strong:#000}}
+:root{--simple-bg:#f3faf5;--simple-ink:#2a0a29} #simple{--key:#fff;--edge:#2a0a29;--strong:#2a0a29;--on-strong:#fff;--power:#ff9a7f;--on-power:#2a0a29}
+@media (prefers-color-scheme:dark){:root{--simple-bg:#160415;--simple-ink:#fff} #simple{--key:#3a1238;--edge:#bcdccb;--strong:#bcdccb;--on-strong:#2a0a29}}
+@media (prefers-contrast:more){:root{--simple-bg:#fff;--simple-ink:#000} #simple{--edge:#000;--strong:#000;--on-power:#000}}
+@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root{--simple-bg:#000;--simple-ink:#fff} #simple{--key:#000;--edge:#fff;--strong:#fff;--on-strong:#000}}
 body:has(#simple:not([hidden])){background:var(--simple-bg);padding-inline:14px}
-:root{--simple-bg:#f3faf5;--simple-ink:#2a0a29}
-@media (prefers-color-scheme:dark){:root{--simple-bg:#160415;--simple-ink:#fff}}
-@media (prefers-contrast:more){:root{--simple-bg:#fff;--simple-ink:#000}}
-@media (prefers-contrast:more) and (prefers-color-scheme:dark){:root{--simple-bg:#000;--simple-ink:#fff}}
 /* The words grow with the phone's text. The longest one still fits across the page (last part): larger wouldn't be read */
 :root{--text:1rem;--word:min(max(24px,1.5*var(--text)),(100vw - 44px)/4.4)}
 /* An iPhone gives its text size only to a page in its own text style, whose usual size is 17px and not 16px */
 @supports (font:-apple-system-body) and (-webkit-touch-callout:none){
   html:has(#simple:not([hidden])){font:-apple-system-body;--text:calc(1rem*16/17)}
 }
-#simple{color:var(--ink);container:simple/inline-size;gap:12px;font-size:var(--word);line-height:1.15}
+#simple{--ink:var(--simple-ink);color:var(--ink);container:simple/inline-size;gap:12px;font-size:var(--word);line-height:1.15}
 #simple button{min-height:max(72px,2.4em);padding:6px 4px;border:3px solid var(--edge);border-radius:22px;background:var(--key);color:var(--ink);
   font-size:var(--word);font-weight:800;line-height:1.1;display:grid;place-items:center;place-content:center;gap:4px;min-width:0}
 #simple button:active{background:var(--strong);color:var(--on-strong)}
@@ -25,17 +21,23 @@ body:has(#simple:not([hidden])){background:var(--simple-bg);padding-inline:14px}
 #simple :focus-visible{outline:5px solid var(--ink);outline-offset:3px}
 #simple svg{width:1.25em;height:1.25em;stroke-width:3}
 #simple .top{display:flex;align-items:stretch;justify-content:space-between;gap:12px}
-#simple .top div{min-width:0;align-self:center}
+/* Under the name there's room for two lines, so that "Not answering" moves no key either. On a narrow phone the name takes two itself */
+#simple .top div{min-width:0;min-height:3.65em;align-self:center;display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
 #simple h1{margin:0;font-size:1.167em;font-weight:800;line-height:1.15;letter-spacing:-.02em;overflow-wrap:anywhere}
 #simple p{margin:0;font-weight:800;overflow-wrap:anywhere}
-#simple #s-state[data-says=error]{font-size:max(24px,min(1em,10vw))} /* it can be a long sentence */
+#simple #s-state{font-size:min(1em,(100vw - 28px)/5.2)} /* "answering" is as wide as the page at most */
+#simple #s-state:is([data-says=error],[data-says=more]){font-size:max(24px,min(1em,10vw))} /* it can be a long sentence */
 #simple #s-power{flex:none;max-width:50%;max-height:6em;padding:6px 14px;background:var(--power);color:var(--on-power)}
 #simple .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;direction:ltr}
 #simple .three button{min-height:max(86px,2.9em)}
 #simple button:disabled{opacity:1;border-style:dashed}
 #simple .two{display:flex;flex-wrap:wrap;gap:8px} /* a word that's too long for half the page gets a line of its own */
 #simple .two button{display:block;flex:1 1 calc(50% - 4px);min-width:min-content;overflow-wrap:break-word}
-#simple .level{text-align:center;margin-bottom:calc(.25em - 12px)}
+#simple .level{text-align:center;min-height:1.15em;margin-bottom:calc(.25em - 12px)}
+/* A key with two names has room for either, under its picture, so that nothing moves when it gets the other one */
+#simple .either::after{content:attr(data-other);visibility:hidden;grid-area:1/1/3/2;padding-top:calc(1.25em + 4px)}
+#simple .either svg{align-self:end;grid-area:1/1}
+#simple .either span{align-self:start;grid-area:2/1}
 /* A guest on a TV that never says how loud it is can only turn it down */
 #simple #s-volume:has(#s-louder[hidden]){grid-template:"quieter"/minmax(0,1fr)}
 /* What the page says is as large, as long as a long sentence has room. It sticks to the lower edge of the screen, and at the end
@@ -53,13 +55,14 @@ body:has(#simple:not([hidden])) :is(#toast,#says.no){position:sticky;left:0;bott
 #s-keys [data-key=left]{grid-area:left}#s-keys [data-key=ok]{grid-area:ok}#s-keys [data-key=right]{grid-area:right}
 #s-keys [data-media=play]{grid-area:play}#s-keys [data-key=down]{grid-area:down}#s-keys [data-media=pause]{grid-area:pause}
 @container simple (max-width:13em){
+  #simple .top div{min-height:5em}
   #simple .three{gap:6px}
   #simple .three button{padding-inline:0}
   :lang(en) #simple .three button{letter-spacing:-.04em}
 }
 @container simple (max-width:12em){
   #simple .top{flex-direction:column}
-  #simple .top div{align-self:stretch}
+  #simple .top div{align-self:stretch;min-height:0}
   #simple #s-power{max-width:none}
   #simple .two button{flex-basis:100%;min-width:0}
   #simple .three{gap:8px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -69,6 +72,9 @@ body:has(#simple:not([hidden])) :is(#toast,#says.no){position:sticky;left:0;bott
   #s-keys:not(:has([data-key=home])) [data-key=back]{grid-column:1/-1}
   /* A key as wide as the page has its picture beside the word */
   #simple :is(#s-power,#s-mute,[data-key=up],[data-key=down],[data-key=ok]){grid-auto-flow:column;gap:.4em;min-height:max(72px,2em)}
+  #simple .either::after{grid-area:1/1/2/3;padding:0;padding-inline-start:1.65em}
+  #simple .either svg{place-self:center end}
+  #simple .either span{place-self:center start;grid-area:1/2}
 }
 @container simple (max-width:8.9em){
   #simple #s-volume{grid-template-columns:minmax(0,1fr);grid-template-areas:"louder" "quieter" "mute"}
@@ -78,7 +84,11 @@ body:has(#simple:not([hidden])) :is(#toast,#says.no){position:sticky;left:0;bott
   #simple #s-keys{grid-template-columns:minmax(0,1fr);grid-template-areas:"back" "home" "up" "left" "right" "down" "ok" "play" "pause"}
   #s-keys button{grid-auto-flow:column;gap:.4em;min-height:max(72px,2em)!important}
 }
-@container simple (max-width:5.8em){#simple button svg{display:none}}
+@container simple (max-width:5.8em){
+  #simple button svg{display:none}
+  #simple .either::after{padding:0}
+  #simple .either span{place-self:center;grid-area:1/1/2/3}
+}
 /* A browser from before 2023 can't do that: its words stay small enough for three keys side by side. On a phone 340px wide or less
    they can't get smaller, so the keys give them more room, as above */
 @supports not (container-type:inline-size){
@@ -96,12 +106,12 @@ body:has(#simple:not([hidden])) :is(#toast,#says.no){position:sticky;left:0;bott
 <main id="simple" hidden>
   <div class="top">
     <div><h1><bdi id="s-name">Rimokon</bdi></h1><p id="s-state" dir="auto"></p></div>
-    <button type="button" id="s-power" data-owner><svg aria-hidden="true"><use href="#i-power"/></svg><span data-word="on">Turn on</span></button>
+    <button type="button" id="s-power" class="either" data-owner><svg aria-hidden="true"><use href="#i-power"/></svg><span data-word="on">Turn on</span></button>
   </div>
   <p class="level" id="s-level"></p>
   <section class="three" id="s-volume">
       <button type="button" id="s-quieter" data-vol="down"><svg aria-hidden="true"><use href="#i-minus"/></svg><span data-word="quieter">Quieter</span></button>
-      <button type="button" id="s-mute"><svg aria-hidden="true"><use href="#i-mute"/></svg><span data-word="mute">Mute</span></button>
+      <button type="button" id="s-mute" class="either"><svg aria-hidden="true"><use href="#i-mute"/></svg><span data-word="mute">Mute</span></button>
       <button type="button" id="s-louder" data-vol="up"><svg aria-hidden="true"><use href="#i-plus"/></svg><span data-word="louder">Louder</span></button>
   </section>
   <section class="three" id="s-keys">
@@ -133,7 +143,7 @@ const said = {
     ok: "موافق", play: "تشغيل", pause: "إيقاف مؤقت", tv: "التلفاز", off: "إطفاء التلفاز", on: "تشغيل التلفاز", isOn: "يعمل", isOff: "مطفأ", away: "لا يجيب", wait: "جارٍ الاتصال…",
     level: "الصوت", least: "الأدنى", muted: "الصوت مكتوم", until: "حتى", full: "كل الأزرار", large: "أزرار كبيرة", other: "English" },
 };
-// What the pages themselves say. What the computer says of a TV comes in English
+// What the pages say by themselves. What the computer says of a TV comes in English
 const arabic = {
   "Signed out: open the link rimokon web printed": "انتهى الدخول: افتح الرابط الذي عرضه rimokon web",
   "No answer from the computer running rimokon web": "لا جواب من الحاسوب الذي يشغّل rimokon web",
@@ -141,11 +151,46 @@ const arabic = {
   "The TV isn't answering": "التلفاز لا يجيب",
   "That didn't work": "لم ينجح ذلك",
   "bad answer": "جواب غير مفهوم",
-  "Not paired: run rimokon pair": "غير مقترن: شغّل rimokon pair",
+  "Another TV was picked before that was sent": "اختير تلفاز آخر قبل إرسال ذلك",
+  "The text is on the TV, but its Enter wasn't sent": "النص على التلفاز، لكن Enter بعده لم يُرسَل",
+  "the TV took too long to answer": "استغرق التلفاز وقتًا أطول من اللازم ليجيب",
+  "the speaker controls changed; try again": "تغيّرت أزرار السماعة؛ حاول مجددًا",
   "On · screen off": "يعمل · الشاشة مطفأة",
   "Turning on…": "جارٍ تشغيل التلفاز…",
   "Turning off…": "جارٍ إطفاء التلفاز…",
+  "Sound Share (Bluetooth speaker)": "مشاركة الصوت (مكبّر صوت بلوتوث)",
+  // why the TV can't be controlled
+  "Off": "مطفأ",
+  "No answer. It's off or out of reach": "لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه",
+  "Looking for it on the network…": "جارٍ البحث عنه على الشبكة…",
+  "Another device has its address. On the computer, run: rimokon setup": "جهاز آخر يستخدم عنوانه. شغّل على الحاسوب: rimokon setup",
+  "Not paired. On the computer, run: rimokon pair": "غير مقترن. شغّل على الحاسوب: rimokon pair",
+  "No longer paired. On the computer, run: rimokon pair": "لم يعد مقترنًا. شغّل على الحاسوب: rimokon pair",
+  "Can't check it. On the computer, run: rimokon status": "تعذّر التحقق منه. شغّل على الحاسوب: rimokon status",
+  "This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.":
+    "هذا التلفاز على شبكة أخرى، لذلك لا يستطيع هذا الحاسوب بث الملفات إليه. الرابط المباشر إلى فيديو يعمل، وكذلك تطبيقات التلفاز نفسه.",
+  // a video on its way, and the rest that's asked for on the usual page: its end may come once the large keys are shown
+  "The TV is off: turning it on, then starting the video…": "التلفاز مطفأ: جارٍ تشغيله ثم تشغيل الفيديو…",
+  "Waiting for YouTube on the TV: if it asks who's watching, pick an account": "بانتظار YouTube على التلفاز: إن سأل عمّن يشاهد، فاختر حسابًا",
+  "Starting it on the TV…": "جارٍ تشغيله على التلفاز…",
+  "Playing on the TV": "يُعرض على التلفاز",
+  "Casting…": "جارٍ البث…",
+  "Casting to every TV…": "جارٍ البث إلى كل أجهزة التلفاز…",
+  "%1 goes on until it plays on %2": "يستمر %1 إلى أن يبدأ العرض على %2",
+  "Goes on from %1 when it plays again": "سيُستكمل من %1 عند متابعة التشغيل",
+  "Searching on the TV…": "جارٍ البحث على التلفاز…",
+  "You left YouTube on the TV, so the search wasn't sent": "غادرت YouTube على التلفاز، لذا لم يُرسَل البحث",
+  "Asked YouTube on the TV to search; check the TV": "طُلب من YouTube على التلفاز البحث؛ تحقق من التلفاز",
+  "The results are on the TV: pick one with the arrows": "النتائج على التلفاز: اختر منها بالأسهم",
+  "The TV listed no inputs": "لم يذكر التلفاز أي مداخل",
+  "Type, search, or paste a link": "اكتب، أو ابحث، أو الصق رابطًا",
+  "Paste a link to play it": "الصق رابطًا لتشغيله",
+  "No other speaker is there to play along": "لا توجد سماعة أخرى يمكن ضمّها",
+  // and in the demo
   "Demo ended": "انتهى العرض التجريبي",
+  "Links aren't available in the demo": "الروابط غير متاحة في العرض التجريبي",
+  "Sending to the simulated TV…": "جارٍ الإرسال إلى التلفاز التجريبي…",
+  "The simulated TV received your search. The demo stays offline.": "وصل بحثك إلى التلفاز التجريبي. لا يتصل العرض التجريبي بالإنترنت.",
   // and to a guest (guest.go has some of these)
   "Connecting…": "جارٍ الاتصال…",
   "Can't reach Rimokon. Is this phone on the Wi-Fi?": "تعذّر الوصول إلى ريموكون. هل هذا الهاتف متصل بشبكة Wi-Fi؟",
@@ -162,10 +207,12 @@ const kept = (name) => { try { return localStorage.getItem(name) || ""; } catch 
 const keep = (name, value) => { try { localStorage.setItem(name, value); } catch {} };
 const pageAt = location.pathname.startsWith("/guest") ? "/guest" : "";  // each page has the simple layout at an address of its own
 let simple = location.pathname === pageAt + "/simple" || kept("layout") === "simple";
-let language = kept("language") || ((navigator.language || "").startsWith("ar") ? "ar" : "en");
+const phones = () => (navigator.language || "").split("-")[0] === "ar" ? "ar" : "en";
+let language = kept("language") || phones();
 const word = (name) => (said[language] || said.en)[name];
-// One of the pages' own sentences, as it reads in the layout that's shown
-const inWords = (text) => simple && language === "ar" && arabic[text] || text;
+// One of the pages' own sentences in the page's language: the one chosen for the large keys while they're shown, and the phone's on
+// the usual page. Anything else is said as it is
+const inWords = (text, large = simple) => (large ? language : phones()) === "ar" && arabic[text] || text;
 function setLayout() {
   $("simple").hidden = !simple;
   $("full").hidden = simple;
@@ -179,38 +226,45 @@ function setLayout() {
   $("s-language").lang = language === "ar" ? "en" : "ar";
   $("to-simple").textContent = word("large");
   $("to-simple").lang = language;
-  const says = $("says")?.dataset.says;  // (what a guest was told last)
-  if (says) $("says").textContent = inWords(says);
   if (drawn) renderSimple(drawn); else $("s-state").textContent = word("wait");
 }
-// The page calls it once, as soon as it's ready
-function startSimple() {
-  const choose = (large) => () => { simple = large; keep("layout", large ? "simple" : "full"); setLayout(); scrollTo(0, 0); };
+// The page calls it once, as soon as it's ready. sayAgain says once more what the page says now, whenever its language may be another
+function startSimple(sayAgain) {
+  const show = () => { setLayout(); sayAgain(); };
+  const choose = (large) => () => { simple = large; keep("layout", large ? "simple" : "full"); show(); scrollTo(0, 0); };
   $("to-simple").addEventListener("click", choose(true));
   $("s-full").addEventListener("click", choose(false));
-  $("s-language").addEventListener("click", () => { language = language === "ar" ? "en" : "ar"; keep("language", language); setLayout(); });
-  setLayout();
+  $("s-language").addEventListener("click", () => { language = language === "ar" ? "en" : "ar"; keep("language", language); show(); });
+  show();
 }
 let drawn = null;  // what it shows: written again in the other language
+// The name of a key that can have either of two: the style keeps room for the other one
+function named(key, now, other) {
+  key.lastElementChild.textContent = word(now);
+  key.dataset.other = word(other);
+}
 // A speaker on its own has no arrows. A TV for casting only (noKeys) has none either, and nothing turns it off. A guest
-// (until) isn't told whether the TV is on
+// (until) isn't told whether the TV is on. What's said beside that (more) is asked for each time, in the language that's shown
 function renderSimple(now) {
   drawn = now;
-  const { name, until, on, speaker, apps, level, muted, readOnly, away, error, plays, source, noKeys, noVolume, noSteps, noMute, downOnly } = now;
+  const { name, until, on, more, speaker, apps, level, muted, readOnly, away, error, plays, source, noKeys, noVolume, noSteps, noMute, noLevel, downOnly } = now;
   if (name != null) $("s-name").textContent = name || word("tv");  // (a TV that isn't known has none)
-  $("s-state").dataset.says = error ? "error" : "";
-  $("s-state").textContent = error ? inWords(error) : until ? `${word("until")} \u2068${until}\u2069` : until === "" ? "" : word(away ? "away" : on || speaker ? "isOn" : "isOff");
+  const beside = more?.();
+  $("s-state").dataset.says = error ? "error" : beside ? "more" : "";
+  $("s-state").textContent = error ? inWords(error) : until ? `${word("until")} \u2068${until}\u2069` : until === "" ? "" :
+    [word(away ? "away" : on || speaker ? "isOn" : "isOff"), beside].filter(Boolean).join(" · ");
   const power = $("s-power");  // (a guest has none)
   if (power) {
     power.hidden = speaker || !!noKeys;
-    power.lastElementChild.textContent = word(on ? "off" : "on");
+    named(power, on ? "off" : "on", on ? "on" : "off");
   }
   $("s-keys").hidden = speaker || !!noKeys;
   $("s-volume").hidden = !!noVolume;
   // (in Arabic the minus of "-30.5 dB" would go to its other end)
   const reads = level === "Min" ? word("least") : / dB$/.test(level) ? `\u2066${level}\u2069` : level;
   $("s-level").textContent = muted ? word("muted") : level == null ? "" : `${word("level")} ${reads}`;
-  $("s-mute").lastElementChild.textContent = word(muted ? "unmute" : "mute");
+  $("s-level").hidden = !muted && !!(noLevel || downOnly);  // the TV never says it. One that says it later keeps the line's place
+  named($("s-mute"), muted ? "unmute" : "mute", muted ? "mute" : "unmute");
   $("s-mute").disabled = !!noMute;
   $("s-quieter").disabled = $("s-louder").disabled = readOnly || !!noSteps;
   $("s-mute").hidden = $("s-louder").hidden = !!downOnly;
@@ -225,11 +279,7 @@ function renderSimple(now) {
   $("s-apps").hidden = speaker || !apps.length;
   rebuild("s-apps", apps.slice(0, 4), (a) => [a.id, a.label], (a) => {
     const b = el("button", { type: "button", dir: "auto" }, (a.label || a.id).replace(/\S{16}(?=\S)/g, "$&\u200b"));  // a word wider than the page may break there
-    b.addEventListener("click", async () => {
-      b.disabled = true;   // as on the other layout: a second tap would open it again
-      await act("app", { app: a.id });
-      b.disabled = false;
-    });
+    b.addEventListener("click", () => openApp(b, a.id));
     return b;
   });
 }

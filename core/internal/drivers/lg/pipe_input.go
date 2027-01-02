@@ -76,8 +76,8 @@ func (s *pipeSession) send(ctx context.Context, cmd, rest, power string) error {
 		if len(f) < 2 {
 			break
 		}
-		dx, ok1 := pyIntOfFloat(f[0])
-		dy, ok2 := pyIntOfFloat(f[1])
+		dx, ok1 := wholePart(f[0])
+		dy, ok2 := wholePart(f[1])
 		if ok1 && ok2 {
 			return s.order.button(ctx, func(sock *ws.Conn) error { return move(sock, dx, dy) })
 		}
@@ -88,7 +88,7 @@ func (s *pipeSession) send(ctx context.Context, cmd, rest, power string) error {
 		if v == "" {
 			v = "0"
 		}
-		if dy, ok := pyIntOfFloat(v); ok {
+		if dy, ok := wholePart(v); ok {
 			return s.order.button(ctx, func(sock *ws.Conn) error { return scroll(sock, dy) })
 		}
 	case "text":
@@ -139,9 +139,9 @@ func (s *pipeSession) screenOn(ctx context.Context) error {
 	return nil
 }
 
-// pyInt accepts an optional sign, decimal digits from any script,
+// parseInt accepts an optional sign, decimal digits from any script,
 // spaces around, underscores between digits, within the range of a Go int.
-func pyInt(s string) (int, bool) {
+func parseInt(s string) (int, bool) {
 	t := py.Strip(s)
 	neg := false
 	if t != "" && (t[0] == '+' || t[0] == '-') {
@@ -184,13 +184,13 @@ func pipeDeleteCount(s string) (int, bool) {
 	if s == "" {
 		return 1, true
 	}
-	n, ok := pyInt(s)
+	n, ok := parseInt(s)
 	return n, ok && n >= 0 && n <= maxPipeDeletes
 }
 
-// pyIntOfFloat parses a number and drops its fractional part.
-func pyIntOfFloat(s string) (int, bool) {
-	f, ok := pyFloat(s)
+// wholePart parses a number and drops its fractional part.
+func wholePart(s string) (int, bool) {
+	f, ok := py.ParseFloat(s)
 	if !ok || math.IsNaN(f) || math.Abs(f) >= math.Ldexp(1, strconv.IntSize-1) {
 		return 0, false
 	}

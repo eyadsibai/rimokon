@@ -24,7 +24,9 @@ QtObject {
   // what goes on it are the phone remote's for a chosen or pressed key (--strong, --on-strong in web.html).
   // An error is in the full ink, where other status text is quiet: it isn't persimmon, which
   // is Power's alone.
-  readonly property bool day: Qt.styleHints.colorScheme === Qt.Light
+  // Qt says it where it knows: from 6.5 on for KDE, and for GNOME and others 6.10 does and 6.8 does not. Where it doesn't,
+  // the windows' host does, if that isn't Quickshell (core/internal/qthost).
+  readonly property bool day: Qt.styleHints.colorScheme ? Qt.styleHints.colorScheme === Qt.Light : Quickshell.env("RIMOKON_DESKTOP_LIGHT") === "1"
   readonly property var own: day
     ? ({ foreground: "#3a1238", background: "#bcdccb", accent: "#3a1238", urgent: "#3a1238", quiet: "#5a3557", accentInk: "#f3faf5" })
     : ({ foreground: "#f3faf5", background: "#240a23", accent: "#bcdccb", urgent: "#f3faf5", quiet: "#cdb9cc", accentInk: "#3a1238" })
@@ -142,8 +144,12 @@ QtObject {
   }
 
   // ---- type ----
-  // "monospace": the fontconfig alias Omarchy's font setting writes. The icons are Nerd Font
-  // glyphs; fontconfig finds them in any installed Nerd Font.
+  // "monospace": the fontconfig alias Omarchy's font setting writes. The icons are glyphs that a Nerd Font has. Where
+  // none is installed, Qt finds them in the app's own font, which has the ones used here (scripts/linux-signs).
+  readonly property FontLoader signs: FontLoader { source: "../fonts/signs.ttf" }
+  readonly property bool nerdFont: Qt.fontFamilies().some(function(name) { return / (Nerd Font|NF)/.test(name) })
+  // An app's sign, or none when it's one that only a Nerd Font has: not from Material Design Icons, as ours are
+  function appSign(sign) { return sign && (nerdFont || sign.codePointAt(0) >= 0xf0000) ? sign : "" }
   readonly property int fontBaseSize: Math.max(1, Math.round(num("font.base-size", 12)))
   readonly property real fontScale: fontBaseSize / 12
   function fontPx(mult) { return Math.max(1, Math.round(fontBaseSize * mult)) }

@@ -1,5 +1,5 @@
 // Pairing: the link rimokon web prints (or its parts), checked against rimokon web before it's kept.
-import { api, bookmarklet, getPairing, getSettings, listTVs, parsePairing } from "./common.js";
+import { api, bookmarklet, getPairing, getSettings, listTVs, parsePairing, shownName } from "./common.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -35,7 +35,7 @@ $("pair").addEventListener("click", async () => {
   try {
     const data = await listTVs(pairing);
     await api.storage.local.set({ base: pairing.base, token: pairing.token, last: null });
-    const tvs = (data.tvs || []).map((t) => t.name);
+    const tvs = (data.tvs || []).map((t) => shownName(t.name));
     say(`Paired with rimokon web at ${pairing.base}.` +
         (tvs.length ? ` TVs: ${tvs.join(", ")}.` : " It has no TVs set up yet: run rimokon setup there."), "good");
     showPaired(pairing);

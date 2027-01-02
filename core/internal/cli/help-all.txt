@@ -122,8 +122,9 @@ debugging.
                               search open (LG); --replace clears their search box first
 = voice: talk to the TV
   rimokon voice               talk to an Android or Google TV that listens, and press Enter when
-                              you're done. This computer (Linux) needs pw-record or arecord.
-                              Nothing of the sound is kept. It was only tried on a simulator
+                              you're done. On Linux it needs pw-record or arecord, and on a Mac
+                              the Rimokon app. Nothing of the sound is kept. It was only tried
+                              on a simulator
 = play: play | zsh:
 = pause: pause | zsh:
 = stop: stop | zsh:
@@ -184,7 +185,7 @@ debugging.
                               RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote
                               Other terminals keep single taps.
   rimokon remote --window [--toggle]
-                              the remote in a window of its own (Linux, with Quickshell);
+                              the remote in a window of its own (Linux, with Quickshell or Qt 6);
                               --toggle closes it when it's open, and --window --check says
                               whether it can open here; with -t NAME it's for that TV, with
                               -s NAME for a speaker on its own, and one already running on
@@ -209,14 +210,24 @@ debugging.
                               control what's being cast and its queue (all: rimokon cast --help)
   rimokon cast --from-start <file|url>...
                               play it from its start, not from where it was stopped
+  rimokon cast --at 1:02:03 <file|url>...
+                              start it there, not where it was stopped (the first of several)
   rimokon cast --audio <file|url>...
                               only the sound: a video link's, a radio station's, a film's
   rimokon cast --audio desktop  what this computer plays, live and some seconds behind
+  rimokon cast --audio desktop --bluetooth [NAME]
+                              this computer's sound over Bluetooth instead: to an LG TV, or to the
+                              speaker or TV that Bluetooth calls NAME (Linux)
+  rimokon cast --speakers A,B <file|dir|url>...
+                              only the sound, on several Sonos speakers at once
+                              (--all-speakers: on all of them)
+  rimokon cast vol [0-100|up|down]
+                              how loud the speakers of a cast are
   rimokon cast history [--clear]
                               where each video was stopped, or forget it all
 = move: go on watching on another TV
   rimokon move =TO [--off]    go on watching on another TV: rimokon -t =FROM move =TO
-                              (a cast and its queue, YouTube, or the same app; --off: the first TV off then)
+                              (a cast and its queue, YouTube, Plex, or the same app; --off: the first TV off then)
   rimokon cast --library <id>...  play from a Jellyfin or Plex library (ids from rimokon library)
   rimokon cast <file|url> --to A,B | --all
                               one video on several TVs at once, or on every TV, of any make;
@@ -226,7 +237,7 @@ debugging.
                               jump to a point in what's being cast
 = videos: recent videos, as JSON
   rimokon videos              recent videos to cast, as JSON (for the bar widget)
-  rimokon cast --window       the caster window: library, queue, links (Linux, with Quickshell)
+  rimokon cast --window       the caster window: library, queue, links (Linux, with Quickshell or Qt 6)
 = gui: open the caster window
   rimokon gui                 open the caster window (library, queue, links)
 = library: a Jellyfin or Plex library to cast from | zsh: a Jellyfin, Plex or DLNA library to cast from
@@ -239,6 +250,14 @@ debugging.
   rimokon library browse --library NAME [--container ID] [--offset N] [--limit N] [--json]
                               list folders and playable videos on a DLNA server
   rimokon library recent [--json]  what was added last; rimokon library list, remove <name>
+  rimokon library continue [--json]  what you were watching on Plex and Jellyfin
+= plex: your Plex account, and its servers to cast from
+  rimokon plex login          sign in to your Plex account with a code; no password is typed here
+  rimokon plex servers        the servers it reaches; rimokon plex use <server>, logout
+  rimokon plex continue       what you were watching, and where each was stopped
+  rimokon plex bind [TV]      say which Plex app is on a TV, for rimokon move and the title in status
+  rimokon plex resume [TV] [N]
+                              go on with one of them on a TV, at that second
 = screen: the TV as a wireless screen
   rimokon screen [on|off|toggle|extend|mirror|audio|headless|status|setup|pair]
                               an LG or Android TV as a wireless 4K extra screen, or mirroring
@@ -257,6 +276,9 @@ debugging.
 = firewall: let the TV reach this machine
   rimokon firewall [remove]   let the TV reach this machine for casting (asks for sudo)
                               and for the wireless screen, once it has been used
+  rimokon firewall --speakers A,B [remove]
+                              let speakers fetch what's cast to them
+                              (--all-speakers: all of them)
   rimokon <scene>             run ~/.config/rimokon/scenes/<scene> (one rimokon command per line)
 = activity: start a scene and put settings back later
   rimokon activity NAME [--plan]
@@ -273,7 +295,7 @@ debugging.
   rimokon mpris               show TV playback and casting as a media player (MPRIS), so
                               media keys and the desktop's player widget control the TV
 = palette: search saved rooms, apps, shows and scenes on Linux
-  rimokon palette             search rooms, apps, shows and scenes on Linux (Quickshell)
+  rimokon palette             search rooms, apps, shows and scenes on Linux (Quickshell or Qt 6)
   rimokon palette --json      list local choices without connecting to a device
   rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets

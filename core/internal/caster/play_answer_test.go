@@ -146,7 +146,7 @@ func TestATVThatFallsSilentAsItStarts(t *testing.T) {
 		now := time.Unix(1_800_000_000, 0)
 		screen := &stage{say: looked{state: "?"}}
 		g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{}, changed: func() {}, log: func(string, string) {},
-			formats: map[bool]*format{false: {sent: &Sent{}}}}
+			formats: map[way]*format{byDLNA: {sent: &Sent{}}}}
 		m := &member{g: g, name: "a", tv: tv{screen: screen}, via: "dlna", on: memberOn{mode: "direct"}}
 		g.members = []*member{m}
 		m.starting()

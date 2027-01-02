@@ -3,6 +3,7 @@ package mqtt
 import (
 	"context"
 	"errors"
+	"maps"
 	"time"
 )
 
@@ -48,13 +49,19 @@ type cycle struct {
 	bus    Bus
 	active map[int]*observation
 	wake   chan struct{}
-	born   time.Time        // when Home Assistant last said it's back, and was answered
-	again  <-chan time.Time // when the next answer is due, for one that said so since
+	born   time.Time         // when Home Assistant last said it's back, and was answered
+	again  <-chan time.Time  // when the next answer is due, for one that said so since
+	waking map[int]time.Time // the TVs told to turn on, and until when they're looked at more often
+	soon   <-chan time.Time  // when the next of those looks is due
 }
 
 // Anybody may say that Home Assistant is back. All devices are asked then, and all of the
 // discovery is sent: no more often than this.
 var birthsApart = 10 * time.Second
+
+// A TV that was told to turn on answers some seconds later. Until it does it's looked at this often, and
+// after that long only with the other devices again.
+var wakingEach, wakingFor = 3 * time.Second, time.Minute
 
 func (c *cycle) welcome() error {
 	if c.again != nil {
@@ -87,7 +94,14 @@ func (c *cycle) initialRead() error {
 }
 
 func (x *Bridge) session(ctx context.Context, b Bus, w *writes) *cycle {
-	return &cycle{writes: w, Bridge: x, ctx: ctx, bus: b, active: map[int]*observation{}, wake: make(chan struct{}, 1)}
+	return &cycle{writes: w, Bridge: x, ctx: ctx, bus: b, active: map[int]*observation{}, wake: make(chan struct{}, 1), waking: map[int]time.Time{}}
+}
+
+func (c *cycle) lookSoon() {
+	maps.DeleteFunc(c.waking, func(_ int, until time.Time) bool { return time.Now().After(until) })
+	if len(c.waking) > 0 && c.soon == nil {
+		c.soon = time.After(wakingEach)
+	}
 }
 
 func (c *cycle) refresh(i int) {
@@ -152,6 +166,9 @@ func (c *cycle) publishReady() error {
 			if err := c.report(c.ctx, c.bus, i, r.values); err != nil {
 				c.online = false
 				return err
+			}
+			if r.values["power"] == "ON" {
+				delete(c.waking, i)
 			}
 			if d, ok := c.targets[i].Device.(Shower); ok {
 				d.Shown(r.values)
@@ -231,6 +248,12 @@ func (x *Bridge) serve(ctx context.Context, s Session, interval time.Duration, w
 			if err := c.welcome(); err != nil {
 				return err
 			}
+		case <-c.soon:
+			c.soon = nil
+			for i := range c.waking {
+				c.refresh(i)
+			}
+			c.lookSoon()
 		case result := <-c.done:
 			if err := c.complete(result); err != nil {
 				return err

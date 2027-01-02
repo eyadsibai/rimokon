@@ -25,7 +25,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	st.App, st.Answered.App = now.app, now.app != ""
 	// A stick that isn't muted has nothing to say about the volume
 	st.Volume, st.Answered.Volume = now.sound.volume(), now.sound.level >= 0 || now.sound.muted
-	st.Playing = now.playing
+	st.Playing = now.playing.InFront(now.app)
 	return st, nil
 }
 

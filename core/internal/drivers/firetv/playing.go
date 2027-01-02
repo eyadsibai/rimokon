@@ -35,13 +35,13 @@ func (s *session) media(ctx context.Context, key string, times int) error {
 	return s.also(ctx, slices.Repeat([]int{code}, times)...)
 }
 
-// Playing is what plays (device.Seeker).
+// Playing is what plays (device.Seeker). It leaves out what the app takes, as it doesn't ask which one is in front.
 func (d *Driver) Playing(ctx context.Context) (now *device.Playing, err error) {
 	err = d.with(ctx, func(s *session) (err error) {
 		now, err = s.player(s.tv()).Playing(ctx)
 		return err
 	})
-	return now, err
+	return now.InFront(""), err
 }
 
 // Seek goes to a place in what plays, in the steps that the app's own fast-forward and rewind have (device.Seeker).

@@ -27,8 +27,9 @@ var ErrMessageUnreachable = errors.New("couldn't connect to the TV's media playe
 // says. Launching an app there, or loading a video, turns the TV on.
 var ErrMessageStandby = errors.New("the TV is in standby")
 
-// MessageTarget is one selected receiver. The previous app can only be
-// restored if Remember can verify the foreground again before returning.
+// MessageTarget is one selected receiver, for a message or for the screen check's
+// patterns. The previous app can only be restored if Remember can verify the
+// foreground again before returning.
 type MessageTarget struct {
 	Name, Host string
 	Cast, LG   bool
@@ -87,9 +88,13 @@ func messageSocket(dir, name string) string {
 	return filepath.Join(dir, fmt.Sprintf("m-%x", sum[:8]))
 }
 
-// ClearMessage never connects to a receiver or addresses a process by PID.
-// Only a foreground message on this TV listens on this private socket.
-func ClearMessage(name string) error {
+// messageCleanUp is the most that taking a message off may take, on a TV that doesn't answer.
+const messageCleanUp = 20 * time.Second
+
+// ClearMessage ends the message on this TV, and waits until it has ended. It
+// never connects to a receiver or addresses a process by PID: only a foreground
+// message on this TV listens on this private socket.
+func ClearMessage(ctx context.Context, name string) error {
 	dir, err := runtime.Find("cast")
 	if err != nil || dir == "" {
 		return err
@@ -102,10 +107,14 @@ func ClearMessage(name string) error {
 		return errors.New("couldn't reach the local message")
 	}
 	defer conn.Close()
-	conn.SetReadDeadline(time.Now().Add(12 * time.Second))
+	conn.SetReadDeadline(time.Now().Add(messageCleanUp + 5*time.Second))
+	defer context.AfterFunc(ctx, func() { conn.Close() })()
 	// The caster may need the same port for the next film. Wait for
 	// the old server to close before letting that load go ahead.
 	left, err := io.ReadAll(conn)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		return ctx.Err()
+	}
 	if err != nil {
 		return errors.New("couldn't confirm that the message ended; try again in a few seconds")
 	}
@@ -280,7 +289,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	shown := false
 	fails := func(why error) { err, left = why, why }
 	defer func() {
-		cleanup, cancel := context.WithTimeout(context.WithoutCancel(show), 20*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(show), messageCleanUp)
 		defer cancel()
 		// Turned off meanwhile: the app from before would turn it on again, and so would the film.
 		if is := t.isOff(cleanup, r); is != nil {
@@ -353,12 +362,33 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	}
 	shown = true
 	fmt.Fprintf(out, "Showing message for %s. Press Ctrl-C to clear it.\n", duration)
-	wait := time.NewTimer(duration)
-	defer wait.Stop()
-	select {
-	case <-show.Done():
-		return show.Err()
-	case <-wait.C:
-		return nil
+	return messageStays(show, r, duration, out)
+}
+
+// messageLooks is how often a TV is asked whether the message is still on it.
+const messageLooks = 2 * time.Second
+
+// messageStays waits for as long as a message that's on the TV lasts: for less than it was to if something else
+// has taken its place there, or somebody has ended it. Nothing is held for it then that another message, or a
+// film, may want.
+func messageStays(ctx context.Context, r screenCheckReceiver, lasts time.Duration, out io.Writer) error {
+	lasting, cancel := context.WithTimeout(ctx, lasts) // for the questions too: a slow answer doesn't make it longer
+	defer cancel()
+	look := time.NewTicker(messageLooks)
+	defer look.Stop()
+	for {
+		select {
+		case <-lasting.Done():
+			return ctx.Err()
+		case <-look.C:
+		}
+		switch own, err := r.owns(lasting); {
+		case errors.Is(err, errScreenFinished):
+			fmt.Fprintln(out, "The message was ended at the TV.")
+			return nil
+		case err == nil && !own:
+			fmt.Fprintln(out, "Another video or app has taken the message's place on the TV.")
+			return nil
+		}
 	}
 }

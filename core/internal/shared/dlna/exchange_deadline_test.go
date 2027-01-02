@@ -12,6 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const (
@@ -143,6 +145,15 @@ func TestFetchDeadlineBoundsHTTPErrorBody(t *testing.T) {
 	// reading the error's text must stay within the same exchange budget.
 	if len(he.body) == 0 || len(he.body) >= len("abcde") || !strings.HasPrefix("abcde", string(he.body)) {
 		t.Fatalf("HTTP error body %q; want a partial reply cut off by the deadline", he.body)
+	}
+}
+
+// A TV away from home has longer for the whole exchange (#191).
+func TestFetchFromAwayHasLonger(t *testing.T) {
+	t.Setenv(route.Selected, "127.0.0.1")
+	tv := newTrickledReply(t, trickledBody("200 OK"))
+	if data, err := fetch(context.Background(), "POST", tv.url, []byte("<x/>"), nil, exchangeBudget, replyLimit); err != nil || string(data) != "abcde" {
+		t.Fatalf("a reply that takes longer than at home returned %q, %v", data, err)
 	}
 }
 

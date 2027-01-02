@@ -55,6 +55,9 @@ const LabOwn = "192.0.2.1"
 // home. The others, but docker0's, are reached from their own, which says nothing of the way.
 const LabTailnet, LabVPN = "192.0.2.66", "192.0.2.82"
 
+// LabNobody is an address on the tailnet that no device has: what connects to it hears nothing, not even a refusal.
+const LabNobody = "192.0.2.67"
+
 // LabAsleep is a TV that's off, in a WakeLab: what connects to it is refused at once.
 const LabAsleep = "192.0.2.20"
 

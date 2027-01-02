@@ -27,6 +27,7 @@ type Watch struct {
 	Emit   func(*jsonv.Object)           // a line of the pipe
 	Say    func(format string, a ...any) // what went wrong, for the person
 	Look   <-chan struct{}               // has it ask at once, when something must have changed (nil: never)
+	Front  func() string                 // the app in front, as it was said last, with Mu held (nil: nobody knows)
 
 	// with Mu held
 	now     *device.Playing
@@ -39,7 +40,11 @@ type Watch struct {
 
 // tell says what plays now, if it changed, with Mu held.
 func (w *Watch) tell() {
-	cur := w.now
+	app := ""
+	if w.Front != nil {
+		app = w.Front()
+	}
+	cur := w.now.InFront(app)
 	if cur != nil && cur.State == "playing" && cur.Position > device.NoPlace {
 		c := *cur
 		c.Position = (c.Position + time.Since(w.at)).Truncate(time.Second)

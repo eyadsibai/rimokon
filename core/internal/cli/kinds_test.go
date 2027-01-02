@@ -305,12 +305,12 @@ func TestScreenCheckOfEachKind(t *testing.T) {
 			setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+c.kind+"'\nhost = '127.0.0.9'\ncast = '"+field+"'\n")
 			t.Setenv("CAST_HOST", "127.0.0.8") // so no TV is looked for
 			got := ""
-			screenCheck = func(_ context.Context, _ string, useCast, lg bool, _ io.Reader, _ io.Writer, _ func(context.Context) caster.ScreenForeground) error {
+			screenCheck = func(_ context.Context, to caster.MessageTarget, _ io.Reader, _ io.Writer) error {
 				got = "dlna"
-				if useCast {
+				if to.Cast {
 					got = "cast"
 				}
-				if lg {
+				if to.LG {
 					got += ", an LG"
 				}
 				return nil

@@ -210,7 +210,7 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 	case tv.Value("host") == "":
 		r.add("config", Fail, name, "no address", "rimokon setup")
 	case device.About(kind).Cast != device.ByCastField && config.CastOn(tv.Value("cast")):
-		r.add("config", Warn, name, "the cast field is ignored on a "+kind+" TV (only androidtv takes it)", "remove cast from [tv."+name+"] or set cast = \"no\" there")
+		r.add("config", Warn, name, "the cast field is ignored on this TV (kind = "+kind+"): only androidtv takes it", "remove cast from [tv."+name+"] or set cast = \"no\" there")
 	}
 	for _, key := range device.About(kind).PortFields {
 		if _, ok := port(tv.Value(key)); !ok {
@@ -245,7 +245,7 @@ func YouTubeAccount(tv *config.Dict) Check {
 	case account == "" || !device.Has(kind):
 		return Check{}
 	}
-	return Check{Status: Warn, Detail: "youtube_account does nothing on a " + kind + " TV",
+	return Check{Status: Warn, Detail: "youtube_account does nothing on this TV (kind = " + kind + ")",
 		Fix: "remove youtube_account from [tv." + tv.Value("name") + "] in " + config.ConfigFile()}
 }
 

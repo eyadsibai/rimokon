@@ -117,10 +117,10 @@ func TestNixCheckedArtifactRequiresOwnNetwork(t *testing.T) {
 	unit, full := 0, 0
 	for _, line := range strings.Split(strings.ReplaceAll(phase, "\\\n", " "), "\n") {
 		line = strings.TrimSpace(line)
-		if !strings.Contains(line, "${go}/bin/go -C core test") {
+		if !strings.Contains(line, "${go}/bin/go -C core ") {
 			continue
 		}
-		if strings.Contains(line, "./internal/contract/...") {
+		if strings.Contains(line, "contract-shards") || strings.Contains(line, "./internal/contract") {
 			full++
 			ciWorkflowContains(t, "Nix full contracts", line, "RIMOKON_BIN=${rimokon-core}/bin/rimokon", "RIMOKON_TEST_OWN_NETWORK=1", "RIMOKON_CONTRACT_STRICT=1")
 		} else {

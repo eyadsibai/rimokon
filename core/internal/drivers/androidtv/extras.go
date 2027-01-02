@@ -262,13 +262,15 @@ func (d *Driver) CheckPeek(ctx context.Context) error {
 	return err
 }
 
-// Playing is what plays on the TV (device.Seeker).
+// Playing is what plays on the TV (device.Seeker). It leaves out what the app takes, as only the remote's connection
+// says which app is in front.
 func (d *Driver) Playing(ctx context.Context) (*device.Playing, error) {
 	t, err := d.adbDevice(ctx, "what's playing", adbTimeout)
 	if err != nil {
 		return nil, err
 	}
-	return t.player(t.timeout).Playing(ctx)
+	p, err := t.player(t.timeout).Playing(ctx)
+	return p.InFront(""), err
 }
 
 // Seek seeks in what plays (device.Seeker), in the app's fast-forward and rewind steps.

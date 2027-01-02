@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -13,8 +14,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
+	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/qthost"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
@@ -25,23 +29,76 @@ import (
 // Hyprland its rules for them.
 const appID = "QS_APP_ID=" + omarchy.WindowClass
 
-func launchWindow(ctx context.Context, dir, window string, args []string, device windowDevice, env []string, toolBin string, stdout, stderr io.Writer) int {
-	qs, err := exec.LookPath("qs")
-	if err != nil {
-		qs, err = exec.LookPath("quickshell")
+// windowHost is what runs the app's files: Quickshell, or where there's none Qt 6's own qml command, by way of this
+// program (qthost). Both take the same words.
+type windowHost struct {
+	name    string
+	path    string        // the command that opens the windows
+	self    bool          // this program runs it: it waits for the windows, and says why they didn't open
+	startup time.Duration // how long a start may take
+	log     string        // the command that shows what went wrong
+}
+
+func windowHostFor(dir string) (windowHost, bool) {
+	for _, name := range []string{"qs", "quickshell"} {
+		if path, err := exec.LookPath(name); err == nil {
+			return windowHost{name: "Quickshell", path: path, startup: 10 * time.Second, log: "qs log -p " + dir}, true
+		}
 	}
-	if err != nil {
-		fmt.Fprintf(stderr, "%s: the %s window needs Quickshell (the qs command): %s\n", naming.Command(), window, installhint.QuickshellHint())
+	if path := qthost.QML(); path != "" && qthost.Has(dir) {
+		return windowHost{name: "Qt", path: path, self: true, startup: 60 * time.Second, log: "rimokon logs"}, true
+	}
+	return windowHost{}, false
+}
+
+func (h windowHost) command(ctx context.Context, env []string, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, h.path, args...)
+	if h.self {
+		cmd = qthost.Command(ctx, args...)
+	}
+	cmd.Env = env
+	return cmd
+}
+
+// startApp starts the app in the background, where it keeps nothing of this command's. This program's own host comes
+// back once the windows are there, or says why they aren't. Of Quickshell only the end is told, if it ends.
+func (h windowHost) startApp(ctx context.Context, env []string, dir string) (ended <-chan error, err error) {
+	if h.self {
+		var why bytes.Buffer
+		cmd := h.command(ctx, env, "--no-duplicate", "--daemonize", "-p", dir)
+		cmd.Stderr = &why
+		if cmd.Run() != nil {
+			return nil, errors.New(cmp.Or(strings.TrimSpace(why.String()), "see: "+h.log))
+		}
+		return nil, nil
+	}
+	// Quickshell has a --daemonize too. With that a process stays behind when the app ends, on a desktop that Qt has no
+	// theme for (Sway, say)
+	cmd := h.command(context.WithoutCancel(ctx), env, "--no-duplicate", "-p", dir)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	end := make(chan error, 1)
+	go func() { end <- cmd.Wait() }()
+	return end, nil
+}
+
+func launchWindow(ctx context.Context, dir, window string, args []string, device windowDevice, env []string, toolBin string, stdout, stderr io.Writer) int {
+	host, ok := windowHostFor(dir)
+	if !ok {
+		fmt.Fprintf(stderr, "%s: the %s window needs Quickshell (the qs command) or Qt 6's qml command: %s\n", naming.Command(), window, installhint.WindowsHint())
 		return 4
 	}
 	// The palette has its own root. Starting the remote's Service here
 	// would poll the default TV even if the user immediately hit Escape.
 	if window == "palette" {
-		cmd := exec.CommandContext(ctx, qs, "-p", filepath.Join(dir, "palette.qml"))
-		cmd.Env = append(slices.Clone(env), appID, "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH"))
+		cmd := host.command(ctx, append(slices.Clone(env), appID, "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH")), "-p", filepath.Join(dir, "palette.qml"))
 		cmd.Stdout, cmd.Stderr = stdout, stderr
 		if err := cmd.Run(); err != nil {
-			fmt.Fprintln(stderr, naming.Command()+": couldn't open the palette; check the Quickshell installation")
+			if !host.self { // which has said why
+				fmt.Fprintln(stderr, naming.Command()+": couldn't open the palette; check the Quickshell installation")
+			}
 			return 1
 		}
 		return 0
@@ -49,18 +106,14 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	call := "open"
 	if len(args) == 1 {
 		if args[0] == "--check" {
-			fmt.Fprintf(stdout, "the %s window opens with %s\n", window, qs)
+			fmt.Fprintf(stdout, "the %s window opens with %s\n", window, host.path)
 			return 0
 		}
 		call = "toggle"
 	}
 	// An IPC command has a deadline even if the desktop is wedged. The first call
 	// distinguishes no copy (Quickshell's exit 255) from one which didn't answer.
-	command := func(ctx context.Context, args ...string) *exec.Cmd {
-		cmd := exec.CommandContext(ctx, qs, args...)
-		cmd.Env = env
-		return cmd
-	}
+	command := func(ctx context.Context, args ...string) *exec.Cmd { return host.command(ctx, env, args...) }
 	ask := func(call string) int {
 		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
@@ -77,7 +130,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {
 			return 255
 		}
-		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: qs log -p %s\n", naming.Command(), dir)
+		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: %s\n", naming.Command(), host.log)
 		return 1
 	}
 	// A named TV goes as a request the app acknowledges: it raises a window already on
@@ -90,7 +143,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		}
 		toggle := call == "toggle"
 		ask = func(call string) int {
-			return askFor(ctx, command, dir, window, toggle && call == "toggle", device, id, stdout, stderr)
+			return askFor(ctx, host, env, dir, window, toggle && call == "toggle", device, id, stdout, stderr)
 		}
 	}
 	if code := ask(call); code != 255 {
@@ -107,25 +160,26 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 				return code
 			}
 		} else if errors.Is(err, beamruntime.ErrBusy) || ctx.Err() != nil {
-			fmt.Fprintf(stderr, "%s: Quickshell didn't start the %s window; see: qs log -p %s\n", naming.Command(), window, dir)
+			fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.Command(), host.name, window, host.log)
 			return 1
 		}
 	}
-	// The startup parent must finish; the daemon retains neither its output pipes
-	// nor its lock. The requested window must actually appear in the app's state.
-	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
+	startup, cancel := context.WithTimeout(ctx, host.startup)
 	defer cancel()
-	cmd := command(startup, "--no-duplicate", "--daemonize", "-p", dir)
 	path := os.Getenv("PATH")
 	if path == "" {
 		path = "/bin:/usr/bin"
 	}
-	cmd.Env = append(slices.Clone(env), appID, "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
-	// Another launcher can win --no-duplicate when the lock was unavailable.
-	// Regardless of the daemonize status, ask an existing app to open the missing
-	// window. Repeating open is safe here; repeating toggle would close it.
-	_ = cmd.Run()
-	for startup.Err() == nil {
+	appEnv := append(slices.Clone(env), appID, "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
+	ended, err := host.startApp(startup, appEnv, dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: the %s window didn't open: %v\n", naming.Command(), window, err)
+		return 1
+	}
+	// The requested window must actually appear in the app's state. Another launcher can win --no-duplicate when the
+	// lock was unavailable, so an existing app is asked to open the missing window. Repeating open is safe here;
+	// repeating toggle would close it.
+	for failed := false; startup.Err() == nil && !failed; {
 		var state struct {
 			Windows []string `json:"windows"`
 		}
@@ -142,10 +196,12 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		}
 		select {
 		case <-startup.Done():
-		case <-time.After(200 * time.Millisecond):
+		case err := <-ended:
+			failed = err != nil // else another copy of the app was there
+		case <-time.After(100 * time.Millisecond):
 		}
 	}
-	fmt.Fprintf(stderr, "%s: Quickshell didn't start the %s window; see: qs log -p %s\n", naming.Command(), window, dir)
+	fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.Command(), host.name, window, host.log)
 	return 1
 }
 
@@ -189,7 +245,7 @@ func requestID() (string, error) {
 
 // askFor sends one request and says what the app did. 255 is Quickshell's "no copy
 // running", for the caller to start one.
-func askFor(ctx context.Context, command func(context.Context, ...string) *exec.Cmd, dir, window string, toggle bool,
+func askFor(ctx context.Context, host windowHost, env []string, dir, window string, toggle bool,
 	device windowDevice, id string, stdout, stderr io.Writer) int {
 	req := windowRequest{Version: 1, ID: id, Window: window, Toggle: toggle}
 	req.Device.Type, req.Device.windowDevice = "tv", device
@@ -203,13 +259,13 @@ func askFor(ctx context.Context, command func(context.Context, ...string) *exec.
 	}
 	attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := command(attempt, "-p", dir, "ipc", "call", "rimokon", "request", string(text)).Output()
+	out, err := host.command(attempt, env, "-p", dir, "ipc", "call", "rimokon", "request", string(text)).Output()
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {
 			return 255
 		}
-		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: qs log -p %s\n", naming.Command(), dir)
+		fmt.Fprintf(stderr, "%s: the remote app is running but not answering; see: %s\n", naming.Command(), host.log)
 		return 1
 	}
 	var reply windowReply
@@ -239,3 +295,6 @@ func askFor(ctx context.Context, command func(context.Context, ...string) *exec.
 	fmt.Fprintf(stderr, "%s: %s didn't switch to %s (the app answered %q for %q)\n", naming.Command(), what, device.Name, reply.Result, on)
 	return 1
 }
+
+// IsScene says whether a word runs one of the user's scenes, which the windows have buttons for (qthost).
+func IsScene(word string) bool { return !isCommand(word) && safeScene(word) }

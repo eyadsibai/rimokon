@@ -56,7 +56,7 @@ func init() {
 		Ports: []int{adb.Port}, PortFields: []string{"api_port"}, Key: keyName,
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, QuickPipe: true,
 		OpensApps: true, AppID: androidshell.Package, ListsApps: true, ClosesApps: true, SaysApp: true,
-		Seeks: true, TypesText: true, Screenshots: true, YouTube: true, TellsPlay: "in most apps",
+		Seeks: true, TypesText: true, Screenshots: true, YouTube: true, YouTubeStarts: true, TellsPlay: "in most apps",
 		MissingAppList: "the Fire TV didn't list its installed apps",
 		ScreenLabels:   map[string]string{home: "Home"},
 		ShutModel:      shutModel,

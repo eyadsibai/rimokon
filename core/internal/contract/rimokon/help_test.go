@@ -96,7 +96,7 @@ func TestHelpTopics(t *testing.T) {
 		{"peek", "mpv"}, {"pair", "pair with the TV"}, {"sonos", "relative_volume"}, {"vol", "up|down"}, {"voice", "pw-record"},
 		{"volume", "up|down"}, {"mute", "linked speaker"}, {"unmute", "linked speaker"}, {"remote", "arrows"}, {"pipe", "JSON lines"},
 		{"cast", "--transcode"}, {"seek", "M:SS"}, {"videos", "JSON"}, {"gui", "caster"},
-		{"library", "--api-key"}, {"screen", "--mode"}, {"headless", "--mode"}, {"devmode", "--quiet"}, {"devmode", "install moonlight"},
+		{"library", "--api-key"}, {"plex", "plex.tv/link"}, {"screen", "--mode"}, {"headless", "--mode"}, {"devmode", "--quiet"}, {"devmode", "install moonlight"},
 		{"wait-tv", "seconds"}, {"firewall", "remove"}, {"scenes", "scenes"}, {"schedule", "--zone"}, {"mpris", "MPRIS"},
 		{"menu", "print"}, {"web", "--new-token"}, {"agents", "agents install"}, {"mcp", "MCP"}, {"settings", "settings move"},
 		{"help", "rimokon help all"}, {"message", "--save"},
@@ -303,11 +303,12 @@ func misaligned(help string) (bad []string, rows map[string]int) {
 }
 
 // describes is whether a row with no double space has a description's words after its label: a
-// label has at most three plain words, none after a <> or [] argument but for those after a "|".
+// label has at most three plain words, none after a <> or [] argument but for those after a "|" or
+// an option (--audio desktop).
 func describes(row string) bool {
 	words := strings.Fields(row)
 	for i, word := range words {
-		if i == 0 || words[i-1] == "|" || !plainWord.MatchString(word) {
+		if i == 0 || words[i-1] == "|" || strings.HasPrefix(words[i-1], "--") || !plainWord.MatchString(word) {
 			continue
 		}
 		if i >= 3 || strings.ContainsAny(words[i-1][:1], "<[") {
@@ -339,6 +340,8 @@ func TestMisalignedHelpRows(t *testing.T) {
 		{"no description", "  rimokon scenes", true},
 		{"a long label, described below", "  rimokon youtube search [--on-tv] <query>" + below, false},
 		{"a long label of choices", "  rimokon play | pause | stop | ff | rew" + below, false},
+		{"a long label, with an option's word", "  rimokon cast --audio desktop --bluetooth [NAME]" + below, false},
+		{"one space after an option's word", "  rimokon cast --audio desktop what this computer plays" + below, true},
 	} {
 		if bad, _ := misaligned(tc.row); len(bad) > 0 != tc.bad {
 			t.Errorf("%s: misaligned %t, want %t: %q", tc.name, !tc.bad, tc.bad, tc.row)

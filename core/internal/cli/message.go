@@ -27,7 +27,8 @@ func messageHelp() string {
 Show a full-screen message for 5s to 10m (default 15s). Never wake the TV.
 TV off or unreachable before sending: exit 3. Delivery uncertain: exit 1.
 Ctrl-C or --clear ends this TV's message. A previous app may need Play again.
---over pauses a single Rimokon film and resumes it afterwards. End broadcasts first.
+--over pauses a single Rimokon film and resumes it afterwards. End a broadcast or a
+live stream first, and a YouTube video in a Cast device's own app.
 --save makes a local 1920×1080 picture without connecting to a TV.
 --size small|medium|large (default large), --font rounded|NAME|FILE,
 --color '#RRGGBB' and --background '#RRGGBB' set the picture's appearance.
@@ -85,7 +86,8 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return code
 		}
 	}
-	if path == "" && !clear && r != nil && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
+	// (what's only controlled can't show one at home either, which is said below)
+	if path == "" && !clear && r != nil && !device.About(r.kind).ControlOnly && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
 		return b.failed(route.ErrMedia)
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
@@ -123,7 +125,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 		}
 		name := r.tv.Value("name")
 		if clear {
-			return b.messageError(ctx, caster.ClearMessage(name))
+			return b.messageError(ctx, caster.ClearMessage(ctx, name))
 		}
 		if k := device.About(r.kind); k.ControlOnly {
 			return b.usage(k.Name + " can't receive a message video")
@@ -192,15 +194,20 @@ func (c *command) sendMessage(ctx context.Context, to messageTarget, over bool, 
 	err := caster.ShowMessage(ctx, to.MessageTarget, over, lasts, c.stdout, func(ctx context.Context, dir string) (string, error) {
 		return message.Movie(ctx, dir, opts, lasts)
 	})
+	return c.ofATVThatsOff(to, err, device.MessageUnreachable, device.MessageOff)
+}
+
+// ofATVThatsOff is err, in the words of unreachable or off when it's that the TV is, as the caster says it.
+func (c *command) ofATVThatsOff(to messageTarget, err error, unreachable, off func(device.Driver, string, error) error) error {
 	drv := c.drv
 	if to.other {
 		drv = nil // what turns on the TV set up doesn't turn on another
 	}
 	switch {
 	case errors.Is(err, caster.ErrMessageUnreachable):
-		return device.MessageUnreachable(drv, to.conf.Name, err)
+		return unreachable(drv, to.conf.Name, err)
 	case errors.Is(err, caster.ErrMessageStandby):
-		return device.MessageOff(drv, to.conf.Name, err)
+		return off(drv, to.conf.Name, err)
 	}
 	return err
 }

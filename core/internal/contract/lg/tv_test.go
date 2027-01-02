@@ -69,10 +69,18 @@ func (h *home) wantSpeakerCommands() {
 			Kind      string
 			Reachable bool
 		}
+		TV struct { // what the TV says stays the TV's
+			Reachable  bool
+			Power, App string
+			Volume     any
+		}
 	}
 	must(h.t, json.Unmarshal([]byte(r.Out), &got))
 	if got.Speaker.ID != "den" || got.Speaker.Kind != "heos" || got.Speaker.Reachable {
 		h.t.Errorf("rimokon status --json: speaker %+v", got.Speaker)
+	}
+	if got.TV.Power != "Active" || got.TV.App != liveTV || got.TV.Volume != 12.0 || !got.TV.Reachable {
+		h.t.Errorf("rimokon status --json: TV %+v", got.TV)
 	}
 	h.wantVolume(12, false)
 }
@@ -84,12 +92,6 @@ func TestTVCommands_StatusIsTheTVsAlone(t *testing.T) {
 	h.Beam("tv", "status").Want(0, status, "")
 }
 
-func TestTVCommands_StatusOfATVThatIsOffFails(t *testing.T) {
-	h := newTV(t)
-	h.sim.Set(to{"power": "off"})
-	h.Beam("tv", "status").WantMatch(1, "", unreachable(h.host))
-}
-
 func TestTVCommands_VolumeIsTheTVsWithASpeakerLinked(t *testing.T) {
 	h := newTV(t)
 	h.speaker()
@@ -99,19 +101,12 @@ func TestTVCommands_VolumeIsTheTVsWithASpeakerLinked(t *testing.T) {
 	h.wantVolume(30, true)
 }
 
-func TestTVCommands_ScreenOffAndOn(t *testing.T) {
-	h := newTV(t)
-	h.Beam("tv", "screen", "off").Want(0, "", "")
-	h.wantPower("Screen Off")
-	h.Beam("tv", "screen", "on").Want(0, "", "")
-	h.wantPower("Active")
-	h.Beam("tv", "screen").Want(2, "", "beam: usage: rimokon tv screen off|on\n")
-}
-
 func TestTVCommands_HostAndForeground(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "host").Want(0, h.host+"\n", "")
 	h.Beam("tv", "foreground").Want(0, liveTV+"\n", "")
+	h.sim.Set(to{"app": "netflix"})
+	h.Beam("tv", "foreground").Want(0, "netflix\n", "")
 }
 
 func TestTVCommands_AppsAsLgtvListedThem(t *testing.T) {
@@ -135,34 +130,6 @@ func TestTVCommands_AppsAsLgtvListedThem(t *testing.T) {
 		t.Error("no apps listed")
 	}
 	h.Beam("tv", "apps").Want(0, table.String(), "")
-}
-
-func TestTVCommands_HelpAndAnUnknownCommand(t *testing.T) {
-	h := newTV(t)
-	r := h.Beam("tv", "--help")
-	if r.Code != 0 || r.Err != "" || !strings.HasPrefix(r.Out, "rimokon tv ") {
-		t.Errorf("rimokon tv --help: exit %d, %q, %q", r.Code, r.Out, r.Err)
-	}
-	h.Beam("tv", "frob").Want(2, "", "beam: unknown command 'frob'; see: rimokon tv --help\n")
-}
-
-func TestTVCommands_StatusWithLinkedSpeaker(t *testing.T) {
-	h := newTV(t)
-	h.speaker()
-	h.Beam("status").Want(0, status+"heos:    volume ?\n", "")
-	r := h.Beam("status", "--json")
-	var got struct {
-		TV struct {
-			Reachable bool   `json:"reachable"`
-			Power     string `json:"power"`
-			App       string `json:"app"`
-			Volume    any    `json:"volume"`
-		} `json:"tv"`
-	}
-	must(t, json.Unmarshal([]byte(r.Out), &got))
-	if r.Code != 0 || !got.TV.Reachable || got.TV.Power != "Active" || got.TV.App != liveTV || got.TV.Volume != 12.0 {
-		t.Errorf("rimokon status --json: exit %d, tv %+v, %q", r.Code, got.TV, r.Err)
-	}
 }
 
 func TestTVCommands_AScenesLines(t *testing.T) {

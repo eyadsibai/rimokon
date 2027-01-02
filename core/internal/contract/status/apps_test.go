@@ -40,7 +40,7 @@ func (h *home) apps(args ...string) (got appList, raw []map[string]any) {
 	if r.Code != 0 || r.Err != "" {
 		h.t.Fatalf("beam %v --json: exit %d, %q", args, r.Code, r.Err)
 	}
-	if want := pyJSON(h.t, r.Out, false) + "\n"; r.Out != want {
+	if want := asPrinted(h.t, r.Out, false) + "\n"; r.Out != want {
 		h.t.Errorf("beam %v --json is %q, want it on one line, %q", args, r.Out, want)
 	}
 	must(h.t, json.Unmarshal([]byte(r.Out), &got))

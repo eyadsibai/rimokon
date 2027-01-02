@@ -82,7 +82,7 @@ PanelKeyCatcher {
     }
     row(needs !== "" && "needs")
     row(track && track.title && "title")
-    if (track) row(track.several && !(track.first && !m.restarts) && "previous", !track.starting && "play", track.unsure && "pause", track.several && !track.last && "next")
+    if (track) row(track.several && !(track.first && !m.restarts) && "previous", track.stopOnly ? "stop" : !track.starting && "play", track.unsure && "pause", track.several && !track.last && "next")
     row(sounds && m.volumeReachable && "volume")
     row(groups && "group")
     mates.forEach(function(s) { row("group:" + s.id) })
@@ -168,6 +168,7 @@ PanelKeyCatcher {
     case "previous": media.playPrevious(); break
     case "play": if (track.unsure) media.speakerPlay(true); else media.playPause(); break
     case "pause": media.speakerPlay(false); break
+    case "stop": media.stopCast(); break
     case "next": media.playNext(); break
     case "volume": media.toggleMute(); break
     case "group":
@@ -511,13 +512,15 @@ PanelKeyCatcher {
           hint: strings.t(!!root.media && root.media.restarts ? "service.restart" : "service.previous")
         }
         Round {
+          readonly property bool ends: !!root.track && root.track.stopOnly === true   // there's no pausing it
+          readonly property bool plays: !!root.track && (root.track.paused || root.track.unsure === true)
           size: Style.space(40)
-          enabled: !!root.track && !root.track.starting
-          stop: "play"
+          enabled: ends || !!root.track && !root.track.starting
+          stop: ends ? "stop" : "play"
           main: true
-          glyph: !!root.track && root.track.paused || !!root.track && root.track.unsure === true ? "󰐊" : "󰏤"
+          glyph: ends ? "󰓛" : plays ? "󰐊" : "󰏤"
           glyphSize: Style.font.iconLarge
-          hint: strings.t(!!root.track && root.track.paused || !!root.track && root.track.unsure === true ? "service.play" : "service.pause")
+          hint: strings.t(ends ? "service.stop" : plays ? "service.play" : "service.pause")
         }
         // A speaker that doesn't say whether it plays gets both
         Round {

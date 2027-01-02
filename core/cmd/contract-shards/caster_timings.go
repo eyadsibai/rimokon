@@ -5,9 +5,10 @@ package main
 // newCasterTestSeconds.
 //
 // They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
-// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation and those of a message
-// were measured on a computer here, up to four times each, where others took as long as in CI. FFmpeg is about twice
-// as slow there, so a presentation may take longer than it says here.
+// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation, those of a message and
+// those of Plex (#141), of speakers and of a TV in its own YouTube app were measured on a computer here, up to four
+// times each, where others took as long as in CI. FFmpeg is about twice as slow there, so a presentation may take
+// longer than it says here.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -33,19 +34,29 @@ var casterTimings = []casterTiming{
 	{"TestAwayPlan", 1, 1},
 	{"TestBroadcastAgainToANewPlayer", 11, 1}, // 5 s until the player is there, and 3 s until the second load
 	{"TestBroadcastConversionOnce", 2, 1},
+	{"TestBroadcastEndsWhenItsOnlyLGIsTurnedOff", 14, 15}, // it's asked what plays every 3 s, and with every third of those whether it's on
 	{"TestBroadcastFileOnBoth", 2, 1},
+	{"TestBroadcastInAnLGsOwnApp", 44, 1}, // the end: three looks at an app that plays nothing, which has 8 s to say something else each time
+	{"TestBroadcastKeepsAJumpForAPausedLG", 6, 1},
 	{"TestBroadcastKeepsAServiceOfThisBuild", 4, 4},
 	{"TestBroadcastNamesTheAccounts", 14, 14}, // a tenth of the 90 s in which somebody can choose an account, and nobody does
+	{"TestBroadcastOnARoku", 3, 1},
+	{"TestBroadcastOnARokuAlone", 1, 1},
+	{"TestBroadcastOnASamsungThatsOff", 13, 13}, // it's asked whether it's on every 9 s, twice before it counts as off
 	{"TestBroadcastOnEveryKind", 3, 1},
 	{"TestBroadcastOneFailureLeavesOther", 2, 1},
 	{"TestBroadcastStoppedWhileTheTVAsks", 10, 10},
 	{"TestBroadcastToACastDevice", 2, 1},
 	{"TestBroadcastToWithNoTVsSetUp", 1, 1},
+	{"TestBroadcastWakesAFireTVForItsOwnApp", 7, 7},
+	{"TestBroadcastWakesARokuForItsOwnApp", 14, 14},      // as the Samsung
+	{"TestBroadcastWakesAnAndroidTVForItsOwnApp", 14, 1}, // the other TV plays for 7 s first; then as the Samsung
 	{"TestBroadcastWakesAnLGThatsOff", 4, 4},
 	{"TestBroadcastWhatItDoesNotDo", 3, 1},
 	{"TestBroadcastYouTubeLGApp", 2, 1},
 	{"TestBroadcastYouTubeOnAnAndroidTV", 3, 3},
 	{"TestCall_PausesAFilmAndPlaysItOn", 8, 8},
+	{"TestCall_PausesASongOnSpeakers", 8, 8},
 	{"TestCall_WhatSomebodyDidMeanwhileStays", 19, 19}, // three calls, one after the other: one or two films that have to play, and a second in which one would go on
 	{"TestCastAgainIsOnce", 12, 16},                    // 4 s until the player is there, 3 s between two loads, and 4 s to see that there's no third
 	{"TestCastAgainWhenANewPlayerDoesntTakeTheVideo", 10, 19},
@@ -76,7 +87,8 @@ var casterTimings = []casterTiming{
 	{"TestFromStart", 10, 10},
 	{"TestFromStartWaitsForItsTurn", 4, 4},
 	{"TestHistory", 3, 3},
-	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, 2 s of following the TV after a refused jump, then a pause and a resume at the TV itself
+	{"TestLGCastKeepsAJumpUntilTheVideoGoesOn", 10, 10},
+	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, and eight looks after a refused jump, each answered a second late, as by a real LG soon after a load
 	{"TestLGCastSaysTheTVRefusedAJumpThatWaited", 13, 13},         // half of a real LG's load, three tries a second apart, and 4 s of following the TV
 	{"TestLGCastStatusFollowsTheNewVideoAfterAQueueMove", 40, 40}, // three moves, watched at the speed of a real LG
 	{"TestLGCastStatusGoesOnAfterASeek", 24, 24},                  // twice 8 s after a jump: 4 in which the TV isn't believed, and 4 in which it is again
@@ -158,12 +170,16 @@ var casterTimings = []casterTiming{
 	{"TestMessageOverAFilmOnACastTVThatsOff", 2, 2},
 	{"TestMessageOverAFilmOnAnLGTurnedOffAsItHangs", 13, 13}, // the 8 s that an LG may hold its answer to Play, and the film before
 	{"TestMessageOverAFilmThatACastDeviceRefuses", 4, 4},
+	{"TestMessageOverAFilmThatsStillStarting", 2, 3},
 	{"TestMessageOverAFilmWhoseTVGoesAway", 4, 4},
 	{"TestMessageOverChromecastFilm", 4, 4},
 	{"TestMessageOverFilm", 12, 16}, // a film, a message over it and the film again, four times, in turns with one address
+	{"TestMessageOverWhatCantBePaused", 2, 3},
 	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
+	{"TestMessageWhileAFilmWaits", 10, 10},
+	{"TestMovePlaybackCarriesAJumpThatWaits", 4, 1},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},
@@ -199,6 +215,7 @@ var casterTimings = []casterTiming{
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
 	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV
+	{"TestPlayAtAPlaceOnlyTheFirst", 4, 4},
 	{"TestPlayerConvertedSeekRestarts", 3, 3},
 	{"TestPlayerEndOfConvertedVideo", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestPlayerEndStartsNext", 15, 15},       // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
@@ -215,6 +232,18 @@ var casterTimings = []casterTiming{
 	{"TestPlayerTVStaysOff", 10, 10},
 	{"TestPlayerUnreadableProbe", 1, 1},
 	{"TestPlayerWakesOffTV", 8, 8},
+	{"TestPlexMoveCastFails", 9, 1},
+	{"TestPlexMoveCastStopped", 2, 1},
+	{"TestPlexMoveCastStoppedWhileAsked", 2, 1},
+	{"TestPlexMoveCasts", 5, 1},
+	{"TestPlexMoveWhileCasting", 7, 1},
+	{"TestPlexPlaceTheLaterWins", 3, 3},
+	{"TestPlexPlay", 2, 2},
+	{"TestPlexPlayAtAPlace", 5, 5},
+	{"TestPlexPlayFromAServerOverHTTPS", 2, 2},
+	{"TestPlexResume", 3, 1},
+	{"TestPlexResumeAsks", 3, 3},
+	{"TestPlexServerIsNamedInNoLog", 2, 2},
 	{"TestPositionsConvertedVideo", 4, 4},
 	{"TestPositionsNearStartOrEnd", 4, 4},
 	{"TestPositionsNextRemembers", 4, 4},
@@ -310,7 +339,36 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfThisComputerOnALG", 3, 3},
 	{"TestSoundOfThisComputerOnSeveralTVs", 2, 1},
 	{"TestSoundOfWhatIsntThere", 1, 1},
+	{"TestSpeakersAfterACrash", 6, 1},
+	{"TestSpeakersAll", 2, 1},
+	{"TestSpeakersAndTheQueue", 6, 1},
+	{"TestSpeakersAskAProgram", 8, 1},
+	{"TestSpeakersAsked", 3, 1},
+	{"TestSpeakersFolder", 13, 1}, // twice the 4 s after a jump in which a stop isn't believed
+	{"TestSpeakersGetAStation", 2, 2},
+	{"TestSpeakersGetMP3", 2, 2},
+	{"TestSpeakersGetMP3FromTheRealFFmpeg", 2, 2},
+	{"TestSpeakersGetTheSoundOfALink", 2, 2},
+	{"TestSpeakersGetThisComputersSound", 2, 2},
+	{"TestSpeakersInAHomeWithoutATV", 1, 1},
+	{"TestSpeakersInPlaceOfABroadcast", 3, 1},
+	{"TestSpeakersMistakes", 1, 1},
+	{"TestSpeakersOne", 3, 3},
+	{"TestSpeakersPreview", 2, 1},
+	{"TestSpeakersPutBackAfterAFailedStart", 1, 1},
+	{"TestSpeakersPutBackAtTheEnd", 8, 1},
+	{"TestSpeakersPutBackWithABroadcastsStop", 3, 1},
+	{"TestSpeakersSeveral", 2, 1},
+	{"TestSpeakersThatAreGoneAtTheEnd", 12, 1},   // twice the 5 s that a speaker has for its answer
+	{"TestSpeakersThatGoAwayInTheMiddle", 33, 1}, // the 30 looks, one a second, after which speakers that don't answer are lost
+	{"TestSpeakersThatNeverFetch", 9, 1},
+	{"TestSpeakersThatPlayForSomebody", 3, 3},
+	{"TestSpeakersThatSomebodyChanged", 2, 1},
+	{"TestSpeakersThatSomebodyTookOver", 9, 1},
+	{"TestSpeakersThenATV", 4, 1},
+	{"TestSpeakersVolume", 2, 1},
 	{"TestStatusSaysWhatIsCast", 3, 3},
+	{"TestStopInATVsOwnApp", 15, 14}, // four casts on each of three TVs, and an Android TV takes a second or more to say what's in front
 	{"TestStoppingAQueueThatWaitsWithNoService", 8, 1},
 	{"TestSubtitleOffsetTransportCast", 1, 1},
 	{"TestSubtitleOffsetTransportDLNA", 1, 1},

@@ -115,6 +115,34 @@ func TestFirewall_AnIPv6Address(t *testing.T) {
 	h.firewall(fw, 0, "the firewall already allows everything from fe80::9\n", v6(asksFor()))
 }
 
+// Speakers fetch what a cast plays on them from here too. They're let in by their names, in a home without a TV as well.
+func TestFirewall_ForSpeakers(t *testing.T) {
+	h := newHome(t)
+	h.write("[speaker.kitchen]\nkind = 'sonos'\nhost = '192.0.2.9'\n[speaker.bath]\nkind = 'sonos'\nhost = '192.0.2.22'\n" +
+		"[speaker.amp]\nkind = 'musiccast'\nhost = '192.0.2.23'\n")
+	bath := strings.NewReplacer("192.0.2.9", "192.0.2.22").Replace
+	in := "adding:   rimokon cast (tcp+udp 8765)\ndone. 192.0.2.9 can now reach this machine for casting.\n"
+	h.ufw("", false)
+	h.firewall([]string{"firewall", "--speakers", "kitchen,bath"}, 0, in+bath(in), asksFor(shown, bath(shown)), add, bath(add))
+	h.firewall([]string{"firewall", "--all-speakers"}, 0, in+bath(in), asksFor(shown, bath(shown)), add, bath(add))
+	h.firewall([]string{"firewall", "--speakers=bath"}, 0, bath(in), asksFor(bath(shown)), bath(add))
+	h.firewall([]string{"firewall"}, 1, "", "beam: no TV is set up yet. To let the speakers in, run: rimokon firewall --all-speakers\n")
+	h.firewall([]string{"firewall", "--speakers", "amp"}, 2, "", "beam: Rimokon can't play this on amp: a cast plays on Sonos speakers\n")
+	h.firewall([]string{"firewall", "--speakers", "den"}, 2, "", regexp.MustCompile(`\Abeam: no speaker called 'den'`))
+	for _, wrong := range [][]string{{"--speakers"}, {"--speakers", "kitchen", "--all-speakers"}, {"--all-speakers", "--yes"}, {"--all-speakers", "bath"},
+		{"--all-speakers", "remove", "remove"}} {
+		h.firewall(append([]string{"firewall"}, wrong...), 2, "", "beam: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n")
+	}
+
+	h.ufw(rule, false)
+	h.firewall([]string{"firewall", "remove", "--speakers", "kitchen,bath"}, 0, "removing: rimokon cast (tcp+udp 8765)\n", asksFor(deleted), deleted)
+	h.services("firewalld")
+	h.firewall([]string{"firewall", "--all-speakers"}, 0, "firewalld is running, and Rimokon only changes ufw: "+
+		"there, let 192.0.2.9 and 192.0.2.22 reach TCP and UDP 8765 for casting.\n", "")
+	h.firewall([]string{"firewall", "--all-speakers", "remove"}, 0, "firewalld is running, and Rimokon only changes ufw: "+
+		"remove there what you let in for the speakers.\n", "")
+}
+
 func TestFirewall_NothingToDo(t *testing.T) {
 	h := newFirewall(t)
 	h.ufw("", false)
@@ -198,7 +226,7 @@ func TestFirewall_AUFWThatFailsIsSaid(t *testing.T) {
 
 func TestFirewall_Usage(t *testing.T) {
 	h := newFirewall(t)
-	h.firewall([]string{"firewall", "open"}, 2, "", "beam: usage: rimokon firewall [remove]\n")
+	h.firewall([]string{"firewall", "open"}, 2, "", "beam: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n")
 }
 
 // The first command somebody runs, without the lab, so on macOS too: the simulated LG TV is

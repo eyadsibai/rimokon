@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package latekeys
 
@@ -65,6 +65,9 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, first: "key LEFT", typed: 1, enters: 1},
 		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, first: "key LEFT", typed: 1, enters: 1},
 	} {
+		if !controls(c.kind) {
+			continue
+		}
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, c.kind, c.limits, c.typed > 0)
@@ -136,6 +139,9 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, key: "+"},
 	} {
+		if !controls(c.kind) {
+			continue
+		}
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, c.kind, c.limits, false)
@@ -226,7 +232,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 
 // Keys that come in one read, as they do when they're typed fast or over a slow line, are a key each.
 func TestTerminalTakesEachKeyOfARead(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "cec", "roku"} {
+	for _, kind := range kinds("lg", "samsung", "androidtv", "firetv", "cec", "roku") {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)
@@ -268,7 +274,7 @@ func TestHeldKeyLostSaysSo(t *testing.T) {
 // Every way a key has to the TV asks whether it's too late: when all of them are, none of them does
 // anything, with volume limits and without; what's typed still comes.
 func TestEveryKeyCanBeLate(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "cec", "roku"} {
+	for _, kind := range kinds("lg", "samsung", "androidtv", "firetv", "cec", "roku") {
 		for _, limits := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/limits=%v", kind, limits), func(t *testing.T) {
 				t.Parallel()

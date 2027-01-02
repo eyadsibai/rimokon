@@ -146,13 +146,19 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		job := w.jobs["raycast-tests"]
 		ciWorkflowContains(t, "Raycast", job, "runs-on: ubuntu-", "uses: actions/checkout@", "uses: actions/setup-node@", "working-directory: raycast\n")
 		ciWorkflowContains(t, "Raycast", job, "persist-credentials: false\n", "cache: npm\n", "cache-dependency-path: raycast/package-lock.json\n")
-		if !regexp.MustCompile(`(?m)^          node-version: '[0-9]+\.[0-9]+\.[0-9]+'$`).MatchString(job) {
+		node := regexp.MustCompile(`(?m)^          node-version: '[0-9]+\.[0-9]+\.[0-9]+'$`).FindString(job)
+		if node == "" {
 			t.Error("Raycast needs a pinned Node version")
 		}
 		ciWorkflowExcludes(t, "Raycast", job, "continue-on-error:", "        if:")
 		if got := ciWorkflowScript(t, job); got != "npm ci\nnpm test\nnpm run typecheck\nnpm run lint\nnpm run build\n" {
 			t.Errorf("Raycast checks = %q", got)
 		}
+		// Its client with the real program runs in e2e, which a change to the program alone starts too
+		before, step := beforeAndStep(t, w.jobs["e2e"], "raycast/tests/run-simulator.sh")
+		ciWorkflowContains(t, "Raycast's client", before, "uses: actions/setup-node@", node, "apparmor_restrict_unprivileged_userns=0", "command -v ffmpeg")
+		ciWorkflowContains(t, "Raycast's client", step, "run: sh tests/own-network.sh raycast/tests/run-simulator.sh", `RIMOKON_NO_DISCOVERY: "1"`, `RIMOKON_TEST_OWN_NETWORK: "1"`)
+		ciWorkflowExcludes(t, "Raycast's client", step, "continue-on-error:", "        if:")
 	})
 	t.Run("required_names_and_failure", func(t *testing.T) {
 		for _, name := range []string{"plan", "checks", "test", "macos", "nix", "macos-app", "homebrew"} {
@@ -184,7 +190,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		const unpack = `tar -xJf "$archive" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck`
 		const binary = `"$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck"`
 		proofLines(t, shellcheck, `archive="$RUNNER_TEMP/shellcheck-v0.11.0.linux.x86_64.tar.xz"`, fetch, verify, unpack,
-			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh`)
+			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh raycast/tests/run-simulator.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh scripts/linux-signs apps/linux/recentre.sh apps/linux/shot.sh packaging/linux/check-windows.sh`)
 		if strings.Index(shellcheck, fetch) >= strings.Index(shellcheck, verify) || strings.Index(shellcheck, verify) >= strings.Index(shellcheck, unpack) || strings.Index(shellcheck, unpack) >= strings.Index(shellcheck, binary) {
 			t.Error("native ShellCheck must verify the pinned archive before unpacking and running it")
 		}

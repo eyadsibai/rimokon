@@ -14,11 +14,11 @@ remote
 cast
   lg samsung androidtv chromecast dlna:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "Search 1 video, or paste a link" "\U000f0567" "Holiday" "Videos · 1 MB" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "Search 1 video, or paste a link" "\U000f0567" "Holiday" "Videos · 1 MB" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons ["This TV" "living room" "den" "All TVs"]
   firetv roku cec:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "Search 1 video, or paste a link" "\U000f0567" "Holiday" "Videos · 1 MB" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "Search 1 video, or paste a link" "\U000f0567" "Holiday" "Videos · 1 MB" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons []
 remote, with words typed
   lg:
@@ -57,26 +57,26 @@ remote, with a link to a video
 cast, with words typed
   lg samsung androidtv chromecast dlna:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "No video matches" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "No video matches" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons ["This TV" "living room" "den" "All TVs"]
   firetv roku cec:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "No video matches" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "No video matches" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons []
 cast, with a link to a video
   lg samsung androidtv chromecast:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "\U000f05c3  A YouTube video: Play opens it in the TV's YouTube app; Add to queue casts it" "\U000f040a" "Play" "\U000f0415" "Add to queue" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "\U000f05c3  A YouTube video: Play opens it in the TV's YouTube app; Add to queue casts it" "\U000f040a" "Play" "\U000f0415" "Add to queue" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons ["This TV" "living room" "den" "All TVs" "Play" "Add to queue"]
   firetv roku:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "\U000f05c3  A YouTube link: open it in the TV's YouTube app" "\U000f040a" "Play" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
-    buttons ["Play"]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "\U000f05c3  A YouTube link: open it in the TV's YouTube app" "\U000f040a" "Play" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    buttons ["This TV" "living room" "den" "All TVs" "Play"]
   dlna:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "\U000f0339  Play this link on the TV (YouTube and most video sites, via yt-dlp)" "\U000f040a" "Play" "\U000f0415" "Add to queue" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "On" "\U000f0502" "This TV" "living room" "den" "\U000f046b" "All TVs" "\U000f0339  Play this link on the TV (YouTube and most video sites, via yt-dlp)" "\U000f040a" "Play" "\U000f0415" "Add to queue" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons ["This TV" "living room" "den" "All TVs" "Play" "Add to queue"]
   cec:
     1 boxes, 0 sliders, 0 switches, 0 keys
-    says ["\U000f043e" "living room" "Living-room TV · Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "\U000f0339  Play this link on the TV (YouTube and most video sites, via yt-dlp)" "\U000f040a" "Play" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
+    says ["\U000f043e" "living room" "Nothing playing" "/ search · ↑↓ ⏎ play · a queue · f folder · space pause · ←→ seek · n/p next/prev" "\U000f0339  Play this link on the TV (YouTube and most video sites, via yt-dlp)" "\U000f040a" "Play" "NOW PLAYING" "Nothing yet. Pick a video or paste a link." "QUEUE" "Queue videos with + or a, or play a whole folder with f."]
     buttons ["Play"]

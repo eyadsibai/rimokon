@@ -21,10 +21,10 @@ extension AppTests {
         try await until("a step") { Fake.actions() == ["-t =living vol up"] && settled(menu) }
         says(muted: true)
         menu.toggleMute()
-        try await until("mute") { Fake.actions().last == "mute" && settled(menu) && menu.muted }
+        try await until("mute") { Fake.actions().last == "-t =living mute" && settled(menu) && menu.muted }
         says(muted: false)
         menu.toggleMute()
-        try await until("unmute") { Fake.actions().last == "unmute" && settled(menu) && !menu.muted }
+        try await until("unmute") { Fake.actions().last == "-t =living unmute" && settled(menu) && !menu.muted }
 
         let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
         defer { shown.close() }

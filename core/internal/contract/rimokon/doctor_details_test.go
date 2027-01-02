@@ -172,7 +172,7 @@ kind = 'sonos'
 		{Group: "config", Title: "commands go to", Status: doctor.OK, Detail: "living"},
 		{Group: "config", Title: "droid", Status: doctor.Fail, Detail: "api_port = 70000 isn't a port number, so rimokon won't connect", Fix: "set tv.droid.api_port" + ports},
 		{Group: "config", Title: "droid2", Status: doctor.Fail, Detail: "pair_port = ² isn't a port number, so rimokon won't connect", Fix: "set tv.droid2.pair_port" + ports},
-		{Group: "config", Title: "living", Status: doctor.Warn, Detail: "the cast field is ignored on a lg TV (only androidtv takes it)", Fix: `remove cast from [tv.living] or set cast = "no" there`},
+		{Group: "config", Title: "living", Status: doctor.Warn, Detail: "the cast field is ignored on this TV (kind = lg): only androidtv takes it", Fix: `remove cast from [tv.living] or set cast = "no" there`},
 		{Group: "config", Title: "living", Status: doctor.Fail, Detail: "linked to a speaker that isn't set up: gone", Fix: "rimokon -t living link <speaker|none>"},
 		{Group: "config", Title: "odd", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use lg, samsung, androidtv, firetv, roku, chromecast, dlna or cec"},
 		{Group: "config", Title: "bare", Status: doctor.Fail, Detail: "no address", Fix: "rimokon setup"},

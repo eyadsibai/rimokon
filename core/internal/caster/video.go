@@ -26,6 +26,7 @@ type Stream struct {
 	Transfer        string  // a recognised PQ or HLG transfer, otherwise empty
 	Width, Height   int     // 0 when unknown
 	FPS             float64 // frames a second, 0 when unknown
+	Rate, Channels  int     // of sound: samples a second, and channels; 0 when unknown
 	Default         bool    // played unless another is picked
 	AttachedPicture bool    // album artwork, not a moving picture
 }
@@ -95,6 +96,7 @@ func infoOf(o *py.Object) Info {
 			PixFmt: text(s.Get("pix_fmt")), FPS: frameRate(s), Default: py.Truthy(py.AsObject(s.Get("disposition")).Get("default")),
 			AttachedPicture: py.Truthy(py.AsObject(s.Get("disposition")).Get("attached_pic"))}
 		st.Width, st.Height = size(s)
+		st.Rate, st.Channels = int(number(s.Get("sample_rate"))), int(number(s.Get("channels")))
 		if i.Format == "ogg" && st.Type == "audio" && i.first("audio") == nil { // it has them with its sound
 			tags = py.AsObject(s.Get("tags"))
 		}
@@ -235,6 +237,8 @@ type Target struct {
 
 	WAV bool   // an LG's DLNA player: sound that's converted for it is WAV, not MP3 (sound)
 	TV  lister // one that says what it plays as it is, asked only for sound; nil for none
+
+	Speakers *device.SpeakerFormats // what they play as it is, when it isn't a TV
 }
 
 // lister is a DLNA TV, or a broadcast's: the types that it says it plays, nil when it doesn't say.

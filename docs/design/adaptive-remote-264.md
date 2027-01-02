@@ -26,7 +26,7 @@ A TV counts only when it's on, says what's in front, and its answer came from th
 The title and the place of a video come from the TV's own word:
 
 - **An LG** says them for YouTube only, and only over its open connection (`rimokon tv pipe`), which links to the TV's YouTube app while that's in front. Its status doesn't have them.
-- **A Fire TV, and an Android TV** with network debugging, say them for any app that has a media session, in their status too. They name the app that plays, which needn't be the one in front. They give no length, and no place either when the app has none, as in a live broadcast.
+- **A Fire TV, and an Android TV** with network debugging, say them for any app that has a media session, in their status too. They name the app that plays, which needn't be the one in front. They give no length, and no place either when the app has none, as in a live broadcast. While the app that plays is the one in front, `playing` has `actions` too: which of `play`, `pause`, `stop`, `prev`, `next`, `rew` and `ff` the app says it takes. That's in the answer that's read anyway, so the TV isn't asked anything more. What the app calls its own buttons isn't read as part of it. The remotes' playback keys are always there, and don't follow this list. `rimokon tv playing` leaves it out, as it doesn't know which app is in front.
 
 The Linux app and the Mac app show them with a bar to jump in the video, and the phone in a card with ten seconds back and forward. All three jump over that open connection, and only in a video with a known length, so not on an Android TV or a Fire TV, and not in an ad. None of them shows them while an input is on.
 
@@ -59,7 +59,6 @@ Sonos rooms and HEOS speakers can play together. `rimokon speaker group --json` 
 ## What's left
 
 - **The volume of a whole group.** One press changes one speaker.
-- **An Android TV app's own list of what it takes.** Each app says which of play, pause, next and seek it offers. The keys are always there, and don't follow that.
 - **The keys on an input.** They're the usual ones. Which of them reach a device behind the TV has to be tried on a real LG with one plugged in.
 
 The tests are in [`core/internal/remotecontrol`](../../core/internal/remotecontrol/), [`core/internal/web`](../../core/internal/web/) (the phone), [`core/internal/contract/linuxapp`](../../core/internal/contract/linuxapp/) and [`macos/Tests`](../../macos/Tests/). They use simulators only.

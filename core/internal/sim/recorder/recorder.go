@@ -1,7 +1,8 @@
 // Package recorder is a stand-in for the programs that record a microphone, for the tests of talking to a TV:
-// PipeWire's pw-record and ALSA's arecord. No microphone is touched.
+// PipeWire's pw-record and ALSA's arecord, and on a Mac Rimokon Sound, which macOS's open starts. No microphone is
+// touched.
 //
-// They take the arguments and give the sound as the real ones do, read from their sources: pw-cat.c of PipeWire
+// The first two take the arguments and give the sound as the real ones do, read from their sources: pw-cat.c of PipeWire
 // 0.3.48, 0.3.65, 1.0.5, 1.2.7, 1.4.2 and 1.6.0 (https://github.com/PipeWire/pipewire, src/tools) and
 // aplay.c of alsa-utils 1.2.9 (https://github.com/alsa-project/alsa-utils). pw-record gives its sound in blocks of
 // 4096 bytes, and what's left of it when it's asked to end. Both then end with exit code 1.
@@ -12,11 +13,14 @@
 //	                   nothing ever comes, as with no microphone
 //	MIC_STUB_THEN      what comes after that: nothing (""), noise, silence, or gone (it ends by itself, as when the
 //	                   microphone is pulled out). noise and silence come as fast as from a real microphone
-//	MIC_STUB_FAILS     the names of those that end at once with an error, as without PipeWire or without a sound card
+//	MIC_STUB_FAILS     the names of those that end at once with an error, as without PipeWire or without a sound card.
+//	                   open starts nothing then, and RimokonSound breaks down without a word
+//	MIC_STUB_WHY       what Rimokon Sound says in place of any sound, as when it may not use the microphone
 //	MIC_STUB_PIPEWIRE  pw-record's version, default 1.6. Before 1.4 it has no --raw, and gives plain samples without
 //	                   it; 0.3.48 only writes files
 //	MIC_STUB_STUBBORN  1: it goes on when it's asked to end
-//	MIC_STUB_SLOW      how long pw-record takes to say what it can, as on a busy computer (150ms, say)
+//	MIC_STUB_SLOW      how long pw-record takes to say what it can, and Rimokon Sound to start, as on a busy computer
+//	                   (150ms, say)
 //	MIC_STUB_LOG       the file to which each adds an Entry when it starts to record, and one when it's asked to end
 package recorder
 
@@ -80,8 +84,8 @@ func (e Entry) write() {
 	f.Write(append(b, '\n'))
 }
 
-// Programs are both, by name.
-var Programs = map[string]func(args []string) int{"pw-record": PipeWire, "arecord": ALSA}
+// Programs are all of them, by name.
+var Programs = map[string]func(args []string) int{"pw-record": PipeWire, "arecord": ALSA, "open": Open, RimokonSound: Microphone}
 
 // Main is a test binary's start: run under one of the names, it's that program, and doesn't return.
 func Main() {
@@ -196,14 +200,23 @@ func record(name string, args []string, out io.Writer, atEnd func() error) int {
 	asked := make(chan os.Signal, 2)
 	signal.Notify(asked, syscall.SIGTERM, syscall.SIGINT)
 	Entry{Name: name, Argv: args}.write()
+	gone := sounds(name, out, asked)
+	atEnd()
+	if gone {
+		fmt.Fprintln(os.Stderr, "stream node 57 error: no target node available")
+	}
+	return 1
+}
+
+// sounds gives the sound to out until it's asked to end, or nobody takes it any more. gone is whether the microphone was
+// before that.
+func sounds(name string, out io.Writer, asked <-chan os.Signal) (gone bool) {
 	if said, err := os.ReadFile(os.Getenv("MIC_STUB_SOUND")); err == nil {
 		out.Write(said)
 	}
 	then := os.Getenv("MIC_STUB_THEN")
 	if then == "gone" {
-		atEnd()
-		fmt.Fprintln(os.Stderr, "stream node 57 error: no target node available")
-		return 1
+		return true
 	}
 	more := Noise()
 	if then != "noise" {
@@ -216,12 +229,13 @@ func record(name string, args []string, out io.Writer, atEnd func() error) int {
 		case s := <-asked:
 			Entry{Name: name, End: s.String()}.write()
 			if os.Getenv("MIC_STUB_STUBBORN") == "" {
-				atEnd()
-				return 1
+				return false
 			}
 		case <-tick.C:
 			if then == "noise" || then == "silence" {
-				out.Write(more)
+				if _, err := out.Write(more); err != nil {
+					return false
+				}
 			}
 		}
 	}

@@ -74,7 +74,8 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	defer cancel()
 
 	p := &pipe{s: s, out: out, look: make(chan struct{}, 1)}
-	p.watch = &androidshell.Watch{Ask: p.ask, SeekTo: s.player(s.tv()).SeekTo, Tick: pollTick, Mu: &p.mu, Emit: p.emit, Say: p.say, Look: p.look}
+	p.watch = &androidshell.Watch{Ask: p.ask, SeekTo: s.player(s.tv()).SeekTo, Tick: pollTick, Mu: &p.mu, Emit: p.emit, Say: p.say, Look: p.look,
+		Front: func() string { return p.app }}
 	p.mu.Lock()
 	p.emit(jsonv.NewObject().Set("ready", true).Set("keyboard", true).Set("pad", "dpad"))
 	p.mu.Unlock()

@@ -41,6 +41,7 @@ type renderer struct {
 	sent []string
 	// what it answers: its player's state and its volume ("" leaves CurrentVolume out)
 	state, volume string
+	muted         string // and whether it's muted ("" leaves CurrentMute out)
 	// the actions it refuses, with a 500 and a SOAP fault
 	refuse map[string]bool
 	// What came, byte by byte, and what it answers otherwise (client_test.go)
@@ -135,6 +136,7 @@ func newRenderer(t *testing.T) *renderer {
 }
 
 var tag = regexp.MustCompile(`<(\w+)>([^<]*)</(\w+)>`)
+var desiredMute = regexp.MustCompile(`<DesiredMute>([^<]*)</DesiredMute>`)
 
 func (r *renderer) serve(w http.ResponseWriter, req *http.Request) {
 	if req.Method == "GET" {
@@ -198,6 +200,14 @@ func (r *renderer) serve(w http.ResponseWriter, req *http.Request) {
 	case "GetVolume":
 		if r.volume != "" {
 			out = "<CurrentVolume>" + r.volume + "</CurrentVolume>"
+		}
+	case "SetMute":
+		if m := desiredMute.FindSubmatch(body); m != nil && r.muted != "" {
+			r.muted = string(m[1])
+		}
+	case "GetMute":
+		if r.muted != "" {
+			out = "<CurrentMute>" + r.muted + "</CurrentMute>"
 		}
 	}
 	service := rc

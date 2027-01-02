@@ -56,6 +56,7 @@ type handed struct {
 	cover          string  // the address of a song's picture, "" for none
 	start          float64 // for a Cast device, which can start further in
 	seekable, live bool
+	length         float64         // in seconds, for speakers; 0: not known
 	app            string          // instead of all that: a YouTube video for the TV's YouTube app
 	until          context.Context // it isn't to be sent once this is done; nil for never
 	token          string          // the part of url that only this service has; "" for a link elsewhere
@@ -625,6 +626,7 @@ func (c *castScreen) place() (float64, bool, float64) {
 // found again when it doesn't answer.
 type tv struct {
 	name, host, via string
+	speakers        *speakers // what it is instead, when via is viaSpeakers
 
 	screen    screen
 	model     string   // a Cast device's
@@ -633,6 +635,7 @@ type tv struct {
 	lg        bool     // an LG's DLNA renderer, which answers for the video before after a load (#629)
 	late      bool     // an LG's player that came up while it was looked for: it may not take its first video (#690)
 	wasOn     bool     // a Cast device has said in this queue that its TV is on: one that never does isn't believed about standby
+	stayedOff bool     // it was woken in vain, so it isn't again
 }
 
 // sleeps is a screen that can say whether its TV is off.
@@ -659,7 +662,8 @@ type finder struct {
 	stands   func(ctx context.Context, host string) []string
 	settle   time.Duration                                             // a TV that's just been woken needs a moment more
 	on       func(ctx context.Context, name, host string) device.Power // whether an LG says it's on (nil: not asked)
-	wakeWait time.Duration                                             // maximum time for the LG renderer after a wake (zero: one minute)
+	wakeWait time.Duration                                             // maximum time for the LG renderer after a wake, or for a TV whose own app is to open (zero: one minute)
+	app      func(name, host string) appTV                             // a TV with its own app, as its driver reaches it (nil: not asked)
 }
 
 // searchPort is the UDP port a search goes out from: the casting port, which the firewall
@@ -696,7 +700,7 @@ func newFinder(port func() int, log func(level, line string), debug bool) *finde
 			}
 			return &castScreen{s: s, log: log, answered: answers}, model, nil
 		},
-		kind: kindOf, known: inSettings, where: settingsTV}
+		kind: kindOf, known: inSettings, where: settingsTV, app: openApp}
 }
 
 // driverConfig is the TV on this line, for its driver.
@@ -906,6 +910,9 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 		}
 		return nil
 	}
+	if t.stayedOff && !on {
+		return why // it was woken in vain already
+	}
 	if t.late = on; on { // one that's woken gets its moment before the load
 		note("Waiting for the TV's player…")
 	} else {
@@ -917,6 +924,9 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 		if woken := f.beam(ctx, t.name, "", wait, "tv", "on"); away && !woken {
 			if ctx.Err() != nil {
 				return ctx.Err()
+			}
+			if !device.About(f.kind(t.name)).WakeOnLAN { // nothing turns it on, so rimokon on knows no more
+				return why
 			}
 			return errAwayOff // no use in waiting for it
 		}

@@ -1,6 +1,7 @@
 package caster
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"errors"
@@ -92,6 +93,9 @@ func (c *client) checkTakeover(o *other) error {
 	}
 	if py.Truthy(st.Get("group")) {
 		return errors.New("the previous background service is broadcasting; nothing was added; use rimokon cast stop or rimokon cast play")
+	}
+	if text(st.Get("via")) == viaSpeakers {
+		return errors.New("the previous background service is playing on speakers; nothing was added; use rimokon cast stop or rimokon cast play")
 	}
 	o.queueKey = queueKey(st)
 	if o.queueKey == "" {
@@ -212,6 +216,14 @@ type addRecovery struct {
 	token, queueKey, host, via string
 }
 
+// endsMessage ends the message that a film waits for. It gives up before the command has to be answered (replyWait), so
+// that a failure is still told.
+func endsMessage(name string) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	return ClearMessage(ctx, name)
+}
+
 func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 	switch cmd {
 	case messageCheck, messageHold, messageReturn, messageTimeout:
@@ -233,7 +245,7 @@ func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 			fallthrough
 		case "next", "prev", "jump", "play", "resume", "restart", "toggle", "stop", "clear":
 			if !f.resuming {
-				if err := ClearMessage(f.name); err != nil {
+				if err := endsMessage(f.name); err != nil {
 					return err
 				}
 			}

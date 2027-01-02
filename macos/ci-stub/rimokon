@@ -1,38 +1,47 @@
 #!/bin/sh
-# A stand-in rimokon for CI screenshots of the app: a living-room LG TV and a Sonos. What's on the TV is
-# the word in /tmp/beamshots/on: youtube, input, or Netflix without one. What's cast is the word in
-# /tmp/beamshots/cast: none, elsewhere (on another TV), or a film on this one without it. (The thumbnails are
-# shots.swift's.)
-# With /tmp/beamshots/speakers there it's a home with three Sonos and no TV.
+# A stand-in rimokon for the pictures that CI takes of the Mac app (screenshots.sh). It answers as the real one does
+# for an LG with a soundbar in the living room and a second TV in the bedroom. What's going on there is the word in
+# these files, in the folder that also has the films' pictures (films/):
+#   on        what's on the TV: youtube, input, or Netflix without one
+#   cast      what's cast: none, elsewhere (on the other TV), or a film on this one without it
+#   speakers  it's there in a home with three speakers and no TV
+#   listens   it's there when the living room's TV is an Android TV, which listens as soon as it's asked to
+# The jump that the app asks for is written to the file sought.
+shots=${SHOTS:-/tmp/rimokon-shots}
+word() { cat "$shots/$1" 2>/dev/null; }
+
 if [ "$1" = cast ]; then
-case "$2" in
-  videos) cat <<'JSON'
-[{"path":"/tmp/v/lisbon.mkv","name":"Weekend in Lisbon.mkv","folder":"~/Movies","size":2876134947,"position":0,"thumb":"/tmp/beamshots/0.jpg"},
- {"path":"/tmp/v/reef.mp4","name":"The Reef - nature documentary.mp4","folder":"~/Movies","size":1529241752,"position":1312,"thumb":"/tmp/beamshots/1.jpg"},
- {"path":"/tmp/v/hike.mp4","name":"Mountain hike.mp4","folder":"~/Videos","size":829241752,"position":0,"thumb":"/tmp/beamshots/2.jpg"},
- {"path":"/tmp/v/recital.mov","name":"Piano recital.mov","folder":"~/Videos","size":429241752,"position":0,"thumb":"/tmp/beamshots/3.jpg"}]
+  case "$2" in
+    videos) sed "s|FILMS|$shots|" <<'JSON'
+[{"path":"/Users/demo/Movies/The Last Crossing.mp4","name":"The Last Crossing.mp4","folder":"~/Movies","size":1424000000,"subtitles":false,"position":0,"duration":3120,"thumb":"FILMS/last-crossing.jpg"},
+ {"path":"/Users/demo/Movies/Night Train.mp4","name":"Night Train.mp4","folder":"~/Movies","size":2710000000,"subtitles":false,"position":2472,"duration":5640,"thumb":"FILMS/night-train.jpg"},
+ {"path":"/Users/demo/Movies/Lighthouse.mp4","name":"Lighthouse.mp4","folder":"~/Movies","size":1126000000,"subtitles":false,"position":0,"duration":0,"thumb":"FILMS/lighthouse.jpg"},
+ {"path":"/Users/demo/Movies/Mountain Hike.mp4","name":"Mountain Hike.mp4","folder":"~/Movies","size":604000000,"subtitles":false,"position":0,"duration":0,"thumb":"FILMS/mountain-hike.jpg"},
+ {"path":"/Users/demo/Movies/Kites.mp4","name":"Kites.mp4","folder":"~/Movies","size":806000000,"subtitles":false,"position":0,"duration":1470,"thumb":"FILMS/kites.jpg"}]
 JSON
-  ;;
-  watch)
-    while :; do
-      tv=living_room
-      case $(cat /tmp/beamshots/cast 2>/dev/null) in
-        none) echo '{"state":"idle"}'; sleep 1; continue ;;
-        elsewhere) tv=bedroom ;;
-      esac
-      echo '{"state":"playing","title":"The Reef - nature documentary","src":"/tmp/v/reef.mp4","position":1312,"duration":3120,"index":0,"tv":"'$tv'","queue":[{"title":"The Reef - nature documentary"},{"title":"Mountain hike"},{"title":"Piano recital"}]}'
-      sleep 1
-    done ;;
-  *) exit 0 ;;
-esac
-exit
+      ;;
+    watch)
+      while :; do
+        tv=living_room now=$(word cast)
+        [ -e "$shots/speakers" ] && now=none
+        case $now in
+          none) echo '{"state":"idle","message":"","index":-1,"queue":[]}'; sleep 1; continue ;;
+          elsewhere) tv=bedroom ;;
+        esac
+        # (With echo, which ends this when nobody reads it any more)
+        echo '{"state":"playing","message":"","waiting":false,"index":0,"title":"The Last Crossing.mp4","src":"/Users/demo/Movies/The Last Crossing.mp4","kind":"file","position":1312,"duration":3120,"mode":"direct","subtitles":false,"resumed_from":0,"via":"dlna","queue":[{"title":"The Last Crossing.mp4","src":"/Users/demo/Movies/The Last Crossing.mp4","kind":"file","duration":3120},{"title":"Night Train.mp4","src":"/Users/demo/Movies/Night Train.mp4","kind":"file","duration":5640},{"title":"Kites.mp4","src":"/Users/demo/Movies/Kites.mp4","kind":"file","duration":1470}],"tv":"'$tv'"}'
+        sleep 1
+      done ;;
+  esac
+  exit 0
 fi
-if [ -e "${SHOTS:-/tmp/beamshots}/speakers" ]; then
+
+if [ -e "$shots/speakers" ]; then
   case "$*" in
     *"status --json"*) cat <<'JSON'
 {"tv":{"id":"","reachable":false},"tvs":[],"scenes":[],"setup":{"configured":true},
- "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true,"can_group":true},
- "speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20"},{"id":"den","kind":"sonos","kind_name":"Sonos","host":"192.168.1.21"},{"id":"bathroom","kind":"sonos","kind_name":"Sonos","host":"192.168.1.22"}]}
+ "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true,"can_group":true},
+ "speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","current":true},{"id":"den","kind":"sonos","kind_name":"Sonos","host":"192.0.2.21"},{"id":"bathroom","kind":"sonos","kind_name":"Sonos","host":"192.0.2.22"}]}
 JSON
       exit ;;
     *"speaker group --json")
@@ -40,23 +49,36 @@ JSON
       exit ;;
   esac
 fi
+
 case "$*" in
-  "status --json"*)
-    app='"app":"netflix","app_name":"Netflix"' mode=basic controls=
-    case $(cat /tmp/beamshots/on 2>/dev/null) in
-      youtube) app='"app":"youtube.leanback.v4","app_name":"YouTube"' mode=youtube controls='{"action":"search_youtube","enabled":true}' ;;
-      input) app='"app":"com.webos.app.hdmi2","app_name":"HDMI 2"' mode=hdmi controls='{"action":"inputs","enabled":true}' ;;
+  *"status --json"*)
+    # A film that's cast to an LG is in its media player
+    case $(word cast) in
+      none|elsewhere) app='"app":"netflix","app_name":"Netflix","app_builtin":""' ;;
+      *) app='"app":"com.webos.app.mediadiscovery","app_name":"Media player","app_builtin":"mediaPlayer"' ;;
     esac
-    sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\":\"\"/$app/; s/MODE/$mode/; s/\"CONTROLS\"/$controls/" <<'JSON'
-{"tv":{"id":"living_room","backend":"lg","reachable":true,"power":"Active","APP":"","app_builtin":"","on":true,"volume":18,"muted":false,"endpoint":"192.168.1.10:3001","wake_target":"",
-       "schedule":{"id":"1","at":"TODAYT23:00:00Z","command":"off"}},
- "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true},
- "contextual":{"mode":"MODE","target":"living_room","route":"tv","controls":["CONTROLS"]},
+    keys='"mode":"basic","controls":[]'
+    case $(word on) in
+      youtube)
+        app='"app":"youtube.leanback.v4","app_name":"YouTube","app_builtin":""'
+        keys='"mode":"youtube","route":"tv","controls":[{"action":"search_youtube","enabled":true}]' ;;
+      input)
+        app='"app":"com.webos.app.hdmi2","app_name":"HDMI 2","app_builtin":""'
+        keys='"mode":"hdmi","route":"tv","controls":[{"action":"inputs","enabled":true}]' ;;
+    esac
+    kind=lg name="LG webOS"
+    [ ! -e "$shots/listens" ] || kind=androidtv name="Android TV"
+    sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\"/$app/; s/\"KEYS\"/$keys/; s/KIND NAME/$name/; s/KIND/$kind/" <<'JSON'
+{"tv":{"id":"living_room","backend":"KIND","kind_name":"KIND NAME","reachable":true,"power":"Active","APP","on":true,"screen_off":false,"volume":12,"muted":false,"can_level":true,"can_cast":true,
+       "endpoint":"192.0.2.10:3001","wake_target":"","schedule":{"id":"1","at":"TODAYT23:00:00Z","command":"off"}},
+ "speaker":{"id":"soundbar","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true,"can_group":false},
+ "contextual":{"target":"living_room","KEYS"},
  "setup":{"configured":true},
- "tvs":[{"id":"living_room","kind":"lg","host":"192.168.1.10","current":true},{"id":"bedroom","kind":"androidtv","host":"192.168.1.11","current":false}],
- "scenes":[{"name":"movie","description":"Movie night"},{"name":"night","description":"Late night"},{"name":"off","description":"Everything off"}]}
+ "tvs":[{"id":"living_room","kind":"KIND","host":"192.0.2.10","can_cast":true,"speaker":"soundbar","current":true},{"id":"bedroom","kind":"samsung","host":"192.0.2.11","can_cast":true,"speaker":"","current":false}],
+ "speakers":[{"id":"soundbar","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","current":true}],
+ "scenes":[{"name":"movie","description":"Movie night"},{"name":"music","description":"Music only"},{"name":"night","description":"Late night"}]}
 JSON
-  ;;
+    ;;
   *"apps --json") cat <<'JSON'
 {"tv":"living_room","kind":"lg","checked":true,
  "apps":[{"name":"Netflix","label":"Netflix","id":"netflix","available":true},
@@ -64,24 +86,26 @@ JSON
          {"name":"Prime Video","label":"Prime Video","id":"amazon","available":true},
          {"name":"Plex","label":"Plex","id":"cdp-30","available":true}]}
 JSON
-  ;;
-  "library list --json") echo '[{"name":"home","kind":"jellyfin","url":"http://192.168.1.70:8096","signed_in":true}]' ;;
-  "library recent --json"*|"library search "*) cat <<'JSON'
-[{"id":"home:a1","src":"library:home:a1","library":"home","server":"jellyfin","type":"movie","title":"Arrival","year":2016,"show":"","season":null,"episode":null,"duration":6960,"subtitles":true,"stream":"","thumb":"/tmp/beamshots/0.jpg","position":0},
- {"id":"home:s1","src":"library:home:s1","library":"home","server":"jellyfin","type":"episode","title":"Good News About Hell","year":2022,"show":"Severance","season":1,"episode":1,"duration":3420,"subtitles":true,"stream":"","thumb":"/tmp/beamshots/1.jpg","position":1312}]
+    ;;
+  "library list --json") echo '[{"name":"home","kind":"jellyfin","url":"http://192.0.2.70:8096","signed_in":true}]' ;;
+  "library recent --json"*|"library search "*) sed "s|FILMS|$shots|" <<'JSON'
+[{"id":"home:a1","src":"library:home:a1","library":"home","server":"jellyfin","type":"movie","title":"The Last Crossing","year":2016,"show":"","season":null,"episode":null,"duration":3120,"subtitles":true,"stream":"","thumb":"FILMS/last-crossing.jpg","position":0},
+ {"id":"home:s1","src":"library:home:s1","library":"home","server":"jellyfin","type":"episode","title":"The Keeper","year":2022,"show":"Lighthouse","season":1,"episode":1,"duration":3420,"subtitles":true,"stream":"","thumb":"FILMS/lighthouse.jpg","position":1312}]
 JSON
-  ;;
+    ;;
   *"tv pipe"*)
-    echo '{"target":{"id":"living_room","endpoint":"192.168.1.10:3001"}}'
-    echo '{"ready":true,"power":"Active"}'
+    echo '{"target":{"id":"living_room","endpoint":"192.0.2.10:3001"}}'
+    holds=
+    [ ! -e "$shots/listens" ] || holds=',"pad":"dpad","hold_keys":["UP","DOWN","LEFT","RIGHT","ENTER","HOME","BACK","VOICE"]'
+    echo '{"ready":true,"power":"Active"'"$holds"'}'
     while sleep 1; do   # what YouTube plays, as long as it's on the TV
-      case $(cat /tmp/beamshots/on 2>/dev/null) in
+      case $(word on) in
         youtube) echo '{"playing":{"app":"YouTube","id":"a1","title":"Boats at night","channel":"Harbour Films","state":"playing","position":62,"duration":213}}' ;;
         *) echo '{"playing":null}' ;;
       esac
     done &
-    cat >/dev/null
+    while read -r line; do [ "$line" != "hold VOICE" ] || echo '{"talk":"listening"}'; done
     kill $! ;;
-  *"cast seek "*) for to; do :; done; echo "$to" > /tmp/beamshots/sought ;;   # (screenshots.sh looks)
+  *"cast seek "*) for to; do :; done; echo "$to" > "$shots/sought" ;;   # (screenshots.sh looks)
   *) exit 0 ;;
 esac
