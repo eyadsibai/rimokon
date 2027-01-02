@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -37,6 +38,10 @@ const (
 	nowhere = "127.0.0.9"          // a loopback address nothing answers on
 	config  = "config/beam/config.toml"
 	scenes  = "config/beam/scenes"
+
+	baseHomeApp = "com.webos.app.home"
+	baseBrowser = "com.webos.app.browser"
+	baseYouTube = "youtube.leanback.v4"
 )
 
 // to is changes to the simulator (lg.Sim.Set says what there is).
@@ -151,6 +156,22 @@ func stateOf(t *testing.T, sim *contract.Sim) (s lg.State) {
 	t.Helper()
 	sim.State(&s)
 	return s
+}
+
+// baseWantApp checks which app is on screen, and baseWantLaunches what the TV was told to open.
+func (h *home) baseWantApp(want string) {
+	h.t.Helper()
+	if got := h.state().App; got != want {
+		h.t.Errorf("app %q, want %q", got, want)
+	}
+}
+
+func (h *home) baseWantLaunches(want ...lg.Launch) {
+	h.t.Helper()
+	got := h.state().Launches
+	if len(got) != len(want) || (len(want) != 0 && !reflect.DeepEqual(got, want)) {
+		h.t.Errorf("launches %+v, want %+v", got, want)
+	}
 }
 
 // wantPower and wantVolume check the TV's.
