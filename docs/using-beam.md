@@ -1022,7 +1022,7 @@ Some Android TVs and Google TVs take what you say to this computer, the way they
 |---|---|
 | In a terminal | `rimokon voice`, talk, and press Enter when you're done |
 | In the terminal's remote | `rimokon remote`, press `v`, talk, and press Enter when you're done. With `RIMOKON_REMOTE_KEY_EVENTS=1` in a terminal that supports it ([above](#holding-a-remote-key)), hold `v` while you talk |
-| In the Remote window | Hold the microphone key under Home, or `v`, while you talk |
+| In the Remote window | Hold the microphone key under Home, or `v`, while you talk. With VoiceOver on a Mac, press the key, and once more when you're done |
 
 - **It has to be a TV that listens.** Each TV says whether it does when Rimokon connects. If yours doesn't, the Remote window has no microphone key, and `rimokon voice` says that the TV can't listen to what you say.
 - **On Linux it needs `pw-record` or `arecord`.** Most desktops have one of them already, and `rimokon doctor` says whether yours does ([how to get one](install.md#what-each-program-is-for)). They record from your system's default microphone.
