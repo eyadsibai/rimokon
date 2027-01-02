@@ -40,7 +40,17 @@ A *rimokon* (リモコン) is what people in Japan call a remote control. This o
 - **Small.** The program is one file of about 18 MB on Linux. Casting also needs FFmpeg, which most packages bring.
 - **Tested on every change** against simulated TVs. We also use one real TV, and [this table](#will-it-work-with-my-tv) says how each kind is tested.
 
-With it you can:
+Here is Rimokon beside two other ways to control a TV: a remote made for one device, and an app that you install on the TV. What Rimokon can do depends on the TV, so [look up yours](#will-it-work-with-my-tv).
+
+| | A remote for one device | An app on the TV | Rimokon |
+|---|---|---|---|
+| **TVs and speakers** | One TV, or TVs of one make | TVs that can run its app | TVs and speakers from different makers |
+| **What goes on the TV** | Nothing | Its app | Nothing for the remote and casting. A second screen needs an app |
+| **Beyond the remote** | Usually nothing | What its app can do | Films with subtitles, YouTube, Jellyfin and Plex, one video on several TVs, and on some Linux desktops the TV as a second screen |
+| **Where you use it** | In your hand, or in its own app | In the program that goes with it | In a terminal, in the Omarchy bar or the Mac menu bar, on your phone, in your browser, or through an AI agent |
+| **What you install** | Nothing, or its own app | The app on each TV, and the program that goes with it | One program, on a computer with Linux or macOS. That computer has to be on, also when you use your phone |
+
+With Rimokon you can:
 
 - **Control any TV by name.** Turn it on or off, change the volume, open an app, press its keys.
 - **Presentations:** `rimokon present living_room talk.pdf` shows a PDF, slides or a folder of photos on one TV or several. Turn the pages from the terminal, a key binding or your phone. See [presentations](docs/using-beam.md#present-photos-a-pdf-or-slides).
