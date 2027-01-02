@@ -43,7 +43,7 @@ type Presses struct {
 	opening int       // connections being opened
 	began   time.Time // since when the last one was
 	opened  time.Time // when the last one was open
-	dropped time.Time // when a press was last too late
+	hung    time.Time // when the last press was given up that the TV had, or was asked something for: it hung on it
 	said    time.Time // when it was last said that presses were dropped
 	sent    bool      // one was handed over since
 	ended   bool
@@ -92,6 +92,7 @@ type Press struct {
 	state state
 	gone  chan struct{} // closes when it's late
 
+	asking   int       // waits for what the TV was asked before the key can go (Until)
 	behind   bool      // it waited for Rimokon to do something else first: as with a connection, OpenWait
 	underway time.Time // when the TV had done a first part of it (Underway)
 	onLate   func()    // called once it's late, if set
@@ -129,12 +130,12 @@ func (p *Presses) start(k *Press) *Press {
 }
 
 // left is how long the press may still wait, with of.mu held. A press that waits for a connection may be older,
-// unless it's opened again only because the TV hung on an earlier press, which this one was behind.
+// unless that's opened again only because the TV hung on a press, and this one was behind it.
 func (k *Press) left() time.Duration {
 	p, wait := k.of, k.of.wait
 	unopened := p.opening > 0 || k.made.Before(p.opened)
-	hung := k.made.Before(p.dropped) && p.dropped.Before(p.began)
-	if k.behind || unopened && !hung {
+	behindOneThatHung := k.made.Before(p.hung) && p.hung.Before(p.began)
+	if k.behind || unopened && !behindOneThatHung {
 		wait = p.openWait
 	}
 	return max(wait-time.Since(k.made), p.wait-time.Since(k.underway))
@@ -160,14 +161,16 @@ func (k *Press) expire() {
 // drop makes the press late, with of.mu held; what it returns tells the person, without it. A press
 // made before they were last told is part of what they were told about.
 func (k *Press) drop() (tell func()) {
+	p := k.of
+	if k.state == sent || k.asking > 0 && p.opening == 0 {
+		p.hung = time.Now()
+	}
 	k.state = late
 	close(k.gone)
 	onLate := k.onLate
 	if onLate == nil {
 		onLate = func() {}
 	}
-	p := k.of
-	p.dropped = time.Now()
 	if p.ended || k.made.Before(p.said) || !p.sent && time.Since(p.said) < again {
 		return onLate
 	}
@@ -290,16 +293,31 @@ func Numbered(ctx context.Context) bool {
 // Until is ctx, done also once its press is too late (its cause is ErrLate then): for a wait before Go.
 func Until(ctx context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancelCause(ctx)
-	if k, _ := ctx.Value(pressKey{}).(*Press); k != nil {
-		go func() {
-			select {
-			case <-k.gone:
-				cancel(ErrLate)
-			case <-ctx.Done():
-			}
-		}()
+	k, _ := ctx.Value(pressKey{}).(*Press)
+	if k == nil {
+		return ctx, func() { cancel(nil) }
 	}
-	return ctx, func() { cancel(nil) }
+	k.waits(1)
+	over := sync.OnceFunc(func() { k.waits(-1) })
+	go func() {
+		defer over()
+		select {
+		case <-k.gone:
+			cancel(ErrLate)
+		case <-ctx.Done():
+		}
+	}()
+	return ctx, func() {
+		cancel(nil)
+		over()
+	}
+}
+
+// waits counts the waits that Until ends.
+func (k *Press) waits(n int) {
+	k.of.mu.Lock()
+	defer k.of.mu.Unlock()
+	k.asking += n
 }
 
 // Now is a press made now by ctx's remote, nil when it has none.

@@ -41,6 +41,17 @@ func Unanswered(c net.Conn) (n int, err error) {
 	return n, err
 }
 
+// HungUp says whether the other end has ended c already, as the system knows it: what's written from now on is for
+// nobody. Whoever reads c knows it only once it has read what came before that.
+func HungUp(c net.Conn) bool {
+	var is bool
+	err := control(c, func(fd int) (err error) {
+		is, err = hungUp(fd)
+		return err
+	})
+	return err == nil && is
+}
+
 // control does f with c's TCP socket.
 func control(c net.Conn, f func(fd int) error) error {
 	if t, ok := c.(*tls.Conn); ok {

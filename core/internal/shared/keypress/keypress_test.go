@@ -243,8 +243,15 @@ func TestOpening(t *testing.T) {
 // it's the TV that doesn't answer, and they would all land seconds late. One made since then waits for the connection.
 func TestOpenedAgainAfterAHang(t *testing.T) {
 	p := New(func(string) {})
-	hung, behind := p.At("first", ago(Wait)), p.At("second", ago(Wait-300*time.Millisecond))
-	<-hung.gone
+	var behind *Press
+	if err := Give(p.At("first", time.Now()).In(bg), func(ctx context.Context) error {
+		time.Sleep(Wait / 2)
+		behind = p.At("second", time.Now())
+		<-ctx.Done()
+		return ctx.Err()
+	}, func(context.Context) {}); !errors.Is(err, ErrLate) {
+		t.Fatal("the one that the TV hung on: ", err)
+	}
 	opened, since := Opening(p.In(bg)), p.At("third", time.Now())
 	select {
 	case <-behind.gone:
@@ -257,6 +264,37 @@ func TestOpenedAgainAfterAHang(t *testing.T) {
 	}
 	if err := Go(since.In(bg)); err != nil {
 		t.Error("pressed since: ", err)
+	}
+}
+
+// So it is when the TV hung on what it was asked before the key could go: its volume, say.
+func TestOpenedAgainAfterAQuestion(t *testing.T) {
+	p := New(func(string) {})
+	first, behind := p.At("first", ago(Wait/2)), p.At("second", ago(Wait/4))
+	asking, answered := Until(first.In(bg))
+	<-asking.Done()
+	answered()
+	opened := Opening(p.In(bg))
+	defer opened()
+	select {
+	case <-behind.gone:
+	case <-time.After(OpenWait - Wait):
+		t.Error("the press behind the one that the TV hung on waits on, for the connection that is opened again")
+	}
+}
+
+// A connection that took too long for one press says nothing about the TV: when it's tried again, the press after that
+// one has as long for it as any.
+func TestOpenedAgainAfterNoConnection(t *testing.T) {
+	p := New(func(string) {})
+	opened := Opening(p.In(bg))
+	first, second := p.At("first", ago(OpenWait-100*time.Millisecond)), p.At("second", ago(OpenWait-Wait))
+	<-first.gone
+	opened()
+	opened = Opening(p.In(bg))
+	defer opened()
+	if err := Go(second.In(bg)); err != nil {
+		t.Error(err)
 	}
 }
 
