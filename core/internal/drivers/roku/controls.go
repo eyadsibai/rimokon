@@ -93,15 +93,15 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		case <-timer.C:
 		}
 	}
-	// Not cut off: a key that stays down goes on and on. Each request has its own limit.
-	upErr := s.checkedKey(keypress.Follows(context.WithoutCancel(ctx)), "keyup", name)
+	// Not cut off, as a key that stays down goes on and on; the request has its own limit. Nor is the Roku asked first
+	// who it is, which one that hangs wouldn't say: the key goes up where it went down.
+	if s.pressKey(keypress.Follows(context.WithoutCancel(ctx)), "keyup", name) != nil {
+		return device.ErrStillHeld
+	}
 	if downErr != nil {
 		return downErr
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	return upErr
+	return ctx.Err()
 }
 
 func levelUnavailable() error {

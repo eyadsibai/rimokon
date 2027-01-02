@@ -541,6 +541,9 @@ func (s *Server) guestPress(request context.Context, p *guestPass, action string
 		err = guestVolume(ctx, tv, body, p.most)
 	}
 	if err != nil {
+		if press.Late() { // that's why the driver gave up, whatever it calls it
+			err = keypress.ErrLate
+		}
 		return answer{msg: guestWhy(err, guestFailed)}
 	}
 	if action != "volume" {

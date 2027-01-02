@@ -390,7 +390,7 @@ const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idl
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
 const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _pendingVolume: null, _steps: [], lastError: "",
   apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
-  holdError(text) { this.lastError = text; said.push(text) },
+  holdError(text) { this.lastError = text; said.push(text) }, reason(why) { return why }, dropped() { return "service.keyLate" },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
 root._waiting = [];
 let ages = [];   // how old the command was told that its press is
