@@ -147,6 +147,16 @@ func (s *Sim) Ends() {
 	src.ends()
 }
 
+// Queue has the group of the room with this name play the queue of the one that leads it, in place of what it had: as
+// somebody does in the Sonos app.
+func (h *Household) Queue(name string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	src, lead := h.plays(h.called(name))
+	src.ends()
+	src.uri, src.meta, src.length, src.size, src.state, src.since = ownQueue+lead+"#0", "", 0, 0, "PLAYING", time.Now()
+}
+
 // transport carries out an AVTransport action, for a room that's in a House. Done is false for what a room that's on
 // its own answers alike: the built-in track.
 func (h *Household) transport(uid, action string, args Args) (out Args, err error, done bool) {
