@@ -18,6 +18,9 @@
 //	CEC_STUB_SELF         the logical address libcec claims; default 4 (playback device 1)
 //	CEC_STUB_OPEN         fail: the adapter can't be opened
 //	CEC_STUB_HANG         open, list (-l), or a command (pow, tx, ...): hang there, as on a stuck bus
+//	CEC_STUB_HANG_FOR     SECS: it hangs at a command that long and then does it, even if it was sent SIGINT
+//	                      meanwhile: the real one's handler only sets g_bExit, which main() looks at
+//	                      between two commands. Default: for good, and SIGINT ends it
 //	CEC_STUB_END          a command (pow, gas, ...): it ends there, as when it crashes
 //	CEC_STUB_VERSION      libcec's version; default 7.1.1. Before 7.1.1 there's no `gas`
 //	CEC_STUB_VOL_STEP     how far volup and voldown move the audio system's volume; default 2
@@ -43,17 +46,20 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
 
 // Entry is a line of the log: the arguments and process id when it starts, a line it was
 // sent (`q` too, which the real one answers by closing the adapter, and which may put the
-// bus in standby: no caller should send it), or the signal that stopped it.
+// bus in standby: no caller should send it), a line it did after all when it had hung there,
+// or the signal that stopped it.
 type Entry struct {
 	Argv   []string `json:"argv,omitempty"`
 	PID    int      `json:"pid,omitempty"`
 	In     *string  `json:"in,omitempty"`
+	Late   *string  `json:"late,omitempty"`
 	Signal int      `json:"signal,omitempty"`
 }
 
@@ -133,8 +139,10 @@ func hang() {
 func Main(argv []string) int {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT)
+	var hung sync.Mutex // held while it hangs at a command that it does in the end
 	go func() {
 		<-stop
+		hung.Lock()
 		time.Sleep(time.Duration(number("CEC_STUB_HELD_UP", 10, 0)) * time.Second)
 		log(Entry{Signal: int(syscall.SIGINT)})
 		fmt.Println("signal caught: 2 - exiting")
@@ -203,8 +211,15 @@ func Main(argv []string) int {
 		line = strings.TrimSuffix(line, "\n")
 		log(Entry{In: &line})
 		cmd, arg, _ := strings.Cut(line, " ")
-		if cmd != "" && cmd == hangAt {
-			hang()
+		late := cmd != "" && cmd == hangAt
+		if late {
+			hangs := number("CEC_STUB_HANG_FOR", 10, 0)
+			if hangs == 0 {
+				hang()
+			}
+			hung.Lock()
+			time.Sleep(time.Duration(hangs) * time.Second)
+			log(Entry{Late: &line})
 		}
 		if cmd != "" && cmd == os.Getenv("CEC_STUB_END") {
 			return 1
@@ -220,6 +235,9 @@ func Main(argv []string) int {
 			}
 		}
 		tv.do(cmd, arg)
+		if late {
+			hung.Unlock()
+		}
 		if single {
 			return 0
 		}

@@ -76,6 +76,67 @@ func TestFollows(t *testing.T) {
 	}
 }
 
+// A program that has a key and hangs is stopped once the key's time is over, and the key is dropped as one that's
+// late is. It's stopped as soon as the remote is closed, and then has what's left of that time.
+func TestGive(t *testing.T) {
+	var s told
+	p := New(s.say)
+	done := func(context.Context) error { return nil }
+	hangs := func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
+	refuses := errors.New("refused")
+	never := func(context.Context) { t.Error("stopped, and it didn't hang") }
+
+	if err := Give(bg, func(ctx context.Context) error {
+		if _, limited := ctx.Deadline(); limited {
+			t.Error("a single command's key has a limit")
+		}
+		return refuses
+	}, never); err != refuses {
+		t.Error("a single command's: ", err)
+	}
+	if err := Give(p.At("key", time.Now()).In(bg), done, never); err != nil {
+		t.Error("a key that's done: ", err)
+	}
+	if err := Give(p.At("key", time.Now()).In(bg), func(context.Context) error { return refuses }, never); err != refuses {
+		t.Error("a key that's refused: ", err)
+	}
+	if err := Give(p.At("old", ago(Wait)).In(bg), func(context.Context) error { t.Error("given, and it's late"); return nil }, never); err != ErrLate {
+		t.Error("a late one: ", err)
+	}
+	s.wait(t, "old")
+
+	p = New(s.say)
+	p.wait = 100 * time.Millisecond
+	stuck, behind := p.At("stuck", time.Now()), p.At("behind", time.Now())
+	stopped := 0
+	err := Give(stuck.In(bg), hangs, func(ctx context.Context) {
+		stopped++
+		if ctx.Err() == nil {
+			t.Error("it has still time to do it")
+		}
+	})
+	if err != ErrLate || !stuck.Late() || stopped != 1 {
+		t.Errorf("a key it hangs at: %v, late %v, stopped %d times", err, stuck.Late(), stopped)
+	}
+	if err := Go(behind.In(bg)); err != ErrLate {
+		t.Error("the one behind it: ", err)
+	}
+	s.wait(t, "old stuck")
+
+	p = New(s.say)
+	p.wait = time.Hour
+	ctx, cancel := context.WithCancelCause(bg)
+	err = Give(p.At("closed", time.Now()).In(ctx), func(ctx context.Context) error { cancel(refuses); return hangs(ctx) }, func(ctx context.Context) {
+		stopped++
+		if end, limited := ctx.Deadline(); !limited || ctx.Err() != nil || time.Until(end) > time.Hour {
+			t.Errorf("it has until %v to end (%v)", end, ctx.Err())
+		}
+	})
+	if err != refuses || stopped != 2 || s.all() != "old stuck" {
+		t.Errorf("the remote is closed: %v, stopped %d times, said %q", err, stopped, s.all())
+	}
+}
+
 // The person is told as soon as a press is too late, though nothing asks about it; not of one that
 // went, or was done with some other way.
 func TestSaidAtOnce(t *testing.T) {

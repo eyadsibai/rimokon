@@ -2,6 +2,7 @@ package cec
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -18,16 +19,23 @@ func (s *session) audioTarget() device.AudioTarget {
 }
 
 func (s *session) policyPress(ctx context.Context, name string) error {
+	// The adapter can already be held by a pipe/remote. Acquire it
+	// before the volume lock in every path to avoid reverse ordering.
+	if _, err := s.bus(ctx); err != nil {
+		return err
+	}
+	ctx, cancel := keypress.Until(ctx) // nothing more is asked for a press that's too late
+	defer cancel()
+	err := s.pressWithin(ctx, name)
+	if errors.Is(err, keypress.ErrLate) || err != nil && errors.Is(context.Cause(ctx), keypress.ErrLate) {
+		return keypress.ErrLate
+	}
+	return err
+}
+
+func (s *session) pressWithin(ctx context.Context, name string) error {
 	send := func() error { return s.press(ctx, []string{name}) }
 	code, _ := keyCode(name)
-	switch code {
-	case 0x41, 0x42, 0x43, 0x65, 0x66:
-		// The adapter can already be held by a pipe/remote. Acquire it
-		// before the volume lock in every path to avoid reverse ordering.
-		if _, err := s.bus(ctx); err != nil {
-			return err
-		}
-	}
 	target := s.audioTarget()
 	switch code {
 	case 0x41, 0x42:
@@ -88,11 +96,16 @@ func (k volumeKeys) VolumeKey(ctx context.Context, from int, up bool) (device.Vo
 	if err != nil {
 		return device.Volume{}, err
 	}
-	if err := keypress.Go(ctx); err != nil {
+	end := time.Now().Add(reportWait)
+	var last audio
+	var ok bool
+	err = k.give(ctx, func(ctx context.Context) (err error) {
+		last, ok, err = b.volStep(ctx, up)
+		return err
+	})
+	if errors.Is(err, keypress.ErrLate) {
 		return device.Volume{}, err
 	}
-	end := time.Now().Add(reportWait)
-	last, ok, err := b.volStep(ctx, up)
 	for err == nil && ok {
 		var now audio
 		if now, ok, err = b.audio(ctx); err != nil || !ok {

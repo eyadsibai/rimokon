@@ -236,6 +236,11 @@ func (s *session) WarnOnInvalidConfig(w io.Writer, prefix string) {
 
 // bus is the open bus, opened now if it isn't.
 func (s *session) bus(ctx context.Context) (bus, error) {
+	if s.b != nil && !s.b.usable() {
+		gone, cancel := context.WithCancel(ctx)
+		cancel()
+		s.closeWithin(gone) // one that hangs isn't waited for
+	}
 	if s.b == nil {
 		defer keypress.Opening(ctx)()
 		c, err := s.d.open(ctx)
@@ -249,11 +254,21 @@ func (s *session) bus(ctx context.Context) (bus, error) {
 
 // Close lets the adapter go.
 func (s *session) Close() error {
+	s.closeWithin(context.Background())
+	return nil
+}
+
+func (s *session) closeWithin(ctx context.Context) {
 	if s.b != nil {
-		s.b.close()
+		s.b.closeWithin(ctx)
 		s.b = nil
 	}
-	return nil
+}
+
+// give has the bus press a key. A cec-client that hangs on a remote's key is ended, or the key would come
+// whenever it goes on. What the adapter has by then is out of our hands.
+func (s *session) give(ctx context.Context, press func(context.Context) error) error {
+	return keypress.Give(ctx, press, s.closeWithin)
 }
 
 const noAnswer = "the TV didn't answer over HDMI-CEC. Is it plugged into this computer, with CEC " +
@@ -466,12 +481,12 @@ func (s *session) mute(ctx context.Context, on bool) error {
 	case !ok:
 		return s.press(ctx, []string{"MUTEOFF"})
 	case a.muted != on:
-		if err := keypress.Go(ctx); err != nil {
+		return s.give(ctx, func(ctx context.Context) error {
+			_, _, err := b.muteToggle(ctx)
 			return err
-		}
-		_, _, err = b.muteToggle(ctx)
+		})
 	}
-	return err
+	return nil
 }
 
 // Key presses a remote key.
@@ -499,7 +514,7 @@ func (s *session) press(ctx context.Context, names []string) error {
 	}
 	err = s.pressOn(ctx, b, names)
 	if errors.Is(err, keypress.ErrLate) {
-		return err // nothing was sent, and nothing is wrong with the bus
+		return err // nothing was sent, and nothing is wrong with the bus (or give has let it go)
 	}
 	if err != nil {
 		s.Close() // as cectv's remote and pipe did: the next key opens the adapter again
@@ -523,17 +538,16 @@ func (s *session) pressOn(ctx context.Context, b bus, names []string) error {
 	}
 	for i, n := range names {
 		if cmd, ok := audioKeys[keyName(n)]; ok {
-			if err := keypress.Go(ctx); err != nil {
-				return err
-			}
 			var hasAudio bool
-			switch cmd {
-			case "volup", "voldown":
-				_, hasAudio, err = b.volStep(ctx, cmd == "volup")
-			default:
-				_, hasAudio, err = b.muteToggle(ctx)
-			}
-			if err != nil {
+			if err := s.give(ctx, func(ctx context.Context) (err error) {
+				switch cmd {
+				case "volup", "voldown":
+					_, hasAudio, err = b.volStep(ctx, cmd == "volup")
+				default:
+					_, hasAudio, err = b.muteToggle(ctx)
+				}
+				return err
+			}); err != nil {
 				return err
 			}
 			if hasAudio {
@@ -545,13 +559,12 @@ func (s *session) pressOn(ctx context.Context, b bus, names []string) error {
 			return err
 		}
 		hdr := fmt.Sprintf("%X%X", me, tv)
-		if err := keypress.Go(ctx); err != nil { // (not for the release: that always follows its press)
+		if err := s.give(ctx, func(ctx context.Context) error {
+			return b.tx(ctx, fmt.Sprintf("%s:44:%02X", hdr, codes[i])) // <User Control Pressed>
+		}); err != nil {
 			return err
 		}
-		if err := b.tx(ctx, fmt.Sprintf("%s:44:%02X", hdr, codes[i])); err != nil { // <User Control Pressed>
-			return err
-		}
-		if err := b.tx(ctx, hdr+":45"); err != nil { // <User Control Released>
+		if err := b.tx(ctx, hdr+":45"); err != nil { // <User Control Released>, which always follows
 			return err
 		}
 	}

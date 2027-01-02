@@ -312,7 +312,7 @@ func TestClientCloseDrainsOutputBeforeWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.close()
+	c.closeWithin(context.Background())
 	if n := log.count(t, "stop_output_complete"); n != 1 {
 		t.Error("the closing client was blocked by its unread output")
 	}

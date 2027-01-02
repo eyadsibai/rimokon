@@ -121,6 +121,37 @@ func Once(ctx context.Context, conn net.Conn) error {
 	return nil
 }
 
+// Give is Once for a program of ours that has the connection: give hands it the key of ctx's press, and
+// returns when it's done with that. One that isn't in time, or when ctx ends, would do it whenever it goes
+// on: stop has to end it by the end of its own ctx, and the press is dropped.
+func Give(ctx context.Context, give func(context.Context) error, stop func(context.Context)) error {
+	k, _ := ctx.Value(pressKey{}).(*Press)
+	if k == nil {
+		return give(ctx)
+	}
+	if err := Go(ctx); err != nil {
+		return err
+	}
+	end := time.Now().Add(k.of.wait)
+	limited, cancel := context.WithDeadline(ctx, end)
+	defer cancel()
+	err := give(limited)
+	if err == nil || limited.Err() == nil {
+		return err
+	}
+	left, cancel := context.WithDeadline(context.WithoutCancel(ctx), end)
+	defer cancel()
+	stop(left)
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	k.of.mu.Lock()
+	tell := k.drop()
+	k.of.mu.Unlock()
+	tell()
+	return ErrLate
+}
+
 // Arrived says whether the TV's system has what ctx's press sent on conn (Once): ErrLost when it hasn't
 // by the time the connection must have ended. It doesn't wait for a single command's.
 func Arrived(ctx context.Context, conn net.Conn) error {

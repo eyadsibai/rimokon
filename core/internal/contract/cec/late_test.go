@@ -1,0 +1,175 @@
+//go:build linux
+
+package cec
+
+import (
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+)
+
+var notSent = keypress.ErrLate.Error()
+
+const (
+	hangsAWhile = "CEC_STUB_HANG_FOR=3" // and then does what it hung at, if it's still there
+	limited     = `
+[volume_limits]
+timezone="UTC"
+[volume_limits.tv.desk]
+quiet_hours=[{from="00:00",to="12:00",max=60},{from="12:00",to="00:00",max=60}]
+`
+)
+
+// hanging is a TV with an audio system, whose cec-client hangs at this command. Its keys can be late.
+func hanging(t *testing.T, command string) *home {
+	h := newTV(t, "auto")
+	h.Home = h.With(audio20, "CEC_STUB_HANG="+command, hangsAWhile).Without("BEAM_TEST_KEY_WAIT")
+	return h
+}
+
+// late is what a cec-client did after it had hung there.
+func (h *home) late() (lines []string) {
+	h.t.Helper()
+	for _, e := range h.log() {
+		if e.Late != nil {
+			lines = append(lines, *e.Late)
+		}
+	}
+	return lines
+}
+
+// neverLate waits until the cec-client that hangs has ended: that's how the key can't come any more.
+func (h *home) neverLate() {
+	h.t.Helper()
+	h.Until("the cec-client that hangs to end", func() bool { return len(h.late()) > 0 || !isStandIn(h.log()[0].PID) })
+	if late := h.late(); len(late) > 0 {
+		h.t.Errorf("cec-client did %q late", late)
+	}
+}
+
+// A key that cec-client has, and hangs on, is dropped once its second is over, and said, as any other. Rimokon ends that
+// cec-client, which would do it whenever it goes on. The next key goes to another (#760).
+func TestAKeyThatCecClientHangsOnNeverComes(t *testing.T) {
+	for _, c := range []struct {
+		name, hangs, key, next string
+		limits                 bool
+	}{
+		{name: "a key", hangs: "tx", key: "UP", next: "VOLUMEUP"},
+		{name: "volume", hangs: "volup", key: "VOLUMEUP", next: "UP"},
+		{name: "volume within a limit", hangs: "voldown", key: "VOLUMEUP", next: "UP", limits: true}, // measured first
+		{name: "volume within a limit, on the way back", hangs: "volup", key: "VOLUMEUP", next: "UP", limits: true},
+		{name: "mute", hangs: "mute", key: "MUTE", next: "UP"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := hanging(t, c.hangs)
+			if c.limits {
+				h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+			}
+			p := h.Start("tv", "pipe")
+			h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
+			p.Write("@1:0 key " + c.key + "\n@2:0 key " + c.key + "\n")
+			h.neverLate()
+			h.Until("what became of them", func() bool { return strings.Count(p.Out(), `"id"`) == 2 })
+			for _, id := range []string{"1", "2"} {
+				if !strings.Contains(p.Out(), `{"id": `+id+`, "sent": false}`) {
+					t.Errorf("the pipe said %q", p.Out())
+				}
+			}
+			if n := strings.Count(p.Err(), "\n"); n != 1 || !strings.HasSuffix(p.Err(), notSent+"\n") {
+				t.Errorf("it isn't said once, and alone: %q", p.Err())
+			}
+			h.goes(p, c.next)
+			p.CloseInput()
+			if r := p.Wait(); r.Code != 0 {
+				t.Errorf("exit %d: %q", r.Code, r.Err)
+			}
+		})
+	}
+}
+
+// goes presses a key that the TV gets, at once or nearly (a slow computer may take its time over one).
+func (h *home) goes(p *contract.Process, key string) {
+	h.t.Helper()
+	for id := "3"; len(id) < 5; id += "3" {
+		p.Write("@" + id + ":0 key " + key + "\n")
+		h.Until("an answer", func() bool { return strings.Contains(p.Out(), `{"id": `+id+`,`) })
+		if strings.Contains(p.Out(), `{"id": `+id+`, "sent": true}`) {
+			return
+		}
+	}
+	h.t.Fatalf("the key after it didn't go: %q, %q", p.Out(), p.Err())
+}
+
+// A cec-client that hangs at a question before a key, the level within a limit, holds up no other key.
+func TestAQuestionThatHangsHoldsUpOneKey(t *testing.T) {
+	h := hanging(t, "gas")
+	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+	p := h.With("CEC_STUB_HANG_FOR=30").Start("tv", "pipe")
+	h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
+	p.Write("@1:0 key VOLUMEUP\n")
+	h.Until("what became of it", func() bool { return strings.Contains(p.Out(), `{"id": 1, "sent": false}`) })
+	h.goes(p, "UP")
+	p.CloseInput()
+	if r := p.Wait(); r.Code != 0 || strings.Count(r.Err, "\n") != 1 || slices.Contains(h.sent(), "volup") {
+		t.Errorf("exit %d: %q; cec-client was sent %q", r.Code, r.Err, h.sent())
+	}
+}
+
+func TestAKeyOfTheTerminalThatHangsNeverComes(t *testing.T) {
+	h := hanging(t, "tx")
+	tm := h.remote()
+	tm.Type(up)
+	h.stuck()
+	tm.Type(up + up)
+	h.neverLate()
+	tm.WaitFor(notSent)
+	h.types(tm, "+", len(h.sent())+1)
+	tm.Type("q")
+	tm.WantEnd(0)
+	if n := strings.Count(tm.Screen(), notSent); n != 1 {
+		t.Errorf("said %d times: %q", n, tm.Screen())
+	}
+}
+
+// Nor does it come once the remote it was pressed in has been closed.
+func TestAKeyThatHangsAsTheRemoteIsClosedNeverComes(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		close func(p *contract.Process)
+	}{
+		{"its input ends", (*contract.Process).CloseInput},
+		{"stopped", func(p *contract.Process) { p.Signal(syscall.SIGTERM) }},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := hanging(t, "tx")
+			p := h.Start("tv", "pipe")
+			p.Write("key UP\n")
+			h.stuck()
+			c.close(p)
+			p.Wait()
+			h.neverLate()
+		})
+	}
+}
+
+// A command that's run for a press is a press. One that's typed stays as it is: it waits for the TV.
+func TestACommandsKeyThatHangs(t *testing.T) {
+	for _, args := range [][]string{{"tv", "key", "up"}, {"tv", "pause"}} {
+		t.Run(name(args), func(t *testing.T) {
+			h := hanging(t, "tx")
+			if r := h.With("BEAM_PRESS=0").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+				t.Errorf("exit %d, %q", r.Code, r.Err)
+			}
+			h.neverLate()
+			h.forget()
+			h.Beam(args...).Want(0, "", "")
+			if late := h.late(); !slices.Equal(late, slices.DeleteFunc(h.sent(), func(l string) bool { return l == "self" })) {
+				t.Errorf("typed, cec-client did %q", late)
+			}
+		})
+	}
+}

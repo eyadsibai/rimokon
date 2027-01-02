@@ -55,6 +55,8 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		{name: "lg connecting", kind: "lg", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "androidtv connecting", kind: "androidtv", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, enters: 1},
+		{name: "cec", kind: "cec", hold: simkit.Both, connected: true, first: "key LEFT", enters: 1},
+		{name: "cec asked its volume", kind: "cec", limits: true, hold: simkit.Both, connected: true, first: "key VOLUMEUP", enters: 1},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
 		{name: "samsung", kind: "samsung", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", enters: 1},
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, first: "key LEFT", typed: 1, enters: 1},
@@ -75,7 +77,7 @@ func TestPipeDropsLateKeys(t *testing.T) {
 				d.hold(c.hold)
 				p.Write(c.first + "\n")
 			}
-			p.Write("key UP\nkey UP\nkey VOLUMEUP\n")
+			p.Write("key UP\nhold RIGHT\nrelease RIGHT\nkey VOLUMEUP\n") // (a key that's held, where a TV takes that)
 			if c.typed > 0 {
 				p.Write("text ab\ntext cd\n")
 			}
@@ -274,7 +276,7 @@ func TestEveryKeyCanBeLate(t *testing.T) {
 				for _, k := range []string{"UP", "INFO", "HOME", "POWER", "VOLUMEUP", "VOLUMEDOWN", "MUTE", "0x41"} {
 					p.Write("key " + k + "\n")
 				}
-				p.Write("move 900 0\nclick\nscroll 3\nenter\n")
+				p.Write("hold UP\nrelease UP\nmove 900 0\nclick\nscroll 3\nenter\n")
 				d.Until("the Enter", func() bool { return slices.Contains(d.got().keys, "ENTER") })
 				p.CloseInput()
 				p.Wait()
