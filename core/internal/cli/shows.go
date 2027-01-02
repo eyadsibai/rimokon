@@ -192,8 +192,11 @@ func bindShow(s *config.Dict, to schedule.Selection, name string) (schedule.Acti
 	if !ok {
 		return schedule.Action{}, errors.New("choose an exact saved show name")
 	}
-	d := scheduleDevice(s, to)
-	if to.Type != "tv" || d == nil || d.Value("host") == "" || !opensService(d.Value("kind"), apps.Find(title.Service)) {
+	d, err := exactDevice(s, to)
+	if err != nil {
+		return schedule.Action{}, err
+	}
+	if to.Type != "tv" || !opensService(d.Value("kind"), apps.Find(title.Service)) {
 		return schedule.Action{}, errors.New("the TV has no known app for the saved show")
 	}
 	return schedule.Action{Target: targetOf(d, to), Command: "show", App: title.Service, Text: title.ID}, nil

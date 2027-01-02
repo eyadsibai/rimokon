@@ -294,18 +294,28 @@ func sameScheduleAction(was, now schedule.Action) bool {
 	return was.Target.Same(now.Target) && was.Command == now.Command && was.Level == now.Level && was.App == now.App && was.Text == now.Text
 }
 
-func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) (schedule.Action, error) {
+// exactDevice is the saved device of this very name, if it can be used at its saved address.
+func exactDevice(s *config.Dict, sel schedule.Selection) (*config.Dict, error) {
 	d := scheduleDevice(s, sel)
 	if d == nil || d.Value("name") != sel.Name {
-		return schedule.Action{}, errors.New("choose an exact saved TV or speaker with -t =NAME or -s =NAME")
+		return nil, errors.New("choose an exact saved TV or speaker with -t =NAME or -s =NAME")
 	}
 	kind, host := d.Value("kind"), d.Value("host")
 	if host == "" || strings.ContainsFunc(host, unicode.IsControl) || device.About(kind).NoNetwork && host == "auto" {
-		return schedule.Action{}, errors.New("the scheduled device needs a saved address or explicit CEC adapter")
+		return nil, errors.New("the scheduled device needs a saved address or explicit CEC adapter")
 	}
 	if sel.Type == "tv" && !device.Has(kind) || sel.Type == "speaker" && !device.HasSpeaker(kind) {
-		return schedule.Action{}, errors.New("the scheduled device has an unsupported kind")
+		return nil, errors.New("the scheduled device has an unsupported kind")
 	}
+	return d, nil
+}
+
+func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) (schedule.Action, error) {
+	d, err := exactDevice(s, sel)
+	if err != nil {
+		return schedule.Action{}, err
+	}
+	kind := d.Value("kind")
 	if sel.Type == "tv" && len(words) > 0 && words[0] == "tv" {
 		words = words[1:]
 	}

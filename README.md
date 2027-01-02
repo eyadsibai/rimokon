@@ -124,7 +124,7 @@ you’ve left alone. Add `--keep` to leave the room as it is.
 | `rimokon vol 25` | Sets the volume |
 | `rimokon screen extend` | Adds a wireless screen, on Linux with Hyprland |
 
-On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-or-scene) searches your rooms, favourite apps and scenes by keyboard.
+On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-show-or-scene) searches your rooms, favourite apps, saved shows and scenes by keyboard.
 
 On Linux Rimokon has a remote app (`rimokon remote --window`, with [Quickshell](https://quickshell.org)), which the [Omarchy](https://omarchy.org) bar widget opens, and on a Mac a menu-bar app, each with a full remote (a touchpad, typing, YouTube search) and a caster window. A remote app for Linux that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)):
 

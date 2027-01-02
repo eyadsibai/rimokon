@@ -8,7 +8,7 @@ Rimokon comes with a remote app for Linux: a floating **remote** (touchpad, butt
 
 | Command | What it does |
 |---|---|
-| `rimokon palette` | Searches rooms, apps and scenes locally. [Choose a shortcut](#find-a-room-app-or-scene) |
+| `rimokon palette` | Searches rooms, apps, saved shows and scenes locally. [Choose a shortcut](#find-a-room-app-show-or-scene) |
 | `rimokon remote --window` | Opens the remote |
 | `rimokon cast --window` | Opens the caster (so does `rimokon gui`) |
 | `rimokon remote --window --toggle` | Opens the remote, or closes it when it's open |
@@ -38,13 +38,15 @@ The bottom row of the Remote follows what's on the TV. While YouTube is open on 
 
 A cast shows under the touchpad, with its place in the queue, subtitles, a bar to move through it, and pause, next and stop. If it's on another TV than the Remote's, it says so (*Casting on den*), and its buttons are for that TV.
 
-## Find a room, app or scene
+## Find a room, app, show or scene
 
 Run `rimokon palette` on Linux with Quickshell. Search by room and action together, for example `den YouTube`. The arrows move the selection. Check the name below the action, then press Enter. Escape closes the window. Opening, searching and cancelling use saved data only. Selecting a room opens its Remote without turning it on or changing your default. With speakers alone you can mute or unmute a named speaker.
 
-Favourites come from `apps` in your settings. A saved list from the TV can narrow the choices. **Unverified** and **Old app list** mean installation is uncertain. To ask the TV, run `rimokon -t =den apps --refresh` separately. Only known apps with a launch action for that driver are offered.
+Favourites come from `apps` in your settings. A saved list from the TV can narrow the choices. **Unverified** and **Old app list** mean installation is uncertain. To ask the TV, run `rimokon -t =den apps --refresh` separately. Only known apps with a launch action for that driver are offered. On a Roku, apps and shows are offered once it has listed its channels.
 
-The palette accepts the [same safe actions and exact device names as schedules](using-beam.md#recurring-schedules). A scene with no room specified is offered separately for each eligible TV. Lines using `-t` or `-s` name their own targets. For example, a scene containing `-t den mute` and `-s bar mute` shows both destinations. Press Enter a second time to run it, or Escape to cancel. If a device, favourite or scene changed, reopen the palette. If a later step fails, earlier steps can already have run.
+Your [saved shows](using-beam.md#a-button-for-a-film-a-series-or-a-clip) come after each TV's apps, in the order of your settings, as on the remotes: *Open family night in Netflix*. Search by the show's name, its service and the room. A row says before you choose it that only the app opens. An app or a show from the palette does what its button does: it starts at the app's [own volume](configuration.md#volume-limits), and a Samsung that's asleep is turned on first. The TV must be paired already. The palette never has a TV ask.
+
+The palette accepts the [same safe actions and exact device names as schedules](using-beam.md#recurring-schedules), and `show NAME` for a saved show. A scene with no room specified is offered separately for each eligible TV. Lines using `-t` or `-s` name their own targets. For example, a scene containing `-t den mute` and `-s bar mute` shows both destinations. Press Enter a second time to run it, or Escape to cancel. If a device, favourite or scene changed, reopen the palette. If a later step fails, earlier steps can already have run.
 
 Omarchy uses **Super+Shift+Space** for the top bar. If **Super+Alt+P** is free in your bindings, add this line to `~/.config/hypr/bindings.lua`:
 
@@ -52,7 +54,7 @@ Omarchy uses **Super+Shift+Space** for the top bar. If **Super+Alt+P** is free i
 o.bind("SUPER + ALT + P", "Rimokon palette", "rimokon palette")
 ```
 
-There is no automatic binding. What you type stays in the window, and none of it is saved. Other launchers can read `rimokon palette --json` and pass the selected row's `id` as one argument to `rimokon palette --run ID`. Show every target. For rows with `confirm: true` ask first, then add `--confirm`. Discard the old list on a refusal. Never substitute search text for the ID.
+There is no automatic binding. What you type stays in the window, and none of it is saved. Other launchers can read `rimokon palette --json` and pass the selected row's `id` as one argument to `rimokon palette --run ID`. Show every target. For rows with `confirm: true` ask first, then add `--confirm`. A row of the kind `show` has the `service` too, and `app_only: true` if only its app opens: say so first. Discard the old list on a refusal. Never substitute search text for the ID.
 
 ## On the Omarchy bar
 

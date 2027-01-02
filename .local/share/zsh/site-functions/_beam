@@ -110,7 +110,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'scenes:list scenes'
       'mqtt:share the TVs with Home Assistant'
       'mpris:the TV as a media player for media keys'
-      'palette:search saved rooms, apps and scenes on Linux'
+      'palette:search saved rooms, apps, shows and scenes on Linux'
       'menu:the TV submenu in the Omarchy menu'
       'web:a remote for phones on your network'
       'agents:install the Rimokon skill for AI agents'

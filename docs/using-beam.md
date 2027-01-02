@@ -1380,7 +1380,7 @@ rimokon <scene>                run ~/.config/rimokon/scenes/<scene> (one rimokon
 rimokon scenes                 list scenes
 rimokon mpris                  on Linux, show TV playback and casting as a media player (MPRIS), so
                                media keys and the desktop's player widget control the TV
-rimokon palette               search rooms, apps and scenes on Linux (Quickshell)
+rimokon palette               search rooms, apps, shows and scenes on Linux (Quickshell)
 rimokon palette --json        list local choices without connecting to a device
 rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets

@@ -4,6 +4,7 @@ package androidtv
 
 import (
 	"encoding/json"
+	"os"
 	"testing"
 )
 
@@ -61,4 +62,29 @@ func TestShowOpensEachServicesOwnApp(t *testing.T) {
 		want = append(want, "market://launch?id="+c.app)
 	}
 	h.wantLaunches(want...)
+}
+
+// The launcher palette opens a saved show as its button does, and the TV's own port is kept. An Android TV
+// gives no list of its apps to go by. One that isn't paired with this computer isn't asked to be.
+func TestShowFromThePalette(t *testing.T) {
+	h := newTV(t)
+	h.input("https://www.netflix.com/title/814111000001\n").Beam("shows", "add", "family").Want(0, "saved family\n", "")
+	h.input("https://watch.plex.tv/show/the-news\n").Beam("shows", "add", "news").Want(0, "saved news\n", "")
+	var rows []struct{ ID, Kind, Name, State string }
+	must(t, json.Unmarshal([]byte(h.Run("rimokon", "palette", "--json").Out), &rows))
+	ids := map[string]string{}
+	for _, row := range rows {
+		if row.Kind == "show" && row.State == "unknown" {
+			ids[row.Name] = row.ID
+		}
+	}
+	h.Run("rimokon", "palette", "--run", ids["family"]).Want(0, "", "")
+	h.Run("rimokon", "palette", "--run", ids["news"]).Want(0, "", "")
+	h.wantLaunches("https://www.netflix.com/title/814111000001?source=30", "market://launch?id=com.plexapp.android")
+	h.sim.Set(to{"clear": true})
+	must(t, os.RemoveAll(h.Path(keys)))
+	for _, name := range []string{"family", "news"} {
+		h.Run("rimokon", "palette", "--run", ids[name]).Want(1, "", "rimokon: couldn't run that action; check the selected devices and try again\n")
+	}
+	h.wantLaunches()
 }

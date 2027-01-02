@@ -208,7 +208,7 @@ complete -c beam -n __beam_needs_command -a activity -d 'Start a scene and put s
 complete -c beam -n __beam_needs_command -a scenes -d 'List scenes'
 complete -c beam -n __beam_needs_command -a mqtt -d 'Share the TVs with Home Assistant'
 complete -c beam -n __beam_needs_command -a mpris -d 'The TV as a media player for media keys'
-complete -c beam -n __beam_needs_command -a palette -d 'Search saved rooms, apps and scenes on Linux'
+complete -c beam -n __beam_needs_command -a palette -d 'Search saved rooms, apps, shows and scenes on Linux'
 complete -c beam -n __beam_needs_command -a menu -d 'The TV submenu in the Omarchy menu'
 complete -c beam -n __beam_needs_command -a web -d 'A remote for phones on your network'
 complete -c beam -n __beam_needs_command -a agents -d 'Install the Rimokon skill for AI agents'
