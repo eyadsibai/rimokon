@@ -42,13 +42,16 @@ func (g *Gate) each(f func(any) error) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var errs []error
-	for _, l := range g.ls {
-		if err := f(l); !errors.Is(err, net.ErrClosed) {
+	on := func(c any) {
+		if err := f(c); !errors.Is(err, net.ErrClosed) { // (one that ends just now)
 			errs = append(errs, err)
 		}
 	}
+	for _, l := range g.ls {
+		on(l)
+	}
 	for c := range g.conns {
-		errs = append(errs, f(c.Conn))
+		on(c.Conn)
 	}
 	return errors.Join(errs...)
 }
