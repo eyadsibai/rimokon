@@ -3,9 +3,15 @@
 package caster
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"math"
+	"net/http"
+	"net/http/cookiejar"
+	"regexp"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -73,4 +79,59 @@ func TestLGCastSaysTheTVRefusedAJumpThatWaited(t *testing.T) {
 	}
 	f.ok("seek", "25")
 	f.until(object{"state": "playing", "message": "", "position": func(v any) bool { return num(v) >= 25 }})
+}
+
+// The phone page's one jump is Previous, back to the video's start. The page is told when the TV refuses it,
+// and the place that it shows stays the TV's own. What the page does with that is in
+// web/page_cast_refused_test.go.
+func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
+	f := bareFixture(t)
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true})
+	must(t, err)
+	t.Cleanup(func() { must(t, sim.Close()) })
+	f.configure(tvConfig{"living", "lg", sim.Host()})
+	t.Cleanup(f.end)
+	f.ok("play", f.video("a.mp4", nil, nil))
+	f.ok("seek", "100")
+	f.Until("the film at 100", func() bool { return inRange(f.status()["position"], 100, 115) })
+
+	web, address := f.WebOnFreePort("127.0.0.1", func(port string) *contract.Process {
+		p := f.Start("web", "--host", "127.0.0.1", "--port", port)
+		p.CloseInput()
+		return p
+	})
+	t.Cleanup(func() { web.Signal(syscall.SIGTERM); web.Wait() })
+	jar, err := cookiejar.New(nil)
+	must(t, err)
+	phone := http.Client{Jar: jar, Timeout: 60 * time.Second}
+	opened, err := phone.Get(regexp.MustCompile(`http://` + regexp.QuoteMeta(address) + `/\?t=\S+`).FindString(web.Out()))
+	must(t, err)
+	opened.Body.Close()
+	ask := func(action string, body object) (answer struct {
+		OK    bool
+		Error string
+		Data  object
+	}) {
+		t.Helper()
+		sent, err := json.Marshal(body)
+		must(t, err)
+		r, err := phone.Post("http://"+address+"/api/"+action, "application/json", bytes.NewReader(sent))
+		must(t, err)
+		defer r.Body.Close()
+		must(t, json.NewDecoder(r.Body).Decode(&answer))
+		return answer
+	}
+
+	sim.RefuseSeeks(1)
+	if a := ask("cast", object{"cmd": "prev"}); a.OK || a.Error != "the TV didn't take the jump" {
+		t.Errorf("the page is told %+v", a)
+	}
+	shown, played := obj(ask("status", object{}).Data["cast"]), float64(sim.Played())
+	if at := float64(num(shown["position"])); shown["state"] != "playing" || at < 100 || math.Abs(at-played) > 2 {
+		t.Errorf("the page shows %v at %v; the TV plays at %v", shown["state"], at, played)
+	}
+	if a := ask("cast", object{"cmd": "prev"}); !a.OK { // it takes the next one
+		t.Errorf("the page is told %+v", a)
+	}
+	f.Until("the film at its start", func() bool { return num(f.status()["position"]) < 20 })
 }
