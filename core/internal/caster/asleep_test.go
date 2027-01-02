@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -89,26 +90,33 @@ func TestAnLGThatSaysNothingOfItsPower(t *testing.T) {
 	}
 }
 
-// What it said is heard however long the search beside the question takes.
+// What it said is heard however long the search beside the question takes. Eight times, as an answer that
+// comes beside the end of the wait for it may be lost only now and then; and at once, as each takes that wait.
 func TestAnLGsAnswerIsntLostInTheSearch(t *testing.T) {
 	k := newTable(t)
-	k.finder.kind = func(string) string { return "lg" }
-	k.finder.on = func(context.Context, string, string) device.Power { return device.On }
-	searches := 0
-	k.finder.dlna = func(ctx context.Context, host string, _ int) (screen, error) {
-		if searches++; searches == 1 {
-			pause(ctx, onWait+200*time.Millisecond)
-			return nil, dlna.ErrDiscoveryTimeout
-		}
-		return k.tvs[host], nil
-	}
+	var all sync.WaitGroup
 	for range 8 {
-		searches = 0
-		got, err := k.finder.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
-		if err != nil || !got.late {
-			t.Fatalf("%+v, %v", got, err)
-		}
+		searches := 0
+		f := &finder{facing: k.finder.facing, stands: k.finder.stands, beam: k.finder.beam,
+			kind: func(string) string { return "lg" },
+			on:   func(context.Context, string, string) device.Power { return device.On },
+			dlna: func(ctx context.Context, host string, _ int) (screen, error) {
+				if searches++; searches == 1 {
+					pause(ctx, onWait+200*time.Millisecond)
+					return nil, dlna.ErrDiscoveryTimeout
+				}
+				return k.tvs[host], nil
+			}}
+		all.Add(1)
+		go func() {
+			defer all.Done()
+			got, err := f.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
+			if err != nil || !got.late {
+				t.Errorf("%+v, %v", got, err)
+			}
+		}()
 	}
+	all.Wait()
 	if k.drain(); len(k.runs) != 0 {
 		t.Errorf("beam was run: %q", k.runs)
 	}

@@ -61,13 +61,12 @@ var casterTimings = []casterTiming{
 	{"TestCall_WhatSomebodyDidMeanwhileStays", 19, 19}, // three calls, one after the other: one or two films that have to play, and a second in which one would go on
 	{"TestCastAgainIsOnce", 12, 16},                    // 4 s until the player is there, 3 s between two loads, and 4 s to see that there's no third
 	{"TestCastAgainWhenANewPlayerDoesntTakeTheVideo", 10, 19},
-	{"TestCastDeviceEndStartsNext", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceFile", 3, 3},
 	{"TestCastDeviceForeignApp", 11, 11}, // the 8 s after a load in which a stop isn't believed, and two looks
 	{"TestCastDeviceLogKeepsItsSecrets", 3, 3},
 	{"TestCastDeviceOtherFileConvertsToMP4", 2, 2},
 	{"TestCastDeviceRefusedVideo", 1, 1},
-	{"TestCastDeviceThatAlwaysSaysStandby", 22, 22}, // two films, each with the 8 s after a load in which a stop isn't believed, and two looks
+	{"TestCastDeviceThatAlwaysSaysStandby", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceTurnedOffDuringAQueue", 13, 13}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceUnreachable", 1, 1},
 	{"TestCastDeviceYouTubeFallback", 2, 2},
@@ -91,19 +90,17 @@ var casterTimings = []casterTiming{
 	{"TestLGCastKeepsAJumpUntilTheVideoGoesOn", 10, 10},
 	{"TestLGCastSaysTheTVRefusedAJump", 12, 11},                   // 3 s of playing first, and eight looks after a refused jump, each answered a second late, as by a real LG soon after a load
 	{"TestLGCastSaysTheTVRefusedAJumpThatWaited", 13, 13},         // half of a real LG's load, three tries a second apart, and 4 s of following the TV
-	{"TestLGCastStatusFollowsTheNewVideoAfterAQueueMove", 40, 40}, // three moves, watched at the speed of a real LG
+	{"TestLGCastStatusFollowsTheNewVideoAfterAQueueMove", 29, 29}, // two moves, watched at the speed of a real LG
 	{"TestLGCastStatusGoesOnAfterASeek", 24, 24},                  // twice 8 s after a jump: 4 in which the TV isn't believed, and 4 in which it is again
 	{"TestLGCastStatusGoesToTheKeyframe", 20, 20},                 // the times that a real LG took to land on a keyframe, and 3 s of following it after each jump
-	{"TestLGCastTracksPlayingWithFrozenClock", 17, 17},            // the 8 s after a load, and a clock that stands for 5 s
 	{"TestMacSoundApp", 1, 1},
-	{"TestMediaCastFormatMatrix", 7, 12},
-	{"TestMediaCastModelLimits", 8, 9},
+	{"TestMediaCastFormats", 2, 2},
+	{"TestMediaCastModelLimits", 2, 2},
 	{"TestMediaCastRefusedHighResolution", 1, 1},
 	{"TestMediaCastWebVTT", 2, 2},
 	{"TestMediaClientDoesNotFollowRedirect", 1, 1},
 	{"TestMediaConvertsHDRBeforeServingTheVideo", 3, 3},
 	{"TestMediaDLNAExplicitTranscode", 2, 2},
-	{"TestMediaDLNAFormatMatrix", 9, 16},
 	{"TestMediaEncoderFallback", 1, 1},
 	{"TestMediaEncoderH264", 1, 1},
 	{"TestMediaEncoderNoneWorks", 1, 1},
@@ -161,7 +158,7 @@ var casterTimings = []casterTiming{
 	{"TestMediaSubtitlesSidecar", 2, 2},
 	{"TestMediaSubtitlesStartWithConvertedVideo", 3, 3},
 	{"TestMediaTypesDIDL", 3, 3},
-	{"TestMediaTypesMIME", 8, 8},
+	{"TestMediaTypesMIME", 2, 2},
 	{"TestMessageDoesNotResumeAReplacementItem", 5, 5},
 	{"TestMessageFilmReturnsOnlyToATVThatsOn", 8, 8},
 	{"TestMessageOverAFilmEndedBeforeTheTVHasIt", 5, 10},
@@ -218,16 +215,14 @@ var casterTimings = []casterTiming{
 	{"TestNextWithAMessageOverTheLastFilm", 7, 7},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
-	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV
+	{"TestPauseWhileItStarts", 12, 19}, // half of a real LG's load, and six looks at the TV
 	{"TestPlayAtAPlaceOnlyTheFirst", 4, 4},
 	{"TestPlayerConvertedSeekRestarts", 3, 3},
-	{"TestPlayerEndOfConvertedVideo", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
-	{"TestPlayerEndStartsNext", 15, 15},       // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
+	{"TestPlayerEndStartsNext", 15, 15}, // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
 	{"TestPlayerFileGone", 2, 2},
 	{"TestPlayerFilePlaysAsItIs", 2, 2},
 	{"TestPlayerNewerPlayWins", 2, 2},
 	{"TestPlayerPauseResumeToggleStop", 3, 3},
-	{"TestPlayerQueueGoesOnByItself", 21, 21}, // two ends of a video: each time the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestPlayerRefusedVideo", 2, 2},
 	{"TestPlayerSeek", 2, 2},
 	{"TestPlayerStopWhilePreparing", 2, 2},
@@ -258,7 +253,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIAPageThatCannotBeDrawn", 5, 5},
 	{"TestPresentCLIARealPDF", 4, 5},
 	{"TestPresentCLIAfterOneThatWasKilled", 3, 3},
-	{"TestPresentCLICastProtectsForeignMedia", 4, 4},
+	{"TestPresentCLICastProtectsForeignMedia", 2, 2},
 	{"TestPresentCLICastRefusedNextCleansItsPage", 3, 4},
 	{"TestPresentCLICastSameURLIsNotSameSession", 2, 2},
 	{"TestPresentCLICastSessionAndCancellation", 5, 6},
@@ -283,8 +278,6 @@ var casterTimings = []casterTiming{
 	{"TestPresentOnAnLGThatRefusesAPage", 21, 18}, // eight times 0.7 s until a refused page is offered again, and four pages until they play
 	{"TestPresentOnAnLGThatsOff", 3, 3},
 	{"TestPresentOnAnLGWithNothingWrittenOverIt", 6, 7},
-	{"TestPresentationNativePictures", 1, 1},
-	{"TestPresentationStillVideoTransport", 6, 6},
 	{"TestPresentedPagesStayOnTheScreen", 11, 11}, // twice 3 s on the screen, where the screen saver comes after 2
 	{"TestPrivateNamesAndLinks", 2, 2},
 	{"TestPrivateStdinLinkNotInProcessArguments", 1, 1},
@@ -295,7 +288,6 @@ var casterTimings = []casterTiming{
 	{"TestQueueMoveAroundTheOnePlaying", 3, 3},
 	{"TestQueueNextAtTheLastVideo", 3, 3},
 	{"TestQueueNextPrevJump", 7, 7},
-	{"TestQueuePrevClockFollowsForTwelveSeconds", 15, 15}, // 12 s of reading the clock after a move: the 8 s in which the TV isn't believed end while it still loads
 	{"TestQueuePrevGoesToStartFirst", 4, 4},
 	{"TestQueuePrevWhileTheFirstVideoStarts", 3, 3},
 	{"TestQueueRemoveAndMove", 4, 4},
@@ -307,7 +299,6 @@ var casterTimings = []casterTiming{
 	{"TestServiceGoneInstall", 2, 2},
 	{"TestServiceInvalidQueueFile", 1, 1},
 	{"TestServiceItsProgram", 1, 1},
-	{"TestServiceNeverAnswers", 22, 22}, // the program's own waits: 8 s for an answer, 8 s for the answer to quit, and 5 s for it to end
 	{"TestServiceOldLogIsPrivate", 1, 1},
 	{"TestServicePortTaken", 1, 1},
 	{"TestServiceQuit", 2, 2},
@@ -381,8 +372,6 @@ var casterTimings = []casterTiming{
 	{"TestStopWithAMessageAndNoFilm", 5, 6},
 	{"TestStopWithAMessageThatMayStay", 4, 5},
 	{"TestStoppingAQueueThatWaitsWithNoService", 8, 1},
-	{"TestSubtitleOffsetTransportCast", 1, 1},
-	{"TestSubtitleOffsetTransportDLNA", 1, 1},
 	{"TestTheAnswerToPlayIsLogged", 6, 11},
 	{"TestTheCasterRunsItselfNotThePathsFirst", 2, 2},
 	{"TestThePhonePageIsToldTheTVRefusedPrevious", 3, 3},

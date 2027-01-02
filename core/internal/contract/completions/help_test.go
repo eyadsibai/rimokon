@@ -178,8 +178,8 @@ func helpSets(t *testing.T, h *contract.Home) map[string]set {
 	}
 	out[lg] = tvHelp(t, "tv.go", "tvHelpText")
 	out[samsung] = tvHelp(t, "tv.go", "samsungHelp")
-	out[android] = tvHelp(t, "voice.go", "androidtvHelp")
-	out[cec] = tvHelp(t, "voice.go", "cecHelp")
+	out[android] = tvHelp(t, "wording.go", "androidtvHelp")
+	out[cec] = tvHelp(t, "wording.go", "cecHelp")
 	out[roku] = tvHelp(t, "roku_help.go", "rokuHelp")
 	out[firetv] = tvHelp(t, "firetv_help.go", "firetvHelp")
 	return out

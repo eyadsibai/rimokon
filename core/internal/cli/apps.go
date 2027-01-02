@@ -241,7 +241,7 @@ func (c *command) launchApp(ctx context.Context, args []string, notice string) i
 		return c.usage(`--params needs a JSON object, e.g. --params '{"key": 1}'`)
 	}
 	if len(args) == 0 && !list { // an empty name would match the first app installed
-		return c.usage(c.voice().usage("app"))
+		return c.usage(c.wording().usage("app"))
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -320,7 +320,7 @@ func (c *command) openApp(ctx context.Context, o device.AppOpener, args []string
 		return c.say(device.Unsupported("open an app with --params"))
 	}
 	if len(args) == 0 {
-		return c.usage(c.voice().usage("app"))
+		return c.usage(c.wording().usage("app"))
 	}
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
@@ -358,7 +358,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 		return a == "--home"
 	})
 	if len(words) == 0 || slices.ContainsFunc(words, isOption) {
-		return c.usage(c.voice().usage("close"))
+		return c.usage(c.wording().usage("close"))
 	}
 	if a, ok := c.drv.(device.AppCloser); ok {
 		closed, err := a.CloseApp(ctx, args)
@@ -450,7 +450,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 	exact := len(args) == 2 && args[0] == "--exact"
 	if !listJSON && !exact && len(args) > 0 {
 		if slices.ContainsFunc(args, isOption) {
-			return c.usage(c.voice().usage("input"))
+			return c.usage(c.wording().usage("input"))
 		}
 		args = []string{strings.Join(args, " ")} // a name may be given as it's read: HDMI 2, Living Room
 		if n, ok := py.Int(args[0]); ok && py.IsDigits(args[0]) {
@@ -462,7 +462,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 			return c.cantDo("list and select inputs by ID")
 		}
 		if len(args) > 0 && !py.IsDigits(args[0]) {
-			return c.usage(c.voice().usage("input"))
+			return c.usage(c.wording().usage("input"))
 		}
 	}
 	if a, ok := c.drv.(device.ActiveSourcer); ok {
@@ -553,7 +553,7 @@ func (c *command) inputUnlisted(ctx context.Context, s device.Session, args []st
 		return 0
 	}
 	if !py.IsDigits(args[0]) {
-		return c.usage(c.voice().usage("input"))
+		return c.usage(c.wording().usage("input"))
 	}
 	if err := s.SetInput(ctx, device.Input{ID: "HDMI_" + args[0], Label: "HDMI " + args[0]}); err != nil {
 		return c.gone("input", err)
@@ -568,10 +568,10 @@ func (c *command) key(ctx context.Context, args []string) int {
 		return c.holdKey(ctx, args[1:])
 	}
 	if len(args) == 0 {
-		return c.usage(c.voice().usage("key"))
+		return c.usage(c.wording().usage("key"))
 	}
 	if slices.ContainsFunc(args, isOption) { // --hold goes first
-		return c.usage(c.voice().usage("key --hold"))
+		return c.usage(c.wording().usage("key --hold"))
 	}
 	if k, ok := c.drv.(device.KeyChecker); ok {
 		keys := make([]device.Key, len(args))
@@ -601,7 +601,7 @@ func (c *command) key(ctx context.Context, args []string) int {
 }
 
 func (c *command) holdKey(ctx context.Context, args []string) int {
-	usage := c.voice().usage("key --hold")
+	usage := c.wording().usage("key --hold")
 	if len(args) != 2 || strings.TrimSpace(args[1]) == "" {
 		return c.usage(usage)
 	}

@@ -29,7 +29,6 @@ const (
 	mediaMP4   = "mov,mp4,m4a,3gp,3g2,mj2"
 	mediaMKV   = "matroska,webm"
 	mediaAVI   = "avi"
-	mediaTS    = "mpegts"
 )
 
 var (
@@ -482,16 +481,12 @@ func TestMediaFilesDisappearingFile(t *testing.T) {
 	mediaEqual(t, f.status()["state"], "playing")
 }
 
+// The type that goes with a file's name, each of them in internal/caster's TestMIME, is the one that it's served as.
 func TestMediaTypesMIME(t *testing.T) {
 	f := newFixture(t)
-	for _, c := range []struct{ name, mime, format string }{
-		{"a.mp4", "video/mp4", mediaMP4}, {"a.m4v", "video/mp4", mediaMP4}, {"a.mov", "video/quicktime", mediaMP4},
-		{"a.mkv", "video/x-matroska", mediaMKV}, {"a.webm", "video/webm", mediaMKV}, {"a.ts", "video/mp2t", mediaTS}, {"A.MKV", "video/x-matroska", mediaMKV}} {
-		t.Log(c.name)
-		mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, mediaInfo(c.format, "h264", "aac")))
-		_, h, _ := f.head(f.mediaPath())
-		mediaEqual(t, h.Get("Content-Type"), c.mime)
-	}
+	mediaPlay(f, object{"title": "A.MKV", "mode": "direct"}, f.video("A.MKV", nil, mediaInfo(mediaMKV, "h264", "aac")))
+	_, h, _ := f.head(f.mediaPath())
+	mediaEqual(t, h.Get("Content-Type"), "video/x-matroska")
 }
 
 func TestMediaTypesDIDL(t *testing.T) {

@@ -44,7 +44,7 @@ func (c *command) tvApps(ctx context.Context, args []string) int {
 	if l, ok := c.drv.(device.AppLister); ok {
 		for _, a := range args {
 			if a != "--json" {
-				return c.usage(c.voice().usage("apps"))
+				return c.usage(c.wording().usage("apps"))
 			}
 		}
 		return c.driverApps(ctx, l, len(args) > 0, func(apps []device.App) {
@@ -108,7 +108,7 @@ func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON boo
 // tvYtsearch is beam tv ytsearch [--on-tv] <query> | --stdin: a YouTube search listed
 // here, one JSON line per video, or with --on-tv on the TV's own screen.
 func (c *command) tvYtsearch(ctx context.Context, args []string) int {
-	usage := c.voice().usage("ytsearch")
+	usage := c.wording().usage("ytsearch")
 	args, literal := splitAtDelimiter(args)
 	onTV := slices.Contains(args, "--on-tv")
 	var words []string
@@ -169,7 +169,7 @@ func (c *command) foreground(ctx context.Context) int {
 // screen is rimokon tv screen off|on: the panel dark while the sound plays on, and back.
 func (c *command) screen(ctx context.Context, args []string) int {
 	if len(args) != 1 || args[0] != "on" && args[0] != "off" {
-		return c.usage(c.voice().usage("screen"))
+		return c.usage(c.wording().usage("screen"))
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -236,7 +236,7 @@ func (c *command) seek(ctx context.Context, args []string) int {
 		return c.cantDo("seek")
 	}
 	if len(args) != 1 {
-		return c.usage(c.voice().usage("seek"))
+		return c.usage(c.wording().usage("seek"))
 	}
 	to, relative, ok := parseClock(args[0])
 	if !ok {
@@ -290,7 +290,7 @@ func (c *command) tvHelp() int {
 }
 
 func tvHelpForKind(kind string) string {
-	return strings.TrimSuffix(cmp.Or(voiceOf(kind).help, lgHelp()), "\n") + "\n"
+	return strings.TrimSuffix(cmp.Or(wordingOf(kind).help, lgHelp()), "\n") + "\n"
 }
 
 const dlnaHelp = `rimokon tv — a TV set up for DLNA casting.

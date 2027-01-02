@@ -100,7 +100,7 @@ func TestNamedCommandsHaveAnEntry(t *testing.T) {
 // The lines that name the commands are for the completions: no help prints them.
 func TestHelpsDoNotPrintTheirLists(t *testing.T) {
 	printed := map[string]string{"an LG TV": tvHelpForKind("lg")}
-	for kind := range voices {
+	for kind := range wordings {
 		printed[kind] = tvHelpForKind(kind)
 	}
 	for _, topic := range helpTopics() {

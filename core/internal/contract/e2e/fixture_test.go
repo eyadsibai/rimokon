@@ -272,14 +272,14 @@ func (h *journey) mediaTool(name string) {
 		if interpreter != "" {
 			h.Stub("python3", acceptance.PythonInterpreterCommand(interpreter))
 		}
-		h.Stub(name, pythonBackedToolCommand(path))
+		h.Stub(name, withoutBytecode(path))
 		return
 	}
 	h.Stub(name, "exec "+py.ShellQuote(path)+` "$@"`)
 }
 
 // Keep external tools from writing bytecode beside installed packages.
-func pythonBackedToolCommand(path string) string {
+func withoutBytecode(path string) string {
 	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + py.ShellQuote(path) + ` "$@"`
 }
 

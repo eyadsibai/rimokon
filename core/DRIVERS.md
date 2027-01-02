@@ -117,7 +117,7 @@ What went wrong is said as `rimokon: <sentence>`, whatever the kind, or as `rimo
 
 What a kind can't do is refused before anything is asked of the TV: `rimokon: the desk (cec) can't open apps`. `abilities` in `internal/cli/can.go` reads that from `device.Kind`, so leave out there what your TVs can't do, and write no check of your own.
 
-The few words that do differ are in `voices` in `internal/cli/voice.go`:
+The few words that do differ are in `wordings` in `internal/cli/wording.go`:
 
 ```go
 "samsung": {help: commandlist.Text(samsungHelp), usages: map[string]string{
@@ -127,7 +127,7 @@ The few words that do differ are in `voices` in `internal/cli/voice.go`:
 ```
 
 - `help` is what `rimokon tv --help` prints, and `rimokon tv` alone. Without it, that's the LG's. Its lines that start with `= ` aren't printed: they name the commands for the shells' completions (`internal/commandlist`).
-- `usages` holds only the usage lines that differ from the shared ones (`usages` in `voice.go`).
+- `usages` holds only the usage lines that differ from the shared ones (`usages` in `wording.go`).
 - `failedAs: true` is for a driver that passes on the TV's own words: a request that was refused or not answered reads `rimokon: <command> failed: <why>` (LG, Roku). With `false`, the driver's error is the whole sentence (Samsung). Word your errors to match.
 
 A kind with no entry gets `failedAs: true` and the shared usage lines.

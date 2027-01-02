@@ -17,7 +17,7 @@ import (
 )
 
 // What a kind of TV or speaker is like is its driver's to say (device.Kind, device.SpeakerKind, or an
-// interface), and how rimokon tv words it is cli's voices' (#848). So the rest of the program doesn't
+// interface), and how rimokon tv words it is in cli's wordings (#848). So the rest of the program doesn't
 // name kinds, but for what's here, each with its reason: "<file> <declaration>: <the names in it, in
 // order>". A name that isn't here fails the test, and so does a line that nothing needs any more.
 var kindNames = []struct {
@@ -48,7 +48,7 @@ var kindNames = []struct {
 		"caster/tv.go tv.cast: chromecast",
 	}},
 	{"each kind's own help, and the names of its keys: this is their table", []string{
-		"cli/voice.go voices: lg roku samsung chromecast dlna cec androidtv firetv",
+		"cli/wording.go wordings: lg roku samsung chromecast dlna cec androidtv firetv",
 	}},
 	{"the steps that setup takes the user through to pair each kind; DLNA says it's there by its state", []string{
 		"cli/setup_pair.go beam.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",

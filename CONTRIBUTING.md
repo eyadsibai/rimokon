@@ -127,7 +127,7 @@ Keep the upstream license, grammar and Go source unchanged.
 | Path | What it is |
 |---|---|
 | `core/cmd/rimokon` | The program's entry point |
-| `core/internal/cli` | Rimokon's commands: their options, which device each goes to, and what's printed. `voice.go` has the words that differ between the kinds of TV |
+| `core/internal/cli` | Rimokon's commands: their options, which device each goes to, and what's printed. `wording.go` has the words that differ between the kinds of TV |
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |
 | `core/internal/drivers/samsung` | Samsung Tizen: REST for what the TV is and its apps, the remote WebSocket (pairing, keys, the app list), and DLNA for the volume |
